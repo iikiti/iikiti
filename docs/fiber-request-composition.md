@@ -287,12 +287,16 @@ For direct API-role rendering, `PageRendering` creates the base
 fragments as before. In consumer mode, the API produces the skeleton and
 server-authored slot manifest; `PublicPageApiProxy` fetches each region, shell,
 and widget fragment through `FiberHttpClient`, inserts the returned trusted HTML
-and CSS into the same `IndexedHtmlDocument`, then returns a `DomHtmlResponse`
-carrying that retained wrapper. `OutputParser` (`HtmlFilter`,
+and CSS into the same `IndexedHtmlDocument` (using `IndexedElement`
+`replaceWith()` and element-scoped `ParentNode` queries with automatic
+incremental index sync and emptied-fragment invalidation), then returns a
+`DomHtmlResponse` carrying that retained wrapper. `OutputParser` (`HtmlFilter`,
 `InlineCssFilter`, `InlineJavaScriptFilter`, and plugin
 `ResponseFilterInterface` filters) reuses the same `IndexedHtmlDocument` and
-its incrementally updated selector index without reparsing the completed page
-string or rebuilding the index. Legacy full-page API and template/string responses remain supported.
+its incrementally updated selector index (including `IndexedElement` auto-synced
+mutations and scoped queries) without reparsing the completed page string or
+rebuilding the index. Legacy full-page API and template/string responses remain
+supported.
 Fragments are trusted rendered Twig HTML, not sanitized input; untrusted values
 must remain escaped by Twig.
 

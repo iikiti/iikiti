@@ -17,7 +17,9 @@ use iikiti\CMS\Filters\ResponseFilterInterface;
 use iikiti\CMS\Filters\TerserUglifier;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
+use Jimbo2150\CssIndexedDom\IndexedElement;
 use Jimbo2150\CssIndexedDom\IndexedHtmlDocument;
+use Jimbo2150\CssIndexedDom\ParentNode;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -117,8 +119,10 @@ final class HtmlFilterIndexedDomTest extends TestCase
 				{
 					$document = self::getHtmlDocument($event);
 					foreach ($document->querySelectorAll('.card') as $card) {
-						$document->addClass($card, 'enhanced');
-						$document->setAttribute($card, 'data-indexed', 'yes');
+						TestCase::assertInstanceOf(IndexedElement::class, $card);
+						TestCase::assertInstanceOf(ParentNode::class, $card);
+						$card->classList->add('enhanced');
+						$card->setAttribute('data-indexed', 'yes');
 					}
 					$this->enhancedCount = $document->querySelectorAll('.card.enhanced')->count();
 					$this->dirtyAfterQueries = $document->isDirty();
@@ -249,7 +253,7 @@ final class HtmlFilterIndexedDomTest extends TestCase
 					$this->seenDocument = $document;
 					$card = $document->querySelector('.card');
 					if (null !== $card) {
-						$document->addClass($card, 'filtered');
+						$card->addClass('filtered');
 					}
 					$this->rebuildCount = $document->indexStats()->rebuildCount;
 					self::saveHtmlDocument($event, $document);
@@ -287,6 +291,48 @@ final class HtmlFilterIndexedDomTest extends TestCase
 				$_ENV['HTML_FILTER'] = $previousHtmlFilter;
 			}
 		}
+	}
+
+	public function testIndexedElementScopedQueriesAndAutoSyncedMutationsKeepSingleIndex(): void
+	{
+		$document = IndexedHtmlDocument::createFromString(
+			'<!doctype html><html><body><section id="feed"><article class="card"><span class="badge">One</span></article></section><aside><span class="badge">Outside</span></aside></body></html>',
+			LIBXML_COMPACT | LIBXML_NOERROR,
+			lazyIndex: true,
+		);
+
+		$body = $document->body;
+		self::assertInstanceOf(IndexedElement::class, $body);
+		self::assertInstanceOf(ParentNode::class, $body);
+
+		$feed = $document->getElementById('feed');
+		self::assertInstanceOf(IndexedElement::class, $feed);
+
+		// Element-scoped query via ParentNode triggers lazy build once and stays scoped.
+		self::assertSame(1, $feed->querySelectorAll('.badge')->count());
+		self::assertFalse($document->isDirty());
+		self::assertSame(1, $document->indexStats()->rebuildCount);
+
+		// Auto-synced mutations directly on IndexedElement update the index without rebuilds.
+		$card = $feed->querySelector('.card');
+		self::assertInstanceOf(IndexedElement::class, $card);
+		$card->classList->add('featured');
+		$card->id = 'lead-card';
+
+		$added = $document->createElement('span');
+		$added->className = 'tag';
+		$added->textContent = 'Two';
+		$card->append($added);
+
+		$container = $document->createElement('div');
+		$container->innerHTML = '<span class="badge">Three</span>';
+		$feed->append($container);
+
+		self::assertFalse($document->isDirty());
+		self::assertSame(1, $document->indexStats()->rebuildCount);
+		self::assertSame($card, $document->getElementById('lead-card'));
+		self::assertSame(3, $feed->querySelectorAll(':is(.badge, .tag)')->count());
+		self::assertSame('Two', $feed->querySelector(':where(.featured) .tag')?->textContent);
 	}
 
 	private function requestWithOptions(InlineAssetMinificationOptions $options): Request

@@ -90,7 +90,7 @@ final class ControllerResponseComposerTest extends TestCase
 		$indexedFragment = IndexedDocumentFragment::createFromString('<article class="card">Indexed fragment</article>');
 		$card = $indexedFragment->querySelector('.card');
 		self::assertNotNull($card);
-		$indexedFragment->addClass($card, 'highlighted');
+		$card->addClass('highlighted');
 
 		$composer = new ControllerResponseComposer(new FiberTaskRunner(new MockHttpClient()));
 		$response = $composer->compose(ControllerResponsePlan::html(

@@ -130,22 +130,27 @@ final class HtmlFragmentComposerTest extends TestCase
 		$sameFrag = $doc->createFragment('<div class="item">Initial</div>');
 		$itemEl = $sameFrag->querySelector('.item');
 		self::assertNotNull($itemEl);
-		$sameFrag->addClass($itemEl, 'same-doc');
+		$itemEl->classList->add('same-doc');
+
+		$sameBeforeFrag = $doc->createFragment('<p class="item same-before">Same Before</p>');
 
 		$crossBeforeFrag = IndexedDocumentFragment::createFromString('<aside class="item cross-before">Before</aside>');
 		$crossReplaceFrag = IndexedDocumentFragment::createFromString('<section class="item cross-replace">Cross</section>');
 
 		$composer->insertBefore('#before', $crossBeforeFrag, order: 10);
+		$composer->insertBefore('#before', $sameBeforeFrag, order: 20);
 		$composer->insertFragmentIntoPlaceholder('#same', $sameFrag);
 		$composer->insertIntoPlaceholder('#cross', $crossReplaceFrag);
 
 		$finalDoc = $composer->indexedDocument();
 		self::assertTrue($sameFrag->isDirty());
+		self::assertTrue($sameBeforeFrag->isDirty());
 		self::assertFalse($crossBeforeFrag->isDirty());
 		self::assertFalse($finalDoc->isDirty());
 		self::assertSame(1, $finalDoc->indexStats()->rebuildCount);
-		self::assertSame(3, $finalDoc->querySelectorAll('.item')->count());
+		self::assertSame(4, $finalDoc->querySelectorAll('.item')->count());
 		self::assertSame('Initial', $finalDoc->querySelector('.item.same-doc')?->textContent);
+		self::assertSame('Same Before', $finalDoc->querySelector('.item.same-before')?->textContent);
 		self::assertSame('Before', $finalDoc->querySelector('.item.cross-before')?->textContent);
 		self::assertSame('Cross', $finalDoc->querySelector('.item.cross-replace')?->textContent);
 	}

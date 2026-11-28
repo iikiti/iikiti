@@ -1190,11 +1190,16 @@ across `OutputParser`'s single-pass DOM filter pipeline (`HtmlFilter`,
 `ResponseFilterInterface` services). Subclasses of
 `iikiti\CMS\Filters\AbstractFilter` receive that wrapper from
 `self::getHtmlDocument($event)`, accelerating CSS selector lookups such as
-`querySelector()` and `querySelectorAll()`. When mutating the DOM inside a
-response filter, use `IndexedHtmlDocument`'s mutation helpers (`addClass()`,
-`removeClass()`, `setAttribute()`, `append()`, `replaceWith()`, etc.) to keep
-the index synchronized, or call `$document->invalidate()` after direct mutations
-on `$document->document()`.
+`querySelector()`, `querySelectorAll()`, and `getElementById()` (including
+indexed `:is()` and `:where()` selectors). Query methods and `$document->body` /
+`$document->head` return `Jimbo2150\CssIndexedDom\IndexedElement` instances
+implementing `Jimbo2150\CssIndexedDom\ParentNode`. Perform element-scoped
+queries (`$el->querySelector()`, `$el->querySelectorAll()`) and DOM mutations
+directly on `IndexedElement` (`$el->classList->add()`, `$el->addClass()`,
+`$el->setAttribute()`, `$el->innerHTML`, `$el->textContent`, `$el->append()`,
+`$el->replaceWith()`, `$el->remove()`, etc.) so the shared index stays
+synchronized automatically, or call `$document->invalidate()` after direct
+mutations on raw `$document->document()` or `$el->element()`.
 
 Main HTML responses minify CSS in `<style>` elements using the core
 `jimbo2150/php-css-typed-om` parser and `CSSRenderer` minified mode, and

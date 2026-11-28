@@ -40,7 +40,7 @@ final class InlineCssFilter extends AbstractFilter
 		$document = self::getHtmlDocument($event);
 		$changed = false;
 		foreach ($document->querySelectorAll('style') as $style) {
-			$source = $style->textContent;
+			$source = $style->textContent ?? '';
 			if ('' === $source || InlineAssetMinificationHeuristic::containsPreservedCssComment($source)) {
 				continue;
 			}

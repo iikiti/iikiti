@@ -7,6 +7,7 @@ namespace iikiti\CMS\Response\Composition;
 use Dom\DocumentFragment;
 use Dom\HTMLDocument;
 use Jimbo2150\CssIndexedDom\IndexedDocumentFragment;
+use Jimbo2150\CssIndexedDom\IndexedElement;
 use Jimbo2150\CssIndexedDom\IndexedHtmlDocument;
 use RuntimeException;
 
@@ -112,7 +113,6 @@ final class HtmlFragmentComposer
 		}
 		$this->fragments = [];
 
-		$document = $this->indexedDocument->document();
 		foreach ($grouped as $selector => $fragments) {
 			$placeholder = $this->indexedDocument->querySelector($selector);
 			$parent = $placeholder?->parentNode;
@@ -122,12 +122,12 @@ final class HtmlFragmentComposer
 
 			usort($fragments, static fn (array $left, array $right): int =>
 				$left['order'] <=> $right['order'] ?: $left['sequence'] <=> $right['sequence']);
-			$combined = $document->createDocumentFragment();
+			$prepared = [];
 			foreach ($fragments as $fragment) {
-				$combined->append($this->fragmentForDocument($fragment['html'], $parent->nodeName));
+				$prepared[] = $this->prepareFragment($fragment['html'], $parent->nodeName);
 			}
 
-			$this->indexedDocument->replaceWith($placeholder, $combined);
+			$placeholder->replaceWith(...$prepared);
 		}
 	}
 
@@ -141,7 +141,7 @@ final class HtmlFragmentComposer
 		$this->replaceNodeForElement($placeholder, $html);
 	}
 
-	private function replaceNodeForElement(\Dom\Element $placeholder, string|DocumentFragment|IndexedDocumentFragment $html): void
+	private function replaceNodeForElement(IndexedElement $placeholder, string|DocumentFragment|IndexedDocumentFragment $html): void
 	{
 		$parent = $placeholder->parentNode;
 		if (null === $parent) {
@@ -157,20 +157,19 @@ final class HtmlFragmentComposer
 		$this->insertFragmentForElement($placeholder, $this->parseFragment($html, $parent->nodeName));
 	}
 
-	private function fragmentForDocument(string|DocumentFragment|IndexedDocumentFragment $html, string $context): DocumentFragment
+	private function prepareFragment(string|DocumentFragment|IndexedDocumentFragment $html, string $context): DocumentFragment|IndexedDocumentFragment
 	{
 		if (is_string($html)) {
 			return $this->parseFragment($html, $context);
 		}
 
 		$document = $this->indexedDocument->document();
+		if ($html instanceof IndexedDocumentFragment && $html->document() === $document) {
+			return $html;
+		}
+
 		$source = $html instanceof IndexedDocumentFragment ? $html->fragment() : $html;
 		if ($source->ownerDocument === $document) {
-			if ($html instanceof IndexedDocumentFragment) {
-				// Its children are moved out into the combined fragment below.
-				$html->invalidate();
-			}
-
 			return $source;
 		}
 
@@ -182,25 +181,14 @@ final class HtmlFragmentComposer
 		return $fragment;
 	}
 
-	private function insertFragmentForElement(\Dom\Element $placeholder, DocumentFragment|IndexedDocumentFragment $fragment): void
+	private function insertFragmentForElement(IndexedElement $placeholder, DocumentFragment|IndexedDocumentFragment $fragment): void
 	{
 		$parent = $placeholder->parentNode;
 		if (null === $parent) {
 			throw new RuntimeException('HTML fragment placeholder has no parent.');
 		}
 
-		$document = $this->indexedDocument->document();
-		if ($fragment instanceof IndexedDocumentFragment) {
-			$prepared = $fragment->document() === $document
-				? $fragment
-				: $this->fragmentForDocument($fragment, $parent->nodeName);
-		} else {
-			$prepared = $fragment->ownerDocument === $document
-				? $fragment
-				: $this->fragmentForDocument($fragment, $parent->nodeName);
-		}
-
-		$this->indexedDocument->replaceWith($placeholder, $prepared);
+		$placeholder->replaceWith($this->prepareFragment($fragment, $parent->nodeName));
 	}
 
 	private function parseFragment(string $html, string $context = 'body'): DocumentFragment

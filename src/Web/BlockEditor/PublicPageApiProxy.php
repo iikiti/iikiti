@@ -815,7 +815,7 @@ final readonly class PublicPageApiProxy
 				|| str_contains($srcset, $assetBase)
 				|| str_contains($poster, $assetBase);
 			if (!$matchesAsset && 'VIDEO' === strtoupper($element->nodeName)) {
-				foreach ($document->querySelectorAll('source', $element) as $source) {
+				foreach ($element->querySelectorAll('source') as $source) {
 					if (str_contains($source->getAttribute('src') ?? '', $assetBase)) {
 						$matchesAsset = true;
 						break;
@@ -823,7 +823,7 @@ final readonly class PublicPageApiProxy
 				}
 			}
 			if ($matchesAsset) {
-				$document->setAttribute($element, 'crossorigin', 'use-credentials');
+				$element->setAttribute('crossorigin', 'use-credentials');
 			}
 		}
 	}

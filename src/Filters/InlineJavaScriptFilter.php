@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Filters;
 
 use iikiti\CMS\Registry\SiteRegistry;
+use Jimbo2150\CssIndexedDom\IndexedElement;
 use MatthiasMullie\Minify\JS;
 use Peast\Peast;
 use Psr\Cache\CacheItemInterface;
@@ -47,7 +48,7 @@ final class InlineJavaScriptFilter extends AbstractFilter
 
 		$document = self::getHtmlDocument($event);
 		$changed = false;
-		/** @var list<array{element:\Dom\Element,source:string,minified:string,cacheItem:?CacheItemInterface}> $pendingScripts */
+		/** @var list<array{element:IndexedElement,source:string,minified:string,cacheItem:?CacheItemInterface}> $pendingScripts */
 		$pendingScripts = [];
 		foreach ($document->querySelectorAll('script') as $script) {
 			$rawType = $script->getAttribute('type');
@@ -55,7 +56,7 @@ final class InlineJavaScriptFilter extends AbstractFilter
 			if ($script->hasAttribute('src') || !self::isJavaScriptType($normalizedType)) {
 				continue;
 			}
-			$source = $script->textContent;
+			$source = $script->textContent ?? '';
 			if ('' === $source || InlineAssetMinificationHeuristic::isAlreadyMinified($source)) {
 				continue;
 			}
