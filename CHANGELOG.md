@@ -26,6 +26,7 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ### Changed
 
+- 2026-11-28: Set `minimum-stability` to `stable` in `composer.json` now that Symfony 8.2 (`v8.2.0`) is released.
 - 2026-11-28: Upgraded `jimbo2150/css-indexed-dom` to `^2.0` (`2.0.0`) and adopted `IndexedElement`, `ParentNode` element-scoped queries (`PublicPageApiProxy`), variadic `IndexedElement::replaceWith()` fragment splicing (`HtmlFragmentComposer`), nullable `textContent` handling (`InlineCssFilter`, `InlineJavaScriptFilter`), and updated filter/composition tests and docs.
 - 2026-11-28: Unified `ASSET_EXPIRY_WARNING_DAYS` across expiration alerts, `licenseStatus=expiring_soon|expiring_or_expired` filters/facets, `license.isExpiringSoon`, and Admin UI badges (exposed as `expiryWarningDays` on `GET /api/admin/assets/sites`), and updated `MigrateAssetStorageCommand` to use `AssetMimeTypeRegistry::isAllowedForInternalStream()` so migrated HLS `.m3u8`/`.ts` variants retain their `Content-Type` on S3-compatible backends.
 - 2026-11-28: Upgraded DAM HTTP delivery (`AssetStreamResponseFactory`, `DigitalAssetFileController`, `PublicAssetController`, `PublicAssetApiProxy`) with strong SHA-256 ETags/`304`, immutable `?v=` caching, RFC 9110 `Range`/`206`/`416` and `HEAD` support, and `ASSET_DELIVERY_MODE=proxy|redirect` (CDN/presigned redirects), while delegating `AssetStorage` through pluggable `AssetStorageInterface` backends.

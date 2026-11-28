@@ -3,7 +3,7 @@
     "type": "project",
     "license": "GPL-3.0-or-later",
     "description": "",
-    "minimum-stability": "dev",
+    "minimum-stability": "stable",
     "prefer-stable": true,
     "require": {
         "php": ">=8.4",
