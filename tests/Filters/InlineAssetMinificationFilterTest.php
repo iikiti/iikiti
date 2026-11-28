@@ -14,6 +14,7 @@ use iikiti\CMS\Filters\InlineAssetMinificationOptions;
 use iikiti\CMS\Filters\InlineAssetMinificationOptionsResolver;
 use iikiti\CMS\Filters\InlineCssFilter;
 use iikiti\CMS\Filters\InlineJavaScriptFilter;
+use iikiti\CMS\Filters\ResponseFilterInterface;
 use iikiti\CMS\Filters\TerserUglifier;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
@@ -358,6 +359,115 @@ final class InlineAssetMinificationFilterTest extends TestCase
 		$safeHtml = (string) $safeResponse->getContent();
 		self::assertStringNotContainsString('alert(1)', $safeHtml);
 		self::assertStringNotContainsString('<img src=x>', $safeHtml);
+	}
+
+	public function testOutputParserSkipsSymfonyProfilerAndWdtRoutes(): void
+	{
+		$previousHtmlFilter = $_ENV['HTML_FILTER'] ?? null;
+		$_ENV['HTML_FILTER'] = '1';
+
+		try {
+			$cache = new ArrayAdapter();
+			$resolver = new InlineAssetMinificationOptionsResolver(new EventDispatcher(), true, true, false);
+			$spyFilter = new class implements ResponseFilterInterface {
+				public int $callCount = 0;
+
+				public function filter(ResponseEvent $event): void
+				{
+					++$this->callCount;
+				}
+
+				public function getPriority(): int
+				{
+					return 0;
+				}
+			};
+
+			$parser = new OutputParser(
+				null,
+				new InlineCssFilter($resolver, $cache),
+				new InlineJavaScriptFilter($resolver, new TerserUglifier(dirname(__DIR__, 2)), $cache),
+				[$spyFilter],
+			);
+
+			$rawHtml = '<!doctype html><html><head><style>.card { color: red; }</style><script>'."\n".'function greet(name) { return name; }'."\n".'</script></head><body><!-- keep comment --><p>Hello    world</p></body></html>';
+
+			$profilerCases = [
+				['/_profiler/abc123', '_profiler'],
+				['/_profiler/', '_profiler_home'],
+				['/_wdt/abc123', '_wdt'],
+				['/_wdt/styles', '_wdt_stylesheet'],
+				['/_profiler/abc123', null],
+				['/_wdt/abc123', null],
+			];
+
+			foreach ($profilerCases as [$path, $route]) {
+				$request = Request::create($path);
+				$request->attributes->set(
+					InlineAssetMinificationOptions::REQUEST_ATTRIBUTE,
+					new InlineAssetMinificationOptions(true, true, false),
+				);
+				if (null !== $route) {
+					$request->attributes->set('_route', $route);
+				}
+
+				$response = new Response($rawHtml, headers: ['Content-Type' => 'text/html']);
+				$parser->onKernelResponse($this->responseEvent($request, $response));
+
+				self::assertSame($rawHtml, $response->getContent(), sprintf('Expected %s (%s) to be skipped.', $path, $route ?? 'no route'));
+			}
+
+			self::assertSame(0, $spyFilter->callCount);
+
+			$cmsRequest = Request::create('/');
+			$cmsRequest->attributes->set('_route', 'home');
+			$cmsRequest->attributes->set(
+				InlineAssetMinificationOptions::REQUEST_ATTRIBUTE,
+				new InlineAssetMinificationOptions(true, true, false),
+			);
+			$cmsResponse = new Response($rawHtml, headers: ['Content-Type' => 'text/html']);
+			$parser->onKernelResponse($this->responseEvent($cmsRequest, $cmsResponse));
+
+			self::assertSame(1, $spyFilter->callCount);
+			$filteredHtml = (string) $cmsResponse->getContent();
+			self::assertStringNotContainsString('keep comment', $filteredHtml);
+			self::assertStringContainsString('<p>Hello world</p>', $filteredHtml);
+			self::assertStringContainsString('.card{color:red;}', $filteredHtml);
+			self::assertStringContainsString('function greet(name){return name}', $filteredHtml);
+		} finally {
+			if (null === $previousHtmlFilter) {
+				unset($_ENV['HTML_FILTER']);
+			} else {
+				$_ENV['HTML_FILTER'] = $previousHtmlFilter;
+			}
+		}
+	}
+
+	public function testJavaScriptFilterSkipsOversizedInlineScriptsWithoutParsing(): void
+	{
+		$cache = new ArrayAdapter();
+		$resolver = new InlineAssetMinificationOptionsResolver(new EventDispatcher(), false, true, false);
+		$filter = new InlineJavaScriptFilter($resolver, new TerserUglifier(dirname(__DIR__, 2)), $cache);
+
+		$oversizedScript = "\n".str_repeat("var x = 1;\n", 13_000);
+		self::assertGreaterThan(131_072, strlen($oversizedScript));
+		$smallScript = "\nfunction greet(name) { return name; }\n";
+
+		$html = '<!doctype html><html><head>'
+			.'<script>'.$oversizedScript.'</script>'
+			.'<script>'.$smallScript.'</script>'
+			.'</head><body></body></html>';
+
+		$response = new Response($html, headers: ['Content-Type' => 'text/html']);
+		$filter->filter($this->responseEvent(
+			$this->requestWithOptions(new InlineAssetMinificationOptions(false, true, false)),
+			$response,
+		));
+
+		$content = (string) $response->getContent();
+		self::assertStringContainsString($oversizedScript, $content);
+		self::assertStringContainsString('function greet(name){return name}', $content);
+		self::assertCount(1, $cache->getValues());
 	}
 
 	private function cssFilter(): InlineCssFilter

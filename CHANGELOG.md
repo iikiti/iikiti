@@ -38,6 +38,7 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ### Fixed
 
+- 2026-11-28: Excluded Symfony Web Profiler and Web Debug Toolbar requests (`/_profiler*`, `/_wdt*`) from `OutputParser` and capped `InlineJavaScriptFilter` source size at 128 KiB (`MAX_MINIFIABLE_BYTES`), preventing fatal memory exhaustion in Peast when opening profiler panels that inline Mermaid (`security` and `workflow`).
 - 2026-11-28: Derived browser Svelte runtime subpaths dynamically from `svelte/package.json` exports in `assets/build/build-esm.mjs` (fixing missing `svelte/internal/init-operations` in `public/build/esm/importmap.json`) and added post-build/test verification that every bare specifier in host and plugin ESM bundles is mapped.
 - 2026-11-28: Added `AddType text/javascript .mjs` inside `<IfModule mod_mime.c>` in `public/.htaccess` so Apache serves ES module bundles (`public/build/esm/*.mjs`) with a valid JavaScript MIME type.
 - 2026-11-28: Fixed `LogicException: Cannot get roles without a site context.` during post-login redirects and site-independent requests (`PUBLIC_PAGE_RENDER_VIA_API=1`, `/admin`, `/login`, `/api/auth/logout`, and dev profiler collection) by guarding `RequestLocaleSubscriber`, exempting API-proxied/site-independent routes in `RouteContextClassifier`/`Initializer`, delegating `HomeController`/`ObjectController` before security lookup when proxied, falling back to default + global roles in `User::getRoles()` without site context, and verifying login-site roles on `CheckRefreshedUserEvent` in `UserSiteContextSubscriber`.

@@ -10,6 +10,7 @@ use iikiti\CMS\Filters\ResponseFilterInterface;
 use Override;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\Stopwatch\Stopwatch;
 
@@ -69,6 +70,10 @@ class OutputParser implements EventSubscriberInterface
 	public function onKernelResponse(ResponseEvent $event): void
 	{
 		$request = $event->getRequest();
+		if (self::isProfilerRequest($request)) {
+			return;
+		}
+
 		$request->attributes->set(AbstractFilter::DEFER_HTML_SAVE_ATTRIBUTE, true);
 		try {
 			HtmlFilter::filterHtml($event, $this->stopwatch);
@@ -89,5 +94,29 @@ class OutputParser implements EventSubscriberInterface
 
 			$filter($event);
 		}
+	}
+
+	/**
+	 * Skips Symfony Web Profiler and Web Debug Toolbar responses so CMS DOM
+	 * and asset filters never mutate or parse diagnostic pages.
+	 */
+	private static function isProfilerRequest(Request $request): bool
+	{
+		$route = $request->attributes->get('_route');
+		if (is_string($route) && (
+			'_profiler' === $route
+			|| str_starts_with($route, '_profiler_')
+			|| '_wdt' === $route
+			|| str_starts_with($route, '_wdt_')
+		)) {
+			return true;
+		}
+
+		$path = $request->getPathInfo();
+
+		return '/_profiler' === $path
+			|| str_starts_with($path, '/_profiler/')
+			|| '/_wdt' === $path
+			|| str_starts_with($path, '/_wdt/');
 	}
 }

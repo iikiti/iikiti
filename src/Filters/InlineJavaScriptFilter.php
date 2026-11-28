@@ -17,7 +17,7 @@ final class InlineJavaScriptFilter extends AbstractFilter
 {
 	private const string CACHE_PREFIX = 'inline_js_min_v2_';
 	private const int CACHE_TTL_SECONDS = 86_400;
-	private const int MAX_CACHEABLE_BYTES = 262_144;
+	private const int MAX_MINIFIABLE_BYTES = 131_072;
 
 	private const array SCRIPT_TYPES = [
 		'application/ecmascript',
@@ -57,7 +57,9 @@ final class InlineJavaScriptFilter extends AbstractFilter
 				continue;
 			}
 			$source = $script->textContent ?? '';
-			if ('' === $source || InlineAssetMinificationHeuristic::isAlreadyMinified($source)) {
+			if ('' === $source
+				|| strlen($source) > self::MAX_MINIFIABLE_BYTES
+				|| InlineAssetMinificationHeuristic::isAlreadyMinified($source)) {
 				continue;
 			}
 
@@ -137,7 +139,7 @@ final class InlineJavaScriptFilter extends AbstractFilter
 
 	private function readCacheItem(string $source, bool $isModule, bool $jsUglify): ?CacheItemInterface
 	{
-		if (null === $this->cache || strlen($source) > self::MAX_CACHEABLE_BYTES) {
+		if (null === $this->cache) {
 			return null;
 		}
 
