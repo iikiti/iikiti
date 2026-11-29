@@ -200,7 +200,7 @@ export function updateEditorSetting(key, value) {
  * @param {{type:string,id:number|string,label:string,values?:Record<string,unknown>,version?:number,hasDraft?:boolean}} option
  */
 export function switchEditorSettingsContext(option) {
-	if (!option || !['page', 'template', 'site_home'].includes(option.type)) return false;
+	if (!option || !['page', 'template', 'site_home', 'reusable_block'].includes(option.type)) return false;
 	const current = get(state);
 	if (current.settingsDirty) return false;
 	const options = Array.isArray(current.config['settingsContextOptions']) ? current.config['settingsContextOptions'] : [];
@@ -423,7 +423,8 @@ export function moveBlock(id, toParent, position) {
  * @returns {EditorState}
  */
 function pushHistory(s, next) {
-	return { ...s, tree: next, dirty: true, history: [...s.history.slice(0, s.historyPos + 1), next], historyPos: s.history.length };
+	const nextHistory = [...s.history.slice(0, s.historyPos + 1), next];
+	return { ...s, tree: next, dirty: true, history: nextHistory, historyPos: nextHistory.length - 1 };
 }
 
 /**
@@ -683,6 +684,9 @@ function parseNode(el) {
 	const style = safeJson(el.getAttribute('data-block-style') || null);
 	const element = safeJson(el.getAttribute('data-block-element') || null);
 	const bindings = safeJson(el.getAttribute('data-block-bindings') || null);
+	if (type === 'synced_component') {
+		return { id, type, content, style, element, bindings, children: undefined };
+	}
 	// `query` blocks render their children per result item, so their child
 	// template is hydrated from the dedicated first-item marker — a plain
 	// `[data-block-children]` deep scan would absorb a nested container's
@@ -855,16 +859,39 @@ export function authHeader(token) {
 	return headers;
 }
 
+/** @type {Promise<any>|null} */
+let saveInFlight = null;
+let publishInFlight = false;
+
 export async function saveDraft() {
+	if (saveInFlight) return saveInFlight;
+	saveInFlight = runSaveDraft().finally(() => {
+		saveInFlight = null;
+	});
+	return saveInFlight;
+}
+
+async function runSaveDraft() {
 	let current = get(state);
 	let blockSaved = false;
 	if (current.dirty) {
-		const res = await fetch(`${get(apiBase)}/editor/save`, {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', 'If-Match': String(current.version), ...authHeader(get(apiToken)) },
-			body: JSON.stringify({ contextType: current.config['contextType'], contextId: current.config['contextId'], tree: current.tree }),
-		});
+		let res;
+		try {
+			res = await fetch(`${get(apiBase)}/editor/save`, {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json', 'If-Match': String(current.version), ...authHeader(get(apiToken)) },
+				body: JSON.stringify({
+					contextType: current.config['contextType'],
+					contextId: current.config['contextId'],
+					tree: current.tree,
+					contentLocale: current.config['contentLocale'] ?? null,
+				}),
+			});
+		} catch {
+			notifications.notify({ message: 'Network error while saving block draft.', type: 'error' });
+			return { ok: false, conflict: false };
+		}
 		const data = await res.json().catch(() => ({ ok: false }));
 		if (!res.ok || !data.ok || data.conflict) {
 			if (data.conflict) {
@@ -905,19 +932,32 @@ export async function saveDraft() {
 }
 
 export async function publish() {
-	let current = get(state);
-	if (current.dirty) {
-		const saved = await saveDraft();
-		if (!saved.ok || saved.conflict) return false;
-		current = get(state);
-	}
+	if (publishInFlight) return false;
+	publishInFlight = true;
+	try {
+		let current = get(state);
+		if (current.dirty) {
+			const saved = await saveDraft();
+			if (!saved.ok || saved.conflict) return false;
+			current = get(state);
+		}
 
-	const res = await fetch(`${get(apiBase)}/editor/publish`, {
-		method: 'POST',
-		credentials: 'same-origin',
-		headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
-		body: JSON.stringify({ contextType: current.config['contextType'], contextId: current.config['contextId'] }),
-	});
+		let res;
+		try {
+			res = await fetch(`${get(apiBase)}/editor/publish`, {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
+				body: JSON.stringify({
+					contextType: current.config['contextType'],
+					contextId: current.config['contextId'],
+					contentLocale: current.config['contentLocale'] ?? null,
+				}),
+			});
+		} catch {
+			notifications.notify({ message: 'Network error while publishing.', type: 'error' });
+			return false;
+		}
 	const publishResult = await res.json().catch(() => ({ ok: false }));
 	if (!res.ok || !publishResult.ok) {
 		notifications.notify({ message: publishResult.error ? String(publishResult.error) : 'Block publish failed', type: 'error' });
@@ -975,6 +1015,9 @@ export async function publish() {
 		});
 	}
 	return true;
+	} finally {
+		publishInFlight = false;
+	}
 }
 
 async function saveSettingsDraft(current) {
@@ -1150,4 +1193,251 @@ async function publishSettings(current) {
 		settingsHasDraft: Boolean(data.hasDraft),
 	}));
 	return data;
+}
+
+/** @type {import('svelte/store').Writable<{ nodeId: string, kind: 'synced_component'|'pattern' } | null>} */
+export const saveReusableBlockDialog = writable(null);
+
+/** @param {string} nodeId @param {'synced_component'|'pattern'} [kind] */
+export function openSaveReusableBlockDialog(nodeId, kind = 'synced') {
+	saveReusableBlockDialog.set({ nodeId, kind });
+}
+
+export function closeSaveReusableBlockDialog() {
+	saveReusableBlockDialog.set(null);
+}
+
+/** @type {import('svelte/store').Writable<Array<Record<string, unknown>>>} */
+export const reusableBlocks = writable([]);
+export const reusableBlocksLoading = writable(false);
+
+function makeBlockId() {
+	return 'blk_' + crypto.randomUUID().slice(0, 12);
+}
+
+/**
+ * @param {BlockNode[]} nodes
+ * @param {string} targetId
+ * @param {BlockNode[]} replacement
+ * @returns {{ nodes: BlockNode[], replaced: boolean }}
+ */
+function replaceNodeInList(nodes, targetId, replacement) {
+	for (let i = 0; i < nodes.length; i++) {
+		if (nodes[i].id === targetId) {
+			return {
+				nodes: [...nodes.slice(0, i), ...replacement, ...nodes.slice(i + 1)],
+				replaced: true,
+			};
+		}
+		if (Array.isArray(nodes[i].children)) {
+			const nested = replaceNodeInList(nodes[i].children, targetId, replacement);
+			if (nested.replaced) {
+				return {
+					nodes: nodes.map((n, idx) => (idx === i ? { ...n, children: nested.nodes } : n)),
+					replaced: true,
+				};
+			}
+		}
+	}
+	return { nodes, replaced: false };
+}
+
+/**
+ * @param {Record<string, BlockNode[]>} treeMap
+ * @param {string} targetId
+ * @param {BlockNode[]} replacement
+ * @returns {Record<string, BlockNode[]>}
+ */
+function replaceNodeInTree(treeMap, targetId, replacement) {
+	for (const regionId of Object.keys(treeMap)) {
+		const res = replaceNodeInList(treeMap[regionId] ?? [], targetId, replacement);
+		if (res.replaced) {
+			return { ...treeMap, [regionId]: res.nodes };
+		}
+	}
+	return treeMap;
+}
+
+/**
+ * @param {'synced_component'|'pattern'|null} [kind]
+ * @param {string} [q]
+ */
+export async function fetchReusableBlocks(kind = null, q = '') {
+	reusableBlocksLoading.set(true);
+	try {
+		const params = new URLSearchParams();
+		if (kind) params.set('kind', kind);
+		if (q.trim()) params.set('q', q.trim());
+		const qs = params.toString();
+		const res = await fetch(`${get(apiBase)}/editor/reusable-blocks${qs ? `?${qs}` : ''}`, {
+			credentials: 'same-origin',
+			headers: { ...authHeader(get(apiToken)) },
+		});
+		const data = await res.json().catch(() => ({}));
+		if (res.ok && Array.isArray(data.items)) {
+			reusableBlocks.set(data.items);
+			return data.items;
+		}
+		return [];
+	} finally {
+		reusableBlocksLoading.set(false);
+	}
+}
+
+/**
+ * @param {{ nodeId: string, title: string, kind: 'synced_component'|'pattern', category?: string, description?: string, scope?: 'site'|'global' }} payload
+ */
+export async function saveReusableBlock(payload) {
+	const node = searchNode(payload.nodeId);
+	if (!node) {
+		throw new Error('Selected block was not found.');
+	}
+	const normalizedKind = payload.kind === 'synced_component' ? 'synced' : payload.kind;
+	const res = await fetch(`${get(apiBase)}/editor/reusable-blocks`, {
+		method: 'POST',
+		credentials: 'same-origin',
+		headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
+		body: JSON.stringify({
+			title: payload.title,
+			kind: normalizedKind,
+			category: payload.category || 'general',
+			description: payload.description || null,
+			scope: payload.scope || 'site',
+			node,
+		}),
+	});
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok) {
+		throw new Error(data.error || 'Failed to save reusable block.');
+	}
+
+	if (normalizedKind === 'synced' && data.id) {
+		const pathInfo = pathToNode(payload.nodeId);
+		const isAtRegionRoot = Boolean(pathInfo && pathInfo.path.length === 1);
+		const syncedId = makeBlockId();
+		/** @type {BlockNode} */
+		const syncedNode = {
+			id: syncedId,
+			type: 'synced_component',
+			content: { componentId: Number(data.id) },
+			element: {},
+		};
+		const replacement = isAtRegionRoot
+			? [{ id: makeBlockId(), type: 'container', content: {}, element: {}, children: [syncedNode] }]
+			: [syncedNode];
+		state.update((s) => pushHistory(s, replaceNodeInTree(s.tree, payload.nodeId, replacement)));
+		select(syncedId);
+	}
+
+	await fetchReusableBlocks();
+	notifications.notify({
+		type: 'success',
+		message: normalizedKind === 'synced' ? `Saved Synced Component "${data.title}".` : `Saved Starter Pattern "${data.title}".`,
+	});
+	return data;
+}
+
+/**
+ * @param {string} regionId
+ * @param {string|null} parentId
+ * @param {number|undefined} position
+ * @param {number} componentId
+ */
+export function insertSyncedComponent(regionId, parentId, position, componentId) {
+	const syncedId = makeBlockId();
+	/** @type {BlockNode} */
+	const syncedNode = {
+		id: syncedId,
+		type: 'synced_component',
+		content: { componentId: Number(componentId) },
+		element: {},
+	};
+	let inserted = false;
+	state.update((s) => {
+		const nodeToInsert = !parentId
+			? { id: makeBlockId(), type: 'container', content: {}, element: {}, children: [syncedNode] }
+			: syncedNode;
+		if (parentId && !canPlaceBlock({ tree: s.tree, blockTypes: s.blockTypes, type: 'synced_component', parentId, position: position ?? 0 })) {
+			return s;
+		}
+		inserted = true;
+		return pushHistory(s, insertNode(s.tree, regionId, parentId, nodeToInsert, position));
+	});
+	return inserted ? syncedId : null;
+}
+
+/**
+ * @param {string} regionId
+ * @param {string|null} parentId
+ * @param {number|undefined} position
+ * @param {BlockNode[]} nodes
+ */
+export function insertPatternNodes(regionId, parentId, position, nodes) {
+	if (!Array.isArray(nodes) || nodes.length === 0) return null;
+	const cloned = nodes.map((n) => cloneForPaste(n, makeBlockId));
+	let firstId = null;
+	state.update((s) => {
+		let nextTree = s.tree;
+		let cursor = position;
+		for (const item of cloned) {
+			const toInsert = !parentId && item.type !== 'container'
+				? { id: makeBlockId(), type: 'container', content: {}, element: {}, children: [item] }
+				: item;
+			if (!canPlaceBlock({ tree: nextTree, blockTypes: s.blockTypes, type: toInsert.type, parentId, position: cursor ?? 0 })) {
+				continue;
+			}
+			if (!firstId) firstId = toInsert.id;
+			nextTree = insertNode(nextTree, regionId, parentId, toInsert, cursor);
+			if (typeof cursor === 'number') cursor += 1;
+		}
+		if (!firstId) return s;
+		return pushHistory(s, nextTree);
+	});
+	return firstId;
+}
+
+/**
+ * @param {number} componentId
+ */
+export async function expandReusableBlock(componentId) {
+	const res = await fetch(`${get(apiBase)}/editor/reusable-blocks/${Number(componentId)}/expand`, {
+		credentials: 'same-origin',
+		headers: { ...authHeader(get(apiToken)) },
+	});
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok || !Array.isArray(data.nodes)) {
+		throw new Error(data.error || 'Failed to expand synced component.');
+	}
+	return data.nodes;
+}
+
+/**
+ * @param {string} nodeId
+ */
+export async function detachSyncedComponent(nodeId) {
+	const node = searchNode(nodeId);
+	if (!node || node.type !== 'synced_component') return false;
+	const componentId = Number(node.content?.componentId ?? 0);
+	if (!componentId) return false;
+	let expanded;
+	try {
+		expanded = await expandReusableBlock(componentId);
+	} catch (err) {
+		notifications.notify({ type: 'error', message: err instanceof Error ? err.message : 'Failed to detach synced component.' });
+		return false;
+	}
+	if (expanded.length === 0) {
+		deleteBlock(nodeId);
+		return true;
+	}
+	const pathInfo = pathToNode(nodeId);
+	const isAtRegionRoot = Boolean(pathInfo && pathInfo.path.length === 1);
+	const cloned = expanded.map((n) => cloneForPaste(n, makeBlockId));
+	const replacement = isAtRegionRoot
+		? cloned.map((n) => (n.type === 'container' ? n : { id: makeBlockId(), type: 'container', content: {}, element: {}, children: [n] }))
+		: cloned;
+	state.update((s) => pushHistory(s, replaceNodeInTree(s.tree, nodeId, replacement)));
+	if (replacement[0]?.id) select(replacement[0].id);
+	notifications.notify({ type: 'info', message: 'Detached Synced Component into local blocks.' });
+	return true;
 }

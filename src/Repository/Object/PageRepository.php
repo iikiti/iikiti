@@ -5,6 +5,7 @@ namespace iikiti\CMS\Repository\Object;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\Persistence\ManagerRegistry;
+use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\ObjectRepository;
@@ -21,7 +22,8 @@ class PageRepository extends ObjectRepository
 		ManagerRegistry $registry,
 		SiteRegistry $siteRegistry,
 		DatabaseCacheManager $cacheManager,
-		string $entityClass = Page::class
+		string $entityClass = Page::class,
+		private readonly ?DatabaseTableNameResolver $tableNames = null,
 	) {
 		parent::__construct($registry, $siteRegistry, $cacheManager, $entityClass);
 	}
@@ -39,8 +41,9 @@ class PageRepository extends ObjectRepository
 		}
 
 		$connection = $this->getEntityManager()->getConnection();
-		$rawIds = $connection->fetchFirstColumn(
-			'SELECT o.id FROM object_lookup o WHERE o.site_id = :siteId AND o.type = :type AND (o.is_published IS NULL OR (o.is_published = true AND (o.unpublish_at IS NULL OR o.unpublish_at > CURRENT_TIMESTAMP))) AND o.id > :afterId ORDER BY o.id ASC LIMIT :limit',
+		$sqlIds = 'SELECT o.id, o.page_path FROM object_lookup o WHERE o.site_id = :siteId AND o.type = :type AND (o.is_published IS NULL OR (o.is_published = true AND (o.unpublish_at IS NULL OR o.unpublish_at > CURRENT_TIMESTAMP))) AND o.id > :afterId ORDER BY o.id ASC LIMIT :limit';
+		$rawRows = $connection->fetchAllAssociative(
+			null !== $this->tableNames ? $this->tableNames->qualifySql($sqlIds) : $sqlIds,
 			[
 				'siteId' => $siteId,
 				'type' => 'page',
@@ -54,13 +57,18 @@ class PageRepository extends ObjectRepository
 				'limit' => ParameterType::INTEGER,
 			],
 		);
-		if ([] === $rawIds) {
+		if ([] === $rawRows) {
 			return [];
 		}
 
-		$ids = array_map(static fn (mixed $id): int => (int) $id, $rawIds);
+		$ids = array_map(static fn (array $row): int => (int) $row['id'], $rawRows);
+		$pathsById = [];
+		foreach ($rawRows as $row) {
+			$pathsById[(int) $row['id']] = is_string($row['page_path'] ?? null) && '' !== $row['page_path'] ? $row['page_path'] : null;
+		}
+		$sqlProps = 'SELECT object_id, name, value FROM object_properties WHERE object_id IN (:ids) AND name IN (:names) AND secret = false';
 		$rows = $connection->fetchAllAssociative(
-			'SELECT object_id, name, value FROM object_properties WHERE object_id IN (:ids) AND name IN (:names) AND secret = false',
+			null !== $this->tableNames ? $this->tableNames->qualifySql($sqlProps) : $sqlProps,
 			[
 				'ids' => $ids,
 				'names' => ['slug', 'settings'],
@@ -73,7 +81,7 @@ class PageRepository extends ObjectRepository
 
 		$byId = [];
 		foreach ($ids as $id) {
-			$byId[$id] = ['id' => $id, 'slug' => null, 'settings' => []];
+			$byId[$id] = ['id' => $id, 'slug' => $pathsById[$id] ?? null, 'settings' => []];
 		}
 
 		foreach ($rows as $row) {
@@ -83,7 +91,7 @@ class PageRepository extends ObjectRepository
 			}
 			$rawValue = $row['value'];
 			$decoded = is_string($rawValue) ? json_decode($rawValue, true) : $rawValue;
-			if ('slug' === $row['name'] && is_string($decoded)) {
+			if ('slug' === $row['name'] && is_string($decoded) && null === $byId[$objectId]['slug']) {
 				$byId[$objectId]['slug'] = $decoded;
 			} elseif ('settings' === $row['name'] && is_array($decoded)) {
 				$byId[$objectId]['settings'] = $decoded;

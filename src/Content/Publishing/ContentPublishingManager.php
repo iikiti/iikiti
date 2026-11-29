@@ -228,7 +228,7 @@ final readonly class ContentPublishingManager
 		$this->entityManager->flush();
 
 		$instance = $this->ensureActiveInstance($subject, $state, $actor);
-		$enabled = $this->workflowInstances->getEnabledTransitions($instance, $actor);
+		$enabled = array_column($this->workflowInstances->getEnabledTransitionMetadata($instance, $actor, $subject), 'name');
 		if (in_array('publish_now', $enabled, true)) {
 			$this->workflowInstances->applyTransition($instance, 'publish_now', $actor);
 			$fresh = $this->states->findByObjectId($subject->objectId) ?? $state;

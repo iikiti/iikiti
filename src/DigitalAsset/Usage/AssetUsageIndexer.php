@@ -10,6 +10,7 @@ use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\DigitalAssetUsage;
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Page;
+use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\ObjectProperty;
@@ -237,6 +238,9 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 		if ($object instanceof Template) {
 			return 'template';
 		}
+		if ($object instanceof ReusableBlock) {
+			return 'reusable_block';
+		}
 		if ($object instanceof Site) {
 			return 'site';
 		}
@@ -262,7 +266,7 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 			: (int) $entity->getSiteId();
 
 		$propertySpecs = match ($contextType) {
-			'template' => [
+			'template', 'reusable_block' => [
 				['name' => 'blocks', 'isDraft' => false],
 				['name' => 'blocks_draft', 'isDraft' => true],
 				['name' => 'settings', 'isDraft' => false],

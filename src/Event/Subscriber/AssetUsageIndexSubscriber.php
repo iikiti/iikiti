@@ -13,6 +13,7 @@ use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Page;
+use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\ObjectProperty;
@@ -143,6 +144,7 @@ final class AssetUsageIndexSubscriber implements ResetInterface
 	{
 		return $entity instanceof Page
 			|| $entity instanceof Template
+			|| $entity instanceof ReusableBlock
 			|| $entity instanceof Site
 			|| $entity instanceof Application;
 	}

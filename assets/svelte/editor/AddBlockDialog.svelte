@@ -7,9 +7,16 @@
 		select,
 		searchNode,
 		pathToNode,
+		reusableBlocks,
+		reusableBlocksLoading,
+		fetchReusableBlocks,
+		insertSyncedComponent,
+		insertPatternNodes,
 	} from './state';
+	import type { BlockNode } from './state';
 	import ModalDialog from '$components/ModalDialog.svelte';
 	import Icon from '$components/Icon.svelte';
+	import { notifications } from '$framework/notifications.js';
 
 	/**
 	 * Shared "Add block" dialog. Opened through the `addBlockDialog` store in
@@ -63,6 +70,29 @@
 	});
 
 	let search = $state('');
+	let activeTab = $state<'blocks' | 'synced' | 'pattern'>('blocks');
+
+	$effect(() => {
+		if (context) {
+			activeTab = 'blocks';
+			void fetchReusableBlocks();
+		}
+	});
+
+	const filteredReusable = $derived.by(() => {
+		if (activeTab === 'blocks' || !context) return [];
+		if (activeTab === 'synced' && context.parentId && context.allowedTypes.length > 0 && !context.allowedTypes.includes('synced_component')) {
+			return [];
+		}
+		const q = search.trim().toLowerCase();
+		return ($reusableBlocks ?? []).filter((item) => {
+			if (item['kind'] !== activeTab) return false;
+			if (!q) return true;
+			const title = String(item['title'] ?? '').toLowerCase();
+			const cat = String(item['category'] ?? '').toLowerCase();
+			return title.includes(q) || cat.includes(q);
+		});
+	});
 
 	/** True when the parent block is a query or sits inside one. */
 	function isInsideQuery(parentId: string): boolean {
@@ -108,6 +138,28 @@
 		select(id);
 		closeAddBlockDialog();
 	}
+
+	function insertReusable(item: Record<string, unknown>) {
+		if (!context) return;
+		if (item['kind'] === 'synced') {
+			const id = insertSyncedComponent(context.regionId, context.parentId, context.position, Number(item['id']));
+			if (!id) {
+				notifications.notify({ message: 'This synced component cannot be inserted in the selected location.', type: 'warning' });
+				return;
+			}
+			select(id);
+			closeAddBlockDialog();
+			return;
+		}
+		const nodes = Array.isArray(item['nodes']) ? (item['nodes'] as BlockNode[]) : [];
+		const id = insertPatternNodes(context.regionId, context.parentId, context.position, nodes);
+		if (!id) {
+			notifications.notify({ message: 'This starter pattern cannot be inserted in the selected location.', type: 'warning' });
+			return;
+		}
+		select(id);
+		closeAddBlockDialog();
+	}
 </script>
 
 {#if context}
@@ -118,36 +170,73 @@
 		onClose={closeAddBlockDialog}
 	>
 		<div class="iikiti-add-block" data-tour="editor.add-block">
+			<div class="iikiti-add-block__tabs" role="tablist" aria-label="Insert type">
+				<button type="button" role="tab" aria-selected={activeTab === 'blocks'} class:active={activeTab === 'blocks'} onclick={() => (activeTab = 'blocks')}>
+					Blocks
+				</button>
+				<button type="button" role="tab" aria-selected={activeTab === 'synced'} class:active={activeTab === 'synced'} onclick={() => (activeTab = 'synced')}>
+					Synced
+				</button>
+				<button type="button" role="tab" aria-selected={activeTab === 'pattern'} class:active={activeTab === 'pattern'} onclick={() => (activeTab = 'pattern')}>
+					Patterns
+				</button>
+			</div>
 			<input
 				type="search"
 				class="iikiti-add-block__search"
-				placeholder="Search blocks…"
+				placeholder={activeTab === 'blocks' ? 'Search blocks…' : 'Search reusable library…'}
 				aria-label="Search blocks"
 				bind:value={search}
 			/>
-			<div class="iikiti-add-block__list" role="listbox" aria-label="Block types">
-				{#if grouped.length === 0}
-					<p class="iikiti-add-block__empty">No matching block types.</p>
-				{/if}
-				{#each grouped as [cat, types] (cat)}
-					<div class="iikiti-add-block__group">
-						<div class="iikiti-add-block__label">{cat}</div>
-						{#each types as t (String(t.type))}
+			<div class="iikiti-add-block__list" aria-label="Block types">
+				{#if activeTab === 'blocks'}
+					{#if grouped.length === 0}
+						<p class="iikiti-add-block__empty">No matching block types.</p>
+					{/if}
+					{#each grouped as [cat, types] (cat)}
+						<div class="iikiti-add-block__group">
+							<div class="iikiti-add-block__label">{cat}</div>
+							{#each types as t (String(t.type))}
+								<button
+									type="button"
+									class="iikiti-add-block__item"
+									data-block-type={t.type}
+									title={String(t.label ?? t.type)}
+									onclick={() => insert(String(t.type))}
+								>
+									<span class="iikiti-add-block__icon" aria-hidden="true">
+										<Icon name={iconFor(t)} size={14} />
+									</span>
+									<span class="iikiti-add-block__name">{String(t.label ?? t.type)}</span>
+								</button>
+							{/each}
+						</div>
+					{/each}
+				{:else}
+					{#if $reusableBlocksLoading}
+						<p class="iikiti-add-block__empty">Loading…</p>
+					{:else if filteredReusable.length === 0}
+						<p class="iikiti-add-block__empty">No matching {activeTab === 'synced' ? 'synced components' : 'starter patterns'}.</p>
+					{:else}
+						{#each filteredReusable as item (String(item['id']))}
 							<button
 								type="button"
 								class="iikiti-add-block__item"
-								data-block-type={t.type}
-								title={String(t.label ?? t.type)}
-								onclick={() => insert(String(t.type))}
+								onclick={() => insertReusable(item)}
 							>
 								<span class="iikiti-add-block__icon" aria-hidden="true">
-									<Icon name={iconFor(t)} size={14} />
+									<Icon name={activeTab === 'synced' ? 'layers' : 'layout-template'} size={14} />
 								</span>
-								<span class="iikiti-add-block__name">{String(t.label ?? t.type)}</span>
+								<span class="iikiti-add-block__name">
+									{String(item['title'] ?? 'Untitled')}
+									{#if item['isGlobal']}
+										<small style="opacity:0.65;">(Global)</small>
+									{/if}
+								</span>
 							</button>
 						{/each}
-					</div>
-				{/each}
+					{/if}
+				{/if}
 			</div>
 		</div>
 	</ModalDialog>
@@ -158,6 +247,26 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
+	}
+	.iikiti-add-block__tabs {
+		display: flex;
+		gap: 4px;
+	}
+	.iikiti-add-block__tabs button {
+		flex: 1;
+		padding: 6px 8px;
+		font: inherit;
+		font-size: 0.9rem;
+		border: 1px solid var(--ik-panel-border, #d1d5db);
+		border-radius: 6px;
+		background: transparent;
+		color: var(--ik-panel-text, #111827);
+		cursor: pointer;
+	}
+	.iikiti-add-block__tabs button.active {
+		background: var(--ik-accent, #a6613c);
+		color: #fff;
+		border-color: var(--ik-accent, #a6613c);
 	}
 	.iikiti-add-block__search {
 		width: 100%;

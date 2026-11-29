@@ -66,6 +66,9 @@ export class ApiClient {
 	}
 
 	async request(path, options = {}) {
+		const normalizedPath = typeof path === 'string' && this.baseUrl && path.startsWith(`${this.baseUrl}/`)
+			? path.slice(this.baseUrl.length)
+			: path;
 		const headers = {
 			...this.getHeaders(options.body, options.siteHost ?? null),
 			...options.headers,
@@ -76,7 +79,7 @@ export class ApiClient {
 			delete headers['Content-Type'];
 		}
 
-		const response = await fetch(`${this.baseUrl}${path}`, {
+		const response = await fetch(`${this.baseUrl}${normalizedPath}`, {
 			...fetchOptions,
 			headers,
 		});
@@ -103,6 +106,49 @@ export class ApiClient {
 		}
 
 		return response.text();
+	}
+
+	/** @param {string} path */
+	get(path, options = {}) {
+		return this.request(path, { ...options, method: 'GET' });
+	}
+
+	/** @param {string} path */
+	post(path, body = undefined, options = {}) {
+		return this.request(path, {
+			...options,
+			method: 'POST',
+			body: body === undefined || typeof body === 'string' || (typeof FormData !== 'undefined' && body instanceof FormData)
+				? body
+				: JSON.stringify(body),
+		});
+	}
+
+	/** @param {string} path */
+	put(path, body = undefined, options = {}) {
+		return this.request(path, {
+			...options,
+			method: 'PUT',
+			body: body === undefined || typeof body === 'string' || (typeof FormData !== 'undefined' && body instanceof FormData)
+				? body
+				: JSON.stringify(body),
+		});
+	}
+
+	/** @param {string} path */
+	patch(path, body = undefined, options = {}) {
+		return this.request(path, {
+			...options,
+			method: 'PATCH',
+			body: body === undefined || typeof body === 'string' || (typeof FormData !== 'undefined' && body instanceof FormData)
+				? body
+				: JSON.stringify(body),
+		});
+	}
+
+	/** @param {string} path */
+	delete(path, options = {}) {
+		return this.request(path, { ...options, method: 'DELETE' });
 	}
 
 	/**

@@ -12,6 +12,7 @@ use iikiti\CMS\Content\Revision\RevisionState;
 use iikiti\CMS\Content\Revision\Target\SiteHomeRevisionTarget;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Page;
+use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
@@ -69,15 +70,28 @@ final class EditorSettingsManager
 		$class = match ($targetType) {
 			'page' => Page::class,
 			'template' => Template::class,
+			'reusable_block' => ReusableBlock::class,
 			default => null,
 		};
 		if (null === $class) {
 			return null;
 		}
 
-		$target = $this->entityManager->getRepository($class)->find($targetId);
+		$repo = $this->entityManager->getRepository($class);
+		$target = 'reusable_block' === $targetType
+			? $repo->find($targetId, null, null, ['filterBySite' => false, 'filterByPublished' => false])
+			: $repo->find($targetId);
+		if (!$target instanceof $class) {
+			return null;
+		}
 
-		return $target instanceof $class ? $target : null;
+		$targetSiteId = (int) $target->getSiteId();
+		$currentSiteId = null !== $currentSite ? (int) ($currentSite->getId() ?? 0) : 0;
+		if ($targetSiteId > 0 && $currentSiteId > 0 && $targetSiteId !== $currentSiteId) {
+			return null;
+		}
+
+		return $target;
 	}
 
 	/**
@@ -206,6 +220,7 @@ final class EditorSettingsManager
 
 		return match (true) {
 			$target instanceof Template => 'template',
+			$target instanceof ReusableBlock => 'reusable_block',
 			$target instanceof Site => SiteHomeRevisionTarget::TYPE,
 			default => 'object',
 		};

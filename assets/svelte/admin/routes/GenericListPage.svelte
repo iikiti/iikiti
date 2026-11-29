@@ -1,54 +1,58 @@
 <script lang="ts">
-	import { onMount, type Component } from 'svelte';
 	import DataTable from '$components/DataTable.svelte';
 	import PageHeader from '$components/PageHeader.svelte';
 	import LoadingState from '$components/LoadingState.svelte';
 	import ErrorBoundary from '$components/ErrorBoundary.svelte';
 	import EmptyState from '$components/EmptyState.svelte';
 	import Pagination from '$components/Pagination.svelte';
-	import SearchForm from '$components/SearchForm.svelte';
 	import type { AdminScreen, PagedResult } from '$types';
 
 	interface Props {
 		api: any;
 		debug?: boolean;
 		screen: AdminScreen | null;
+		onRowClick?: (row: Record<string, any>) => void;
 	}
 
-	let { api, debug = false, screen }: Props = $props();
+	let { api, debug = false, screen, onRowClick }: Props = $props();
 
 	let data: PagedResult<any> | null = $state(null);
 	let loading = $state(true);
 	let error: string | null = $state(null);
+	let currentPage = $state(1);
+	let loadSeq = 0;
 
 	const columns = $derived(screen?.config?.columns ?? []);
 
-	async function load() {
+	async function load(page = currentPage) {
 		if (!screen?.apiPath) {
 			error = 'No API path configured for this screen.';
 			loading = false;
 			return;
 		}
 
+		const seq = ++loadSeq;
 		loading = true;
 		error = null;
 		try {
-			data = await api.request(screen.apiPath);
-			if (data && !data.members) {
-				data = api.parsePaged(data);
-			}
+			const sep = screen.apiPath.includes('?') ? '&' : '?';
+			const res = await api.request(`${screen.apiPath}${sep}page=${page}`);
+			if (seq !== loadSeq) return;
+			data = res && !res.members ? api.parsePaged(res) : res;
 		} catch (e: any) {
+			if (seq !== loadSeq) return;
 			error = e.message ?? 'Failed to load data';
 		} finally {
-			loading = false;
+			if (seq === loadSeq) {
+				loading = false;
+			}
 		}
 	}
 
-	onMount(load);
-
 	$effect(() => {
 		if (screen) {
-			load();
+			currentPage = 1;
+			load(1);
 		}
 	});
 </script>
@@ -59,7 +63,7 @@
 	<PageHeader title={screen.title} description={screen.description} />
 
 	{#if error}
-		<ErrorBoundary message={error} onRetry={load} />
+		<ErrorBoundary message={error} onRetry={() => load(currentPage)} />
 	{:else if loading}
 		<LoadingState label={`Loading ${screen.title}…`} />
 	{:else if data && data.totalItems === 0}
@@ -68,13 +72,23 @@
 		<DataTable
 			data={data}
 			{columns}
-			onRowClick={() => {}}
+			onRowClick={(row: Record<string, any>) => {
+				if (onRowClick) {
+					onRowClick(row);
+				} else if (screen?.config?.editPath && row?.id !== undefined) {
+					window.location.hash = `#${screen.config.editPath}?id=${encodeURIComponent(String(row.id))}`;
+				}
+			}}
 		/>
 		<Pagination
 			currentPage={data.currentPage}
-			totalPages={Math.ceil(data.totalItems / data.itemsPerPage)}
+			totalPages={data.itemsPerPage > 0 ? Math.max(1, Math.ceil(data.totalItems / data.itemsPerPage)) : 1}
 			totalItems={data.totalItems}
 			itemsPerPage={data.itemsPerPage}
+			onPageChange={(page: number) => {
+				currentPage = page;
+				load(page);
+			}}
 		/>
 	{/if}
 {/if}

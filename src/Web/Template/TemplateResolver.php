@@ -37,7 +37,11 @@ final class TemplateResolver
 			if (null !== $templateId) {
 				$resolved = $this->em->find(Template::class, (int) $templateId);
 				if ($resolved instanceof Template) {
-					return $resolved;
+					$resolvedSiteId = (int) $resolved->getSiteId();
+					$contextSiteId = null !== $context->site ? (int) ($context->site->getId() ?? 0) : 0;
+					if (0 === $resolvedSiteId || $resolvedSiteId === $contextSiteId) {
+						return $resolved;
+					}
 				}
 			}
 		}
@@ -46,10 +50,14 @@ final class TemplateResolver
 			if (null !== $this->templateRepository) {
 				$candidates = $this->templateRepository->findBySiteWithProperties($context->site);
 			} else {
-				/** @var list<Template> $candidates */
-				$candidates = $this->em->createQuery('SELECT t FROM '.Template::class.' t WHERE t.site = :site')
-					->setParameter('site', $context->site)
+				$siteCandidates = $this->em->createQuery('SELECT t FROM '.Template::class.' t WHERE t.site = :site')
+					->setParameter('site', $context->site->getId())
 					->getResult();
+				/** @var list<Template> $globalCandidates */
+				$globalCandidates = $this->em->createQuery('SELECT t FROM '.Template::class.' t WHERE t.site = 0')
+					->getResult();
+				// Site-specific candidates precede global templates on equal priority.
+				$candidates = [...$siteCandidates, ...$globalCandidates];
 			}
 		} else {
 			$candidates = $this->em->getRepository(Template::class)->findAll();

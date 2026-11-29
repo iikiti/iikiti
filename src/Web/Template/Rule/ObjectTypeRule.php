@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Web\Template\Rule;
 
+use iikiti\CMS\Entity\LogicalObjectTypeInterface;
 use iikiti\CMS\Web\Template\TemplateResolutionContext;
 use iikiti\CMS\Web\Template\TemplateRuleInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
@@ -26,6 +27,10 @@ final class ObjectTypeRule implements TemplateRuleInterface
 		$expected = (string) ($config['type'] ?? '');
 		if ('' === $expected) {
 			return false;
+		}
+
+		if ($context->object instanceof LogicalObjectTypeInterface && $context->object->getLogicalObjectType() === $expected) {
+			return true;
 		}
 
 		$fqcn = $context->objectFqcn();

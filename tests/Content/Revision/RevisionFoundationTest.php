@@ -12,6 +12,7 @@ use iikiti\CMS\Content\Revision\RevisionSnapshot;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Security\PermissionChecker;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use PHPUnit\Framework\TestCase;
 
 final class RevisionFoundationTest extends TestCase
@@ -63,7 +64,10 @@ final class RevisionFoundationTest extends TestCase
 		$checker->method('canAccess')->willReturnCallback(
 			static fn (User $u, string $type, string $action): bool => 'Page' === $type && 'write' === $action,
 		);
-		$policy = new ContentAccessPolicy($checker);
+		$roleHierarchy = $this->createStub(\Symfony\Component\Security\Core\Role\RoleHierarchyInterface::class);
+		$roleHierarchy->method('getReachableRoleNames')->willReturn(['ROLE_SUPER_ADMIN']);
+		$siteAccess = new SiteAccessPolicy($this->createStub(\iikiti\CMS\Repository\Object\SiteRepository::class), $roleHierarchy);
+		$policy = new ContentAccessPolicy($checker, $siteAccess);
 
 		self::assertTrue($policy->canAccessContext($user, 'template', 'write'));
 		self::assertTrue($policy->canAccessContext($user, 'object', 'write'));

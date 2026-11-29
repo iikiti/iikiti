@@ -13,9 +13,12 @@ use iikiti\CMS\Entity\Object\Shell;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\ShellRepository;
+use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\CMS\Web\BlockEditor\Sanitize\BlockTreeSanitizer;
 use iikiti\CMS\Web\Template\ShellValidator;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -32,6 +35,8 @@ readonly class ShellProcessor implements ProcessorInterface
 		private EntityManagerInterface $entityManager,
 		private ShellValidator $validator,
 		private Security $security,
+		private ?BlockTreeSanitizer $treeSanitizer = null,
+		private ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
@@ -57,9 +62,21 @@ readonly class ShellProcessor implements ProcessorInterface
 
 	private function find(int|string|null $id): Shell
 	{
-		$shell = $this->shellRepository->find($id);
-		if (null === $shell) {
+		$shell = $this->shellRepository->find($id, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
+		if (!$shell instanceof Shell) {
 			throw new NotFoundHttpException(sprintf('Shell %s not found.', $id));
+		}
+
+		$currentSiteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+		$shellSiteId = (int) $shell->getSiteId();
+		if (0 !== $shellSiteId && $shellSiteId !== $currentSiteId) {
+			throw new NotFoundHttpException(sprintf('Shell %s not found.', $id));
+		}
+		if (0 === $shellSiteId) {
+			$user = $this->security->getUser();
+			if (!$user instanceof User || (null !== $this->siteAccessPolicy && !$this->siteAccessPolicy->isGlobalAdmin($user))) {
+				throw new AccessDeniedHttpException('Only global administrators can modify global shells.');
+			}
 		}
 
 		return $shell;
@@ -92,6 +109,9 @@ readonly class ShellProcessor implements ProcessorInterface
 			$this->assignOwnership($shell);
 		}
 
+		if (null !== $this->treeSanitizer) {
+			$blocks = $this->treeSanitizer->sanitizeNodeList($blocks);
+		}
 		$shell->setRole($role);
 		$shell->setName((string) ($resource->name ?? ''));
 		$shell->setPriority((int) ($resource->priority ?? 0));

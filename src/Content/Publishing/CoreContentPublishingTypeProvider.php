@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Content\Publishing;
 
+use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\Lexeme;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Shell;
@@ -50,6 +51,15 @@ final class CoreContentPublishingTypeProvider implements ContentPublishingTypePr
 			supportsUnpublish: true,
 			publishOnCreate: false,
 			supportsPreview: false,
+		);
+		yield new ContentPublishingTypeDefinition(
+			objectType: 'customcontententry',
+			entityClass: CustomContentEntry::class,
+			label: 'Custom Content Entry',
+			permissionObjectType: 'CustomContentEntry',
+			supportsUnpublish: true,
+			publishOnCreate: false,
+			supportsPreview: true,
 		);
 		yield new ContentPublishingTypeDefinition(
 			objectType: 'site_home',

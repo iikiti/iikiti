@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\CMS\Admin;
+
+use iikiti\CMS\ApiResource\AdminMenuItem;
+use iikiti\CMS\ApiResource\AdminScreen;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\Object\ContentTypeDefinitionRepository;
+
+/**
+ * Dynamically contributes admin sidebar menu items and screens for every active
+ * {@see ContentTypeDefinition} visible in the current site.
+ */
+final readonly class CustomContentAdminExtension implements AdminExtensionInterface
+{
+	public function __construct(
+		private ContentTypeDefinitionRepository $contentTypes,
+	) {
+	}
+
+	#[\Override]
+	public function getMenuItems(): array
+	{
+		try {
+			$siteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+			$items = [];
+			$order = 29;
+			foreach ($this->contentTypes->findAvailableForSite($siteId) as $ct) {
+				$items[] = AdminMenuItem::create(
+					$ct->getPluralLabel() ?: $ct->getLabel(),
+					'/content/entries/'.$ct->getSlug(),
+					'database',
+					$order--,
+					permission: 'CustomContentEntry:read',
+				);
+			}
+
+			return $items;
+		} catch (\Throwable) {
+			return [];
+		}
+	}
+
+	#[\Override]
+	public function getResources(): array
+	{
+		return [];
+	}
+
+	#[\Override]
+	public function getAdminScreens(): array
+	{
+		try {
+			$siteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+			$screens = [];
+			foreach ($this->contentTypes->findAvailableForSite($siteId) as $ct) {
+				$slug = $ct->getSlug();
+				$screens[] = new AdminScreen(
+					path: '/content/entries/'.$slug,
+					title: $ct->getPluralLabel() ?: $ct->getLabel(),
+					type: 'custom',
+					apiPath: '/admin/content-entries/'.$slug,
+					component: 'CustomContentEntries',
+					description: sprintf('Manage %s entries', $ct->getPluralLabel() ?: $ct->getLabel()),
+					config: ['typeSlug' => $slug],
+					permission: 'CustomContentEntry:read',
+				);
+			}
+
+			return $screens;
+		} catch (\Throwable) {
+			return [];
+		}
+	}
+}

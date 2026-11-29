@@ -17,10 +17,10 @@ final readonly class BlockContentKeys
 	) {
 	}
 
-	/** @param string $contextType `template` or `object` (any other value is treated as `object`) */
+	/** @param string $contextType `template`, `reusable_block`, or `object` (any other value is treated as `object`) */
 	public static function forContext(string $contextType): self
 	{
-		return 'template' === $contextType ?
+		return 'template' === $contextType || 'reusable_block' === $contextType ?
 			new self('blocks_draft', 'blocks', 'draft_version') :
 			new self('dynamic_blocks_draft', 'dynamic_blocks', 'dynamic_version');
 	}

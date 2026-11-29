@@ -27,6 +27,8 @@ use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderer;
 use iikiti\CMS\Web\BlockEditor\Twig\BlockTwigExtension;
 use iikiti\CMS\Web\BlockEditor\Twig\LocalizedTextExtension;
+use iikiti\CMS\Web\BlockEditor\Twig\RichTextSanitizerExtension;
+use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
 use iikiti\CMS\Web\Icon\IconFontAssets;
 use iikiti\CMS\Web\Template\ShellProvider;
 use iikiti\CMS\Web\Template\ShellResolver;
@@ -68,8 +70,10 @@ final class TemplateRendererTest extends TestCase
 			'strict_variables' => false,
 		]);
 		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(RichTextSanitizerExtension::class));
 		$blockTwig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
 			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => new LocalizedTextExtension(),
+			RichTextSanitizerExtension::class => static fn (): RichTextSanitizerExtension => new RichTextSanitizerExtension(new RichTextSanitizer()),
 		]));
 		$blockRenderer = new BlockRenderer(
 			new BlockTypeRegistry([new CoreBlockTypeProvider()]),
@@ -534,9 +538,11 @@ final class TemplateRendererTest extends TestCase
 		);
 		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
 		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(BlockTwigExtension::class));
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(RichTextSanitizerExtension::class));
 		$blockTwig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
 			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => $localized,
 			BlockTwigExtension::class => static fn (): BlockTwigExtension => $blockExtension,
+			RichTextSanitizerExtension::class => static fn (): RichTextSanitizerExtension => new RichTextSanitizerExtension(new RichTextSanitizer()),
 		]));
 		$blockRenderer = new BlockRenderer(
 			new BlockTypeRegistry([new CoreBlockTypeProvider(), new EmbedBlockTypeProvider()]),
@@ -645,9 +651,11 @@ final class TemplateRendererTest extends TestCase
 		);
 		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
 		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(BlockTwigExtension::class));
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(RichTextSanitizerExtension::class));
 		$blockTwig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
 			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => $localized,
 			BlockTwigExtension::class => static fn (): BlockTwigExtension => $blockExtension,
+			RichTextSanitizerExtension::class => static fn (): RichTextSanitizerExtension => new RichTextSanitizerExtension(new RichTextSanitizer()),
 		]));
 		$blockRenderer = new BlockRenderer(
 			new BlockTypeRegistry([new CoreBlockTypeProvider(), new EmbedBlockTypeProvider()]),
@@ -720,9 +728,11 @@ final class TemplateRendererTest extends TestCase
 		);
 		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
 		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(BlockTwigExtension::class));
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(RichTextSanitizerExtension::class));
 		$blockTwig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
 			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => $localized,
 			BlockTwigExtension::class => static fn (): BlockTwigExtension => $blockExtension,
+			RichTextSanitizerExtension::class => static fn (): RichTextSanitizerExtension => new RichTextSanitizerExtension(new RichTextSanitizer()),
 		]));
 		$blockRenderer = new BlockRenderer(
 			new BlockTypeRegistry([new CoreBlockTypeProvider(), new EmbedBlockTypeProvider()]),

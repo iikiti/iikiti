@@ -37,6 +37,7 @@ final class CoreBlockTypeProvider implements BlockTypeInterface
 			$this->image(),
 			$this->icon(),
 			$this->query(),
+			$this->syncedComponent(),
 		];
 
 		return array_map(CommonBlockFields::withCommonStyleFields(...), $types);
@@ -283,6 +284,24 @@ final class CoreBlockTypeProvider implements BlockTypeInterface
 			elementFields: CommonBlockFields::elementFields(),
 			defaults: ['content' => ['source' => 'objects', 'objectType' => '', 'filters' => [], 'limit' => 10, 'layout' => 'list'],
 				'style' => ['base' => ['columns' => 1]]],
+		);
+	}
+
+	private function syncedComponent(): BlockType
+	{
+		return new BlockType(
+			type: 'synced_component',
+			label: 'Synced Component',
+			category: 'reusable',
+			acceptsChildren: false,
+			contentFields: [
+				['key' => 'componentId', 'label' => 'Component', 'type' => 'reusable_component', 'required' => true],
+			],
+			styleFields: [],
+			renderTemplate: 'blocks/synced_component.twig',
+			editorComponent: 'SyncedComponentBlock',
+			elementFields: CommonBlockFields::elementFields(),
+			defaults: ['content' => ['componentId' => null], 'style' => ['base' => []]],
 		);
 	}
 }

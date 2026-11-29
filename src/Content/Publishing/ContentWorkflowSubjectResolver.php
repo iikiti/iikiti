@@ -7,6 +7,7 @@ namespace iikiti\CMS\Content\Publishing;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
@@ -72,6 +73,7 @@ final readonly class ContentWorkflowSubjectResolver implements WorkflowSubjectRe
 
 		$revisionType = match (true) {
 			'template' === $rawType || $object instanceof Template => 'template',
+			'reusableblock' === $rawType || $object instanceof ReusableBlock => 'reusable_block',
 			null !== $this->revisionTargets->get($rawType) => $rawType,
 			null !== $this->revisionTargets->get('object') && in_array($rawType, ['page', 'object'], true) => 'object',
 			default => null,
@@ -98,7 +100,7 @@ final readonly class ContentWorkflowSubjectResolver implements WorkflowSubjectRe
 		}
 
 		$objectSiteId = (int) $subject->object->getSiteId();
-		if (0 === $objectSiteId && 'template' === $subject->objectType) {
+		if (0 === $objectSiteId && in_array($subject->objectType, ['template', 'reusableblock'], true)) {
 			return true;
 		}
 
@@ -109,6 +111,10 @@ final readonly class ContentWorkflowSubjectResolver implements WorkflowSubjectRe
 	{
 		if ($this->accessPolicy->isGlobalAdmin($actor)) {
 			return true;
+		}
+
+		if (0 === (int) $subject->object->getSiteId() && 'site_home' !== $subject->objectType) {
+			return false;
 		}
 
 		if (null !== $subject->revisionTarget) {

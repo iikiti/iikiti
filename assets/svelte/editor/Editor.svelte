@@ -1,10 +1,12 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
-	import { mount, unmount } from 'svelte';
-	import { regions, init, layersOpen, activeRegion, select, addBlockDialog, authHeader, contentReplacedNotice, currentEpoch, reloadEditorLatest, previewLinksModalOpen } from './state';
+	import { onMount, onDestroy, mount, unmount } from 'svelte';
+	import { get } from 'svelte/store';
+	import { regions, init, layersOpen, activeRegion, select, selected, addBlockDialog, authHeader, contentReplacedNotice, currentEpoch, reloadEditorLatest, previewLinksModalOpen } from './state';
+	import { notifications } from '$framework/notifications.js';
 	import Region from './Region.svelte';
 	import LayerMenu from './LayerMenu.svelte';
 	import AddBlockDialog from './AddBlockDialog.svelte';
+	import SaveReusableBlockDialog from './SaveReusableBlockDialog.svelte';
 	import LayoutDialog from './LayoutDialog.svelte';
 	import PreviewLinksModal from './PreviewLinksModal.svelte';
 	import Toolbar from './Toolbar.svelte';
@@ -17,6 +19,7 @@
 	import { registerCoreSidebar } from './coreSidebar.js';
 	import { setActiveSection } from './extensions.js';
 	import { registerCoreBlockActions, handleDeleteKey } from './coreBlockActions.js';
+	import { connectCollab, disconnectCollab } from './collab.js';
 
 	export interface Props {
 		config: Record<string, unknown>;
@@ -29,7 +32,7 @@
 	let sidebarApp: ReturnType<typeof mount> | null = null;
 	let sidebarBar: { destroy(): void } | null = null;
 	let sidebarSide = $state(initialSide());
-	let roomPollTimer: ReturnType<typeof setInterval> | null = null;
+	let destroyed = false;
 
 	const SIDES = ['left', 'right', 'top', 'bottom'];
 
@@ -151,46 +154,36 @@
 			credentials: 'include',
 			headers: authHeader(token),
 		});
+		if (destroyed) return;
+		if (!res.ok) {
+			notifications.notify({ message: `Failed to load editor context (${res.status}).`, type: 'error' });
+			return;
+		}
 		const data = (await res.json().catch(() => ({ blockTypes: [] }))) as {
 			blockTypes?: Array<Record<string, unknown>>;
 			iconSvgs?: Record<string, string>;
 			iconGlyphs?: Record<string, string>;
 		};
+		if (destroyed) return;
 		blockTypesList = data.blockTypes ?? [];
 		// Icon markup is server-generated; the canvas reads it from config (see state.js iconSvgs).
 		init({ ...config, iconSvgs: data.iconSvgs ?? {}, iconGlyphs: data.iconGlyphs ?? {} }, blockTypesList);
 
 		await loadPluginEditorUis();
+		if (destroyed) return;
 
-		// Best-effort presence probe + epoch polling for the realtime room (Yjs relay is a Node sidecar).
-		const contextType = config['contextType'] as string | undefined;
-		const contextId = config['contextId'] as string | number | undefined;
-		const pollRoom = async () => {
-			if (!contextType || contextId === undefined || contextId === null) return;
-			const url = `${config['apiBase'] ?? '/api'}/editor/room/${encodeURIComponent(contextType)}/${encodeURIComponent(String(contextId))}?token=${encodeURIComponent(token ?? '')}&epoch=${encodeURIComponent(String($currentEpoch))}`;
-			try {
-				const roomRes = await fetch(url, { credentials: 'same-origin' });
-				const roomData = await roomRes.json().catch(() => null);
-				if (roomRes.status === 409 || (roomData?.contentReplaced && Number(roomData.epoch ?? 0) !== $currentEpoch)) {
-					const by = roomData?.contentReplaced?.authorLabel ? ` by ${roomData.contentReplaced.authorLabel}` : '';
-					contentReplacedNotice.set({
-						reason: 'epoch',
-						message: `Content was restored or replaced${by}. Reload the latest draft before continuing.`,
-					});
-				}
-			} catch {
-				/* ignore transient network errors */
-			}
-		};
-		if (contextType && contextId !== undefined && contextId !== null) {
-			void pollRoom();
-			roomPollTimer = setInterval(() => void pollRoom(), 15000);
-		}
+		await connectCollab(
+			{ ...config, blockTypes: blockTypesList },
+			{
+				getSelectedBlockId: () => get(selected),
+				getLocale: () => (typeof config['contentLocale'] === 'string' && config['contentLocale'] ? config['contentLocale'] : null),
+			},
+		);
 	});
 
 	onDestroy(() => {
-		if (roomPollTimer) clearInterval(roomPollTimer);
-		roomPollTimer = null;
+		destroyed = true;
+		disconnectCollab();
 		window.removeEventListener('keydown', handleDeleteKey);
 		if (toolbarApp) unmount(toolbarApp);
 		toolbarApp = null;
@@ -236,6 +229,8 @@
 	{#if $addBlockDialog}
 		<AddBlockDialog />
 	{/if}
+
+	<SaveReusableBlockDialog />
 
 	<LayoutDialog />
 

@@ -18,9 +18,9 @@ use Symfony\Component\DependencyInjection\Attribute\Exclude;
  * records the publish revision.
  */
 #[Exclude]
-final class RecordingSaveWorkflow implements SaveWorkflowInterface
+final class RecordingSaveWorkflow implements LocaleAwareSaveWorkflowInterface
 {
-	private const TARGET_TYPES = ['template', 'object'];
+	private const TARGET_TYPES = ['template', 'object', 'reusable_block'];
 
 	public function __construct(
 		private readonly SaveWorkflowInterface $inner,
@@ -38,13 +38,29 @@ final class RecordingSaveWorkflow implements SaveWorkflowInterface
 	#[\Override]
 	public function save(string $contextType, int $contextId, array $tree, ?string $ifMatchVersion, User $user): array
 	{
+		return $this->saveForLocale($contextType, $contextId, $tree, $ifMatchVersion, $user, null);
+	}
+
+	#[\Override]
+	public function saveForLocale(
+		string $contextType,
+		int $contextId,
+		array $tree,
+		?string $ifMatchVersion,
+		User $user,
+		?string $contentLocale = null,
+	): array {
+		$dispatch = fn (): array => null !== $contentLocale && $this->inner instanceof LocaleAwareSaveWorkflowInterface
+			? $this->inner->saveForLocale($contextType, $contextId, $tree, $ifMatchVersion, $user, $contentLocale)
+			: $this->inner->save($contextType, $contextId, $tree, $ifMatchVersion, $user);
+
 		if (!in_array($contextType, self::TARGET_TYPES, true)) {
-			return $this->inner->save($contextType, $contextId, $tree, $ifMatchVersion, $user);
+			return $dispatch();
 		}
 
-		$result = $this->lock->run($contextType, $contextId, function ($provider, $target, $now) use ($contextType, $contextId, $tree, $ifMatchVersion, $user): array {
+		$result = $this->lock->run($contextType, $contextId, function ($provider, $target, $now) use ($contextType, $user, $dispatch): array {
 			$before = $provider->snapshot($target, RevisionState::Draft);
-			$result = $this->inner->save($contextType, $contextId, $tree, $ifMatchVersion, $user);
+			$result = $dispatch();
 			if (true === ($result['ok'] ?? false)) {
 				$this->recorder->captureDraft($contextType, $target, $before, $user, $now);
 				$this->recorder->noteDraftSaved($target, $user, $now);
@@ -54,20 +70,34 @@ final class RecordingSaveWorkflow implements SaveWorkflowInterface
 		});
 
 		// Unknown target: let the inner workflow produce its own "not found" result.
-		return $result ?? $this->inner->save($contextType, $contextId, $tree, $ifMatchVersion, $user);
+		return $result ?? $dispatch();
 	}
 
 	#[\Override]
 	public function publish(string $contextType, int $contextId, User $user): array
 	{
+		return $this->publishForLocale($contextType, $contextId, $user, null);
+	}
+
+	#[\Override]
+	public function publishForLocale(
+		string $contextType,
+		int $contextId,
+		User $user,
+		?string $contentLocale = null,
+	): array {
+		$dispatch = fn (): array => null !== $contentLocale && $this->inner instanceof LocaleAwareSaveWorkflowInterface
+			? $this->inner->publishForLocale($contextType, $contextId, $user, $contentLocale)
+			: $this->inner->publish($contextType, $contextId, $user);
+
 		if (!in_array($contextType, self::TARGET_TYPES, true)) {
-			return $this->inner->publish($contextType, $contextId, $user);
+			return $dispatch();
 		}
 
-		$result = $this->lock->run($contextType, $contextId, function ($provider, $target, $now) use ($contextType, $contextId, $user): array {
+		$result = $this->lock->run($contextType, $contextId, function ($provider, $target, $now) use ($contextType, $user, $dispatch): array {
 			$draft = $provider->snapshot($target, RevisionState::Draft);
-			$result = $this->inner->publish($contextType, $contextId, $user);
-			if (true === $result['ok']) {
+			$result = $dispatch();
+			if (true === ($result['ok'] ?? false)) {
 				$this->recorder->captureDraft($contextType, $target, $draft, $user, $now, force: true);
 				$this->recorder->record(
 					$contextType,
@@ -84,6 +114,6 @@ final class RecordingSaveWorkflow implements SaveWorkflowInterface
 			return $result;
 		});
 
-		return $result ?? $this->inner->publish($contextType, $contextId, $user);
+		return $result ?? $dispatch();
 	}
 }

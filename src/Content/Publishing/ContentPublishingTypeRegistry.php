@@ -86,7 +86,11 @@ final class ContentPublishingTypeRegistry
 	{
 		$normalized = strtolower(trim($type));
 
-		return 'object' === $normalized ? 'page' : $normalized;
+		return match ($normalized) {
+			'object' => 'page',
+			'reusable_block' => 'reusableblock',
+			default => $normalized,
+		};
 	}
 
 	/** @return array<string, ContentPublishingTypeDefinition> */

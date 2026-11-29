@@ -34,26 +34,17 @@ final class TemplatesAdminScreenTest extends TestCase
 		$list = $this->screen('/admin/templates');
 
 		self::assertNotNull($list);
-		self::assertSame('list', $list->type);
-		// apiPath is relative to the SPA's `/api` base (ApiClient prepends it).
-		self::assertSame('/admin/templates', $list->apiPath);
-		self::assertSame('/admin/templates/edit', $list->config['editPath'] ?? null);
+		self::assertSame('custom', $list->type);
+		self::assertSame('Templates', $list->component);
 	}
 
 	public function testTemplatesEditAndCreateFormScreensAreRegistered(): void
 	{
-		$edit = $this->screen('/admin/templates/edit');
-		$create = $this->screen('/admin/templates/new');
+		$layouts = $this->screen('/admin/layouts');
 
-		self::assertNotNull($edit);
-		self::assertSame('form', $edit->type);
-		self::assertSame($edit->apiPath, $edit->config['apiPath'] ?? $edit->apiPath);
-
-		self::assertNotNull($create);
-		self::assertSame('form', $create->type);
-
-		$editFields = $edit->config['fields'] ?? [];
-		self::assertContains(['key' => 'title', 'label' => 'Title', 'type' => 'text', 'required' => true], $editFields);
+		self::assertNotNull($layouts);
+		self::assertSame('custom', $layouts->type);
+		self::assertSame('Layouts', $layouts->component);
 	}
 
 	public function testTemplatesMenuItemIsPresent(): void

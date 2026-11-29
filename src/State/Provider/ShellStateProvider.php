@@ -8,12 +8,14 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use iikiti\CMS\ApiResource\ShellResource;
 use iikiti\CMS\Entity\Object\Shell;
+use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\ShellRepository;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Read side for the Layouts admin screen: list and fetch global shells.
+ * Read side for the Layouts admin screen: list and fetch shells scoped to the
+ * current site plus global (`site_id = 0`) shells.
  *
  * @implements ProviderInterface<ShellResource>
  */
@@ -28,9 +30,15 @@ readonly class ShellStateProvider implements ProviderInterface
 	#[\Override]
 	public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array|null
 	{
+		$siteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+
 		if ('admin_shell_get' === $operation->getName()) {
-			$shell = $this->shellRepository->find($uriVariables['id'] ?? null);
+			$shell = $this->shellRepository->find($uriVariables['id'] ?? null, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
 			if (!$shell instanceof Shell) {
+				throw new NotFoundHttpException('Shell not found.');
+			}
+			$shellSiteId = (int) $shell->getSiteId();
+			if (0 !== $shellSiteId && $shellSiteId !== $siteId) {
 				throw new NotFoundHttpException('Shell not found.');
 			}
 
@@ -38,7 +46,16 @@ readonly class ShellStateProvider implements ProviderInterface
 		}
 
 		/** @var list<Shell> $shells */
-		$shells = $this->shellRepository->findAll();
+		$shells = $this->shellRepository->createQueryBuilder('s', null, ['filterBySite' => false, 'filterByPublished' => false])
+			->leftJoin('s.properties', 'props')
+			->addSelect('props')
+			->where('s.site IN (:siteIds)')
+			->setParameter('siteIds', [$siteId, 0])
+			->orderBy('s.id', 'ASC')
+			->getQuery()
+			->getResult();
+
+		usort($shells, static fn (Shell $a, Shell $b): int => $a->getPriority() <=> $b->getPriority());
 
 		return array_map(static fn (Shell $shell): ShellResource => ShellResource::fromEntity($shell), $shells);
 	}

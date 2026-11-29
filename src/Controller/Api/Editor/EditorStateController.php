@@ -13,7 +13,10 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\MfaAuthenticationGate;
 use iikiti\CMS\Security\PermissionChecker;
+use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Web\BlockEditor\BlockEditorComponent;
 use iikiti\CMS\Web\BlockEditor\CustomCssCompilerInterface;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsHandlerInterface;
@@ -21,6 +24,8 @@ use iikiti\CMS\Web\BlockEditor\EditorSettingsManager;
 use iikiti\CMS\Web\BlockEditor\Query\QueryFieldCatalog;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderer;
+use iikiti\CMS\Web\BlockEditor\Sanitize\BlockTreeSanitizer;
+use iikiti\CMS\Web\BlockEditor\Workflow\LocaleAwareSaveWorkflowInterface;
 use iikiti\CMS\Web\BlockEditor\Workflow\SaveWorkflowRegistry;
 use iikiti\CMS\Web\Icon\IconResolver;
 use iikiti\CMS\Workflow\Policy\WorkflowAccessPolicy;
@@ -51,6 +56,7 @@ class EditorStateController extends AppController
 		#[AutowireIterator('iikiti.cms.editor_settings_handler')]
 		private readonly iterable $settingsHandlers = [],
 		private readonly ?ContentPublishingManager $publishingManager = null,
+		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -149,8 +155,26 @@ class EditorStateController extends AppController
 		}
 		$payload = $this->payload($request);
 		$tree = is_array($payload['tree'] ?? null) ? $this->stripCssPreviewData($payload['tree']) : [];
+		$rawLocale = is_string($payload['contentLocale'] ?? null) && '' !== trim($payload['contentLocale'])
+			? trim($payload['contentLocale'])
+			: null;
+		$contentLocale = null;
+		if (null !== $rawLocale) {
+			try {
+				$parsedLocale = LocaleTag::tryFromString($rawLocale);
+			} catch (\InvalidArgumentException) {
+				$parsedLocale = null;
+			}
+			if (null === $parsedLocale) {
+				return $this->json(['error' => sprintf('Invalid contentLocale "%s".', $rawLocale)], Response::HTTP_BAD_REQUEST);
+			}
+			$contentLocale = $parsedLocale->getTag();
+		}
 
-		$result = $workflows->default()->save($type, (int) $id, $tree, $request->headers->get('If-Match'), $user);
+		$workflow = $workflows->default();
+		$result = $workflow instanceof LocaleAwareSaveWorkflowInterface && null !== $contentLocale
+			? $workflow->saveForLocale($type, (int) $id, $tree, $request->headers->get('If-Match'), $user, $contentLocale)
+			: $workflow->save($type, (int) $id, $tree, $request->headers->get('If-Match'), $user);
 		if (true === ($result['ok'] ?? false)) {
 			$this->publishingManager?->onDraftSaved($type, (int) $id, $user);
 		}
@@ -170,16 +194,39 @@ class EditorStateController extends AppController
 			return $forbidden ?? $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
+		$payload = $this->payload($request);
+		$rawLocale = is_string($payload['contentLocale'] ?? null) && '' !== trim($payload['contentLocale'])
+			? trim($payload['contentLocale'])
+			: null;
+		$contentLocale = null;
+		if (null !== $rawLocale) {
+			try {
+				$parsedLocale = LocaleTag::tryFromString($rawLocale);
+			} catch (\InvalidArgumentException) {
+				$parsedLocale = null;
+			}
+			if (null === $parsedLocale) {
+				return $this->json(['error' => sprintf('Invalid contentLocale "%s".', $rawLocale)], Response::HTTP_BAD_REQUEST);
+			}
+			$contentLocale = $parsedLocale->getTag();
+		}
+		$workflow = $workflows->default();
+
 		if (null !== $this->publishingManager) {
 			$outcome = $this->publishingManager->requestPublish($type, (int) $id, $user);
 			if (!$outcome['ok']) {
 				return $this->json($outcome, Response::HTTP_CONFLICT);
 			}
+			if (null !== $contentLocale && $workflow instanceof LocaleAwareSaveWorkflowInterface && !($outcome['workflowRequired'] ?? false)) {
+				$workflow->publishForLocale($type, (int) $id, $user, $contentLocale);
+			}
 
 			return $this->json($outcome);
 		}
 
-		$result = $workflows->default()->publish($type, (int) $id, $user);
+		$result = $workflow instanceof LocaleAwareSaveWorkflowInterface && null !== $contentLocale
+			? $workflow->publishForLocale($type, (int) $id, $user, $contentLocale)
+			: $workflow->publish($type, (int) $id, $user);
 
 		return $this->json($result);
 	}
@@ -202,7 +249,7 @@ class EditorStateController extends AppController
 			return $badRequest;
 		}
 		$customHandler = $this->findHandlerForTarget($targetType);
-		if (!in_array($targetType, ['page', 'template'], true) && null === $customHandler) {
+		if (!in_array($targetType, ['page', 'template', 'reusable_block'], true) && null === $customHandler) {
 			return $this->json(['error' => 'Settings target provider is unavailable'], Response::HTTP_SERVICE_UNAVAILABLE);
 		}
 		[$target, $targetError] = $this->authorizeAndLoadSettingsTarget(
@@ -266,7 +313,7 @@ class EditorStateController extends AppController
 			return $badRequest;
 		}
 		$customHandler = $this->findHandlerForTarget($targetType);
-		if (!in_array($targetType, ['page', 'template'], true) && null === $customHandler) {
+		if (!in_array($targetType, ['page', 'template', 'reusable_block'], true) && null === $customHandler) {
 			return $this->json(['error' => 'Settings target provider is unavailable'], Response::HTTP_SERVICE_UNAVAILABLE);
 		}
 		[$target, $targetError] = $this->authorizeAndLoadSettingsTarget(
@@ -317,13 +364,27 @@ class EditorStateController extends AppController
 	}
 
 	#[Route('/api/editor/render-block', name: 'api_editor_render_block', methods: ['POST'])]
-	public function renderBlockFragment(Request $request, BlockRenderer $blockRenderer): Response
-	{
-		if (!$this->isGranted('IS_AUTHENTICATED_REMEMBERED')) {
+	public function renderBlockFragment(
+		Request $request,
+		BlockRenderer $blockRenderer,
+		PermissionChecker $permissionChecker,
+		MfaAuthenticationGate $mfaGate,
+		BlockTreeSanitizer $treeSanitizer,
+	): Response {
+		$user = $this->getUser();
+		if (!$user instanceof User || !$mfaGate->allowsFullyAuthenticatedUser()) {
 			return new Response('', Response::HTTP_UNAUTHORIZED);
+		}
+		if (
+			!$this->can($user, $permissionChecker, 'template', 'write')
+			&& !$this->can($user, $permissionChecker, 'page', 'write')
+			&& !$this->can($user, $permissionChecker, 'reusable_block', 'write')
+		) {
+			return new Response('', Response::HTTP_FORBIDDEN);
 		}
 		$payload = $this->payload($request);
 		$node = is_array($payload['block'] ?? null) ? (array) $payload['block'] : ['type' => 'unknown'];
+		$node = $treeSanitizer->sanitizeNode($node);
 		$html = $blockRenderer->renderNode($node, new BlockRenderContext(editorMode: true, canEdit: true));
 
 		return new Response($html, Response::HTTP_OK, ['Content-Type' => 'text/html; charset=utf-8']);
@@ -401,7 +462,8 @@ class EditorStateController extends AppController
 			return $handler->authorizeAndLoadTarget($targetType, $targetId, $user, $action);
 		}
 
-		$target = $settingsManager->findTarget($targetType, $targetId);
+		$currentSite = \iikiti\CMS\Registry\SiteRegistry::hasCurrent() ? \iikiti\CMS\Registry\SiteRegistry::getCurrent() : null;
+		$target = $settingsManager->findTarget($targetType, $targetId, $currentSite);
 		if (null === $target) {
 			return [null, $this->json(['error' => 'Settings target not found'], Response::HTTP_NOT_FOUND)];
 		}
@@ -419,7 +481,7 @@ class EditorStateController extends AppController
 		string $action,
 		DbObject $target,
 	): bool {
-		return (new ContentAccessPolicy($pc))->canAccessTarget($user, $type, $action, $target);
+		return (new ContentAccessPolicy($pc, $this->siteAccessPolicy))->canAccessTarget($user, $type, $action, $target);
 	}
 
 	private function auditObjectType(string $targetType): string
@@ -434,6 +496,7 @@ class EditorStateController extends AppController
 
 		return match ($targetType) {
 			'template' => 'Template',
+			'reusable_block' => 'ReusableBlock',
 			default => 'Page',
 		};
 	}
@@ -489,7 +552,7 @@ class EditorStateController extends AppController
 		$validatedId = is_int($id) || is_string($id) ?
 			filter_var((string) $id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) :
 			false;
-		$supportedTypes = ['page', 'template'];
+		$supportedTypes = ['page', 'template', 'reusable_block'];
 		if (is_string($type) && null !== $this->findHandlerForTarget($type)) {
 			$supportedTypes[] = $type;
 		}

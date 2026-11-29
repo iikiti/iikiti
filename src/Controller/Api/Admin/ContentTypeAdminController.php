@@ -1,0 +1,263 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\CMS\Controller\Api\Admin;
+
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Controller\AppController;
+use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Entity\Object\ContentTypeDefinition;
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Plugin\ObjectPropertyDefinitionRegistry;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\Object\ContentTypeDefinitionRepository;
+use iikiti\CMS\Security\PermissionChecker;
+use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\CMS\Web\CustomContent\CustomContentEntryValidator;
+use iikiti\CMS\Web\Routing\ReservedRoutePrefixRegistry;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+#[AsController]
+#[IsGranted('ROLE_EDITOR')]
+class ContentTypeAdminController extends AppController
+{
+	#[Route('/api/admin/content-types', name: 'api_admin_content_types_list', methods: ['GET'])]
+	public function list(ContentTypeDefinitionRepository $repo, PermissionChecker $permissionChecker): JsonResponse
+	{
+		$user = $this->getUser();
+		if (!$user instanceof User || !$permissionChecker->canAccess($user, 'ContentTypeDefinition', 'read')) {
+			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+		$siteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+
+		return $this->json([
+			'items' => array_map(fn (ContentTypeDefinition $ct): array => $this->serialize($ct), $repo->findAvailableForSite($siteId)),
+			'fieldTypes' => CustomContentEntryValidator::FIELD_TYPES,
+		]);
+	}
+
+	#[Route('/api/admin/content-types', name: 'api_admin_content_types_create', methods: ['POST'])]
+	public function create(
+		Request $request,
+		PermissionChecker $permissionChecker,
+		SiteAccessPolicy $siteAccessPolicy,
+		CustomContentEntryValidator $validator,
+		ReservedRoutePrefixRegistry $reservedPrefixes,
+		DatabaseTableNameResolver $tableNames,
+		EntityManagerInterface $entityManager,
+		ObjectPropertyDefinitionRegistry $registry,
+	): JsonResponse {
+		$user = $this->getUser();
+		if (!$user instanceof User || !$permissionChecker->canAccess($user, 'ContentTypeDefinition', 'write')) {
+			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+		$payload = json_decode((string) $request->getContent(), true);
+		if (!is_array($payload)) {
+			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
+		}
+
+		$scope = (string) ($payload['scope'] ?? 'site');
+		$siteId = 'global' === $scope ? 0 : (SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0);
+		if (0 === $siteId && !$siteAccessPolicy->isGlobalAdmin($user)) {
+			return $this->json(['error' => 'Only global administrators can create global content types.'], Response::HTTP_FORBIDDEN);
+		}
+
+		$slug = strtolower(trim((string) ($payload['slug'] ?? '')));
+		if (!preg_match('/^[a-z][a-z0-9_]{1,60}$/', $slug)) {
+			return $this->json(['error' => 'Content type slug must match /^[a-z][a-z0-9_]{1,60}$/.'], Response::HTTP_BAD_REQUEST);
+		}
+		$label = trim((string) ($payload['label'] ?? ''));
+		if ('' === $label || mb_strlen($label) > 128) {
+			return $this->json(['error' => 'Label is required (max 128 chars).'], Response::HTTP_BAD_REQUEST);
+		}
+		$hasPublicRoutes = (bool) ($payload['hasPublicRoutes'] ?? true);
+		$rawPrefix = is_string($payload['routePrefix'] ?? null) ? trim($payload['routePrefix'], " \t\n\r\0\x0B/") : '';
+		$routePrefix = strtolower('' !== $rawPrefix ? $rawPrefix : str_replace('_', '-', $slug));
+		if ($hasPublicRoutes) {
+			if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,63}(?:\/[a-z0-9][a-z0-9_-]{0,63}){0,3}$/', $routePrefix)) {
+				return $this->json(['error' => 'Invalid routePrefix format.'], Response::HTTP_BAD_REQUEST);
+			}
+			if ($reservedPrefixes->isReserved($routePrefix)) {
+				return $this->json(['error' => sprintf('Route prefix "%s" is reserved.', $routePrefix)], Response::HTTP_BAD_REQUEST);
+			}
+		}
+
+		try {
+			$fields = $validator->validateAndNormalizeSchema(is_array($payload['fields'] ?? null) ? $payload['fields'] : []);
+		} catch (\InvalidArgumentException $e) {
+			return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+		}
+
+		$ct = new ContentTypeDefinition();
+		$ct->setProperties(new ArrayCollection());
+		$ct->setSiteId($siteId);
+		$ct->setCreatorId((int) ($user->getId() ?? 0));
+		$ct->setCreatedDate(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+		$ct->setSlug($slug);
+		$ct->setLabel($label);
+		$ct->setPluralLabel(trim((string) ($payload['pluralLabel'] ?? $label.'s')));
+		$ct->setHasPublicRoutes($hasPublicRoutes);
+		$ct->setRoutePrefix($hasPublicRoutes ? $routePrefix : null);
+		$ct->setIsPublishableType((bool) ($payload['isPublishable'] ?? true));
+		$ct->setSchemaVersion(1);
+		$ct->setFieldSchema($fields);
+
+		try {
+			$entityManager->getConnection()->transactional(static function () use ($entityManager, $tableNames, $ct, $slug): void {
+				$entityManager->persist($ct);
+				$entityManager->flush();
+				$entityManager->getConnection()->executeStatement(
+					$tableNames->qualifySql('INSERT INTO content_type_slug_registry (content_type_id, slug) VALUES (:ctId, :slug)'),
+					['ctId' => (int) $ct->getId(), 'slug' => $slug],
+				);
+			});
+		} catch (UniqueConstraintViolationException) {
+			return $this->json(['error' => sprintf('Content type slug "%s" already exists.', $slug)], Response::HTTP_CONFLICT);
+		}
+
+		$registry->reset();
+
+		return $this->json($this->serialize($ct), Response::HTTP_CREATED);
+	}
+
+	#[Route('/api/admin/content-types/{id}', name: 'api_admin_content_types_update', requirements: ['id' => '\d+'], methods: ['PUT'])]
+	public function update(
+		int $id,
+		Request $request,
+		ContentTypeDefinitionRepository $repo,
+		PermissionChecker $permissionChecker,
+		SiteAccessPolicy $siteAccessPolicy,
+		CustomContentEntryValidator $validator,
+		EntityManagerInterface $entityManager,
+		ObjectPropertyDefinitionRegistry $registry,
+	): JsonResponse {
+		$user = $this->getUser();
+		$ct = $this->loadReadable($repo, $id);
+		if (!$ct instanceof ContentTypeDefinition) {
+			return $this->json(['error' => 'Content type not found'], Response::HTTP_NOT_FOUND);
+		}
+		if (!$user instanceof User || !$permissionChecker->canAccess($user, 'ContentTypeDefinition', 'write', $ct)) {
+			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+		if (0 === (int) $ct->getSiteId() && !$siteAccessPolicy->isGlobalAdmin($user)) {
+			return $this->json(['error' => 'Only global administrators can modify global content types.'], Response::HTTP_FORBIDDEN);
+		}
+
+		$payload = json_decode((string) $request->getContent(), true);
+		if (!is_array($payload)) {
+			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
+		}
+		if (is_string($payload['label'] ?? null) && '' !== trim($payload['label'])) {
+			$ct->setLabel(trim($payload['label']));
+		}
+		if (is_string($payload['pluralLabel'] ?? null) && '' !== trim($payload['pluralLabel'])) {
+			$ct->setPluralLabel(trim($payload['pluralLabel']));
+		}
+		if (is_array($payload['fields'] ?? null)) {
+			try {
+				$ct->setFieldSchema($validator->validateAndNormalizeSchema($payload['fields']));
+			} catch (\InvalidArgumentException $e) {
+				return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+			}
+		}
+		$ct->setSchemaVersion($ct->getSchemaVersion() + 1);
+		$entityManager->flush();
+		$registry->reset();
+
+		return $this->json($this->serialize($ct));
+	}
+
+	#[Route('/api/admin/content-types/{id}', name: 'api_admin_content_types_delete', requirements: ['id' => '\d+'], methods: ['DELETE'])]
+	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
+	public function delete(
+		int $id,
+		Request $request,
+		ContentTypeDefinitionRepository $repo,
+		PermissionChecker $permissionChecker,
+		SiteAccessPolicy $siteAccessPolicy,
+		DatabaseTableNameResolver $tableNames,
+		EntityManagerInterface $entityManager,
+		ObjectPropertyDefinitionRegistry $registry,
+	): JsonResponse {
+		$user = $this->getUser();
+		$ct = $this->loadReadable($repo, $id);
+		if (!$ct instanceof ContentTypeDefinition) {
+			return $this->json(['error' => 'Content type not found'], Response::HTTP_NOT_FOUND);
+		}
+		if (!$user instanceof User || !$permissionChecker->canAccess($user, 'ContentTypeDefinition', 'delete', $ct)) {
+			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+		if (0 === (int) $ct->getSiteId() && !$siteAccessPolicy->isGlobalAdmin($user)) {
+			return $this->json(['error' => 'Only global administrators can delete global content types.'], Response::HTTP_FORBIDDEN);
+		}
+
+		$entryCount = (int) $entityManager->getConnection()->fetchOne(
+			$tableNames->qualifySql('SELECT COUNT(*) FROM object_lookup WHERE type = \'customcontententry\' AND cce_content_type_slug = :slug'),
+			['slug' => $ct->getSlug()],
+		);
+		if ($entryCount > 0 && !$request->query->getBoolean('force')) {
+			return $this->json([
+				'error' => sprintf('Content type has %d entry/entries. Pass ?force=1 to delete.', $entryCount),
+				'entryCount' => $entryCount,
+			], Response::HTTP_CONFLICT);
+		}
+
+		$entityManager->getConnection()->transactional(static function () use ($entityManager, $ct, $entryCount): void {
+			if ($entryCount > 0) {
+				$entries = $entityManager->getRepository(\iikiti\CMS\Entity\Object\CustomContentEntry::class)->findBy(
+					['contentTypeSlug' => $ct->getSlug()],
+					null,
+					null,
+					null,
+					['filterBySite' => false, 'filterByPublished' => false],
+				);
+				foreach ($entries as $entry) {
+					$entityManager->remove($entry);
+				}
+			}
+			$entityManager->remove($ct);
+			$entityManager->flush();
+		});
+		$registry->reset();
+
+		return $this->json(['ok' => true, 'deleted' => $id]);
+	}
+
+	private function loadReadable(ContentTypeDefinitionRepository $repo, int $id): ?ContentTypeDefinition
+	{
+		$siteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+		$ct = $repo->find($id, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
+		if (!$ct instanceof ContentTypeDefinition || (0 !== (int) $ct->getSiteId() && (int) $ct->getSiteId() !== $siteId)) {
+			return null;
+		}
+
+		return $ct;
+	}
+
+	/** @return array<string, mixed> */
+	private function serialize(ContentTypeDefinition $ct): array
+	{
+		return [
+			'id' => (int) $ct->getId(),
+			'slug' => $ct->getSlug(),
+			'logicalType' => $ct->getLogicalObjectType(),
+			'label' => $ct->getLabel(),
+			'pluralLabel' => $ct->getPluralLabel(),
+			'hasPublicRoutes' => $ct->hasPublicRoutes(),
+			'routePrefix' => $ct->getRoutePrefix(),
+			'isPublishable' => $ct->isPublishableType(),
+			'schemaVersion' => $ct->getSchemaVersion(),
+			'fields' => $ct->getFieldSchema(),
+			'siteId' => (int) $ct->getSiteId(),
+			'isGlobal' => 0 === (int) $ct->getSiteId(),
+		];
+	}
+}

@@ -11,15 +11,19 @@ The block editor supports multi-user editing on the same live page:
 
 ## Transport
 
-- **In scope:** a WebSocket relay — a small `y-websocket` Node sidecar
-  (`collab:serve` npm script). The Symfony side only *admits* editors via
-  `GET /api/editor/room/{contextType}/{contextId}?token=` (validates the editor's
-  ephemeral API token + permission); the actual Yjs update relay is
-  client-to-client through the Node relay (the server is not in the keystroke path).
-- **Presence/fallback:** a cache-backed `PresenceStore` (`cache.database`)
-  provides presence + soft locks without a hub (polling fallback).
+- **In scope:** a WebSocket relay — a small Yjs WebSocket Node sidecar
+  (`bun run collab:serve` / `tools/collab-server/server.mjs`). The Symfony side *admits* editors via
+  `POST /api/editor/room/{contextType}/{contextId}` (authenticating via session + MFA or `X-AUTH-TOKEN` header — never query parameters — checking permissions and `content_epoch`, and issuing a 60s single-use HKDF-SHA256 `jti` ticket via `CollabTicketSigner`).
+- The client connects with `Sec-WebSocket-Protocol: iikiti-ticket.<ticket>`, and the sidecar verifies the HKDF signature and enforces single-use `jti` replay protection, max frame size (256 KiB), and room/connection limits.
+- **CSP:** When `COLLAB_WS_URL` is configured, `CollabCspDirectiveContributor` automatically adds its `ws://`/`wss://` origin to `connect-src`.
+- **Presence/fallback:** When `COLLAB_WS_URL` is unset, `collab.js` falls back to `POST /api/editor/room/{contextType}/{contextId}/heartbeat` polling backed by `PresenceStore` (`cache.database`).
 - **Plugin transports:** Redis / Mercure WebSocket are **plugin territory** via
   `CollaborationTransportInterface` (tagged `iikiti.cms.collaboration_transport`).
+
+## Rich Text Sanitization
+
+- `RichTextEditor.svelte` lazy-loads Tiptap (`@tiptap/core`, `@tiptap/starter-kit`, `@tiptap/extension-link`, `@tiptap/extension-underline`, `@tiptap/extension-placeholder`, and `@tiptap/extension-collaboration` + `@tiptap/extension-collaboration-cursor` when connected) and sanitizes HTML client-side via `DOMPurify` (`sanitizeHtml.js`).
+- `RichTextSanitizer` and `BlockTreeSanitizer` enforce the matching strict HTML5 allowlist on every server-side draft save, reusable-block save, live fragment preview, and Twig render (`|iikiti_sanitize_richtext`).
 
 ## Persistence
 
@@ -30,13 +34,9 @@ The block editor supports multi-user editing on the same live page:
 
 ## Deploy
 
-- Run the relay sidecar: `npm run collab:serve` (exposes the y-websocket server).
-- Document the host/port in the site config (`iikiti.collab.ws_url`).
-
-## Follow-ups
-
-- A PHP WebSocket server alternative is pluggable via the transport interface.
+- Set `COLLAB_WS_URL=wss://collab.example.com` (and optionally `COLLAB_TICKET_SECRET`, defaulting to `APP_SECRET` via HKDF).
+- Run the relay sidecar: `bun run collab:serve` (default `127.0.0.1:4444`, configurable via `COLLAB_HOST` / `COLLAB_PORT`).
 
 ## Epoch Rooms & Restore/Replace Notices
 
-Collaboration rooms are versioned by `content_epoch` (`room/{type}:{id}:{epoch}` via `RoomChannel::for()`). Restoring a revision or applying Search & Replace increments `content_epoch` and writes a `contentReplaced` notice in `PresenceStore`. `GET /api/editor/room/{type}/{id}?epoch={epoch}` checks the client's epoch and returns `409 stale_epoch` when outdated so the editor prompts **Reload latest draft** instead of merging a stale Yjs document back over the restored content.
+Collaboration rooms are versioned by site, context, `content_epoch`, and optional locale (`room/{siteId}:{type}:{id}:{epoch}[:{locale}]` via `RoomChannel::for()`). Restoring a revision or applying Search & Replace increments `content_epoch` and writes a `contentReplaced` notice in `PresenceStore`. `POST /api/editor/room/{type}/{id}` (and `/heartbeat`) checks the client's epoch and returns `409 stale_epoch` when outdated so the editor prompts **Reload latest draft** instead of merging a stale Yjs document back over the restored content.

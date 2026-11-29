@@ -13,7 +13,14 @@
 	import BatchesRoute from './routes/Batches.svelte';
 	import SchedulesRoute from './routes/Schedules.svelte';
 	import SiteTransferRoute from './routes/SiteTransfer.svelte';
+	import PagesRoute from './routes/Pages.svelte';
+	import TaxonomiesRoute from './routes/Taxonomies.svelte';
+	import ContentTypesRoute from './routes/ContentTypes.svelte';
+	import CustomContentEntriesRoute from './routes/CustomContentEntries.svelte';
 	import ContentRevisionsRoute from './routes/ContentRevisions.svelte';
+	import ReusableBlocksRoute from './routes/ReusableBlocks.svelte';
+	import TemplatesRoute from './routes/Templates.svelte';
+	import LayoutsRoute from './routes/Layouts.svelte';
 	import SearchReplaceRoute from './routes/SearchReplace.svelte';
 	import WorkflowDefinitionsRoute from './routes/WorkflowDefinitions.svelte';
 	import WorkflowTasksRoute from './routes/WorkflowTasks.svelte';
@@ -31,6 +38,7 @@
 	import GenericFormPage from './routes/GenericFormPage.svelte';
 	import LoadingRoute from './routes/LoadingRoute.svelte';
 	import NotFoundRoute from './routes/NotFoundRoute.svelte';
+	import ErrorBoundary from '$components/ErrorBoundary.svelte';
 	import type { MenuItem, AdminScreen } from '$types';
 
 	interface Props {
@@ -69,7 +77,14 @@
 		Batches: BatchesRoute,
 		Schedules: SchedulesRoute,
 		SiteTransfer: SiteTransferRoute,
+		Pages: PagesRoute,
+		Taxonomies: TaxonomiesRoute,
+		ContentTypes: ContentTypesRoute,
+		CustomContentEntries: CustomContentEntriesRoute,
 		ContentRevisions: ContentRevisionsRoute,
+		ReusableBlocks: ReusableBlocksRoute,
+		Templates: TemplatesRoute,
+		Layouts: LayoutsRoute,
 		SearchReplace: SearchReplaceRoute,
 		WorkflowDefinitions: WorkflowDefinitionsRoute,
 		WorkflowTasks: WorkflowTasksRoute,
@@ -121,12 +136,14 @@
 		return LoadingRoute;
 	});
 
+	let componentErrors = $state<Record<string, boolean>>({});
+
 	async function resolveScreen(screen: AdminScreen): Promise<void> {
 		if (!screen.bundle || !screen.component) {
 			return;
 		}
 
-		if (componentCache[screen.path]) {
+		if (componentCache[screen.path] || componentErrors[screen.path]) {
 			return;
 		}
 
@@ -134,6 +151,7 @@
 			const mod = await import(/* webpackIgnore: true */ screen.bundle);
 			componentCache[screen.path] = mod[screen.component];
 		} catch {
+			componentErrors[screen.path] = true;
 			componentCache[screen.path] = null;
 		}
 	}
@@ -144,7 +162,7 @@
 		}
 	}
 
-	onMount(async () => {
+	async function refreshNavigation(): Promise<void> {
 		try {
 			menu = await api.getMenu();
 		} catch {
@@ -156,33 +174,51 @@
 		} catch {
 			screens = [];
 		}
+	}
 
-		loading = false;
+	onMount(() => {
+		let cancelled = false;
 
-		// Default to the first menu entry (the Dashboard) when no route is
-		// selected so a bare /admin never lands on "Page Not Found".
-		if (typeof window !== 'undefined' && (window.location.hash === '' || window.location.hash === '#' || window.location.hash === '#/')) {
-			const fallback = menu.find((item) => item.path)?.path ?? '/dashboard';
-			window.location.hash = fallback;
-			currentPath = fallback;
-		}
-
+		const hashHandler = () => {
+			currentPath = window.location.hash.slice(1) || '/';
+		};
+		const refreshHandler = () => {
+			void refreshNavigation();
+		};
 		if (typeof window !== 'undefined') {
-			const handler = () => {
-				currentPath = window.location.hash.slice(1) || '/';
-			};
-			window.addEventListener('hashchange', handler);
-
-			return () => {
-				window.removeEventListener('hashchange', handler);
-			};
+			window.addEventListener('hashchange', hashHandler);
+			window.addEventListener('iikiti:admin:refresh-screens', refreshHandler);
 		}
+
+		void (async () => {
+			await refreshNavigation();
+			if (cancelled) {
+				return;
+			}
+			loading = false;
+
+			// Default to the first menu entry (the Dashboard) when no route is
+			// selected so a bare /admin never lands on "Page Not Found".
+			if (typeof window !== 'undefined' && (window.location.hash === '' || window.location.hash === '#' || window.location.hash === '#/')) {
+				const fallback = menu.find((item) => item.path)?.path ?? '/dashboard';
+				window.location.hash = fallback;
+				currentPath = fallback;
+			}
+		})();
+
+		return () => {
+			cancelled = true;
+			if (typeof window !== 'undefined') {
+				window.removeEventListener('hashchange', hashHandler);
+				window.removeEventListener('iikiti:admin:refresh-screens', refreshHandler);
+			}
+		};
 	});
 
 	// When the path changes, kick off the dynamic import for custom screens
 	$effect(() => {
 		const screen = currentScreen;
-		if (screen && screen.bundle && !componentCache[screen.path]) {
+		if (screen && screen.bundle && !componentCache[screen.path] && !componentErrors[screen.path]) {
 			resolveScreen(screen);
 		}
 	});
@@ -197,7 +233,9 @@
 	</div>
 {:else}
 		<AdminLayout {menu} {api} {debug} {currentUser} {currentPath} {logoutCsrfToken} onNavigate={navigateTo}>
-		{#if CurrentComponent === NotFoundRoute}
+		{#if currentScreen && componentErrors[currentScreen.path]}
+			<ErrorBoundary message={`Failed to load screen component "${currentScreen.component ?? currentScreen.path}".`} />
+		{:else if CurrentComponent === NotFoundRoute}
 			<CurrentComponent currentPath={currentPath} />
 		{:else if CurrentComponent === GenericListPage}
 			<CurrentComponent {api} {debug} screen={currentScreen} onRowClick={(row: any) => {
@@ -211,7 +249,7 @@
 		{:else if CurrentComponent === AuditLogRoute}
 			<CurrentComponent {api} {debug} {currentPath} id={currentId} />
 		{:else}
-			<CurrentComponent {api} {debug} />
+			<CurrentComponent {api} {debug} screen={currentScreen} />
 		{/if}
 	</AdminLayout>
 {/if}

@@ -64,7 +64,7 @@ final class ObjectPropertyDefinitionTest extends TestCase
 		$duplicateProvider->method('getObjectPropertyDefinitions')->willReturn([$definition]);
 
 		$this->expectException(\LogicException::class);
-		new ObjectPropertyDefinitionRegistry([$provider, $duplicateProvider]);
+		(new ObjectPropertyDefinitionRegistry([$provider, $duplicateProvider]))->all();
 	}
 
 	public function testObjectSpecificDefinitionTakesPrecedenceOverCoreWildcard(): void

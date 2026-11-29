@@ -313,8 +313,8 @@ final readonly class RevisionManager
 		if ($targetSiteId === $scopedSiteId) {
 			return;
 		}
-		// Global (site_id = 0) templates are intentionally usable across sites.
-		if ($target instanceof Template && 0 === $targetSiteId) {
+		// Global (site_id = 0) templates and reusable blocks are intentionally readable across sites.
+		if (($target instanceof Template || $target instanceof \iikiti\CMS\Entity\Object\ReusableBlock) && 0 === $targetSiteId) {
 			return;
 		}
 
@@ -418,6 +418,7 @@ final readonly class RevisionManager
 	{
 		return match ($type) {
 			'template' => 'Template',
+			'reusable_block' => 'ReusableBlock',
 			'site_home' => 'Site',
 			default => 'Page',
 		};

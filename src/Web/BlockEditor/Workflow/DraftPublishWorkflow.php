@@ -7,11 +7,20 @@ namespace iikiti\CMS\Web\BlockEditor\Workflow;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Content\Revision\BlockContentKeys;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\CustomContentEntry;
+use iikiti\CMS\Entity\Object\Page;
+use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\UnknownDbObject;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Web\BlockEditor\Render\BlockTreeValidatorInterface;
+use iikiti\CMS\Web\BlockEditor\Render\ContextAwareBlockTreeValidatorInterface;
+use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
 use iikiti\CMS\Web\BlockEditor\Render\RootContainerRule;
+use iikiti\CMS\Web\BlockEditor\Sanitize\BlockTreeSanitizer;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
@@ -22,24 +31,39 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
  * for objects).
  */
 #[AutoconfigureTag('iikiti.cms.save_workflow')]
-final class DraftPublishWorkflow implements SaveWorkflowInterface
+final class DraftPublishWorkflow implements LocaleAwareSaveWorkflowInterface
 {
 	/** @var list<BlockTreeValidatorInterface> */
 	private readonly array $treeValidators;
 
+	/** @var list<ContextAwareBlockTreeValidatorInterface> */
+	private readonly array $contextValidators;
+
 	/**
-	 * @param iterable<BlockTreeValidatorInterface> $treeValidators
+	 * @param iterable<BlockTreeValidatorInterface>             $treeValidators
+	 * @param iterable<ContextAwareBlockTreeValidatorInterface> $contextValidators
 	 */
 	public function __construct(
 		private readonly EntityManagerInterface $em,
 		#[AutowireIterator('iikiti.cms.block_tree_validator')]
 		iterable $treeValidators = [],
+		#[AutowireIterator('iikiti.cms.context_block_tree_validator')]
+		iterable $contextValidators = [],
+		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
+		private readonly ?RenderedFragmentCache $renderedFragmentCache = null,
+		private readonly ?BlockTreeSanitizer $treeSanitizer = null,
 	) {
 		$validators = [];
 		foreach ($treeValidators as $validator) {
 			$validators[] = $validator;
 		}
 		$this->treeValidators = $validators;
+
+		$ctxValidators = [];
+		foreach ($contextValidators as $validator) {
+			$ctxValidators[] = $validator;
+		}
+		$this->contextValidators = $ctxValidators;
 	}
 
 	public function getName(): string
@@ -50,6 +74,22 @@ final class DraftPublishWorkflow implements SaveWorkflowInterface
 	#[\Override]
 	public function save(string $contextType, int $contextId, array $tree, ?string $ifMatchVersion, User $user): array
 	{
+		return $this->saveForLocale($contextType, $contextId, $tree, $ifMatchVersion, $user, null);
+	}
+
+	/**
+	 * @param array<string, mixed> $tree
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function saveForLocale(
+		string $contextType,
+		int $contextId,
+		array $tree,
+		?string $ifMatchVersion,
+		User $user,
+		?string $contentLocale = null,
+	): array {
 		$violations = RootContainerRule::violations($tree);
 		if ([] !== $violations) {
 			return [
@@ -70,9 +110,43 @@ final class DraftPublishWorkflow implements SaveWorkflowInterface
 			}
 		}
 
+		if (null !== $contentLocale && '' !== $contentLocale) {
+			try {
+				$parsedLocale = LocaleTag::tryFromString($contentLocale);
+			} catch (\InvalidArgumentException) {
+				$parsedLocale = null;
+			}
+			if (null === $parsedLocale) {
+				return ['ok' => false, 'version' => 0, 'conflict' => false, 'error' => sprintf('Invalid content locale "%s".', $contentLocale)];
+			}
+			$contentLocale = $parsedLocale->getTag();
+		}
+
 		$object = $this->load($this->em, $contextType, $contextId);
 		if (!$object instanceof DbObject) {
 			return ['ok' => false, 'version' => 0, 'conflict' => false];
+		}
+
+		$objectSiteId = (int) $object->getSiteId();
+		$currentSiteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+		if ($objectSiteId > 0 && $currentSiteId > 0 && $objectSiteId !== $currentSiteId && (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user))) {
+			return ['ok' => false, 'version' => 0, 'conflict' => false, 'error' => 'Cross-site modification is forbidden.'];
+		}
+		if (0 === $objectSiteId && in_array($contextType, ['template', 'reusable_block'], true)) {
+			if (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
+				return ['ok' => false, 'version' => 0, 'conflict' => false, 'error' => 'Global objects can only be modified by a global administrator.'];
+			}
+		}
+
+		foreach ($this->contextValidators as $validator) {
+			$violation = $validator->validateForContext($tree, $contextType, $contextId, $objectSiteId);
+			if (null !== $violation) {
+				return [
+					'conflict' => false,
+					'error' => $violation->message,
+					'violations' => [$violation->toArray()],
+				];
+			}
 		}
 
 		$version = $this->currentVersion($object, $contextType);
@@ -80,8 +154,19 @@ final class DraftPublishWorkflow implements SaveWorkflowInterface
 			return ['ok' => false, 'version' => $version, 'conflict' => true];
 		}
 
+		if (null !== $this->treeSanitizer) {
+			$tree = $this->treeSanitizer->sanitizeTree($tree);
+		}
+
 		[$draftKey, $publishedKey] = $this->propertyKeys($contextType);
-		$object->setProperty($draftKey, $tree);
+		if (null !== $contentLocale && '' !== $contentLocale && $object instanceof Page) {
+			$localesMap = $object->getProperties()->get('dynamic_blocks_draft_locales')?->getValue();
+			$localesMap = is_array($localesMap) ? $localesMap : [];
+			$localesMap[$contentLocale] = $tree;
+			$object->setProperty('dynamic_blocks_draft_locales', $localesMap);
+		} else {
+			$object->setProperty($draftKey, $tree);
+		}
 		$newVersion = $version + 1;
 		$object->setProperty($this->versionKey($contextType), $newVersion);
 		$this->em->persist($object);
@@ -93,18 +178,63 @@ final class DraftPublishWorkflow implements SaveWorkflowInterface
 	#[\Override]
 	public function publish(string $contextType, int $contextId, User $user): array
 	{
+		return $this->publishForLocale($contextType, $contextId, $user, null);
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public function publishForLocale(string $contextType, int $contextId, User $user, ?string $contentLocale = null): array
+	{
+		if (null !== $contentLocale && '' !== $contentLocale) {
+			try {
+				$parsedLocale = LocaleTag::tryFromString($contentLocale);
+			} catch (\InvalidArgumentException) {
+				$parsedLocale = null;
+			}
+			if (null === $parsedLocale) {
+				return ['ok' => false, 'error' => sprintf('Invalid content locale "%s".', $contentLocale)];
+			}
+			$contentLocale = $parsedLocale->getTag();
+		}
+
 		$object = $this->load($this->em, $contextType, $contextId);
 		if (!$object instanceof DbObject) {
 			return ['ok' => false];
 		}
 
+		$objectSiteId = (int) $object->getSiteId();
+		$currentSiteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+		if ($objectSiteId > 0 && $currentSiteId > 0 && $objectSiteId !== $currentSiteId && (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user))) {
+			return ['ok' => false, 'error' => 'Cross-site publication is forbidden.'];
+		}
+		if (0 === $objectSiteId && in_array($contextType, ['template', 'reusable_block'], true)) {
+			if (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
+				return ['ok' => false, 'error' => 'Global objects can only be published by a global administrator.'];
+			}
+		}
+
 		[$draftKey, $publishedKey] = $this->propertyKeys($contextType);
-		$draft = $object->getProperties()->get($draftKey)?->getValue();
-		$object->setProperty($publishedKey, is_array($draft) ? $draft : ($object->getProperties()->get($publishedKey)?->getValue() ?? []));
+		if (null !== $contentLocale && '' !== $contentLocale && $object instanceof Page) {
+			$draftLocales = $object->getProperties()->get('dynamic_blocks_draft_locales')?->getValue();
+			$liveLocales = $object->getProperties()->get('dynamic_blocks_locales')?->getValue();
+			$liveLocales = is_array($liveLocales) ? $liveLocales : [];
+			if (is_array($draftLocales) && is_array($draftLocales[$contentLocale] ?? null)) {
+				$liveLocales[$contentLocale] = $draftLocales[$contentLocale];
+				$object->setProperty('dynamic_blocks_locales', $liveLocales);
+			}
+		} else {
+			$draft = $object->getProperties()->get($draftKey)?->getValue();
+			$object->setProperty($publishedKey, is_array($draft) ? $draft : ($object->getProperties()->get($publishedKey)?->getValue() ?? []));
+		}
 		$version = $this->currentVersion($object, $contextType) + 1;
 		$object->setProperty($this->versionKey($contextType), $version);
 		$this->em->persist($object);
 		$this->em->flush();
+
+		if ($object instanceof ReusableBlock && null !== $object->getId()) {
+			$this->renderedFragmentCache?->invalidateTags(['reusable_block_'.$object->getId()]);
+		}
 
 		return ['ok' => true, 'version' => $version];
 	}
@@ -113,6 +243,7 @@ final class DraftPublishWorkflow implements SaveWorkflowInterface
 	{
 		$class = match ($contextType) {
 			'template' => Template::class,
+			'reusable_block' => ReusableBlock::class,
 			'object' => DbObject::class,
 			default => null,
 		};
@@ -120,10 +251,21 @@ final class DraftPublishWorkflow implements SaveWorkflowInterface
 			return null;
 		}
 
-		$repo = $em->getRepository($class);
-		$object = $repo->find($contextId);
+		if ('object' === $contextType) {
+			$object = $em->find($class, $contextId);
+		} else {
+			/** @var \iikiti\CMS\Repository\ObjectRepository<DbObject> $repo */
+			$repo = $em->getRepository($class);
+			$object = $repo->find($contextId, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
+		}
+		if (!$object instanceof DbObject || $object instanceof UnknownDbObject) {
+			return null;
+		}
+		if ('object' === $contextType && !$object instanceof Page && !$object instanceof CustomContentEntry) {
+			return null;
+		}
 
-		return ($object instanceof DbObject && !$object instanceof UnknownDbObject) ? $object : null;
+		return $object;
 	}
 
 	private function currentVersion(DbObject $object, string $contextType): int

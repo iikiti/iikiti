@@ -37,6 +37,11 @@ final class SiteTransferCatalog
 			}
 			$this->typeMap[$discriminator] = $class;
 		}
+		if (isset($this->typeMap['reusableblock'])) {
+			$reusable = $this->typeMap['reusableblock'];
+			unset($this->typeMap['reusableblock']);
+			$this->typeMap = ['reusableblock' => $reusable] + $this->typeMap;
+		}
 	}
 
 	/** @return list<array{type:class-string<DbObject>,label:string,properties:list<string>,asset:bool}> */
@@ -102,36 +107,46 @@ final class SiteTransferCatalog
 			}
 		}
 		$lastId = 0;
-		do {
-			if ([] === $assetDiscriminators) {
-				$rows = $connection->executeQuery(
-					$this->sql(' SELECT object.* FROM objects object WHERE object.id > ? AND object.type IN (?) AND object.site_id = ? ORDER BY object.id ASC LIMIT 100'),
-					[$lastId, $discriminators, $siteId],
-					[\Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
-				)->fetchAllAssociative();
-			} else {
-				$rows = $connection->executeQuery(
-					$this->sql(' SELECT object.* FROM objects object WHERE object.id > ? AND object.type IN (?) AND (object.site_id = ? OR (object.type IN (?) AND EXISTS (SELECT 1 FROM digital_asset_site_grants grant_site WHERE grant_site.asset_id = object.id AND grant_site.site_id = ?))) ORDER BY object.id ASC LIMIT 100'),
-					[$lastId, $discriminators, $siteId, $assetDiscriminators, $siteId],
-					[\Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
-				)->fetchAllAssociative();
-			}
-			if ([] === $rows) {
-				break;
-			}
-			$lastId = (int) end($rows)['id'];
-			$objectIds = array_map(static fn (array $row): int => (int) $row['id'], $rows);
-			$propertiesByObject = $this->loadProperties($objectIds);
+		$orderedBatches = in_array('reusableblock', $discriminators, true) && count($discriminators) > 1
+			? [['reusableblock'], array_values(array_diff($discriminators, ['reusableblock']))]
+			: [$discriminators];
 
-			foreach ($rows as $row) {
-				$discriminator = (string) $row['type'];
-				$class = $classesByDiscriminator[$discriminator] ?? null;
-				if (null === $class) {
-					continue;
-				}
-				yield $this->serializeRecord($row, $class, $siteId, $propertySelection, $propertiesByObject);
+		foreach ($orderedBatches as $batchDiscriminators) {
+			if ([] === $batchDiscriminators) {
+				continue;
 			}
-		} while (count($rows) === 100);
+			$lastId = 0;
+			do {
+				if ([] === $assetDiscriminators) {
+					$rows = $connection->executeQuery(
+						$this->sql(' SELECT object.* FROM objects object WHERE object.id > ? AND object.type IN (?) AND object.site_id = ? ORDER BY object.id ASC LIMIT 100'),
+						[$lastId, $batchDiscriminators, $siteId],
+						[\Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
+					)->fetchAllAssociative();
+				} else {
+					$rows = $connection->executeQuery(
+						$this->sql(' SELECT object.* FROM objects object WHERE object.id > ? AND object.type IN (?) AND (object.site_id = ? OR (object.type IN (?) AND EXISTS (SELECT 1 FROM digital_asset_site_grants grant_site WHERE grant_site.asset_id = object.id AND grant_site.site_id = ?))) ORDER BY object.id ASC LIMIT 100'),
+						[$lastId, $batchDiscriminators, $siteId, $assetDiscriminators, $siteId],
+						[\Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
+					)->fetchAllAssociative();
+				}
+				if ([] === $rows) {
+					break;
+				}
+				$lastId = (int) end($rows)['id'];
+				$objectIds = array_map(static fn (array $row): int => (int) $row['id'], $rows);
+				$propertiesByObject = $this->loadProperties($objectIds);
+
+				foreach ($rows as $row) {
+					$discriminator = (string) $row['type'];
+					$class = $classesByDiscriminator[$discriminator] ?? null;
+					if (null === $class) {
+						continue;
+					}
+					yield $this->serializeRecord($row, $class, $siteId, $propertySelection, $propertiesByObject);
+				}
+			} while (count($rows) === 100);
+		}
 	}
 
 	/** @return array<class-string<DbObject>,string> class name => discriminator */

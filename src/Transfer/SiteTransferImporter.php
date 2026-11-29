@@ -152,7 +152,11 @@ final class SiteTransferImporter
 		if (null === $this->revisionRecorder || null === $this->revisionTargets || null === $object->getId()) {
 			return;
 		}
-		$revisionType = $object instanceof Template ? 'template' : ($object instanceof Site ? 'site_home' : 'object');
+		$revisionType = $object instanceof Template
+			? 'template'
+			: ($object instanceof \iikiti\CMS\Entity\Object\ReusableBlock
+				? 'reusable_block'
+				: ($object instanceof Site ? 'site_home' : 'object'));
 		$provider = $this->revisionTargets->get($revisionType);
 		if (null === $provider) {
 			return;
@@ -366,7 +370,7 @@ final class SiteTransferImporter
 	 */
 	private function remapKnownReferences(array $values, string $instanceId, string $sourceSiteId, string $destinationSiteId, array &$unresolved): array
 	{
-		$knownReferenceKeys = ['assetid', 'objectid', 'pageid', 'templateid', 'shellid', 'parentid'];
+		$knownReferenceKeys = ['assetid', 'objectid', 'pageid', 'templateid', 'shellid', 'parentid', 'componentid'];
 		foreach ($values as $key => $value) {
 			if (is_array($value)) {
 				$values[$key] = $this->remapKnownReferences($value, $instanceId, $sourceSiteId, $destinationSiteId, $unresolved);

@@ -53,6 +53,13 @@ final readonly class PublicPageApiProxy
 		return $this->render($request, '/api/public/render/pages/'.rawurlencode($slug));
 	}
 
+	public function byPath(Request $request, string $path): Response
+	{
+		$normalized = trim($path, '/');
+
+		return $this->render($request, '/api/public/render/by-path', extraQuery: ['path' => $normalized]);
+	}
+
 	public function preview(Request $request, string $tokenId): Response
 	{
 		return $this->render($request, '/api/public/render/preview/'.rawurlencode($tokenId), previewMode: true);
@@ -124,7 +131,10 @@ final readonly class PublicPageApiProxy
 		}
 	}
 
-	private function render(Request $request, string $path, bool $forceTokenRefresh = false, bool $previewMode = false): Response
+	/**
+	 * @param array<string,string> $extraQuery
+	 */
+	private function render(Request $request, string $path, bool $forceTokenRefresh = false, bool $previewMode = false, array $extraQuery = []): Response
 	{
 		$siteHost = strtolower($request->getHost());
 		$guestToken = $this->guestTokens->issue($siteHost);
@@ -142,16 +152,17 @@ final readonly class PublicPageApiProxy
 				? ['token' => $guestToken, 'from_session_cache' => false]
 				: $this->resolveApiToken($request, $siteHost, $guestToken, $forceTokenRefresh);
 			$apiToken = $tokenInfo['token'];
-			$mainQuery = $request->query->all();
+			$baseQuery = array_merge($request->query->all(), $extraQuery);
+			$mainQuery = $baseQuery;
 			$mainQuery['_iikiti_fragment_id'] = '@main';
 			$bootstrap = $this->tasks->runUntil([
-				'manifest' => function (FiberHttpClient $http) use ($path, $apiToken, $headers, $request): array {
+				'manifest' => function (FiberHttpClient $http) use ($path, $apiToken, $headers, $baseQuery): array {
 					return $this->api->requestAsync(
 						$http,
 						'GET',
 						$path.'/manifest',
 						$apiToken,
-						query: $request->query->all(),
+						query: $baseQuery,
 						headers: $headers,
 						collectDoctrineQueries: true,
 					);
@@ -218,6 +229,7 @@ final readonly class PublicPageApiProxy
 				$manifest,
 				$remainingFragments,
 				$renderedFragments,
+				$extraQuery,
 			);
 
 			$document = $this->composeDocument($manifest, $renderedFragments, $siteHost);
@@ -244,7 +256,7 @@ final readonly class PublicPageApiProxy
 			if ($tokenInfo['from_session_cache'] && !$forceTokenRefresh && $this->isUnauthorizedException($exception)) {
 				$this->sessionTokens->invalidateCachedToken($request, $siteHost);
 
-				return $this->render($request, $path, forceTokenRefresh: true);
+				return $this->render($request, $path, forceTokenRefresh: true, previewMode: $previewMode, extraQuery: $extraQuery);
 			}
 			$this->logger?->error('Public page API fragment request failed.', [
 				'exception_chain' => $this->exceptionChainSummary($exception),
@@ -266,6 +278,7 @@ final readonly class PublicPageApiProxy
 	 * @param array{html:string,styles:list<array{id:?string,css:string}>,editor_mode:bool,revision:string,fragments:list<array<string,mixed>>,inline_asset_minification:array{css_minify:bool,js_minify:bool,js_uglify:bool},filter_options:array<string,mixed>} $manifest
 	 * @param list<array<string,mixed>> $remainingFragments
 	 * @param array<string,mixed> $renderedFragments
+	 * @param array<string,string> $extraQuery
 	 * @return array<string,mixed>
 	 */
 	private function fetchRemainingFragments(
@@ -276,6 +289,7 @@ final readonly class PublicPageApiProxy
 		array $manifest,
 		array $remainingFragments,
 		array $renderedFragments,
+		array $extraQuery = [],
 	): array {
 		if ([] === $remainingFragments) {
 			return $renderedFragments;
@@ -311,7 +325,7 @@ final readonly class PublicPageApiProxy
 		$workerCount = min(RenderFragmentLimits::BATCH_SIZE, count($remainingFragments));
 		$workers = [];
 		for ($i = 0; $i < $workerCount; ++$i) {
-			$workers['worker-'.$i] = Promise::async(function (FiberHttpClient $http) use ($state, $notify, $claimNext, $path, $apiToken, $headers, $request, $manifest): void {
+			$workers['worker-'.$i] = Promise::async(function (FiberHttpClient $http) use ($state, $notify, $claimNext, $path, $apiToken, $headers, $request, $manifest, $extraQuery): void {
 				while (!$state->aborted) {
 					$fragment = $claimNext();
 					if (null === $fragment) {
@@ -328,7 +342,7 @@ final readonly class PublicPageApiProxy
 
 					++$state->inFlight;
 					try {
-						$raw = $this->requestFragment($http, $path, $fragment, $manifest, $apiToken, $request, $headers);
+						$raw = $this->requestFragment($http, $path, $fragment, $manifest, $apiToken, $request, $headers, $extraQuery);
 						$normalized = 'provider' === $fragment['kind'] ?
 							$this->normalizeProviderResult($raw, $fragment['id'], $manifest['editor_mode']) :
 							$this->normalizeFragmentResult($raw, $manifest['editor_mode']);
@@ -374,6 +388,7 @@ final readonly class PublicPageApiProxy
 	 * @param array<string,mixed> $fragment
 	 * @param array{editor_mode:bool,revision:string} $manifest
 	 * @param array<string,string> $headers
+	 * @param array<string,string> $extraQuery
 	 * @return array<mixed>
 	 */
 	private function requestFragment(
@@ -384,6 +399,7 @@ final readonly class PublicPageApiProxy
 		string $apiToken,
 		Request $request,
 		array $headers,
+		array $extraQuery = [],
 	): array {
 		if ('provider' === $fragment['kind']) {
 			return $this->api->requestAsync(
@@ -397,7 +413,7 @@ final readonly class PublicPageApiProxy
 			);
 		}
 
-		$query = $request->query->all();
+		$query = array_merge($request->query->all(), $extraQuery);
 		$query['_iikiti_fragment_id'] = $fragment['id'];
 		$query['_iikiti_render_revision'] = $manifest['revision'];
 

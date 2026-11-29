@@ -9,18 +9,21 @@ use ApiPlatform\State\ProcessorInterface;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\TemplateResource;
-use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Template;
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\TemplateRepository;
+use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\CMS\Web\BlockEditor\Sanitize\BlockTreeSanitizer;
+use iikiti\CMS\Web\Template\TemplateValidator;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Handles admin create/update of front-end block-editor templates.
- *
- * The primary template authoring path remains the live editor
- * (`/api/editor/{context}/save`); this processor backs the admin Templates
- * CRUD screens so templates can be managed outside the editor.
  *
  * @implements ProcessorInterface<TemplateResource, TemplateResource>
  */
@@ -30,6 +33,10 @@ readonly class TemplateProcessor implements ProcessorInterface
 	public function __construct(
 		private TemplateRepository $templateRepository,
 		private EntityManagerInterface $entityManager,
+		private ?Security $security = null,
+		private ?TemplateValidator $validator = null,
+		private ?BlockTreeSanitizer $treeSanitizer = null,
+		private ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
@@ -45,10 +52,14 @@ readonly class TemplateProcessor implements ProcessorInterface
 
 	private function create(TemplateResource $resource): TemplateResource
 	{
+		$user = $this->security?->getUser();
+		$siteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+
 		$template = new Template();
-		// DbObject::$properties is an uninitialized typed Collection on a bare
-		// `new` — match PageRendering.php and initialize it before setProperty().
 		$template->setProperties(new ArrayCollection());
+		$template->setSiteId($siteId);
+		$template->setCreatorId($user instanceof User ? (int) ($user->getId() ?? 0) : 0);
+		$template->setCreatedDate(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
 		$this->apply($template, $resource);
 
 		$this->entityManager->persist($template);
@@ -59,9 +70,21 @@ readonly class TemplateProcessor implements ProcessorInterface
 
 	private function update(TemplateResource $resource, int|string|null $id): TemplateResource
 	{
-		$template = $this->templateRepository->find($id);
-		if (null === $template) {
+		$template = $this->templateRepository->find($id, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
+		if (!$template instanceof Template) {
 			throw new NotFoundHttpException(sprintf('Template %s not found.', $id));
+		}
+
+		$currentSiteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+		$templateSiteId = (int) $template->getSiteId();
+		if (0 !== $templateSiteId && $templateSiteId !== $currentSiteId) {
+			throw new NotFoundHttpException(sprintf('Template %s not found.', $id));
+		}
+		if (0 === $templateSiteId && null !== $this->security) {
+			$user = $this->security->getUser();
+			if (!$user instanceof User || (null !== $this->siteAccessPolicy && !$this->siteAccessPolicy->isGlobalAdmin($user))) {
+				throw new AccessDeniedHttpException('Only global administrators can modify global templates.');
+			}
 		}
 
 		$this->apply($template, $resource);
@@ -74,29 +97,35 @@ readonly class TemplateProcessor implements ProcessorInterface
 
 	private function apply(Template $template, TemplateResource $resource): void
 	{
-		$template->setProperty('title', $resource->title ?? '');
-		$template->setLayout($resource->layout ?: Template::DEFAULT_LAYOUT);
-		$template->setRegions($this->asArray($resource->regions));
-		$template->setAssignments($this->asArray($resource->assignments));
+		$title = (string) ($resource->title ?? '');
+		$layout = $resource->layout ?: Template::DEFAULT_LAYOUT;
+		$regions = $resource->regions ?? [];
+		$assignments = $resource->assignments ?? [];
+
+		if (null !== $this->validator) {
+			$errors = $this->validator->validate($title, $layout, $regions, $assignments);
+			if ([] !== $errors) {
+				throw new BadRequestHttpException(implode(' ', $errors));
+			}
+		}
+
+		$template->setProperty('title', trim($title));
+		$template->setLayout($layout);
+		$template->setRegions($regions);
+		$template->setAssignments($assignments);
 
 		if (null !== $resource->blocks) {
-			$template->setProperty('blocks', $this->asArray($resource->blocks));
+			// Preserve associative region keys ('main' => [...], etc.).
+			$blocks = $resource->blocks;
+			if (null !== $this->treeSanitizer) {
+				$blocks = $this->treeSanitizer->sanitizeTree($blocks);
+			}
+			$template->setProperty('blocks', $blocks);
 		}
 
 		if (null !== $resource->settings) {
-			$template->setProperty('settings', $this->asArray($resource->settings));
+			// Preserve associative settings keys.
+			$template->setProperty('settings', $resource->settings);
 		}
-	}
-
-	/**
-	 * @return array<int|string, mixed>
-	 */
-	private function asArray(mixed $value): array
-	{
-		if (\is_array($value)) {
-			return array_values($value);
-		}
-
-		return [];
 	}
 }

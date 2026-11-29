@@ -11,6 +11,7 @@ import { editorSettings, searchNode, selected, validateEditorCss } from './state
 import { styleTargetSelector } from './styleValues.js';
 import TextControl from './controls/TextControl.svelte';
 import TextareaControl from './controls/TextareaControl.svelte';
+import RichTextControl from './controls/RichTextControl.svelte';
 import SelectControl from './controls/SelectControl.svelte';
 import ToggleControl from './controls/ToggleControl.svelte';
 import CssLengthControl from './controls/CssLengthControl.svelte';
@@ -185,7 +186,7 @@ export function registerCoreSidebar() {
 	registerFieldControl('spacing', TextControl);
 	registerFieldControl('number', TextControl);
 	registerFieldControl('textarea', TextareaControl);
-	registerFieldControl('richtext', TextareaControl);
+	registerFieldControl('richtext', RichTextControl);
 	registerFieldControl('css', TextareaControl, { priority: 0 });
 	registerFieldControl('select', SelectControl);
 	registerFieldControl('align', SelectControl);

@@ -25,6 +25,7 @@
 		previewLinksModalOpen,
 	} from './state';
 	import { setSidebarMode, sidebarMode } from './extensions.js';
+	import { collabPeers, collabStatus } from './collab.js';
 	import { addBlockTarget } from './blockClipboard';
 	import Icon from '$components/Icon.svelte';
 	import Tooltip from '$components/Tooltip.svelte';
@@ -42,6 +43,20 @@
 	 */
 	let dark = $state(false);
 	const settingsLabel = $derived(String($editorConfig['settingsLabel'] ?? 'Template Settings'));
+	const supportedLocales = $derived(Array.isArray($editorConfig['supportedLocales']) ? ($editorConfig['supportedLocales'] as string[]) : []);
+	const activeContentLocale = $derived(typeof $editorConfig['contentLocale'] === 'string' ? $editorConfig['contentLocale'] : '');
+
+	function switchContentLocale(nextLocale: string, selectEl?: HTMLSelectElement) {
+		if (nextLocale === activeContentLocale) return;
+		if ($dirty && !window.confirm('You have unsaved changes. Switch content locale and discard them?')) {
+			if (selectEl) selectEl.value = activeContentLocale;
+			return;
+		}
+		const url = new URL(window.location.href);
+		if (nextLocale) url.searchParams.set('contentLocale', nextLocale);
+		else url.searchParams.delete('contentLocale');
+		window.location.href = url.toString();
+	}
 
 	onMount(() => {
 		dark = document.documentElement.classList.contains('dark');
@@ -278,9 +293,42 @@
 
 	<span class="iikiti-editor-toolbar__spacer"></span>
 
+	{#if supportedLocales.length > 1}
+		<select
+			aria-label="Content locale"
+			value={activeContentLocale}
+			onchange={(e) => {
+				const el = e.currentTarget as HTMLSelectElement;
+				switchContentLocale(el.value, el);
+			}}
+			style="margin-right:8px;padding:3px 6px;border-radius:5px;border:1px solid var(--ik-panel-border,#d1d5db);background:var(--ik-panel-bg,#fff);color:inherit;font-size:0.85rem;"
+		>
+			<option value="">Default locale</option>
+			{#each supportedLocales as loc (loc)}
+				<option value={loc}>{loc}</option>
+			{/each}
+		</select>
+	{/if}
+
+	{#if $collabPeers.length > 0}
+		<div class="iikiti-editor-presence" title={$collabPeers.map((p) => p.displayName || 'Collaborator').join(', ')}>
+			{#each $collabPeers.slice(0, 4) as peer, idx (`${peer.userId}-${idx}`)}
+				{@const safeColor = /^#[0-9a-f]{6}$/i.test(peer.color || '') ? peer.color : '#2563eb'}
+				<span class="iikiti-editor-presence__dot" style="background:{safeColor};">
+					{(peer.displayName || 'C').slice(0, 1).toUpperCase()}
+				</span>
+			{/each}
+			{#if $collabPeers.length > 4}
+				<span class="iikiti-editor-presence__more">+{$collabPeers.length - 4}</span>
+			{/if}
+		</div>
+	{:else if $collabStatus === 'connected'}
+		<span class="iikiti-editor-presence__live" title="Realtime collaboration connected">Live</span>
+	{/if}
+
 	<a
 		class="iikiti-editor-toolbar__link"
-		href={window.location.pathname}
+		href={typeof window !== 'undefined' ? window.location.pathname : '/'}
 		target="_blank"
 		rel="noopener noreferrer"
 	>
@@ -367,6 +415,30 @@
 
 	.iikiti-editor-toolbar__spacer {
 		flex: 1;
+	}
+
+	.iikiti-editor-presence {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		margin-right: 8px;
+	}
+	.iikiti-editor-presence__dot {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 24px;
+		border-radius: 999px;
+		color: #fff;
+		font-size: 0.75rem;
+		font-weight: 700;
+	}
+	.iikiti-editor-presence__more,
+	.iikiti-editor-presence__live {
+		font-size: 0.78rem;
+		color: var(--ik-panel-text-muted, #6b7280);
+		margin-right: 6px;
 	}
 
 	.iikiti-editor-toolbar__link {

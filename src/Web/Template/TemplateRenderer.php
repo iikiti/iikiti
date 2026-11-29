@@ -20,6 +20,7 @@ use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
 use iikiti\CMS\Web\BlockEditor\Render\RootContainerRule;
 use iikiti\CMS\Web\BlockEditor\RenderFragmentLimits;
 use iikiti\CMS\Web\BlockEditor\Render\WidgetFragmentPlan;
+use iikiti\CMS\Web\BlockEditor\Reusable\SyncedComponentResolver;
 use iikiti\CMS\Web\Fragment\FragmentContext;
 use iikiti\CMS\Web\Fragment\FragmentPlanCollector;
 use iikiti\CMS\Web\Fragment\FragmentResult;
@@ -56,6 +57,7 @@ final class TemplateRenderer
 		private readonly iterable $renderPrefetchers = [],
 		private readonly ?PluginActivationChecker $activationChecker = null,
 		private readonly ?PluginRegistry $pluginRegistry = null,
+		private readonly ?SyncedComponentResolver $syncedComponentResolver = null,
 	) {
 	}
 
@@ -716,6 +718,30 @@ final class TemplateRenderer
 	 */
 	private function renderRevision(Template $template, BlockRenderContext $context, array $regionTrees, array $shells): string
 	{
+		$syncedFingerprints = [];
+		if (null !== $this->syncedComponentResolver) {
+			$allRoots = [];
+			foreach ($regionTrees as $nodes) {
+				foreach ($nodes as $n) {
+					$allRoots[] = $n;
+				}
+			}
+			foreach ($shells as $roleShells) {
+				foreach ($roleShells as $shell) {
+					if (is_array($shell['blocks'] ?? null)) {
+						foreach ($shell['blocks'] as $n) {
+							$allRoots[] = $n;
+						}
+					}
+				}
+			}
+			$prefetched = $this->syncedComponentResolver->prefetchForNodes($allRoots, $context)->prefetchedSyncedComponents;
+			foreach ($prefetched as $id => $entry) {
+				$syncedFingerprints[$id] = null === $entry ? null : [$entry['version'], $entry['published']];
+			}
+			ksort($syncedFingerprints);
+		}
+
 		$snapshot = [
 			'template' => [
 				'id' => $template->getId(),
@@ -726,6 +752,7 @@ final class TemplateRenderer
 			'region_trees' => $regionTrees,
 			'shells' => $shells,
 			'dynamic_blocks' => $context->dynamicBlocks,
+			'synced_components' => $syncedFingerprints,
 			'site' => $this->objectSnapshot($context->site),
 			'object' => $this->objectSnapshot($context->object),
 			'request_uri' => $context->request?->getRequestUri(),

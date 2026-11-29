@@ -48,7 +48,7 @@ use iikiti\CMS\State\Provider\ShellStateProvider;
 			uriTemplate: '/admin/shells/{id}',
 			name: 'admin_shell_delete',
 			processor: ShellProcessor::class,
-			security: 'is_granted("ROLE_ADMIN")',
+			security: 'is_granted("ROLE_ADMIN") and is_granted("IS_AUTHENTICATED_RECENTLY")',
 		),
 	],
 )]

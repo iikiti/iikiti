@@ -32,6 +32,8 @@ use iikiti\CMS\Web\BlockEditor\Render\BlockRenderer;
 use iikiti\CMS\Web\BlockEditor\Render\CustomCssCollector;
 use iikiti\CMS\Web\BlockEditor\Render\WidgetFragmentPlan;
 use iikiti\CMS\Web\BlockEditor\Twig\LocalizedTextExtension;
+use iikiti\CMS\Web\BlockEditor\Twig\RichTextSanitizerExtension;
+use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
 use Twig\Environment;
@@ -63,8 +65,10 @@ final class BlockRendererTest extends TestCase
 		$assetResolver = new \iikiti\CMS\Web\BlockEditor\Media\AssetRenderResolver();
 		$twig->addFunction(new \Twig\TwigFunction('iikiti_asset_media', static fn (mixed $source, array $options = [], array $prefetched = []): ?array => $assetResolver->resolveForRender($source, $options, $prefetched)));
 		$twig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
+		$twig->addExtension(new \Twig\Extension\AttributeExtension(RichTextSanitizerExtension::class));
 		$twig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
 			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => new LocalizedTextExtension(),
+			RichTextSanitizerExtension::class => static fn (): RichTextSanitizerExtension => new RichTextSanitizerExtension(new RichTextSanitizer()),
 		]));
 
 		return new BlockRenderer(

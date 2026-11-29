@@ -95,6 +95,11 @@ abstract class AbstractBlockRevisionTarget implements RevisionTargetProviderInte
 	/** @param class-string<DbObject> $class */
 	protected function findFresh(string $class, int $id): ?DbObject
 	{
+		if (DbObject::class === $class) {
+			$object = $this->entityManager->find(DbObject::class, $id);
+
+			return $object instanceof DbObject ? $object : null;
+		}
 		/** @var ObjectRepository<DbObject> $repository */
 		$repository = $this->entityManager->getRepository($class);
 		$object = $repository->find($id, null, null, ['cache' => false, 'filterBySite' => false]);

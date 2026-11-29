@@ -32,8 +32,12 @@ class CoreAdminExtension implements AdminExtensionInterface
 			AdminMenuItem::create('Schedules', '/schedules', 'clock', 53),
 			AdminMenuItem::create('Site Transfer', '/site-transfer', 'arrow-right-left', 52),
 			AdminMenuItem::create('Firewall', '/security/firewall', 'shield-alert', 25),
+			AdminMenuItem::create('Pages', '/content/pages', 'file-text', 38, permission: 'Page:read'),
+			AdminMenuItem::create('Taxonomies', '/content/taxonomies', 'tags', 37, permission: 'Taxonomy:read'),
+			AdminMenuItem::create('Content Types', '/content/content-types', 'boxes', 36, permission: 'ContentTypeDefinition:read'),
 			AdminMenuItem::create('Templates', '/admin/templates', 'layout-template', 35),
 			AdminMenuItem::create('Layouts', '/admin/layouts', 'panels-top-left', 34),
+			AdminMenuItem::create('Reusable Blocks', '/content/reusable-blocks', 'blocks', 34, permission: 'ReusableBlock:read'),
 			AdminMenuItem::create('Revisions', '/content/revisions', 'history', 33),
 			AdminMenuItem::create('Search & Replace', '/content/search-replace', 'replace', 32),
 			AdminMenuItem::create('Site Groups', '/site-groups', 'layers', 50),
@@ -108,64 +112,8 @@ class CoreAdminExtension implements AdminExtensionInterface
 			new AdminScreen(path: '/batches', title: 'Batch Jobs', type: 'custom', component: 'Batches'),
 			new AdminScreen(path: '/schedules', title: 'Schedules', type: 'custom', component: 'Schedules'),
 			new AdminScreen(path: '/site-transfer', title: 'Site Transfer', type: 'custom', component: 'SiteTransfer'),
-			new AdminScreen(path: '/admin/templates', title: 'Templates', type: 'list', apiPath: '/admin/templates', config: [
-				'columns' => [
-					['key' => 'id', 'label' => 'ID'],
-					['key' => 'title', 'label' => 'Title'],
-					['key' => 'layout', 'label' => 'Layout'],
-				],
-				'editPath' => '/admin/templates/edit',
-			]),
-			new AdminScreen(path: '/admin/templates/edit', title: 'Template', type: 'form', apiPath: '/admin/templates', config: [
-				'editPath' => '/admin/templates/edit',
-				'fields' => [
-					['key' => 'title', 'label' => 'Title', 'type' => 'text', 'required' => true],
-					['key' => 'layout', 'label' => 'Layout', 'type' => 'text'],
-					['key' => 'regions', 'label' => 'Regions (JSON)', 'type' => 'json'],
-					['key' => 'assignments', 'label' => 'Assignments (JSON)', 'type' => 'json'],
-				],
-			]),
-			new AdminScreen(path: '/admin/templates/new', title: 'New Template', type: 'form', apiPath: '/admin/templates', config: [
-				'editPath' => '/admin/templates/edit',
-				'fields' => [
-					['key' => 'title', 'label' => 'Title', 'type' => 'text', 'required' => true],
-					['key' => 'layout', 'label' => 'Layout', 'type' => 'text'],
-					['key' => 'regions', 'label' => 'Regions (JSON)', 'type' => 'json'],
-					['key' => 'assignments', 'label' => 'Assignments (JSON)', 'type' => 'json'],
-				],
-			]),
-			new AdminScreen(path: '/admin/layouts', title: 'Layouts', type: 'list', apiPath: '/admin/shells', config: [
-				'columns' => [
-					['key' => 'id', 'label' => 'ID'],
-					['key' => 'name', 'label' => 'Name'],
-					['key' => 'role', 'label' => 'Role'],
-					['key' => 'priority', 'label' => 'Priority'],
-					['key' => 'enabled', 'label' => 'Enabled'],
-				],
-				'editPath' => '/admin/layouts/edit',
-			]),
-			new AdminScreen(path: '/admin/layouts/edit', title: 'Layout', type: 'form', apiPath: '/admin/shells', config: [
-				'editPath' => '/admin/layouts/edit',
-				'fields' => [
-					['key' => 'name', 'label' => 'Name', 'type' => 'text', 'required' => true],
-					['key' => 'role', 'label' => 'Role (header, footer, aside, dialog)', 'type' => 'text', 'required' => true],
-					['key' => 'priority', 'label' => 'Priority', 'type' => 'number'],
-					['key' => 'enabled', 'label' => 'Enabled', 'type' => 'boolean'],
-					['key' => 'displayRules', 'label' => 'Display rules (JSON)', 'type' => 'json'],
-					['key' => 'blocks', 'label' => 'Blocks (JSON)', 'type' => 'json'],
-				],
-			]),
-			new AdminScreen(path: '/admin/layouts/new', title: 'New Layout', type: 'form', apiPath: '/admin/shells', config: [
-				'editPath' => '/admin/layouts/edit',
-				'fields' => [
-					['key' => 'name', 'label' => 'Name', 'type' => 'text', 'required' => true],
-					['key' => 'role', 'label' => 'Role (header, footer, aside, dialog)', 'type' => 'text', 'required' => true],
-					['key' => 'priority', 'label' => 'Priority', 'type' => 'number'],
-					['key' => 'enabled', 'label' => 'Enabled', 'type' => 'boolean'],
-					['key' => 'displayRules', 'label' => 'Display rules (JSON)', 'type' => 'json'],
-					['key' => 'blocks', 'label' => 'Blocks (JSON)', 'type' => 'json'],
-				],
-			]),
+			new AdminScreen(path: '/admin/templates', title: 'Templates', type: 'custom', component: 'Templates', description: 'Manage page templates, layouts, regions, and assignment rules'),
+			new AdminScreen(path: '/admin/layouts', title: 'Layouts', type: 'custom', component: 'Layouts', description: 'Manage global headers, footers, sidebars, and dialogs'),
 			new AdminScreen(path: '/site-groups', title: 'Site Groups', type: 'list', apiPath: '/admin/site-groups', config: [
 				'columns' => [
 					['key' => 'id', 'label' => 'ID'],
@@ -200,7 +148,11 @@ class CoreAdminExtension implements AdminExtensionInterface
 			// Custom component: the list shows human summaries and the detail view
 			// is addressed by #/audit-log?id=N, which the generic list cannot do.
 			new AdminScreen(path: '/audit-log', title: 'Audit Log', type: 'custom', apiPath: '/admin/audit-logs', component: 'AuditLog'),
+			new AdminScreen(path: '/content/pages', title: 'Pages', type: 'custom', component: 'Pages', description: 'Manage hierarchical pages, URLs, and localized variants', permission: 'Page:read'),
+			new AdminScreen(path: '/content/taxonomies', title: 'Taxonomies', type: 'custom', component: 'Taxonomies', description: 'Manage hierarchical categories and flat tag vocabularies', permission: 'Taxonomy:read'),
+			new AdminScreen(path: '/content/content-types', title: 'Content Types', type: 'custom', component: 'ContentTypes', description: 'Define custom content types and field schemas', permission: 'ContentTypeDefinition:read'),
 			new AdminScreen(path: '/content/revisions', title: 'Content Revisions', type: 'custom', component: 'ContentRevisions', description: 'Inspect immutable snapshots, compare diffs, and restore drafts'),
+			new AdminScreen(path: '/content/reusable-blocks', title: 'Reusable Blocks', type: 'custom', component: 'ReusableBlocks', description: 'Manage Synced Components and Starter Patterns across the site', permission: 'ReusableBlock:read'),
 			new AdminScreen(path: '/content/search-replace', title: 'Search & Replace', type: 'custom', component: 'SearchReplace', description: 'Preview and replace text across content, creating new revisions'),
 			new AdminScreen(path: '/security/firewall', title: 'Firewall', type: 'custom', component: 'Firewall', description: 'Manage IP rules, rate limits, Layer 7 DoS protections, bot/AI policies, and WAF rules'),
 		];

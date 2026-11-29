@@ -225,6 +225,10 @@ class SiteRegistry
 
 	public static function pushSite(Site $site): void
 	{
+		if (!isset(static::$siteStack)) {
+			static::$siteStack = new \SplStack();
+		}
+
 		static::$siteStack->push($site);
 	}
 
@@ -239,6 +243,6 @@ class SiteRegistry
 
 	public static function count(): int
 	{
-		return static::$siteStack->count();
+		return isset(static::$siteStack) ? static::$siteStack->count() : 0;
 	}
 }

@@ -5,43 +5,35 @@ declare(strict_types=1);
 namespace iikiti\CMS\Plugin;
 
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
+use Symfony\Contracts\Service\ResetInterface;
 
-/** Collects plugin-defined object properties and their query capabilities. */
-final class ObjectPropertyDefinitionRegistry
+/**
+ * Collects plugin-defined and custom-content-type-defined object properties
+ * lazily so container compilation and CLI commands never require live DB access.
+ */
+final class ObjectPropertyDefinitionRegistry implements ResetInterface
 {
-	/** @var array<string,ObjectPropertyDefinition> */
-	private array $definitions = [];
+	/** @var array<string,ObjectPropertyDefinition>|null */
+	private ?array $definitions = null;
 
 	/** @param iterable<ObjectPropertyDefinitionProviderInterface> $providers */
 	public function __construct(
 		#[AutowireIterator('iikiti.cms.object_property_definition')]
-		iterable $providers,
+		private readonly iterable $providers,
 	) {
-		foreach ($providers as $provider) {
-			foreach ($provider->getObjectPropertyDefinitions() as $definition) {
-				if (!$definition instanceof ObjectPropertyDefinition) {
-					throw new \LogicException(sprintf('%s returned a value that is not an ObjectPropertyDefinition.', $provider::class));
-				}
-
-				$key = $definition->key();
-				if (isset($this->definitions[$key])) {
-					throw new \LogicException(sprintf('Object property definition "%s" is registered more than once.', $key));
-				}
-				$this->definitions[$key] = $definition;
-			}
-		}
 	}
 
 	public function get(string $objectType, string $propertyName): ?ObjectPropertyDefinition
 	{
+		$definitions = $this->ensureLoaded();
 		$type = strtolower($objectType);
-		$definition = $this->definitions[$type.'::'.$propertyName] ?? null;
+		$definition = $definitions[$type.'::'.$propertyName] ?? null;
 		if (null !== $definition) {
 			return $definition;
 		}
 
 		$shortNameMatches = [];
-		foreach ($this->definitions as $candidate) {
+		foreach ($definitions as $candidate) {
 			$parts = explode('\\', $candidate->objectType);
 			if (strtolower((string) end($parts)) === $type && $candidate->propertyName === $propertyName) {
 				$shortNameMatches[] = $candidate;
@@ -54,12 +46,43 @@ final class ObjectPropertyDefinitionRegistry
 			throw new \LogicException(sprintf('Object property type "%s" is ambiguous; declare its discriminator value.', $objectType));
 		}
 
-		return $this->definitions['*::'.$propertyName] ?? null;
+		return $definitions['*::'.$propertyName] ?? null;
 	}
 
 	/** @return list<ObjectPropertyDefinition> */
 	public function all(): array
 	{
-		return array_values($this->definitions);
+		return array_values($this->ensureLoaded());
+	}
+
+	#[\Override]
+	public function reset(): void
+	{
+		$this->definitions = null;
+	}
+
+	/** @return array<string, ObjectPropertyDefinition> */
+	private function ensureLoaded(): array
+	{
+		if (null !== $this->definitions) {
+			return $this->definitions;
+		}
+
+		$loaded = [];
+		foreach ($this->providers as $provider) {
+			foreach ($provider->getObjectPropertyDefinitions() as $definition) {
+				if (!$definition instanceof ObjectPropertyDefinition) {
+					throw new \LogicException(sprintf('%s returned a value that is not an ObjectPropertyDefinition.', $provider::class));
+				}
+
+				$key = $definition->key();
+				if (isset($loaded[$key])) {
+					throw new \LogicException(sprintf('Object property definition "%s" is registered more than once.', $key));
+				}
+				$loaded[$key] = $definition;
+			}
+		}
+
+		return $this->definitions = $loaded;
 	}
 }

@@ -1,17 +1,17 @@
 <script lang="ts">
-	import { get } from 'svelte/store';
 	import {
 		allowedChildTypes,
 		blockTypes,
+		detachSyncedComponent,
 		iconGlyphs,
 		iconSvgs,
 		openAddBlockDialog,
-		searchNode,
 	} from './state';
 	import type { BlockNode } from './state';
 	import { resolveBlockPreview, sidebarVersion } from './extensions';
 	import Icon from '$components/Icon.svelte';
 	import { formatObjectPosition, normalizeMediaValue, resolvePreviewUrl } from '$lib/mediaHelpers.js';
+	import { sanitizeRichText } from './sanitizeHtml.js';
 	import IconPreview from './previews/IconPreview.svelte';
 	import BlockView from './BlockView.svelte';
 
@@ -95,7 +95,7 @@
 	{@const PreviewComponent = PluginPreview}
 	<PreviewComponent {node} {regionId} {readonly} {parentId} {widgetClass} {elementId} {targetStyle} {childBlocks} iconSvgs={$iconSvgs} iconGlyphs={$iconGlyphs} />
 {:else if node.type === 'text'}
-	<div class="{widgetClass} iikiti-text" id={elementId || undefined}>{@html node.content?.content ?? ''}</div>
+	<div class="{widgetClass} iikiti-text" id={elementId || undefined}>{@html sanitizeRichText(node.content?.content ?? '')}</div>
 {:else if node.type === 'heading'}
 	<svelte:element this={'h' + headingLevel()} class="{widgetClass} iikiti-heading-preview" id={elementId || undefined} data-block-children>
 		{node.content?.text ?? ''}
@@ -218,8 +218,25 @@
 			</button>
 		{/if}
 	</div>
+{:else if node.type === 'synced_component'}
+	{@const componentId = Number(node.content?.componentId ?? 0)}
+	<div class="{widgetClass} iikiti-synced-component-preview" id={elementId || undefined} style={targetStyle || undefined}>
+		<div class="iikiti-synced-component-preview__header">
+			<span class="iikiti-synced-component-preview__badge">Synced Component #{componentId || '?'}</span>
+			{#if !readonly && componentId > 0}
+				<span class="iikiti-synced-component-preview__actions">
+					<a href="/_editor/reusable-block/{componentId}" target="_blank" rel="noopener noreferrer" onclick={(e) => e.stopPropagation()}>
+						Edit master
+					</a>
+					<button type="button" onclick={(e) => { e.stopPropagation(); void detachSyncedComponent(node.id); }}>
+						Detach
+					</button>
+				</span>
+			{/if}
+		</div>
+	</div>
 {:else if node.type === 'dynamic'}
-	<em class="{widgetClass} iikti-block--placeholder" id={elementId || undefined}>Dynamic content region</em>
+	<em class="{widgetClass} iikiti-block--placeholder" id={elementId || undefined}>Dynamic content region</em>
 {:else}
 	<em class="{widgetClass} iikiti-block--placeholder" id={elementId || undefined}>Unknown block type</em>
 {/if}

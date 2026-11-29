@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Web\BlockEditor\Query;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
+use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Entity\UnknownDbObject;
@@ -26,6 +28,7 @@ final class ObjectsQuerySource implements QuerySourceInterface
 		private readonly ?DatabaseCacheManager $cacheManager = null,
 		private readonly ?LocalizedPropertyIndexQuery $localizedQueries = null,
 		private readonly ?PublishedContentContext $publishedContext = null,
+		private readonly ?DatabaseTableNameResolver $tableNames = null,
 	) {
 	}
 
@@ -79,9 +82,14 @@ final class ObjectsQuerySource implements QuerySourceInterface
 			return $localized;
 		}
 
-		$qb = $this->em->createQueryBuilder()->
-			select('o')->
-			from(DbObject::class, 'o');
+		$qb = $this->em->createQueryBuilder()->select('o');
+		if (str_starts_with($definition->getObjectType(), 'ct_')) {
+			$qb->from(\iikiti\CMS\Entity\Object\CustomContentEntry::class, 'o')
+				->andWhere('o.contentTypeSlug = :ctSlug')
+				->setParameter('ctSlug', substr($definition->getObjectType(), 3));
+		} else {
+			$qb->from(DbObject::class, 'o');
+		}
 
 		// Property columns require joins on object_properties (whitelisted only).
 		$propertyJoins = [];
@@ -103,9 +111,10 @@ final class ObjectsQuerySource implements QuerySourceInterface
 
 		// Object type filter. `type` is the Doctrine discriminator, not a mapped
 		// field, so it cannot be referenced in DQL; INSTANCE OF is the supported form.
-		if ('' !== $definition->getObjectType()) {
+		$objType = $definition->getObjectType();
+		if ('' !== $objType && !str_starts_with($objType, 'ct_')) {
 			$qb->andWhere('o INSTANCE OF :objectType')->
-				setParameter('objectType', $definition->getObjectType());
+				setParameter('objectType', $objType);
 		}
 
 		// Site scoping (always applied).
@@ -114,9 +123,18 @@ final class ObjectsQuerySource implements QuerySourceInterface
 				setParameter('site', $siteId);
 		}
 
-		// Whitelisted column filters.
+		// Whitelisted column + taxonomy filters.
 		$param = 0;
 		foreach ($definition->getFilters() as $filter) {
+			if (str_starts_with($filter['field'], 'taxonomy:')) {
+				$taxIds = $this->resolveTaxonomyMatchingObjectIds($filter, $siteId);
+				if ([] === $taxIds) {
+					return [];
+				}
+				$placeholder = 'taxIds'.$param++;
+				$qb->andWhere('o.id IN (:'.$placeholder.')')->setParameter($placeholder, $taxIds);
+				continue;
+			}
 			$dql = QueryDefinition::COLUMN_MAP[$filter['field']] ?? null;
 			if (null === $dql) {
 				continue; // ignore unknown columns
@@ -173,5 +191,76 @@ final class ObjectsQuerySource implements QuerySourceInterface
 	private function escapeLike(string $value): string
 	{
 		return addcslashes($value, '%\\_');
+	}
+
+	/**
+	 * @param array{field:string, op:string, value:mixed} $filter
+	 *
+	 * @return list<int>
+	 */
+	private function resolveTaxonomyMatchingObjectIds(array $filter, ?int $siteId): array
+	{
+		if (null === $this->tableNames) {
+			return [];
+		}
+		$taxonomySlug = substr($filter['field'], 9);
+		$values = is_array($filter['value']) ? array_values($filter['value']) : [$filter['value']];
+		$slugs = array_values(array_filter(array_map('strval', $values), static fn (string $s): bool => '' !== $s));
+		if ('' === $taxonomySlug || [] === $slugs) {
+			return [];
+		}
+
+		$conn = $this->em->getConnection();
+		$objTable = $this->tableNames->resolve('object_lookup');
+		$joinTable = $this->tableNames->resolve('object_taxonomy_terms');
+		$effectiveSiteId = $siteId ?? 0;
+
+		if ('descendants_of' === $filter['op']) {
+			$termPaths = $conn->fetchFirstColumn(
+				sprintf(
+					'SELECT t.term_path FROM %s t INNER JOIN %s tax ON tax.id = t.term_taxonomy_id WHERE tax.taxonomy_slug = :taxSlug AND (tax.site_id = :siteId OR tax.site_id = 0) AND t.term_slug IN (:slugs) AND (t.site_id = :siteId OR t.site_id = 0)',
+					$objTable,
+					$objTable,
+				),
+				['taxSlug' => $taxonomySlug, 'slugs' => $slugs, 'siteId' => $effectiveSiteId],
+				['slugs' => ArrayParameterType::STRING],
+			);
+			if ([] === $termPaths) {
+				return [];
+			}
+			$orClauses = [];
+			$params = ['taxSlug' => $taxonomySlug, 'siteId' => $effectiveSiteId];
+			foreach ($termPaths as $idx => $path) {
+				$p = (string) $path;
+				$orClauses[] = sprintf('(t.term_path = :exact%d OR t.term_path LIKE :prefix%d)', $idx, $idx);
+				$params['exact'.$idx] = $p;
+				$params['prefix'.$idx] = $this->escapeLike($p).'/%';
+			}
+			$rows = $conn->fetchFirstColumn(
+				sprintf(
+					'SELECT DISTINCT ott.object_id FROM %s ott INNER JOIN %s t ON t.id = ott.term_id INNER JOIN %s tax ON tax.id = ott.taxonomy_id WHERE tax.taxonomy_slug = :taxSlug AND (tax.site_id = :siteId OR tax.site_id = 0) AND (ott.site_id = :siteId OR ott.site_id = 0) AND (%s)',
+					$joinTable,
+					$objTable,
+					$objTable,
+					implode(' OR ', $orClauses),
+				),
+				$params,
+			);
+
+			return array_map('intval', $rows);
+		}
+
+		$rows = $conn->fetchFirstColumn(
+			sprintf(
+				'SELECT DISTINCT ott.object_id FROM %s ott INNER JOIN %s t ON t.id = ott.term_id INNER JOIN %s tax ON tax.id = ott.taxonomy_id WHERE tax.taxonomy_slug = :taxSlug AND (tax.site_id = :siteId OR tax.site_id = 0) AND t.term_slug IN (:slugs) AND (ott.site_id = :siteId OR ott.site_id = 0)',
+				$joinTable,
+				$objTable,
+				$objTable,
+			),
+			['taxSlug' => $taxonomySlug, 'slugs' => $slugs, 'siteId' => $effectiveSiteId],
+			['slugs' => ArrayParameterType::STRING],
+		);
+
+		return array_map('intval', $rows);
 	}
 }

@@ -53,13 +53,14 @@ final readonly class PublishedFilterRequestSubscriber implements EventSubscriber
 		$path = $request->getPathInfo();
 
 		if (
-			str_starts_with($path, '/admin') ||
-			str_starts_with($path, '/api/admin') ||
-			str_starts_with($path, '/api/editor') ||
-			str_starts_with($path, '/api/content') ||
-			str_starts_with($path, '/api/internal') ||
-			str_starts_with($path, '/_profiler') ||
-			str_starts_with($path, '/_wdt')
+			$this->matchesPathPrefix($path, '/admin') ||
+			$this->matchesPathPrefix($path, '/api/admin') ||
+			$this->matchesPathPrefix($path, '/api/editor') ||
+			$this->matchesPathPrefix($path, '/api/content') ||
+			$this->matchesPathPrefix($path, '/api/internal') ||
+			$this->matchesPathPrefix($path, '/_profiler') ||
+			$this->matchesPathPrefix($path, '/_wdt') ||
+			$this->matchesPathPrefix($path, '/_editor')
 		) {
 			$this->context->setUnfiltered();
 
@@ -121,5 +122,10 @@ final readonly class PublishedFilterRequestSubscriber implements EventSubscriber
 			$filters->disable(PublishedObjectFilter::FILTER_NAME);
 			$filters->enable(PublishedObjectFilter::FILTER_NAME);
 		}
+	}
+
+	private function matchesPathPrefix(string $path, string $prefix): bool
+	{
+		return $path === $prefix || str_starts_with($path, $prefix.'/');
 	}
 }

@@ -8,6 +8,7 @@ use iikiti\CMS\Content\Preview\PreviewContextBuilder;
 use iikiti\CMS\Content\Preview\PreviewLinkResolver;
 use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
+use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
@@ -18,6 +19,7 @@ use iikiti\CMS\Security\MfaAuthenticationGate;
 use iikiti\CMS\Web\BlockEditor\PageRendering;
 use iikiti\CMS\Web\Fragment\FragmentContext;
 use iikiti\CMS\Web\Fragment\FragmentRuntime;
+use iikiti\CMS\Web\Routing\PublicContentRouteResolver;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -42,6 +44,7 @@ final readonly class PublicPageRenderController
 		private ?PreviewLinkResolver $previewResolver = null,
 		private ?PreviewContextBuilder $previewContextBuilder = null,
 		private ?PublishedContentContext $publishedContext = null,
+		private ?PublicContentRouteResolver $routeResolver = null,
 	) {
 	}
 
@@ -63,6 +66,36 @@ final readonly class PublicPageRenderController
 		$renderRequest = $this->renderRequest($request, '/'.$slug);
 
 		return $this->response($this->pageRendering->render($renderRequest, $page), $this->isRestrictedPage($page));
+	}
+
+	#[Route('/api/public/render/by-path', name: 'api_public_render_by_path', methods: ['GET', 'HEAD'])]
+	public function byPath(Request $request): JsonResponse
+	{
+		$this->assertPublicRenderAccess($request);
+		[$rawPath, $object] = $this->loadAuthorizedByPath($request);
+
+		return $this->response(
+			$this->pageRendering->render($this->renderRequest($request, '/'.$rawPath, stripByPathParam: true), $object),
+			$this->isRestrictedPage($object),
+		);
+	}
+
+	#[Route('/api/public/render/by-path/manifest', name: 'api_public_render_by_path_manifest', methods: ['GET', 'HEAD'])]
+	public function byPathManifest(Request $request): JsonResponse
+	{
+		$this->assertPublicRenderAccess($request);
+		[$rawPath, $object] = $this->loadAuthorizedByPath($request);
+
+		return $this->manifest($request, '/'.$rawPath, $object, stripByPathParam: true);
+	}
+
+	#[Route('/api/public/render/by-path/fragments/{kind}', name: 'api_public_render_by_path_fragment', requirements: ['kind' => 'region|shell|widget'], methods: ['GET', 'HEAD'])]
+	public function byPathFragment(Request $request, string $kind): JsonResponse
+	{
+		$this->assertPublicRenderAccess($request);
+		[$rawPath, $object] = $this->loadAuthorizedByPath($request);
+
+		return $this->fragment($request, '/'.$rawPath, $kind, $object, stripByPathParam: true);
 	}
 
 	#[Route('/api/public/render/home/manifest', name: 'api_public_render_home_manifest', methods: ['GET', 'HEAD'])]
@@ -216,7 +249,7 @@ final readonly class PublicPageRenderController
 		}
 	}
 
-	private function renderRequest(Request $request, string $path, bool $stripFragmentParameters = false): Request
+	private function renderRequest(Request $request, string $path, bool $stripFragmentParameters = false, bool $stripByPathParam = false): Request
 	{
 		$host = (string) $request->headers->get('X-SITE-HOST', $request->getHost());
 		$scheme = (string) $request->headers->get('X-SITE-SCHEME', 'https');
@@ -227,6 +260,9 @@ final readonly class PublicPageRenderController
 		$query = $request->query->all();
 		if ($stripFragmentParameters) {
 			unset($query['_iikiti_fragment_id'], $query['_iikiti_render_revision']);
+		}
+		if ($stripByPathParam) {
+			unset($query['path']);
 		}
 		if ([] !== $query) {
 			$uri .= '?'.http_build_query($query);
@@ -244,9 +280,9 @@ final readonly class PublicPageRenderController
 		return $renderRequest;
 	}
 
-	private function manifest(Request $request, string $path, ?Page $page = null, bool $home = false): JsonResponse
+	private function manifest(Request $request, string $path, ?DbObject $page = null, bool $home = false, bool $stripByPathParam = false): JsonResponse
 	{
-		$renderRequest = $this->renderRequest($request, $path);
+		$renderRequest = $this->renderRequest($request, $path, stripByPathParam: $stripByPathParam);
 		$manifest = $this->pageRendering->renderManifest($renderRequest, $page, $home);
 		$restricted = null !== $page && $this->isRestrictedPage($page);
 		$manifest['restricted'] = $restricted;
@@ -263,7 +299,7 @@ final readonly class PublicPageRenderController
 		);
 	}
 
-	private function fragment(Request $request, string $path, string $kind, ?Page $page = null, bool $home = false): JsonResponse
+	private function fragment(Request $request, string $path, string $kind, ?DbObject $page = null, bool $home = false, bool $stripByPathParam = false): JsonResponse
 	{
 		$id = $request->query->get('_iikiti_fragment_id');
 		$revision = $request->query->get('_iikiti_render_revision');
@@ -272,7 +308,7 @@ final readonly class PublicPageRenderController
 			throw new BadRequestHttpException('A valid page fragment identifier is required.');
 		}
 
-		$renderRequest = $this->renderRequest($request, $path, stripFragmentParameters: true);
+		$renderRequest = $this->renderRequest($request, $path, stripFragmentParameters: true, stripByPathParam: $stripByPathParam);
 		$fragment = $this->pageRendering->renderFragment(
 			$renderRequest,
 			$page,
@@ -321,10 +357,12 @@ final readonly class PublicPageRenderController
 		);
 	}
 
-	private function loadAuthorizedPage(string $slug): Page
+	private function loadAuthorizedPage(string $slug): DbObject
 	{
-		$page = $this->pages->findOneByProperty('slug', $slug);
-		if (!$page instanceof Page) {
+		$page = null !== $this->routeResolver
+			? $this->routeResolver->resolve($slug)
+			: $this->pages->findOneByProperty('slug', $slug);
+		if (!$page instanceof DbObject) {
 			throw new NotFoundHttpException(sprintf('Page "%s" not found.', $slug));
 		}
 		$user = $this->security->getUser();
@@ -333,7 +371,24 @@ final readonly class PublicPageRenderController
 		return $page;
 	}
 
-	private function isRestrictedPage(Page $page): bool
+	/**
+	 * @return array{0:string,1:DbObject}
+	 */
+	private function loadAuthorizedByPath(Request $request): array
+	{
+		$rawPath = trim((string) $request->query->get('path', ''), '/');
+		$object = '' !== $rawPath ? $this->routeResolver?->resolve($rawPath) : null;
+		if (!$object instanceof DbObject) {
+			throw new NotFoundHttpException(sprintf('Content at "%s" not found.', $rawPath));
+		}
+
+		$user = $this->security->getUser();
+		$this->accessGuard?->assertCanViewOrNotFound($user instanceof User ? $user : null, $object);
+
+		return [$rawPath, $object];
+	}
+
+	private function isRestrictedPage(DbObject $page): bool
 	{
 		return null !== $this->accessGuard && !$this->accessGuard->isPubliclyLive($page);
 	}

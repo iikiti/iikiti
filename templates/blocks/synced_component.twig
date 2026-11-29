@@ -1,0 +1,9 @@
+{% if synced_html is defined and synced_html is not empty %}
+    <div class="iikiti-synced-component"{% if editor_mode and synced_component is defined and synced_component %} data-synced-component-id="{{ synced_component.id }}" data-synced-component-title="{{ synced_component.title|e('html_attr') }}"{% endif %}>
+        {{ synced_html|raw }}
+    </div>
+{% elseif editor_mode %}
+    <div class="iikiti-synced-component iikiti-synced-component--empty">
+        <em>Synced component unavailable or unpublished</em>
+    </div>
+{% endif %}

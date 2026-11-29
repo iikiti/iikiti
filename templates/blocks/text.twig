@@ -2,6 +2,6 @@
     {% if content.content is iterable %}
         {{ content.content|iikiti_localized_text }}
     {% else %}
-        {{ content.content|default('')|raw }}
+        {{ content.content|default('')|iikiti_sanitize_richtext }}
     {% endif %}
 </div>

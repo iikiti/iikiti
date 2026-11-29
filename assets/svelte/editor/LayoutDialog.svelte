@@ -2,6 +2,7 @@
 	import { layoutDialogOpen, closeLayoutDialog } from './state';
 	import { notifications } from '../../js/iikiti/notifications.js';
 	import ModalDialog from '$components/ModalDialog.svelte';
+	import RuleBuilder from '../shared/RuleBuilder.svelte';
 
 	/**
 	 * Layout dialog: lists the global shells (header, footer, sidebars, dialogs)
@@ -32,7 +33,9 @@
 
 	let shells = $state<Shell[]>([]);
 	let loading = $state(false);
+	let saving = $state(false);
 	let error = $state('');
+	let rulesValid = $state(true);
 
 	/** The shell currently being edited; null when only the list is shown. */
 	let editing = $state<Shell | null>(null);
@@ -73,15 +76,18 @@
 	function startNew(role: string) {
 		editing = { id: null, name: '', role, priority: 0, enabled: true, displayRules: [], blocks: [] };
 		rulesText = '[]';
+		rulesValid = true;
 	}
 
 	function startEdit(shell: Shell) {
-		editing = { ...shell };
-		rulesText = JSON.stringify(shell.displayRules, null, 2);
+		const snapRules = Array.isArray(shell.displayRules) ? $state.snapshot(shell.displayRules) : [];
+		editing = { ...$state.snapshot(shell), displayRules: snapRules };
+		rulesText = JSON.stringify(snapRules, null, 2);
+		rulesValid = true;
 	}
 
 	async function save() {
-		if (!editing) return;
+		if (!editing || saving || !rulesValid) return;
 		let rules: Shell['displayRules'];
 		try {
 			rules = JSON.parse(rulesText);
@@ -89,47 +95,79 @@
 			error = 'Display rules must be valid JSON.';
 			return;
 		}
-		const payload = { ...editing, displayRules: rules };
-		const isNew = editing.id === null;
-		const url = `${$apiBase}${isNew ? SHELLS_URL : `${SHELLS_URL}/${editing.id}`}`;
-
-		const res = await fetch(url, {
-			method: isNew ? 'POST' : 'PUT',
-			credentials: 'include',
-			headers: headers(),
-			body: JSON.stringify(payload),
-		});
-		if (!res.ok) {
-			const body = await res.json().catch(() => ({}));
-			error = (body.error ?? body.detail ?? `Save failed (${res.status})`) as string;
-			return;
-		}
-		editing = null;
+		saving = true;
 		error = '';
-		await load();
+		try {
+			const payload = { ...editing, displayRules: rules };
+			const isNew = editing.id === null;
+			const url = `${$apiBase}${isNew ? SHELLS_URL : `${SHELLS_URL}/${editing.id}`}`;
+
+			const res = await fetch(url, {
+				method: isNew ? 'POST' : 'PUT',
+				credentials: 'include',
+				headers: headers(),
+				body: JSON.stringify(payload),
+			});
+			if (!res.ok) {
+				const body = await res.json().catch(() => ({}));
+				if (res.status === 403 && body?.code === 'reauthentication_required' && typeof body?.reauthUrl === 'string' && /^\/(?![/\\])/.test(body.reauthUrl)) {
+					window.location.assign(body.reauthUrl);
+					return;
+				}
+				error = (body.error ?? body.detail ?? `Save failed (${res.status})`) as string;
+				return;
+			}
+			editing = null;
+			error = '';
+			await load();
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Save failed';
+		} finally {
+			saving = false;
+		}
 	}
 
 	async function remove(shell: Shell) {
-		if (shell.id === null) return;
-		const res = await fetch(`${$apiBase}${SHELLS_URL}/${shell.id}`, {
-			method: 'DELETE',
-			credentials: 'include',
-			headers: headers(),
-		});
-		if (!res.ok) {
+		if (shell.id === null || !window.confirm(`Delete layout "${shell.name}"?`)) return;
+		try {
+			const res = await fetch(`${$apiBase}${SHELLS_URL}/${shell.id}`, {
+				method: 'DELETE',
+				credentials: 'include',
+				headers: headers(),
+			});
+			if (!res.ok) {
+				const body = await res.json().catch(() => ({}));
+				if (res.status === 403 && body?.code === 'reauthentication_required' && typeof body?.reauthUrl === 'string' && /^\/(?![/\\])/.test(body.reauthUrl)) {
+					window.location.assign(body.reauthUrl);
+					return;
+				}
+				notifications.notify({ message: (body.error ?? 'Delete failed') as string, type: 'error' });
+				return;
+			}
+			await load();
+		} catch {
 			notifications.notify({ message: 'Delete failed', type: 'error' });
-			return;
 		}
-		await load();
+	}
+
+	function handleClose() {
+		if (saving) return;
+		editing = null;
+		error = '';
+		closeLayoutDialog();
 	}
 
 	$effect(() => {
-		if ($layoutDialogOpen) void load();
+		if ($layoutDialogOpen) {
+			editing = null;
+			error = '';
+			void load();
+		}
 	});
 </script>
 
 {#if $layoutDialogOpen}
-	<ModalDialog title="Layout" onClose={closeLayoutDialog}>
+	<ModalDialog title="Layout" closeable={!saving} onClose={handleClose}>
 		{#if error}<p class="iikiti-layout__error" role="alert">{error}</p>{/if}
 		{#if loading}<p>Loading…</p>{/if}
 
@@ -146,14 +184,25 @@
 				</label>
 				<label>Priority <input type="number" bind:value={editing.priority} /></label>
 				<label><input type="checkbox" bind:checked={editing.enabled} /> Enabled</label>
-				<label>
-					Display rules (JSON)
-					<textarea rows="6" bind:value={rulesText}></textarea>
-				</label>
-				<p class="iikiti-layout__hint">e.g. <code>[{`{"rule":"site","config":{"site_id":1}}`}]</code></p>
+				<div>
+					<strong>Display rules</strong>
+					{#key editing.id ?? 'new'}
+						<RuleBuilder
+							rules={editing.displayRules}
+							showPriority={false}
+							onchange={(next) => {
+								if (editing) {
+									editing.displayRules = next;
+									rulesText = JSON.stringify(next, null, 2);
+								}
+							}}
+							onvaliditychange={(valid) => (rulesValid = valid)}
+						/>
+					{/key}
+				</div>
 				<div class="iikiti-layout__actions">
-					<button type="button" onclick={() => (editing = null)}>Cancel</button>
-					<button type="submit">Save</button>
+					<button type="button" onclick={() => (editing = null)} disabled={saving}>Cancel</button>
+					<button type="submit" disabled={saving || !rulesValid}>{saving ? 'Saving…' : 'Save'}</button>
 				</div>
 			</form>
 		{:else}

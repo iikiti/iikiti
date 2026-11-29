@@ -46,11 +46,13 @@ final class FrontendConfigProvider
 		#[AutowireIterator('iikiti.cms.frontend_config_contributor')]
 		private readonly iterable $configContributors = [],
 		private readonly ?PluginActivationChecker $activationChecker = null,
+		#[Autowire('%env(default::string:COLLAB_WS_URL)%')]
+		private readonly ?string $collabWsUrl = null,
 	) {
 	}
 
 	/**
-	 * @param 'template'|'object' $contextType
+	 * @param 'template'|'object'|'reusable_block' $contextType
 	 * @param int                 $version         Current draft version the editor must echo back as
 	 *                                             `If-Match` on save (omit to keep the legacy 0 default)
 	 * @param array<string,mixed> $settingsContext
@@ -90,7 +92,7 @@ final class FrontendConfigProvider
 			'contextId' => $contextId,
 			'version' => $version,
 			'epoch' => $epoch,
-			'room' => $this->roomChannel($contextType, $contextId, $epoch),
+			'room' => $this->roomChannel($contextType, $contextId, $epoch, is_string($settingsContext['contentLocale'] ?? null) ? $settingsContext['contentLocale'] : null),
 		], order: 20);
 		$composer->add([
 			'breakpoints' => ResponsiveBreakpoints::WIDTHS,
@@ -98,6 +100,7 @@ final class FrontendConfigProvider
 			'timezone' => $user->getTimeZone()?->getId(),
 			'locale' => $this->presentationLocale($user),
 			'cacheGroups' => $this->cacheGroups(),
+			'collabWsUrl' => is_string($this->collabWsUrl) && '' !== trim($this->collabWsUrl) ? trim($this->collabWsUrl) : null,
 		], order: 30);
 		$composer->add([
 			'plugins' => $this->pluginEditorUis(),
@@ -110,6 +113,8 @@ final class FrontendConfigProvider
 			'settingsVersion' => $settingsContext['version'] ?? 0,
 			'settingsHasDraft' => $settingsContext['hasDraft'] ?? false,
 			'settingsContextOptions' => $settingsContext['options'] ?? [],
+			'contentLocale' => $settingsContext['contentLocale'] ?? null,
+			'supportedLocales' => $settingsContext['supportedLocales'] ?? [],
 		], order: 50);
 
 		$order = 60;
@@ -147,9 +152,11 @@ final class FrontendConfigProvider
 		return $user instanceof User && $this->permissionChecker->canAccess($user, $objectType, $action, $object);
 	}
 
-	private function roomChannel(string $contextType, int $contextId, int $epoch = 0): string
+	private function roomChannel(string $contextType, int $contextId, int $epoch = 0, ?string $locale = null): string
 	{
-		return RoomChannel::for($contextType, $contextId, $epoch);
+		$siteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+
+		return RoomChannel::for($contextType, $contextId, $epoch, $siteId, $locale);
 	}
 
 	/**

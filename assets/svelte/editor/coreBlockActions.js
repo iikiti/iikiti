@@ -3,7 +3,19 @@
  * public block-action API plugins use, so plugins can reorder or remove them.
  */
 import { get } from 'svelte/store';
-import { deleteBlock, copyBlock, pasteBlock, clipboard, select, selected, addBlockDialog, layoutDialogOpen } from './state.js';
+import {
+	deleteBlock,
+	copyBlock,
+	pasteBlock,
+	clipboard,
+	select,
+	selected,
+	addBlockDialog,
+	layoutDialogOpen,
+	saveReusableBlockDialog,
+	openSaveReusableBlockDialog,
+	detachSyncedComponent,
+} from './state.js';
 import { registerBlockAction, installBlockActionsApi } from './blockActions.js';
 
 let registered = false;
@@ -36,6 +48,45 @@ export function registerCoreBlockActions() {
 		},
 	});
 
+	registerBlockAction({
+		id: 'core.saveAsSynced',
+		label: 'Save as Synced Component…',
+		order: 24,
+		applies: (ctx) => Boolean(ctx.node && ctx.node.type !== 'synced_component'),
+		run: (ctx) => {
+			if (ctx.node) openSaveReusableBlockDialog(ctx.node.id, 'synced_component');
+		},
+	});
+	registerBlockAction({
+		id: 'core.saveAsPattern',
+		label: 'Save as Starter Pattern…',
+		order: 25,
+		applies: (ctx) => Boolean(ctx.node && ctx.node.type !== 'synced_component'),
+		run: (ctx) => {
+			if (ctx.node) openSaveReusableBlockDialog(ctx.node.id, 'pattern');
+		},
+	});
+	registerBlockAction({
+		id: 'core.editSynced',
+		label: 'Edit Synced Component',
+		order: 26,
+		applies: (ctx) => Boolean(ctx.node && ctx.node.type === 'synced_component' && Number(ctx.node.content?.componentId ?? 0) > 0),
+		run: (ctx) => {
+			const componentId = Number(ctx.node?.content?.componentId ?? 0);
+			if (componentId > 0 && typeof window !== 'undefined') {
+				window.open(`/_editor/reusable-block/${componentId}`, '_blank', 'noopener');
+			}
+		},
+	});
+	registerBlockAction({
+		id: 'core.detachSynced',
+		label: 'Detach Synced Component',
+		order: 27,
+		applies: (ctx) => Boolean(ctx.node && ctx.node.type === 'synced_component'),
+		run: (ctx) => {
+			if (ctx.node) void detachSyncedComponent(ctx.node.id);
+		},
+	});
 	registerBlockAction({
 		id: 'core.delete',
 		label: 'Delete',
@@ -70,7 +121,8 @@ export function handleDeleteKey(event) {
 	if (event.key !== 'Delete') return false;
 	if (isEditableTarget(event.target)) return false;
 	// A modal dialog owns the keyboard while it is open.
-	if (get(addBlockDialog) || get(layoutDialogOpen)) return false;
+	if (get(addBlockDialog) || get(layoutDialogOpen) || get(saveReusableBlockDialog)) return false;
+	if (typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('dialog[open]')) return false;
 	const id = get(selected);
 	if (!id) return false;
 	event.preventDefault();

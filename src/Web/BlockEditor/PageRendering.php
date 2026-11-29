@@ -254,9 +254,18 @@ final class PageRendering
 		$user = null !== $preview ? null : $this->security->getUser();
 		$canEdit = null === $preview && $user instanceof User && $this->configProvider->canEdit($user);
 		$editorMode = null === $preview && $canEdit && $request->query->has('edit');
+		$rawContentLocale = $editorMode ? $request->query->get('contentLocale') : $request->getLocale();
+		$contentLocale = is_string($rawContentLocale) && '' !== trim($rawContentLocale) ? trim($rawContentLocale) : null;
 		$settingsContext = null === $preview && !$forFragment && $canEdit
 			? $this->settingsContext($object, $template, $user, $home, $site, $request)
 			: null;
+		if (is_array($settingsContext)) {
+			$settingsContext['contentLocale'] = $editorMode ? $contentLocale : null;
+			$settingsContext['supportedLocales'] = array_map(
+				static fn (\iikiti\CMS\Value\LocaleTag $t): string => (string) $t,
+				$site instanceof Site ? ($site->getSupportedContentLocales() ?? []) : [],
+			);
+		}
 		$config = null === $preview && !$forFragment && $canEdit ?
 			$this->configProvider->build(
 				contextId: (int) ($template->getId() ?? 0),
@@ -316,7 +325,7 @@ final class PageRendering
 			request: $request,
 			dynamicBlocks: (null !== $preview && null !== $preview->objectBlocksOverride)
 				? $preview->objectBlocksOverride
-				: $this->dynamicBlocksFor($object, $editorMode),
+				: $this->dynamicBlocksFor($object, $editorMode, $contentLocale),
 			customCssCollector: $customCss,
 			previewMode: null !== $preview,
 			previewAt: $preview?->previewAt,
@@ -462,10 +471,14 @@ final class PageRendering
 	/**
 	 * @return array<string,list<array<string,mixed>>>
 	 */
-	private function dynamicBlocksFor(?DbObject $object, bool $draft): array
+	private function dynamicBlocksFor(?DbObject $object, bool $draft, ?string $contentLocale = null): array
 	{
 		if (null === $object) {
 			return [];
+		}
+
+		if ($object instanceof Page && null !== $contentLocale && '' !== $contentLocale) {
+			return $object->getDynamicBlocksForLocale($contentLocale, $draft) ?? [];
 		}
 
 		$key = $draft ? 'dynamic_blocks_draft' : 'dynamic_blocks';

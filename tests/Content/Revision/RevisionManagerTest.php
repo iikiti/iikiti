@@ -213,7 +213,10 @@ final class RevisionManagerTest extends TestCase
 		$checker->method('canAccess')->willReturnCallback(
 			static fn (User $u, string $obj, string $action): bool => 'publish' === $action ? $canPublish : $canWrite,
 		);
-		$policy = new ContentAccessPolicy($checker);
+		$roleHierarchy = $this->createStub(\Symfony\Component\Security\Core\Role\RoleHierarchyInterface::class);
+		$roleHierarchy->method('getReachableRoleNames')->willReturn(['ROLE_SUPER_ADMIN']);
+		$siteAccess = new \iikiti\CMS\Security\SiteAccessPolicy($this->createStub(\iikiti\CMS\Repository\Object\SiteRepository::class), $roleHierarchy);
+		$policy = new ContentAccessPolicy($checker, $siteAccess);
 		$targets = new RevisionTargetRegistry([new TemplateRevisionTarget($em, $policy)]);
 		$lock = new ContentTargetLock($em, $targets, new SitePartitionManager($connection, $names), $names);
 		$recorder = new RevisionRecorder($em, new RevisionNumberAllocator($connection, $names), $revRepo, 600);

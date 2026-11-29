@@ -14,6 +14,8 @@ use iikiti\CMS\Web\BlockEditor\Query\QueryDefinition;
 use iikiti\CMS\Web\BlockEditor\Query\QueryExecutor;
 use iikiti\CMS\Web\BlockEditor\Query\QueryFieldCatalog;
 use iikiti\CMS\Web\BlockEditor\ResponsiveBreakpoints;
+use iikiti\CMS\Web\BlockEditor\Reusable\SyncedComponentResolver;
+use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
 use Twig\Environment;
 
 /**
@@ -55,6 +57,9 @@ final class BlockRenderer
 
 	/** @var array<string,true> query block ids currently being rendered (cycle guard) */
 	private array $activeQueryIds = [];
+	/** @var array<int,true> synced component ids currently being expanded (cycle guard) */
+	private array $activeSyncedComponentIds = [];
+	private int $syncedDepth = 0;
 	private readonly WidgetFragmentPlanner $fragmentPlanner;
 
 	public function __construct(
@@ -65,6 +70,8 @@ final class BlockRenderer
 		private readonly CustomCssCompilerInterface $customCssCompiler,
 		?WidgetFragmentPlanner $fragmentPlanner = null,
 		private readonly ?AssetRenderResolver $assetRenderResolver = null,
+		private readonly ?SyncedComponentResolver $syncedComponentResolver = null,
+		private readonly ?RichTextSanitizer $richTextSanitizer = null,
 	) {
 		$this->fragmentPlanner = $fragmentPlanner ?? new WidgetFragmentPlanner($registry);
 	}
@@ -100,7 +107,7 @@ final class BlockRenderer
 			return '';
 		}
 
-		$rules = ['responsive' => [], 'customCss' => []];
+		$rules = ['responsive' => [], 'customCss' => [], 'syncedExpansions' => 0];
 		$nodes = [];
 		foreach ($tree as $index => $node) {
 			$type = (string) ($node['type'] ?? '');
@@ -133,7 +140,7 @@ final class BlockRenderer
 			return '';
 		}
 
-		$rules = ['responsive' => [], 'customCss' => []];
+		$rules = ['responsive' => [], 'customCss' => [], 'syncedExpansions' => 0];
 		$context = $this->prefetchAssetsForNodes($tree, $context);
 
 		$html = $this->renderNodesWithRules($tree, $context, $rules, $fragmentPlan, $rootPath ?? '', $fragmentTargetPath);
@@ -143,7 +150,7 @@ final class BlockRenderer
 
 	/**
 	 * @param list<array<string,mixed>>                                                      $nodes
-	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>} $rules
+	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>,syncedExpansions?:int} $rules
 	 */
 	private function renderNodesWithRules(
 		array $nodes,
@@ -168,7 +175,7 @@ final class BlockRenderer
 	 */
 	public function renderNode(array $node, BlockRenderContext $context): string
 	{
-		$rules = ['responsive' => [], 'customCss' => []];
+		$rules = ['responsive' => [], 'customCss' => [], 'syncedExpansions' => 0];
 		$context = $this->prefetchAssetsForNodes([$node], $context);
 
 		$html = $this->renderNodeWithRules($node, $context, $rules);
@@ -183,7 +190,7 @@ final class BlockRenderer
 			return '';
 		}
 
-		$rules = ['responsive' => [], 'customCss' => []];
+		$rules = ['responsive' => [], 'customCss' => [], 'syncedExpansions' => 0];
 		$context = $this->prefetchAssetsForNodes([$node], $context);
 		$html = $this->renderNodeWithRules($node, $context, $rules, $fragmentPlan, $path, $path);
 
@@ -192,7 +199,7 @@ final class BlockRenderer
 
 	/**
 	 * @param array<string,mixed>                                                            $node
-	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>} $rules
+	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>,syncedExpansions?:int} $rules
 	 */
 	private function renderNodeWithRules(
 		array $node,
@@ -240,12 +247,18 @@ final class BlockRenderer
 		$extraVars = [];
 		if ('query' === $type && $blockType->acceptsChildren && is_array($children) && [] !== $children && 0 === $context->queryDepth) {
 			$extraVars = $this->queryRowVars($node, $content, $children, $context, $rules, $fragmentPlan, $path, $fragmentTargetPath);
+		} elseif ('synced_component' === $type) {
+			$extraVars = $this->syncedComponentVars($content, $context, $rules);
 		}
 
 		// Per-item dynamic bindings: overlay resolved row values onto the block's
 		// static content before the template renders it (null = keep static).
 		if (null !== $context->item) {
 			$content = $this->resolveBindings($node, $content, $context->item, $blockType);
+		}
+
+		if ('text' === $type && is_string($content['content'] ?? null)) {
+			$content['content'] = ($this->richTextSanitizer ?? new RichTextSanitizer())->sanitize($content['content']);
 		}
 
 		$childrenHtml = ($blockType->acceptsChildren && is_array($children) && [] === $extraVars) ?
@@ -269,7 +282,7 @@ final class BlockRenderer
 	 * @param array<string,mixed>                                                            $node
 	 * @param array<string,mixed>                                                            $content
 	 * @param list<array<string,mixed>>                                                      $children
-	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>} $rules
+	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>,syncedExpansions?:int} $rules
 	 *
 	 * @return array<string,mixed> template variables (`items`, `children_items`, `children_template`)
 	 */
@@ -318,6 +331,61 @@ final class BlockRenderer
 	}
 
 	/**
+	 * Expands a `synced_component` leaf block using prefetched component nodes.
+	 * Inner nodes render with `editorMode: false` so editor DOM hydration never
+	 * absorbs internal component blocks into the host page's tree.
+	 *
+	 * @param array<string,mixed>                                                                                                   $content
+	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>,syncedExpansions?:int} $rules
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function syncedComponentVars(array $content, BlockRenderContext $context, array &$rules): array
+	{
+		$rawId = $content['componentId'] ?? null;
+		$componentId = is_numeric($rawId) ? (int) $rawId : 0;
+		if ($componentId <= 0) {
+			return ['synced_html' => '', 'synced_component' => null];
+		}
+
+		$entry = $context->prefetchedSyncedComponents[$componentId] ?? null;
+		if (!is_array($entry)) {
+			return ['synced_html' => '', 'synced_component' => null];
+		}
+
+		$expansions = $rules['syncedExpansions'] ?? 0;
+		if (isset($this->activeSyncedComponentIds[$componentId])
+			|| $this->syncedDepth >= SyncedComponentResolver::MAX_DEPTH
+			|| $expansions >= SyncedComponentResolver::MAX_TOTAL_EXPANSIONS
+		) {
+			return ['synced_html' => '', 'synced_component' => null];
+		}
+
+		$context->renderCacheTags?->add('reusable_block_'.$componentId);
+
+		$this->activeSyncedComponentIds[$componentId] = true;
+		$rules['syncedExpansions'] = $expansions + 1;
+		++$this->syncedDepth;
+		try {
+			$innerContext = $context
+				->withEditorMode(false)
+				->withUseDrafts($context->editorMode || $context->useDrafts);
+			$syncedHtml = $this->renderNodesWithRules($entry['nodes'], $innerContext, $rules);
+		} finally {
+			--$this->syncedDepth;
+			unset($this->activeSyncedComponentIds[$componentId]);
+		}
+
+		return [
+			'synced_html' => $syncedHtml,
+			'synced_component' => [
+				'id' => $entry['id'],
+				'title' => $entry['title'],
+			],
+		];
+	}
+
+	/**
 	 * CSS class naming one block, derived from its node id. Ids made only of safe
 	 * characters are used as-is; any other id gets a short hash of the original
 	 * so distinct ids stay distinct after sanitizing.
@@ -334,7 +402,7 @@ final class BlockRenderer
 
 	/**
 	 * @param array<string,mixed>                                                            $node
-	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>} $rules
+	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>,syncedExpansions?:int} $rules
 	 */
 	private function wrap(string $inner, array $node, BlockRenderContext $context, ?BlockType $blockType, mixed $content, array &$rules): string
 	{
@@ -616,9 +684,12 @@ final class BlockRenderer
 
 	private function isSafeAttributeValue(string $value): bool
 	{
-		$trimmed = strtolower(trim($value));
+		$cleaned = preg_replace('/[\x00-\x1F\x7F]+/', '', trim($value));
+		$trimmed = strtolower(is_string($cleaned) ? $cleaned : trim($value));
 
-		return !str_starts_with($trimmed, 'javascript:') && !str_starts_with($trimmed, 'data:');
+		return !str_starts_with($trimmed, 'javascript:')
+			&& !str_starts_with($trimmed, 'data:')
+			&& !str_starts_with($trimmed, 'vbscript:');
 	}
 
 	/**
@@ -731,16 +802,23 @@ final class BlockRenderer
 	 */
 	private function prefetchAssetsForNodes(array $nodes, BlockRenderContext $context): BlockRenderContext
 	{
+		if (null !== $this->syncedComponentResolver) {
+			$context = $this->syncedComponentResolver->prefetchForNodes($nodes, $context);
+		}
+
 		if (null === $this->assetRenderResolver) {
 			return $context;
 		}
 
 		$assetIds = AssetRenderResolver::collectAssetIds($nodes);
 		foreach ($context->dynamicBlocks as $dynamicNodes) {
-			if (is_array($dynamicNodes)) {
-				foreach (AssetRenderResolver::collectAssetIds($dynamicNodes) as $id) {
-					$assetIds[] = $id;
-				}
+			foreach (AssetRenderResolver::collectAssetIds($dynamicNodes) as $id) {
+				$assetIds[] = $id;
+			}
+		}
+		foreach (SyncedComponentResolver::allPrefetchedNodes($context->prefetchedSyncedComponents) as $syncedNode) {
+			foreach (AssetRenderResolver::collectAssetIds([$syncedNode]) as $id) {
+				$assetIds[] = $id;
 			}
 		}
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor\Render;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Object\UserGroup;
 use iikiti\CMS\Profiler\AsyncResponseDataCollector;
@@ -28,6 +29,7 @@ final class RenderedFragmentCache
 		private readonly int $ttl = 300,
 		private readonly ?AsyncResponseDataCollector $profiler = null,
 		private readonly ?LoggerInterface $logger = null,
+		private readonly ?PublishedContentContext $publishedContext = null,
 	) {
 	}
 
@@ -128,6 +130,12 @@ final class RenderedFragmentCache
 	private function scopeFor(array $node, BlockRenderContext $context): ?string
 	{
 		if ($context->editorMode || $context->canEdit || $context->previewMode || null === $context->site) {
+			return null;
+		}
+		if (true === $context->request?->attributes->get('_iikiti_restricted_response')) {
+			return null;
+		}
+		if (null !== $this->publishedContext && !$this->publishedContext->isLive()) {
 			return null;
 		}
 

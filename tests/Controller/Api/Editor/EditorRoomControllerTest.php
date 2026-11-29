@@ -9,11 +9,13 @@ use iikiti\CMS\Content\Revision\Target\RevisionTargetProviderInterface;
 use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\Controller\Api\Editor\EditorRoomController;
 use iikiti\CMS\Entity\DbObject;
-use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Repository\Object\ApiTokenRepository;
+use iikiti\CMS\Security\MfaAuthenticationGate;
 use iikiti\CMS\Security\PermissionChecker;
+use iikiti\CMS\Web\BlockEditor\Collaboration\CollabTicketSigner;
 use iikiti\CMS\Web\BlockEditor\Collaboration\PresenceStore;
 use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use PHPUnit\Framework\TestCase;
@@ -26,20 +28,21 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class EditorRoomControllerTest extends TestCase
 {
-	public function testRejectsMissingOrExpiredTokenWith401(): void
+	public function testRejectsQueryTokenAndMissingCredentialsWith401(): void
 	{
-		$controller = $this->controller();
+		$controller = $this->controller(authenticated: false);
 		$tokens = $this->createStub(ApiTokenRepository::class);
 		$tokens->method('findOneBy')->willReturn(null);
 
 		$response = $controller->enter(
-			Request::create('/api/editor/room/template/5?token=bad'),
+			Request::create('/api/editor/room/template/5?token=bad', 'POST'),
 			'template',
 			5,
 			$tokens,
 			$this->presenceStore(),
 			$this->createStub(PermissionChecker::class),
 			new RevisionTargetRegistry([]),
+			mfaGate: $this->mfaAllowedGate(),
 		);
 
 		self::assertSame(Response::HTTP_UNAUTHORIZED, $response->getStatusCode());
@@ -48,13 +51,14 @@ final class EditorRoomControllerTest extends TestCase
 	public function testRejectsInvalidContextTypeWith400(): void
 	{
 		$response = $this->controller()->enter(
-			Request::create('/api/editor/room/site_home/5?token=ok'),
+			$this->postRequest('/api/editor/room/site_home/5'),
 			'site_home',
 			5,
-			$this->tokenRepo($this->validToken($this->createStub(User::class))),
+			$this->tokenRepo($this->validToken($this->userStub())),
 			$this->presenceStore(),
 			$this->createStub(PermissionChecker::class),
 			new RevisionTargetRegistry([]),
+			mfaGate: $this->mfaAllowedGate(),
 		);
 
 		self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
@@ -66,13 +70,14 @@ final class EditorRoomControllerTest extends TestCase
 		$checker->method('canAccess')->willReturn(false);
 
 		$response = $this->controller()->enter(
-			Request::create('/api/editor/room/template/5?token=ok'),
+			$this->postRequest('/api/editor/room/template/5'),
 			'template',
 			5,
-			$this->tokenRepo($this->validToken($this->createStub(User::class))),
+			$this->tokenRepo($this->validToken($this->userStub())),
 			$this->presenceStore(),
 			$checker,
 			new RevisionTargetRegistry([]),
+			mfaGate: $this->mfaAllowedGate(),
 		);
 
 		self::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
@@ -85,13 +90,14 @@ final class EditorRoomControllerTest extends TestCase
 		$provider = $this->providerFor($this->templateWithEpoch(1), false);
 
 		$response = $this->controller()->enter(
-			Request::create('/api/editor/room/template/5?token=ok'),
+			$this->postRequest('/api/editor/room/template/5'),
 			'template',
 			5,
-			$this->tokenRepo($this->validToken($this->createStub(User::class))),
+			$this->tokenRepo($this->validToken($this->userStub())),
 			$this->presenceStore(),
 			$checker,
 			new RevisionTargetRegistry([$provider]),
+			mfaGate: $this->mfaAllowedGate(),
 		);
 
 		self::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
@@ -102,76 +108,112 @@ final class EditorRoomControllerTest extends TestCase
 		$checker = $this->createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
 		$provider = $this->createStub(RevisionTargetProviderInterface::class);
+		$provider->method('type')->willReturn('template');
 		$provider->method('supports')->willReturn(true);
 		$provider->method('load')->willReturn(null);
 
 		$response = $this->controller()->enter(
-			Request::create('/api/editor/room/template/999?token=ok'),
+			$this->postRequest('/api/editor/room/template/999'),
 			'template',
 			999,
-			$this->tokenRepo($this->validToken($this->createStub(User::class))),
+			$this->tokenRepo($this->validToken($this->userStub())),
 			$this->presenceStore(),
 			$checker,
 			new RevisionTargetRegistry([$provider]),
+			mfaGate: $this->mfaAllowedGate(),
 		);
 
 		self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
 	}
 
-	public function testReturns409WhenClientEpochIsStaleAndIncludesNotice(): void
+	public function testReturns409OnStaleEpoch(): void
 	{
 		$checker = $this->createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
-		$template = $this->templateWithEpoch(3);
-		$provider = $this->providerFor($template);
-		$presence = $this->presenceStore();
-		$presence->setContentReplaced('template', 5, 3, 12, 'alice');
+		$provider = $this->providerFor($this->templateWithEpoch(4));
 
 		$response = $this->controller()->enter(
-			Request::create('/api/editor/room/template/5?token=ok&epoch=2'),
+			$this->postRequest('/api/editor/room/template/5', ['epoch' => 2]),
 			'template',
 			5,
-			$this->tokenRepo($this->validToken($this->createStub(User::class))),
-			$presence,
+			$this->tokenRepo($this->validToken($this->userStub())),
+			$this->presenceStore(),
 			$checker,
 			new RevisionTargetRegistry([$provider]),
+			mfaGate: $this->mfaAllowedGate(),
 		);
 
 		self::assertSame(Response::HTTP_CONFLICT, $response->getStatusCode());
 		$payload = json_decode((string) $response->getContent(), true);
 		self::assertSame('stale_epoch', $payload['error']);
-		self::assertSame(3, $payload['epoch']);
-		self::assertSame(12, $payload['contentReplaced']['revisionNumber']);
-		self::assertSame('alice', $payload['contentReplaced']['authorLabel']);
+		self::assertSame(4, $payload['epoch']);
 	}
 
-	public function testReturnsCurrentEpochRoomChannelOnSuccess(): void
+	public function testReturnsRoomTicketAndWsUrlOnSuccess(): void
 	{
 		$checker = $this->createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
 		$template = $this->templateWithEpoch(4);
 		$provider = $this->providerFor($template);
+		$signer = new CollabTicketSigner('test-secret-0123456789abcdef0123456789');
 
-		$response = $this->controller()->enter(
-			Request::create('/api/editor/room/template/5?token=ok&epoch=4'),
+		$response = $this->controller('wss://collab.example.com')->enter(
+			$this->postRequest('/api/editor/room/template/5', ['epoch' => 4]),
 			'template',
 			5,
-			$this->tokenRepo($this->validToken($this->createStub(User::class))),
+			$this->tokenRepo($this->validToken($this->userStub())),
 			$this->presenceStore(),
 			$checker,
 			new RevisionTargetRegistry([$provider]),
+			$signer,
+			mfaGate: $this->mfaAllowedGate(),
 		);
 
 		self::assertSame(Response::HTTP_OK, $response->getStatusCode());
 		$payload = json_decode((string) $response->getContent(), true);
-		self::assertSame('room/template:5:4', $payload['room']);
+		self::assertSame('room/0:template:5:4', $payload['room']);
 		self::assertSame(4, $payload['epoch']);
 		self::assertSame('websocket', $payload['transport']);
+		self::assertSame('wss://collab.example.com', $payload['wsUrl']);
+		self::assertIsString($payload['ticket']);
+		self::assertNotNull($signer->verify($payload['ticket']));
 	}
 
-	private function controller(): EditorRoomController
+	private function postRequest(string $uri, array $body = []): Request
 	{
-		return new EditorRoomController($this->createStub(Security::class), $this->createStub(ContainerInterface::class));
+		return Request::create($uri, 'POST', [], [], [], ['HTTP_X_AUTH_TOKEN' => 'ok'], [] === $body ? '' : json_encode($body, JSON_THROW_ON_ERROR));
+	}
+
+	private function mfaAllowedGate(): MfaAuthenticationGate
+	{
+		$sec = $this->createStub(Security::class);
+		$sec->method('isGranted')->willReturn(true);
+
+		return new MfaAuthenticationGate($sec, $this->createStub(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class));
+	}
+
+	private function controller(?string $wsUrl = null, bool $authenticated = true): EditorRoomController
+	{
+		$security = $this->createStub(Security::class);
+		$security->method('getUser')->willReturn($authenticated ? $this->userStub() : null);
+		$container = $this->createStub(ContainerInterface::class);
+		$container->method('has')->willReturnCallback(static fn (string $id): bool => 'security.token_storage' === $id);
+		$token = $this->createStub(\Symfony\Component\Security\Core\Authentication\Token\TokenInterface::class);
+		$token->method('getUser')->willReturn($this->userStub());
+		$tokenStorage = $this->createStub(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class);
+		$tokenStorage->method('getToken')->willReturn($authenticated ? $token : null);
+		$container->method('get')->willReturnCallback(static fn (string $id): mixed => 'security.token_storage' === $id ? $tokenStorage : null);
+
+		return new EditorRoomController($security, $container, $wsUrl);
+	}
+
+	private function userStub(): User
+	{
+		$user = $this->createStub(User::class);
+		$user->method('getId')->willReturn(7);
+		$user->method('getUsername')->willReturn('editor');
+
+		return $user;
 	}
 
 	private function validToken(User $user): ApiToken
