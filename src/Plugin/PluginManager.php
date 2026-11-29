@@ -4,6 +4,7 @@ namespace iikiti\CMS\Plugin;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Plugin\PluginRecord;
 use iikiti\CMS\ORM\QueryBuilder as OrmQueryBuilder;
@@ -207,6 +208,13 @@ class PluginManager
 			}
 		}
 
+		if (in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+			$appCount = $this->activateForApplications($manifest);
+			if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
+				$count = max($count, $appCount);
+			}
+		}
+
 		$this->entityManager->flush();
 		$this->syncDiscriminators($manifest);
 		if (!$this->isBuiltIn($slug)) {
@@ -239,6 +247,11 @@ class PluginManager
 			if ($this->activateForSiteUnchecked($manifest, $site)) {
 				++$count;
 			}
+		}
+
+		if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
+			$appCount = $this->activateForApplications($manifest);
+			$count = max($count, $appCount);
 		}
 
 		$this->entityManager->flush();
@@ -323,6 +336,13 @@ class PluginManager
 			}
 		}
 
+		if (in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+			$appCount = $this->disableForApplications($manifest);
+			if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
+				$count = max($count, $appCount);
+			}
+		}
+
 		$this->entityManager->flush();
 		$this->syncDiscriminatorsForSlug($slug);
 		if (!$this->isBuiltIn($slug)) {
@@ -351,6 +371,11 @@ class PluginManager
 			if ($this->disableForSite($slug, (string) $siteId)) {
 				++$count;
 			}
+		}
+
+		if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
+			$appCount = $this->disableForApplications($manifest);
+			$count = max($count, $appCount);
 		}
 
 		$this->entityManager->flush();
@@ -489,6 +514,11 @@ class PluginManager
 			$this->lifecycle->uninstall($this->contextFor($manifest, $siteId), $this->createBundleFromInstalled($slug));
 		}
 
+		if (in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+			$this->disableForApplications($manifest);
+			$this->entityManager->flush();
+		}
+
 		$linkPath = $this->loader->getActivePath().'/'.$slug;
 		if (is_link($linkPath)) {
 			unlink($linkPath);
@@ -544,6 +574,84 @@ class PluginManager
 			getResult();
 
 		return $sites;
+	}
+
+	/**
+	 * @return list<Application>
+	 */
+	private function getApplications(): array
+	{
+		try {
+			$qb = new OrmQueryBuilder($this->entityManager);
+			$applications = $qb->select('a')->
+				from(Application::class, 'a')->
+				getQuery()->
+				getResult();
+
+			return is_array($applications) ? array_values(array_filter(
+				$applications,
+				static fn (mixed $item): bool => $item instanceof Application,
+			)) : [];
+		} catch (\Throwable) {
+			return [];
+		}
+	}
+
+	private function activateForApplications(PluginManifest $manifest): int
+	{
+		$slug = $manifest->slug;
+		$defaultActive = $this->isDefaultActiveManifest($manifest);
+		$count = 0;
+
+		foreach ($this->getApplications() as $application) {
+			$configuration = $application->getConfiguration();
+			if ($this->isManifestActiveOnConfiguration($manifest, $configuration)) {
+				continue;
+			}
+
+			$configuration->enablePlugin($slug, $defaultActive);
+			$application->setConfiguration($configuration);
+			++$count;
+		}
+
+		return $count;
+	}
+
+	private function disableForApplications(PluginManifest $manifest): int
+	{
+		$slug = $manifest->slug;
+		$defaultActive = $this->isDefaultActiveManifest($manifest);
+		$count = 0;
+
+		foreach ($this->getApplications() as $application) {
+			$configuration = $application->getConfiguration();
+			if (!$this->isManifestActiveOnConfiguration($manifest, $configuration)) {
+				continue;
+			}
+
+			$configuration->disablePlugin($slug, $defaultActive);
+			$application->setConfiguration($configuration);
+			++$count;
+		}
+
+		return $count;
+	}
+
+	private function isActiveOnAnyApplication(string $slug): bool
+	{
+		$installed = $this->getInstalled();
+		$manifest = $installed[$slug]['manifest'] ?? null;
+		foreach ($this->getApplications() as $application) {
+			$configuration = $application->getConfiguration();
+			$isActive = null !== $manifest
+				? $this->isManifestActiveOnConfiguration($manifest, $configuration)
+				: $configuration->isPluginActive($slug);
+			if ($isActive) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -837,10 +945,11 @@ class PluginManager
 	private function syncSymlink(string $slug): void
 	{
 		$activeSites = $this->getActiveSites($slug);
+		$activeOnApp = $this->isActiveOnAnyApplication($slug);
 		$linkPath = $this->loader->getActivePath().'/'.$slug;
 		$installed = $this->loader->getInstalledPath().'/'.$slug;
 
-		if (count($activeSites) > 0 && is_dir($installed)) {
+		if ((count($activeSites) > 0 || $activeOnApp) && is_dir($installed)) {
 			$this->ensureDirectory($this->loader->getActivePath());
 			if (!is_link($linkPath) && !file_exists($linkPath)) {
 				symlink('../installed/'.$slug, $linkPath);

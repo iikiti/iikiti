@@ -29,8 +29,9 @@ final class FirewallProtectionPolicyTest extends TestCase
 			'bots' => CoreProtectionPolicyDefaults::bots(),
 		], true);
 
-		self::assertCount(5, $validated['rateLimits']);
-		self::assertSame(120, $validated['rateLimits'][4]['limit']);
+		self::assertCount(6, $validated['rateLimits']);
+		self::assertSame('core:rl-public-search', $validated['rateLimits'][4]['id']);
+		self::assertSame(120, $validated['rateLimits'][5]['limit']);
 	}
 
 	public function testRejectsUnknownTopLevelAndNestedKeys(): void

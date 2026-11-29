@@ -2,16 +2,20 @@
 
 namespace iikiti\CMS\Search\Service;
 
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Search\Entity\SearchFilter;
 use iikiti\CMS\Search\Entity\SearchIndex;
+use iikiti\CMS\Search\Enum\SearchIndexType;
 use iikiti\CMS\Search\Event\FilterSearchEvent;
 use iikiti\CMS\Search\Event\SearchEvent;
 use iikiti\CMS\Search\Event\SearchEvents;
 use iikiti\CMS\Search\Repository\SearchFilterRepository;
 use iikiti\CMS\Search\Repository\SearchIndexRepository;
+use iikiti\CMS\Search\Strategy\ContextAwareAutocompleteInterface;
 use iikiti\CMS\Search\Strategy\SearchEngineRegistry;
 use iikiti\CMS\Search\Strategy\SearchFilterRegistry;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -26,6 +30,21 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 final class SearchService
 {
+	/** @var list<string> */
+	public const DEFAULT_PUBLIC_ALLOWED_TYPES = [
+		'page',
+		'uploadeddigitalasset',
+		'externaldigitalasset',
+	];
+
+	/** @var list<string> */
+	public const SENSITIVE_DENIED_TYPES = [
+		'user',
+		'apitoken',
+		'application',
+		'site',
+	];
+
 	public function __construct(
 		private readonly SearchEngineRegistry $engineRegistry,
 		private readonly SearchIndexRepository $indexRepository,
@@ -35,6 +54,7 @@ final class SearchService
 		private readonly Security $security,
 		#[Autowire('%iikiti_search.enabled%')]
 		private readonly bool $enabled = true,
+		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
@@ -69,17 +89,39 @@ final class SearchService
 	 *
 	 * @param array<string,mixed> $options
 	 */
-	public function searchAdmin(string $query, array $options = []): SearchResult
+	public function searchAdmin(string $query, array $options = [], bool $includeAllSites = false): SearchResult
+	{
+		return $this->searchAdminBySlug('admin', $query, $options, $includeAllSites);
+	}
+
+	/**
+	 * Search any configured index with admin privileges.
+	 *
+	 * `$includeAllSites` is clamped against `SiteAccessPolicy::isGlobalAdmin()`
+	 * as defense-in-depth so site-scoped admins remain strictly isolated.
+	 *
+	 * @param array<string,mixed> $options
+	 */
+	public function searchAdminBySlug(string $slug, string $query, array $options = [], bool $includeAllSites = false): SearchResult
 	{
 		if (!$this->security->isGranted('ROLE_ADMIN')) {
 			return new SearchResult();
 		}
-		$index = $this->resolveIndex('admin');
+
+		$index = $this->resolveIndex($slug);
 		if (null === $index) {
 			return new SearchResult();
 		}
 
-		return $this->searchWithIndex($index, $query, SearchParams::fromOptions($options), true);
+		$allowCrossSite = $includeAllSites && $this->isCurrentUserGlobalAdmin();
+
+		return $this->searchWithIndex(
+			$index,
+			$query,
+			SearchParams::fromOptions($options),
+			includePrivateAssets: true,
+			includeAllSites: $allowCrossSite,
+		);
 	}
 
 	/**
@@ -97,17 +139,24 @@ final class SearchService
 		return $this->searchWithIndex($index, $query, SearchParams::fromOptions($options));
 	}
 
-	private function searchWithIndex(SearchIndex $index, string $query, SearchParams $params, bool $includePrivateAssets = false): SearchResult
-	{
+	private function searchWithIndex(
+		SearchIndex $index,
+		string $query,
+		SearchParams $params,
+		bool $includePrivateAssets = false,
+		bool $includeAllSites = false,
+	): SearchResult {
 		if (!$this->enabled) {
 			return new SearchResult();
 		}
-		$siteId = null;
-		try {
-			$siteId = SiteRegistry::getCurrent()->getId();
-		} catch (\Throwable) {
+
+		$siteId = $this->resolveCurrentSiteId();
+		$allowedTypes = $params->allowedTypes;
+		if (!$includePrivateAssets || SearchIndexType::Frontend === $index->getType()) {
+			$allowedTypes = $this->resolvePublicAllowedTypes($index, $allowedTypes);
 		}
-		$params = $params->withAssetAccess($siteId, $includePrivateAssets);
+
+		$params = $params->withAssetAccess($siteId, $includePrivateAssets, $includeAllSites, $allowedTypes);
 
 		// Resolve active filters for this index + user context
 		$filters = $this->filterRepository->findEnabledByIndex($index->getId() ?? 0);
@@ -125,8 +174,7 @@ final class SearchService
 		$searchEvent = new SearchEvent($index, $query, $params);
 		$this->eventDispatcher->dispatch($searchEvent, SearchEvents::SEARCH);
 
-		// If a listener set a result, use it instead of the engine
-		if ([] !== $searchEvent->getResult()->hits) {
+		if ($searchEvent->isHandled() || [] !== $searchEvent->getResult()->hits) {
 			return $searchEvent->getResult();
 		}
 
@@ -152,7 +200,18 @@ final class SearchService
 			return [];
 		}
 
+		$siteId = $this->resolveCurrentSiteId();
+		$params = (new SearchParams(limit: $limit))->withAssetAccess(
+			$siteId,
+			false,
+			false,
+			$this->resolvePublicAllowedTypes($index, null),
+		);
+
 		$engine = $this->engineRegistry->resolveForConfig($index);
+		if ($engine instanceof ContextAwareAutocompleteInterface) {
+			return $engine->autocompleteWithParams($index, $query, $limit, $params);
+		}
 
 		return $engine->autocomplete($index, $query, $limit);
 	}
@@ -186,14 +245,59 @@ final class SearchService
 
 	private function resolveIndex(string $slug): ?SearchIndex
 	{
-		$siteId = null;
+		return $this->indexRepository->findBySlug($slug, $this->resolveCurrentSiteId());
+	}
+
+	private function resolveCurrentSiteId(): int|string|null
+	{
 		try {
-			$site = SiteRegistry::getCurrent();
-			$siteId = $site->getId();
+			if (SiteRegistry::isInitialized() && SiteRegistry::hasCurrent()) {
+				return SiteRegistry::getCurrent()->getId();
+			}
 		} catch (\Throwable) {
-			// No current site (e.g. CLI) — search global configs only
+			// No current site (e.g. CLI)
 		}
 
-		return $this->indexRepository->findBySlug($slug, $siteId);
+		return null;
+	}
+
+	private function isCurrentUserGlobalAdmin(): bool
+	{
+		if (null === $this->siteAccessPolicy) {
+			return false;
+		}
+
+		$user = $this->security->getUser();
+
+		return $user instanceof User && $this->siteAccessPolicy->isGlobalAdmin($user);
+	}
+
+	/**
+	 * @param list<string>|null $requestedTypes
+	 *
+	 * @return list<string>
+	 */
+	private function resolvePublicAllowedTypes(SearchIndex $index, ?array $requestedTypes): array
+	{
+		$configured = $index->getOption('public_types');
+		$baseTypes = self::DEFAULT_PUBLIC_ALLOWED_TYPES;
+		if (is_array($configured) && [] !== $configured) {
+			$candidate = [];
+			foreach ($configured as $type) {
+				if (is_string($type) && '' !== trim($type)) {
+					$candidate[] = strtolower(trim($type));
+				}
+			}
+			if ([] !== $candidate) {
+				$baseTypes = array_values(array_unique($candidate));
+			}
+		}
+
+		$baseTypes = array_values(array_diff($baseTypes, self::SENSITIVE_DENIED_TYPES));
+		if (null === $requestedTypes) {
+			return $baseTypes;
+		}
+
+		return array_values(array_intersect($baseTypes, $requestedTypes));
 	}
 }

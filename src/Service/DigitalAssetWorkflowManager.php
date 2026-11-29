@@ -15,6 +15,8 @@ use iikiti\CMS\Entity\Workflow\WorkflowInstance;
 use iikiti\CMS\Event\DigitalAssetEvent;
 use iikiti\CMS\Event\DigitalAssetEvents;
 use iikiti\CMS\Plugin\PluginActivationChecker;
+use iikiti\CMS\Plugin\PluginManifest;
+use iikiti\CMS\Plugin\PluginRegistry;
 use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\Workflow\WorkflowDefinitionRepository;
 use iikiti\CMS\StateMachine\AssetProcessingStateMachine;
@@ -32,6 +34,7 @@ final class DigitalAssetWorkflowManager
 		private readonly EventDispatcherInterface $eventDispatcher,
 		private readonly AssetProcessingStateMachine $assetProcessingStateMachine,
 		private readonly ?PluginActivationChecker $activationChecker = null,
+		private readonly ?PluginRegistry $pluginRegistry = null,
 	) {
 	}
 
@@ -266,13 +269,31 @@ final class DigitalAssetWorkflowManager
 		if ($allSites && 'core' === $definition->getOwnerType()) {
 			return null;
 		}
+		if ('plugin' === $definition->getOwnerType() && $this->isApplicationScopedPlugin($definition->getOwnerKey())) {
+			if (!$this->isPluginActiveForApplication($definition->getOwnerKey())) {
+				return false;
+			}
+			if ($allSites) {
+				foreach ($asset->getAccessSites() as $site) {
+					return $site;
+				}
+
+				return null;
+			}
+		}
 		foreach ($asset->getAccessSites() as $site) {
 			$assigned = $definition->hasSite($site);
 			if ('site' === $definition->getOwnerType() && ($definition->getOwnerKey() !== (string) $site->getId() || !$assigned)) {
 				continue;
 			}
-			if ('plugin' === $definition->getOwnerType() && (!$assigned || !$this->isPluginActiveForSite($definition->getOwnerKey(), $site))) {
-				continue;
+			if ('plugin' === $definition->getOwnerType()) {
+				if ($this->isApplicationScopedPlugin($definition->getOwnerKey())) {
+					if (!$assigned) {
+						continue;
+					}
+				} elseif (!$assigned || !$this->isPluginActiveForSite($definition->getOwnerKey(), $site)) {
+					continue;
+				}
 			}
 			if ('core' === $definition->getOwnerType() && !$allSites && !$assigned) {
 				continue;
@@ -288,6 +309,18 @@ final class DigitalAssetWorkflowManager
 	private function isPluginActiveForSite(string $slug, Site $site): bool
 	{
 		return $this->activationChecker?->isActiveForSite($slug, $site) ?? $site->getConfiguration()->isPluginActive($slug);
+	}
+
+	private function isApplicationScopedPlugin(string $slug): bool
+	{
+		$manifest = $this->pluginRegistry?->get($slug);
+
+		return null !== $manifest && PluginManifest::SCOPE_APPLICATION === $manifest->scope;
+	}
+
+	private function isPluginActiveForApplication(string $slug): bool
+	{
+		return $this->activationChecker?->isActiveForApplication($slug) ?? false;
 	}
 
 	private function idempotencyKey(UploadedDigitalAsset $asset, WorkflowDefinition $definition): string

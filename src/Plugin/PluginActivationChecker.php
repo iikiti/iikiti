@@ -8,6 +8,7 @@ use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Registry\ApplicationRegistry;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\Object\ApplicationRepository;
 use iikiti\CMS\Service\Configuration;
 
 /**
@@ -16,10 +17,12 @@ use iikiti\CMS\Service\Configuration;
  */
 final class PluginActivationChecker
 {
+	/** @phpstan-ignore constructor.unusedParameter */
 	public function __construct(
 		private readonly PluginRegistry $registry,
-		private readonly SiteRegistry $siteRegistry,
+		SiteRegistry $siteRegistry,
 		private readonly ?ApplicationRegistry $applicationRegistry = null,
+		private readonly ?ApplicationRepository $applicationRepository = null,
 	) {
 	}
 
@@ -34,7 +37,7 @@ final class PluginActivationChecker
 
 		return match ($resolvedScope) {
 			PluginManifest::SCOPE_APPLICATION => $this->isActiveForApplication($slug),
-			PluginManifest::SCOPE_BOTH => $this->siteRegistry::hasCurrent()
+			PluginManifest::SCOPE_BOTH => $this->hasCurrentSite()
 				? $this->isActiveForSite($slug)
 				: $this->isActiveForApplication($slug),
 			default => $this->isActiveForSite($slug),
@@ -52,7 +55,7 @@ final class PluginActivationChecker
 			return true;
 		}
 
-		$resolvedSite = $site ?? ($this->siteRegistry::hasCurrent() ? $this->siteRegistry::getCurrent() : null);
+		$resolvedSite = $site ?? ($this->hasCurrentSite() ? SiteRegistry::getCurrent() : null);
 		if (null === $resolvedSite) {
 			return PluginManifest::ACTIVATION_DEFAULT_ON === $manifest->activationMode;
 		}
@@ -72,8 +75,17 @@ final class PluginActivationChecker
 		}
 
 		$resolvedApp = $application;
-		if (null === $resolvedApp && null !== $this->applicationRegistry && $this->siteRegistry::hasCurrent() && $this->applicationRegistry->hasCurrentApplication()) {
+		if (null === $resolvedApp && null !== $this->applicationRegistry && $this->hasCurrentSite() && $this->applicationRegistry->hasCurrentApplication()) {
 			$resolvedApp = $this->applicationRegistry->getCurrent();
+		} elseif (null === $resolvedApp && null !== $this->applicationRepository) {
+			try {
+				$fallbackApp = $this->applicationRepository->findOneBy([], ['id' => 'ASC']);
+				if ($fallbackApp instanceof Application) {
+					$resolvedApp = $fallbackApp;
+				}
+			} catch (\Throwable) {
+				// Leave $resolvedApp null when database context is unavailable.
+			}
 		}
 
 		if (null === $resolvedApp) {
@@ -100,12 +112,17 @@ final class PluginActivationChecker
 
 		if (PluginManifest::SCOPE_BOTH === $manifest->scope) {
 			return $this->isActiveForApplication($slug)
-				|| ($this->siteRegistry::hasCurrent() && $this->isActiveForSite($slug));
+				|| ($this->hasCurrentSite() && $this->isActiveForSite($slug));
 		}
 
-		return $this->siteRegistry::hasCurrent()
+		return $this->hasCurrentSite()
 			? $this->isActiveForSite($slug)
 			: PluginManifest::ACTIVATION_OPT_IN !== $manifest->activationMode;
+	}
+
+	private function hasCurrentSite(): bool
+	{
+		return SiteRegistry::isInitialized() && SiteRegistry::hasCurrent();
 	}
 
 	public function isActiveOnConfiguration(PluginManifest $manifest, Configuration $configuration): bool

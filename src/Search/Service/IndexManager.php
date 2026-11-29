@@ -2,11 +2,16 @@
 
 namespace iikiti\CMS\Search\Service;
 
+use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Search\Entity\SearchIndex;
+use iikiti\CMS\Search\Event\IndexLifecycleEvent;
+use iikiti\CMS\Search\Event\SearchEvents;
 use iikiti\CMS\Search\Exception\IndexNotFoundException;
 use iikiti\CMS\Search\Repository\SearchIndexRepository;
 use iikiti\CMS\Search\Strategy\SearchEngineRegistry;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Manages search index lifecycle: creation, drop, rebuild and sync.
@@ -26,6 +31,8 @@ final class IndexManager
 		private readonly SearchIndexRepository $indexRepository,
 		#[Autowire('%iikiti_search.auto_index%')]
 		private readonly bool $autoIndex = true,
+		private readonly ?EventDispatcherInterface $eventDispatcher = null,
+		private readonly ?EntityManagerInterface $entityManager = null,
 	) {
 	}
 
@@ -42,6 +49,7 @@ final class IndexManager
 		$engine = $this->engineRegistry->resolveForConfig($index);
 		$this->ensureExtensions($engine->getName());
 		$engine->createIndex($index);
+		$this->eventDispatcher?->dispatch(new IndexLifecycleEvent($index), SearchEvents::INDEX_CREATED);
 	}
 
 	/**
@@ -56,6 +64,7 @@ final class IndexManager
 
 		$engine = $this->engineRegistry->resolveForConfig($index);
 		$engine->dropIndex($index);
+		$this->eventDispatcher?->dispatch(new IndexLifecycleEvent($index), SearchEvents::INDEX_DROPPED);
 	}
 
 	/**
@@ -75,6 +84,7 @@ final class IndexManager
 		$engine = $this->engineRegistry->resolveForConfig($index);
 		$this->ensureExtensions($engine->getName());
 		$engine->rebuildIndex($index);
+		$this->eventDispatcher?->dispatch(new IndexLifecycleEvent($index), SearchEvents::INDEX_REBUILT);
 	}
 
 	/**
@@ -91,6 +101,7 @@ final class IndexManager
 			$engine = $this->engineRegistry->resolveForConfig($index);
 			$this->ensureExtensions($engine->getName());
 			$engine->rebuildIndex($index);
+			$this->eventDispatcher?->dispatch(new IndexLifecycleEvent($index), SearchEvents::INDEX_REBUILT);
 			++$count;
 		}
 
@@ -109,6 +120,7 @@ final class IndexManager
 			$engine = $this->engineRegistry->resolveForConfig($index);
 			$this->ensureExtensions($engine->getName());
 			$engine->createIndex($index);
+			$this->eventDispatcher?->dispatch(new IndexLifecycleEvent($index), SearchEvents::INDEX_CREATED);
 			++$count;
 		}
 
@@ -118,43 +130,74 @@ final class IndexManager
 	/**
 	 * Reindex a single object across all enabled indexes that cover its type.
 	 */
-	public function reindexObject(\iikiti\CMS\Entity\DbObject $object, ?string $objectType = null): void
+	public function reindexObject(DbObject $object, ?string $objectType = null): void
 	{
 		if (!$this->autoIndex) {
 			return;
 		}
 
-		if (null === $objectType) {
-			$objectType = $object->getType();
-		}
-
+		$resolvedType = $this->resolveObjectType($object, $objectType);
 		$indexes = $this->findEnabledIndexes(null);
 
 		foreach ($indexes as $index) {
 			$engine = $this->engineRegistry->resolveForConfig($index);
 			$engine->reindexObject($index, $object);
+			$this->eventDispatcher?->dispatch(
+				new IndexLifecycleEvent($index, $object, $resolvedType, $object->getId()),
+				SearchEvents::OBJECT_REINDEXED,
+			);
 		}
 	}
 
 	/**
-	 * Remove an object from all enabled indexes.
+	 * Remove an object from all enabled indexes (including system-locked indexes).
 	 */
-	public function removeFromIndexes(\iikiti\CMS\Entity\DbObject $object): void
+	public function removeFromIndexes(DbObject $object, ?string $objectType = null, int|string|null $objectId = null): void
 	{
 		if (!$this->autoIndex) {
 			return;
 		}
 
+		$resolvedType = $this->resolveObjectType($object, $objectType);
+		$resolvedId = $objectId ?? $object->getId();
 		$indexes = $this->findEnabledIndexes(null);
 
 		foreach ($indexes as $index) {
-			if ($index->isSystemLocked()) {
-				continue;
-			}
-
 			$engine = $this->engineRegistry->resolveForConfig($index);
-			$engine->removeFromIndex($index, $object);
+			if (null !== $resolvedId && '' !== $resolvedType && method_exists($engine, 'removeFromIndexByIdentity')) {
+				$engine->removeFromIndexByIdentity($index, $resolvedType, $resolvedId);
+			} elseif (null !== $object->getId()) {
+				$engine->removeFromIndex($index, $object);
+			}
+			$this->eventDispatcher?->dispatch(
+				new IndexLifecycleEvent($index, $object, $resolvedType, $resolvedId),
+				SearchEvents::OBJECT_REMOVED,
+			);
 		}
+	}
+
+	private function resolveObjectType(DbObject $object, ?string $explicitType = null): string
+	{
+		if (null !== $explicitType && '' !== trim($explicitType)) {
+			return strtolower(trim($explicitType));
+		}
+
+		$fromObject = $object->getType();
+		if (null !== $fromObject && '' !== trim($fromObject)) {
+			return strtolower(trim($fromObject));
+		}
+
+		if (null !== $this->entityManager) {
+			try {
+				$metadata = $this->entityManager->getClassMetadata($object::class);
+				if (is_string($metadata->discriminatorValue) && '' !== trim($metadata->discriminatorValue)) {
+					return strtolower(trim($metadata->discriminatorValue));
+				}
+			} catch (\Throwable) {
+			}
+		}
+
+		return strtolower((new \ReflectionClass($object))->getShortName());
 	}
 
 	/**

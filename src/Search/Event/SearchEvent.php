@@ -15,6 +15,7 @@ use Symfony\Contracts\EventDispatcher\Event;
 class SearchEvent extends Event
 {
 	private SearchResult $result;
+	private bool $handled = false;
 
 	public function __construct(
 		private SearchIndex $index,
@@ -63,9 +64,22 @@ class SearchEvent extends Event
 		return $this->result;
 	}
 
-	public function setResult(SearchResult $result): static
+	public function setResult(SearchResult $result, bool $markHandled = true): static
 	{
 		$this->result = $result;
+		$this->handled = $markHandled;
+
+		return $this;
+	}
+
+	public function isHandled(): bool
+	{
+		return $this->handled;
+	}
+
+	public function setHandled(bool $handled): static
+	{
+		$this->handled = $handled;
 
 		return $this;
 	}

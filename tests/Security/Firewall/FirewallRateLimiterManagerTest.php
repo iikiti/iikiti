@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Security\Firewall;
 
+use iikiti\CMS\Security\Firewall\Policy\CoreProtectionPolicyDefaults;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimiterManager;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitContext;
 use PHPUnit\Framework\TestCase;
@@ -164,6 +165,29 @@ final class FirewallRateLimiterManagerTest extends TestCase
 		self::assertSame('1', $accepted->toHeaders()['X-RateLimit-Limit']);
 		self::assertSame('0', $rejected->toHeaders()['X-RateLimit-Remaining']);
 		self::assertArrayHasKey('X-RateLimit-Reset', $rejected->toHeaders());
+	}
+
+	public function testCorePublicSearchRuleMatchesAnonymousGetAndHeadWithoutPathRegexWarning(): void
+	{
+		$rules = CoreProtectionPolicyDefaults::rateLimits();
+		$getContext = $this->context(ip: '198.51.100.7', method: 'GET', routeGroup: 'search', path: '/api/search', authenticated: false);
+		$headContext = $this->context(ip: '198.51.100.7', method: 'HEAD', routeGroup: 'search', path: '/api/search', authenticated: false);
+
+		for ($i = 0; $i < 15; ++$i) {
+			$getDecision = $this->manager->evaluate($rules, 'pre_auth', $getContext);
+			$headDecision = $this->manager->evaluate($rules, 'pre_auth', $headContext);
+			self::assertCount(1, $getDecision);
+			self::assertSame('core:rl-public-search', $getDecision[0]->ruleId);
+			self::assertTrue($getDecision[0]->accepted);
+			self::assertCount(1, $headDecision);
+			self::assertSame('core:rl-public-search', $headDecision[0]->ruleId);
+			self::assertTrue($headDecision[0]->accepted);
+		}
+
+		$throttledHead = $this->manager->evaluate($rules, 'pre_auth', $headContext);
+		self::assertCount(1, $throttledHead);
+		self::assertSame('core:rl-public-search', $throttledHead[0]->ruleId);
+		self::assertFalse($throttledHead[0]->accepted);
 	}
 
 	/**

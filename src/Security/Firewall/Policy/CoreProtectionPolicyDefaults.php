@@ -24,7 +24,7 @@ final class CoreProtectionPolicyDefaults
 				'limit' => 15,
 				'interval' => 60,
 				'keyBy' => 'ip',
-				'match' => ['methods' => ['POST'], 'pathPrefix' => '/api/auth/login', 'routeGroup' => 'auth', 'authenticated' => 'any'],
+				'match' => ['methods' => ['POST'], 'pathPrefix' => '/api/auth/login', 'pathRegex' => null, 'routeGroup' => 'auth', 'authenticated' => 'any'],
 			],
 			[
 				'id' => 'core:rl-auth-mfa',
@@ -37,7 +37,7 @@ final class CoreProtectionPolicyDefaults
 				'limit' => 20,
 				'interval' => 60,
 				'keyBy' => 'ip',
-				'match' => ['methods' => ['POST'], 'pathPrefix' => '/api/auth/mfa', 'routeGroup' => 'mfa', 'authenticated' => 'any'],
+				'match' => ['methods' => ['POST'], 'pathPrefix' => '/api/auth/mfa', 'pathRegex' => null, 'routeGroup' => 'mfa', 'authenticated' => 'any'],
 			],
 			[
 				'id' => 'core:rl-auth-session-token',
@@ -50,7 +50,7 @@ final class CoreProtectionPolicyDefaults
 				'limit' => 30,
 				'interval' => 60,
 				'keyBy' => 'ip',
-				'match' => ['methods' => ['POST'], 'pathPrefix' => '/api/auth/session-token', 'routeGroup' => 'auth', 'authenticated' => 'any'],
+				'match' => ['methods' => ['POST'], 'pathPrefix' => '/api/auth/session-token', 'pathRegex' => null, 'routeGroup' => 'auth', 'authenticated' => 'any'],
 			],
 			[
 				'id' => 'core:rl-forms',
@@ -63,7 +63,20 @@ final class CoreProtectionPolicyDefaults
 				'limit' => 60,
 				'interval' => 60,
 				'keyBy' => 'ip',
-				'match' => ['methods' => ['POST', 'PUT', 'PATCH'], 'pathPrefix' => '/api/forms', 'routeGroup' => 'forms', 'authenticated' => 'any'],
+				'match' => ['methods' => ['POST', 'PUT', 'PATCH'], 'pathPrefix' => '/api/forms', 'pathRegex' => null, 'routeGroup' => 'forms', 'authenticated' => 'any'],
+			],
+			[
+				'id' => 'core:rl-public-search',
+				'name' => 'Public search queries',
+				'enabled' => true,
+				'priority' => 0,
+				'inheritance' => 'default',
+				'action' => 'throttle',
+				'algorithm' => 'sliding_window',
+				'limit' => 30,
+				'interval' => 60,
+				'keyBy' => 'ip',
+				'match' => ['methods' => ['GET', 'HEAD'], 'pathPrefix' => '/api/search', 'pathRegex' => null, 'routeGroup' => 'search', 'authenticated' => 'anonymous'],
 			],
 			[
 				'id' => 'core:rl-public-api',
@@ -77,7 +90,7 @@ final class CoreProtectionPolicyDefaults
 				'interval' => 60,
 				'burst' => 30,
 				'keyBy' => 'ip',
-				'match' => ['methods' => [], 'pathPrefix' => '', 'routeGroup' => 'api', 'authenticated' => 'anonymous'],
+				'match' => ['methods' => [], 'pathPrefix' => '', 'pathRegex' => null, 'routeGroup' => 'api', 'authenticated' => 'anonymous'],
 			],
 		];
 	}

@@ -163,6 +163,52 @@ final class DigitalAssetWorkflowManagerTest extends TestCase
 		self::assertSame(['complete' => 1], $this->instance->getMarking());
 	}
 
+	public function testApplicationScopedPluginWorkflowRunsWhenActiveForApplication(): void
+	{
+		$this->definition = new WorkflowDefinition('semantic-image-caption', 'Caption', 'plugin', 'iikiti-semantic-search');
+		$definitionId = new \ReflectionProperty(WorkflowDefinition::class, 'id');
+		$definitionId->setValue($this->definition, 15);
+		$this->version = new WorkflowDefinitionVersion($this->definition, 1, $this->assetGraph());
+		$this->instance = new WorkflowInstance($this->version, subjectType: 'digital_asset', subjectId: 9);
+
+		$pluginRegistry = new \iikiti\CMS\Plugin\PluginRegistry();
+		$pluginRegistry->add(new \iikiti\CMS\Plugin\PluginManifest(
+			'Semantic Search',
+			'iikiti-semantic-search',
+			'iikiti\\Extension\\SemanticSearch',
+			'iikiti\\Extension\\SemanticSearch\\SemanticSearchBundle',
+			'1.0.0',
+			'>=1.0.0',
+			activationMode: \iikiti\CMS\Plugin\PluginManifest::ACTIVATION_OPT_IN,
+			scope: \iikiti\CMS\Plugin\PluginManifest::SCOPE_APPLICATION,
+		));
+
+		$app = new \iikiti\CMS\Entity\Object\Application();
+		$appConfig = new \iikiti\CMS\Service\Configuration([]);
+		$appConfig->enablePlugin('iikiti-semantic-search');
+		$app->setConfiguration($appConfig);
+
+		$appRepo = $this->createStub(\iikiti\CMS\Repository\Object\ApplicationRepository::class);
+		$appRepo->method('findOneBy')->willReturn($app);
+
+		$activationChecker = new \iikiti\CMS\Plugin\PluginActivationChecker(
+			$pluginRegistry,
+			$this->createStub(\iikiti\CMS\Registry\SiteRegistry::class),
+			$this->createStub(\iikiti\CMS\Registry\ApplicationRegistry::class),
+			$appRepo,
+		);
+
+		$events = [];
+		$transitions = [];
+		$processor = new TestAssetProcessor();
+		$manager = $this->createManager($processor, $events, $transitions, null, null, $activationChecker, $pluginRegistry);
+
+		$manager->process(9);
+
+		self::assertSame(['start', 'complete'], $transitions);
+		self::assertSame(1, $processor->calls);
+	}
+
 	/** @param array<string,mixed> $conditions */
 	private function replaceAssetGraph(array $conditions): void
 	{
@@ -206,8 +252,15 @@ final class DigitalAssetWorkflowManagerTest extends TestCase
 	 * @param list<string>                               $transitions
 	 * @param callable(int|string):WorkflowInstance|null $findOverride
 	 */
-	private function createManager(TestAssetProcessor $processor, array &$events, array &$transitions, ?WorkflowInstance $existingInstance = null, ?callable $findOverride = null): DigitalAssetWorkflowManager
-	{
+	private function createManager(
+		TestAssetProcessor $processor,
+		array &$events,
+		array &$transitions,
+		?WorkflowInstance $existingInstance = null,
+		?callable $findOverride = null,
+		?\iikiti\CMS\Plugin\PluginActivationChecker $activationChecker = null,
+		?\iikiti\CMS\Plugin\PluginRegistry $pluginRegistry = null,
+	): DigitalAssetWorkflowManager {
 		$events = [];
 		$transitions = [];
 		$eventDispatcher = $this->createStub(EventDispatcherInterface::class);
@@ -248,6 +301,8 @@ final class DigitalAssetWorkflowManagerTest extends TestCase
 			$instanceManager,
 			$eventDispatcher,
 			StateMachineFactory::wire(new AssetProcessingStateMachine()),
+			$activationChecker,
+			$pluginRegistry,
 		);
 	}
 

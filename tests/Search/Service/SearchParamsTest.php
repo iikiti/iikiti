@@ -87,4 +87,28 @@ final class SearchParamsTest extends TestCase
 		self::assertSame([], $params->filters);
 		self::assertSame([], $params->extraCriteria);
 	}
+
+	public function testModeAllowedTypesAndAccessHelpers(): void
+	{
+		$params = SearchParams::fromOptions([
+			'mode' => 'HYBRID',
+			'includeScoreDetails' => true,
+			'allowedTypes' => ['Page', 'UploadedDigitalAsset', 'page', ''],
+			'includeAllSites' => true, // must be ignored from generic options
+		]);
+
+		self::assertSame(SearchParams::MODE_HYBRID, $params->mode);
+		self::assertTrue($params->includeScoreDetails);
+		self::assertSame(['page', 'uploadeddigitalasset'], $params->allowedTypes);
+		self::assertFalse($params->includeAllSites);
+
+		$invalidMode = SearchParams::fromOptions(['mode' => 'unknown']);
+		self::assertNull($invalidMode->mode);
+
+		$scoped = $params->withAssetAccess(5, true, true, ['page']);
+		self::assertSame(5, $scoped->assetSiteId);
+		self::assertTrue($scoped->includePrivateAssets);
+		self::assertTrue($scoped->includeAllSites);
+		self::assertSame(['page'], $scoped->allowedTypes);
+	}
 }

@@ -122,7 +122,8 @@
             "iikiti\\Extension\\CustomCss\\": "plugins/iikiti-custom-css/src/",
             "iikiti\\Extension\\Forms\\": "plugins/iikiti-forms/src/",
             "iikiti\\Extension\\StorageS3\\": "plugins/iikiti-storage-s3/src/",
-            "iikiti\\Extension\\MediaAv\\": "plugins/iikiti-media-av/src/"
+            "iikiti\\Extension\\MediaAv\\": "plugins/iikiti-media-av/src/",
+            "iikiti\\Extension\\SemanticSearch\\": "plugins/iikiti-semantic-search/src/"
         },
 		"classmap": ["config/"]
     },

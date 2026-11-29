@@ -52,5 +52,10 @@
 		"entry": "./plugins/iikiti-forms/assets/workflow/mount.js",
 		"outputPath": "plugins/iikiti-forms/public/dist",
 		"filename": "workflow.js"
+	},
+	{
+		"entry": "./plugins/iikiti-semantic-search/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-semantic-search/public/dist",
+		"filename": "admin.js"
 	}
 ]

@@ -22,6 +22,12 @@ messenger:
             priority: 0
             cooldown_strategy:
                 enabled: true
+        semantic_search:
+            dsn: 'doctrine://default?queue_name=semantic_search'
+            sign: true
+            priority: 0
+            cooldown_strategy:
+                enabled: true
         failed:
             dsn: 'doctrine://default?queue_name=failed'
             sign: true
@@ -29,6 +35,8 @@ messenger:
         'iikiti\CMS\Message\ProcessDigitalAsset': asset_processing
         'iikiti\CMS\Message\ProcessBatchItem': batch_processing
         'iikiti\Extension\MediaAv\Message\TranscodeMediaAsset': media_transcoding
+        'iikiti\Extension\SemanticSearch\Message\EmbedSearchObject': semantic_search
+        'iikiti\Extension\SemanticSearch\Message\BackfillSearchEmbeddings': semantic_search
     buses:
         messenger.bus.default:
             middleware:
@@ -44,6 +52,9 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             media_transcoding:
+                dsn: 'in-memory://'
+                sign: false
+            semantic_search:
                 dsn: 'in-memory://'
                 sign: false
             failed:

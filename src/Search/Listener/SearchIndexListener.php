@@ -3,34 +3,38 @@
 namespace iikiti\CMS\Search\Listener;
 
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
+use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Events;
-use Doctrine\Persistence\Event\LifecycleEventArgs;
+use Doctrine\Persistence\ObjectManager;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Search\Service\IndexManager;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Keeps search index tables in sync when {@see DbObject} entities are
- * written or removed.
+ * Keeps search index tables in sync when {@see DbObject} entities or their
+ * non-secret {@see ObjectProperty} records are written or removed.
  *
- * Affected objects are collected during onFlush (when the database write
- * has not yet committed) and processed in postFlush — after the transaction
- * is safe so the index query can read the persisted entities.
+ * Affected objects (and pre-deletion IDs/discriminator types) are snapshotted
+ * during onFlush before Doctrine clears entity identifiers on deletion, then
+ * processed in postFlush after database changes have been flushed.
  *
  * Failures are logged but never thrown, so search indexing problems cannot
  * break the primary save/delete operation.
  */
 #[AsDoctrineListener(Events::onFlush)]
 #[AsDoctrineListener(Events::postFlush)]
-class SearchIndexListener
+#[AsDoctrineListener(Events::onClear)]
+class SearchIndexListener implements ResetInterface
 {
-	/** @var list<DbObject> */
+	/** @var array<int,array{object:DbObject,type:string}> */
 	private array $toIndex = [];
 
-	/** @var list<DbObject> */
+	/** @var array<int,array{object:DbObject,id:int|string|null,type:string}> */
 	private array $toRemove = [];
 
 	public function __construct(
@@ -48,22 +52,61 @@ class SearchIndexListener
 		$em = $args->getObjectManager();
 		$uow = $em->getUnitOfWork();
 
+		foreach ($uow->getScheduledEntityDeletions() as $entity) {
+			if ($entity instanceof DbObject) {
+				$oid = spl_object_id($entity);
+				$this->toRemove[$oid] = [
+					'object' => $entity,
+					'id' => $entity->getId(),
+					'type' => $this->resolveObjectType($em, $entity),
+				];
+				unset($this->toIndex[$oid]);
+			}
+		}
+
 		foreach ($uow->getScheduledEntityInsertions() as $entity) {
 			if ($entity instanceof DbObject) {
-				$this->toIndex[] = $entity;
+				$this->scheduleIndex($em, $entity);
+			} elseif ($entity instanceof ObjectProperty) {
+				$this->schedulePropertyOwner($em, $entity);
 			}
 		}
 
 		foreach ($uow->getScheduledEntityUpdates() as $entity) {
 			if ($entity instanceof DbObject) {
-				$this->toIndex[] = $entity;
+				$this->scheduleIndex($em, $entity);
+			} elseif ($entity instanceof ObjectProperty) {
+				$this->schedulePropertyOwner($em, $entity);
 			}
 		}
 
 		foreach ($uow->getScheduledEntityDeletions() as $entity) {
-			if ($entity instanceof DbObject) {
-				$this->toRemove[] = $entity;
+			if ($entity instanceof ObjectProperty) {
+				$this->schedulePropertyOwner($em, $entity);
 			}
+		}
+	}
+
+	private function scheduleIndex(ObjectManager $em, DbObject $object): void
+	{
+		$oid = spl_object_id($object);
+		if (!isset($this->toRemove[$oid])) {
+			$this->toIndex[$oid] = [
+				'object' => $object,
+				'type' => $this->resolveObjectType($em, $object),
+			];
+		}
+	}
+
+	private function schedulePropertyOwner(ObjectManager $em, ObjectProperty $property): void
+	{
+		if ($property->isSecret()) {
+			return;
+		}
+
+		$owner = $property->getObject();
+		if ($owner instanceof DbObject) {
+			$this->scheduleIndex($em, $owner);
 		}
 	}
 
@@ -72,49 +115,66 @@ class SearchIndexListener
 		$this->processPending();
 	}
 
-	/**
-	 * @param LifecycleEventArgs<\Doctrine\Persistence\ObjectManager> $args
-	 */
-	public function postRemove(LifecycleEventArgs $args): void
+	public function onClear(): void
 	{
-		$entity = $args->getObject();
-		if ($entity instanceof DbObject && $this->indexManager->isAutoIndex()) {
+		$this->reset();
+	}
+
+	public function reset(): void
+	{
+		$this->toIndex = [];
+		$this->toRemove = [];
+	}
+
+	private function resolveObjectType(ObjectManager $em, DbObject $object): string
+	{
+		$explicit = $object->getType();
+		if (null !== $explicit && '' !== trim($explicit)) {
+			return strtolower(trim($explicit));
+		}
+
+		if ($em instanceof EntityManagerInterface) {
 			try {
-				$this->indexManager->removeFromIndexes($entity);
-			} catch (\Throwable $e) {
-				$this->logger->error('Search index removal failed: '.$e->getMessage(), [
-					'object_id' => $entity->getId(),
-					'object_type' => $entity->getType(),
-				]);
+				$metadata = $em->getClassMetadata($object::class);
+				if (is_string($metadata->discriminatorValue) && '' !== trim($metadata->discriminatorValue)) {
+					return strtolower(trim($metadata->discriminatorValue));
+				}
+			} catch (\Throwable) {
 			}
 		}
+
+		return strtolower((new \ReflectionClass($object))->getShortName());
 	}
 
 	private function processPending(): void
 	{
-		foreach ($this->toIndex as $object) {
+		$toIndex = $this->toIndex;
+		$toRemove = $this->toRemove;
+		$this->toIndex = [];
+		$this->toRemove = [];
+
+		foreach ($toIndex as $entry) {
+			$object = $entry['object'];
 			try {
-				$this->indexManager->reindexObject($object, $object->getType());
+				$this->indexManager->reindexObject($object, $entry['type']);
 			} catch (\Throwable $e) {
 				$this->logger->error('Search index update failed: '.$e->getMessage(), [
 					'object_id' => $object->getId(),
-					'object_type' => $object->getType(),
+					'object_type' => $entry['type'],
 				]);
 			}
 		}
 
-		foreach ($this->toRemove as $object) {
+		foreach ($toRemove as $entry) {
+			$object = $entry['object'];
 			try {
-				$this->indexManager->removeFromIndexes($object);
+				$this->indexManager->removeFromIndexes($object, $entry['type'], $entry['id']);
 			} catch (\Throwable $e) {
 				$this->logger->error('Search index removal failed: '.$e->getMessage(), [
-					'object_id' => $object->getId(),
-					'object_type' => $object->getType(),
+					'object_id' => $entry['id'],
+					'object_type' => $entry['type'],
 				]);
 			}
 		}
-
-		$this->toIndex = [];
-		$this->toRemove = [];
 	}
 }

@@ -14,4 +14,6 @@ final class SearchEvents
 	public const INDEX_CREATED = 'iikiti.search.index_created';
 	public const INDEX_DROPPED = 'iikiti.search.index_dropped';
 	public const INDEX_REBUILT = 'iikiti.search.index_rebuilt';
+	public const OBJECT_REINDEXED = 'iikiti.search.object_reindexed';
+	public const OBJECT_REMOVED = 'iikiti.search.object_removed';
 }

@@ -14,7 +14,7 @@ SearchService → SearchEngineRegistry → SearchEngineInterface
                     │                    └── ElasticsearchSearchEngine (future)
                     └── iikiti.search_engine (DI tag)
 
-SearchIndex (entity) ─┬─ SearchIndexField(s)     — columns, properties, virtuals, aliases
+SearchIndex (entity) ─┬─ SearchIndexField(s)     — columns (allowlisted), properties, aliases
                        ├─ SearchAnalyzerLayer(s)   — ngram, stemmer, stop, tokenizer, etc.
                        └─ SearchFilter(s)           — query-time / index-time, visible filters
 
@@ -66,6 +66,16 @@ The `SearchEngineInterface` contract is designed so a future
 - The `options` JSON column on `SearchIndex` can carry ES-specific settings
   (index shards, replicas, similarity, etc.).
 
+### Hybrid / Semantic Search (`postgresql_hybrid`, optional plugin)
+
+The first-party `iikiti-semantic-search` plugin adds a `postgresql_hybrid`
+search engine (and optional event overlay for the system-locked `admin` index)
+that combines PostgreSQL `tsvector` lexical ranking with `pgvector` vector
+similarity via Reciprocal Rank Fusion (RRF), plus public and admin query APIs
+(`/api/search`, `/api/search/autocomplete`, `/api/admin/search/query`). When
+`pgvector` or an embedding provider is unavailable, queries transparently fall
+back to `PostgreSQLSearchEngine`. See [Semantic Search](semantic-search.md).
+
 ## Analyzer layers
 
 Each layer is an ordered step in the text-analysis pipeline, inspired by
@@ -115,10 +125,10 @@ Fields can be sourced from:
 
 | Source type | Description |
 |---|---|
-| `column` | Direct column on the `objects` table. |
-| `property` | A key-value property from the `ObjectProperty` store. |
-| `virtual` | A user-defined SQL expression (e.g. `o.data::text`). |
-| `alias` | An alternative name for another field in the same index. |
+| `column` | Allowlisted column on the `objects` table (`PostgreSQLSearchSqlHelper::SAFE_OBJECT_COLUMNS`). |
+| `property` | A key-value property from the `ObjectProperty` store (`secret = FALSE` only). |
+| `virtual` | Unsupported / disabled for security (rejected with 422 on API writes and throws in the PostgreSQL engine). |
+| `alias` | An alternative name for another allowlisted column in the same index. |
 
 Each field has a `weight` (1–4 → A–D in PostgreSQL) that controls ranking
 priority, and an optional `analyzer_name` to override the index default.
@@ -275,6 +285,8 @@ admin token and `INTERNAL_API_BASE_URL` with the API origin. Supply
 | `iikiti.search.index_created` | Fired after an index table is created. |
 | `iikiti.search.index_dropped` | Fired after an index table is dropped. |
 | `iikiti.search.index_rebuilt` | Fired after an index is rebuilt. |
+| `iikiti.search.object_reindexed` | Fired after an object is upserted in an index. |
+| `iikiti.search.object_removed` | Fired after an object is removed from an index. |
 
 ## Database schema
 

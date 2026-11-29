@@ -1,0 +1,27 @@
+parameters:
+    semantic_search_provider_default: 'openai'
+    semantic_search_provider: '%env(default:semantic_search_provider_default:SEMANTIC_SEARCH_PROVIDER)%'
+    semantic_search_endpoint_default: ''
+    semantic_search_endpoint: '%env(default:semantic_search_endpoint_default:SEMANTIC_SEARCH_ENDPOINT)%'
+    semantic_search_model_default: ''
+    semantic_search_model: '%env(default:semantic_search_model_default:SEMANTIC_SEARCH_MODEL)%'
+    semantic_search_dimensions_default: 0
+    semantic_search_dimensions: '%env(int:default:semantic_search_dimensions_default:SEMANTIC_SEARCH_DIMENSIONS)%'
+    semantic_search_api_key_default: ''
+    semantic_search_api_key: '%env(default:semantic_search_api_key_default:SEMANTIC_SEARCH_API_KEY)%'
+    semantic_search_timeout_ms_default: 2500
+    semantic_search_timeout_ms: '%env(int:default:semantic_search_timeout_ms_default:SEMANTIC_SEARCH_TIMEOUT_MS)%'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\SemanticSearch\:
+        resource: '../src/'
+        exclude:
+            - '../src/SemanticSearchBundle.php'
+            - '../src/Service/SemanticSearchConfig.php'
+            - '../src/Service/VectorCapabilityStatus.php'
+            - '../src/Embedding/EmbeddingProviderException.php'
+            - '../src/Message/'

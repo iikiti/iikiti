@@ -61,6 +61,7 @@ final class RouteContextClassifier
 		'/api/public/render/',
 		'/api/public/assets/',
 		'/api/public/plugin-assets/',
+		'/api/search/',
 	];
 
 	/** @var list<string> */
@@ -207,6 +208,8 @@ final class RouteContextClassifier
 	{
 		return $this->matchesPublicRenderOrAssetRoute($route)
 			|| '/api/mcp' === $path
+			|| '/api/search' === $path
+			|| str_starts_with($path, '/api/search/')
 			|| str_starts_with($path, '/api/admin/')
 			|| $this->matchesSiteScopedSettingsPath($path)
 			|| str_starts_with($path, '/api/editor/');
@@ -214,6 +217,10 @@ final class RouteContextClassifier
 
 	public function isGuestTokenAllowedPath(string $path): bool
 	{
+		if ('/api/search' === $path) {
+			return true;
+		}
+
 		foreach ($this->guestTokenAllowedPathPrefixes as $prefix) {
 			if ('' !== $prefix && str_starts_with($path, $prefix)) {
 				return true;

@@ -48,6 +48,7 @@ Monorepo plugins share root `composer.json` PSR-4 autoloading and `package.json`
 | `iikiti-embeds` | `default_on` | `site` | `video_embed` & `social_embed` blocks, oEmbed resolver & async prefetching. |
 | `iikiti-custom-css` | `default_on` | `site` | Scoped/sanitized `CustomCssCompiler` and CodeMirror `CssCodeControl` editor field. |
 | `iikiti-forms` | `default_on` | `site` | Form block family (`form`, `fieldset`, `legend`, controls), hierarchy rules, multi-step workflow engine. |
+| `iikiti-semantic-search` | `opt_in` | `application` | Optional `pgvector` + PostgreSQL FTS hybrid RRF search engine (`postgresql_hybrid`), pluggable embedding providers, opt-in DAM image captioning, and admin dashboard. |
 
 *(Additional subsystems such as Asset Minification, WAF/Firewall, MCP API Server, and Search Engines follow the same pattern in dedicated roadmap phases.)*
 
@@ -77,6 +78,7 @@ Plugins extend core cleanly without modifying `src/` through the following autoc
 | **Key Rotation** | `ApplicationKeyRotatorInterface` | `iikiti.crypto.key_rotator` | Re-encrypts plugin secrets inside `iikiti:security:keys:rotate`. |
 | **Workflow Flows** | `FlowProviderInterface` | `iikiti.workflow.flow_provider` | Exposes interactive session flows under `/flow/{flow}/step`. |
 | **Admin Menu / Screens** | `AdminExtensionInterface` + `PluginOwnedAdminExtensionInterface` | `iikiti.admin_extension` | Automatically hides menu items & screens when `getPluginSlug()` is disabled. |
+| **Search & Embeddings** | `SearchEngineInterface`, `ContextAwareAutocompleteInterface`, `EmbeddingProviderInterface`, `ImageCaptionerInterface` | `iikiti.search_engine`, `iikiti.semantic_search.embedding_provider`, `iikiti.semantic_search.image_captioner` | Pluggable search backends, site-scoped autocomplete, and semantic embedding / vision captioning adapters. |
 
 ---
 

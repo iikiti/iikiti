@@ -1,0 +1,23 @@
+{
+  "name": "Hybrid Semantic Search (pgvector)",
+  "slug": "iikiti-semantic-search",
+  "namespace": "iikiti\\Extension\\SemanticSearch",
+  "bundle_class": "iikiti\\Extension\\SemanticSearch\\SemanticSearchBundle",
+  "version": "1.0.0",
+  "iikiti_version": ">=1.0.0",
+  "activation_mode": "opt_in",
+  "scope": "application",
+  "edition": "standard",
+  "description": "Optional pgvector semantic and hybrid search plugin combining PostgreSQL tsvector lexical ranking with Reciprocal Rank Fusion (RRF) over vector embeddings for CMS content and DAM assets.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": false,
+    "search_engines": ["postgresql_hybrid"]
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  }
+}

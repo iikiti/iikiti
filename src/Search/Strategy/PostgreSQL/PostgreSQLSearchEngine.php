@@ -2,12 +2,14 @@
 
 namespace iikiti\CMS\Search\Strategy\PostgreSQL;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Query\QueryBuilder as DbalQueryBuilder;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\DbObject;
-use iikiti\CMS\Query\Identifier\Table;
+use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Search\Entity\SearchIndex;
 use iikiti\CMS\Search\Entity\SearchIndexField;
 use iikiti\CMS\Search\Enum\SearchFieldSourceType;
@@ -15,6 +17,7 @@ use iikiti\CMS\Search\Exception\SystemLockedException;
 use iikiti\CMS\Search\Service\SearchHit;
 use iikiti\CMS\Search\Service\SearchParams;
 use iikiti\CMS\Search\Service\SearchResult;
+use iikiti\CMS\Search\Strategy\ContextAwareAutocompleteInterface;
 use iikiti\CMS\Search\Strategy\SearchEngineInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -31,15 +34,19 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * are joined from the `object_properties` table, `virtual` fields use a
  * user-defined SQL expression, and `alias` fields delegate to their target.
  */
-final class PostgreSQLSearchEngine implements SearchEngineInterface
+final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwareAutocompleteInterface
 {
 	private const WEIGHT_MAP = ['A', 'B', 'C', 'D'];
+
+	private readonly PostgreSQLSearchSqlHelper $sqlHelper;
 
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
 		#[Autowire('%env(DB_SCHEMA)%')]
 		private readonly string $schema = '',
+		?PostgreSQLSearchSqlHelper $sqlHelper = null,
 	) {
+		$this->sqlHelper = $sqlHelper ?? new PostgreSQLSearchSqlHelper();
 	}
 
 	public function getName(): string
@@ -64,9 +71,7 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface
 
 	public function getIndexTableName(SearchIndex $config): string
 	{
-		$slug = $this->sanitizeIdentifier($config->getSlug());
-
-		return ($this->schema ? $this->schema.'.' : '').'search_'.$slug;
+		return $this->sqlHelper->getIndexTableName($config, $this->schema);
 	}
 
 	public function buildIndexColumns(SearchIndex $config): array
@@ -84,7 +89,7 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface
 	{
 		$connection = $this->entityManager->getConnection();
 		$tableName = $this->getIndexTableName($config);
-		$slug = $this->sanitizeIdentifier($config->getSlug());
+		$slug = $this->sqlHelper->sanitizeIdentifier($config->getSlug());
 
 		$connection->executeStatement('CREATE EXTENSION IF NOT EXISTS pg_trgm');
 
@@ -102,10 +107,10 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface
 			$tableName
 		));
 
-		// Enable trigram index for autocomplete if any layer uses ngram/edgengram
+		// Enable trigram index for autocomplete on title/name display fields when opted in.
 		if ($this->hasTrigramLayer($config)) {
 			$connection->executeStatement(sprintf(
-				'CREATE INDEX IF NOT EXISTS idx_%s_trgm ON %s USING GIN (data text_pattern_ops)',
+				"CREATE INDEX IF NOT EXISTS idx_%s_trgm ON %s USING GIN ((COALESCE(NULLIF(data->>'title', ''), data->>'name')) gin_trgm_ops)",
 				$slug,
 				$tableName
 			));
@@ -130,168 +135,278 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface
 		$connection = $this->entityManager->getConnection();
 		$tableName = $this->getIndexTableName($config);
 
-		$connection->executeStatement(sprintf('TRUNCATE TABLE %s', $tableName));
-
 		$qb = $this->buildReindexQuery($config);
 		$results = $qb->executeQuery()->fetchAllAssociative();
 
-		if ([] === $results) {
-			return;
-		}
+		$this->runTransactional($connection, function () use ($connection, $tableName, $results): void {
+			$connection->executeStatement(sprintf('TRUNCATE TABLE %s', $tableName));
 
-		// Batch upserts for performance
-		$batchSize = 500;
-		$batches = array_chunk($results, $batchSize);
-
-		foreach ($batches as $batch) {
-			$values = [];
-			$params = [];
-			foreach ($batch as $i => $row) {
-				$values[] = sprintf('(:type_%d, :id_%d, :vector_%d, :data_%d)', $i, $i, $i, $i);
-				$params['type_'.$i] = $row['object_type'];
-				$params['id_'.$i] = $row['object_id'];
-				$params['vector_'.$i] = $row['search_vector'];
-				$params['data_'.$i] = $row['data'];
+			if ([] === $results) {
+				return;
 			}
 
-			$connection->executeStatement(sprintf(
-				'INSERT INTO %s (object_type, object_id, search_vector, data) VALUES %s ON CONFLICT (object_type, object_id) DO UPDATE SET search_vector = EXCLUDED.search_vector, data = EXCLUDED.data',
-				$tableName,
-				implode(', ', $values)
-			), $params);
-		}
+			// Batch upserts for performance
+			$batchSize = 500;
+			$batches = array_chunk($results, $batchSize);
+
+			foreach ($batches as $batch) {
+				$values = [];
+				$params = [];
+				foreach ($batch as $i => $row) {
+					$values[] = sprintf('(:type_%d, :id_%d, :vector_%d, :data_%d)', $i, $i, $i, $i);
+					$params['type_'.$i] = $row['object_type'];
+					$params['id_'.$i] = $row['object_id'];
+					$params['vector_'.$i] = $row['search_vector'];
+					$params['data_'.$i] = $row['data'];
+				}
+
+				$connection->executeStatement(sprintf(
+					'INSERT INTO %s (object_type, object_id, search_vector, data) VALUES %s ON CONFLICT (object_type, object_id) DO UPDATE SET search_vector = EXCLUDED.search_vector, data = EXCLUDED.data',
+					$tableName,
+					implode(', ', $values)
+				), $params);
+			}
+		});
 	}
 
 	public function reindexObject(SearchIndex $config, DbObject $object): void
 	{
-		$this->createIndex($config);
 		$connection = $this->entityManager->getConnection();
 		$tableName = $this->getIndexTableName($config);
 
-		$qb = $this->buildReindexQuery($config);
-		$qb->andWhere('o.id = :object_id');
-		$qb->setParameter('object_id', $object->getId());
+		$this->executeInSavepoint($connection, function () use ($config, $object, $connection, $tableName): void {
+			$regclass = $connection->fetchOne('SELECT to_regclass(:table)', ['table' => $tableName]);
+			if (false === $regclass || null === $regclass || '' === (string) $regclass) {
+				$this->createIndex($config);
+			}
 
-		$row = $qb->executeQuery()->fetchAssociative();
+			$qb = $this->buildReindexQuery($config);
+			$qb->andWhere('o.id = :object_id');
+			$qb->setParameter('object_id', $object->getId());
 
-		if (!$row) {
-			return;
+			$row = $qb->executeQuery()->fetchAssociative();
+
+			if (!$row) {
+				return;
+			}
+
+			$connection->executeStatement(sprintf(
+				'INSERT INTO %s (object_type, object_id, search_vector, data) VALUES (:type, :id, :vector, :data) ON CONFLICT (object_type, object_id) DO UPDATE SET search_vector = EXCLUDED.search_vector, data = EXCLUDED.data',
+				$tableName
+			), [
+				'type' => $row['object_type'],
+				'id' => $row['object_id'],
+				'vector' => $row['search_vector'],
+				'data' => $row['data'],
+			]);
+		});
+	}
+
+	public function resolveObjectType(DbObject $object): string
+	{
+		$explicit = $object->getType();
+		if (null !== $explicit && '' !== trim($explicit)) {
+			return strtolower(trim($explicit));
 		}
 
-		$connection->executeStatement(sprintf(
-			'INSERT INTO %s (object_type, object_id, search_vector, data) VALUES (:type, :id, :vector, :data) ON CONFLICT (object_type, object_id) DO UPDATE SET search_vector = EXCLUDED.search_vector, data = EXCLUDED.data',
-			$tableName
-		), [
-			'type' => $row['object_type'],
-			'id' => $row['object_id'],
-			'vector' => $row['search_vector'],
-			'data' => $row['data'],
-		]);
+		try {
+			$metadata = $this->entityManager->getClassMetadata($object::class);
+			if (is_string($metadata->discriminatorValue) && '' !== trim($metadata->discriminatorValue)) {
+				return strtolower(trim($metadata->discriminatorValue));
+			}
+		} catch (\Throwable) {
+		}
+
+		return strtolower((new \ReflectionClass($object))->getShortName());
 	}
 
 	public function removeFromIndex(SearchIndex $config, DbObject $object): void
 	{
+		$objectId = $object->getId();
+		if (null === $objectId) {
+			return;
+		}
+
+		$this->removeFromIndexByIdentity($config, $this->resolveObjectType($object), $objectId);
+	}
+
+	public function removeFromIndexByIdentity(SearchIndex $config, string $objectType, int|string $objectId): void
+	{
+		$normalizedType = strtolower(trim($objectType));
+		if ('' === $normalizedType) {
+			return;
+		}
+
 		$connection = $this->entityManager->getConnection();
 		$tableName = $this->getIndexTableName($config);
 
-		$connection->executeStatement(sprintf(
-			'DELETE FROM %s WHERE object_type = :type AND object_id = :id',
-			$tableName
-		), [
-			'type' => $object->getType(),
-			'id' => $object->getId(),
-		]);
+		try {
+			$this->executeInSavepoint($connection, static function () use ($connection, $tableName, $normalizedType, $objectId): void {
+				$connection->executeStatement(sprintf(
+					'DELETE FROM %s WHERE lower(object_type) = :type AND object_id = :id',
+					$tableName
+				), [
+					'type' => $normalizedType,
+					'id' => $objectId,
+				]);
+			});
+		} catch (TableNotFoundException) {
+		}
 	}
 
 	public function search(SearchIndex $config, SearchParams $params, string $query): SearchResult
 	{
+		$startedAt = hrtime(true);
 		$connection = $this->entityManager->getConnection();
 		$tableName = $this->getIndexTableName($config);
-		$language = $config->getLanguage() ?: $this->getDefaultLanguage();
+		$limit = max(1, (int) ($params->limit ?? 20));
+		$offset = max(0, (int) ($params->offset ?? 0));
 
+		$language = $this->sqlHelper->sanitizeLanguage(
+			$params->language ?? $config->getLanguage(),
+			$this->getDefaultLanguage(),
+		);
 		$func = 'websearch_to_tsquery' === $params->queryType ? 'WEBSEARCH_TO_TSQUERY' : 'PLAINTO_TSQUERY';
-		$tsQueryExpr = sprintf('%s(\'%s\', :query)', $func, $language);
-
-		$schema = $this->schema ?: 'iikiti_iikiti';
-		$assetVisibilityFilter = sprintf(
-			" AND (lower(indexed.object_type) NOT IN ('uploadeddigitalasset', 'externaldigitalasset') OR EXISTS (SELECT 1 FROM %s.object_lookup asset_object INNER JOIN %s.digital_asset_site_grants site_grant ON site_grant.asset_id = asset_object.id WHERE asset_object.id = indexed.object_id AND site_grant.site_id = :asset_site_id AND (:include_private_assets = TRUE OR asset_object.asset_visibility = 'public'))) ",
-			$schema,
-			$schema,
-		);
-		$sql = sprintf(
-			'SELECT indexed.object_type, indexed.object_id, indexed.data, ts_rank(indexed.search_vector, %s) AS rank '.
-			'FROM %s indexed WHERE indexed.search_vector @@ %s '.
-			$assetVisibilityFilter,
-			$tsQueryExpr,
-			$tableName,
-			$tsQueryExpr,
-		);
+		$tsQueryExpr = sprintf("%s('%s', :query)", $func, $language);
 
 		$boundParams = [
 			'query' => $query,
-			'limit' => $params->limit ?? 20,
-			'offset' => $params->offset ?? 0,
-			'asset_site_id' => $params->assetSiteId ?? -1,
-			'include_private_assets' => $params->includePrivateAssets,
+			'limit' => $limit,
+			'offset' => $offset,
 		];
+		$securityAndFilter = $this->sqlHelper->buildSecurityAndFilterClause($params, 'indexed', $this->schema, $boundParams);
 
-		foreach ($params->filters as $filterName => $filterValue) {
-			$sql .= sprintf(' AND indexed.data ->> :fkey_%s = :fval_%s', $filterName, $filterName);
-			$boundParams['fkey_'.$filterName] = $filterName;
-			$boundParams['fval_'.$filterName] = $filterValue;
+		$headlineSelect = $params->highlight
+			? ', '.$this->sqlHelper->buildHeadlineExpression($config, $language, $tsQueryExpr, 'indexed').' AS headline'
+			: '';
+
+		$sql = sprintf(
+			'SELECT indexed.object_type, indexed.object_id, indexed.data, ts_rank(indexed.search_vector, %s) AS rank, COUNT(*) OVER() AS total_count%s '.
+			'FROM %s indexed WHERE indexed.search_vector @@ %s%s '.
+			'ORDER BY rank DESC, indexed.object_id ASC LIMIT :limit OFFSET :offset',
+			$tsQueryExpr,
+			$headlineSelect,
+			$tableName,
+			$tsQueryExpr,
+			$securityAndFilter,
+		);
+
+		try {
+			/** @var list<array<string,mixed>> $rows */
+			$rows = $this->executeInSavepoint(
+				$connection,
+				fn (): array => $connection->executeQuery(
+					$sql,
+					$boundParams,
+					$this->sqlHelper->resolveParameterTypes($boundParams),
+				)->fetchAllAssociative(),
+			);
+		} catch (TableNotFoundException) {
+			return new SearchResult(
+				hits: [],
+				total: 0,
+				limit: $limit,
+				offset: $offset,
+				elapsedMs: (hrtime(true) - $startedAt) / 1_000_000,
+				mode: SearchParams::MODE_LEXICAL,
+			);
 		}
-		$sql .= ' ORDER BY rank DESC LIMIT :limit OFFSET :offset';
-
-		$rows = $connection->executeQuery($sql, $boundParams)->fetchAllAssociative();
 
 		$hits = [];
+		$total = 0;
 		foreach ($rows as $row) {
-			$hit = new SearchHit(
+			if (isset($row['total_count'])) {
+				$total = (int) $row['total_count'];
+			}
+			$highlights = [];
+			if ($params->highlight && isset($row['headline']) && is_string($row['headline']) && '' !== $row['headline']) {
+				$formatted = $this->sqlHelper->formatHeadline($row['headline']);
+				if ('' !== $formatted) {
+					$highlights['snippet'] = $formatted;
+				}
+			}
+			$hits[] = new SearchHit(
 				id: $row['object_id'],
 				type: $row['object_type'],
 				rank: (float) $row['rank'],
-				data: $this->parseJsonb($row['data']),
+				data: $this->sqlHelper->parseJsonb($row['data'] ?? null),
+				highlights: $highlights,
 			);
-
-			if ($params->highlight) {
-				$hit = $hit;
-			}
-
-			$hits[] = $hit;
 		}
 
 		return new SearchResult(
 			hits: $hits,
-			total: count($hits),
-			limit: $params->limit ?? 20,
-			offset: $params->offset ?? 0,
+			total: [] === $rows ? 0 : ($total > 0 ? $total : count($hits)),
+			limit: $limit,
+			offset: $offset,
+			elapsedMs: (hrtime(true) - $startedAt) / 1_000_000,
+			mode: SearchParams::MODE_LEXICAL,
 		);
 	}
 
-	public function autocomplete(SearchIndex $config, string $query, int $limit): array
+	public function autocompleteWithParams(SearchIndex $config, string $query, int $limit, SearchParams $params): array
+	{
+		return $this->autocomplete($config, $query, $limit, $params);
+	}
+
+	public function autocomplete(SearchIndex $config, string $query, int $limit, ?SearchParams $params = null): array
 	{
 		$connection = $this->entityManager->getConnection();
 		$tableName = $this->getIndexTableName($config);
 
+		$resolvedParams = $params;
+		if (null === $resolvedParams) {
+			$siteId = null;
+			try {
+				if (SiteRegistry::isInitialized() && SiteRegistry::hasCurrent()) {
+					$siteId = SiteRegistry::getCurrent()->getId();
+				}
+			} catch (\Throwable) {
+			}
+			$resolvedParams = (new SearchParams(limit: $limit))->withAssetAccess($siteId, false, false);
+		}
+
+		$labelExpr = "COALESCE(NULLIF(indexed.data->>'title', ''), indexed.data->>'name')";
+		$boundParams = [
+			'pattern' => $this->sqlHelper->escapeLikePattern($query).'%',
+			'query' => $query,
+			'limit' => max(1, $limit),
+		];
+		$securityClause = $this->sqlHelper->buildSecurityAndFilterClause($resolvedParams, 'indexed', $this->schema, $boundParams);
+
 		$sql = sprintf(
-			'SELECT object_type, object_id, data->>\'name\' AS label '.
-			'FROM %s WHERE lower(object_type) NOT IN (\'uploadeddigitalasset\', \'externaldigitalasset\') AND data ? \'name\' AND data->>\'name\' ILIKE :pattern '.
-			'ORDER BY similarity(data->>\'name\', :query) DESC LIMIT :limit',
-			$tableName
+			'SELECT indexed.object_type, indexed.object_id, %s AS label '.
+			'FROM %s indexed WHERE lower(indexed.object_type) NOT IN (\'uploadeddigitalasset\', \'externaldigitalasset\') '.
+			"AND %s IS NOT NULL AND %s ILIKE :pattern ESCAPE '\'%s ".
+			'ORDER BY similarity(%s, :query) DESC LIMIT :limit',
+			$labelExpr,
+			$tableName,
+			$labelExpr,
+			$labelExpr,
+			$securityClause,
+			$labelExpr,
 		);
 
-		$rows = $connection->executeQuery($sql, [
-			'pattern' => $query.'%',
-			'query' => $query,
-			'limit' => $limit,
-		])->fetchAllAssociative();
+		try {
+			/** @var list<array<string,mixed>> $rows */
+			$rows = $this->executeInSavepoint(
+				$connection,
+				fn (): array => $connection->executeQuery(
+					$sql,
+					$boundParams,
+					$this->sqlHelper->resolveParameterTypes($boundParams),
+				)->fetchAllAssociative(),
+			);
+		} catch (TableNotFoundException) {
+			return [];
+		}
 
 		$suggestions = [];
 		foreach ($rows as $row) {
 			$suggestions[] = [
 				'id' => $row['object_id'],
 				'type' => $row['object_type'],
-				'label' => $row['label'],
+				'label' => (string) $row['label'],
 			];
 		}
 
@@ -306,18 +421,16 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface
 		$tsVectorExpr = $this->buildTsVectorExpression($config);
 		$dataExpr = $this->buildDataExpression($config);
 		$joins = $this->buildPropertyJoins($config);
-		$prefix = $this->schema ?: 'iikiti_iikiti';
+		$prefix = $this->sqlHelper->resolveSchemaPrefix($this->schema);
 
-		$fromClause = sprintf('%s.objects o', $prefix);
+		$fromTable = sprintf('%sobjects', $prefix);
 
 		$qb->select(sprintf(
 			'o.type AS object_type, o.id AS object_id, %s AS search_vector, %s AS data',
 			$tsVectorExpr,
 			$dataExpr
-		))->from($fromClause);
-
-		// Soft-delete guard
-		$qb->andWhere('o.deleted_at IS NULL');
+		))->from($fromTable, 'o')
+			->where("lower(o.type) <> 'apitoken'");
 
 		foreach ($joins as $alias => $join) {
 			$qb->leftJoin('o', $join['table'], $alias, $join['condition']);
@@ -334,16 +447,16 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface
 	 */
 	private function buildTsVectorExpression(SearchIndex $config): string
 	{
-		$language = $config->getLanguage() ?: $this->getDefaultLanguage();
+		$language = $this->sqlHelper->sanitizeLanguage($config->getLanguage(), $this->getDefaultLanguage());
 		$parts = [];
 
 		foreach ($config->getFields() as $field) {
 			$fieldExpr = $this->buildFieldExpression($field);
 			$weight = self::WEIGHT_MAP[min($field->getWeight() - 1, 3)];
-			$fieldLang = $field->getLanguage() ?: $language;
+			$fieldLang = $this->sqlHelper->sanitizeLanguage($field->getLanguage() ?: $language, $language);
 
 			$parts[] = sprintf(
-				"setweight(to_tsvector('%s', COALESCE(%s, '')), '%s')",
+				"setweight(to_tsvector('%s', COALESCE((%s)::text, '')), '%s')",
 				$fieldLang,
 				$fieldExpr,
 				$weight
@@ -363,13 +476,13 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface
 	private function buildFieldExpression(SearchIndexField $field): string
 	{
 		return match ($field->getSourceType()) {
-			SearchFieldSourceType::Column => sprintf('o.%s', $field->getSource()),
+			SearchFieldSourceType::Column => sprintf('o.%s', $this->sqlHelper->assertSafeObjectColumn($field->getSource())),
 			SearchFieldSourceType::Property => sprintf(
-				'COALESCE(%s.value::text, \'\')',
+				"(CASE WHEN jsonb_typeof(%1\$s.value::jsonb) = 'string' THEN %1\$s.value::jsonb #>> '{}' ELSE COALESCE(%1\$s.value::text, '') END)",
 				$this->getPropertyAlias($field->getSource())
 			),
-			SearchFieldSourceType::Virtual => $field->getSource(),
-			SearchFieldSourceType::Alias => sprintf('o.%s', $field->getSource()),
+			SearchFieldSourceType::Virtual => throw new \InvalidArgumentException('Virtual SQL search fields are not supported by PostgreSQLSearchEngine.'),
+			SearchFieldSourceType::Alias => sprintf('o.%s', $this->sqlHelper->assertSafeObjectColumn($field->getSource())),
 		};
 	}
 
@@ -378,7 +491,7 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface
 	 */
 	private function buildPropertyJoins(SearchIndex $config): array
 	{
-		$prefix = $this->schema ?: 'iikiti_iikiti';
+		$prefix = $this->sqlHelper->resolveSchemaPrefix($this->schema);
 		$joins = [];
 
 		foreach ($config->getFields() as $field) {
@@ -391,7 +504,7 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface
 			$paramKey = 'prop_'.preg_replace('/[^a-zA-Z0-9_]+/', '_', $propName);
 
 			$joins[$alias] = [
-				'table' => sprintf('%s.object_properties', $prefix),
+				'table' => sprintf('%sobject_properties', $prefix),
 				'condition' => sprintf('%s.object_id = o.id AND %s.name = :'.$paramKey.' AND %s.secret = FALSE', $alias, $alias, $alias),
 				'params' => [$paramKey => $propName],
 			];
@@ -416,12 +529,13 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface
 			if (SearchFieldSourceType::Property === $field->getSourceType() && 'extracted_text' === $field->getSource()) {
 				continue;
 			}
+			$safeName = $this->sqlHelper->assertSafeFieldName($field->getName());
 			$fieldExpr = $this->buildFieldExpression($field);
-			$fieldExpressions[] = sprintf("'%s', COALESCE(%s, '')::text", $field->getName(), $fieldExpr);
+			$fieldExpressions[] = sprintf("'%s', COALESCE((%s)::text, '')", $safeName, $fieldExpr);
 		}
 
 		if ([] === $fieldExpressions) {
-			return '{}';
+			return "'{}'::jsonb";
 		}
 
 		return 'jsonb_build_object('.implode(', ', $fieldExpressions).')';
@@ -432,26 +546,62 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface
 		return true === $config->getOption('use_trgm', false);
 	}
 
-	private function sanitizeIdentifier(string $value): string
-	{
-		return preg_replace('/[^a-zA-Z0-9_]+/', '_', strtolower($value));
-	}
-
 	/**
-	 * @return array<string,mixed>
+	 * Execute a closure within a savepoint when an outer transaction is already active.
+	 *
+	 * @template T
+	 *
+	 * @param callable(): T $callback
+	 *
+	 * @return T
 	 */
-	private function parseJsonb(?string $json): array
+	private function executeInSavepoint(Connection $connection, callable $callback): mixed
 	{
-		if (null === $json || '' === $json) {
-			return [];
+		$useSavepoint = $connection->isTransactionActive() && $connection->getDatabasePlatform()->supportsSavepoints();
+		if (!$useSavepoint) {
+			return $callback();
 		}
 
+		$savepoint = 'iikiti_pg_search_sp';
+		$connection->createSavepoint($savepoint);
 		try {
-			$decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+			$result = $callback();
+			$connection->releaseSavepoint($savepoint);
 
-			return is_array($decoded) ? $decoded : [];
-		} catch (\JsonException) {
-			return [];
+			return $result;
+		} catch (\Throwable $exception) {
+			try {
+				$connection->rollbackSavepoint($savepoint);
+			} catch (\Throwable) {
+			}
+			throw $exception;
+		}
+	}
+
+	private function runTransactional(Connection $connection, callable $callback): void
+	{
+		if ($connection->isTransactionActive()) {
+			$this->executeInSavepoint($connection, static function () use ($callback): null {
+				$callback();
+
+				return null;
+			});
+
+			return;
+		}
+
+		$connection->beginTransaction();
+		try {
+			$callback();
+			$connection->commit();
+		} catch (\Throwable $exception) {
+			if ($connection->isTransactionActive()) {
+				try {
+					$connection->rollBack();
+				} catch (\Throwable) {
+				}
+			}
+			throw $exception;
 		}
 	}
 }

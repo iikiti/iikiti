@@ -11,6 +11,17 @@ namespace iikiti\CMS\Search\Service;
  */
 final readonly class SearchParams
 {
+	public const MODE_HYBRID = 'hybrid';
+	public const MODE_LEXICAL = 'lexical';
+	public const MODE_SEMANTIC = 'semantic';
+
+	/** @var list<string> */
+	public const ALLOWED_MODES = [
+		self::MODE_HYBRID,
+		self::MODE_LEXICAL,
+		self::MODE_SEMANTIC,
+	];
+
 	public function __construct(
 		public ?int $limit = 20,
 		public ?int $offset = 0,
@@ -27,11 +38,23 @@ final readonly class SearchParams
 		public ?int $minWordLength = null,
 		public int|string|null $assetSiteId = null,
 		public bool $includePrivateAssets = false,
+		public ?string $mode = null,
+		public bool $includeScoreDetails = false,
+		/** @var list<string>|null */
+		public ?array $allowedTypes = null,
+		public bool $includeAllSites = false,
 	) {
 	}
 
-	public function withAssetAccess(int|string|null $siteId, bool $includePrivate): self
-	{
+	/**
+	 * @param list<string>|null $allowedTypes
+	 */
+	public function withAssetAccess(
+		int|string|null $siteId,
+		bool $includePrivate,
+		bool $includeAllSites = false,
+		?array $allowedTypes = null,
+	): self {
 		return new self(
 			limit: $this->limit,
 			offset: $this->offset,
@@ -46,16 +69,42 @@ final readonly class SearchParams
 			minWordLength: $this->minWordLength,
 			assetSiteId: $siteId,
 			includePrivateAssets: $includePrivate,
+			mode: $this->mode,
+			includeScoreDetails: $this->includeScoreDetails,
+			allowedTypes: $allowedTypes ?? $this->allowedTypes,
+			includeAllSites: $includeAllSites,
 		);
 	}
 
 	/**
-	 * Build SearchParams from an options array (used by repository search()).
+	 * Build SearchParams from an options array (used by repository search() and HTTP controllers).
+	 *
+	 * Note: `includeAllSites` is intentionally never populated from generic `$options`
+	 * so only explicitly verified admin callers can enable cross-site queries.
 	 *
 	 * @param array<string,mixed> $options
 	 */
 	public static function fromOptions(array $options): self
 	{
+		$mode = null;
+		if (isset($options['mode']) && is_string($options['mode'])) {
+			$candidate = strtolower(trim($options['mode']));
+			if (in_array($candidate, self::ALLOWED_MODES, true)) {
+				$mode = $candidate;
+			}
+		}
+
+		$allowedTypes = null;
+		if (isset($options['allowedTypes']) && is_array($options['allowedTypes'])) {
+			$normalized = [];
+			foreach ($options['allowedTypes'] as $type) {
+				if (is_string($type) && '' !== trim($type)) {
+					$normalized[] = strtolower(trim($type));
+				}
+			}
+			$allowedTypes = array_values(array_unique($normalized));
+		}
+
 		return new self(
 			limit: isset($options['limit']) ? (int) $options['limit'] : 20,
 			offset: isset($options['offset']) ? (int) $options['offset'] : 0,
@@ -68,6 +117,9 @@ final readonly class SearchParams
 			direction: isset($options['direction']) ? (string) $options['direction'] : 'desc',
 			analyzer: isset($options['analyzer']) ? (string) $options['analyzer'] : null,
 			minWordLength: isset($options['minWordLength']) ? (int) $options['minWordLength'] : null,
+			mode: $mode,
+			includeScoreDetails: (bool) ($options['includeScoreDetails'] ?? false),
+			allowedTypes: $allowedTypes,
 		);
 	}
 }

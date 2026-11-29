@@ -114,7 +114,8 @@ final class FirewallRateLimiterManager
 		if ('' !== $match['pathPrefix'] && !str_starts_with($context->path, (string) $match['pathPrefix'])) {
 			return false;
 		}
-		if (null !== $match['pathRegex'] && 1 !== preg_match((string) $match['pathRegex'], $context->path)) {
+		$pathRegex = $match['pathRegex'] ?? null;
+		if (null !== $pathRegex && 1 !== preg_match((string) $pathRegex, $context->path)) {
 			return false;
 		}
 

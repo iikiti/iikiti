@@ -6,6 +6,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\SearchIndexResource;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Search\Entity\SearchIndex;
 use iikiti\CMS\Search\Entity\SearchIndexField;
 use iikiti\CMS\Search\Enum\SearchFieldSourceType;
@@ -13,28 +14,36 @@ use iikiti\CMS\Search\Enum\SearchIndexType;
 use iikiti\CMS\Search\Exception\SystemLockedException;
 use iikiti\CMS\Search\Repository\SearchIndexRepository;
 use iikiti\CMS\Search\Service\IndexManager;
+use iikiti\CMS\Search\Strategy\PostgreSQL\PostgreSQLSearchSqlHelper;
+use iikiti\CMS\Security\SiteAccessPolicy;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * Handles CRUD and lifecycle operations on search index configurations.
  *
- * Enforces system-locked protection: system-locked indexes (e.g. the admin
- * search config) cannot be deleted or have their engine changed. Other fields
- * remain editable.
- */
-/**
+ * Enforces system-locked protection and tenant/global-admin authorization
+ * plus strict field validation to prevent arbitrary SQL expressions.
+ *
  * @implements ProcessorInterface<SearchIndexResource,mixed>
  */
 #[AutoconfigureTag('api_platform.state_processor')]
 readonly class SearchIndexProcessor implements ProcessorInterface
 {
+	private PostgreSQLSearchSqlHelper $sqlHelper;
+
 	public function __construct(
 		private SearchIndexRepository $indexRepository,
 		private IndexManager $indexManager,
 		private EntityManagerInterface $entityManager,
+		private ?Security $security = null,
+		private ?SiteAccessPolicy $siteAccessPolicy = null,
+		?PostgreSQLSearchSqlHelper $sqlHelper = null,
 	) {
+		$this->sqlHelper = $sqlHelper ?? new PostgreSQLSearchSqlHelper();
 	}
 
 	#[\Override]
@@ -50,6 +59,8 @@ readonly class SearchIndexProcessor implements ProcessorInterface
 
 	private function create(SearchIndexResource $resource): SearchIndexResource
 	{
+		$this->assertAuthorizedForIndex($resource->siteId, $resource->siteId, false);
+
 		if (SearchIndexType::Custom !== SearchIndexType::from($resource->type)) {
 			throw new UnprocessableEntityHttpException(sprintf('Cannot create %s type index via API. Use the config:init command for defaults.', $resource->type));
 		}
@@ -79,8 +90,12 @@ readonly class SearchIndexProcessor implements ProcessorInterface
 	{
 		$index = $this->indexRepository->find($id);
 		if (null === $index) {
+			$this->assertAuthorizedForIndex($resource->siteId, $resource->siteId, false);
+
 			return $resource;
 		}
+
+		$this->assertAuthorizedForIndex($index->getSiteId(), $resource->siteId, $index->isSystemLocked());
 
 		$index->setName($resource->name);
 		$index->setDescription($resource->description);
@@ -114,6 +129,8 @@ readonly class SearchIndexProcessor implements ProcessorInterface
 			return null;
 		}
 
+		$this->assertAuthorizedForIndex($index->getSiteId(), $index->getSiteId(), $index->isSystemLocked());
+
 		if ($index->isSystemLocked()) {
 			throw new ConflictHttpException(sprintf('Search index "%s" is system-locked and cannot be deleted.', $index->getSlug()));
 		}
@@ -128,6 +145,33 @@ readonly class SearchIndexProcessor implements ProcessorInterface
 		$this->entityManager->flush();
 
 		return null;
+	}
+
+	private function assertAuthorizedForIndex(?int $existingSiteId, ?int $targetSiteId, bool $systemLocked): void
+	{
+		if (null === $this->security || null === $this->siteAccessPolicy) {
+			return;
+		}
+
+		$user = $this->security->getUser();
+		if (!$user instanceof User) {
+			throw new AccessDeniedHttpException('Authentication required.');
+		}
+
+		if ($this->siteAccessPolicy->isGlobalAdmin($user)) {
+			return;
+		}
+
+		if ($systemLocked || null === $existingSiteId || null === $targetSiteId) {
+			throw new AccessDeniedHttpException('Global administrator privileges are required to manage global or system-locked search indexes.');
+		}
+
+		$manageableSiteIds = array_map('strval', $this->siteAccessPolicy->getManageableSiteIds($user));
+		if (!in_array((string) $existingSiteId, $manageableSiteIds, true)
+			|| !in_array((string) $targetSiteId, $manageableSiteIds, true)
+		) {
+			throw new AccessDeniedHttpException('You do not have permission to manage search indexes for this site.');
+		}
 	}
 
 	/**
@@ -153,19 +197,39 @@ readonly class SearchIndexProcessor implements ProcessorInterface
 		$updatedNames = [];
 
 		foreach ($fieldData as $fieldInfo) {
-			$name = $fieldInfo['name'];
+			try {
+				$name = $this->sqlHelper->assertSafeFieldName($fieldInfo['name']);
+				$sourceType = SearchFieldSourceType::tryFrom($fieldInfo['source_type']);
+				if (null === $sourceType) {
+					throw new \InvalidArgumentException(sprintf('Unknown field source_type "%s".', $fieldInfo['source_type']));
+				}
+				if (SearchFieldSourceType::Virtual === $sourceType) {
+					throw new \InvalidArgumentException('Virtual SQL search fields cannot be configured via the API.');
+				}
+
+				$source = trim($fieldInfo['source']);
+				if (SearchFieldSourceType::Column === $sourceType || SearchFieldSourceType::Alias === $sourceType) {
+					$source = $this->sqlHelper->assertSafeObjectColumn($source);
+				} elseif ('' === $source || strlen($source) > 128) {
+					throw new \InvalidArgumentException(sprintf('Property source for field "%s" must be 1 to 128 characters.', $name));
+				}
+			} catch (\InvalidArgumentException $exception) {
+				throw new UnprocessableEntityHttpException($exception->getMessage(), $exception);
+			}
+
+			$weight = max(1, min(4, $fieldInfo['weight']));
 			$updatedNames[] = $name;
 
 			$field = $existing[$name] ?? new SearchIndexField(
-				$fieldInfo['name'],
-				SearchFieldSourceType::from($fieldInfo['source_type']),
-				$fieldInfo['source'],
+				$name,
+				$sourceType,
+				$source,
 			);
 
-			$field->setName($fieldInfo['name']);
-			$field->setSourceType(SearchFieldSourceType::from($fieldInfo['source_type']));
-			$field->setSource($fieldInfo['source']);
-			$field->setWeight($fieldInfo['weight']);
+			$field->setName($name);
+			$field->setSourceType($sourceType);
+			$field->setSource($source);
+			$field->setWeight($weight);
 			$field->setSearchIndex($index);
 
 			if (!isset($existing[$name])) {

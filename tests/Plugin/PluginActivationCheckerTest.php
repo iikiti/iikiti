@@ -11,6 +11,7 @@ use iikiti\CMS\Plugin\PluginManifest;
 use iikiti\CMS\Plugin\PluginRegistry;
 use iikiti\CMS\Registry\ApplicationRegistry;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\Object\ApplicationRepository;
 use iikiti\CMS\Service\Configuration;
 use PHPUnit\Framework\TestCase;
 
@@ -56,5 +57,30 @@ final class PluginActivationCheckerTest extends TestCase
 		$config->enablePlugin('app-opt');
 		$app->setConfiguration($config);
 		self::assertTrue($checker->isActiveForApplication('app-opt', $app));
+	}
+
+	public function testResolvesApplicationScopeViaRepositoryFallbackInCliAndWorkers(): void
+	{
+		$registry = new PluginRegistry();
+		$registry->add(new PluginManifest('AppOpt', 'app-opt', 'Acme\\AppOpt', 'Acme\\AppOpt\\AppOptBundle', '1.0.0', '^1.0', activationMode: PluginManifest::ACTIVATION_OPT_IN, scope: PluginManifest::SCOPE_APPLICATION));
+
+		$app = new Application();
+		$config = new Configuration([]);
+		$config->enablePlugin('app-opt');
+		$app->setConfiguration($config);
+
+		$appRepo = $this->createStub(ApplicationRepository::class);
+		$appRepo->method('findOneBy')->willReturn($app);
+
+		$checker = new PluginActivationChecker(
+			$registry,
+			$this->createStub(SiteRegistry::class),
+			$this->createStub(ApplicationRegistry::class),
+			$appRepo,
+		);
+
+		self::assertTrue($checker->isActive('app-opt'));
+		self::assertTrue($checker->isActiveForApplication('app-opt'));
+		self::assertTrue($checker->isActiveForAdmin('app-opt'));
 	}
 }

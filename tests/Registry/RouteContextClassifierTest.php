@@ -117,4 +117,15 @@ final class RouteContextClassifierTest extends TestCase
 		self::assertTrue(RouteContextClassifier::isSiteIndependentRoute('admin_spa', '/admin', 'all', false));
 		self::assertTrue(RouteContextClassifier::isPublicRenderOrAssetRoute('api_public_render_page'));
 	}
+
+	public function testSearchEndpointsSupportGuestTokenAndForwardedHostResolution(): void
+	{
+		$classifier = new RouteContextClassifier([]);
+
+		self::assertTrue($classifier->isGuestTokenAllowedPath('/api/search'));
+		self::assertTrue($classifier->isGuestTokenAllowedPath('/api/search/autocomplete'));
+		self::assertTrue($classifier->matchesStatelessForwardedHostRoute('api_public_search', '/api/search'));
+		self::assertTrue($classifier->matchesStatelessForwardedHostRoute('api_public_search_autocomplete', '/api/search/autocomplete'));
+		self::assertFalse($classifier->matchesPublicRenderOrAssetRoute('api_public_search'));
+	}
 }
