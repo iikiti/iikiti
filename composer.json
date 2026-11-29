@@ -159,6 +159,21 @@
 		],
 		"lint:expressions": [
 			"php bin/console lint:expressions"
+		],
+		"phpstan": [
+			"phpstan analyse --memory-limit=1G"
+		],
+		"phpstan:tests": [
+			"phpstan analyse tests --memory-limit=1G"
+		],
+		"psalm": [
+			"psalm --memory-limit=1G"
+		],
+		"cs:check": [
+			"php-cs-fixer fix --dry-run --diff"
+		],
+		"cs:fix": [
+			"php-cs-fixer fix"
 		]
     },
     "conflict": {
