@@ -1,0 +1,3 @@
+http_client:
+    default_options:
+        max_connect_duration: 3.0

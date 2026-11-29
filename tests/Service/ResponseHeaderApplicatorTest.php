@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Service;
 
+use iikiti\CMS\Service\CspNonceProvider;
 use iikiti\CMS\Service\ResponseHeaderApplicator;
 use iikiti\CMS\Service\SecurityHeaderPolicy;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\ErrorHandler\ErrorRenderer\HtmlErrorRenderer;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -61,5 +64,30 @@ final class ResponseHeaderApplicatorTest extends TestCase
 		], 'default');
 		self::assertSame('existing', $response->headers->get('X-Frame-Options'));
 		self::assertSame('noindex', $response->headers->get('X-Robots-Tag'));
+	}
+
+	public function testHtmlErrorRendererAndApplicatorShareRequestCspNonce(): void
+	{
+		$request = Request::create('https://example.test/boom');
+		$requestStack = new RequestStack();
+		$requestStack->push($request);
+
+		$nonceProvider = new CspNonceProvider($requestStack);
+		$renderer = new HtmlErrorRenderer(debug: true);
+		$renderer->setNonce(CspNonceProvider::createResolver($nonceProvider));
+
+		$rendered = $renderer->render(new \RuntimeException('Boom'));
+		$html = $rendered->getAsString();
+
+		$response = new Response($html, 500, ['Content-Type' => 'text/html']);
+		$applicator = new ResponseHeaderApplicator(new SecurityHeaderPolicy('prod'), 'default', $nonceProvider);
+		$applicator->apply($request, $response, [
+			'content-security-policy' => ['name' => 'Content-Security-Policy', 'action' => 'set', 'value' => 'script-src __IIKITI_CSP_NONCE__'],
+		], 'forced_on');
+
+		$csp = (string) $response->headers->get('Content-Security-Policy');
+		self::assertMatchesRegularExpression('/script-src nonce-([A-Za-z0-9+\/=]+)/', $csp);
+		preg_match('/script-src nonce-([A-Za-z0-9+\/=]+)/', $csp, $matches);
+		self::assertStringContainsString('nonce="'.$matches[1].'"', (string) $response->getContent());
 	}
 }

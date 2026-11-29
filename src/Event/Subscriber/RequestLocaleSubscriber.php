@@ -9,16 +9,18 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\ApplicationRegistry;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\Firewall\FirewallFeedbackSubscriber;
 use iikiti\CMS\Service\LocaleResolver;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\EventListener\RouterListener;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Contracts\Translation\LocaleAwareInterface;
 
 /** Applies the authenticated user's and current site's locale to each request. */
-final class RequestLocaleSubscriber implements EventSubscriberInterface
+final class RequestLocaleSubscriber
 {
 	public const string REQUEST_CONTEXT_ATTRIBUTE = '_iikiti_locale';
 
@@ -31,13 +33,10 @@ final class RequestLocaleSubscriber implements EventSubscriberInterface
 	) {
 	}
 
-	public static function getSubscribedEvents(): array
-	{
-		// Run after routing, site initialization, and the firewall have populated
-		// the request's site and authenticated user context.
-		return [KernelEvents::REQUEST => ['onKernelRequest', 0]];
-	}
-
+	#[AsEventListener(
+		event: KernelEvents::REQUEST,
+		after: [RouterListener::class, Initializer::class, FirewallFeedbackSubscriber::class],
+	)]
 	public function onKernelRequest(RequestEvent $event): void
 	{
 		$request = $event->getRequest();

@@ -89,7 +89,7 @@ targets accept `name`. Optional `transformations` run in order and are limited t
 
 ## Two-Stage Pipeline
 
-Each main request passes through two stages in `FirewallRequestSubscriber` (request priority 9):
+Each main request passes through two stages in `FirewallRequestSubscriber` (ordered after `RouterListener` and `Initializer`, and before `FirewallListener`):
 
 1. **Stage 1 (metadata gate, no body read).** Runs in this order and short-circuits on the first decision:
    IP rules (`FirewallIpRuleStore`, global required > site > global default) → bot classification
@@ -102,7 +102,7 @@ Each main request passes through two stages in `FirewallRequestSubscriber` (requ
 Stage-1 denials dispatch `FirewallSecurityEvent` with bounded `stageMetadata` (`ip_action`, `bot`,
 `rate_limit`, `dos_status`, `bypass_waf`, `denied_by`). No raw headers, cookies, or bodies are recorded.
 
-`FirewallFeedbackSubscriber` completes the pipeline: post-authentication rate limits (priority 7),
+`FirewallFeedbackSubscriber` completes the pipeline: post-authentication rate limits (ordered after `FirewallListener`),
 rate-limit headers and 4xx error-storm strikes (response), and concurrency-slot release (terminate).
 
 Site-less non-API requests are not evaluated. Site-less `/api/*` traffic uses global rules only.
@@ -320,15 +320,18 @@ requests that clear Stage 1 (unless bypassed by a verified trusted automation):
    - Categorizes `search_engine`, `ai_training`, `ai_agent`, `monitoring`, `social_preview`, and `malicious_scanner` user agents with Application (`default`/`required`) and Site overrides (`allow`, `throttle`, `report`, `challenge`, `block`).
    - Defaults allow verified search engines, monitoring, social previews, and user-triggered AI agents, while blocking `ai_training` crawlers and `malicious_scanner` tools.
    - Verifies claimed bot identity via signed bot CIDR feeds (`FirewallBotCidrFeedStore` / `FirewallBotCidrProviderInterface`) and optional bounded cached FCrDNS (`fcrdnsEnabled`, opt-in), flagging unverified impersonators when an active verification source exists.
-   - Supports custom trusted automations (`FirewallTrustedAutomation`) via CIDR, constant-time header secret, HMAC-SHA256, or Ed25519 HTTP signature, with secrets encrypted/hashed at rest (`FirewallAutomationSecretCipher`) and never returned in API responses.
+   - Supports custom trusted automations (`FirewallTrustedAutomation`) via CIDR, constant-time header secret, HMAC-SHA256, or Ed25519 HTTP signature, with HMAC secrets wrapped by `FirewallAutomationKeyring` (`XChaCha20-Poly1305`, supporting legacy secretbox fallback and `iikiti:security:keys:rotate` via `FirewallAutomationKeyRotator`) and header secrets stored as SHA-256 hashes (`FirewallAutomationSecretCipher`). Secrets are never returned in API responses.
    - Supports `FirewallChallengeProviderInterface` and the built-in `CoreProofOfWorkChallengeProvider` (`POST /_firewall/challenge/verify` issuing an IP/UA-bound `iikiti_fw_clearance` cookie) for suspicious HTML browser routes while downgrading `challenge` to `block` on `/api/*`.
 3. **Layer 7 DoS & Anomaly Guards (`FirewallDosGuard`, `FirewallAnomalyDetector`, `FirewallAutoBanManager`)**:
    - Pre-inspection bounds on header count/bytes, URI length, query parameters, cookie count/bytes, and route-group `Content-Length` caps (including unexpected bodies on `GET`/`HEAD`).
    - Response-phase 4xx error-storm detection (`401`/`403`/`404`/`422`), bounded expensive-route concurrency slots released on `KernelEvents::TERMINATE`, and strike-based escalating auto-bans (defaulting to `report` mode initially).
 4. **Rate Limiting (`FirewallRateLimiterManager`)**:
-   - Uses `symfony/rate-limiter` backed by `cache.firewall_ratelimit` (`sliding_window`, `token_bucket`, `fixed_window`) across `ip`, `subnet`, `user`, `token`, `ip_and_route`, `bot_identity`, and `site` keys, emitting `X-RateLimit-*` and `Retry-After` headers.
+   - Built with Symfony 8.2 `RateLimiterBuilder` backed by `cache.firewall_ratelimit` and optional `symfony/lock` (`sliding_window`, `token_bucket`, `fixed_window`) across `ip`, `subnet`, `user`, `token`, `ip_and_route`, `bot_identity`, and `site` keys, emitting `X-RateLimit-*` and `Retry-After` headers.
    - Auth/MFA defaults (`/api/auth/login`, `/api/auth/mfa/*`, `/api/auth/session-token`) enforce `throttle` (`429`); broader defaults (`/api/forms/*`, anonymous `/api/*`) ship in `report` mode.
-5. **Consumer Mode & CLI Recovery**:
+5. **Listener Ordering, Sudo Mode & Lock Serialization**:
+   - `FirewallRequestSubscriber` and `FirewallFeedbackSubscriber` use relative `#[AsEventListener]` ordering (`after: RouterListener::class, Initializer::class`, `before: FirewallListener::class`).
+   - All firewall mutation APIs (application/site policies, IP rules/imports, bans, trusted automations, and rule-pack activation) enforce Symfony 8.2 Sudo Mode (`IS_AUTHENTICATED_RECENTLY`) via `SudoModeGuard`; rule-pack activation acquires a non-blocking `LockFactory` lock (`409 Conflict` if already in progress).
+6. **Consumer Mode & CLI Recovery**:
    - Consumer runtimes resolve policies and IP verdicts via `RemoteFirewallProtectionResolver` -> `POST /api/internal/firewall/resolve` when shared cache is absent.
    - Emergency CLI commands: `iikiti:firewall:ip-allow`, `iikiti:firewall:ip-block`, `iikiti:firewall:ip-list`, `iikiti:firewall:unban`, and `iikiti:firewall:status`.
    - Scheduled maintenance provider `security.firewall.maintenance` purges expired bans and IP rules.

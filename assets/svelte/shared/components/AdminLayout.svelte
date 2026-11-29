@@ -10,10 +10,11 @@
 		debug?: boolean;
 		currentPath?: string;
 		currentUser?: string;
+		logoutCsrfToken?: string;
 		onNavigate?: (path: string) => void;
 	}
 
-	let { menu, api, debug = false, currentPath = '/', currentUser = '', onNavigate, children }: Props = $props();
+	let { menu, api, debug = false, currentPath = '/', currentUser = '', logoutCsrfToken = '', onNavigate, children }: Props = $props();
 
 	let dark = $state(false);
 	let userMenuOpen = $state(false);
@@ -160,7 +161,16 @@
 							class="absolute right-0 mt-2 w-44 rounded-lg border bg-surface text-text shadow-lg"
 							role="menu"
 						>
-							<a href={`${api.baseUrl}/auth/logout`} class="block px-3 py-2 text-sm hover:bg-surface-hover" role="menuitem">Logout</a>
+							<form method="POST" action={`${api.baseUrl}/auth/logout`}>
+								<input type="hidden" name="_csrf_token" value={logoutCsrfToken} />
+								<button
+									type="submit"
+									class="block w-full text-left px-3 py-2 text-sm hover:bg-surface-hover"
+									role="menuitem"
+								>
+									Logout
+								</button>
+							</form>
 						</div>
 					{/if}
 				</div>

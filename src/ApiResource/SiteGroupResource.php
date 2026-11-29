@@ -9,9 +9,12 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
+use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\SiteGroup;
 use iikiti\CMS\State\Processor\SiteGroupProcessor;
 use iikiti\CMS\State\Provider\SiteGroupProvider;
+use Symfony\Bridge\Doctrine\Validator\Constraints\EntityExists;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
 	operations: [
@@ -57,6 +60,14 @@ class SiteGroupResource
 		public ?string $description = null,
 		public bool $isSystem = false,
 		/** @var array<int,string> */
+		#[Assert\All([
+			new Assert\Sequentially([
+				new Assert\NotBlank(message: 'Site ID must be a positive integer.'),
+				new Assert\Type('string'),
+				new Assert\Regex('/^[1-9]\d{0,18}$/', message: 'Site ID must be a positive integer.'),
+				new EntityExists(entityClass: Site::class),
+			]),
+		])]
 		public array $siteIds = [],
 	) {
 	}

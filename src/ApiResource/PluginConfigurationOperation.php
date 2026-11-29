@@ -4,7 +4,10 @@ namespace iikiti\CMS\ApiResource;
 
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
+use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\State\Processor\PluginConfigurationProcessor;
+use Symfony\Bridge\Doctrine\Validator\Constraints\EntityExists;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /** Narrow administrative actions for per-site plugin configuration. */
 #[ApiResource(
@@ -33,6 +36,10 @@ class PluginConfigurationOperation
 	 */
 	public function __construct(
 		public string $slug = '',
+		#[Assert\Sequentially([
+			new Assert\Regex('/^[1-9]\d{0,18}$/', message: 'Site ID must be a positive integer.'),
+			new EntityExists(entityClass: Site::class),
+		])]
 		public ?string $siteId = null,
 		public array $set = [],
 		public array $unset = [],

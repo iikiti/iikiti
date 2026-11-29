@@ -12,16 +12,19 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+
 final readonly class SessionApiTokenController
 {
 	public function __construct(
 		private Security $security,
 		private ApiTokenManager $tokens,
 		private MfaAuthenticationGate $mfaGate,
+		private ?CsrfTokenManagerInterface $csrfTokens = null,
 	) {
 	}
 
-	#[Route('/api/auth/session-token', name: 'api_auth_session_token', methods: ['POST'])]
+	#[Route('/api/auth/session-token', name: 'api_auth_session_token', methods: ['POST'], firewall: 'main')]
 	public function issue(): JsonResponse
 	{
 		$user = $this->security->getUser();
@@ -29,15 +32,21 @@ final readonly class SessionApiTokenController
 			return new JsonResponse(['error' => 'Authenticated user session required.'], Response::HTTP_UNAUTHORIZED);
 		}
 
-		$token = $this->tokens->getOrCreateToken($user);
+		$authProofs = $this->security->getToken()?->getAuthenticationProofs() ?? [];
+		$token = $this->tokens->getOrCreateToken($user, $authProofs);
+
+		$payload = [
+			'token' => $token->getToken(),
+			'username' => $user->getUsername() ?? '',
+			'timeZone' => $user->getTimeZone()?->getId() ?? '',
+			'locale' => $user->getPreferredLocale()?->getTag() ?? '',
+		];
+		if (null !== $this->csrfTokens) {
+			$payload['logoutCsrfToken'] = $this->csrfTokens->getToken('logout')->getValue();
+		}
 
 		return new JsonResponse(
-			[
-				'token' => $token->getToken(),
-				'username' => $user->getUsername() ?? '',
-				'timeZone' => $user->getTimeZone()?->getId() ?? '',
-				'locale' => $user->getPreferredLocale()?->getTag() ?? '',
-			],
+			$payload,
 			Response::HTTP_OK,
 			['Cache-Control' => 'private, no-store'],
 		);

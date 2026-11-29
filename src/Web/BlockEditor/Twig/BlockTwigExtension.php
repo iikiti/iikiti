@@ -15,9 +15,8 @@ use iikiti\CMS\Web\BlockEditor\Query\QueryExecutor;
 use iikiti\CMS\Web\Icon\FontIconSetInterface;
 use iikiti\CMS\Web\Icon\IconFontAssets;
 use iikiti\CMS\Web\Icon\IconResolver;
+use Twig\Attribute\AsTwigFunction;
 use Twig\Environment;
-use Twig\Extension\AbstractExtension;
-use Twig\TwigFunction;
 
 /**
  * Twig helpers for rendering blocks in theme/layout templates:
@@ -27,7 +26,7 @@ use Twig\TwigFunction;
  * - `iikiti_icon(name, renderer, ...)`  -> icon block markup (svg; unknown -> empty)
  * - `iikiti_asset_media(source, options, prefetched)` -> responsive DAM `<picture>` descriptor
  */
-final class BlockTwigExtension extends AbstractExtension
+final class BlockTwigExtension
 {
 	/** Renderers an icon block may choose. Anything else renders nothing. */
 	public const ICON_RENDERERS = ['svg', 'font'];
@@ -42,22 +41,6 @@ final class BlockTwigExtension extends AbstractExtension
 	) {
 	}
 
-	public function getFunctions(): array
-	{
-		return [
-			new TwigFunction('iikiti_embed', [$this, 'embed'], ['is_safe' => ['html'], 'needs_context' => true]),
-			new TwigFunction('iikiti_query', [$this, 'query']),
-			new TwigFunction(
-				'iikiti_region',
-				[$this, 'region'],
-				['is_safe' => ['html'], 'needs_environment' => true]
-			),
-			new TwigFunction('iikiti_icon', [$this, 'icon'], ['is_safe' => ['html']]),
-			new TwigFunction('iikiti_localized_property', [$this, 'localizedProperty']),
-			new TwigFunction('iikiti_asset_media', [$this, 'renderAssetMedia']),
-		];
-	}
-
 	/**
 	 * Resolves a DAM asset reference or legacy image URL into a responsive
 	 * `<picture>` / `<img>` descriptor.
@@ -67,6 +50,7 @@ final class BlockTwigExtension extends AbstractExtension
 	 *
 	 * @return array<string,mixed>|null
 	 */
+	#[AsTwigFunction('iikiti_asset_media')]
 	public function renderAssetMedia(
 		mixed $source,
 		array $options = [],
@@ -80,6 +64,7 @@ final class BlockTwigExtension extends AbstractExtension
 		return $resolver->resolveForRender($source, $options, $prefetched, $resolvedSite, $includePrivate);
 	}
 
+	#[AsTwigFunction('iikiti_localized_property')]
 	public function localizedProperty(DbObject $object, string $propertyName): mixed
 	{
 		$property = $object->getProperties()->get($propertyName);
@@ -104,6 +89,7 @@ final class BlockTwigExtension extends AbstractExtension
 	 * Icon block output. The name and renderer are validated against the icon set
 	 * and an allowlist; an unknown value yields an empty string, never raw input.
 	 */
+	#[AsTwigFunction('iikiti_icon', isSafe: ['html'])]
 	public function icon(string $name, ?string $renderer = null, ?int $size = null, ?string $color = null, ?float $strokeWidth = null): string
 	{
 		// Twig passes null for omitted arguments; fall back to the same defaults
@@ -145,6 +131,7 @@ final class BlockTwigExtension extends AbstractExtension
 	 * @param array<string,mixed> $context
 	 * @param array<string,mixed> $options
 	 */
+	#[AsTwigFunction('iikiti_embed', needsContext: true, isSafe: ['html'])]
 	public function embed(array $context, string $url, array $options = []): string
 	{
 		$prefetched = $context['iikiti_prefetched_embeds'][$url] ?? null;
@@ -163,6 +150,7 @@ final class BlockTwigExtension extends AbstractExtension
 	 *
 	 * @return list<array<string,mixed>>
 	 */
+	#[AsTwigFunction('iikiti_query')]
 	public function query(array $definition): array
 	{
 		$siteId = null;
@@ -176,6 +164,7 @@ final class BlockTwigExtension extends AbstractExtension
 	/**
 	 * @param list<string> $allowedTypes
 	 */
+	#[AsTwigFunction('iikiti_region', needsEnvironment: true, isSafe: ['html'])]
 	public function region(
 		Environment $twig,
 		string $id,

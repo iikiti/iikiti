@@ -23,6 +23,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Authentication\AuthenticationMethod;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 /**
@@ -56,7 +57,7 @@ class MfaChallengeController extends AppController
 		parent::__construct($security, $container);
 	}
 
-	#[Route('/api/auth/mfa/challenge', name: self::ROUTE, methods: ['GET', 'POST'])]
+	#[Route('/api/auth/mfa/challenge', name: self::ROUTE, methods: ['GET', 'POST'], firewall: 'main')]
 	public function challenge(Request $request): Response
 	{
 		$token = $this->security->getToken();
@@ -99,7 +100,7 @@ class MfaChallengeController extends AppController
 			if ($currentSnapshot->versionKey === $snapshot->versionKey &&
 				$currentSnapshot->policyFingerprint === $snapshot->policyFingerprint &&
 				$this->proofPolicy->isSatisfied($currentSnapshot->requiredProofs, $workflow->getContext())) {
-				return $this->completeChallenge($token, $userIdentifier);
+				return $this->completeChallenge($token, $userIdentifier, $currentSnapshot->methods);
 			}
 			if ($currentSnapshot->versionKey !== $snapshot->versionKey || $currentSnapshot->policyFingerprint !== $snapshot->policyFingerprint) {
 				return $this->restartChallenge($token);
@@ -261,7 +262,7 @@ class MfaChallengeController extends AppController
 					return $this->redirectToRoute('html_login');
 				}
 
-				return $this->completeChallenge($token, $userIdentifier);
+				return $this->completeChallenge($token, $userIdentifier, $currentSnapshot->methods);
 			}
 
 			return $this->redirectToRoute(self::ROUTE);
@@ -280,12 +281,29 @@ class MfaChallengeController extends AppController
 		return $this->renderTemplate($workflow, $step, $result->form);
 	}
 
-	private function completeChallenge(AuthenticationToken $token, string $userIdentifier): Response
+	/**
+	 * @param list<string> $completedFactors
+	 */
+	private function completeChallenge(AuthenticationToken $token, string $userIdentifier, array $completedFactors = []): Response
 	{
 		$this->runner->remove(self::SESSION_KEY);
 		$this->attemptLimiter->reset($userIdentifier);
 
 		$token->setIsAuthenticated(true);
+		$now = time();
+		$proofs = $token->getAuthenticationProofs();
+		$proofs[AuthenticationMethod::MULTIPLE_FACTORS] = $now;
+		foreach ($completedFactors as $factorKey) {
+			$amr = match ($factorKey) {
+				'totp', 'backup_code' => AuthenticationMethod::ONE_TIME_PASSWORD,
+				'email' => AuthenticationMethod::MULTIPLE_CHANNELS,
+				default => null,
+			};
+			if (null !== $amr) {
+				$proofs[$amr] = $now;
+			}
+		}
+		$token->setAuthenticationProofs($proofs);
 		$this->tokenStorage->setToken($token);
 
 		$target = $this->targetPathStorage->pull();

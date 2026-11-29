@@ -59,7 +59,7 @@ Plugins extend core cleanly without modifying `src/` through the following autoc
 
 | Domain | Contract / Attribute | DI Tag | Consumer / Notes |
 |---|---|---|---|
-| **Entity Persistence** | `#[DbObjectDiscriminator('type')]` / `DbObjectSubtypeProviderInterface` | — | Maps plugin `DbObject` subclasses into `objects` STI; unmapped rows fall back to read-only `UnknownDbObject`. |
+| **Entity Persistence** | `#[DbObjectDiscriminator('type')]` / `DbObjectSubtypeProviderInterface` | — | Maps plugin `DbObject` subclasses into `objects` STI; unmapped rows fall back to read-only `UnknownDbObject`. See [`plugin-development.md#defining-custom-dbobject-subtypes`](plugin-development.md#defining-custom-dbobject-subtypes). |
 | **Plugin Guard** | `#[RequiresPlugin('slug')]` + `PluginActivationChecker` | Event subscriber | Blocks HTTP/API execution when the owning plugin is inactive for the resolved site/application. |
 | **Routing & Consumer** | `RouteContextContributorInterface` (`AbstractRouteContextContributor`) | `iikiti.route_context_contributor` | Database-free early request rules: consumer proxy routes, guest token paths, MCP exclusions, session form prefixes. |
 | **Page HTML / Head / Body** | `PageRenderContributorInterface` | `iikiti.cms.page_render_contributor` | Contributes `<head>` snippets, title override, `<body>` classes/fragments, and JSON data blocks. |
@@ -111,5 +111,5 @@ To avoid duplicating Svelte 5 reactive state (`active_reaction`, `user_effect`, 
 1. Create `plugins/{slug}/` with `plugin.json` (`activation_mode`, `scope`, `namespace`, `bundle_class`), `src/{Bundle}Bundle.php` extending `PluginBundle`, and `config/services.yaml` (`autowire: true`, `autoconfigure: true`).
 2. Add PSR-4 namespace mapping in root `composer.json` (for monorepo plugins) and path entry in `phpstan.neon`.
 3. Guard HTTP/API endpoints with `#[RequiresPlugin('{slug}')]` and implement `PluginOwnedAdminExtensionInterface` on admin extensions.
-4. Map persistent CMS entities as `DbObject` subclasses using `#[DbObjectDiscriminator('...')]`.
+4. Map persistent CMS entities as `DbObject` subclasses using `#[DbObjectDiscriminator('...')]` (walkthrough in [`plugin-development.md#defining-custom-dbobject-subtypes`](plugin-development.md#defining-custom-dbobject-subtypes)).
 5. Register UI bundles in `assets/build/esm-entries.json` and document user-facing configuration under `/docs/`.

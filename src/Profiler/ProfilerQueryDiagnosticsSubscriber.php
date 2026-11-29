@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace iikiti\CMS\Profiler;
 
 use Symfony\Bridge\Doctrine\Middleware\Debug\DebugDataHolder;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\EventListener\ProfilerListener;
+use Symfony\Component\HttpKernel\EventListener\SessionListener;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\HttpKernel\Profiler\Profiler;
 
 /** Adds query snapshots only to authenticated development proxy responses. */
-final readonly class ProfilerQueryDiagnosticsSubscriber implements EventSubscriberInterface
+final readonly class ProfilerQueryDiagnosticsSubscriber
 {
 	public function __construct(
 		private DebugDataHolder $debugDataHolder,
@@ -21,11 +23,7 @@ final readonly class ProfilerQueryDiagnosticsSubscriber implements EventSubscrib
 	) {
 	}
 
-	public static function getSubscribedEvents(): array
-	{
-		return [KernelEvents::RESPONSE => ['onKernelResponse', -1023]];
-	}
-
+	#[AsEventListener(event: KernelEvents::RESPONSE, after: SessionListener::class, before: ProfilerListener::class)]
 	public function onKernelResponse(ResponseEvent $event): void
 	{
 		$request = $event->getRequest();

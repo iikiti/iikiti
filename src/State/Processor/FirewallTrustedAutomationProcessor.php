@@ -13,6 +13,7 @@ use iikiti\CMS\Entity\Object\FirewallTrustedAutomation;
 use iikiti\CMS\Repository\Object\FirewallTrustedAutomationRepository;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use iikiti\CMS\Security\Firewall\Bot\FirewallAutomationSecretCipher;
+use iikiti\CMS\Security\SudoModeGuard;
 use iikiti\CMS\State\Mapper\FirewallTrustedAutomationMapper;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -38,29 +39,31 @@ final readonly class FirewallTrustedAutomationProcessor implements ProcessorInte
 		private FirewallTrustedAutomationMapper $mapper,
 		private EntityManagerInterface $entityManager,
 		private AuditRecorder $audit,
+		private ?SudoModeGuard $sudoMode = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): FirewallTrustedAutomationResource
 	{
+		$this->sudoMode?->requireRecentAuthentication();
+
 		$siteId = array_key_exists('siteId', $uriVariables)
 			? FirewallSiteScope::assertCurrent($uriVariables)->getId()
 			: self::GLOBAL_SITE_ID;
 
 		$isUpdate = isset($uriVariables['id']);
 		$automation = $isUpdate ? $this->findScoped($uriVariables['id'], $siteId) : new FirewallTrustedAutomation();
+		if (!$isUpdate) {
+			$automation->setSiteId($siteId);
+			$automation->setCreatedDate(new \DateTimeImmutable());
+			$automation->setCreatorId(0);
+		}
 		$before = $isUpdate ? $this->snapshot($automation) : null;
 
 		try {
 			$this->apply($automation, $data);
 		} catch (\InvalidArgumentException $exception) {
 			throw new BadRequestHttpException($exception->getMessage(), $exception);
-		}
-
-		if (!$isUpdate) {
-			$automation->setSiteId($siteId);
-			$automation->setCreatedDate(new \DateTimeImmutable());
-			$automation->setCreatorId(0);
 		}
 		$this->entityManager->persist($automation);
 		$this->entityManager->flush();
@@ -102,7 +105,7 @@ final readonly class FirewallTrustedAutomationProcessor implements ProcessorInte
 			throw new \InvalidArgumentException('A provided secret must not be empty.');
 		}
 		if (null !== $data->secret) {
-			$automation->setSecretMaterial($this->protect($data->authMode, $data->secret));
+			$automation->setSecretMaterial($this->protect($data->authMode, $data->secret, 'site:'.(string) $automation->getSiteId()));
 		} elseif (in_array($data->authMode, ['hmac', 'header_secret'], true) && null === $automation->getSecretMaterial()) {
 			throw new \InvalidArgumentException('A secret is required for hmac and header_secret auth modes.');
 		} elseif (!in_array($data->authMode, ['hmac', 'header_secret'], true)) {
@@ -111,10 +114,10 @@ final readonly class FirewallTrustedAutomationProcessor implements ProcessorInte
 	}
 
 	/** Converts a plaintext secret into the at-rest form for the chosen auth mode. */
-	private function protect(string $authMode, string $secret): string
+	private function protect(string $authMode, string $secret, string $context): string
 	{
 		return match ($authMode) {
-			'hmac' => $this->cipher->encryptHmacSecret($secret),
+			'hmac' => $this->cipher->encryptHmacSecret($secret, $context),
 			'header_secret' => $this->cipher->hashHeaderSecret($secret),
 			default => throw new \InvalidArgumentException('Secrets apply only to hmac or header_secret auth modes.'),
 		};

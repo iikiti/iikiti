@@ -9,12 +9,11 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Web\BlockEditor\Render\CustomCssCollector;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Twig\Attribute\AsTwigFunction;
 use Twig\Environment;
-use Twig\Extension\AbstractExtension;
-use Twig\TwigFunction;
 
 /** Twig entry point for declaring or rendering a named Fragment API provider. */
-final class FragmentTwigExtension extends AbstractExtension
+final class FragmentTwigExtension
 {
 	public function __construct(
 		#[AutowireServiceClosure(FragmentRuntime::class)]
@@ -23,19 +22,11 @@ final class FragmentTwigExtension extends AbstractExtension
 	) {
 	}
 
-	public function getFunctions(): array
-	{
-		return [new TwigFunction('iikiti_fragment', $this->fragment(...), [
-			'needs_environment' => true,
-			'needs_context' => true,
-			'is_safe' => ['html'],
-		])];
-	}
-
 	/** @param array<string,mixed> $twigContext
 	 * @param array<string,mixed> $params
 	 * @param array<string,mixed> $options
 	 */
+	#[AsTwigFunction('iikiti_fragment', needsEnvironment: true, needsContext: true, isSafe: ['html'])]
 	public function fragment(Environment $twig, array $twigContext, string $provider, array $params = [], array $options = []): string
 	{
 		$delivery = $options['delivery'] ?? 'server';

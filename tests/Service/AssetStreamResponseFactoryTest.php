@@ -60,6 +60,8 @@ final class AssetStreamResponseFactoryTest extends TestCase
 		self::assertStringContainsString('public', (string) $response->headers->get('Cache-Control'));
 		self::assertStringContainsString('max-age=31536000', (string) $response->headers->get('Cache-Control'));
 		self::assertStringContainsString('immutable', (string) $response->headers->get('Cache-Control'));
+		self::assertStringContainsString('max-age=31536000', (string) $response->headers->get('CDN-Cache-Control'));
+		self::assertStringContainsString('immutable', (string) $response->headers->get('CDN-Cache-Control'));
 		self::assertStringStartsWith('inline;', (string) $response->headers->get('Content-Disposition'));
 
 		// Conditional If-None-Match -> 304 Not Modified
@@ -69,6 +71,7 @@ final class AssetStreamResponseFactoryTest extends TestCase
 		self::assertSame(Response::HTTP_NOT_MODIFIED, $notModified->getStatusCode());
 		self::assertSame('"'.$checksum.'"', $notModified->headers->get('ETag'));
 		self::assertStringContainsString('stale-while-revalidate=86400', (string) $notModified->headers->get('Cache-Control'));
+		self::assertStringContainsString('stale-while-revalidate=86400', (string) $notModified->headers->get('CDN-Cache-Control'));
 	}
 
 	public function testRemoteStorageSupportsByteRanges416AndHeadWithoutReadingBody(): void
@@ -90,6 +93,7 @@ final class AssetStreamResponseFactoryTest extends TestCase
 		self::assertSame('bytes', $partial->headers->get('Accept-Ranges'));
 		self::assertStringContainsString('private', (string) $partial->headers->get('Cache-Control'));
 		self::assertStringContainsString('no-store', (string) $partial->headers->get('Cache-Control'));
+		self::assertNull($partial->headers->get('CDN-Cache-Control'));
 		self::assertStringStartsWith('attachment;', (string) $partial->headers->get('Content-Disposition'));
 
 		ob_start();

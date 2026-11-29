@@ -43,14 +43,14 @@ class AuthenticationController extends AppController
 		);
 	}
 
-	#[Route('/api/auth/login', name: 'api_auth_login', methods: ['POST'])]
+	#[Route('/api/auth/login', name: 'api_auth_login', methods: ['POST'], firewall: 'main')]
 	public function api_login_fallback(): Response
 	{
 		// Stateful form_login intercepts this API endpoint before controller dispatch.
 		throw new UnauthorizedHttpException('FormLogin', 'The API login authenticator did not run.');
 	}
 
-	#[Route('/api/auth/logout', name: 'html_logout', methods: ['GET'])]
+	#[Route('/api/auth/logout', name: 'html_logout', methods: ['POST'], firewall: 'main')]
 	public function logout(): void
 	{
 		// This method is intentionally empty as Symfony's security system

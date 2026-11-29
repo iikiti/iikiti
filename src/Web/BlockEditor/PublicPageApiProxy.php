@@ -412,10 +412,17 @@ final readonly class PublicPageApiProxy
 				return new JsonResponse(['message' => 'The public discovery API returned an invalid response.'], Response::HTTP_BAD_GATEWAY, ['Cache-Control' => 'no-store']);
 			}
 
-			return new Response($result['body'], Response::HTTP_OK, [
+			$response = new Response($result['body'], Response::HTTP_OK, [
 				'Content-Type' => $expectedContentType,
 				'Cache-Control' => 'public, max-age=300',
+				'Vary' => 'X-Forwarded-Proto',
 			]);
+			$response->cacheControl('CDN')
+				->setPublic()
+				->setMaxAge(3600)
+				->setStaleWhileRevalidate(86400);
+
+			return $response;
 		} catch (BusinessApiException $exception) {
 			$status = in_array($exception->statusCode, [Response::HTTP_BAD_REQUEST, Response::HTTP_FORBIDDEN, Response::HTTP_NOT_FOUND], true) ?
 				$exception->statusCode :

@@ -21,6 +21,8 @@
         <server name="TRANSFER_CREDENTIALS_ACTIVE_KEY_ID" value="test" force="true" />
         <server name="GUEST_API_TOKEN_KEYRING" value="{&quot;test&quot;:&quot;Z2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2c=&quot;}" force="true" />
         <server name="GUEST_API_TOKEN_ACTIVE_KEY_ID" value="test" force="true" />
+        <server name="FIREWALL_AUTOMATION_KEYRING" value="{&quot;test&quot;:&quot;ZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmY=&quot;}" force="true" />
+        <server name="FIREWALL_AUTOMATION_ACTIVE_KEY_ID" value="test" force="true" />
         <server name="WIDGET_FRAGMENT_HMAC_KEY" value="d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3c=" force="true" />
         <server name="SHELL_VERBOSITY" value="-1" />
         <server name="SYMFONY_DEPRECATIONS_HELPER" value="999999" />

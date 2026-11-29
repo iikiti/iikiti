@@ -10,6 +10,7 @@ use iikiti\CMS\Message\RunDueBatchSchedules;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\ScopedEventDispatcher;
+use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -46,6 +47,8 @@ final class BackgroundQueueRunner
 		private readonly float $timeLimitSeconds = 2.0,
 		#[Autowire('%background_runner_excluded_receivers%')]
 		private readonly array $excludedReceivers = ['failed'],
+		#[Autowire(service: 'lock.factory')]
+		private readonly ?LockFactory $lockFactory = null,
 	) {
 	}
 
@@ -55,7 +58,15 @@ final class BackgroundQueueRunner
 	 */
 	public function run(): int
 	{
-		if (!$this->acquireLock()) {
+		$lock = $this->lockFactory?->createLock(
+			'iikiti.background_queue_runner',
+			max(10.0, $this->timeLimitSeconds + 10.0),
+		);
+		if (null !== $lock) {
+			if (!$lock->acquire(false)) {
+				return 0;
+			}
+		} elseif (!$this->acquireLock()) {
 			return 0;
 		}
 
@@ -87,7 +98,11 @@ final class BackgroundQueueRunner
 
 			return $messageCounter->getProcessedCount();
 		} finally {
-			$this->connection->fetchOne('SELECT pg_advisory_unlock('.self::ADVISORY_LOCK_ID.')');
+			if (null !== $lock) {
+				$lock->release();
+			} else {
+				$this->connection->fetchOne('SELECT pg_advisory_unlock('.self::ADVISORY_LOCK_ID.')');
+			}
 		}
 	}
 

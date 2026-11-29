@@ -81,6 +81,37 @@ instances are drained and five minutes have elapsed. Losing or retiring a
 guest-token key invalidates tokens signed by it, but clients can obtain new
 tokens; it does not affect persistent credentials.
 
+### `FIREWALL_AUTOMATION_KEYRING` and `FIREWALL_AUTOMATION_ACTIVE_KEY_ID`
+
+These keys wrap encrypted HMAC shared secrets for `FirewallTrustedAutomation`
+records via XChaCha20-Poly1305 (`FirewallAutomationSecretCipher` using
+`FirewallAutomationKeyring`). Encrypted values store a `v2.<keyId>.` prefix so
+key rotations never invalidate active webhook/CI automation secrets.
+
+`FIREWALL_AUTOMATION_ALLOW_LEGACY` controls fallback decryption of pre-keyring
+libsodium `secretbox` values derived from `APP_SECRET`. Run
+`php bin/console iikiti:security:keys:rotate` (which invokes
+`FirewallAutomationKeyRotator`) to re-encrypt legacy and old-key HMAC secrets
+with the active key before retiring older keys or setting
+`FIREWALL_AUTOMATION_ALLOW_LEGACY=false`.
+
+### `ASSET_SIGNING_SECRET`
+
+`ASSET_SIGNING_SECRET` signs short-lived digital asset URLs using Symfony's
+`UriSigner` (`AssetSignedUrlService`). You can provide a comma-separated list of
+secrets to rotate signing keys seamlessly: the first secret signs new URLs while
+all configured secrets verify existing valid URLs until they expire. If empty,
+`AssetSignedUrlService` falls back to `APP_SECRET`.
+
+### `MESSENGER_SIGNING_SECRET`
+
+`MESSENGER_SIGNING_SECRET` signs queued Symfony Messenger envelopes across the
+`asset_processing`, `batch_processing`, `media_transcoding`, and `failed`
+transports (`config/packages/messenger.yaml` with `sign: true`). When unset, it
+falls back to `APP_SECRET`. Drain pending queues before enabling message
+signing or rotating `MESSENGER_SIGNING_SECRET` in production so previously queued
+unsigned or old-key messages are not rejected.
+
 ### `WIDGET_FRAGMENT_HMAC_KEY`
 
 This independent key authenticates widget-fragment IDs used to request rendered
@@ -170,7 +201,8 @@ php bin/console iikiti:security:keys:rotate
 ```
 
 This command transactionally re-wraps site/global secret master keys and
-re-encrypts stored site-transfer credentials. It prints counts only. On failure,
+re-encrypts stored site-transfer credentials and firewall trusted-automation
+HMAC secrets. It prints counts only. On failure,
 it rolls back and reports no changes committed; keep the old keys configured,
 resolve the cause, and retry. After success, verify the application can read the
 stored values, confirm every instance uses the new active keys, then remove

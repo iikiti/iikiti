@@ -35,6 +35,9 @@ use iikiti\CMS\Value\LocalizedValue;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Validation;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 final class DigitalAssetManager
@@ -69,6 +72,7 @@ final class DigitalAssetManager
 		private readonly ?DigitalAssetVersionManager $versionManager = null,
 		private readonly ?AssetUsageIndexInterface $usageIndex = null,
 		private readonly ?AuditRecorder $auditRecorder = null,
+		private readonly ?ValidatorInterface $validator = null,
 	) {
 		$this->mimeRegistry = $mimeRegistry ?? new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider()]);
 	}
@@ -198,6 +202,14 @@ final class DigitalAssetManager
 		$maxBytes = $this->mimeRegistry->maxBytesFor($mimeType);
 		if (false === $size || $size < 1 || $size > $maxBytes) {
 			throw new \InvalidArgumentException(sprintf('The file must be between 1 byte and %d bytes.', $maxBytes));
+		}
+
+		if (str_starts_with(strtolower($mimeType), 'audio/')) {
+			$validator = $this->validator ?? Validation::createValidator();
+			$violations = $validator->validate($file, new Assert\Audio(maxSize: $maxBytes, mimeTypes: [$mimeType]));
+			if (count($violations) > 0) {
+				throw new \InvalidArgumentException((string) $violations->get(0)->getMessage());
+			}
 		}
 
 		$checksum = hash_file('sha256', $file->getPathname());

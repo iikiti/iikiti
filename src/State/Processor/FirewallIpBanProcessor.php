@@ -10,6 +10,7 @@ use iikiti\CMS\ApiResource\FirewallIpBanResource;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\FirewallIpBan;
 use iikiti\CMS\Security\Firewall\Dos\FirewallAutoBanManager;
+use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
@@ -27,11 +28,14 @@ final readonly class FirewallIpBanProcessor implements ProcessorInterface
 	public function __construct(
 		private FirewallAutoBanManager $autoBans,
 		private AuditRecorder $audit,
+		private ?SudoModeGuard $sudoMode = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): FirewallIpBanResource
 	{
+		$this->sudoMode?->requireRecentAuthentication();
+
 		$ttl = $data->ttlSeconds;
 		if (null !== $ttl && ($ttl < 1 || $ttl > self::MAX_TTL_SECONDS)) {
 			throw new BadRequestHttpException(sprintf('ttlSeconds must be between 1 and %d.', self::MAX_TTL_SECONDS));

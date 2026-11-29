@@ -15,6 +15,8 @@ use Symfony\Component\Security\Http\Authenticator\AbstractAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
+use Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken;
+use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
 class ApiTokenAuthenticator extends AbstractAuthenticator
 {
@@ -30,7 +32,13 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 
 	public function supports(Request $request): ?bool
 	{
-		return $request->headers->has('X-AUTH-TOKEN');
+		if ($request->headers->has('X-AUTH-TOKEN')) {
+			return true;
+		}
+
+		$request->attributes->get(SecurityRequestAttributes::UNSUPPORTED_REASONS)?->add('the request has no X-AUTH-TOKEN header');
+
+		return false;
 	}
 
 	public function authenticate(Request $request): Passport
@@ -67,7 +75,24 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 			throw new CustomUserMessageAuthenticationException('Invalid API token');
 		}
 
-		return new SelfValidatingPassport(new UserBadge($token->getUser()->getUserIdentifier()));
+		$passport = new SelfValidatingPassport(new UserBadge($token->getUser()->getUserIdentifier()));
+		$proofs = $token->getAuthenticationProofs();
+		if ([] !== $proofs) {
+			$passport->setAttribute('iikiti.auth_proofs', $proofs);
+		}
+
+		return $passport;
+	}
+
+	public function createToken(Passport $passport, string $firewallName): TokenInterface
+	{
+		$token = parent::createToken($passport, $firewallName);
+		$proofs = $passport->getAttribute('iikiti.auth_proofs', []);
+		if ($token instanceof PostAuthenticationToken && \is_array($proofs) && [] !== $proofs) {
+			$token->setAuthenticationProofs($proofs);
+		}
+
+		return $token;
 	}
 
 	public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): ?Response

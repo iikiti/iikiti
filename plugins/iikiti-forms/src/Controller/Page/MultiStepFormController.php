@@ -47,7 +47,8 @@ class MultiStepFormController extends AppController
 		'/api/forms/{workflow}',
 		name: 'multi_step_form',
 		methods: ['GET', 'POST'],
-		requirements: ['workflow' => '[a-z0-9_]+']
+		requirements: ['workflow' => '[a-z0-9_]+'],
+		firewall: 'main',
 	)]
 	public function run(string $workflow, Request $request): Response
 	{
@@ -79,7 +80,8 @@ class MultiStepFormController extends AppController
 		'/api/forms/db/{workflow}',
 		name: 'multi_step_form_db',
 		methods: ['GET', 'POST'],
-		requirements: ['workflow' => '[a-z][a-z0-9_.-]{1,127}']
+		requirements: ['workflow' => '[a-z][a-z0-9_.-]{1,127}'],
+		firewall: 'main',
 	)]
 	public function runDatabaseWorkflow(string $workflow, Request $request, WorkflowInteractiveDefinitionResolver $definitions): Response
 	{

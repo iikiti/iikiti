@@ -25,17 +25,21 @@ final readonly class ResponseHeaderApplicator
 		'cross-origin-resource-policy' => SecurityHeaderPolicy::HEADER_CORP,
 	];
 
+	private readonly CspNonceProvider $nonces;
+
 	public function __construct(
 		private SecurityHeaderPolicy $security,
 		#[Autowire('%iikiti_security_headers%')] private string $envMode,
+		?CspNonceProvider $nonces = null,
 	) {
+		$this->nonces = $nonces ?? new CspNonceProvider();
 	}
 
 	/** @param array<string,array{name:string,action:string,value?:string}> $rules */
 	public function apply(Request $request, Response $response, array $rules, string $siteMode): void
 	{
 		$mode = $this->security->effectiveMode($this->envMode, $siteMode, $request->isSecure(), $response->isSuccessful());
-		$nonce = 'on' === $mode ? base64_encode(random_bytes(16)) : null;
+		$nonce = 'on' === $mode ? $this->nonces->getNonce($request) : null;
 		if (null !== $nonce) {
 			foreach ($this->security->renderHeaders([], $mode, $nonce) as $name => $value) {
 				$response->headers->set($name, $value);

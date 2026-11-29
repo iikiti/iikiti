@@ -11,6 +11,7 @@ use iikiti\CMS\ApiResource\FirewallApplicationProtectionResource;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Security\Firewall\Admin\FirewallApplicationLookup;
 use iikiti\CMS\Security\Firewall\Policy\FirewallProtectionPolicyStore;
+use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
@@ -23,11 +24,14 @@ final readonly class FirewallApplicationProtectionProcessor implements Processor
 		private FirewallProtectionPolicyStore $policies,
 		private EntityManagerInterface $entityManager,
 		private AuditRecorder $audit,
+		private ?SudoModeGuard $sudoMode = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): FirewallApplicationProtectionResource
 	{
+		$this->sudoMode?->requireRecentAuthentication();
+
 		$application = $this->applications->require($uriVariables);
 		$before = $this->policies->getApplicationPolicy($application)['version'];
 

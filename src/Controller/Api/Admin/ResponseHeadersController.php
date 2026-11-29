@@ -23,6 +23,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 final class ResponseHeadersController
 {
@@ -49,6 +50,7 @@ final class ResponseHeadersController
 
 	#[Route('/api/admin/applications/{applicationId}/headers', name: 'api_admin_application_headers_put', methods: ['PUT'])]
 	#[Route('/api/site/{siteId}/headers', name: 'api_site_headers_put', methods: ['PUT'])]
+	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
 	public function put(Request $request): JsonResponse
 	{
 		$owner = $this->owner($request);

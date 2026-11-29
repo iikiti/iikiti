@@ -5,11 +5,20 @@ declare(strict_types=1);
 namespace iikiti\CMS\Service;
 
 use iikiti\CMS\Entity\AbstractDigitalAsset;
+use iikiti\CMS\Entity\Object\ExternalDigitalAsset;
 use iikiti\CMS\Entity\Object\Site;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\UriSigner;
 
 /**
- * Generates and verifies short-lived HMAC-SHA256 signed URLs for digital asset delivery.
+ * Generates and verifies short-lived HMAC-SHA256 signed URLs for digital asset
+ * delivery using Symfony's {@see UriSigner}.
+ *
+ * Supports comma-separated rotating secrets in `ASSET_SIGNING_SECRET` (first
+ * signs, all verify), `_expiration` / `_hash` query parameters, and a hidden
+ * state token bound to the asset's checksum and current version.
  */
 final readonly class AssetSignedUrlService
 {
@@ -22,13 +31,13 @@ final readonly class AssetSignedUrlService
 
 	private const TOKEN_PATTERN = '/^[a-f0-9]{64}$/';
 	private const VARIANT_PATTERN = '/^[a-z][a-z0-9_-]{0,63}$/';
-	private const SIGNATURE_PATTERN = '/^[a-f0-9]{64}$/';
 
 	public function __construct(
 		#[Autowire('%asset_signing_secret%')]
 		private string $signingSecret = '',
 		#[Autowire('%kernel.secret%')]
 		private string $applicationSecret = '',
+		private ?ClockInterface $clock = null,
 	) {
 	}
 
@@ -66,24 +75,78 @@ final readonly class AssetSignedUrlService
 			throw new \InvalidArgumentException('Target site must have a persisted numeric ID.');
 		}
 
-		$expiresTimestamp = ($now ?? time()) + $ttlSeconds;
-		$signature = $this->sign($publicToken, $variant, (string) $siteId, $expiresTimestamp, $disposition, $version);
+		$baseNow = $now ?? $this->clock?->now()->getTimestamp() ?? time();
+		$expiresTimestamp = $baseNow + $ttlSeconds;
 
 		$query = [
-			'exp' => (string) $expiresTimestamp,
 			'site' => (string) $siteId,
 			'd' => $disposition,
 		];
 		if (null !== $version) {
 			$query['v'] = (string) $version;
 		}
-		$query['sig'] = $signature;
+
+		$unsignedUri = '/assets/signed/'.$publicToken.'/'.$variant.'?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+		$signedUri = $this->createSigner($now)->sign($unsignedUri, $expiresTimestamp, self::stateToken($asset));
+
+		$signedQuery = [];
+		parse_str((string) parse_url($signedUri, PHP_URL_QUERY), $signedQuery);
+		$signature = is_string($signedQuery['_hash'] ?? null) ? $signedQuery['_hash'] : '';
 
 		return [
-			'url' => '/assets/signed/'.$publicToken.'/'.$variant.'?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986),
+			'url' => $signedUri,
 			'expiresAt' => (new \DateTimeImmutable('@'.$expiresTimestamp))->format(\DateTimeInterface::ATOM),
 			'signature' => $signature,
 		];
+	}
+
+	public function verifyRequest(
+		Request $request,
+		AbstractDigitalAsset $asset,
+		Site $site,
+		string $variant,
+		?int $now = null,
+	): bool {
+		$currentSiteId = $site->getId();
+		$query = $request->query->all();
+		$siteParam = $query['site'] ?? null;
+		$expParam = $query['_expiration'] ?? null;
+		$hashParam = $query['_hash'] ?? null;
+		$disposition = $query['d'] ?? 'inline';
+		$versionParam = $query['v'] ?? null;
+
+		if (
+			null === $currentSiteId ||
+			!is_string($siteParam) ||
+			$siteParam !== (string) $currentSiteId ||
+			!is_string($expParam) ||
+			!ctype_digit($expParam) ||
+			!is_string($hashParam) ||
+			'' === $hashParam ||
+			!is_string($disposition)
+		) {
+			return false;
+		}
+
+		$version = null;
+		if (null !== $versionParam && '' !== $versionParam) {
+			if (!is_string($versionParam) || !ctype_digit($versionParam)) {
+				return false;
+			}
+			$version = (int) $versionParam;
+		}
+
+		return $this->verify(
+			$asset->getPublicToken(),
+			$variant,
+			$currentSiteId,
+			(int) $expParam,
+			$disposition,
+			$hashParam,
+			$version,
+			$now,
+			self::stateToken($asset),
+		);
 	}
 
 	public function verify(
@@ -95,6 +158,7 @@ final readonly class AssetSignedUrlService
 		string $signature,
 		?int $version = null,
 		?int $now = null,
+		?string $state = null,
 	): bool {
 		if (1 !== preg_match(self::TOKEN_PATTERN, $publicToken)) {
 			return false;
@@ -112,46 +176,70 @@ final readonly class AssetSignedUrlService
 		if (null !== $version && $version < 1) {
 			return false;
 		}
-		if (1 !== preg_match(self::SIGNATURE_PATTERN, $signature)) {
-			return false;
-		}
-		if ($expiresAt < ($now ?? time())) {
+		if ('' === $signature || 1 !== preg_match('/^[A-Za-z0-9_-]{43}$/', $signature)) {
 			return false;
 		}
 
-		$expected = $this->sign($publicToken, $variant, $normalizedSiteId, $expiresAt, $disposition, $version);
+		$params = [
+			'_expiration' => (string) $expiresAt,
+			'_hash' => $signature,
+			'site' => $normalizedSiteId,
+			'd' => $disposition,
+		];
+		if (null !== $version) {
+			$params['v'] = (string) $version;
+		}
 
-		return hash_equals($expected, $signature);
+		$signedUri = '/assets/signed/'.$publicToken.'/'.$variant.'?'.http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+
+		return $this->createSigner($now)->check($signedUri, $state);
 	}
 
-	private function sign(
-		string $publicToken,
-		string $variant,
-		string $siteId,
-		int $expiresAt,
-		string $disposition,
-		?int $version,
-	): string {
-		$payload = implode("\n", [
-			'v1',
-			$publicToken,
-			$variant,
-			$siteId,
-			null === $version ? '' : (string) $version,
-			(string) $expiresAt,
-			$disposition,
-		]);
-
-		return hash_hmac('sha256', $payload, $this->signingKey());
-	}
-
-	private function signingKey(): string
+	public static function stateToken(AbstractDigitalAsset $asset): string
 	{
-		$secret = '' !== trim($this->signingSecret) ? $this->signingSecret : $this->applicationSecret;
-		if ('' === trim($secret)) {
+		if ($asset instanceof ExternalDigitalAsset) {
+			return ($asset->getChecksum() ?? '').':'.$asset->getCurrentVersion().':'.hash('sha256', (string) $asset->getExternalUri());
+		}
+
+		return ($asset->getChecksum() ?? '').':'.$asset->getCurrentVersion();
+	}
+
+	private function createSigner(?int $now = null): UriSigner
+	{
+		$clock = null !== $now ? new class($now) implements ClockInterface {
+			public function __construct(private readonly int $timestamp)
+			{
+			}
+
+			public function now(): \DateTimeImmutable
+			{
+				return \DateTimeImmutable::createFromTimestamp($this->timestamp);
+			}
+		} : $this->clock;
+
+		return new UriSigner($this->secrets(), '_hash', '_expiration', $clock);
+	}
+
+	/**
+	 * @return non-empty-list<string>
+	 */
+	private function secrets(): array
+	{
+		if ('' !== trim($this->signingSecret)) {
+			$parts = array_values(array_filter(
+				array_map('trim', explode(',', $this->signingSecret)),
+				static fn (string $secret): bool => '' !== $secret,
+			));
+			if ([] !== $parts) {
+				return $parts;
+			}
+		}
+
+		$fallback = trim($this->applicationSecret);
+		if ('' === $fallback) {
 			throw new \RuntimeException('An asset signing secret or APP_SECRET must be configured.');
 		}
 
-		return hash_hmac('sha256', 'iikiti.digital_asset.signed_url.v1', $secret, true);
+		return [$fallback];
 	}
 }

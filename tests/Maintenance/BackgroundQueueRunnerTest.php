@@ -114,4 +114,31 @@ final class BackgroundQueueRunnerTest extends TestCase
 
 		self::assertSame(0, $runner->run());
 	}
+
+	public function testSkipsTickWhenLockFactoryContendsAndReleasesOtherwise(): void
+	{
+		$store = new \Symfony\Component\Lock\Store\InMemoryStore();
+		$factory = new \Symfony\Component\Lock\LockFactory($store);
+		$held = $factory->createLock('iikiti.background_queue_runner', 30.0);
+		self::assertTrue($held->acquire(false));
+
+		$connection = $this->createMock(Connection::class);
+		$connection->expects(self::never())->method('fetchOne');
+		$receivers = $this->createMock(ServiceProviderInterface::class);
+		$receivers->expects(self::never())->method('getProvidedServices');
+		$bus = $this->createMock(MessageBusInterface::class);
+		$bus->expects(self::never())->method('dispatch');
+
+		$runner = new BackgroundQueueRunner(
+			$connection,
+			new DatabaseTableNameResolver($connection),
+			$bus,
+			$receivers,
+			new EventDispatcher(),
+			lockFactory: $factory,
+		);
+
+		self::assertSame(0, $runner->run());
+		$held->release();
+	}
 }

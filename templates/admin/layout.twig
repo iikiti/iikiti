@@ -26,6 +26,7 @@
         data-time-zone="{{ time_zone }}"
         data-locale="{{ locale }}"
         data-current-user="{{ current_user }}"
+        {% if api_token %}data-logout-csrf-token="{{ csrf_token('logout') }}"{% endif %}
         data-debug="{{ debug }}">
         <div class="min-h-screen flex items-center justify-center bg-bg">
             <div class="text-center">

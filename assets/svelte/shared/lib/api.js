@@ -39,6 +39,28 @@ export class ApiClient {
 		return headers;
 	}
 
+	/**
+	 * Clears the expired API token and redirects to the API host login page on
+	 * Sudo Mode 403 responses while validating that `reauthUrl` is root-relative.
+	 *
+	 * @param {{reauthUrl?: unknown}} body
+	 */
+	handleReauthenticationRequired(body) {
+		this.token = '';
+		if (typeof window === 'undefined' || typeof window.location?.assign !== 'function') {
+			return;
+		}
+		const rawPath = typeof body?.reauthUrl === 'string' && /^\/(?!\/)/.test(body.reauthUrl)
+			? body.reauthUrl
+			: '/login';
+		const apiOrigin = new URL(this.baseUrl, window.location.href).origin;
+		const target = new URL(rawPath, apiOrigin);
+		if (this.siteHost && !target.searchParams.has('siteHost')) {
+			target.searchParams.set('siteHost', this.siteHost);
+		}
+		window.location.assign(target.href);
+	}
+
 	async request(path, options = {}) {
 		const headers = {
 			...this.getHeaders(options.body, options.siteHost ?? null),
@@ -57,6 +79,9 @@ export class ApiClient {
 
 		if (!response.ok) {
 			const body = await response.json().catch(() => ({}));
+			if (response.status === 403 && body?.code === 'reauthentication_required') {
+				this.handleReauthenticationRequired(body);
+			}
 			const err = new Error(`${response.status}: ${body.error ?? body.title ?? response.statusText}`);
 			err.status = response.status;
 			err.body = body;
@@ -105,6 +130,9 @@ export class ApiClient {
 		});
 		if (!response.ok) {
 			const body = await response.json().catch(() => ({}));
+			if (response.status === 403 && body?.code === 'reauthentication_required') {
+				this.handleReauthenticationRequired(body);
+			}
 			const error = new Error(`${response.status}: ${body.error ?? response.statusText}`);
 			error.status = response.status;
 			throw error;
@@ -681,6 +709,9 @@ export class ApiClient {
 					onProgress?.(100);
 					resolve(body);
 				} else {
+					if (xhr.status === 403 && body?.code === 'reauthentication_required') {
+						this.handleReauthenticationRequired(body);
+					}
 					const err = new Error(`${xhr.status}: ${body.error ?? body.title ?? xhr.statusText}`);
 					err.status = xhr.status;
 					err.body = body;

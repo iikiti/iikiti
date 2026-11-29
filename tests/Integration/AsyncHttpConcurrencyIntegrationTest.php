@@ -141,7 +141,10 @@ final class AsyncHttpConcurrencyIntegrationTest extends TestCase
 		}));
 
 		$blockTwig = new Environment(new ArrayLoader([]), ['strict_variables' => false]);
-		$blockTwig->addExtension(new LocalizedTextExtension());
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
+		$blockTwig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
+			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => new LocalizedTextExtension(),
+		]));
 		$blockRenderer = new BlockRenderer(
 			new BlockTypeRegistry([new CoreBlockTypeProvider()]),
 			$blockTwig,

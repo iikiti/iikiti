@@ -14,6 +14,7 @@ use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use iikiti\CMS\Security\Firewall\Policy\FirewallProtectionPolicyStore;
+use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
@@ -25,11 +26,14 @@ final readonly class FirewallSiteProtectionProcessor implements ProcessorInterfa
 		private FirewallProtectionPolicyStore $policies,
 		private EntityManagerInterface $entityManager,
 		private AuditRecorder $audit,
+		private ?SudoModeGuard $sudoMode = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): FirewallSiteProtectionResource
 	{
+		$this->sudoMode?->requireRecentAuthentication();
+
 		$site = FirewallSiteScope::assertCurrent($uriVariables);
 		$before = $this->policies->getSitePolicy($site)['version'];
 

@@ -58,13 +58,19 @@ final class TemplateRendererTest extends TestCase
 			'layout.twig' => $layout,
 		]), ['strict_variables' => false]);
 		if (null !== $fragmentExtension) {
-			$layoutEnv->addExtension($fragmentExtension);
+			$layoutEnv->addExtension(new \Twig\Extension\AttributeExtension(FragmentTwigExtension::class));
+			$layoutEnv->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
+				FragmentTwigExtension::class => static fn (): FragmentTwigExtension => $fragmentExtension,
+			]));
 		}
 
 		$blockTwig = new Environment(new FilesystemLoader(__DIR__.'/../../../templates'), [
 			'strict_variables' => false,
 		]);
-		$blockTwig->addExtension(new LocalizedTextExtension());
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
+		$blockTwig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
+			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => new LocalizedTextExtension(),
+		]));
 		$blockRenderer = new BlockRenderer(
 			new BlockTypeRegistry([new CoreBlockTypeProvider()]),
 			$blockTwig,
@@ -134,13 +140,19 @@ final class TemplateRendererTest extends TestCase
 		$blockTwig = new Environment($blockLoader, [
 			'strict_variables' => false,
 		]);
-		$blockTwig->addExtension(new LocalizedTextExtension());
-		$blockTwig->addExtension(new BlockTwigExtension(
+		$localized = new LocalizedTextExtension();
+		$blockExtension = new BlockTwigExtension(
 			$embedResolver,
 			new QueryExecutor([]),
 			IconResolverFactory::bundledOnly(),
 			new IconFontAssets(),
-		));
+		);
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(BlockTwigExtension::class));
+		$blockTwig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
+			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => $localized,
+			BlockTwigExtension::class => static fn (): BlockTwigExtension => $blockExtension,
+		]));
 		$blockRenderer = new BlockRenderer(
 			new BlockTypeRegistry([new CoreBlockTypeProvider(), new EmbedBlockTypeProvider()]),
 			$blockTwig,
@@ -513,13 +525,19 @@ final class TemplateRendererTest extends TestCase
 		$blockLoader = new FilesystemLoader(__DIR__.'/../../../templates');
 		$blockLoader->addPath(__DIR__.'/../../../plugins/iikiti-embeds/templates', 'Embeds');
 		$blockTwig = new Environment($blockLoader, ['strict_variables' => false]);
-		$blockTwig->addExtension(new LocalizedTextExtension());
-		$blockTwig->addExtension(new BlockTwigExtension(
+		$localized = new LocalizedTextExtension();
+		$blockExtension = new BlockTwigExtension(
 			$embedResolver,
 			new QueryExecutor([]),
 			IconResolverFactory::bundledOnly(),
 			new IconFontAssets(),
-		));
+		);
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(BlockTwigExtension::class));
+		$blockTwig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
+			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => $localized,
+			BlockTwigExtension::class => static fn (): BlockTwigExtension => $blockExtension,
+		]));
 		$blockRenderer = new BlockRenderer(
 			new BlockTypeRegistry([new CoreBlockTypeProvider(), new EmbedBlockTypeProvider()]),
 			$blockTwig,
@@ -618,13 +636,19 @@ final class TemplateRendererTest extends TestCase
 		$blockLoader = new FilesystemLoader(__DIR__.'/../../../templates');
 		$blockLoader->addPath(__DIR__.'/../../../plugins/iikiti-embeds/templates', 'Embeds');
 		$blockTwig = new Environment($blockLoader, ['strict_variables' => false]);
-		$blockTwig->addExtension(new LocalizedTextExtension());
-		$blockTwig->addExtension(new BlockTwigExtension(
+		$localized = new LocalizedTextExtension();
+		$blockExtension = new BlockTwigExtension(
 			$embedResolver,
 			new QueryExecutor([]),
 			IconResolverFactory::bundledOnly(),
 			new IconFontAssets(),
-		));
+		);
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(BlockTwigExtension::class));
+		$blockTwig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
+			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => $localized,
+			BlockTwigExtension::class => static fn (): BlockTwigExtension => $blockExtension,
+		]));
 		$blockRenderer = new BlockRenderer(
 			new BlockTypeRegistry([new CoreBlockTypeProvider(), new EmbedBlockTypeProvider()]),
 			$blockTwig,
@@ -687,13 +711,19 @@ final class TemplateRendererTest extends TestCase
 		$blockLoader = new FilesystemLoader(__DIR__.'/../../../templates');
 		$blockLoader->addPath(__DIR__.'/../../../plugins/iikiti-embeds/templates', 'Embeds');
 		$blockTwig = new Environment($blockLoader, ['strict_variables' => false]);
-		$blockTwig->addExtension(new LocalizedTextExtension());
-		$blockTwig->addExtension(new BlockTwigExtension(
+		$localized = new LocalizedTextExtension();
+		$blockExtension = new BlockTwigExtension(
 			$embedResolver,
 			new QueryExecutor([]),
 			IconResolverFactory::bundledOnly(),
 			new IconFontAssets(),
-		));
+		);
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
+		$blockTwig->addExtension(new \Twig\Extension\AttributeExtension(BlockTwigExtension::class));
+		$blockTwig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
+			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => $localized,
+			BlockTwigExtension::class => static fn (): BlockTwigExtension => $blockExtension,
+		]));
 		$blockRenderer = new BlockRenderer(
 			new BlockTypeRegistry([new CoreBlockTypeProvider(), new EmbedBlockTypeProvider()]),
 			$blockTwig,

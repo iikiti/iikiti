@@ -31,7 +31,7 @@ final readonly class PublicAssetController
 	}
 
 	#[Route('/api/public/assets/{publicToken}/{variant}', name: 'api_public_asset_file', defaults: ['variant' => 'original'], requirements: ['publicToken' => '[a-f0-9]{64}', 'variant' => '[a-z][a-z0-9_-]{0,63}'], methods: ['GET', 'HEAD'])]
-	#[Route('/api/public/sites/{siteHost}/assets/{publicToken}/{variant}', name: 'api_public_site_asset_file', defaults: ['variant' => 'original'], requirements: ['siteHost' => '[a-zA-Z0-9.-]+', 'publicToken' => '[a-f0-9]{64}', 'variant' => '[a-z][a-z0-9_-]{0,63}'], methods: ['GET', 'HEAD'])]
+	#[Route('/api/public/sites/{siteHost}/assets/{publicToken}/{variant}', name: 'api_public_site_asset_file', defaults: ['variant' => 'original'], requirements: ['siteHost' => '[a-zA-Z0-9.-]+', 'publicToken' => '[a-f0-9]{64}', 'variant' => '[a-z][a-z0-9_-]{0,63}'], methods: ['GET', 'HEAD'], firewall: 'main')]
 	public function file(
 		Request $request,
 		string $publicToken,
@@ -58,7 +58,7 @@ final readonly class PublicAssetController
 	}
 
 	#[Route('/api/public/assets/signed/{publicToken}/{variant}', name: 'api_public_asset_signed_file', defaults: ['variant' => 'original'], requirements: ['publicToken' => '[a-f0-9]{64}', 'variant' => '[a-z][a-z0-9_-]{0,63}'], methods: ['GET', 'HEAD'])]
-	#[Route('/api/public/sites/{siteHost}/assets/signed/{publicToken}/{variant}', name: 'api_public_site_asset_signed_file', defaults: ['variant' => 'original'], requirements: ['siteHost' => '[a-zA-Z0-9.-]+', 'publicToken' => '[a-f0-9]{64}', 'variant' => '[a-z][a-z0-9_-]{0,63}'], methods: ['GET', 'HEAD'])]
+	#[Route('/api/public/sites/{siteHost}/assets/signed/{publicToken}/{variant}', name: 'api_public_site_asset_signed_file', defaults: ['variant' => 'original'], requirements: ['siteHost' => '[a-zA-Z0-9.-]+', 'publicToken' => '[a-f0-9]{64}', 'variant' => '[a-z][a-z0-9_-]{0,63}'], methods: ['GET', 'HEAD'], firewall: 'main')]
 	public function signedFile(
 		Request $request,
 		string $publicToken,

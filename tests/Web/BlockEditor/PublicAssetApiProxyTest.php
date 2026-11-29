@@ -158,7 +158,7 @@ final class PublicAssetApiProxyTest extends TestCase
 			static function (string $method, string $url) use ($token, $sig): MockResponse {
 				self::assertSame('HEAD', $method);
 				self::assertSame(
-					'https://api.example.test/api/public/assets/signed/'.$token.'/original?v=2&exp=1764300900&sig='.$sig.'&site=5&d=attachment',
+					'https://api.example.test/api/public/assets/signed/'.$token.'/original?v=2&_expiration=1764300900&_hash='.$sig.'&site=5&d=attachment',
 					$url,
 				);
 
@@ -197,7 +197,7 @@ final class PublicAssetApiProxyTest extends TestCase
 		);
 
 		$headRequest = Request::create(
-			'https://www.example.test/assets/signed/'.$token.'/original?exp=1764300900&site=5&d=attachment&v=2&sig='.$sig,
+			'https://www.example.test/assets/signed/'.$token.'/original?_expiration=1764300900&site=5&d=attachment&v=2&_hash='.$sig,
 			'HEAD',
 		);
 		$headResponse = $proxy->signedFile($headRequest, $token, 'original');

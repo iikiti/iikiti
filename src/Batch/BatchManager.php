@@ -15,6 +15,7 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Manager\UserRoleManager;
 use iikiti\CMS\Message\ProcessBatchItem;
 use iikiti\CMS\Registry\SiteRegistry;
+use Symfony\Component\Messenger\BatchDispatcher;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
@@ -23,6 +24,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 final class BatchManager
 {
 	private const FLUSH_SIZE = 100;
+
+	private readonly BatchDispatcher $batchDispatcher;
 
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
@@ -33,8 +36,10 @@ final class BatchManager
 		SiteRegistry $siteRegistry,
 		private readonly TokenStorageInterface $tokenStorage,
 		private readonly BatchAccessPolicy $access,
+		?BatchDispatcher $batchDispatcher = null,
 	) {
 		$siteRegistry->ensureInitialized();
+		$this->batchDispatcher = $batchDispatcher ?? new BatchDispatcher($this->messageBus);
 	}
 
 	/**
@@ -328,9 +333,11 @@ final class BatchManager
 		}
 		$this->publish($jobId, 'resumed', 'Batch resumed with refreshed credentials.');
 		$this->releaseReadyItems($jobId, $connection);
+		$messages = [];
 		foreach ($connection->fetchFirstColumn($this->sql('SELECT id FROM batch_items WHERE batch_job_id = :job AND state = :retrying'), ['job' => $jobId, 'retrying' => BatchItem::STATE_RETRYING]) as $itemId) {
-			$this->messageBus->dispatch(new ProcessBatchItem($itemId));
+			$messages[] = new ProcessBatchItem($itemId);
 		}
+		$this->dispatchBatch($messages);
 
 		return true;
 	}
@@ -342,6 +349,7 @@ final class BatchManager
 			$this->sql("SELECT id FROM batch_items WHERE state = :running AND locked_at < :expired ORDER BY id LIMIT 500"),
 			['running' => BatchItem::STATE_RUNNING, 'expired' => (new \DateTimeImmutable(sprintf('-%d seconds', max(60, $timeoutSeconds))))->format('Y-m-d H:i:s')],
 		);
+		$messages = [];
 		foreach ($stalledIds as $id) {
 			$updated = $connection->executeStatement($this->sql('UPDATE batch_items SET state = :queued, locked_at = NULL WHERE id = :id AND state = :running'), [
 				'queued' => BatchItem::STATE_QUEUED,
@@ -349,9 +357,10 @@ final class BatchManager
 				'running' => BatchItem::STATE_RUNNING,
 			]);
 			if (1 === $updated) {
-				$this->messageBus->dispatch(new ProcessBatchItem($id));
+				$messages[] = new ProcessBatchItem($id);
 			}
 		}
+		$this->dispatchBatch($messages);
 
 		return count($stalledIds);
 	}
@@ -420,8 +429,20 @@ final class BatchManager
 			$this->sql(' SELECT i.id FROM batch_items i WHERE i.batch_job_id = :job AND i.state = :queued AND NOT EXISTS (SELECT 1 FROM batch_item_dependencies d INNER JOIN batch_items dependency ON dependency.id = d.dependency_item_id WHERE d.dependent_item_id = i.id AND dependency.state <> :success)'),
 			['job' => $jobId, 'queued' => BatchItem::STATE_QUEUED, 'success' => BatchItem::STATE_SUCCEEDED],
 		);
+		$messages = [];
 		foreach (array_unique([...$ids, ...$rootIds]) as $id) {
-			$this->messageBus->dispatch(new ProcessBatchItem($id));
+			$messages[] = new ProcessBatchItem($id);
+		}
+		$this->dispatchBatch($messages);
+	}
+
+	/**
+	 * @param list<object> $messages
+	 */
+	private function dispatchBatch(array $messages): void
+	{
+		if ([] !== $messages) {
+			$this->batchDispatcher->dispatch($messages);
 		}
 	}
 
@@ -471,9 +492,11 @@ final class BatchManager
 				$this->sql(' UPDATE batch_items i SET state = :queued WHERE i.state = :waiting AND EXISTS (SELECT 1 FROM batch_item_dependencies d WHERE d.dependent_item_id = i.id AND d.dependency_item_id = :finished) AND NOT EXISTS (SELECT 1 FROM batch_item_dependencies d INNER JOIN batch_items dependency ON dependency.id = d.dependency_item_id WHERE d.dependent_item_id = i.id AND dependency.state <> :success) AND i.batch_job_id = :job RETURNING i.id'),
 				['queued' => BatchItem::STATE_QUEUED, 'waiting' => BatchItem::STATE_WAITING, 'finished' => $itemId, 'success' => BatchItem::STATE_SUCCEEDED, 'job' => $jobId],
 			);
+			$readyMessages = [];
 			foreach ($ready as $id) {
-				$this->messageBus->dispatch(new ProcessBatchItem($id));
+				$readyMessages[] = new ProcessBatchItem($id);
 			}
+			$this->dispatchBatch($readyMessages);
 		}
 
 		$total = (int) $connection->fetchOne($this->sql('SELECT total_items FROM batch_jobs WHERE id = :id'), ['id' => $jobId]);

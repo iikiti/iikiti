@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Security\Firewall;
 
 use iikiti\CMS\Entity\Object\FirewallTrustedAutomation;
+use iikiti\CMS\Security\Firewall\Bot\FirewallAutomationKeyring;
 use iikiti\CMS\Security\Firewall\Bot\FirewallAutomationSecretCipher;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use iikiti\CMS\Entity\Object\Site;
@@ -73,6 +74,31 @@ final class FirewallApiResourcesTest extends TestCase
 		self::assertStringNotContainsString(self::SECRET, $encrypted);
 		self::assertSame(self::SECRET, $cipher->decryptHmacSecret($encrypted));
 		self::assertNull((new FirewallAutomationSecretCipher('other-secret'))->decryptHmacSecret($encrypted), 'A different application secret must not open the material.');
+	}
+
+	public function testHmacSecretUsesVersionedKeyringAndSupportsRotationFromLegacySecretbox(): void
+	{
+		$keyV1 = base64_encode(str_repeat('a', 32));
+		$keyV2 = base64_encode(str_repeat('b', 32));
+
+		$legacyCipher = new FirewallAutomationSecretCipher('legacy-app-secret');
+		$legacyEncrypted = $legacyCipher->encryptHmacSecret(self::SECRET);
+		self::assertNull($legacyCipher->activeKeyId($legacyEncrypted));
+
+		$keyringV1 = new FirewallAutomationKeyring(['k1' => $keyV1], 'k1');
+		$cipherV1 = new FirewallAutomationSecretCipher('legacy-app-secret', $keyringV1, true);
+		self::assertSame(self::SECRET, $cipherV1->decryptHmacSecret($legacyEncrypted));
+
+		$keyringEncrypted = $cipherV1->encryptHmacSecret(self::SECRET);
+		self::assertStringStartsWith('v2.', $keyringEncrypted);
+		self::assertSame('k1', $cipherV1->activeKeyId($keyringEncrypted));
+		self::assertSame(self::SECRET, $cipherV1->decryptHmacSecret($keyringEncrypted));
+
+		$keyringV2 = new FirewallAutomationKeyring(['k1' => $keyV1, 'k2' => $keyV2], 'k2');
+		$cipherV2 = new FirewallAutomationSecretCipher('legacy-app-secret', $keyringV2, false);
+		self::assertSame(self::SECRET, $cipherV2->decryptHmacSecret($keyringEncrypted));
+		self::assertNull($cipherV2->decryptHmacSecret($legacyEncrypted), 'Legacy ciphertexts must be rejected when allowLegacyCiphertext is false.');
+		self::assertSame('k2', $cipherV2->activeKeyId($cipherV2->encryptHmacSecret(self::SECRET)));
 	}
 
 	public function testSiteScopeRejectsSiteIdOtherThanRequestHost(): void

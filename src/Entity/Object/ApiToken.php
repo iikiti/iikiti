@@ -29,6 +29,10 @@ class ApiToken extends DbObject
 	#[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
 	private ?\DateTimeImmutable $expiresAt = null;
 
+	/** @var array<string, int>|null */
+	#[ORM\Column(name: 'api_token_auth_proofs', type: Types::JSON, nullable: true)]
+	private ?array $authenticationProofs = null;
+
 	public function getToken(): string
 	{
 		return $this->token ?? throw new \LogicException('API token value is missing.');
@@ -68,5 +72,28 @@ class ApiToken extends DbObject
 	public function isExpired(): bool
 	{
 		return null === $this->expiresAt || $this->expiresAt < new \DateTimeImmutable();
+	}
+
+	/**
+	 * @return array<string, int>
+	 */
+	public function getAuthenticationProofs(): array
+	{
+		return $this->authenticationProofs ?? [];
+	}
+
+	/**
+	 * @param array<array-key, mixed> $proofs
+	 */
+	public function setAuthenticationProofs(array $proofs): void
+	{
+		$normalized = [];
+		foreach ($proofs as $method => $timestamp) {
+			if (\is_string($method) && \is_int($timestamp)) {
+				$normalized[$method] = $timestamp;
+			}
+		}
+
+		$this->authenticationProofs = [] === $normalized ? null : $normalized;
 	}
 }

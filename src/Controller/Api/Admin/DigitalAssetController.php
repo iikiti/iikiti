@@ -39,7 +39,9 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/api/admin/assets', name: 'api_admin_digital_assets_')]
 final class DigitalAssetController extends AppController
@@ -461,6 +463,7 @@ final class DigitalAssetController extends AppController
 	}
 
 	#[Route('/{id}/replace', name: 'replace', methods: ['POST'], requirements: ['id' => '\\d+'])]
+	#[IsGranted('ROLE_ADMIN')]
 	public function replace(
 		int $id,
 		Request $request,
@@ -468,6 +471,7 @@ final class DigitalAssetController extends AppController
 		DigitalAssetAccessPolicy $accessPolicy,
 		DigitalAssetVersionManager $versionManager,
 		DigitalAssetSerializer $serializer,
+		?LockFactory $lockFactory = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		if (!$user instanceof User || !$this->isGranted('ROLE_ADMIN')) {
@@ -490,12 +494,25 @@ final class DigitalAssetController extends AppController
 		$changeNote = is_string($rawChangeNote) && '' !== trim($rawChangeNote) ? trim($rawChangeNote) : null;
 		$allowMimeChange = $this->parseBool($request->request->get('allowMimeChange', false));
 
+		$lock = $lockFactory?->createLock('digital_asset_mutate_'.$id, 30.0);
+		$lockAcquired = false;
+		if (null !== $lock) {
+			$lockAcquired = $lock->acquire(false);
+			if (!$lockAcquired) {
+				return $this->json(['error' => 'Another version operation is already in progress for this asset.'], Response::HTTP_CONFLICT);
+			}
+		}
+
 		try {
 			$result = $versionManager->replace($asset, $file, $user, $changeNote, $allowMimeChange);
 		} catch (\InvalidArgumentException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (AccessDeniedHttpException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
+		} finally {
+			if ($lockAcquired) {
+				$lock->release();
+			}
 		}
 
 		$serializedAsset = $serializer->serialize($result['asset'], null, true, []);
@@ -508,6 +525,7 @@ final class DigitalAssetController extends AppController
 	}
 
 	#[Route('/{id}/versions/{versionNumber}/rollback', name: 'version_rollback', methods: ['POST'], requirements: ['id' => '\\d+', 'versionNumber' => '\\d+'])]
+	#[IsGranted('ROLE_ADMIN')]
 	public function rollbackVersion(
 		int $id,
 		int $versionNumber,
@@ -516,6 +534,7 @@ final class DigitalAssetController extends AppController
 		DigitalAssetAccessPolicy $accessPolicy,
 		DigitalAssetVersionManager $versionManager,
 		DigitalAssetSerializer $serializer,
+		?LockFactory $lockFactory = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		if (!$user instanceof User || !$this->isGranted('ROLE_ADMIN')) {
@@ -534,14 +553,27 @@ final class DigitalAssetController extends AppController
 			? trim($payload['changeNote'])
 			: null;
 
+		$lock = $lockFactory?->createLock('digital_asset_mutate_'.$id, 30.0);
+		$lockAcquired = false;
+		if (null !== $lock) {
+			$lockAcquired = $lock->acquire(false);
+			if (!$lockAcquired) {
+				return $this->json(['error' => 'Another version operation is already in progress for this asset.'], Response::HTTP_CONFLICT);
+			}
+		}
+
 		try {
 			$result = $versionManager->rollback($asset, $versionNumber, $user, $changeNote);
+		} catch (AccessDeniedHttpException $exception) {
+			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
 		} catch (\InvalidArgumentException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_NOT_FOUND);
 		} catch (\RuntimeException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-		} catch (AccessDeniedHttpException $exception) {
-			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
+		} finally {
+			if ($lockAcquired) {
+				$lock->release();
+			}
 		}
 
 		$serializedAsset = $serializer->serialize($result['asset'], null, true, []);
@@ -636,6 +668,7 @@ final class DigitalAssetController extends AppController
 	}
 
 	#[Route('/{id}/signed-url', name: 'signed_url', methods: ['POST'], requirements: ['id' => '\\d+'])]
+	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
 	public function signedUrl(
 		int $id,
 		Request $request,

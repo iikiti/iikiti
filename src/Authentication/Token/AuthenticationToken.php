@@ -105,6 +105,41 @@ class AuthenticationToken extends AbstractToken implements TokenInterface
 	}
 
 	/**
+	 * Pending MFA proxy tokens must not expose prior factor proofs until the
+	 * challenge itself is completed.
+	 *
+	 * @return array<string, int>
+	 */
+	public function getAuthenticationProofs(): array
+	{
+		if (false === $this->authenticated) {
+			return [];
+		}
+
+		$merged = $this->associatedToken?->getAuthenticationProofs() ?? [];
+		foreach (parent::getAuthenticationProofs() as $method => $timestamp) {
+			$merged[$method] = max($merged[$method] ?? 0, $timestamp);
+		}
+
+		return $merged;
+	}
+
+	/**
+	 * @param array<string, int> $proofs
+	 */
+	public function setAuthenticationProofs(array $proofs): void
+	{
+		// Merge with existing parent proofs so listener calls while pending
+		// (authenticated === false) do not overwrite fresher factor timestamps.
+		$merged = parent::getAuthenticationProofs();
+		foreach ($proofs as $method => $timestamp) {
+			$merged[$method] = max($merged[$method] ?? 0, $timestamp);
+		}
+
+		parent::setAuthenticationProofs($merged);
+	}
+
+	/**
 	 * @return array<int,mixed>
 	 */
 	public function __serialize(): array

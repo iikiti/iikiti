@@ -26,7 +26,9 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/api/admin/site-transfer', name: 'api_admin_site_transfer_')]
 final class SiteTransferController extends AppController
@@ -59,7 +61,8 @@ final class SiteTransferController extends AppController
 	}
 
 	#[Route('/exports', name: 'export_create', methods: ['POST'])]
-	public function createExport(Request $request, SiteTransferExportService $exports, BatchAccessPolicy $access): JsonResponse
+	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
+	public function createExport(Request $request, SiteTransferExportService $exports, BatchAccessPolicy $access, ?LockFactory $lockFactory = null): JsonResponse
 	{
 		$user = $this->adminUser();
 		if (null === $user) {
@@ -76,7 +79,15 @@ final class SiteTransferController extends AppController
 			if (!is_array($types) || !is_array($properties)) {
 				return $this->json(['error' => 'Types and property selection must be arrays.'], Response::HTTP_BAD_REQUEST);
 			}
-			$job = $exports->create((string) $siteId, $types, $properties, $user->getId() ?? throw new \LogicException('Admin user has no ID.'));
+			$lock = $lockFactory?->createLock('site_transfer_export_'.(string) $siteId, 30.0);
+			if (null !== $lock && !$lock->acquire(false)) {
+				return $this->json(['error' => 'A site export is already being queued for this site.'], Response::HTTP_CONFLICT);
+			}
+			try {
+				$job = $exports->create((string) $siteId, $types, $properties, $user->getId() ?? throw new \LogicException('Admin user has no ID.'));
+			} finally {
+				$lock?->release();
+			}
 
 			return $this->json(['jobId' => (string) $job->getId(), 'status' => $job->getStatus(), 'total' => $job->getTotalItems()], Response::HTTP_ACCEPTED);
 		} catch (\InvalidArgumentException $exception) {
@@ -217,7 +228,8 @@ final class SiteTransferController extends AppController
 	}
 
 	#[Route('/imports', name: 'import_create', methods: ['POST'])]
-	public function createImport(Request $request, EntityManagerInterface $entityManager, SiteRepository $sites, SiteTransferImportService $imports, BatchAccessPolicy $access): JsonResponse
+	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
+	public function createImport(Request $request, EntityManagerInterface $entityManager, SiteRepository $sites, SiteTransferImportService $imports, BatchAccessPolicy $access, ?LockFactory $lockFactory = null): JsonResponse
 	{
 		$user = $this->adminUser();
 		if (null === $user) {
@@ -225,21 +237,41 @@ final class SiteTransferController extends AppController
 		}
 		$newSite = false;
 		$site = null;
+		$lock = null;
+		$lockAcquired = false;
 		try {
 			$data = $request->toArray();
-			$sourceUrl = (string) ($data['sourceUrl'] ?? '');
-			$exportId = (string) ($data['exportId'] ?? '');
-			$sourceToken = (string) ($data['sourceToken'] ?? '');
-			$header = $imports->preview($sourceUrl, $exportId, $sourceToken);
 			if (isset($data['targetSiteId'])) {
+				if (!is_scalar($data['targetSiteId'])) {
+					return $this->forbidden();
+				}
 				$site = $sites->find((string) $data['targetSiteId']);
 				if (!$site instanceof Site || !$access->canManageSite($user, $site->getId())) {
 					return $this->forbidden();
 				}
+				$lockTarget = (string) $site->getId();
 			} else {
 				if (!$access->isGlobalAdmin($user) || !is_array($data['newSite'] ?? null)) {
 					return $this->forbidden();
 				}
+				$lockTarget = 'new';
+			}
+
+			$sourceUrl = (string) ($data['sourceUrl'] ?? '');
+			$exportId = (string) ($data['exportId'] ?? '');
+			$sourceToken = (string) ($data['sourceToken'] ?? '');
+			// Perform the outbound metadata fetch before acquiring the DB advisory lock.
+			$header = $imports->preview($sourceUrl, $exportId, $sourceToken);
+
+			$lock = $lockFactory?->createLock('site_transfer_import_'.$lockTarget, 30.0);
+			if (null !== $lock) {
+				$lockAcquired = $lock->acquire(false);
+				if (!$lockAcquired) {
+					return $this->json(['error' => 'A site import is already being queued for this target site.'], Response::HTTP_CONFLICT);
+				}
+			}
+
+			if (!$site instanceof Site) {
 				$site = $this->createSite($data['newSite'], $user, $entityManager);
 				$newSite = true;
 			}
@@ -271,15 +303,28 @@ final class SiteTransferController extends AppController
 				}
 			}
 			return $this->json(['error' => 'Unable to create the site import job.'], Response::HTTP_BAD_GATEWAY);
+		} finally {
+			if ($lockAcquired) {
+				$lock->release();
+			}
 		}
 	}
 
 	#[Route('/imports/{id}/credentials', name: 'import_credentials', requirements: ['id' => '\\d+'], methods: ['POST'])]
-	public function refreshImportCredentials(int $id, Request $request, EntityManagerInterface $entityManager, BatchAccessPolicy $access, SiteTransferImportService $imports): JsonResponse
+	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
+	public function refreshImportCredentials(int $id, Request $request, EntityManagerInterface $entityManager, BatchAccessPolicy $access, SiteTransferImportService $imports, ?LockFactory $lockFactory = null): JsonResponse
 	{
 		$job = $entityManager->find(BatchJob::class, $id);
 		if (!$job instanceof BatchJob || !$this->canAccess($job, $access) || BatchJob::STATUS_PAUSED !== $job->getStatus()) {
 			return $this->notFound();
+		}
+		$lock = $lockFactory?->createLock('site_transfer_import_credentials_'.$id, 30.0);
+		$lockAcquired = false;
+		if (null !== $lock) {
+			$lockAcquired = $lock->acquire(false);
+			if (!$lockAcquired) {
+				return $this->json(['error' => 'Credential refresh is already in progress for this import job.'], Response::HTTP_CONFLICT);
+			}
 		}
 		try {
 			$token = (string) ($request->toArray()['sourceToken'] ?? '');
@@ -289,6 +334,10 @@ final class SiteTransferController extends AppController
 			return $this->json(['resumed' => true]);
 		} catch (\Throwable) {
 			return $this->json(['error' => 'Source credentials were rejected.'], Response::HTTP_UNAUTHORIZED);
+		} finally {
+			if ($lockAcquired) {
+				$lock->release();
+			}
 		}
 	}
 

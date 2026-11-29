@@ -45,6 +45,7 @@
         "symfony/framework-bundle": "^8.2",
         "symfony/http-client": "^8.2",
         "symfony/intl": "^8.2",
+        "symfony/lock": "^8.2",
         "symfony/mailer": "^8.2",
         "symfony/mcp-bundle": "^0.15",
         "symfony/mime": "^8.2",
@@ -73,6 +74,7 @@
         "doctrine/doctrine-fixtures-bundle": "*",
         "doctrine/persistence": "*",
         "friendsofphp/php-cs-fixer": "^3.95",
+        "opis/json-schema": "^2.4",
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan": "^2.2",
         "phpstan/phpstan-doctrine": "^2.0",
@@ -150,6 +152,12 @@
 		],
 		"lint:container": [
 			"php bin/console lint:container"
+		],
+		"lint:yaml": [
+			"php bin/console lint:yaml config/packages --check-schema"
+		],
+		"lint:expressions": [
+			"php bin/console lint:expressions"
 		]
     },
     "conflict": {

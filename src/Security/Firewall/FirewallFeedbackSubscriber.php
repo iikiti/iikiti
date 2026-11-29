@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Security\Firewall;
 
+use iikiti\CMS\Event\Subscriber\BatchCacheDisablerSubscriber;
+use iikiti\CMS\Mcp\McpRuntimeGuardSubscriber;
 use iikiti\CMS\Security\Firewall\Dos\FirewallAnomalyDetector;
 use iikiti\CMS\Security\Firewall\Dos\FirewallAutoBanManager;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitContext;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitDecision;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimiterManager;
 use Psr\Log\LoggerInterface;
+use Symfony\Bundle\SecurityBundle\Debug\TraceableFirewallListener;
+use Symfony\Bundle\SecurityBundle\EventListener\FirewallListener;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -24,10 +28,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * Stage-1 follow-ups that need more context than the request event: post-authentication rate
  * limits, rate-limit response headers, the 4xx error-storm signal, and concurrency slot release.
  */
-final readonly class FirewallFeedbackSubscriber implements EventSubscriberInterface
+final readonly class FirewallFeedbackSubscriber
 {
-	private const POST_AUTH_PRIORITY = 7;
-
 	public function __construct(
 		private Security $security,
 		private FirewallRateLimiterManager $rateLimiter,
@@ -39,16 +41,11 @@ final readonly class FirewallFeedbackSubscriber implements EventSubscriberInterf
 	) {
 	}
 
-	public static function getSubscribedEvents(): array
-	{
-		return [
-			// After the request subscriber (9) and before Symfony Security (8) completes its firewall.
-			KernelEvents::REQUEST => ['onPostAuthRequest', self::POST_AUTH_PRIORITY],
-			KernelEvents::RESPONSE => ['onKernelResponse', 0],
-			KernelEvents::TERMINATE => ['onKernelTerminate', 0],
-		];
-	}
-
+	#[AsEventListener(
+		event: KernelEvents::REQUEST,
+		after: [FirewallRequestSubscriber::class, FirewallListener::class, TraceableFirewallListener::class],
+		before: [McpRuntimeGuardSubscriber::class, BatchCacheDisablerSubscriber::class],
+	)]
 	public function onPostAuthRequest(RequestEvent $event): void
 	{
 		if (!$this->enabled || !$event->isMainRequest()) {
@@ -75,6 +72,7 @@ final readonly class FirewallFeedbackSubscriber implements EventSubscriberInterf
 			return;
 		}
 
+		$rawToken = trim((string) $request->headers->get('X-AUTH-TOKEN', ''));
 		$rateContext = new FirewallRateLimitContext(
 			clientIp: (string) $context['clientIp'],
 			method: $request->getMethod(),
@@ -82,6 +80,7 @@ final readonly class FirewallFeedbackSubscriber implements EventSubscriberInterf
 			routeGroup: (string) ($context['routeGroup'] ?? 'public'),
 			authenticated: true,
 			userIdentifier: $user->getUserIdentifier(),
+			tokenIdentifier: '' !== $rawToken ? hash('sha256', $rawToken) : null,
 			siteId: is_int($context['siteId'] ?? null) || is_string($context['siteId'] ?? null) ? $context['siteId'] : null,
 		);
 		$decisions = $this->rateLimiter->evaluate($context['policy']['rateLimits'], 'post_auth', $rateContext);
@@ -97,6 +96,7 @@ final readonly class FirewallFeedbackSubscriber implements EventSubscriberInterf
 		$event->setResponse($response);
 	}
 
+	#[AsEventListener(event: KernelEvents::RESPONSE)]
 	public function onKernelResponse(ResponseEvent $event): void
 	{
 		if (!$this->enabled || !$event->isMainRequest()) {
@@ -133,6 +133,7 @@ final readonly class FirewallFeedbackSubscriber implements EventSubscriberInterf
 		}
 	}
 
+	#[AsEventListener(event: KernelEvents::TERMINATE)]
 	public function onKernelTerminate(TerminateEvent $event): void
 	{
 		if (!$this->enabled) {

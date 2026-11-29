@@ -7,8 +7,10 @@ namespace iikiti\CMS\Security\Firewall\RateLimit;
 use iikiti\CMS\Security\Firewall\Ip\IpCidrNormalizer;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\RateLimiter\RateLimit;
+use Symfony\Component\RateLimiter\RateLimiterBuilder;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
 
 /**
@@ -23,13 +25,15 @@ final class FirewallRateLimiterManager
 	private const POST_AUTH_KEYS = ['user', 'token'];
 	private const MIN_INTERVAL = 1;
 
-	private readonly CacheStorage $storage;
+	private readonly RateLimiterBuilder $builder;
 
 	public function __construct(
 		#[Autowire(service: 'cache.firewall_ratelimit')]
 		CacheItemPoolInterface $cache,
+		#[Autowire(service: 'lock.rate_limiter.factory')]
+		?LockFactory $lockFactory = null,
 	) {
-		$this->storage = new CacheStorage($cache);
+		$this->builder = new RateLimiterBuilder(new CacheStorage($cache), $lockFactory);
 	}
 
 	/**
@@ -128,26 +132,26 @@ final class FirewallRateLimiterManager
 	}
 
 	/** @param array<string,mixed> $rule */
-	private function factoryFor(array $rule): RateLimiterFactory
+	private function factoryFor(array $rule): RateLimiterFactoryInterface
 	{
 		$id = 'fw_rl:'.(string) $rule['id'];
 		$interval = (int) $rule['interval'];
 		if ($interval < self::MIN_INTERVAL) {
 			throw new \InvalidArgumentException('Rate limit interval must be at least one second.');
 		}
-		$config = match ($rule['algorithm']) {
-			// Token bucket: `burst` is the bucket capacity; `limit` tokens refill every `interval` seconds.
-			'token_bucket' => [
-				'id' => $id,
-				'policy' => 'token_bucket',
-				'limit' => (int) ($rule['burst'] ?? $rule['limit']),
-				'rate' => ['interval' => $interval.' seconds', 'amount' => (int) $rule['limit']],
-			],
-			'fixed_window' => ['id' => $id, 'policy' => 'fixed_window', 'limit' => (int) $rule['limit'], 'interval' => $interval.' seconds'],
-			default => ['id' => $id, 'policy' => 'sliding_window', 'limit' => (int) $rule['limit'], 'interval' => $interval.' seconds'],
-		};
+		$intervalSpec = $interval.' seconds';
 
-		return new RateLimiterFactory($config, $this->storage);
+		return match ($rule['algorithm']) {
+			// Token bucket: `burst` is the bucket capacity; `limit` tokens refill every `interval` seconds.
+			'token_bucket' => $this->builder->tokenBucket(
+				$id,
+				(int) ($rule['burst'] ?? $rule['limit']),
+				$intervalSpec,
+				(int) $rule['limit'],
+			),
+			'fixed_window' => $this->builder->fixedWindow($id, (int) $rule['limit'], $intervalSpec),
+			default => $this->builder->slidingWindow($id, (int) $rule['limit'], $intervalSpec),
+		};
 	}
 
 	/** @param array<string,mixed> $rule */

@@ -17,7 +17,7 @@ registered code providers in both cases.
 ```
 login (form_login)
    -> token wrapped in AuthenticationToken (unauthenticated)
-   -> AccessHandler redirects to /mfa/challenge
+   -> AccessHandler redirects to /api/auth/mfa/challenge
    -> MfaChallengeController drives the mfa_authentication workflow
    -> challenge passes  -> token flipped to authenticated
    -> user redirected to the originally requested page
@@ -52,10 +52,13 @@ token with an `AuthenticationToken` proxy that reports `isAuthenticated() === fa
 and exposes no roles. (Credential-less authenticators such as the API token are
 left untouched.)
 
-### Access handling
-`src/Security/AccessHandler.php` turns an access denial for an unauthenticated MFA
-proxy into a redirect to `/mfa/challenge`, remembering the originally requested
-page in the session via `TargetPathStorage`.
+### Access handling, Firewalls, Sudo Mode, and Logout
+- `config/packages/security.yaml` consolidates security into three firewalls (`dev`, `api`, `main`), using Symfony 8.2 route-level `firewall: 'main'` attributes on stateful endpoints (`api_auth_login`, `html_logout`, `mfa_challenge`, `api_auth_session_token`, `api_public_site_asset_*`, `multi_step_form*`).
+- `src/Security/AccessHandler.php` turns an access denial for an unauthenticated MFA proxy into a redirect to `/api/auth/mfa/challenge`, remembering the originally requested page in the session via `TargetPathStorage`.
+- `POST /api/auth/logout` (`html_logout`) requires a valid CSRF token (`logout` / `_csrf_token`) with `target: null`; `LogoutResponseSubscriber` (ordered after `SessionLogoutListener` on `security.event_dispatcher.main`) redirects HTML form submissions to `/` while preserving `204 No Content` for JSON/AJAX callers.
+- Completed challenges record RFC 8176 `AuthenticationMethod` proofs (`MULTIPLE_FACTORS` plus factor proofs such as `ONE_TIME_PASSWORD` / `MULTIPLE_CHANNELS`) on `AuthenticationToken` (withheld while `!isAuthenticated()`) and persist them on `ApiToken` (`api_token_auth_proofs`), restored by `ApiTokenAuthenticator::createToken()` so stateless `/api/*` requests can evaluate Symfony 8.2 Sudo Mode (`IS_AUTHENTICATED_RECENTLY`, configured with `recent_authentication_lifetime: 1800` and `very_recent_authentication_lifetime: 300`).
+- High-risk admin endpoints (`ResponseHeadersController`, `SiteTransferController`, `Plugin*Processor`, and firewall mutation processors) enforce `IS_AUTHENTICATED_RECENTLY` via `#[IsGranted]` or `SudoModeGuard`; when stale, `AccessHandler` returns HTTP `403` with `{ "code": "reauthentication_required", "reauthUrl": ... }`, prompting the Admin SPA client (`ApiClient`) to clear the stale token and redirect to re-authenticate.
+- `ApiTokenAuthenticator::supports()` records diagnostic reasons via Symfony 8.2 `SecurityRequestAttributes::UNSUPPORTED_REASONS` when `X-AUTH-TOKEN` is absent.
 
 ### The challenge flow
 `src/Controller/Page/MfaChallengeController.php`:

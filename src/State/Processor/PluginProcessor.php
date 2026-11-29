@@ -14,6 +14,7 @@ use iikiti\CMS\Plugin\PluginDownloader;
 use iikiti\CMS\Plugin\PluginLoader;
 use iikiti\CMS\Plugin\PluginManager;
 use iikiti\CMS\Plugin\PluginValidator;
+use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -33,12 +34,15 @@ readonly class PluginProcessor implements ProcessorInterface
 		private PluginValidator $validator,
 		private PluginLoader $loader,
 		private AuditRecorder $auditRecorder,
+		private ?SudoModeGuard $sudoMode = null,
 	) {
 	}
 
 	#[\Override]
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
 	{
+		$this->sudoMode?->requireRecentAuthentication();
+
 		try {
 			match ($operation->getName()) {
 				'admin_plugin_install' => $this->install($data),

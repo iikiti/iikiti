@@ -23,10 +23,13 @@ use iikiti\CMS\Security\Firewall\FirewallSecurityEvent;
 use iikiti\CMS\Security\Firewall\FirewallSitePolicyStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Symfony\Bundle\SecurityBundle\EventListener\FirewallListener;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\EventListener\RouterListener;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -35,7 +38,13 @@ final class FirewallRequestSubscriberTest extends TestCase
 {
 	public function testRunsAfterRoutingAndSiteInitializationButBeforeSymfonySecurity(): void
 	{
-		self::assertSame(['onKernelRequest', 9], FirewallRequestSubscriber::getSubscribedEvents()[KernelEvents::REQUEST]);
+		$method = new \ReflectionMethod(FirewallRequestSubscriber::class, 'onKernelRequest');
+		$attributes = $method->getAttributes(AsEventListener::class);
+		self::assertCount(1, $attributes);
+		$listener = $attributes[0]->newInstance();
+		self::assertSame(KernelEvents::REQUEST, $listener->event);
+		self::assertContains(RouterListener::class, (array) $listener->after);
+		self::assertContains(FirewallListener::class, (array) $listener->before);
 	}
 
 	protected function setUp(): void

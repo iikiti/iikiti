@@ -84,22 +84,15 @@ final class DigitalAssetFileController extends AbstractController
 		}
 
 		$site = $siteRegistry::getCurrent();
-		$currentSiteId = $site->getId();
-		$siteParam = $request->query->get('site');
-		$expParam = $request->query->get('exp');
-		$sigParam = $request->query->get('sig');
-		$disposition = $request->query->get('d', 'inline');
-		$versionParam = $request->query->get('v');
+		$asset = $assets->findPublicTokenForSite($publicToken, $site);
+		if (!$asset instanceof AbstractDigitalAsset) {
+			throw $this->createNotFoundException();
+		}
 
-		if (
-			null === $currentSiteId ||
-			!is_string($siteParam) ||
-			$siteParam !== (string) $currentSiteId ||
-			!is_string($expParam) ||
-			!ctype_digit($expParam) ||
-			!is_string($sigParam) ||
-			!is_string($disposition)
-		) {
+		$query = $request->query->all();
+		$disposition = $query['d'] ?? 'inline';
+		$versionParam = $query['v'] ?? null;
+		if (!is_string($disposition)) {
 			throw $this->createAccessDeniedException('Invalid or expired signed asset URL.');
 		}
 
@@ -111,13 +104,8 @@ final class DigitalAssetFileController extends AbstractController
 			$version = (int) $versionParam;
 		}
 
-		if (!$this->signedUrls->verify($publicToken, $variant, $currentSiteId, (int) $expParam, $disposition, $sigParam, $version)) {
+		if (!$this->signedUrls->verifyRequest($request, $asset, $site, $variant)) {
 			throw $this->createAccessDeniedException('Invalid or expired signed asset URL.');
-		}
-
-		$asset = $assets->findPublicTokenForSite($publicToken, $site);
-		if (!$asset instanceof AbstractDigitalAsset) {
-			throw $this->createNotFoundException();
 		}
 
 		if ($asset->isExpired() && AbstractDigitalAsset::EXPIRY_ACTION_MAKE_PRIVATE === $asset->getExpiryAction()) {

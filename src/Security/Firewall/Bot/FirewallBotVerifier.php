@@ -132,7 +132,7 @@ final readonly class FirewallBotVerifier
 		if (null === $encrypted || null === $signature || null === $timestamp) {
 			return false;
 		}
-		$secret = $this->secrets->decryptHmacSecret($encrypted);
+		$secret = $this->secrets->decryptHmacSecret($encrypted, 'site:'.(string) $automation->getSiteId());
 		if (null === $secret) {
 			return false;
 		}

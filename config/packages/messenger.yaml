@@ -1,21 +1,51 @@
-framework:
-    messenger:
-        failure_transport: failed
-        transports:
-            asset_processing: 'doctrine://default?queue_name=asset_processing'
-            batch_processing: 'doctrine://default?queue_name=batch_processing'
-            media_transcoding: 'doctrine://default?queue_name=media_transcoding'
-            failed: 'doctrine://default?queue_name=failed'
-        routing:
-            'iikiti\CMS\Message\ProcessDigitalAsset': asset_processing
-            'iikiti\CMS\Message\ProcessBatchItem': batch_processing
-            'iikiti\Extension\MediaAv\Message\TranscodeMediaAsset': media_transcoding
+messenger:
+    identity_stamps: true
+    failure_transport: failed
+    serializer:
+        signing_secret: '%messenger_signing_secret%'
+    transports:
+        asset_processing:
+            dsn: 'doctrine://default?queue_name=asset_processing'
+            sign: true
+            priority: 5
+            cooldown_strategy:
+                enabled: true
+        batch_processing:
+            dsn: 'doctrine://default?queue_name=batch_processing'
+            sign: true
+            priority: 10
+            cooldown_strategy:
+                enabled: true
+        media_transcoding:
+            dsn: 'doctrine://default?queue_name=media_transcoding'
+            sign: true
+            priority: 0
+            cooldown_strategy:
+                enabled: true
+        failed:
+            dsn: 'doctrine://default?queue_name=failed'
+            sign: true
+    routing:
+        'iikiti\CMS\Message\ProcessDigitalAsset': asset_processing
+        'iikiti\CMS\Message\ProcessBatchItem': batch_processing
+        'iikiti\Extension\MediaAv\Message\TranscodeMediaAsset': media_transcoding
+    buses:
+        messenger.bus.default:
+            middleware:
+                - messenger.middleware.logging
 
 when@test:
-    framework:
-        messenger:
-            transports:
-                asset_processing: 'in-memory://'
-                batch_processing: 'in-memory://'
-                media_transcoding: 'in-memory://'
-                failed: 'in-memory://'
+    messenger:
+        transports:
+            asset_processing:
+                dsn: 'in-memory://'
+                sign: false
+            batch_processing:
+                dsn: 'in-memory://'
+                sign: false
+            media_transcoding:
+                dsn: 'in-memory://'
+                sign: false
+            failed:
+                dsn: 'in-memory://'
+                sign: false

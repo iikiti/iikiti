@@ -7,6 +7,7 @@ namespace iikiti\CMS\Entity\Batch;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Scheduler\Trigger\CronExpressionTrigger;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'batch_schedules')]
@@ -26,6 +27,7 @@ class BatchSchedule
 	private string $providerKey;
 
 	#[ORM\Column(name: 'cron_expression', type: Types::STRING, length: 128)]
+	#[Assert\Cron]
 	private string $cronExpression;
 
 	#[ORM\Column(type: Types::STRING, length: 64)]

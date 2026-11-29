@@ -10,8 +10,7 @@ doctrine:
             type: pool
             pool: cache.database
 
-framework:
-    cache:
-        pools:
-            doctrine.system_cache_pool:
-                adapter: cache.system
+cache:
+    pools:
+        doctrine.system_cache_pool:
+            adapter: cache.system

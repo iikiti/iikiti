@@ -5,20 +5,12 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor\Twig;
 
 use iikiti\CMS\Value\LocaleTag;
-use Twig\Extension\AbstractExtension;
-use Twig\TwigFilter;
+use Twig\Attribute\AsTwigFilter;
 
 /** Renders plain or mixed-language text with HTML-safe language spans. */
-final class LocalizedTextExtension extends AbstractExtension
+final class LocalizedTextExtension
 {
-	public function getFilters(): array
-	{
-		return [
-			new TwigFilter('iikiti_localized_text', $this->render(...), ['is_safe' => ['html']]),
-			new TwigFilter('iikiti_localized_plain_text', $this->renderPlain(...), ['is_safe' => ['html']]),
-		];
-	}
-
+	#[AsTwigFilter('iikiti_localized_text', isSafe: ['html'])]
 	public function render(mixed $value): string
 	{
 		if (is_string($value) || is_int($value) || is_float($value)) {
@@ -46,6 +38,7 @@ final class LocalizedTextExtension extends AbstractExtension
 		return $html;
 	}
 
+	#[AsTwigFilter('iikiti_localized_plain_text', isSafe: ['html'])]
 	public function renderPlain(mixed $value): string
 	{
 		if (is_string($value) || is_int($value) || is_float($value)) {

@@ -33,13 +33,14 @@
 	interface Props {
 		apiToken: string;
 		apiBase?: string;
+		logoutCsrfToken?: string;
 		currentUser?: string;
 		debug?: boolean;
 		siteHost?: string;
 		siteScheme?: string;
 	}
 
-	let { apiToken, apiBase = '/api', currentUser = '', debug = false, siteHost = '', siteScheme = 'https' }: Props = $props();
+	let { apiToken, apiBase = '/api', logoutCsrfToken = '', currentUser = '', debug = false, siteHost = '', siteScheme = 'https' }: Props = $props();
 
 	const api = $derived(new ApiClient(apiToken, apiBase, debug, siteHost, siteScheme));
 
@@ -189,7 +190,7 @@
 		</div>
 	</div>
 {:else}
-		<AdminLayout {menu} {api} {debug} {currentUser} {currentPath} onNavigate={navigateTo}>
+		<AdminLayout {menu} {api} {debug} {currentUser} {currentPath} {logoutCsrfToken} onNavigate={navigateTo}>
 		{#if CurrentComponent === NotFoundRoute}
 			<CurrentComponent currentPath={currentPath} />
 		{:else if CurrentComponent === GenericListPage}

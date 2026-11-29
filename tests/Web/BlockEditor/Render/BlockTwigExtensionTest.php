@@ -33,7 +33,11 @@ final class BlockTwigExtensionTest extends TestCase
 		);
 		$queryExecutor = new QueryExecutor([]);
 
-		$twig->addExtension(new BlockTwigExtension($resolver, $queryExecutor, IconResolverFactory::bundledOnly(), new IconFontAssets()));
+		$extension = new BlockTwigExtension($resolver, $queryExecutor, IconResolverFactory::bundledOnly(), new IconFontAssets());
+		$twig->addExtension(new \Twig\Extension\AttributeExtension(BlockTwigExtension::class));
+		$twig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
+			BlockTwigExtension::class => static fn (): BlockTwigExtension => $extension,
+		]));
 		$twig->addGlobal('iikiti_can_edit', $canEdit);
 		$twig->addGlobal('iikiti_editor_mode', $editorMode);
 
@@ -80,12 +84,16 @@ final class BlockTwigExtensionTest extends TestCase
 		$twig = new Environment(new ArrayLoader(['embed' => '{{ iikiti_embed(url)|raw }}']), [
 			'autoescape' => false,
 		]);
-		$twig->addExtension(new BlockTwigExtension(
+		$extension = new BlockTwigExtension(
 			new EmbedResolver([], new MockHttpClient(), new ArrayAdapter()),
 			new QueryExecutor([]),
 			IconResolverFactory::bundledOnly(),
 			new IconFontAssets(),
-		));
+		);
+		$twig->addExtension(new \Twig\Extension\AttributeExtension(BlockTwigExtension::class));
+		$twig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
+			BlockTwigExtension::class => static fn (): BlockTwigExtension => $extension,
+		]));
 
 		$html = $twig->render('embed', [
 			'url' => 'https://twitter.com/example/status/1',
@@ -108,12 +116,16 @@ final class BlockTwigExtensionTest extends TestCase
 			'strict_variables' => false,
 			'autoescape' => 'html',
 		]);
-		$twig->addExtension(new BlockTwigExtension(
+		$extension = new BlockTwigExtension(
 			new EmbedResolver([], new MockHttpClient(), new ArrayAdapter()),
 			new QueryExecutor([]),
 			IconResolverFactory::bundledOnly(),
 			$this->iconFontAssets,
-		));
+		);
+		$twig->addExtension(new \Twig\Extension\AttributeExtension(BlockTwigExtension::class));
+		$twig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
+			BlockTwigExtension::class => static fn (): BlockTwigExtension => $extension,
+		]));
 
 		return $twig;
 	}

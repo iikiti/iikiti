@@ -62,6 +62,14 @@ parameters:
     guest_api_token_keyring: '%env(json:default:guest_api_token_keyring_default:GUEST_API_TOKEN_KEYRING)%'
     guest_api_token_active_key_id: '%env(default:guest_api_token_active_key_id_default:GUEST_API_TOKEN_ACTIVE_KEY_ID)%'
     guest_api_token_allow_legacy: '%env(bool:default:guest_api_token_allow_legacy_default:GUEST_API_TOKEN_ALLOW_LEGACY)%'
+    firewall_automation_keyring_default: '{}'
+    firewall_automation_active_key_id_default: ''
+    firewall_automation_allow_legacy_default: true
+    firewall_automation_keyring: '%env(json:default:firewall_automation_keyring_default:FIREWALL_AUTOMATION_KEYRING)%'
+    firewall_automation_active_key_id: '%env(default:firewall_automation_active_key_id_default:FIREWALL_AUTOMATION_ACTIVE_KEY_ID)%'
+    firewall_automation_allow_legacy: '%env(bool:default:firewall_automation_allow_legacy_default:FIREWALL_AUTOMATION_ALLOW_LEGACY)%'
+    messenger_signing_secret_default: '%env(APP_SECRET)%'
+    messenger_signing_secret: '%env(default:messenger_signing_secret_default:MESSENGER_SIGNING_SECRET)%'
     widget_fragment_hmac_key_default: ''
     widget_fragment_hmac_key: '%env(base64:default:widget_fragment_hmac_key_default:WIDGET_FRAGMENT_HMAC_KEY)%'
     mcp_http_enabled_default: false
@@ -182,12 +190,12 @@ services:
     iikiti\CMS\Serializer\DbObjectSecretNormalizer:
         autoconfigure: false
         tags:
-            - { name: serializer.normalizer, priority: 100 }
+            - { name: serializer.normalizer, before: iikiti\CMS\Serializer\DbObjectLocaleNormalizer }
 
     iikiti\CMS\Serializer\DbObjectLocaleNormalizer:
         autoconfigure: false
         tags:
-            - { name: serializer.normalizer, priority: 90 }
+            - { name: serializer.normalizer, before: serializer.normalizer.object }
 
     # Database query-cache diagnostics. Registered via the iikiti\CMS\: resource
     # above and auto-wired; it is auto-tagged `data_collector` because it
@@ -276,6 +284,17 @@ services:
             $keyring: '@iikiti\CMS\Crypto\GuestApiTokenKeyring'
             $allowLegacyTokens: '%guest_api_token_allow_legacy%'
 
+    iikiti\CMS\Security\Firewall\Bot\FirewallAutomationKeyring:
+        arguments:
+            $encodedKeys: '%firewall_automation_keyring%'
+            $activeKeyId: '%firewall_automation_active_key_id%'
+
+    iikiti\CMS\Security\Firewall\Bot\FirewallAutomationSecretCipher:
+        arguments:
+            $applicationSecret: '%kernel.secret%'
+            $keyring: '@iikiti\CMS\Security\Firewall\Bot\FirewallAutomationKeyring'
+            $allowLegacyCiphertext: '%firewall_automation_allow_legacy%'
+
     iikiti\CMS\Web\BlockEditor\Render\WidgetFragmentPlanner:
         arguments:
             $secret: '%widget_fragment_hmac_key%'
@@ -353,8 +372,6 @@ when@dev:
             arguments:
                 $debugDataHolder: '@doctrine.debug_data_holder'
                 $profiler: '@profiler'
-            tags:
-                - { name: kernel.event_subscriber }
 
         iikiti\CMS\Api\BusinessApiClient:
             autowire: true

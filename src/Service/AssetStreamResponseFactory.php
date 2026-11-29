@@ -145,6 +145,7 @@ final readonly class AssetStreamResponseFactory
 		$response->headers->set('Content-Type', $mimeType);
 		$response->headers->set('X-Content-Type-Options', 'nosniff');
 		$response->headers->set('Cache-Control', $cacheControl);
+		$this->applyCdnCacheControl($response, $cacheControl);
 		$response->headers->set('Accept-Ranges', 'bytes');
 		$response->setContentDisposition($disposition, $safeFilename);
 		if (null !== $etag) {
@@ -177,6 +178,7 @@ final readonly class AssetStreamResponseFactory
 
 		$probe = new Response('', Response::HTTP_OK);
 		$probe->headers->set('Cache-Control', $cacheControl);
+		$this->applyCdnCacheControl($probe, $cacheControl);
 		$probe->headers->set('X-Content-Type-Options', 'nosniff');
 		$probe->headers->set('Accept-Ranges', 'bytes');
 		if (null !== $etag) {
@@ -285,6 +287,7 @@ final readonly class AssetStreamResponseFactory
 		$response->headers->set('Content-Type', $mimeType);
 		$response->headers->set('X-Content-Type-Options', 'nosniff');
 		$response->headers->set('Cache-Control', $cacheControl);
+		$this->applyCdnCacheControl($response, $cacheControl);
 		$response->headers->set('Accept-Ranges', 'bytes');
 		$response->headers->set('Content-Disposition', $response->headers->makeDisposition($disposition, $safeFilename));
 		if (null !== $contentLength) {
@@ -359,6 +362,21 @@ final readonly class AssetStreamResponseFactory
 		}
 
 		return 'public, max-age=3600, stale-while-revalidate=86400';
+	}
+
+	private function applyCdnCacheControl(Response $response, string $cacheControl): void
+	{
+		if (!str_starts_with($cacheControl, 'public')) {
+			return;
+		}
+
+		if (str_contains($cacheControl, 'immutable')) {
+			$response->cacheControl('CDN')->setPublic()->setMaxAge(31536000)->setImmutable();
+
+			return;
+		}
+
+		$response->cacheControl('CDN')->setPublic()->setMaxAge(3600)->setStaleWhileRevalidate(86400);
 	}
 
 	private function resolveDisposition(string $mimeType, ?string $forcedDisposition, bool $allowInternalHlsInline = false): string

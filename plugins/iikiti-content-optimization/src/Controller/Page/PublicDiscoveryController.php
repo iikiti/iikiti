@@ -42,9 +42,12 @@ final readonly class PublicDiscoveryController
 	/** @param array{body:string,contentType:string} $document */
 	private function response(array $document): Response
 	{
-		return new Response($document['body'], Response::HTTP_OK, [
+		$response = new Response($document['body'], Response::HTTP_OK, [
 			'Content-Type' => $document['contentType'],
 			'Cache-Control' => 'public, max-age=300',
 		]);
+		$response->cacheControl('CDN')->setPublic()->setMaxAge(3600)->setStaleWhileRevalidate(86400);
+
+		return $response;
 	}
 }

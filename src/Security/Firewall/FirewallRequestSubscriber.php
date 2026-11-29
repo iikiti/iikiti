@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Security\Firewall;
 
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Event\Subscriber\Initializer;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\Firewall\Bot\FirewallBotDetector;
 use iikiti\CMS\Security\Firewall\Bot\FirewallBotEvaluationResult;
@@ -20,12 +21,15 @@ use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitDecision;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimiterManager;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRouteClassifier;
 use Psr\Log\LoggerInterface;
+use Symfony\Bundle\SecurityBundle\Debug\TraceableFirewallListener;
+use Symfony\Bundle\SecurityBundle\EventListener\FirewallListener;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\EventListener\RouterListener;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -38,7 +42,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * is allowed to bypass it. Stage-1 collaborators are optional so the original five-argument
  * construction keeps working for Stage-2-only deployments and tests.
  */
-final readonly class FirewallRequestSubscriber implements EventSubscriberInterface
+final readonly class FirewallRequestSubscriber
 {
 	public const CONTEXT_ATTRIBUTE = '_iikiti_firewall_context';
 	public const RATE_LIMIT_ATTRIBUTE = '_iikiti_firewall_rate_limit';
@@ -83,12 +87,11 @@ final readonly class FirewallRequestSubscriber implements EventSubscriberInterfa
 	) {
 	}
 
-	public static function getSubscribedEvents(): array
-	{
-		// Run after routing/site initialization (32/30) but before Symfony Security (8).
-		return [KernelEvents::REQUEST => ['onKernelRequest', 9]];
-	}
-
+	#[AsEventListener(
+		event: KernelEvents::REQUEST,
+		after: [RouterListener::class, Initializer::class],
+		before: [FirewallListener::class, TraceableFirewallListener::class],
+	)]
 	public function onKernelRequest(RequestEvent $event): void
 	{
 		if (!$event->isMainRequest()) {

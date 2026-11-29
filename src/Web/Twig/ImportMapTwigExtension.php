@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\Twig;
 
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Twig\Extension\AbstractExtension;
-use Twig\TwigFunction;
+use Twig\Attribute\AsTwigFunction;
 
 /**
  * Exposes the build-generated ESM import map (`public/build/esm/importmap.json`)
  * and hashed ESM entry URLs to Twig templates so core and plugin ES module
  * bundles share one physical Svelte 5 runtime instance.
  */
-final class ImportMapTwigExtension extends AbstractExtension
+final class ImportMapTwigExtension
 {
 	/** @var array{imports?:array<string,string>,entries?:array<string,string>}|null */
 	private ?array $cachedManifest = null;
@@ -24,15 +23,7 @@ final class ImportMapTwigExtension extends AbstractExtension
 	) {
 	}
 
-	/** @return list<TwigFunction> */
-	public function getFunctions(): array
-	{
-		return [
-			new TwigFunction('iikiti_import_map_json', $this->getImportMapJson(...), ['is_safe' => ['html']]),
-			new TwigFunction('iikiti_esm_entry', $this->getEntryUrl(...)),
-		];
-	}
-
+	#[AsTwigFunction('iikiti_import_map_json', isSafe: ['html'])]
 	public function getImportMapJson(): string
 	{
 		$manifest = $this->readManifest();
@@ -44,6 +35,7 @@ final class ImportMapTwigExtension extends AbstractExtension
 		);
 	}
 
+	#[AsTwigFunction('iikiti_esm_entry')]
 	public function getEntryUrl(string $name): string
 	{
 		$manifest = $this->readManifest();

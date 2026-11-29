@@ -1,0 +1,10 @@
+lock:
+    default:
+        service_id: doctrine.dbal.default_connection
+        advisory: true
+    rate_limiter: '%env(LOCK_DSN)%'
+
+when@test:
+    lock:
+        default: 'in-memory'
+        rate_limiter: 'in-memory'

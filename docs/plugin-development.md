@@ -429,6 +429,86 @@ definitions, run `php bin/console iikiti:locale-index:rebuild`. See
 [`localization.md`](localization.md) for value formats, fallback order, locale
 configuration, regional date/number formatting, and query operator behavior.
 
+## Defining Custom `DbObject` Subtypes
+
+Persistent CMS objects defined by plugins should extend `iikiti\CMS\Entity\DbObject`
+and map onto the partitioned `objects` table (via the `object_lookup` view) using
+Doctrine single-table inheritance (STI).
+
+> **Note:** `DbObject` uses Doctrine ORM single-table inheritance managed at
+> runtime by `DynamicDiscriminatorMapListener`, not Symfony Serializer's
+> `#[DiscriminatorMapType]`. Sibling subtypes live in the same `objects` table
+> and fall back safely to `UnknownDbObject` when a plugin is disabled.
+
+1. **Create the `DbObject` entity subclass** with `#[ORM\Entity]` and `#[DbObjectDiscriminator]`:
+
+   ```php
+   <?php
+
+   declare(strict_types=1);
+
+   namespace Acme\Plugin\MyBlog\Entity;
+
+   use Doctrine\DBAL\Types\Types;
+   use Doctrine\ORM\Mapping as ORM;
+   use iikiti\CMS\Entity\Attribute\DbObjectDiscriminator;
+   use iikiti\CMS\Entity\DbObject;
+   use Acme\Plugin\MyBlog\Repository\BlogPostRepository;
+
+   #[ORM\Entity(repositoryClass: BlogPostRepository::class)]
+   #[DbObjectDiscriminator('my_blog_post')]
+   class BlogPost extends DbObject
+   {
+       public const SITE_SPECIFIC = true; // Set false for global site_id = 0 entities
+
+       #[ORM\Column(name: 'my_blog_slug', type: Types::STRING, length: 255, nullable: true)]
+       private ?string $slug = null;
+   }
+   ```
+
+   - Use a plugin-prefixed discriminator string (e.g. `my_blog_post`) so independent
+     bundles never collide. Alternatively, register a service implementing
+     `iikiti\CMS\Plugin\DbObjectSubtypeProviderInterface` (`getDbObjectSubtypes(): array`).
+   - Map **every** subtype-specific column as `nullable: true` with a distinct
+     plugin-prefixed column name on `objects`.
+
+2. **Create a repository extending `ObjectRepository`**:
+   Extend `iikiti\CMS\Repository\ObjectRepository` so site scoping, property queries,
+   and shared query/cache invalidation work identically to core entities.
+
+3. **Write a Doctrine migration that refreshes `object_lookup`**:
+   Because `DbObject` reads/writes go through the updatable `object_lookup` view and its
+   `INSTEAD OF` triggers, any migration adding or removing columns on `objects` must
+   refresh the view using `iikiti\CMS\Doctrine\ObjectLookupViewBuilder`:
+
+   ```php
+   $viewBuilder = new ObjectLookupViewBuilder();
+   $schemaName = $viewBuilder->resolveSchemaName($this->connection);
+   $objects = $this->connection->quoteSingleIdentifier($schemaName).'.'.$this->connection->quoteSingleIdentifier('objects');
+
+   $this->addSql(sprintf('ALTER TABLE %s ADD COLUMN IF NOT EXISTS my_blog_slug VARCHAR(255) DEFAULT NULL', $objects));
+
+   $columns = $viewBuilder->fetchObjectColumns($this->connection, $schemaName);
+   if ([] !== $columns) {
+       $columns[] = 'my_blog_slug';
+       foreach ($viewBuilder->buildRefreshSql($this->connection, $schemaName, array_values(array_unique($columns))) as $statement) {
+           $this->addSql($statement);
+       }
+   }
+   ```
+
+   In `down()`, drop the triggers and view before dropping columns, then call
+   `$viewBuilder->buildCreateSql($this->connection, $schemaName, $remainingColumns, replaceFunctions: true)`.
+
+4. **Disabled / uninstalled plugin fallback (`UnknownDbObject`)**:
+   When a plugin is disabled on the runtime or removed before its rows are purged,
+   `DynamicDiscriminatorMapListener` generates a read-only `UnknownDbObject` proxy class
+   for any persisted discriminator values no longer mapped to a loaded PHP class. Core
+   listings and identity lookups keep working cleanly without Doctrine `MappingException` crashes.
+
+See [`database-objects.md`](database-objects.md) and [`core-vs-plugins.md`](core-vs-plugins.md)
+for the partitioned storage model and core-vs-plugin extension point matrix.
+
 ## Secrets API
 
 Core services and plugins can inject `iikiti\CMS\Secrets\SecretsApi` to store

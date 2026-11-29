@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class PublicAssetApiProxy
 {
 	/** @var list<string> */
-	private const FORWARDED_QUERY_PARAMS = ['v', 'exp', 'sig', 'site', 'd'];
+	private const FORWARDED_QUERY_PARAMS = ['v', '_expiration', '_hash', 'site', 'd'];
 
 	/** @var list<string> */
 	private const FORWARDED_REQUEST_HEADERS = ['If-None-Match', 'If-Modified-Since', 'Range'];
@@ -27,6 +27,7 @@ final readonly class PublicAssetApiProxy
 		'content-type',
 		'content-disposition',
 		'cache-control',
+		'cdn-cache-control',
 		'x-content-type-options',
 		'content-security-policy',
 		'content-length',

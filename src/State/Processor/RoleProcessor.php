@@ -9,6 +9,7 @@ use iikiti\CMS\ApiResource\RoleResource;
 use iikiti\CMS\Entity\Role;
 use iikiti\CMS\Plugin\PluginContainerRebuilder;
 use iikiti\CMS\Repository\RoleRepository;
+use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -30,12 +31,15 @@ readonly class RoleProcessor implements ProcessorInterface
 		private readonly RoleRepository $roleRepository,
 		private readonly EntityManagerInterface $entityManager,
 		private readonly PluginContainerRebuilder $containerRebuilder,
+		private readonly ?SudoModeGuard $sudoMode = null,
 	) {
 	}
 
 	#[\Override]
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
 	{
+		$this->sudoMode?->requireRecentAuthentication();
+
 		return match ($operation->getName()) {
 			'admin_role_update' => $this->update($data, $uriVariables['id'] ?? null),
 			'admin_role_delete' => $this->delete($uriVariables['id'] ?? null),

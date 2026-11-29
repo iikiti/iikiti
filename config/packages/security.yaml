@@ -1,4 +1,6 @@
 security:
+    recent_authentication_lifetime: 1800
+    very_recent_authentication_lifetime: 300
     # https://symfony.com/doc/current/security.html#where-do-users-come-from-user-providers
     access_decision_manager:
         strategy: unanimous
@@ -14,60 +16,12 @@ security:
         dev:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
             security: false
-        api_login:
-            pattern: ^/api/auth/login$
-            provider: user
-            context: main
-            stateless: false
-            form_login:
-                login_path: html_login
-                check_path: api_auth_login
-                failure_path: html_login
-                enable_csrf: true
-                csrf_token_id: authenticate
-                default_target_path: mfa_challenge
-            entry_point: form_login
-        mfa_session:
-            pattern: ^/api/auth/mfa/
-            provider: user
-            context: main
-            stateless: false
-        interactive_forms:
-            pattern: ^/api/forms/
-            provider: user
-            context: main
-            stateless: false
-            form_login:
-                login_path: html_login
-                check_path: api_auth_login
-                failure_path: html_login
-                enable_csrf: true
-                csrf_token_id: authenticate
-                default_target_path: mfa_challenge
-            entry_point: form_login
-        public_site_assets:
-            pattern: ^/api/public/sites/[^/]+/assets/
-            provider: user
-            context: main
-            stateless: false
-        session_api_token:
-            pattern: ^/api/auth/session-token$
-            provider: user
-            context: main
-            stateless: false
-        api_logout:
-            pattern: ^/api/auth/logout$
-            provider: user
-            context: main
-            stateless: false
-            logout:
-                path: html_logout
-                target: /
         api:
             pattern: ^/api
             stateless: true
             custom_authenticators:
                 - iikiti\CMS\Security\ApiTokenAuthenticator
+            access_denied_handler: iikiti\CMS\Security\AccessHandler
         main:
             provider: user
             lazy: true
@@ -79,6 +33,12 @@ security:
                 csrf_token_id: authenticate
                 default_target_path: mfa_challenge
             entry_point: form_login
+            logout:
+                path: html_logout
+                enable_csrf: true
+                csrf_token_id: logout
+                csrf_parameter: _csrf_token
+                target: null
             access_denied_handler: iikiti\CMS\Security\AccessHandler
 
             # activate different ways to authenticate
@@ -118,13 +78,13 @@ security:
     # Note: Only the *first* access control that matches will be used
     access_control:
         - { path: ^/api/auth/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/auth/logout$, roles: PUBLIC_ACCESS }
         - { path: ^/api/auth/mfa/, roles: PUBLIC_ACCESS }
         - { path: ^/api/auth/session-token$, roles: PUBLIC_ACCESS }
         - { path: ^/api/forms/, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/mcp$, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api, roles: PUBLIC_ACCESS }
         - { path: ^/admin, roles: PUBLIC_ACCESS }
-        - { path: ^/logout, roles: ROLE_USER }
         - { path: ^/login, roles: PUBLIC_ACCESS }
         - { path: ^/mfa, roles: PUBLIC_ACCESS }
         - { path: ^/forms, roles: IS_AUTHENTICATED_FULLY }

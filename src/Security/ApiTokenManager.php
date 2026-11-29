@@ -24,14 +24,32 @@ class ApiTokenManager
 	) {
 	}
 
-	public function getOrCreateToken(User $user): ApiToken
+	/**
+	 * @param array<string, int> $authenticationProofs
+	 */
+	public function getOrCreateToken(User $user, array $authenticationProofs = []): ApiToken
 	{
 		$existing = $this->entityManager
 			->getRepository(ApiToken::class)
 			->findOneBy(['user' => $user]);
 
 		if (null !== $existing && !$existing->isExpired() && $existing->isCurrentVersion()) {
-			return $existing;
+			$merged = $existing->getAuthenticationProofs();
+			$needsUpgrade = false;
+			foreach ($authenticationProofs as $method => $timestamp) {
+				if (!isset($merged[$method]) || $timestamp > $merged[$method]) {
+					$merged[$method] = $timestamp;
+					$needsUpgrade = true;
+				}
+			}
+
+			if (!$needsUpgrade) {
+				return $existing;
+			}
+
+			// Rotate the bearer secret when authentication proofs upgrade so prior
+			// sessions holding the old token do not silently inherit Sudo Mode.
+			$authenticationProofs = $merged;
 		}
 
 		$username = $user->getUserIdentifier();
@@ -57,6 +75,9 @@ class ApiTokenManager
 		$token->setCreatedDate($createdDate);
 		$token->setUser($user);
 		$token->setExpiresAt($createdDate->modify(sprintf('+%d seconds', self::TOKEN_TTL_SECONDS)));
+		if ([] !== $authenticationProofs) {
+			$token->setAuthenticationProofs($authenticationProofs);
+		}
 
 		$this->entityManager->persist($token);
 		$this->entityManager->flush();

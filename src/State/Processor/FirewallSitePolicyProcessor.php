@@ -12,6 +12,7 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\Firewall\FirewallRuleSetCache;
 use iikiti\CMS\Security\Firewall\FirewallRuleValidator;
 use iikiti\CMS\Security\Firewall\FirewallSitePolicyStore;
+use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -25,11 +26,14 @@ final readonly class FirewallSitePolicyProcessor implements ProcessorInterface
 		private FirewallRuleValidator $validator,
 		private FirewallRuleSetCache $ruleSetCache,
 		private FirewallSitePolicyStore $policies,
+		private ?SudoModeGuard $sudoMode = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): FirewallSitePolicyResource
 	{
+		$this->sudoMode?->requireRecentAuthentication();
+
 		$site = SiteRegistry::getCurrent();
 		if ((string) $site->getId() !== (string) ($uriVariables['siteId'] ?? '')) {
 			throw new NotFoundHttpException('Site firewall policy not found.');

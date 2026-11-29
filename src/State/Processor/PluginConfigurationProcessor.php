@@ -9,6 +9,7 @@ use iikiti\CMS\ApiResource\PluginConfigurationOperation;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
 use iikiti\CMS\Plugin\PluginManager;
+use iikiti\CMS\Security\SudoModeGuard;
 use iikiti\CMS\Service\Configuration;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -21,12 +22,15 @@ readonly class PluginConfigurationProcessor implements ProcessorInterface
 	public function __construct(
 		private PluginManager $pluginManager,
 		private EntityManagerInterface $entityManager,
+		private ?SudoModeGuard $sudoMode = null,
 	) {
 	}
 
 	#[\Override]
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
 	{
+		$this->sudoMode?->requireRecentAuthentication();
+
 		try {
 			if ('admin_plugin_migrate_configuration' === $operation->getName()) {
 				$this->migrate($data);

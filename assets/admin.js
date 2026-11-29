@@ -47,6 +47,7 @@ if (root) {
                 props: {
                     apiToken,
                     apiBase,
+                    logoutCsrfToken: session.logoutCsrfToken || root.dataset.logoutCsrfToken || '',
                     currentUser: root.dataset.currentUser || session.username || '',
                     debug: root.dataset.debug === 'true',
                     siteHost: root.dataset.siteHost ?? '',

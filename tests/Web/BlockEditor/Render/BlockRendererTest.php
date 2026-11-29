@@ -62,7 +62,10 @@ final class BlockRendererTest extends TestCase
 		$twig->addFunction(new \Twig\TwigFunction('iikiti_icon', static fn (): string => '<svg viewBox="0 0 24 24"><path d="M0 0"></path></svg>', ['is_safe' => ['html']]));
 		$assetResolver = new \iikiti\CMS\Web\BlockEditor\Media\AssetRenderResolver();
 		$twig->addFunction(new \Twig\TwigFunction('iikiti_asset_media', static fn (mixed $source, array $options = [], array $prefetched = []): ?array => $assetResolver->resolveForRender($source, $options, $prefetched)));
-		$twig->addExtension(new LocalizedTextExtension());
+		$twig->addExtension(new \Twig\Extension\AttributeExtension(LocalizedTextExtension::class));
+		$twig->addRuntimeLoader(new \Twig\RuntimeLoader\FactoryRuntimeLoader([
+			LocalizedTextExtension::class => static fn (): LocalizedTextExtension => new LocalizedTextExtension(),
+		]));
 
 		return new BlockRenderer(
 			new BlockTypeRegistry([

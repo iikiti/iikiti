@@ -9,9 +9,12 @@ use iikiti\CMS\Plugin\PluginInstallInfo;
 use iikiti\CMS\Plugin\PluginLoader;
 use iikiti\CMS\Plugin\PluginManifest;
 use iikiti\CMS\Plugin\PluginValidator;
+use iikiti\CMS\Service\CspNonceProvider;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Yaml\Yaml;
@@ -75,6 +78,14 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 		}
 		$container->setParameter('iikiti.plugins', $plugins);
 		$container->setParameter('iikiti.plugins.errors', $this->pluginErrors);
+
+		if ($container->hasDefinition('error_handler.error_renderer.html') && $container->hasDefinition(CspNonceProvider::class)) {
+			$nonceClosure = (new Definition(\Closure::class))
+				->setFactory([CspNonceProvider::class, 'createResolver'])
+				->setArguments([new Reference(CspNonceProvider::class)]);
+			$container->getDefinition('error_handler.error_renderer.html')
+				->addMethodCall('setNonce', [$nonceClosure]);
+		}
 	}
 
 	/**

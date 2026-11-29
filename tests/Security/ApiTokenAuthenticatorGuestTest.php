@@ -14,7 +14,10 @@ use iikiti\CMS\Security\GuestApiUser;
 use iikiti\Extension\ContentOptimization\RouteContext\ContentOptimizationRouteContextContributor;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Security\Core\Authentication\AuthenticationMethod;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
+use Symfony\Component\Security\Http\Authenticator\Debug\UnsupportedReasons;
+use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
 final class ApiTokenAuthenticatorGuestTest extends TestCase
 {
@@ -98,5 +101,48 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 		$passport = $authenticator->authenticate($request);
 
 		self::assertSame('admin', $passport->getBadge(\Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge::class)->getUserIdentifier());
+	}
+
+	public function testSupportsRecordsUnsupportedReasonWhenHeaderMissing(): void
+	{
+		$authenticator = new ApiTokenAuthenticator(
+			$this->createStub(ApiTokenRepository::class),
+			new GuestApiTokenManager('test-secret'),
+		);
+		$reasons = new UnsupportedReasons();
+		$request = Request::create('/api/admin/menu', 'GET');
+		$request->attributes->set(SecurityRequestAttributes::UNSUPPORTED_REASONS, $reasons);
+
+		self::assertFalse($authenticator->supports($request));
+		self::assertSame(['the request has no X-AUTH-TOKEN header'], $reasons->all());
+	}
+
+	public function testCreateTokenRestoresAuthenticationProofsFromApiToken(): void
+	{
+		$proofs = [
+			AuthenticationMethod::PASSWORD => 1_700_000_100,
+			AuthenticationMethod::MULTIPLE_FACTORS => 1_700_000_200,
+		];
+		$user = $this->createStub(User::class);
+		$user->method('getUserIdentifier')->willReturn('admin');
+		$user->method('getRoles')->willReturn(['ROLE_ADMIN']);
+		$token = $this->createStub(ApiToken::class);
+		$token->method('getUser')->willReturn($user);
+		$token->method('isExpired')->willReturn(false);
+		$token->method('getAuthenticationProofs')->willReturn($proofs);
+
+		$repository = $this->createStub(ApiTokenRepository::class);
+		$repository->method('findOneBy')->willReturn($token);
+
+		$authenticator = new ApiTokenAuthenticator($repository, new GuestApiTokenManager('test-secret'));
+		$request = Request::create('/api/admin/menu', 'GET');
+		$request->headers->set('X-AUTH-TOKEN', ApiToken::TOKEN_PREFIX.'proof-token');
+
+		$passport = $authenticator->authenticate($request);
+		$passport->getBadge(\Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge::class)
+			?->setUserLoader(static fn (): User => $user);
+		$securityToken = $authenticator->createToken($passport, 'api');
+
+		self::assertSame($proofs, $securityToken->getAuthenticationProofs());
 	}
 }
