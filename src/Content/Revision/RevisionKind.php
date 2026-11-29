@@ -9,7 +9,9 @@ enum RevisionKind: string
 {
 	case Autosave = 'autosave';
 	case Checkpoint = 'checkpoint';
+	case ReviewSubmission = 'review_submission';
 	case Publish = 'publish';
+	case ScheduledPublish = 'scheduled_publish';
 	case SettingsPublish = 'settings_publish';
 	case Restore = 'restore';
 	case Replace = 'replace';

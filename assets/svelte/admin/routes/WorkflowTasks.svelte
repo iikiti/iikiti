@@ -21,6 +21,15 @@ import type { ApiClient } from '$lib/api';
 		options?: Record<string, unknown>;
 	}
 
+	interface SubjectSummary {
+		objectType: string;
+		objectId: number;
+		title: string | null;
+		publishState: string | null;
+		editorUrl: string | null;
+		previewSupported: boolean;
+	}
+
 	interface WorkflowTask {
 		id: string | number;
 		instanceId: string | number;
@@ -33,6 +42,7 @@ import type { ApiClient } from '$lib/api';
 		status: string;
 		form: { fields: WorkflowFormField[] } | null;
 		enabledTransitions: string[];
+		subjectSummary?: SubjectSummary | null;
 	}
 
 	interface WorkflowInstance {
@@ -41,6 +51,7 @@ import type { ApiClient } from '$lib/api';
 		definitionVersion: number;
 		siteId: string | number | null;
 		subject: { type: string; id: string } | null;
+		subjectSummary?: SubjectSummary | null;
 		marking: Record<string, number>;
 		executionState: string;
 		pauseReason: string | null;
@@ -198,6 +209,12 @@ import type { ApiClient } from '$lib/api';
 							<li class="flex items-center justify-between gap-3 p-4">
 								<button class="min-w-0 text-left" onclick={() => void openInstance(task.instanceId)}>
 									<span class="block truncate font-medium text-text">{task.label}</span>
+									{#if task.subjectSummary}
+										<span class="mt-0.5 block truncate text-xs text-accent">
+											{task.subjectSummary.title || `${task.subjectSummary.objectType}#${task.subjectSummary.objectId}`}
+											{#if task.subjectSummary.publishState} · {task.subjectSummary.publishState}{/if}
+										</span>
+									{/if}
 									<span class="mt-1 block text-xs text-text-muted">{task.place} · instance {task.instanceId} · {task.status}{task.assigneeRoleKey ? ` · ${task.assigneeRoleKey}` : ''}</span>
 								</button>
 								{#if task.assigneeRoleKey && task.status === 'open'}
@@ -219,6 +236,14 @@ import type { ApiClient } from '$lib/api';
 						<div>
 							<h2 class="text-lg font-semibold text-text">{selectedInstance.definition}</h2>
 							<p class="mt-1 text-xs text-text-muted">Version {selectedInstance.definitionVersion} · instance {selectedInstance.id}</p>
+							{#if selectedInstance.subjectSummary}
+								<p class="mt-1 text-xs text-text">
+									Target: <strong>{selectedInstance.subjectSummary.title || `${selectedInstance.subjectSummary.objectType}#${selectedInstance.subjectSummary.objectId}`}</strong>
+									{#if selectedInstance.subjectSummary.editorUrl}
+										· <a class="underline text-accent" href={selectedInstance.subjectSummary.editorUrl} target="_blank" rel="noreferrer">Open in editor</a>
+									{/if}
+								</p>
+							{/if}
 						</div>
 						<span class="rounded px-2 py-1 text-xs {selectedInstance.executionState === 'active' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}">{selectedInstance.executionState}</span>
 					</div>

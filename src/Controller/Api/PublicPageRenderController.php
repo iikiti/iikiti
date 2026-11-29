@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Controller\Api;
 
+use iikiti\CMS\Content\Preview\PreviewContextBuilder;
+use iikiti\CMS\Content\Preview\PreviewLinkResolver;
+use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
+use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
@@ -34,6 +38,10 @@ final readonly class PublicPageRenderController
 		private MfaAuthenticationGate $mfaGate,
 		private ?LoggerInterface $logger = null,
 		private ?ProfilerQueryDiagnostics $queryDiagnostics = null,
+		private ?ContentObjectAccessGuard $accessGuard = null,
+		private ?PreviewLinkResolver $previewResolver = null,
+		private ?PreviewContextBuilder $previewContextBuilder = null,
+		private ?PublishedContentContext $publishedContext = null,
 	) {
 	}
 
@@ -50,14 +58,11 @@ final readonly class PublicPageRenderController
 	public function page(Request $request, string $slug): JsonResponse
 	{
 		$this->assertPublicRenderAccess($request);
-		$page = $this->pages->findOneByProperty('slug', $slug);
-		if (!$page instanceof Page) {
-			throw new NotFoundHttpException(sprintf('Page "%s" not found.', $slug));
-		}
+		$page = $this->loadAuthorizedPage($slug);
 
 		$renderRequest = $this->renderRequest($request, '/'.$slug);
 
-		return $this->response($this->pageRendering->render($renderRequest, $page));
+		return $this->response($this->pageRendering->render($renderRequest, $page), $this->isRestrictedPage($page));
 	}
 
 	#[Route('/api/public/render/home/manifest', name: 'api_public_render_home_manifest', methods: ['GET', 'HEAD'])]
@@ -72,10 +77,7 @@ final readonly class PublicPageRenderController
 	public function pageManifest(Request $request, string $slug): JsonResponse
 	{
 		$this->assertPublicRenderAccess($request);
-		$page = $this->pages->findOneByProperty('slug', $slug);
-		if (!$page instanceof Page) {
-			throw new NotFoundHttpException(sprintf('Page "%s" not found.', $slug));
-		}
+		$page = $this->loadAuthorizedPage($slug);
 
 		return $this->manifest($request, '/'.$slug, $page);
 	}
@@ -92,12 +94,71 @@ final readonly class PublicPageRenderController
 	public function pageFragment(Request $request, string $slug, string $kind): JsonResponse
 	{
 		$this->assertPublicRenderAccess($request);
-		$page = $this->pages->findOneByProperty('slug', $slug);
-		if (!$page instanceof Page) {
-			throw new NotFoundHttpException(sprintf('Page "%s" not found.', $slug));
-		}
+		$page = $this->loadAuthorizedPage($slug);
 
 		return $this->fragment($request, '/'.$slug, $kind, $page);
+	}
+
+	#[Route('/api/public/render/preview/{tokenId}/manifest', name: 'api_public_render_preview_manifest', requirements: ['tokenId' => '[a-f0-9]{32}'], methods: ['GET', 'HEAD'])]
+	public function previewManifest(Request $request, string $tokenId): JsonResponse
+	{
+		$this->assertPublicRenderAccess($request);
+		$preview = $this->resolvePreviewContext($request, $tokenId, countView: true);
+		$renderRequest = $this->renderRequest($request, '/_preview/'.$tokenId);
+		$runner = fn (): array => $this->pageRendering->renderPreviewManifest($renderRequest, $preview);
+		$manifest = null !== $preview->previewAt && null !== $this->publishedContext
+			? $this->publishedContext->runAsOf($preview->previewAt, $runner)
+			: $runner();
+
+		return new JsonResponse($manifest, Response::HTTP_OK, [
+			'Cache-Control' => 'private, no-store, max-age=0',
+			'X-Robots-Tag' => 'noindex, nofollow, noarchive',
+		]);
+	}
+
+	#[Route('/api/public/render/preview/{tokenId}/fragments/{kind}', name: 'api_public_render_preview_fragment', requirements: ['tokenId' => '[a-f0-9]{32}', 'kind' => 'region|shell|widget'], methods: ['GET', 'HEAD'])]
+	public function previewFragment(Request $request, string $tokenId, string $kind): JsonResponse
+	{
+		$this->assertPublicRenderAccess($request);
+		$preview = $this->resolvePreviewContext($request, $tokenId, countView: false);
+		$id = $request->query->get('_iikiti_fragment_id');
+		$revision = $request->query->get('_iikiti_render_revision');
+		if (!is_string($id) || '' === $id || strlen($id) > 128
+			|| (null !== $revision && 1 !== preg_match('/^[a-f0-9]{64}$/D', $revision))) {
+			throw new BadRequestHttpException('A valid page fragment identifier is required.');
+		}
+		$renderRequest = $this->renderRequest($request, '/_preview/'.$tokenId, stripFragmentParameters: true);
+		$runner = fn () => $this->pageRendering->renderPreviewFragment($renderRequest, $preview, $kind, $id, is_string($revision) ? $revision : null);
+		$fragment = null !== $preview->previewAt && null !== $this->publishedContext
+			? $this->publishedContext->runAsOf($preview->previewAt, $runner)
+			: $runner();
+		if (null === $fragment) {
+			if ('region' === $kind && '@main' === $id && null === $revision) {
+				return new JsonResponse(['found' => false], Response::HTTP_OK, ['Cache-Control' => 'private, no-store']);
+			}
+			throw new NotFoundHttpException('The requested page fragment does not exist.');
+		}
+		$metadata = $fragment->metadata;
+		if (is_string($revision) && !hash_equals($metadata['revision'], $revision)) {
+			return new JsonResponse(['message' => 'The page changed while its fragments were being rendered.'], Response::HTTP_CONFLICT, ['Cache-Control' => 'private, no-store']);
+		}
+
+		return new JsonResponse(
+			['found' => true, 'id' => $metadata['id'], 'revision' => $metadata['revision'], 'html' => $fragment->fragment->html, 'styles' => $fragment->fragment->styles],
+			Response::HTTP_OK,
+			['Cache-Control' => 'private, no-store, max-age=0'],
+		);
+	}
+
+	private function resolvePreviewContext(Request $request, string $tokenId, bool $countView): \iikiti\CMS\Content\Preview\PreviewRenderContext
+	{
+		if (null === $this->previewResolver || null === $this->previewContextBuilder || !SiteRegistry::hasCurrent()) {
+			throw new NotFoundHttpException('Preview link not found.');
+		}
+		$site = SiteRegistry::getCurrent();
+		$link = $this->previewResolver->resolveFromRequest($request, $tokenId, $site, $countView);
+
+		return $this->previewContextBuilder->build($link, $site);
 	}
 
 	#[Route('/api/public/render/providers/{provider}', name: 'api_public_render_provider', requirements: ['provider' => '[a-z0-9][a-z0-9-]{0,62}\\.[a-z][a-z0-9_.-]{0,63}'], methods: ['GET', 'HEAD'])]
@@ -187,12 +248,18 @@ final readonly class PublicPageRenderController
 	{
 		$renderRequest = $this->renderRequest($request, $path);
 		$manifest = $this->pageRendering->renderManifest($renderRequest, $page, $home);
+		$restricted = null !== $page && $this->isRestrictedPage($page);
+		$manifest['restricted'] = $restricted;
 		$this->copyRenderProfilerContext($renderRequest, $request);
+		$headers = ['Cache-Control' => 'private, no-store'];
+		if ($restricted) {
+			$headers['X-Robots-Tag'] = 'noindex, nofollow';
+		}
 
 		return new JsonResponse(
 			$manifest,
 			Response::HTTP_OK,
-			['Cache-Control' => 'private, no-store'],
+			$headers,
 		);
 	}
 
@@ -240,13 +307,35 @@ final readonly class PublicPageRenderController
 		);
 	}
 
-	private function response(\Symfony\Component\HttpFoundation\Response $response): JsonResponse
+	private function response(\Symfony\Component\HttpFoundation\Response $response, bool $restricted = false): JsonResponse
 	{
+		$headers = ['Cache-Control' => 'private, no-store'];
+		if ($restricted) {
+			$headers['X-Robots-Tag'] = 'noindex, nofollow';
+		}
+
 		return new JsonResponse(
 			['html' => $response->getContent() ?: ''],
 			$response->getStatusCode(),
-			['Cache-Control' => 'private, no-store'],
+			$headers,
 		);
+	}
+
+	private function loadAuthorizedPage(string $slug): Page
+	{
+		$page = $this->pages->findOneByProperty('slug', $slug);
+		if (!$page instanceof Page) {
+			throw new NotFoundHttpException(sprintf('Page "%s" not found.', $slug));
+		}
+		$user = $this->security->getUser();
+		$this->accessGuard?->assertCanViewOrNotFound($user instanceof User ? $user : null, $page);
+
+		return $page;
+	}
+
+	private function isRestrictedPage(Page $page): bool
+	{
+		return null !== $this->accessGuard && !$this->accessGuard->isPubliclyLive($page);
 	}
 
 	private function copyRenderProfilerContext(Request $source, Request $target): void

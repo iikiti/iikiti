@@ -1,0 +1,242 @@
+<script lang="ts">
+	import {
+		publishingConfig,
+		publishingStatus,
+		previewLinksModalOpen,
+		refreshPublishingStatus,
+		selectPublishingWorkflow,
+		applyPublishingTransition,
+		schedulePublishing,
+		cancelPublishingSchedule,
+		reopenArchivedPublishing,
+	} from './state';
+
+	let busy = $state(false);
+	let comment = $state('');
+	let publishAt = $state('');
+	let unpublishAt = $state('');
+	let selectedWorkflowId = $state('');
+
+	const status = $derived($publishingStatus || $publishingConfig?.status || null);
+	const allowedWorkflows = $derived(status?.allowedWorkflows || []);
+	const enabledTransitions = $derived(status?.enabledTransitions || []);
+	const allowEditorSelection = $derived(Boolean(status?.policy?.allowEditorSelection));
+
+	$effect(() => {
+		if (status?.workflow?.id) {
+			selectedWorkflowId = String(status.workflow.id);
+		}
+		if (status?.publishAt && !publishAt) {
+			publishAt = String(status.publishAt).slice(0, 16);
+		}
+		if (status?.unpublishAt && !unpublishAt) {
+			unpublishAt = String(status.unpublishAt).slice(0, 16);
+		}
+	});
+
+	async function runAction(fn: () => Promise<unknown>) {
+		if (busy) return;
+		busy = true;
+		try {
+			await fn();
+		} finally {
+			busy = false;
+		}
+	}
+
+	function handleWorkflowChange(event: Event) {
+		const val = (event.currentTarget as HTMLSelectElement).value;
+		if (!val) return;
+		runAction(() => selectPublishingWorkflow(Number(val)));
+	}
+
+	function handleTransition(name: string) {
+		const payload: Record<string, unknown> = {};
+		if (comment.trim()) payload.comment = comment.trim();
+		if (name === 'schedule' && publishAt) {
+			payload.publish_at = new Date(publishAt).toISOString();
+			if (unpublishAt) payload.unpublish_at = new Date(unpublishAt).toISOString();
+		}
+		runAction(async () => {
+			const ok = await applyPublishingTransition(name, payload);
+			if (ok) comment = '';
+		});
+	}
+
+	function handleScheduleSave(event: Event) {
+		event.preventDefault();
+		if (!publishAt) return;
+		const pIso = new Date(publishAt).toISOString();
+		const uIso = unpublishAt ? new Date(unpublishAt).toISOString() : null;
+		runAction(() => schedulePublishing(pIso, uIso));
+	}
+</script>
+
+<div class="iikiti-publishing-panel">
+	{#if !status}
+		<p class="iikiti-publishing-panel__empty">Editorial workflow is not active for this item.</p>
+	{:else}
+		<div class="iikiti-publishing-panel__header">
+			<span class="iikiti-publishing-badge iikiti-publishing-badge--{status.lifecycleState}" data-live={status.isLive ? 'true' : 'false'}>
+				{status.lifecycleState}
+			</span>
+			<button type="button" class="iikiti-publishing-panel__refresh" disabled={busy} onclick={() => runAction(refreshPublishingStatus)}>
+				Refresh
+			</button>
+		</div>
+
+		{#if status.workflow}
+			<div class="iikiti-publishing-panel__field">
+				<span class="iikiti-publishing-panel__label">Workflow</span>
+				{#if allowEditorSelection && allowedWorkflows.length > 1}
+					<select value={selectedWorkflowId} disabled={busy} onchange={handleWorkflowChange}>
+						{#each allowedWorkflows as wf (wf.id)}
+							<option value={String(wf.id)}>{wf.name} ({wf.key})</option>
+						{/each}
+					</select>
+				{:else}
+					<div class="iikiti-publishing-panel__value">{status.workflow.name}</div>
+				{/if}
+			</div>
+		{/if}
+
+		<div class="iikiti-publishing-panel__field">
+			<label for="iikiti-publishing-comment" class="iikiti-publishing-panel__label">Editorial note</label>
+			<textarea id="iikiti-publishing-comment" rows="2" bind:value={comment} placeholder="Optional note for reviewers or history"></textarea>
+		</div>
+
+		{#if enabledTransitions.length > 0}
+			<div class="iikiti-publishing-panel__actions">
+				{#each enabledTransitions as t (t)}
+					<button
+						type="button"
+						class="iikiti-publishing-panel__btn"
+						class:iikiti-publishing-panel__btn--primary={t === 'publish_now' || t === 'approve' || t === 'submit_for_review'}
+						disabled={busy}
+						onclick={() => handleTransition(t)}
+					>
+						{t.replace(/_/g, ' ')}
+					</button>
+				{/each}
+			</div>
+		{/if}
+
+		{#if status.lifecycleState === 'archived'}
+			<button type="button" class="iikiti-publishing-panel__btn" disabled={busy} onclick={() => runAction(reopenArchivedPublishing)}>
+				Reopen as draft
+			</button>
+		{/if}
+
+		<form class="iikiti-publishing-panel__schedule" onsubmit={handleScheduleSave}>
+			<div class="iikiti-publishing-panel__label">Schedule</div>
+			<label class="iikiti-publishing-panel__sublabel">
+				Publish at
+				<input type="datetime-local" bind:value={publishAt} />
+			</label>
+			<label class="iikiti-publishing-panel__sublabel">
+				Unpublish at (optional)
+				<input type="datetime-local" bind:value={unpublishAt} />
+			</label>
+			<div class="iikiti-publishing-panel__row">
+				<button type="submit" class="iikiti-publishing-panel__btn" disabled={busy || !publishAt}>
+					Set schedule
+				</button>
+				{#if status.publishAt}
+					<button type="button" class="iikiti-publishing-panel__btn" disabled={busy} onclick={() => runAction(cancelPublishingSchedule)}>
+						Cancel
+					</button>
+				{/if}
+			</div>
+		</form>
+
+		<div class="iikiti-publishing-panel__footer">
+			<button type="button" class="iikiti-publishing-panel__btn" onclick={() => previewLinksModalOpen.set(true)}>
+				Share preview links
+			</button>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.iikiti-publishing-panel {
+		padding: 12px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		font-size: 0.9rem;
+	}
+	.iikiti-publishing-panel__header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	.iikiti-publishing-badge {
+		display: inline-block;
+		padding: 3px 8px;
+		border-radius: 999px;
+		font-size: 0.78rem;
+		font-weight: 600;
+		text-transform: capitalize;
+		background: var(--ik-badge-bg, #e5e7eb);
+		color: var(--ik-badge-text, #1f2937);
+	}
+	.iikiti-publishing-badge[data-live='true'] {
+		background: #dcfce7;
+		color: #166534;
+	}
+	.iikiti-publishing-panel__field,
+	.iikiti-publishing-panel__schedule {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.iikiti-publishing-panel__label {
+		font-weight: 600;
+		font-size: 0.8rem;
+		opacity: 0.85;
+	}
+	.iikiti-publishing-panel__sublabel {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		font-size: 0.8rem;
+	}
+	.iikiti-publishing-panel__actions,
+	.iikiti-publishing-panel__row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.iikiti-publishing-panel__btn,
+	.iikiti-publishing-panel__refresh {
+		padding: 6px 10px;
+		border-radius: 6px;
+		border: 1px solid var(--ik-panel-border, #d1d5db);
+		background: var(--ik-btn-bg, #fff);
+		color: inherit;
+		cursor: pointer;
+		text-transform: capitalize;
+		font-size: 0.82rem;
+	}
+	.iikiti-publishing-panel__btn--primary {
+		background: var(--ik-accent, #945231);
+		color: #fff;
+		border-color: transparent;
+	}
+	.iikiti-publishing-panel__btn:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	.iikiti-publishing-panel textarea,
+	.iikiti-publishing-panel select,
+	.iikiti-publishing-panel input {
+		width: 100%;
+		padding: 6px 8px;
+		border-radius: 6px;
+		border: 1px solid var(--ik-panel-border, #d1d5db);
+		background: var(--ik-input-bg, #fff);
+		color: inherit;
+		font: inherit;
+	}
+</style>

@@ -50,6 +50,18 @@ class DbObject implements SitePartitionedInterface
 	#[ORM\Column(type: Types::BIGINT, options: ['unsigned' => true])]
 	private int|string|null $creator_id;
 
+	#[ORM\Column(name: 'is_published', type: Types::BOOLEAN, nullable: true)]
+	private ?bool $isPublished = null;
+
+	#[ORM\Column(name: 'publish_state', type: Types::STRING, length: 64, nullable: true)]
+	private ?string $publishState = null;
+
+	#[ORM\Column(name: 'publish_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $publishAt = null;
+
+	#[ORM\Column(name: 'unpublish_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $unpublishAt = null;
+
 	/** @var Collection<string,ObjectProperty> */
 	#[ORM\OneToMany(
 		targetEntity: ObjectProperty::class,
@@ -99,6 +111,46 @@ class DbObject implements SitePartitionedInterface
 	public function getCreatorId(): int|string|null
 	{
 		return $this->creator_id;
+	}
+
+	public function isPublished(): ?bool
+	{
+		return $this->isPublished;
+	}
+
+	public function setIsPublished(?bool $isPublished): void
+	{
+		$this->isPublished = $isPublished;
+	}
+
+	public function getPublishState(): ?string
+	{
+		return $this->publishState;
+	}
+
+	public function setPublishState(?string $publishState): void
+	{
+		$this->publishState = $publishState;
+	}
+
+	public function getPublishAt(): ?\DateTimeImmutable
+	{
+		return $this->publishAt;
+	}
+
+	public function setPublishAt(?\DateTimeImmutable $publishAt): void
+	{
+		$this->publishAt = $publishAt;
+	}
+
+	public function getUnpublishAt(): ?\DateTimeImmutable
+	{
+		return $this->unpublishAt;
+	}
+
+	public function setUnpublishAt(?\DateTimeImmutable $unpublishAt): void
+	{
+		$this->unpublishAt = $unpublishAt;
 	}
 
 	public function setSite(Site $site): void

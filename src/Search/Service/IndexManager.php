@@ -136,6 +136,13 @@ final class IndexManager
 			return;
 		}
 
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+		if (false === $object->isPublished() || (null !== $object->getUnpublishAt() && $object->getUnpublishAt() <= $now)) {
+			$this->removeFromIndexes($object, $objectType);
+
+			return;
+		}
+
 		$resolvedType = $this->resolveObjectType($object, $objectType);
 		$indexes = $this->findEnabledIndexes(null);
 

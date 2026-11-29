@@ -16,6 +16,7 @@ use iikiti\CMS\Entity\Workflow\WorkflowTask;
 use iikiti\CMS\Event\WorkflowInstanceResumedEvent;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Service\DigitalAssetProcessorRegistry;
+use iikiti\CMS\Workflow\Action\PreTransactionWorkflowActionInterface;
 use iikiti\CMS\Workflow\Action\WorkflowActionContext;
 use iikiti\CMS\Workflow\Action\WorkflowTransitionActionRegistry;
 use iikiti\CMS\Workflow\Graph\WorkflowGraphCompiler;
@@ -254,6 +255,21 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 		if (strlen(json_encode($context, JSON_THROW_ON_ERROR)) > 131072) {
 			throw new \InvalidArgumentException('Workflow transition context exceeds the 128 KiB limit.');
 		}
+		$preVersion = $instance->getDefinitionVersion();
+		$preGraph = $this->graphCompiler->compile($preVersion->getGraph());
+		$preSubject = $this->resolveSubject($instance->getSubjectType(), $instance->getSubjectId(), $instance->getSite());
+		foreach ($preGraph->transitions as $candidate) {
+			if ($candidate->name !== $transitionName) {
+				continue;
+			}
+			$actionKey = $candidate->metadata['actionKey'] ?? null;
+			if (is_string($actionKey)) {
+				$action = $this->actions->get($actionKey);
+				if ($action instanceof PreTransactionWorkflowActionInterface) {
+					$action->prepareBeforeTransaction($instance, $transitionName, $preSubject);
+				}
+			}
+		}
 		$connection = $this->entityManager->getConnection();
 		$connection->beginTransaction();
 		try {
@@ -343,6 +359,31 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 			}
 			$task->unclaim($actor);
 			$this->recordEvent($instance, 'task_released', $actor, null, null, null, ['taskId' => $task->getId(), 'place' => $task->getPlaceKey()]);
+			$this->entityManager->flush();
+			$connection->commit();
+		} catch (\Throwable $exception) {
+			$connection->rollBack();
+			$this->entityManager->clear();
+
+			throw $exception;
+		}
+	}
+
+	public function terminateInstance(WorkflowInstance $instance, ?User $actor, string $reason): void
+	{
+		if ('terminated' === $instance->getExecutionState()) {
+			return;
+		}
+		$connection = $this->entityManager->getConnection();
+		$connection->beginTransaction();
+		try {
+			$this->entityManager->lock($instance, LockMode::OPTIMISTIC, $instance->getLockVersion());
+			$marking = $instance->getMarking();
+			$instance->terminate($reason);
+			foreach ($this->entityManager->getRepository(WorkflowTask::class)->findBy(['instance' => $instance, 'status' => ['open', 'claimed']]) as $task) {
+				$task->cancel();
+			}
+			$this->recordEvent($instance, 'terminated', $actor, null, $marking, $marking, ['reason' => $reason]);
 			$this->entityManager->flush();
 			$connection->commit();
 		} catch (\Throwable $exception) {
@@ -488,7 +529,7 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 				}
 			}
 
-			return false;
+			return $this->canAccessContentSubject($actor, $instance, null);
 		}
 		if ($this->accessPolicy->isGlobalAdmin($actor) || $this->accessPolicy->canManageSite($actor, $site)) {
 			return true;
@@ -508,7 +549,30 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 			}
 		}
 
-		return false;
+		return $this->canAccessContentSubject($actor, $instance, $site);
+	}
+
+	private function canAccessContentSubject(User $actor, WorkflowInstance $instance, ?Site $site): bool
+	{
+		if (null === $instance->getSubjectType() || null === $instance->getSubjectId()) {
+			return false;
+		}
+		$resolver = $this->subjects->get($instance->getSubjectType());
+		if (!$resolver instanceof \iikiti\CMS\Content\Publishing\ContentWorkflowSubjectResolver) {
+			return false;
+		}
+		if (null !== $site && !$actor->registeredToSite($site->getId())) {
+			return false;
+		}
+		$subject = $resolver->resolve($instance->getSubjectId());
+		if (!$subject instanceof \iikiti\CMS\Content\Publishing\ContentWorkflowSubject) {
+			return false;
+		}
+		if (null !== $site && !$resolver->isAllowedInSite($subject, $site)) {
+			return false;
+		}
+
+		return $resolver->authorizeActor($actor, $subject, 'write') || $resolver->authorizeActor($actor, $subject, 'publish');
 	}
 
 	private function resumePausedPluginInstance(WorkflowInstance $instance, bool $manageTransaction = true): bool

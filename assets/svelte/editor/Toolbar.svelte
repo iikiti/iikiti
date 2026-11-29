@@ -21,6 +21,8 @@
 		allowedChildTypes,
 		searchNode,
 		editorConfig,
+		publishingStatus,
+		previewLinksModalOpen,
 	} from './state';
 	import { setSidebarMode, sidebarMode } from './extensions.js';
 	import { addBlockTarget } from './blockClipboard';
@@ -75,6 +77,10 @@
 
 	function toggleHistory() {
 		setSidebarMode($sidebarMode === 'history' ? 'blocks' : 'history');
+	}
+
+	function togglePublishing() {
+		setSidebarMode($sidebarMode === 'publishing' ? 'blocks' : 'publishing');
 	}
 
 	/**
@@ -208,6 +214,36 @@
 				aria-label="Publish"
 			>
 				<Icon name="rocket" size={18} />
+			</button>
+		</Tooltip>
+	{/if}
+
+	{#if $publishingStatus}
+		<Tooltip content={$sidebarMode === 'publishing' ? 'Close workflow panel' : 'Editorial workflow & scheduling'}>
+			<button
+				type="button"
+				class="iikiti-editor-btn iikiti-editor-btn--status"
+				class:active={$sidebarMode === 'publishing'}
+				aria-pressed={$sidebarMode === 'publishing'}
+				onclick={togglePublishing}
+				data-tour="toolbar.publishing"
+				aria-label="Editorial workflow"
+			>
+				<span class="iikiti-editor-status-pill" data-live={$publishingStatus.isLive ? 'true' : 'false'}>
+					{$publishingStatus.lifecycleState}
+				</span>
+			</button>
+		</Tooltip>
+
+		<Tooltip content="Shareable preview links">
+			<button
+				type="button"
+				class="iikiti-editor-btn"
+				onclick={() => previewLinksModalOpen.set(true)}
+				data-tour="toolbar.preview-links"
+				aria-label="Share preview"
+			>
+				<Icon name="share-2" size={18} />
 			</button>
 		</Tooltip>
 	{/if}

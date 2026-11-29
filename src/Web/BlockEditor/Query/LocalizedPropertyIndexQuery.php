@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor\Query;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\User;
@@ -30,6 +31,7 @@ final readonly class LocalizedPropertyIndexQuery
 		private PostgreSQLTextSearchConfigResolver $textSearchConfigs,
 		private SiteRepository $sites,
 		private Security $security,
+		private ?PublishedContentContext $publishedContext = null,
 	) {
 	}
 
@@ -144,6 +146,14 @@ final readonly class LocalizedPropertyIndexQuery
 		if ('' !== $objectType) {
 			$sql .= ' AND object.type = :object_type';
 			$params['object_type'] = $objectType;
+		}
+		if (null !== $this->publishedContext && !$this->publishedContext->isUnfiltered()) {
+			if ($this->publishedContext->isAsOf() && null !== ($asOf = $this->publishedContext->getAsOf())) {
+				$sql .= ' AND (object.is_published IS NULL OR ((object.is_published = true OR (object.publish_at IS NOT NULL AND object.publish_at <= :_pub_as_of)) AND (object.unpublish_at IS NULL OR object.unpublish_at > :_pub_as_of)))';
+				$params['_pub_as_of'] = $asOf->format('Y-m-d H:i:sP');
+			} else {
+				$sql .= ' AND (object.is_published IS NULL OR (object.is_published = true AND (object.unpublish_at IS NULL OR object.unpublish_at > CURRENT_TIMESTAMP)))';
+			}
 		}
 
 		$parameterNumber = 0;

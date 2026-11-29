@@ -6,6 +6,7 @@ namespace iikiti\CMS\Content\SearchReplace;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Revision\ContentTargetLock;
 use iikiti\CMS\Content\Revision\RestoreScope;
 use iikiti\CMS\Content\Revision\RevisionKind;
@@ -33,6 +34,7 @@ final readonly class SearchReplaceTargetApplier
 		private TextValueWalker $walker,
 		private PresenceStore $presence,
 		private ?AuditRecorder $auditRecorder = null,
+		private ?ContentPublishingManager $publishingManager = null,
 	) {
 	}
 
@@ -105,7 +107,7 @@ final readonly class SearchReplaceTargetApplier
 			$this->recorder->markDraftCaptured($target, $applied['snapshot'], $user, $now);
 
 			$publishedRev = null;
-			if ($publish) {
+			if ($publish && null === $this->publishingManager) {
 				$provider->publishChannels($target, $scope);
 				$publishedRev = $this->recorder->record(
 					$provider->type(),
@@ -141,6 +143,14 @@ final readonly class SearchReplaceTargetApplier
 		}
 
 		if ('applied' === $outcome['status']) {
+			if ($publish && null !== $this->publishingManager) {
+				$pubOutcome = $this->publishingManager->requestPublish($type, $id, $user);
+				$outcome['published'] = true === $pubOutcome['ok'];
+				if (!$pubOutcome['ok']) {
+					$outcome['workflowRequired'] = true;
+					$outcome['error'] = $pubOutcome['error'] ?? 'Approval workflow required before publishing.';
+				}
+			}
 			$this->presence->setContentReplaced($type, $id, (int) $outcome['epoch'], (int) $outcome['revisionNumber'], $user->getUsername());
 			$this->auditRecorder?->record(
 				summary: sprintf('Replaced %d occurrence(s) in %s #%d', $outcome['replacedCount'], $type, $id),

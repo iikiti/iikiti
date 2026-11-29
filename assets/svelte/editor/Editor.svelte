@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { mount, unmount } from 'svelte';
-	import { regions, init, layersOpen, activeRegion, select, addBlockDialog, authHeader, contentReplacedNotice, currentEpoch, reloadEditorLatest } from './state';
+	import { regions, init, layersOpen, activeRegion, select, addBlockDialog, authHeader, contentReplacedNotice, currentEpoch, reloadEditorLatest, previewLinksModalOpen } from './state';
 	import Region from './Region.svelte';
 	import LayerMenu from './LayerMenu.svelte';
 	import AddBlockDialog from './AddBlockDialog.svelte';
 	import LayoutDialog from './LayoutDialog.svelte';
+	import PreviewLinksModal from './PreviewLinksModal.svelte';
 	import Toolbar from './Toolbar.svelte';
 	import SettingsSidebar from './SettingsSidebar.svelte';
 	import TourPopover from '$components/TourPopover.svelte';
@@ -237,6 +238,10 @@
 	{/if}
 
 	<LayoutDialog />
+
+	{#if $previewLinksModalOpen}
+		<PreviewLinksModal />
+	{/if}
 
 	<TourPopover />
 	<NotificationCenter />

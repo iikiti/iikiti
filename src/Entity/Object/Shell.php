@@ -6,6 +6,7 @@ namespace iikiti\CMS\Entity\Object;
 
 use ApiPlatform\Metadata\ApiResource;
 use Doctrine\ORM\Mapping as ORM;
+use iikiti\CMS\Content\Publishing\Attribute\PublishableObject;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Repository\Object\ShellRepository;
 
@@ -19,6 +20,7 @@ use iikiti\CMS\Repository\Object\ShellRepository;
 #[ORM\Entity(repositoryClass: ShellRepository::class)]
 #[ORM\Table(name: 'object_lookup')]
 #[ApiResource]
+#[PublishableObject(supportsUnpublish: true, publishOnCreate: false)]
 class Shell extends DbObject
 {
 	public const ROLE_HEADER = 'header';

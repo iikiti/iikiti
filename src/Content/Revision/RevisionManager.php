@@ -6,6 +6,7 @@ namespace iikiti\CMS\Content\Revision;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Revision\Diff\BlockTreeDiffer;
 use iikiti\CMS\Content\Revision\Target\RevisionTargetProviderInterface;
 use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
@@ -36,6 +37,7 @@ final readonly class RevisionManager
 		private RevisionPreviewRenderer $previewRenderer,
 		private PresenceStore $presence,
 		private ?AuditRecorder $auditRecorder = null,
+		private readonly ?ContentPublishingManager $publishingManager = null,
 	) {
 	}
 
@@ -218,7 +220,7 @@ final readonly class RevisionManager
 			$this->recorder->markDraftCaptured($target, $restoredDraft, $user, $now);
 
 			$publishedRevision = null;
-			if ($publish) {
+			if ($publish && null === $this->publishingManager) {
 				$provider->publishChannels($target, $effectiveScope);
 				$publishKind = !$effectiveScope->includesBlocks() ? RevisionKind::SettingsPublish : RevisionKind::Publish;
 				$publishedRevision = $this->recorder->record(
@@ -256,6 +258,15 @@ final readonly class RevisionManager
 		}
 
 		if (true === $outcome['ok']) {
+			if ($publish && null !== $this->publishingManager) {
+				$pubOutcome = $this->publishingManager->requestPublish($type, $id, $user);
+				$outcome['published'] = true === $pubOutcome['ok'];
+				$outcome['publishingState'] = $pubOutcome['publishingState'];
+				if (!$pubOutcome['ok']) {
+					$outcome['workflowRequired'] = true;
+					$outcome['error'] = $pubOutcome['error'] ?? 'Approval workflow required before publishing.';
+				}
+			}
 			$this->presence->setContentReplaced($type, $id, (int) $outcome['epoch'], (int) $outcome['revisionNumber'], $user->getUsername());
 			$this->auditRecorder?->record(
 				summary: sprintf('Restored %s #%d to revision #%d (%s)%s', $type, $id, $revisionNumber, $outcome['scope'], $publish ? ' and published' : ''),

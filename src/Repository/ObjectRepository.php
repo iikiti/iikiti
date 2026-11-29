@@ -9,6 +9,7 @@ use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
+use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Interfaces\SearchableRepositoryInterface;
@@ -18,6 +19,7 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Search\Service\SearchResult;
 use iikiti\CMS\Service\DatabaseCacheManager;
 use iikiti\CMS\Trait\RepositoryOptionCheckTrait;
+use Symfony\Contracts\Service\Attribute\Required;
 
 /**
  * Repository for database objects.
@@ -32,6 +34,8 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 {
 	use RepositoryOptionCheckTrait;
 
+	private ?PublishedContentContext $publishedContext = null;
+
 	public function __construct(
 		ManagerRegistry $registry,
 		private SiteRegistry $siteRegistry,
@@ -39,6 +43,12 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		string $entityClass = DbObject::class,
 	) {
 		parent::__construct($registry, $entityClass);
+	}
+
+	#[Required]
+	public function setPublishedContentContext(PublishedContentContext $publishedContext): void
+	{
+		$this->publishedContext = $publishedContext;
 	}
 
 	public function getCreator(DbObject $object): ?User
@@ -65,7 +75,12 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		$qb = new OrmQueryBuilder($this->getEntityManager());
 		$qb->select($alias)->from($this->getEntityName(), $alias, $indexBy);
 
-		return $filterBySite ? $this->__filterBySite($qb) : $qb;
+		if ($filterBySite) {
+			$this->__filterBySite($qb);
+		}
+		$this->_applyPublishedQueryBuilderOptions($qb, $alias, $options);
+
+		return $qb;
 	}
 
 	/**
@@ -320,10 +335,15 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	 */
 	protected function _executeAndCache(QueryBuilder $qb, array $context): array
 	{
-		$query = $qb->getQuery();
-		$this->_applyCache($query, $context);
+		$options = is_array($context['options'] ?? null) ? $context['options'] : [];
+		$context['_published_override'] = $this->_publishedOverrideKey($options);
 
-		return $query->getResult();
+		return $this->_withPublishedScope($options, function () use ($qb, $context): array {
+			$query = $qb->getQuery();
+			$this->_applyCache($query, $context);
+
+			return $query->getResult();
+		});
 	}
 
 	/**
@@ -335,10 +355,107 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	 */
 	protected function _executeAndCacheOne(QueryBuilder $qb, array $context): ?object
 	{
-		$query = $qb->getQuery();
-		$this->_applyCache($query, $context);
+		$options = is_array($context['options'] ?? null) ? $context['options'] : [];
+		$context['_published_override'] = $this->_publishedOverrideKey($options);
 
-		return $query->getOneOrNullResult();
+		return $this->_withPublishedScope($options, function () use ($qb, $context): ?object {
+			$query = $qb->getQuery();
+			$this->_applyCache($query, $context);
+
+			return $query->getOneOrNullResult();
+		});
+	}
+
+	/**
+	 * @param array<string,mixed> $options
+	 */
+	private function _applyPublishedQueryBuilderOptions(QueryBuilder $qb, string $alias, array $options): void
+	{
+		$filterByPublished = $this->_checkOption('filterByPublished', $options, \Closure::fromCallable([$this, '_typeCheck_bool']));
+		$publishStates = $this->_checkOption('publishStates', $options, \Closure::fromCallable([$this, '_typeCheck_stringList']));
+		$accessibleTo = $this->_checkOption('accessibleTo', $options, \Closure::fromCallable([$this, '_typeCheck_user']));
+		$publishedAt = $this->_checkOption('publishedAt', $options, \Closure::fromCallable([$this, '_typeCheck_nullableDateTime']));
+
+		if (is_array($publishStates) && [] !== $publishStates) {
+			$qb->andWhere($alias.'.publishState IN (:_publishStates)')
+				->setParameter('_publishStates', array_values($publishStates));
+		}
+
+		if ($accessibleTo instanceof User) {
+			$creatorId = $accessibleTo->getId();
+			if (null !== $creatorId) {
+				$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = true AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_accessNow)) OR %1$s.creator_id = :_accessCreatorId)', $alias))
+					->setParameter('_accessNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')))
+					->setParameter('_accessCreatorId', $creatorId);
+			} else {
+				$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = true AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_accessNow)))', $alias))
+					->setParameter('_accessNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+			}
+
+			return;
+		}
+
+		if (true === $filterByPublished && null === $publishedAt && (null === $publishStates || [] === $publishStates)) {
+			$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = true AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_pubNow)))', $alias))
+				->setParameter('_pubNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+		}
+	}
+
+	/**
+	 * @template TResult
+	 *
+	 * @param array<string,mixed>  $options
+	 * @param callable(): TResult  $callback
+	 *
+	 * @return TResult
+	 */
+	private function _withPublishedScope(array $options, callable $callback): mixed
+	{
+		if (null === $this->publishedContext) {
+			return $callback();
+		}
+
+		$filterByPublished = $options['filterByPublished'] ?? null;
+		$publishedAt = $options['publishedAt'] ?? null;
+		$publishStates = $options['publishStates'] ?? null;
+		$accessibleTo = $options['accessibleTo'] ?? null;
+
+		if (is_array($publishStates) && [] !== $publishStates) {
+			return $this->publishedContext->runUnfiltered($callback);
+		}
+		if ($accessibleTo instanceof User) {
+			return $this->publishedContext->runUnfiltered($callback);
+		}
+		if ($publishedAt instanceof \DateTimeInterface) {
+			return $this->publishedContext->runAsOf(\DateTimeImmutable::createFromInterface($publishedAt), $callback);
+		}
+		if (false === $filterByPublished) {
+			return $this->publishedContext->runUnfiltered($callback);
+		}
+		if (true === $filterByPublished) {
+			return $this->publishedContext->runLiveOnly($callback);
+		}
+
+		return $callback();
+	}
+
+	/** @param array<string,mixed> $options */
+	private function _publishedOverrideKey(array $options): string
+	{
+		if (is_array($options['publishStates'] ?? null) && [] !== $options['publishStates']) {
+			return 'states:'.implode(',', $options['publishStates']);
+		}
+		if (($options['accessibleTo'] ?? null) instanceof User) {
+			return 'user:'.(string) ($options['accessibleTo']->getId() ?? 'anon');
+		}
+		if (($options['publishedAt'] ?? null) instanceof \DateTimeInterface) {
+			return 'as_of:'.$options['publishedAt']->format(\DateTimeInterface::ATOM);
+		}
+		if (array_key_exists('filterByPublished', $options) && null !== $options['filterByPublished']) {
+			return $options['filterByPublished'] ? 'live' : 'unfiltered';
+		}
+
+		return 'inherit';
 	}
 
 	/**

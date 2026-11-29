@@ -40,7 +40,7 @@ class PageRepository extends ObjectRepository
 
 		$connection = $this->getEntityManager()->getConnection();
 		$rawIds = $connection->fetchFirstColumn(
-			'SELECT id FROM object_lookup WHERE site_id = :siteId AND type = :type AND id > :afterId ORDER BY id ASC LIMIT :limit',
+			'SELECT o.id FROM object_lookup o WHERE o.site_id = :siteId AND o.type = :type AND (o.is_published IS NULL OR (o.is_published = true AND (o.unpublish_at IS NULL OR o.unpublish_at > CURRENT_TIMESTAMP))) AND o.id > :afterId ORDER BY o.id ASC LIMIT :limit',
 			[
 				'siteId' => $siteId,
 				'type' => 'page',

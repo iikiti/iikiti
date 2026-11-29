@@ -53,6 +53,11 @@ final readonly class PublicPageApiProxy
 		return $this->render($request, '/api/public/render/pages/'.rawurlencode($slug));
 	}
 
+	public function preview(Request $request, string $tokenId): Response
+	{
+		return $this->render($request, '/api/public/render/preview/'.rawurlencode($tokenId), previewMode: true);
+	}
+
 	public function proxyJsonDocument(Request $request, string $apiPath, string $expectedContentType): Response
 	{
 		return $this->proxyDiscoveryDocument($request, $apiPath, $expectedContentType);
@@ -119,7 +124,7 @@ final readonly class PublicPageApiProxy
 		}
 	}
 
-	private function render(Request $request, string $path, bool $forceTokenRefresh = false): Response
+	private function render(Request $request, string $path, bool $forceTokenRefresh = false, bool $previewMode = false): Response
 	{
 		$siteHost = strtolower($request->getHost());
 		$guestToken = $this->guestTokens->issue($siteHost);
@@ -132,7 +137,10 @@ final readonly class PublicPageApiProxy
 
 		$tokenInfo = ['token' => $guestToken, 'from_session_cache' => false];
 		try {
-			$tokenInfo = $this->resolveApiToken($request, $siteHost, $guestToken, $forceTokenRefresh);
+			// Preview requests must ALWAYS authenticate as GuestApiUser (never forward session/user tokens).
+			$tokenInfo = $previewMode
+				? ['token' => $guestToken, 'from_session_cache' => false]
+				: $this->resolveApiToken($request, $siteHost, $guestToken, $forceTokenRefresh);
 			$apiToken = $tokenInfo['token'];
 			$mainQuery = $request->query->all();
 			$mainQuery['_iikiti_fragment_id'] = '@main';
@@ -218,7 +226,20 @@ final readonly class PublicPageApiProxy
 			} catch (\Throwable) {
 			}
 
-			return new DomHtmlResponse($document, Response::HTTP_OK, ['Cache-Control' => 'private, no-store']);
+			$responseHeaders = ['Cache-Control' => 'private, no-store'];
+			if ($previewMode) {
+				$responseHeaders = [
+					'Cache-Control' => 'private, no-store, max-age=0',
+					'CDN-Cache-Control' => 'no-store',
+					'X-Robots-Tag' => 'noindex, nofollow, noarchive',
+					'Referrer-Policy' => 'no-referrer',
+				];
+			} elseif (true === ($rawManifest['restricted'] ?? false)) {
+				$request->attributes->set('_iikiti_restricted_response', true);
+				$responseHeaders['X-Robots-Tag'] = 'noindex, nofollow';
+			}
+
+			return new DomHtmlResponse($document, Response::HTTP_OK, $responseHeaders);
 		} catch (\Throwable $exception) {
 			if ($tokenInfo['from_session_cache'] && !$forceTokenRefresh && $this->isUnauthorizedException($exception)) {
 				$this->sessionTokens->invalidateCachedToken($request, $siteHost);

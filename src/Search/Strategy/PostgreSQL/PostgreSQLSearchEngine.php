@@ -430,7 +430,8 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 			$tsVectorExpr,
 			$dataExpr
 		))->from($fromTable, 'o')
-			->where("lower(o.type) <> 'apitoken'");
+			->where("lower(o.type) <> 'apitoken'")
+			->andWhere('(o.is_published IS NULL OR (o.is_published = true AND (o.unpublish_at IS NULL OR o.unpublish_at > CURRENT_TIMESTAMP)))');
 
 		foreach ($joins as $alias => $join) {
 			$qb->leftJoin('o', $join['table'], $alias, $join['condition']);

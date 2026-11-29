@@ -207,6 +207,18 @@ class WorkflowInstance
 		$this->touch();
 	}
 
+	public function terminate(string $reason): void
+	{
+		$reason = trim($reason);
+		if ('' === $reason || mb_strlen($reason) > 512) {
+			throw new \InvalidArgumentException('A workflow termination requires a reason of at most 512 characters.');
+		}
+		$this->executionState = 'terminated';
+		$this->pauseReason = $reason;
+		$this->pauseType = 'manual';
+		$this->touch();
+	}
+
 	public function getIdempotencyKey(): ?string
 	{
 		return $this->idempotencyKey;

@@ -64,6 +64,16 @@ final readonly class ResponseHeaderApplicator
 			$response->headers->set($name, $value);
 		}
 
+		if (true === $request->attributes->get('_iikiti_preview_response')) {
+			$response->headers->set('Cache-Control', 'private, no-store, max-age=0');
+			$response->headers->set('CDN-Cache-Control', 'no-store');
+			$response->headers->set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+			$response->headers->set('Referrer-Policy', 'no-referrer');
+		} elseif (true === $request->attributes->get('_iikiti_restricted_response')) {
+			$response->headers->set('Cache-Control', 'private, no-store');
+			$response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+		}
+
 		if (null !== $nonce && !$response instanceof StreamedResponse && !$response instanceof BinaryFileResponse && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
 			$html = $response->getContent();
 			if (is_string($html) && '' !== $html) {

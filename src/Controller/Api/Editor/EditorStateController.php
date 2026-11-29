@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api\Editor;
 
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Revision\ContentAccessPolicy;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\DbObject;
@@ -49,6 +50,7 @@ class EditorStateController extends AppController
 		ContainerInterface $container,
 		#[AutowireIterator('iikiti.cms.editor_settings_handler')]
 		private readonly iterable $settingsHandlers = [],
+		private readonly ?ContentPublishingManager $publishingManager = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -149,6 +151,9 @@ class EditorStateController extends AppController
 		$tree = is_array($payload['tree'] ?? null) ? $this->stripCssPreviewData($payload['tree']) : [];
 
 		$result = $workflows->default()->save($type, (int) $id, $tree, $request->headers->get('If-Match'), $user);
+		if (true === ($result['ok'] ?? false)) {
+			$this->publishingManager?->onDraftSaved($type, (int) $id, $user);
+		}
 
 		return $this->json($result, $result['conflict'] ? Response::HTTP_CONFLICT : Response::HTTP_OK);
 	}
@@ -163,6 +168,15 @@ class EditorStateController extends AppController
 		[$type, $id, $forbidden] = $this->resolveContext($user, $request, $permissionChecker, 'publish');
 		if (null !== $forbidden || !$user instanceof User) {
 			return $forbidden ?? $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+
+		if (null !== $this->publishingManager) {
+			$outcome = $this->publishingManager->requestPublish($type, (int) $id, $user);
+			if (!$outcome['ok']) {
+				return $this->json($outcome, Response::HTTP_CONFLICT);
+			}
+
+			return $this->json($outcome);
 		}
 
 		$result = $workflows->default()->publish($type, (int) $id, $user);
@@ -221,6 +235,7 @@ class EditorStateController extends AppController
 
 		$result = $settingsManager->save($target, $values, null === $version ? null : (string) $version, $user);
 		if ($result['ok']) {
+			$this->publishingManager?->onDraftSaved('page' === $targetType ? 'object' : $targetType, $targetId, $user);
 			$auditRecorder?->record(
 				summary: sprintf('Saved %s settings draft for #%d', $targetType, $targetId),
 				action: 'updated',
@@ -276,6 +291,15 @@ class EditorStateController extends AppController
 			if (null !== $errorResponse) {
 				return $errorResponse;
 			}
+		}
+
+		if (null !== $this->publishingManager) {
+			$outcome = $this->publishingManager->requestPublish('page' === $targetType ? 'object' : $targetType, $targetId, $user);
+			if (!$outcome['ok']) {
+				return $this->json($outcome, Response::HTTP_CONFLICT);
+			}
+
+			return $this->json($outcome);
 		}
 
 		$result = $settingsManager->publish($target, $ifMatch, $user);

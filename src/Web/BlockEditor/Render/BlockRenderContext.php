@@ -42,29 +42,31 @@ final class BlockRenderContext
 		public readonly ?RenderCacheTagCollector $renderCacheTags = null,
 		/** @var array<int,array<string,mixed>> */
 		public readonly array $prefetchedAssets = [],
+		public readonly bool $previewMode = false,
+		public readonly ?\DateTimeImmutable $previewAt = null,
 	) {
 	}
 
 	public function withEditorMode(bool $editorMode): self
 	{
-		return new self($editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $this->prefetchedEmbeds, $this->renderCacheTags, $this->prefetchedAssets);
+		return new self($editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $this->prefetchedEmbeds, $this->renderCacheTags, $this->prefetchedAssets, $this->previewMode, $this->previewAt);
 	}
 
 	/** @param array<string,string> $embeds */
 	public function withPrefetchedEmbeds(array $embeds): self
 	{
-		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $embeds, $this->renderCacheTags, $this->prefetchedAssets);
+		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $embeds, $this->renderCacheTags, $this->prefetchedAssets, $this->previewMode, $this->previewAt);
 	}
 
 	/** @param array<int,array<string,mixed>> $assets */
 	public function withPrefetchedAssets(array $assets): self
 	{
-		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $this->prefetchedEmbeds, $this->renderCacheTags, $assets);
+		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $this->prefetchedEmbeds, $this->renderCacheTags, $assets, $this->previewMode, $this->previewAt);
 	}
 
 	public function withRenderCacheTags(?RenderCacheTagCollector $tags): self
 	{
-		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $this->prefetchedEmbeds, $tags, $this->prefetchedAssets);
+		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $this->prefetchedEmbeds, $tags, $this->prefetchedAssets, $this->previewMode, $this->previewAt);
 	}
 
 	/**
@@ -74,6 +76,6 @@ final class BlockRenderContext
 	 */
 	public function withItem(mixed $item): self
 	{
-		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $item, $this->queryDepth + 1, $this->customCssCollector, $this->prefetchedEmbeds, $this->renderCacheTags, $this->prefetchedAssets);
+		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $item, $this->queryDepth + 1, $this->customCssCollector, $this->prefetchedEmbeds, $this->renderCacheTags, $this->prefetchedAssets, $this->previewMode, $this->previewAt);
 	}
 }

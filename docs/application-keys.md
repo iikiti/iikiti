@@ -103,6 +103,16 @@ secrets to rotate signing keys seamlessly: the first secret signs new URLs while
 all configured secrets verify existing valid URLs until they expire. If empty,
 `AssetSignedUrlService` falls back to `APP_SECRET`.
 
+### `PREVIEW_SIGNING_SECRET`
+
+`PREVIEW_SIGNING_SECRET` signs time-limited shareable draft/revision/scheduled
+preview URLs (`/_preview/{tokenId}`) using Symfony's `UriSigner`
+(`PreviewLinkSigner`). Like `ASSET_SIGNING_SECRET`, it supports seamless secret
+rotation via a comma-separated list (first signs, all verify) and falls back to
+`APP_SECRET` if unset. Rotating or changing `PREVIEW_SIGNING_SECRET` without
+keeping the prior secret in the list immediately invalidates outstanding preview
+links. See [`editorial-workflows-and-previews.md`](editorial-workflows-and-previews.md).
+
 ### `MESSENGER_SIGNING_SECRET`
 
 `MESSENGER_SIGNING_SECRET` signs queued Symfony Messenger envelopes across the

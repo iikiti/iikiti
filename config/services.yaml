@@ -16,6 +16,12 @@ parameters:
     asset_storage_driver: '%env(default:asset_storage_driver_default:ASSET_STORAGE_DRIVER)%'
     asset_signing_secret_default: ''
     asset_signing_secret: '%env(default:asset_signing_secret_default:ASSET_SIGNING_SECRET)%'
+    preview_signing_secret_default: ''
+    preview_signing_secret: '%env(default:preview_signing_secret_default:PREVIEW_SIGNING_SECRET)%'
+    preview_link_default_ttl_seconds_default: 259200
+    preview_link_default_ttl_seconds: '%env(int:default:preview_link_default_ttl_seconds_default:PREVIEW_LINK_DEFAULT_TTL_SECONDS)%'
+    preview_link_max_ttl_seconds_default: 2592000
+    preview_link_max_ttl_seconds: '%env(int:default:preview_link_max_ttl_seconds_default:PREVIEW_LINK_MAX_TTL_SECONDS)%'
     asset_delivery_mode_default: 'proxy'
     asset_delivery_mode: '%env(default:asset_delivery_mode_default:ASSET_DELIVERY_MODE)%'
     asset_cdn_base_url_default: ''

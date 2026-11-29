@@ -127,7 +127,7 @@ final class RenderedFragmentCache
 	/** @param array<string,mixed> $node */
 	private function scopeFor(array $node, BlockRenderContext $context): ?string
 	{
-		if ($context->editorMode || $context->canEdit || null === $context->site) {
+		if ($context->editorMode || $context->canEdit || $context->previewMode || null === $context->site) {
 			return null;
 		}
 

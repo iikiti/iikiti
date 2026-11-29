@@ -15,6 +15,7 @@ final class WorkflowAdminExtension implements AdminExtensionInterface
 			AdminMenuItem::create('Workflows', '/workflows/definitions', 'workflow', 75, [
 				AdminMenuItem::create('Definitions', '/workflows/definitions', null, 76, [], 'ROLE_SITE_MANAGER'),
 				AdminMenuItem::create('Task inbox', '/workflows/tasks', null, 77, [], 'ROLE_USER'),
+				AdminMenuItem::create('Editorial publishing', '/content/publishing', null, 78, [], 'ROLE_EDITOR'),
 			], 'ROLE_USER'),
 		];
 	}
@@ -40,6 +41,13 @@ final class WorkflowAdminExtension implements AdminExtensionInterface
 				type: 'custom',
 				component: 'WorkflowTasks',
 				permission: 'ROLE_USER',
+			),
+			new AdminScreen(
+				path: '/content/publishing',
+				title: 'Editorial publishing & policies',
+				type: 'custom',
+				component: 'EditorialPublishing',
+				permission: 'ROLE_EDITOR',
 			),
 		];
 	}

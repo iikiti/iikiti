@@ -65,6 +65,10 @@ export const blockTypes = derived(state, ($) => $.blockTypes);
 export const regions = derived(state, ($) => $.regions);
 export const editorConfig = derived(state, ($) => $.config);
 export const canPublish = derived(state, ($) => $.config['canPublish']);
+export const publishingConfig = derived(state, ($) => /** @type {Record<string, any> | null} */ ($.config['publishing'] ?? null));
+export const publishingStatusOverride = writable(null);
+export const publishingStatus = derived([publishingConfig, publishingStatusOverride], ([$cfg, $ovr]) => $ovr ?? $cfg?.status ?? null);
+export const previewLinksModalOpen = writable(false);
 export const currentEpoch = derived(state, ($) => Number($.config['epoch'] ?? 0));
 export const contentReplacedNotice = writable(null);
 
@@ -1002,6 +1006,120 @@ async function saveSettingsDraft(current) {
 		settingsHasDraft: true,
 	}));
 	return data;
+}
+
+export async function refreshPublishingStatus() {
+	const cfg = get(publishingConfig);
+	const url = cfg?.endpoints?.status;
+	if (!url) return null;
+	const res = await fetch(url, {
+		credentials: 'same-origin',
+		headers: { ...authHeader(get(apiToken)) },
+	});
+	const data = await res.json().catch(() => null);
+	if (res.ok && data) {
+		publishingStatusOverride.set(data);
+		return data;
+	}
+	return null;
+}
+
+export async function selectPublishingWorkflow(workflowDefinitionId) {
+	const cfg = get(publishingConfig);
+	const url = cfg?.endpoints?.selectWorkflow;
+	if (!url) return false;
+	const res = await fetch(url, {
+		method: 'POST',
+		credentials: 'same-origin',
+		headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
+		body: JSON.stringify({ workflowDefinitionId }),
+	});
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok) {
+		notifications.notify({ message: data.error ? String(data.error) : 'Could not switch workflow', type: 'error' });
+		return false;
+	}
+	publishingStatusOverride.set(data);
+	notifications.notify({ message: 'Editorial workflow updated', type: 'success' });
+	return true;
+}
+
+export async function applyPublishingTransition(transition, payload = {}) {
+	const cfg = get(publishingConfig);
+	const base = cfg?.endpoints?.transitionBase;
+	if (!base) return false;
+	const res = await fetch(`${base}/${encodeURIComponent(transition)}`, {
+		method: 'POST',
+		credentials: 'same-origin',
+		headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
+		body: JSON.stringify(payload),
+	});
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok) {
+		notifications.notify({ message: data.error ? String(data.error) : 'Transition failed', type: 'error' });
+		return false;
+	}
+	publishingStatusOverride.set(data);
+	notifications.notify({ message: `Transitioned to ${data.lifecycleState}`, type: 'success' });
+	return true;
+}
+
+export async function schedulePublishing(publishAt, unpublishAt = null) {
+	const cfg = get(publishingConfig);
+	const url = cfg?.endpoints?.schedule;
+	if (!url) return false;
+	const res = await fetch(url, {
+		method: 'POST',
+		credentials: 'same-origin',
+		headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
+		body: JSON.stringify({ publishAt, unpublishAt }),
+	});
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok) {
+		notifications.notify({ message: data.error ? String(data.error) : 'Schedule update failed', type: 'error' });
+		return false;
+	}
+	publishingStatusOverride.set(data);
+	notifications.notify({ message: 'Publish schedule updated', type: 'success' });
+	return true;
+}
+
+export async function cancelPublishingSchedule() {
+	const cfg = get(publishingConfig);
+	const url = cfg?.endpoints?.schedule;
+	if (!url) return false;
+	const res = await fetch(url, {
+		method: 'DELETE',
+		credentials: 'same-origin',
+		headers: { ...authHeader(get(apiToken)) },
+	});
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok) {
+		notifications.notify({ message: data.error ? String(data.error) : 'Could not cancel schedule', type: 'error' });
+		return false;
+	}
+	publishingStatusOverride.set(data);
+	notifications.notify({ message: 'Publish schedule cancelled', type: 'info' });
+	return true;
+}
+
+export async function reopenArchivedPublishing() {
+	const cfg = get(publishingConfig);
+	const url = cfg?.endpoints?.reopen;
+	if (!url) return false;
+	const res = await fetch(url, {
+		method: 'POST',
+		credentials: 'same-origin',
+		headers: { ...authHeader(get(apiToken)) },
+	});
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok) {
+		notifications.notify({ message: data.error ? String(data.error) : 'Could not reopen item', type: 'error' });
+		return false;
+	}
+	publishingStatusOverride.set(data);
+	notifications.notify({ message: 'Reopened as draft', type: 'success' });
+	return true;
 }
 
 async function publishSettings(current) {

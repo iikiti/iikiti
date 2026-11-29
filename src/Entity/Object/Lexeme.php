@@ -4,6 +4,7 @@ namespace iikiti\CMS\Entity\Object;
 
 use ApiPlatform\Metadata\ApiResource;
 use Doctrine\ORM\Mapping as ORM;
+use iikiti\CMS\Content\Publishing\Attribute\PublishableObject;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Repository\Object\LexemeRepository;
 
@@ -13,6 +14,7 @@ use iikiti\CMS\Repository\Object\LexemeRepository;
 #[ORM\Entity(repositoryClass: LexemeRepository::class)]
 #[ORM\Table(name: 'object_lookup')]
 #[ApiResource]
+#[PublishableObject(supportsUnpublish: true, publishOnCreate: false)]
 class Lexeme extends DbObject
 {
 }

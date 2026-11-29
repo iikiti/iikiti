@@ -8,6 +8,7 @@ use iikiti\CMS\Cache\CachingStrategyRegistry;
 use iikiti\CMS\Cache\Strategy\DoctrineResultCacheStrategy;
 use iikiti\CMS\Cache\Strategy\NoCacheStrategy;
 use iikiti\CMS\Cache\StrategyMetadata;
+use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Registry\SiteRegistry;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -35,6 +36,7 @@ class DatabaseCacheManager
 		private readonly CachingStrategyRegistry $strategyRegistry,
 		#[Autowire('%iikiti_cache.default_ttl%')]
 		private readonly int $defaultTTL = 300,
+		private readonly ?PublishedContentContext $publishedContext = null,
 	) {
 		$this->fallbackStrategy = new NoCacheStrategy();
 	}
@@ -44,6 +46,13 @@ class DatabaseCacheManager
 	 */
 	public function isCachingEnabled(array $options): bool
 	{
+		if (null !== $this->publishedContext && ($this->publishedContext->isAsOf() || $this->publishedContext->isUserScoped())) {
+			return false;
+		}
+		if (null !== ($options['publishedAt'] ?? null) || null !== ($options['accessibleTo'] ?? null)) {
+			return false;
+		}
+
 		return $this->getStrategy()->isEnabled($options);
 	}
 
@@ -101,6 +110,10 @@ class DatabaseCacheManager
 		$hashContext = $context;
 		$dependentClasses = $hashContext['dependentClasses'] ?? null;
 		unset($hashContext['options'], $hashContext['cache'], $hashContext['dependentClasses']);
+		if (null !== $this->publishedContext) {
+			$hashContext['_published_scope'] = $this->publishedContext->cacheDiscriminator();
+			$hashContext['_access_scope'] = $this->publishedContext->getAccessScope();
+		}
 		if (is_array($dependentClasses) && [] !== $dependentClasses) {
 			$depGenerations = [];
 			foreach ($dependentClasses as $dependentClass) {

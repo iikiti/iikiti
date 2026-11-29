@@ -128,6 +128,10 @@ All routes are under `/api/admin/workflows` and require per-operation policy/sit
 - `POST /definitions/{id}/assignments/{siteId}`, `POST /definitions/{id}/fork`, `POST /definitions/{id}/archive`
 - `POST /instances`, `GET /instances/{id}`, `POST /instances/{id}/transitions/{name}`
 - `GET /tasks`, `GET /tasks/sites`, `POST /tasks/{id}/claim`, `POST /tasks/{id}/release`
+- `GET|PUT|DELETE /content-policies` (per-site/per-object-type editorial workflow defaults)
+- `GET /recommendations`, `POST /recommendations/{pluginSlug}/{key}/apply`, `POST /recommendations/{pluginSlug}/{key}/dismiss`
+
+Editorial publishing workflows (`metadata.contentPublishing: true`) are started and transitioned through `/api/content/publishing/*` rather than generic `POST /instances`; see [`editorial-workflows-and-previews.md`](editorial-workflows-and-previews.md).
 
 Transition requests accept form `data` only for a place schema; Symfony Form validation rejects missing required values and extra fields. Transition IDs are checked against enabled transitions and policy guards. The API returns 409 for stale optimistic-lock updates and 202 when an unavailable plugin pauses an instance.
 

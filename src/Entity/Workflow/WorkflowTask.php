@@ -182,6 +182,16 @@ class WorkflowTask
 		$this->touch();
 	}
 
+	public function cancel(): void
+	{
+		if (!in_array($this->status, ['open', 'claimed'], true)) {
+			return;
+		}
+		$this->status = 'cancelled';
+		$this->completedAt = new \DateTimeImmutable();
+		$this->touch();
+	}
+
 	public function unclaim(User $user): void
 	{
 		if ('claimed' !== $this->status || $this->claimedBy?->getId() !== $user->getId()) {

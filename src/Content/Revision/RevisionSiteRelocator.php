@@ -52,6 +52,15 @@ final readonly class RevisionSiteRelocator
 		}
 		$this->ensureDestinationPartitions($targetId, $oldSiteId, $newSiteId);
 
+		$this->connection->executeStatement(
+			sprintf('UPDATE %s SET site_id = :new WHERE object_id = :id', $this->tableNames->resolve('content_publishing_states')),
+			['new' => $newSiteId, 'id' => $targetId],
+		);
+		$this->connection->executeStatement(
+			sprintf('UPDATE %s SET revoked_at = CURRENT_TIMESTAMP WHERE object_id = :id AND revoked_at IS NULL', $this->tableNames->resolve('content_preview_links')),
+			['id' => $targetId],
+		);
+
 		return (int) $this->connection->executeStatement(
 			sprintf(
 				'UPDATE %s SET site_id = :new WHERE site_id = :old AND target_type IN (:types) AND target_id = :id',

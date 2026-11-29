@@ -73,9 +73,18 @@ final class WorkflowGraphCompiler
 			if (!is_string($id) || !preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/D', $id)) {
 				throw new \InvalidArgumentException('Workflow place IDs must be stable identifiers.');
 			}
-			$metadata = $this->validateMetadata($metadata, ['label', 'form', 'humanTask', 'mfaFactorKey']);
+			$metadata = $this->validateMetadata($metadata, ['label', 'form', 'humanTask', 'mfaFactorKey', 'publishingRole', 'liveState', 'visibility']);
 			if (isset($metadata['mfaFactorKey']) && !$this->isProviderKey($metadata['mfaFactorKey'])) {
 				throw new \InvalidArgumentException(sprintf('Workflow place "%s" references an invalid MFA factor key.', $id));
+			}
+			if (isset($metadata['publishingRole']) && (!is_string($metadata['publishingRole']) || !in_array($metadata['publishingRole'], ['draft', 'review', 'approved', 'scheduled', 'published', 'archived'], true))) {
+				throw new \InvalidArgumentException(sprintf('Workflow place "%s" has an invalid publishingRole.', $id));
+			}
+			if (isset($metadata['liveState']) && !is_bool($metadata['liveState'])) {
+				throw new \InvalidArgumentException(sprintf('Workflow place "%s" liveState must be boolean.', $id));
+			}
+			if (isset($metadata['visibility'])) {
+				$this->validatePlaceVisibility($metadata['visibility'], $id, true === ($metadata['liveState'] ?? false));
 			}
 			if (isset($metadata['form'])) {
 				$this->validateForm($metadata['form'], $this->isMfaGraph($document));
@@ -152,10 +161,13 @@ final class WorkflowGraphCompiler
 
 		$initialPlaces = $this->placeList($document['initialPlaces'] ?? null, 'initial');
 		$finalPlaces = $this->placeList($document['finalPlaces'] ?? null, 'final');
-		$workflowMetadata = $this->validateMetadata($document['metadata'] ?? [], ['label', 'policyKey', 'mode', 'assetProcessor']);
+		$workflowMetadata = $this->validateMetadata($document['metadata'] ?? [], ['label', 'policyKey', 'mode', 'assetProcessor', 'contentPublishing']);
 		$workflowMetadata['mode'] ??= 'durable';
 		if (!in_array($workflowMetadata['mode'], ['durable', 'session'], true)) {
 			throw new \InvalidArgumentException('Workflow mode must be durable or session.');
+		}
+		if (isset($workflowMetadata['contentPublishing']) && !is_bool($workflowMetadata['contentPublishing'])) {
+			throw new \InvalidArgumentException('Workflow metadata "contentPublishing" must be boolean.');
 		}
 		foreach (['policyKey'] as $key) {
 			if (isset($workflowMetadata[$key]) && !$this->isProviderKey($workflowMetadata[$key])) {
@@ -169,6 +181,9 @@ final class WorkflowGraphCompiler
 		$graph = new WorkflowGraph($places, $transitions, $initialPlaces, $finalPlaces, $placesMetadata, $workflowMetadata);
 		if (isset($workflowMetadata['assetProcessor'])) {
 			$this->validateAssetProcessorGraph($graph);
+		}
+		if (true === ($workflowMetadata['contentPublishing'] ?? false)) {
+			$this->validateContentPublishingGraph($graph);
 		}
 
 		return $graph;
@@ -417,6 +432,73 @@ final class WorkflowGraphCompiler
 			if (!$this->isProviderKey($key)) {
 				throw new \InvalidArgumentException(sprintf('Transition "%s" contains an invalid guard key.', $transitionName));
 			}
+		}
+	}
+
+	private function validatePlaceVisibility(mixed $visibility, string $placeId, bool $isLiveState): void
+	{
+		if (!is_array($visibility)) {
+			throw new \InvalidArgumentException(sprintf('Workflow place "%s" visibility metadata must be an object.', $placeId));
+		}
+		$unknown = array_diff(array_keys($visibility), ['public', 'roles', 'permissions', 'allowCreator', 'allowTaskAssignee']);
+		if ([] !== $unknown) {
+			throw new \InvalidArgumentException(sprintf('Unsupported visibility property "%s" on place "%s".', (string) reset($unknown), $placeId));
+		}
+		foreach (['public', 'allowCreator', 'allowTaskAssignee'] as $flag) {
+			if (isset($visibility[$flag]) && !is_bool($visibility[$flag])) {
+				throw new \InvalidArgumentException(sprintf('Visibility "%s" on place "%s" must be boolean.', $flag, $placeId));
+			}
+		}
+		if (true === ($visibility['public'] ?? false) && !$isLiveState) {
+			throw new \InvalidArgumentException(sprintf('Non-live workflow place "%s" cannot set visibility.public = true.', $placeId));
+		}
+		if (isset($visibility['roles'])) {
+			if (!is_array($visibility['roles']) || !array_is_list($visibility['roles']) || count($visibility['roles']) > 32) {
+				throw new \InvalidArgumentException(sprintf('Visibility roles on place "%s" must be a list of at most 32 role keys.', $placeId));
+			}
+			foreach ($visibility['roles'] as $role) {
+				if (!is_string($role) || 1 !== preg_match('/^[A-Z][A-Z0-9_]{1,127}$/D', $role)) {
+					throw new \InvalidArgumentException(sprintf('Visibility role "%s" on place "%s" is invalid.', is_scalar($role) ? (string) $role : '', $placeId));
+				}
+				if ('ROLE_NON_MEMBER' === $role || 'PUBLIC_ACCESS' === $role || str_starts_with($role, 'IS_AUTHENTICATED_')) {
+					throw new \InvalidArgumentException(sprintf('Anonymous-equivalent role "%s" is forbidden in visibility.roles on place "%s".', $role, $placeId));
+				}
+			}
+		}
+		if (isset($visibility['permissions'])) {
+			if (!is_array($visibility['permissions']) || !array_is_list($visibility['permissions']) || count($visibility['permissions']) > 8) {
+				throw new \InvalidArgumentException(sprintf('Visibility permissions on place "%s" must be a list.', $placeId));
+			}
+			foreach ($visibility['permissions'] as $perm) {
+				if (!in_array($perm, ['read', 'write', 'publish'], true)) {
+					throw new \InvalidArgumentException(sprintf('Visibility permission on place "%s" must be read, write, or publish.', $placeId));
+				}
+			}
+		}
+	}
+
+	private function validateContentPublishingGraph(WorkflowGraph $graph): void
+	{
+		if ('durable' !== ($graph->workflowMetadata['mode'] ?? 'durable')) {
+			throw new \InvalidArgumentException('Content publishing workflows must use durable execution mode.');
+		}
+		$hasPublishAction = false;
+		foreach ($graph->transitions as $transition) {
+			$actionKey = $transition->metadata['actionKey'] ?? null;
+			if (is_string($actionKey) && str_starts_with($actionKey, 'core.content_publishing.publish')) {
+				$hasPublishAction = true;
+				break;
+			}
+		}
+		$hasLivePlace = false;
+		foreach ($graph->placesMetadata as $meta) {
+			if (true === ($meta['liveState'] ?? false)) {
+				$hasLivePlace = true;
+				break;
+			}
+		}
+		if (!$hasPublishAction && !$hasLivePlace) {
+			throw new \InvalidArgumentException('Content publishing workflow must define at least one publish action or liveState place.');
 		}
 	}
 

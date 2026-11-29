@@ -1,0 +1,291 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\CMS\Tests\Integration;
+
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Content\Publishing\ContentPublishingManager;
+use iikiti\CMS\Content\Publishing\PublishedContentContext;
+use iikiti\CMS\Content\Publishing\ScheduledContentProcessor;
+use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Doctrine\SitePartitionManager;
+use iikiti\CMS\Entity\Object\ApiToken;
+use iikiti\CMS\Entity\Object\Application;
+use iikiti\CMS\Entity\Object\Page;
+use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Mcp\McpApiEndpointCatalog;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\Object\PageRepository;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+/**
+ * End-to-end integration test for universal DbObject editorial publishing
+ * workflows, default published-state filtering, 404 access guard, scheduled
+ * publishing/unpublishing, and HMAC-signed shareable draft preview links.
+ */
+final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
+{
+	private const SCHEMA = 'iikiti_iikiti';
+
+	private KernelBrowser $client;
+	private EntityManagerInterface $entityManager;
+	private Connection $connection;
+	/** @var list<int> */
+	private array $createdIds = [];
+	/** @var list<int> */
+	private array $createdSiteIds = [];
+
+	protected function setUp(): void
+	{
+		$this->client = static::createClient();
+		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->connection = $this->entityManager->getConnection();
+	}
+
+	protected function tearDown(): void
+	{
+		if ($this->connection->isTransactionActive()) {
+			$this->connection->rollBack();
+		}
+		foreach ($this->createdSiteIds as $siteId) {
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.content_preview_links WHERE site_id = :sid', self::SCHEMA), ['sid' => $siteId]);
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.content_publishing_states WHERE site_id = :sid', self::SCHEMA), ['sid' => $siteId]);
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.workflow_definition_sites WHERE site_id = :sid', self::SCHEMA), ['sid' => $siteId]);
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.workflow_instances WHERE site_id = :sid', self::SCHEMA), ['sid' => $siteId]);
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.content_workflow_policies WHERE site_id = :sid', self::SCHEMA), ['sid' => $siteId]);
+		}
+		foreach (array_reverse($this->createdIds) as $id) {
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.audit_log_entries WHERE user_id = :id OR object_id = :id', self::SCHEMA), ['id' => $id]);
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.object_properties WHERE object_id = :id', self::SCHEMA), ['id' => $id]);
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.object_lookup WHERE id = :id', self::SCHEMA), ['id' => $id]);
+		}
+		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
+		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		parent::tearDown();
+	}
+
+	public function testMcpCatalogExposesPublishingAndPreviewRoutes(): void
+	{
+		$catalog = self::getContainer()->get(McpApiEndpointCatalog::class);
+		$paths = array_map(static fn ($e): string => $e->method.' '.$e->path, $catalog->all());
+
+		foreach ([
+			'GET /api/content/publishing/scheduled',
+			'GET /api/content/publishing/{type}/{id}',
+			'POST /api/content/publishing/{type}/{id}/workflow',
+			'POST /api/content/publishing/{type}/{id}/transitions/{transition}',
+			'POST /api/content/publishing/{type}/{id}/schedule',
+			'DELETE /api/content/publishing/{type}/{id}/schedule',
+			'POST /api/content/publishing/{type}/{id}/reopen',
+			'GET /api/content/previews/{type}/{id}',
+			'POST /api/content/previews/{type}/{id}',
+			'DELETE /api/content/previews/token/{tokenId}',
+			'DELETE /api/content/previews/{type}/{id}',
+			'GET /api/admin/workflows/content-policies',
+			'PUT /api/admin/workflows/content-policies/{objectType}',
+			'GET /api/admin/workflows/recommendations',
+		] as $expected) {
+			self::assertContains($expected, $paths);
+		}
+	}
+
+	public function testEditorialWorkflowFilteringAccessGuardSchedulingAndPreviewLinks(): void
+	{
+		[$adminUser, $adminToken] = $this->createUserWithToken('ed-admin', ['ROLE_ADMIN']);
+
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+		$app = new Application();
+		$app->setSiteId(0);
+		$app->setCreatorId(0);
+		$app->setCreatedDate($now);
+		$app->setProperties(new ArrayCollection());
+		$app->setProperty('name', 'ed-wf-app');
+		$this->entityManager->persist($app);
+		$this->entityManager->flush();
+		$this->createdIds[] = (int) $app->getId();
+
+		$host = 'ed-wf-'.bin2hex(random_bytes(4)).'.example.test';
+		$site = new Site();
+		$site->setSiteId(0);
+		$site->setCreatorId(0);
+		$site->setCreatedDate($now);
+		$site->setProperties(new ArrayCollection());
+		$site->setProperty(Site::DOMAIN_PROPERTY_KEY, $host);
+		$site->setProperty('application', $app->getId());
+		$this->entityManager->persist($site);
+		$this->entityManager->flush();
+		$siteId = (int) $site->getId();
+		$this->createdIds[] = $siteId;
+		$this->createdSiteIds[] = $siteId;
+
+		[$authorUser, $authorToken] = $this->createUserWithToken('ed-author', ['ROLE_USER', 'ROLE_EDITOR'], $siteId);
+		[$reviewerUser, $reviewerToken] = $this->createUserWithToken('ed-reviewer', ['ROLE_USER', 'ROLE_EDITOR'], $siteId);
+
+		$partitions = new SitePartitionManager($this->connection, new DatabaseTableNameResolver($this->connection, self::SCHEMA));
+		$partitions->ensurePartition('objects', $siteId, $now);
+		$partitions->ensurePartition('content_revisions', $siteId, $now);
+
+		// Create a draft page (defaults to isPublished=false, publishState=draft)
+		$page = new Page();
+		$page->setSiteId($siteId);
+		$page->setCreatorId((int) $authorUser->getId());
+		$page->setCreatedDate($now);
+		$page->setProperties(new ArrayCollection());
+		$page->setProperty('title', 'Secret Draft Page');
+		$page->setProperty('slug', 'secret-draft');
+		$this->entityManager->persist($page);
+		$this->entityManager->flush();
+		$pageId = (int) $page->getId();
+		$this->createdIds[] = $pageId;
+
+		// 1. Anonymous request to public page URL returns 404 while in draft
+		$this->client->request('GET', '/secret-draft', [], [], ['HTTP_HOST' => $host]);
+		self::assertSame(404, $this->client->getResponse()->getStatusCode());
+
+		// 2. Default live query hides draft page; filterByPublished => false returns it
+		$publishedContext = self::getContainer()->get(PublishedContentContext::class);
+		$pageRepo = self::getContainer()->get(PageRepository::class);
+		$publishedContext->setLive();
+		$this->entityManager->clear();
+		self::assertNull($pageRepo->find($pageId, null, null, ['filterBySite' => false, 'cache' => false]));
+		$this->entityManager->clear();
+		self::assertInstanceOf(Page::class, $pageRepo->find($pageId, null, null, ['filterBySite' => false, 'filterByPublished' => false, 'cache' => false]));
+
+		// 3. Create shareable draft preview link while still in draft
+		$this->client->request(
+			'POST',
+			'/api/content/previews/page/'.$pageId,
+			[],
+			[],
+			['HTTP_HOST' => $host, 'HTTP_X_AUTH_TOKEN' => $authorToken, 'CONTENT_TYPE' => 'application/json'],
+			json_encode(['mode' => 'draft', 'label' => 'External stakeholder', 'maxViews' => 2], JSON_THROW_ON_ERROR),
+		);
+		self::assertSame(201, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+		$previewPayload = json_decode((string) $this->client->getResponse()->getContent(), true);
+		$tokenId = (string) $previewPayload['tokenId'];
+		$signedUrl = (string) $previewPayload['url'];
+		$pathAndQuery = (string) parse_url($signedUrl, PHP_URL_PATH).'?'.(string) parse_url($signedUrl, PHP_URL_QUERY);
+
+		// 4. Valid HMAC preview link works anonymously with strict noindex/no-store headers
+		$this->client->request('GET', $pathAndQuery, [], [], ['HTTP_HOST' => $host]);
+		$previewResponse = $this->client->getResponse();
+		self::assertNotSame(404, $previewResponse->getStatusCode(), 'Valid preview link should not 404');
+		self::assertStringContainsString('no-store', (string) $previewResponse->headers->get('Cache-Control'));
+		self::assertStringContainsString('no-store', (string) $previewResponse->headers->get('CDN-Cache-Control'));
+		self::assertSame('noindex, nofollow, noarchive', $previewResponse->headers->get('X-Robots-Tag'));
+		self::assertSame('no-referrer', $previewResponse->headers->get('Referrer-Policy'));
+
+		// 5. Tampered HMAC returns 404
+		$this->client->request('GET', $pathAndQuery.'x', [], [], ['HTTP_HOST' => $host]);
+		self::assertSame(404, $this->client->getResponse()->getStatusCode());
+
+		// 6. Revoke link -> subsequent request returns 404
+		$this->client->request('DELETE', '/api/content/previews/token/'.$tokenId, [], [], ['HTTP_HOST' => $host, 'HTTP_X_AUTH_TOKEN' => $authorToken]);
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+		$this->client->request('GET', $pathAndQuery, [], [], ['HTTP_HOST' => $host]);
+		self::assertSame(404, $this->client->getResponse()->getStatusCode());
+
+		// 7. Editorial workflow: submit_for_review -> approve (same user blocked, reviewer succeeds) -> publish
+		$this->client->request(
+			'POST',
+			'/api/content/publishing/page/'.$pageId.'/transitions/submit_for_review',
+			[],
+			[],
+			['HTTP_HOST' => $host, 'HTTP_X_AUTH_TOKEN' => $authorToken, 'CONTENT_TYPE' => 'application/json'],
+			json_encode(['comment' => 'Ready for review'], JSON_THROW_ON_ERROR),
+		);
+		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+		$status = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertSame('in_review', $status['lifecycleState']);
+
+		// Reviewer approves
+		$this->client->request(
+			'POST',
+			'/api/content/publishing/page/'.$pageId.'/transitions/approve',
+			[],
+			[],
+			['HTTP_HOST' => $host, 'HTTP_X_AUTH_TOKEN' => $reviewerToken, 'CONTENT_TYPE' => 'application/json'],
+			json_encode(['comment' => 'LGTM'], JSON_THROW_ON_ERROR),
+		);
+		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+		$status = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertSame('approved', $status['lifecycleState']);
+
+		// Publish now from approved
+		$this->client->request(
+			'POST',
+			'/api/content/publishing/page/'.$pageId.'/transitions/publish_now',
+			[],
+			[],
+			['HTTP_HOST' => $host, 'HTTP_X_AUTH_TOKEN' => $reviewerToken, 'CONTENT_TYPE' => 'application/json'],
+			json_encode([], JSON_THROW_ON_ERROR),
+		);
+		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+		$status = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertSame('published', $status['lifecycleState']);
+		self::assertTrue($status['isLive']);
+
+		// Now live query finds the page
+		$publishedContext->setLive();
+		$this->entityManager->clear();
+		self::assertInstanceOf(Page::class, $pageRepo->find($pageId, null, null, ['filterBySite' => false, 'cache' => false]));
+
+		// Verify ScheduledContentProcessor handles due unpublish_at cleanly
+		$this->connection->executeStatement(
+			sprintf('UPDATE %s.content_publishing_states SET unpublish_at = :past WHERE object_type = :t AND object_id = :id', self::SCHEMA),
+			['past' => $now->modify('-1 minute')->format('Y-m-d H:i:sP'), 't' => 'page', 'id' => $pageId],
+		);
+		// Simulate CLI/scheduler worker context (no HTTP Security token)
+		self::getContainer()->get('security.token_storage')->setToken(null);
+		self::getContainer()->get(EntityManagerInterface::class)->clear();
+		$processor = self::getContainer()->get(ScheduledContentProcessor::class);
+		$runResult = $processor->processDue($now, 10);
+		self::assertGreaterThanOrEqual(1, $runResult['unpublished']);
+
+		self::getContainer()->get(EntityManagerInterface::class)->clear();
+		$publishingManager = self::getContainer()->get(ContentPublishingManager::class);
+		$afterUnpublish = $publishingManager->getStatus('page', $pageId, $adminUser);
+		self::assertFalse($afterUnpublish['isLive']);
+	}
+
+	/**
+	 * @param list<string> $roles
+	 * @return array{0: User, 1: string}
+	 */
+	private function createUserWithToken(string $prefix, array $roles, int $siteId = 0): array
+	{
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+		$user = new User();
+		$user->setSiteId(0);
+		$user->setCreatorId(0);
+		$user->setCreatedDate($now);
+		$user->setProperties(new ArrayCollection());
+		$user->setProperty('username', $prefix.'-'.bin2hex(random_bytes(4)));
+		$user->setProperty('email', $prefix.'-'.bin2hex(random_bytes(4)).'@example.test');
+		$user->setProperty('password', password_hash('Secret123!', PASSWORD_BCRYPT));
+		$user->setProperty('roles', $siteId > 0 ? [$siteId => $roles] : [0 => $roles]);
+		$this->entityManager->persist($user);
+		$this->entityManager->flush();
+		$this->createdIds[] = (int) $user->getId();
+
+		$raw = ApiToken::TOKEN_PREFIX.bin2hex(random_bytes(32));
+		$token = new ApiToken();
+		$token->setToken($raw);
+		$token->setSiteId(0);
+		$token->setCreatorId((int) $user->getId());
+		$token->setCreatedDate($now);
+		$token->setUser($user);
+		$token->setExpiresAt($now->modify('+1 hour'));
+		$this->entityManager->persist($token);
+		$this->entityManager->flush();
+		$this->createdIds[] = (int) $token->getId();
+
+		return [$user, $raw];
+	}
+}

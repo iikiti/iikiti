@@ -34,9 +34,25 @@ import type { ApiClient } from '$lib/api';
 		graph?: Record<string, unknown>;
 	}
 
+	interface WorkflowRecommendation {
+		pluginSlug: string;
+		key: string;
+		title: string;
+		description: string;
+		kind: string;
+		targetWorkflowKey: string | null;
+		targetObjectType: string | null;
+		status: 'pending' | 'applied' | 'dismissed';
+		operations?: Array<Record<string, unknown>>;
+		dryRun?: Record<string, unknown> | null;
+	}
+
 	let { api }: Props = $props();
 	let sites = $state<SiteOption[]>([]);
 	let definitions = $state<WorkflowDefinition[]>([]);
+	let recommendations = $state<WorkflowRecommendation[]>([]);
+	let activeRec = $state<WorkflowRecommendation | null>(null);
+	let forkIfShared = $state(true);
 	let selectedSiteId = $state('');
 	let selected = $state<WorkflowDefinition | null>(null);
 	let key = $state('');
@@ -84,8 +100,46 @@ import type { ApiClient } from '$lib/api';
 			return;
 		}
 		const query = showAllDefinitions ? '?all=1' : `?siteId=${encodeURIComponent(selectedSiteId)}`;
-		const response = await api.request(`/admin/workflows/definitions${query}`);
-		definitions = response.definitions ?? [];
+		const [defResponse, recResponse] = await Promise.all([
+			api.request(`/admin/workflows/definitions${query}`),
+			api.request(`/admin/workflows/recommendations?siteId=${encodeURIComponent(selectedSiteId)}`).catch(() => ({ recommendations: [] })),
+		]);
+		definitions = defResponse.definitions ?? [];
+		recommendations = recResponse.recommendations ?? [];
+	}
+
+	async function applyRecommendation(rec: WorkflowRecommendation): Promise<void> {
+		if (!selectedSiteId) return;
+		error = '';
+		message = '';
+		try {
+			await api.request(`/admin/workflows/recommendations/${encodeURIComponent(rec.pluginSlug)}/${encodeURIComponent(rec.key)}/apply`, {
+				method: 'POST',
+				body: JSON.stringify({ siteId: Number(selectedSiteId), forkIfShared }),
+			});
+			activeRec = null;
+			message = `Applied recommendation "${rec.title}".`;
+			await loadDefinitions();
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'Unable to apply recommendation.';
+		}
+	}
+
+	async function dismissRecommendation(rec: WorkflowRecommendation): Promise<void> {
+		if (!selectedSiteId) return;
+		error = '';
+		message = '';
+		try {
+			await api.request(`/admin/workflows/recommendations/${encodeURIComponent(rec.pluginSlug)}/${encodeURIComponent(rec.key)}/dismiss`, {
+				method: 'POST',
+				body: JSON.stringify({ siteId: Number(selectedSiteId) }),
+			});
+			activeRec = null;
+			message = `Dismissed recommendation "${rec.title}".`;
+			await loadDefinitions();
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'Unable to dismiss recommendation.';
+		}
 	}
 
 	async function loadCatalog(): Promise<void> {
@@ -236,6 +290,49 @@ import type { ApiClient } from '$lib/api';
 	{/if}
 	{#if message}
 		<div class="rounded border border-success/30 bg-success/5 px-4 py-3 text-sm text-success">{message}</div>
+	{/if}
+
+	{#if recommendations.some((r) => r.status === 'pending')}
+		<div class="rounded-lg border border-warning/40 bg-warning/5 p-4">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div>
+					<h2 class="text-sm font-semibold text-text">Plugin workflow recommendations</h2>
+					<p class="text-xs text-text-muted">Installed plugins suggest workflow or policy updates for this site.</p>
+				</div>
+			</div>
+			<ul class="mt-3 space-y-2">
+				{#each recommendations.filter((r) => r.status === 'pending') as rec (`${rec.pluginSlug}:${rec.key}`)}
+					<li class="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-surface p-3">
+						<div>
+							<div class="text-sm font-medium text-text">{rec.title} <span class="text-xs text-text-muted">({rec.pluginSlug})</span></div>
+							<div class="text-xs text-text-muted">{rec.description}</div>
+						</div>
+						<div class="flex items-center gap-2">
+							<button class="iikiti-btn iikiti-btn--primary" onclick={() => (activeRec = rec)}>Review &amp; apply</button>
+							<button class="iikiti-btn iikiti-btn--secondary" onclick={() => void dismissRecommendation(rec)}>Dismiss</button>
+						</div>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+
+	{#if activeRec}
+		<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+			<div class="w-full max-w-2xl rounded-lg border border-border bg-surface p-5 shadow-xl">
+				<h2 class="text-lg font-semibold text-text">{activeRec.title}</h2>
+				<p class="mt-1 text-sm text-text-muted">{activeRec.description}</p>
+				<pre class="mt-3 max-h-64 overflow-auto rounded border border-border bg-surface-muted p-3 text-xs">{JSON.stringify(activeRec.dryRun ?? activeRec.operations ?? {}, null, 2)}</pre>
+				<label class="mt-3 flex items-center gap-2 text-sm text-text">
+					<input type="checkbox" bind:checked={forkIfShared} />
+					Fork shared core/plugin workflow for this site before patching
+				</label>
+				<div class="mt-4 flex justify-end gap-2">
+					<button class="iikiti-btn iikiti-btn--secondary" onclick={() => (activeRec = null)}>Cancel</button>
+					<button class="iikiti-btn iikiti-btn--primary" onclick={() => activeRec && void applyRecommendation(activeRec)}>Apply recommendation</button>
+				</div>
+			</div>
+		</div>
 	{/if}
 
 	{#if loading}

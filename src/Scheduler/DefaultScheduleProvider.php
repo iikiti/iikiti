@@ -6,6 +6,7 @@ namespace iikiti\CMS\Scheduler;
 
 use iikiti\CMS\Message\CheckExpiringDigitalAssets;
 use iikiti\CMS\Message\EnsureObjectPartitions;
+use iikiti\CMS\Message\ProcessScheduledContent;
 use iikiti\CMS\Message\RunDueBatchSchedules;
 use Symfony\Component\Scheduler\Attribute\AsSchedule;
 use Symfony\Component\Scheduler\RecurringMessage;
@@ -24,6 +25,7 @@ final class DefaultScheduleProvider implements ScheduleProviderInterface
 		$schedule = new Schedule();
 		if ('symfony' === $this->adapters->getSelectedKey()) {
 			$schedule->add(RecurringMessage::every('1 minute', new RunDueBatchSchedules()));
+			$schedule->add(RecurringMessage::every('1 minute', new ProcessScheduledContent()));
 			$schedule->add(RecurringMessage::every('1 hour', new CheckExpiringDigitalAssets()));
 			$schedule->add(RecurringMessage::every('1 day', new EnsureObjectPartitions()));
 		}

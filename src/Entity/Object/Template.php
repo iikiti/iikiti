@@ -7,6 +7,7 @@ namespace iikiti\CMS\Entity\Object;
 use ApiPlatform\Metadata\ApiResource;
 use Doctrine\ORM\Mapping as ORM;
 use iikiti\CMS\ApiResource\TemplateResource;
+use iikiti\CMS\Content\Publishing\Attribute\PublishableObject;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Repository\Object\TemplateRepository;
 
@@ -18,6 +19,7 @@ use iikiti\CMS\Repository\Object\TemplateRepository;
 #[ORM\Entity(repositoryClass: TemplateRepository::class)]
 #[ORM\Table(name: 'object_lookup')]
 #[ApiResource]
+#[PublishableObject(supportsUnpublish: false, publishOnCreate: true)]
 class Template extends DbObject
 {
 	public const bool SITE_SPECIFIC = true;

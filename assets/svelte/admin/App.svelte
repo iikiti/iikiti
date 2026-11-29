@@ -17,6 +17,7 @@
 	import SearchReplaceRoute from './routes/SearchReplace.svelte';
 	import WorkflowDefinitionsRoute from './routes/WorkflowDefinitions.svelte';
 	import WorkflowTasksRoute from './routes/WorkflowTasks.svelte';
+	import EditorialPublishingRoute from './routes/EditorialPublishing.svelte';
 	import SiteGroupsRoute from './routes/SiteGroups.svelte';
 	import AuditLogRoute from './routes/AuditLog.svelte';
 	import FirewallRoute from './routes/Firewall.svelte';
@@ -72,6 +73,7 @@
 		SearchReplace: SearchReplaceRoute,
 		WorkflowDefinitions: WorkflowDefinitionsRoute,
 		WorkflowTasks: WorkflowTasksRoute,
+		EditorialPublishing: EditorialPublishingRoute,
 		SiteGroups: SiteGroupsRoute,
 		AuditLog: AuditLogRoute,
 		Plugins: PluginsRoute,

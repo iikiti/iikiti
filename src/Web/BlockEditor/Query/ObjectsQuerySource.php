@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor\Query;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Entity\UnknownDbObject;
@@ -24,6 +25,7 @@ final class ObjectsQuerySource implements QuerySourceInterface
 		private readonly CacheItemPoolInterface $cache,
 		private readonly ?DatabaseCacheManager $cacheManager = null,
 		private readonly ?LocalizedPropertyIndexQuery $localizedQueries = null,
+		private readonly ?PublishedContentContext $publishedContext = null,
 	) {
 	}
 
@@ -35,6 +37,10 @@ final class ObjectsQuerySource implements QuerySourceInterface
 	#[\Override]
 	public function execute(QueryDefinition $definition, ?int $siteId): array
 	{
+		if (null !== $this->publishedContext && ($this->publishedContext->isAsOf() || $this->publishedContext->isUserScoped())) {
+			return $this->runQuery($definition, $siteId);
+		}
+
 		$cacheKey = 'iikiti_query_'.md5(serialize([
 			$definition->getSource(),
 			$definition->getObjectType(),
@@ -42,6 +48,7 @@ final class ObjectsQuerySource implements QuerySourceInterface
 			$definition->getOrderBy(),
 			$definition->getLimit(),
 			$siteId,
+			$this->publishedContext?->cacheDiscriminator() ?? 'unfiltered',
 			$this->localizedQueries?->cacheKey() ?? '',
 			$this->cacheManager?->getGeneration(DbObject::class) ?? 1,
 			$this->cacheManager?->getGeneration(ObjectProperty::class) ?? 1,

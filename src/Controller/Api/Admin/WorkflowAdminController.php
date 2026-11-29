@@ -7,7 +7,10 @@ namespace iikiti\CMS\Controller\Api\Admin;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\OptimisticLockException;
 use iikiti\CMS\Authentication\Mfa\MfaFactorProviderRegistry;
+use iikiti\CMS\Content\Publishing\ContentWorkflowSubject;
+use iikiti\CMS\Content\Publishing\ContentWorkflowSubjectResolver;
 use iikiti\CMS\Controller\AppController;
+use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
@@ -335,6 +338,9 @@ final class WorkflowAdminController extends AppController
 			if (!$version instanceof WorkflowDefinitionVersion) {
 				return $this->notFound();
 			}
+			if (true === ($version->getGraph()['metadata']['contentPublishing'] ?? false)) {
+				return $this->json(['error' => 'Content publishing workflows must be started via /api/content/publishing/*.'], Response::HTTP_CONFLICT);
+			}
 			$site = $this->operationSite($request, $sites, $user, $accessPolicy, $payload['siteId'] ?? null);
 			$context = $payload['context'] ?? [];
 			if (!is_array($context)) {
@@ -367,7 +373,7 @@ final class WorkflowAdminController extends AppController
 	}
 
 	#[Route('/instances/{id}', name: 'instances_show', methods: ['GET'], requirements: ['id' => '\\d+'])]
-	public function showInstance(int $id, EntityManagerInterface $entityManager, WorkflowInstanceManager $instances, WorkflowGraphCompiler $graphs): JsonResponse
+	public function showInstance(int $id, EntityManagerInterface $entityManager, WorkflowInstanceManager $instances, WorkflowGraphCompiler $graphs, ContentWorkflowSubjectResolver $subjectResolver): JsonResponse
 	{
 		$user = $this->currentUser();
 		if (null === $user) {
@@ -375,7 +381,7 @@ final class WorkflowAdminController extends AppController
 		}
 		$instance = $instances->getInstanceForUser($id, $user);
 
-		return $this->json($this->serializeInstance($instance, $instances, $user, $entityManager, $graphs));
+		return $this->json($this->serializeInstance($instance, $instances, $user, $entityManager, $graphs, $subjectResolver));
 	}
 
 	#[Route('/instances/{id}/transitions/{name}', name: 'instances_transition', methods: ['POST'], requirements: ['id' => '\\d+'])]
@@ -411,7 +417,7 @@ final class WorkflowAdminController extends AppController
 	}
 
 	#[Route('/tasks', name: 'tasks_inbox', methods: ['GET'])]
-	public function tasks(Request $request, SiteRepository $sites, WorkflowInstanceManager $instances, WorkflowAccessPolicy $accessPolicy, WorkflowGraphCompiler $graphs): JsonResponse
+	public function tasks(Request $request, SiteRepository $sites, WorkflowInstanceManager $instances, WorkflowAccessPolicy $accessPolicy, WorkflowGraphCompiler $graphs, ContentWorkflowSubjectResolver $subjectResolver): JsonResponse
 	{
 		$user = $this->currentUser();
 		if (null === $user) {
@@ -421,11 +427,16 @@ final class WorkflowAdminController extends AppController
 			$site = $this->operationSite($request, $sites, $user, $accessPolicy);
 			$tasks = $instances->getInbox($user, $site, $request->query->getInt('limit', 100));
 
-			return $this->json(['tasks' => array_map(function (WorkflowTask $task) use ($instances, $user, $graphs): array {
+			return $this->json(['tasks' => array_map(function (WorkflowTask $task) use ($instances, $user, $graphs, $subjectResolver): array {
 				$graph = $graphs->compile($task->getInstance()->getDefinitionVersion()->getGraph());
 				$enabled = $instances->getEnabledTransitionsByPlace($task->getInstance(), $user);
 
-				return $this->serializeTask($task, $graph->placeMetadata($task->getPlaceKey())['form'] ?? null, $enabled[$task->getPlaceKey()] ?? []);
+				return $this->serializeTask(
+					$task,
+					$graph->placeMetadata($task->getPlaceKey())['form'] ?? null,
+					$enabled[$task->getPlaceKey()] ?? [],
+					$this->subjectSummary($task->getInstance(), $subjectResolver),
+				);
 			}, $tasks), 'siteId' => $site?->getId()]);
 		} catch (AccessDeniedHttpException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
@@ -590,16 +601,18 @@ final class WorkflowAdminController extends AppController
 	}
 
 	/** @return array<string,mixed> */
-	private function serializeInstance(WorkflowInstance $instance, WorkflowInstanceManager $manager, User $user, EntityManagerInterface $entityManager, WorkflowGraphCompiler $graphs): array
+	private function serializeInstance(WorkflowInstance $instance, WorkflowInstanceManager $manager, User $user, EntityManagerInterface $entityManager, WorkflowGraphCompiler $graphs, ?ContentWorkflowSubjectResolver $subjectResolver = null): array
 	{
 		$graph = $graphs->compile($instance->getDefinitionVersion()->getGraph());
 		$enabledByPlace = $manager->getEnabledTransitionsByPlace($instance, $user);
+		$subjectSummary = $this->subjectSummary($instance, $subjectResolver);
 		$data = [
 			'id' => $instance->getId(),
 			'definition' => $instance->getDefinitionVersion()->getDefinition()->getKey(),
 			'definitionVersion' => $instance->getDefinitionVersion()->getVersion(),
 			'siteId' => $instance->getSite()?->getId(),
 			'subject' => null === $instance->getSubjectType() ? null : ['type' => $instance->getSubjectType(), 'id' => $instance->getSubjectId()],
+			'subjectSummary' => $subjectSummary,
 			'marking' => $instance->getMarking(),
 			'executionState' => $instance->getExecutionState(),
 			'pauseReason' => $instance->getPauseReason(),
@@ -607,8 +620,8 @@ final class WorkflowAdminController extends AppController
 			'lastError' => $instance->getLastError(),
 			'enabledTransitions' => $manager->getEnabledTransitions($instance, $user),
 		];
-		$data['tasks'] = array_map(function (WorkflowTask $task) use ($graph, $enabledByPlace): array {
-			return $this->serializeTask($task, $graph->placeMetadata($task->getPlaceKey())['form'] ?? null, $enabledByPlace[$task->getPlaceKey()] ?? []);
+		$data['tasks'] = array_map(function (WorkflowTask $task) use ($graph, $enabledByPlace, $subjectSummary): array {
+			return $this->serializeTask($task, $graph->placeMetadata($task->getPlaceKey())['form'] ?? null, $enabledByPlace[$task->getPlaceKey()] ?? [], $subjectSummary);
 		}, $manager->getTasksForInstance($instance, $user));
 		$data['events'] = array_map($this->serializeEvent(...), $entityManager->getRepository(WorkflowInstanceEvent::class)->findBy(['instance' => $instance], ['createdAt' => 'ASC']));
 
@@ -618,12 +631,13 @@ final class WorkflowAdminController extends AppController
 	/**
 	 * @param array<string,mixed>|null $form
 	 * @param list<string>             $enabledTransitions
+	 * @param array<string,mixed>|null $subjectSummary
 	 *
 	 * @return array<string,mixed>
 	 */
-	private function serializeTask(WorkflowTask $task, ?array $form = null, array $enabledTransitions = []): array
+	private function serializeTask(WorkflowTask $task, ?array $form = null, array $enabledTransitions = [], ?array $subjectSummary = null): array
 	{
-		return [
+		$data = [
 			'id' => $task->getId(),
 			'instanceId' => $task->getInstance()->getId(),
 			'place' => $task->getPlaceKey(),
@@ -635,6 +649,41 @@ final class WorkflowAdminController extends AppController
 			'status' => $task->getStatus(),
 			'form' => $form,
 			'enabledTransitions' => $enabledTransitions,
+		];
+		if (null !== $subjectSummary) {
+			$data['subjectSummary'] = $subjectSummary;
+		}
+
+		return $data;
+	}
+
+	/** @return array<string,mixed>|null */
+	private function subjectSummary(WorkflowInstance $instance, ?ContentWorkflowSubjectResolver $subjectResolver): ?array
+	{
+		if (null === $subjectResolver || ContentWorkflowSubjectResolver::KEY !== $instance->getSubjectType() || null === $instance->getSubjectId()) {
+			return null;
+		}
+		$subject = $subjectResolver->resolve($instance->getSubjectId());
+		if (!$subject instanceof ContentWorkflowSubject) {
+			return null;
+		}
+
+		$object = $subject->object;
+		$title = method_exists($object, 'getTitle') ? $object->getTitle() : (method_exists($object, 'getName') ? $object->getName() : null);
+		$publishState = $object->getPublishState();
+		$siteId = $object->getSiteId();
+		$editorUrl = in_array($subject->objectType, ['page', 'template', 'shell', 'site_home'], true)
+			? ('site_home' === $subject->objectType ? '/editor/home' : sprintf('/editor/%s/%d', $subject->objectType, $subject->objectId))
+			: null;
+
+		return [
+			'objectType' => $subject->objectType,
+			'objectId' => $subject->objectId,
+			'title' => $title,
+			'publishState' => $publishState,
+			'siteId' => $siteId,
+			'editorUrl' => $editorUrl,
+			'previewSupported' => $subject->typeDefinition->supportsPreview,
 		];
 	}
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api\Internal;
 
 use iikiti\CMS\Batch\BatchScheduleManager;
+use iikiti\CMS\Content\Publishing\ScheduledContentProcessor;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -17,6 +18,7 @@ final readonly class SchedulerController
 		private BatchScheduleManager $schedules,
 		#[Autowire('%env(string:SCHEDULE_TRIGGER_TOKEN)%')]
 		private string $triggerToken,
+		private ?ScheduledContentProcessor $scheduledContent = null,
 	) {
 	}
 
@@ -38,6 +40,13 @@ final readonly class SchedulerController
 			return new JsonResponse(['error' => 'Invalid scheduler limit.'], Response::HTTP_BAD_REQUEST);
 		}
 
-		return new JsonResponse(['count' => $this->schedules->runDue(max(1, min(500, $limit)))]);
+		$bounded = max(1, min(500, $limit));
+		$batchCount = $this->schedules->runDue($bounded);
+		$contentResult = $this->scheduledContent?->processDue(limit: $bounded) ?? ['published' => 0, 'unpublished' => 0, 'failed' => 0];
+
+		return new JsonResponse([
+			'count' => $batchCount,
+			'contentPublishing' => $contentResult,
+		]);
 	}
 }

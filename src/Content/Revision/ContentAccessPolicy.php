@@ -27,8 +27,11 @@ final readonly class ContentAccessPolicy
 			return $this->permissionChecker->canAccess($user, 'Template', $action) ||
 				$this->permissionChecker->canAccess($user, 'Page', $action);
 		}
+		if (in_array($contextType, ['page', 'object'], true)) {
+			return $this->permissionChecker->canAccess($user, 'Page', $action);
+		}
 
-		return $this->permissionChecker->canAccess($user, 'Page', $action);
+		return false;
 	}
 
 	/** Target-level check, honouring per-object ACLs. */
@@ -38,7 +41,10 @@ final readonly class ContentAccessPolicy
 			return $this->permissionChecker->canAccess($user, 'Template', $action, $target) ||
 				$this->permissionChecker->canAccess($user, 'Page', $action, $target);
 		}
+		if (in_array($contextType, ['page', 'object'], true)) {
+			return $this->permissionChecker->canAccess($user, 'Page', $action, $target);
+		}
 
-		return $this->permissionChecker->canAccess($user, 'Page', $action, $target);
+		return false;
 	}
 }

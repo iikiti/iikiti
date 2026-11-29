@@ -35,3 +35,6 @@ doctrine:
             pool: cache.database
 
         filters:
+            published_content:
+                class: iikiti\CMS\Doctrine\Filter\PublishedObjectFilter
+                enabled: false

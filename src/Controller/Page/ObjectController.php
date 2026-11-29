@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Controller\Page;
 
+use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\User;
@@ -45,6 +46,7 @@ class ObjectController extends AppController
 		private readonly string $applicationRole,
 		#[Autowire('%public_page_render_via_api%')]
 		private readonly bool $publicPageRenderViaApi = false,
+		private readonly ?ContentObjectAccessGuard $accessGuard = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -65,6 +67,18 @@ class ObjectController extends AppController
 			throw new NotFoundHttpException(sprintf('Page "%s" not found.', $slug));
 		}
 
-		return ($this->pageRendering)()->render($request, $page);
+		$this->accessGuard?->assertCanViewOrNotFound($user instanceof User ? $user : null, $page);
+		$restricted = null !== $this->accessGuard && !$this->accessGuard->isPubliclyLive($page);
+		if ($restricted) {
+			$request->attributes->set('_iikiti_restricted_response', true);
+		}
+
+		$response = ($this->pageRendering)()->render($request, $page);
+		if ($restricted) {
+			$response->headers->set('Cache-Control', 'private, no-store');
+			$response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+		}
+
+		return $response;
 	}
 }

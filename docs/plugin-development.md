@@ -1578,3 +1578,10 @@ to render responsive AVIF/WebP `<picture>` markup with focal-point
 - **Save workflows:** `SaveWorkflowRegistry` automatically wraps every `SaveWorkflowInterface` implementation in `RecordingSaveWorkflow`, so plugin workflows participate in `ContentTargetLock` and revision recording without extra boilerplate.
 - **Custom revision targets:** Implement `iikiti\CMS\Content\Revision\Target\RevisionTargetProviderInterface` (autoconfigured via `#[AutoconfigureTag('iikiti.cms.revision_target')]`) to expose plugin-owned `DbObject` content to revision history, diffing, restore, and Search & Replace. See [content-revisions.md](content-revisions.md).
 
+## Editorial Publishing, Workflow Recommendations & Previews
+
+- **Publishable `DbObject` subtypes:** Annotate custom `DbObject` entities with `#[iikiti\CMS\Content\Publishing\Attribute\PublishableObject]` or register a `ContentPublishingTypeProviderInterface` (`iikiti.cms.content_publishing_type_provider`) to define `defaultWorkflowKey`, `recommendedAllowedWorkflowKeys`, `supportsUnpublish`, `publishOnCreate`, and `supportsPreview`.
+- **Custom preview renderers:** Implement `PreviewTargetRendererInterface` (`iikiti.cms.preview_target_renderer`) so shareable preview links (`/_preview/{tokenId}`) can render plugin-defined `DbObject` types without mutating persisted rows.
+- **Workflow recommendations:** Implement `WorkflowRecommendationProviderInterface` (`iikiti.workflow.recommendation_provider`) to suggest additive workflow graph patches (`add_place`, `add_transition`, `update_transition_guards`, `update_transition_action`, `insert_place_before`, `insert_place_after`) or `recommend_policy_default` changes, which site managers review via dry-run diff in **Workflows → Definitions**. See [editorial-workflows-and-previews.md](editorial-workflows-and-previews.md).
+
+

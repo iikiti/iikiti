@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor;
 
 use Doctrine\Common\Collections\ArrayCollection;
+use iikiti\CMS\Content\Preview\PreviewRenderContext;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
@@ -90,6 +91,75 @@ final class PageRendering
 		return new DomHtmlResponse($composer->indexedDocument());
 	}
 
+	public function renderPreview(Request $request, PreviewRenderContext $preview): Response
+	{
+		$object = 'template' === $preview->objectType || 'site_home' === $preview->objectType ? null : $preview->targetObject;
+		$home = 'site_home' === $preview->objectType;
+		$state = $this->prepareRenderState($request, $object, $home, preview: $preview);
+		$layout = $this->baseLayout($request, $state);
+		$composer = new HtmlFragmentComposer($layout);
+		$this->templateRenderer->renderIntoDocument(
+			$state['template'],
+			$state['render_context'],
+			$state['region_trees'],
+			$composer,
+			'template[data-iikiti-fragment="page"]',
+			resolutionContext: $state['resolution_context'],
+		);
+		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="icon-font"]', '');
+		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="custom-css"]', $this->customCssHtml($state['custom_css'], false));
+
+		return new DomHtmlResponse($composer->indexedDocument());
+	}
+
+	/** @return array<string,mixed> */
+	public function renderPreviewManifest(Request $request, PreviewRenderContext $preview): array
+	{
+		$object = 'template' === $preview->objectType || 'site_home' === $preview->objectType ? null : $preview->targetObject;
+		$home = 'site_home' === $preview->objectType;
+		$state = $this->prepareRenderState($request, $object, $home, preview: $preview);
+		$manifest = $this->templateRenderer->renderManifest(
+			$state['template'],
+			$state['render_context'],
+			$state['region_trees'],
+			$state['resolution_context'],
+		);
+		$html = $this->baseLayout($request, $state, [
+			'iikiti_use_fragment_composer' => false,
+			'iikiti_custom_css_placeholder' => true,
+			'iikiti_page_body' => $manifest['html'],
+			'iikiti_icon_font' => false,
+			'iikiti_icon_font_paths' => [],
+		]);
+
+		return [
+			'html' => $html,
+			'styles' => $state['custom_css']->fragments(false),
+			'editor_mode' => false,
+			'restricted' => true,
+			'revision' => $manifest['revision'],
+			'fragments' => $manifest['fragments'],
+			'inline_asset_minification' => $this->inlineAssetOptions->resolve($request, $preview->site)->toArray(),
+		];
+	}
+
+	public function renderPreviewFragment(Request $request, PreviewRenderContext $preview, string $kind, string $id, ?string $expectedRevision = null): ?PageFragmentResult
+	{
+		$object = 'template' === $preview->objectType || 'site_home' === $preview->objectType ? null : $preview->targetObject;
+		$home = 'site_home' === $preview->objectType;
+		$state = $this->prepareRenderState($request, $object, $home, includePageStyles: false, forFragment: true, preview: $preview);
+
+		return $this->templateRenderer->renderFragment(
+			$state['template'],
+			$state['render_context'],
+			$state['region_trees'],
+			$kind,
+			$id,
+			$state['resolution_context'],
+			$expectedRevision,
+		);
+	}
+
 	/**
 	 * Returns a server-rendered layout skeleton and fixed API fragment descriptors.
 	 *
@@ -163,29 +233,31 @@ final class PageRendering
 	 *   scope_classes:list<string>
 	 * }
 	 */
-	private function prepareRenderState(Request $request, ?DbObject $object, bool $home, bool $includePageStyles = true, bool $forFragment = false): array
+	private function prepareRenderState(Request $request, ?DbObject $object, bool $home, bool $includePageStyles = true, bool $forFragment = false, ?PreviewRenderContext $preview = null): array
 	{
-		$site = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
+		$site = null !== $preview ? $preview->site : (SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null);
 		$resolutionContext = new TemplateResolutionContext(
 			site: $site,
 			object: $object,
 			objectType: null === $object ? null : $object::class,
 			home: $home,
 		);
-		$template = $this->resolver->resolve($resolutionContext) ?? $this->defaultTemplate();
+		$template = ('template' === $preview?->objectType && $preview->targetObject instanceof Template)
+			? $preview->targetObject
+			: ($this->resolver->resolve($resolutionContext) ?? $this->defaultTemplate());
 		if (true === $request->attributes->get(ProfilerQueryDiagnostics::RENDER_CONTEXT_ENABLED_ATTRIBUTE)) {
 			$request->attributes->set(
 				ProfilerQueryDiagnostics::RENDER_CONTEXT_ATTRIBUTE,
 				$this->pageTemplateProfilerContext($request, $template),
 			);
 		}
-		$user = $this->security->getUser();
-		$canEdit = $user instanceof User && $this->configProvider->canEdit($user);
-		$editorMode = $canEdit && $request->query->has('edit');
-		$settingsContext = !$forFragment && $canEdit
+		$user = null !== $preview ? null : $this->security->getUser();
+		$canEdit = null === $preview && $user instanceof User && $this->configProvider->canEdit($user);
+		$editorMode = null === $preview && $canEdit && $request->query->has('edit');
+		$settingsContext = null === $preview && !$forFragment && $canEdit
 			? $this->settingsContext($object, $template, $user, $home, $site, $request)
 			: null;
-		$config = !$forFragment && $canEdit ?
+		$config = null === $preview && !$forFragment && $canEdit ?
 			$this->configProvider->build(
 				contextId: (int) ($template->getId() ?? 0),
 				contextType: 'template',
@@ -197,21 +269,29 @@ final class PageRendering
 				epoch: (int) (is_numeric($rawEpoch = $template->getProperties()->get(RoomChannel::EPOCH_PROPERTY)?->getValue()) ? $rawEpoch : 0),
 			) :
 			null;
-		$regionTrees = ($editorMode && $template->getBlocksDraft() ? $template->getBlocksDraft() : ($template->getBlocks() ?: []));
+		$regionTrees = (null !== $preview && null !== $preview->templateBlocksOverride)
+			? $preview->templateBlocksOverride
+			: ($editorMode && $template->getBlocksDraft() ? $template->getBlocksDraft() : ($template->getBlocks() ?: []));
 		$customCss = new CustomCssCollector();
-		$pageSettings = !$forFragment && $object instanceof Page ?
-			($editorMode && 'page' === ($settingsContext['type'] ?? null) ?
-				$settingsContext['values'] :
-				$this->settingsManager->publishedSettings($object)) :
-			[];
+		$pageSettings = null !== $preview && $object instanceof Page
+			? ($preview->objectSettingsOverride ?? $this->settingsManager->publishedSettings($object))
+			: (!$forFragment && $object instanceof Page ?
+				($editorMode && 'page' === ($settingsContext['type'] ?? null) ?
+					$settingsContext['values'] :
+					$this->settingsManager->publishedSettings($object)) :
+				[]);
 		$publishedPageSettings = !$forFragment && $object instanceof Page && !$editorMode ? $pageSettings : [];
-		$publishedHomeSettings = !$forFragment && $home && null === $object && null !== $site && !$editorMode ?
-			$this->settingsManager->publishedSettings($site) :
-			[];
+		$publishedHomeSettings = null !== $preview && $home && null === $object && null !== $site
+			? ($preview->homeSettingsOverride ?? $this->settingsManager->publishedSettings($site))
+			: (!$forFragment && $home && null === $object && null !== $site && !$editorMode ?
+				$this->settingsManager->publishedSettings($site) :
+				[]);
 		if ($includePageStyles) {
-			$templateSettings = $editorMode && 'template' === ($settingsContext['type'] ?? null) ?
-				$settingsContext['values'] :
-				$this->settingsManager->publishedSettings($template);
+			$templateSettings = (null !== $preview && null !== $preview->templateSettingsOverride)
+				? $preview->templateSettingsOverride
+				: ($editorMode && 'template' === ($settingsContext['type'] ?? null) ?
+					$settingsContext['values'] :
+					$this->settingsManager->publishedSettings($template));
 			$this->appendCustomCss(
 				$customCss,
 				$templateSettings,
@@ -234,8 +314,12 @@ final class PageRendering
 			site: $site,
 			object: $object,
 			request: $request,
-			dynamicBlocks: $this->dynamicBlocksFor($object, $editorMode),
+			dynamicBlocks: (null !== $preview && null !== $preview->objectBlocksOverride)
+				? $preview->objectBlocksOverride
+				: $this->dynamicBlocksFor($object, $editorMode),
 			customCssCollector: $customCss,
+			previewMode: null !== $preview,
+			previewAt: $preview?->previewAt,
 		);
 
 		$this->twig->addGlobal('iikiti_can_edit', $canEdit);
@@ -249,6 +333,7 @@ final class PageRendering
 			'region_trees' => $regionTrees,
 			'custom_css' => $customCss,
 			'editor_mode' => $editorMode,
+			'preview_context' => $preview,
 			'can_edit' => $canEdit,
 			'config' => $config,
 			'site' => $site,
@@ -280,11 +365,12 @@ final class PageRendering
 	private function baseLayout(Request $request, array $state, array $overrides = []): string
 	{
 		$config = $state['config'];
+		$previewContext = $state['preview_context'] ?? null;
 		$context = [
 			'doc' => ['title' => $state['template']->getTitle() ?? 'iikiti'],
 			'iikiti_page_locale' => $this->publicLocale($request),
 			'iikiti_page_body' => '',
-			'iikiti_editor_noindex' => $state['editor_mode'],
+			'iikiti_editor_noindex' => $state['editor_mode'] || null !== $previewContext,
 			'iikiti_use_fragment_composer' => true,
 			'iikiti_editor_mode' => $state['editor_mode'],
 			'iikiti_can_edit' => $state['can_edit'],
@@ -302,6 +388,9 @@ final class PageRendering
 		$headHtml = [];
 		$bodyClasses = [];
 		$bodyBefore = [];
+		if ($previewContext instanceof PreviewRenderContext) {
+			$bodyBefore[] = $this->renderPreviewBanner($previewContext);
+		}
 		$bodyAfter = [];
 		$jsonBlocks = [];
 		$extraTemplateVars = [];
@@ -465,5 +554,31 @@ final class PageRendering
 	private function customCssStyleId(string $type, ?int $id): ?string
 	{
 		return null !== $id && $id > 0 ? 'iikiti-custom-css-preview-'.$type.'-'.$id : null;
+	}
+
+	private function renderPreviewBanner(PreviewRenderContext $preview): string
+	{
+		$link = $preview->link;
+		$modeLabel = match ($link->getMode()) {
+			'revision' => sprintf('Revision #%d', (int) $link->getRevisionNumber()),
+			'scheduled' => sprintf('Scheduled (%s)', $link->getPreviewAt()?->format('Y-m-d H:i T') ?? ''),
+			default => 'Draft Preview',
+		};
+		$label = '' !== $link->getLabel() ? ' — '.htmlspecialchars($link->getLabel(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '';
+		$notice = null !== $preview->statusNotice ? ' · '.htmlspecialchars($preview->statusNotice, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '';
+		$expires = htmlspecialchars($link->getExpiresAt()->format('Y-m-d H:i T'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+		return sprintf(
+			'<aside role="region" aria-label="Content preview banner" class="iikiti-preview-banner" style="position:sticky;top:0;z-index:2147483640;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 16px;background:#0f172a;color:#f8fafc;font:500 13px/1.4 system-ui,-apple-system,sans-serif;border-bottom:1px solid #334155">'
+			.'<span><strong>%s</strong> (%s #%d)%s%s</span>'
+			.'<span style="color:#cbd5e1;font-size:12px">Expires %s</span>'
+			.'</aside><style>@media print{.iikiti-preview-banner{display:none!important}}</style>',
+			htmlspecialchars($modeLabel, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+			htmlspecialchars($preview->objectType, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+			$preview->objectId,
+			$label,
+			$notice,
+			$expires,
+		);
 	}
 }
