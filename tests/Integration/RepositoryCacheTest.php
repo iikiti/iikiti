@@ -281,12 +281,45 @@ final class RepositoryCacheTest extends KernelTestCase
 	 */
 	private function cleanupLeftoverSites(): void
 	{
-		$this->em->getConnection()->executeStatement(
-			'DELETE FROM iikiti_iikiti.object_properties WHERE object_id IN '.
-			'(SELECT id FROM iikiti_iikiti.objects WHERE type IN (\'site\', \'user\'))'
+		$rows = $this->em->getConnection()->fetchAllAssociative(
+			'SELECT DISTINCT object_id, creator_id FROM iikiti_iikiti.object_properties '.
+			'WHERE name = :name AND value::text LIKE :pattern',
+			[
+				'name' => Site::DOMAIN_PROPERTY_KEY,
+				'pattern' => '"'.self::REGISTRY_DOMAIN.'%',
+			],
 		);
-		$this->em->getConnection()->executeStatement(
-			"DELETE FROM iikiti_iikiti.object_lookup WHERE type IN ('site', 'user')"
-		);
+		if ([] === $rows) {
+			return;
+		}
+
+		$siteIds = [];
+		$creatorIds = [];
+		foreach ($rows as $row) {
+			$siteIds[] = (int) $row['object_id'];
+			$creatorId = (int) ($row['creator_id'] ?? 0);
+			if ($creatorId > 0) {
+				$creatorIds[] = $creatorId;
+			}
+		}
+		$siteIds = array_values(array_unique($siteIds));
+		$creatorIds = array_values(array_unique($creatorIds));
+
+		foreach ($siteIds as $id) {
+			$this->em->getConnection()->executeStatement(
+				'DELETE FROM iikiti_iikiti.object_properties WHERE object_id = :id',
+				['id' => $id],
+			);
+			$this->em->getConnection()->executeStatement(
+				'DELETE FROM iikiti_iikiti.object_lookup WHERE id = :id',
+				['id' => $id],
+			);
+		}
+		foreach ($creatorIds as $creatorId) {
+			$this->em->getConnection()->executeStatement(
+				'DELETE FROM iikiti_iikiti.object_lookup WHERE id = :id',
+				['id' => $creatorId],
+			);
+		}
 	}
 }

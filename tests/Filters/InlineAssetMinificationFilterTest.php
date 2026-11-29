@@ -37,7 +37,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 		$this->cssFilter()->filter($this->responseEvent($request, $response));
 
-		self::assertStringContainsString('.card{color:red;margin:0  1px;}', (string) $response->getContent());
+		self::assertStringContainsString('.card{color:red;margin:0 1px;}', (string) $response->getContent());
 		self::assertStringContainsString('style="color: red; margin: 0  1px"', (string) $response->getContent());
 	}
 

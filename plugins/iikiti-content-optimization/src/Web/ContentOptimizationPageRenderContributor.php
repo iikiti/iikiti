@@ -121,7 +121,7 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 			'og:image' => $og['image'],
 			'og:image:width' => '' !== $og['image'] && is_int($og['imageWidth'] ?? null) && $og['imageWidth'] > 0 ? (string) $og['imageWidth'] : '',
 			'og:image:height' => '' !== $og['image'] && is_int($og['imageHeight'] ?? null) && $og['imageHeight'] > 0 ? (string) $og['imageHeight'] : '',
-			'og:image:alt' => '' !== $og['image'] && is_string($og['imageAlt'] ?? null) ? $og['imageAlt'] : '',
+			'og:image:alt' => '' !== $og['image'] ? $og['imageAlt'] : '',
 			'og:url' => $og['url'],
 		] as $property => $value) {
 			if ('' !== $value) {
@@ -135,7 +135,7 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 			'twitter:title' => $tw['title'],
 			'twitter:description' => $tw['description'],
 			'twitter:image' => $tw['image'],
-			'twitter:image:alt' => '' !== $tw['image'] && is_string($tw['imageAlt'] ?? null) ? $tw['imageAlt'] : '',
+			'twitter:image:alt' => '' !== $tw['image'] ? $tw['imageAlt'] : '',
 		] as $name => $value) {
 			if ('' !== $value) {
 				$headHtml[] = sprintf('<meta name="%s" content="%s">', $name, $this->escAttr($value));

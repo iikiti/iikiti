@@ -25,7 +25,7 @@ final class PresenceStore
 	}
 
 	/**
-	 * @param array{userId:int|string, displayName:string, blockId?:string|null} $presence
+	 * @param array{userId:int|string, displayName:string, color?:string, blockId?:string|null} $presence
 	 */
 	public function setPresence(string $room, array $presence): void
 	{
@@ -37,7 +37,7 @@ final class PresenceStore
 	}
 
 	/**
-	 * @return list<array{userId:int|string, displayName:string, blockId?:string|null}>
+	 * @return list<array{userId:int|string, displayName:string, color?:string, blockId?:string|null}>
 	 */
 	public function getPresence(string $room): array
 	{
@@ -60,7 +60,7 @@ final class PresenceStore
 	}
 
 	/**
-	 * @param array{userId:int|string} $presence
+	 * @param array{userId:int|string, displayName?:string, color?:string, blockId?:string|null} $presence
 	 */
 	public function setRoomIndex(string $room, array $presence): void
 	{

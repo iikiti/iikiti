@@ -94,7 +94,7 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 				isDraft: $row->isDraft(),
 				siteId: $siteId,
 				editUrl: $this->buildEditUrl($contextType, $contextId),
-				siteName: $siteId > 0 ? ($siteNames[(string) $siteId] ?? null) : null,
+				siteName: $siteId > 0 ? ($siteNames[$siteId] ?? null) : null,
 			);
 		}
 
@@ -215,15 +215,8 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 	private function findAllWithoutSiteFilter(string $entityClass): array
 	{
 		$repository = $this->entityManager->getRepository($entityClass);
-		if ($repository instanceof ObjectRepository) {
-			/** @var list<T> $results */
-			$results = array_values($repository->findAll(['filterBySite' => false]));
-
-			return $results;
-		}
-
 		/** @var list<T> $results */
-		$results = array_values($repository->findAll());
+		$results = array_values($repository->findAll(['filterBySite' => false]));
 
 		return $results;
 	}
@@ -398,10 +391,7 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 				continue;
 			}
 
-			$title = $this->extractDisplayTitle($entity, $contextType, $contextId);
-			if (null !== $title) {
-				$titles[$key] = $title;
-			}
+			$titles[$key] = $this->extractDisplayTitle($entity, $contextType, $contextId);
 		}
 
 		return $titles;
@@ -410,7 +400,7 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 	/**
 	 * @param list<DigitalAssetUsage> $rows
 	 *
-	 * @return array<string, string>
+	 * @return array<int, string>
 	 */
 	private function loadSiteNames(array $rows): array
 	{
@@ -421,11 +411,10 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 			if ($siteId < 1) {
 				continue;
 			}
-			$key = (string) $siteId;
-			if (isset($checked[$key])) {
+			if (isset($checked[$siteId])) {
 				continue;
 			}
-			$checked[$key] = true;
+			$checked[$siteId] = true;
 
 			$site = $this->entityManager->find(Site::class, $siteId);
 			if (!$site instanceof Site) {
@@ -434,14 +423,14 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 			$props = $site->getProperties();
 			$name = $props->get('name')?->getValue() ?? $props->get(Site::DOMAIN_PROPERTY_KEY)?->getValue();
 			if (is_string($name) && '' !== trim($name)) {
-				$siteNames[$key] = trim($name);
+				$siteNames[$siteId] = trim($name);
 			}
 		}
 
 		return $siteNames;
 	}
 
-	private function extractDisplayTitle(DbObject $entity, string $contextType, int $contextId): ?string
+	private function extractDisplayTitle(DbObject $entity, string $contextType, int $contextId): string
 	{
 		$props = $entity->getProperties();
 		foreach (['title', 'name', Site::DOMAIN_PROPERTY_KEY, 'slug'] as $propName) {

@@ -518,11 +518,9 @@ final class AssetRenderResolver
 					break;
 				}
 			}
-			if (null !== $bestEntry) {
-				$fallbackSrc = $bestEntry['url'];
-				$fallbackWidth = $bestEntry['width'];
-				$fallbackHeight = $bestEntry['height'];
-			}
+			$fallbackSrc = $bestEntry['url'];
+			$fallbackWidth = $bestEntry['width'];
+			$fallbackHeight = $bestEntry['height'];
 		}
 
 		if (null !== $previewVariant && !in_array($previewVariant['mimeType'], self::MODERN_SOURCE_MIME_ORDER, true)) {
@@ -531,8 +529,8 @@ final class AssetRenderResolver
 			$fallbackHeight ??= $previewVariant['height'];
 		} elseif (null === $fallbackSrc && null !== $previewVariant) {
 			$fallbackSrc = $previewVariant['url'];
-			$fallbackWidth ??= $previewVariant['width'];
-			$fallbackHeight ??= $previewVariant['height'];
+			$fallbackWidth = $previewVariant['width'];
+			$fallbackHeight = $previewVariant['height'];
 		}
 
 		if (null === $fallbackSrc) {

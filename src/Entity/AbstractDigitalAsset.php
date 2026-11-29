@@ -696,10 +696,6 @@ abstract class AbstractDigitalAsset extends DbObject
 	/** @return Collection<int,DigitalAssetTag> */
 	public function getTags(): Collection
 	{
-		if (!isset($this->tags)) {
-			$this->tags = new ArrayCollection();
-		}
-
 		return $this->tags;
 	}
 
@@ -782,10 +778,6 @@ abstract class AbstractDigitalAsset extends DbObject
 	/** @return Collection<int,DigitalAssetCollection> */
 	public function getCollections(): Collection
 	{
-		if (!isset($this->collections)) {
-			$this->collections = new ArrayCollection();
-		}
-
 		return $this->collections;
 	}
 

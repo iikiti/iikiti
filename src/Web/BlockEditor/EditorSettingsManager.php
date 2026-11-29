@@ -78,6 +78,7 @@ final class EditorSettingsManager
 		}
 
 		$repo = $this->entityManager->getRepository($class);
+		/** @psalm-suppress TooManyArguments */
 		$target = 'reusable_block' === $targetType
 			? $repo->find($targetId, null, null, ['filterBySite' => false, 'filterByPublished' => false])
 			: $repo->find($targetId);

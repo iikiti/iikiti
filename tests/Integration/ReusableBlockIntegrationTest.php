@@ -39,6 +39,9 @@ final class ReusableBlockIntegrationTest extends KernelTestCase
 
 	protected function setUp(): void
 	{
+		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
+		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
 		self::bootKernel();
 		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();

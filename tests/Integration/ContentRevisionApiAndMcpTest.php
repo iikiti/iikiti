@@ -80,6 +80,7 @@ final class ContentRevisionApiAndMcpTest extends WebTestCase
 
 	public function testApiEnforcesAuthzSiteScopeAndFullRevisionLifecycle(): void
 	{
+		$superAdminToken = $this->createUserWithToken('superadmin', ['ROLE_SUPER_ADMIN']);
 		$adminToken = $this->createUserWithToken('admin', ['ROLE_ADMIN']);
 		$guestToken = $this->createUserWithToken('guest', ['ROLE_USER']);
 
@@ -128,8 +129,11 @@ final class ContentRevisionApiAndMcpTest extends WebTestCase
 		$this->client->request('GET', '/api/content/revisions/template/'.$otherSiteTpl->getId(), [], [], ['HTTP_HOST' => $host, 'HTTP_X_AUTH_TOKEN' => $adminToken]);
 		self::assertSame(404, $this->client->getResponse()->getStatusCode());
 
-		// Global template (site_id = 0) is accessible from site 1
-		$this->client->request('POST', '/api/content/revisions/template/'.$globalTpl->getId().'/checkpoints', [], [], ['HTTP_HOST' => $host, 'HTTP_X_AUTH_TOKEN' => $adminToken, 'CONTENT_TYPE' => 'application/json'], json_encode(['note' => 'global ok'], JSON_THROW_ON_ERROR));
+		// Global template (site_id = 0) requires global admin (ROLE_SUPER_ADMIN) for writes
+		$this->client->request('POST', '/api/content/revisions/template/'.$globalTpl->getId().'/checkpoints', [], [], ['HTTP_HOST' => $host, 'HTTP_X_AUTH_TOKEN' => $adminToken, 'HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json'], json_encode(['note' => 'global denied'], JSON_THROW_ON_ERROR));
+		self::assertSame(403, $this->client->getResponse()->getStatusCode());
+
+		$this->client->request('POST', '/api/content/revisions/template/'.$globalTpl->getId().'/checkpoints', [], [], ['HTTP_HOST' => $host, 'HTTP_X_AUTH_TOKEN' => $superAdminToken, 'HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json'], json_encode(['note' => 'global ok'], JSON_THROW_ON_ERROR));
 		self::assertContains($this->client->getResponse()->getStatusCode(), [200, 201]);
 
 		// Checkpoint -> List (no blocks JSON) -> Diff -> Preview -> Restore (409 then 200)

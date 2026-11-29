@@ -67,8 +67,8 @@ final class CacheInvalidationSubscriberTest extends TestCase
 	public function testScheduledCollectionUpdatesAndDeletionsInvalidateOwnerAndRenderedFragments(): void
 	{
 		$asset = new \iikiti\CMS\Entity\Object\UploadedDigitalAsset('Asset', 'image/png', str_repeat('c', 64));
-		$collection = $this->createStub(\Doctrine\ORM\PersistentCollection::class);
-		$collection->method('getOwner')->willReturn($asset);
+		$collection = new \Doctrine\ORM\PersistentCollection(null, null, new \Doctrine\Common\Collections\ArrayCollection());
+		(new \ReflectionProperty(\Doctrine\ORM\PersistentCollection::class, 'owner'))->setValue($collection, $asset);
 
 		$unitOfWork = $this->createStub(UnitOfWork::class);
 		$unitOfWork->method('getScheduledEntityInsertions')->willReturn([]);

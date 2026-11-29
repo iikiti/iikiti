@@ -126,8 +126,8 @@ final class DigitalAssetDuplicateAndRightsTest extends TestCase
 		$asset->setAccessSites([$site]);
 		$asset->setStorageKey('ab/cd/in-use.png');
 
-		$usageIndex = $this->createStub(AssetUsageIndexInterface::class);
-		$usageIndex->method('findUsage')->with(55)->willReturn([
+		$usageIndex = $this->createMock(AssetUsageIndexInterface::class);
+		$usageIndex->expects(self::exactly(2))->method('findUsage')->with(55)->willReturn([
 			new AssetUsageReference('page', 9, 'About Us', 'dynamic_blocks.main[0].image', false, 10, '/admin#/pages/9'),
 		]);
 
@@ -214,12 +214,12 @@ final class DigitalAssetDuplicateAndRightsTest extends TestCase
 			$em,
 			$variantRepo,
 			$siteRepo,
-			new SiteRegistry(),
+			$this->createStub(SiteRegistry::class),
 			$accessPolicy,
 			$storage ?? $this->createStub(AssetStorageInterface::class),
 			$this->createStub(MessageBusInterface::class),
 			$dispatcher,
-			new AssetProcessingStateMachine(StateMachineFactory::assetProcessing()),
+			StateMachineFactory::wire(new AssetProcessingStateMachine()),
 			null,
 			null,
 			null,
@@ -250,7 +250,7 @@ final class DigitalAssetDuplicateAndRightsTest extends TestCase
 		return $site;
 	}
 
-	/** @param array<string,list<string>> $rolesBySite */
+	/** @param array<int|string,list<string>> $rolesBySite */
 	private function adminUser(array $rolesBySite, int $id): User
 	{
 		$user = new User();

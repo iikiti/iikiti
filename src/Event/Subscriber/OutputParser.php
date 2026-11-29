@@ -70,7 +70,12 @@ class OutputParser implements EventSubscriberInterface
 	public function onKernelResponse(ResponseEvent $event): void
 	{
 		$request = $event->getRequest();
-		if (self::isProfilerRequest($request)) {
+		$response = $event->getResponse();
+		if (
+			self::isProfilerRequest($request)
+			|| $response->headers->has('X-Debug-Exception')
+			|| $response->headers->has('X-Debug-Exception-File')
+		) {
 			return;
 		}
 

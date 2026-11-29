@@ -101,7 +101,7 @@ final class DigitalAssetVersionManagerTest extends TestCase
 				$storage,
 				$bus,
 				$dispatcher,
-				new AssetProcessingStateMachine(StateMachineFactory::assetProcessing()),
+				StateMachineFactory::wire(new AssetProcessingStateMachine()),
 			);
 
 			$result = $manager->replace($asset, $uploaded, $this->adminUser(['10' => ['ROLE_ADMIN']], 5), 'Sharper export');
@@ -142,7 +142,7 @@ final class DigitalAssetVersionManagerTest extends TestCase
 				$this->createStub(AssetStorageInterface::class),
 				$this->createStub(MessageBusInterface::class),
 				$this->createStub(EventDispatcherInterface::class),
-				new AssetProcessingStateMachine(StateMachineFactory::assetProcessing()),
+				StateMachineFactory::wire(new AssetProcessingStateMachine()),
 			);
 
 			$this->expectException(\InvalidArgumentException::class);
@@ -174,8 +174,8 @@ final class DigitalAssetVersionManagerTest extends TestCase
 			height: 400,
 		);
 
-		$versionRepo = $this->createStub(DigitalAssetVersionRepository::class);
-		$versionRepo->method('findByAssetAndVersion')->with($asset, 1)->willReturn($v1);
+		$versionRepo = $this->createMock(DigitalAssetVersionRepository::class);
+		$versionRepo->expects(self::once())->method('findByAssetAndVersion')->with($asset, 1)->willReturn($v1);
 		$versionRepo->method('findMaxVersionNumber')->willReturn(2);
 		$versionRepo->method('countStorageKeyReferences')->willReturn(1);
 
@@ -195,7 +195,7 @@ final class DigitalAssetVersionManagerTest extends TestCase
 		$em->expects(self::once())->method('flush');
 
 		$storage = $this->createMock(AssetStorageInterface::class);
-		$storage->method('exists')->with('key/v1.png')->willReturn(true);
+		$storage->expects(self::once())->method('exists')->with('key/v1.png')->willReturn(true);
 		$storage->expects(self::never())->method('delete');
 
 		$bus = $this->createMock(MessageBusInterface::class);
@@ -212,7 +212,7 @@ final class DigitalAssetVersionManagerTest extends TestCase
 			$storage,
 			$bus,
 			$dispatcher,
-			new AssetProcessingStateMachine(StateMachineFactory::assetProcessing()),
+			StateMachineFactory::wire(new AssetProcessingStateMachine()),
 		);
 
 		$result = $manager->rollback($asset, 1, $this->adminUser(['10' => ['ROLE_ADMIN']], 5));
@@ -288,7 +288,7 @@ final class DigitalAssetVersionManagerTest extends TestCase
 		return $site;
 	}
 
-	/** @param array<string,list<string>> $rolesBySite */
+	/** @param array<int|string,list<string>> $rolesBySite */
 	private function adminUser(array $rolesBySite, int $id): User
 	{
 		$user = new User();

@@ -124,8 +124,9 @@ final class PageTreeAndLocaleIntegrationTest extends KernelTestCase
 
 		$this->entityManager->clear();
 		$reloaded = $this->entityManager->find(Page::class, (int) $child->getId());
-		self::assertSame(['fr-FR'], $reloaded?->getLocalizedVariants());
-		self::assertSame('Bonjour', $reloaded?->getDynamicBlocksForLocale('fr-FR', false)['main'][0]['children'][0]['content']['text'] ?? null);
+		self::assertInstanceOf(Page::class, $reloaded);
+		self::assertSame(['fr-FR'], $reloaded->getLocalizedVariants());
+		self::assertSame('Bonjour', $reloaded->getDynamicBlocksForLocale('fr-FR', false)['main'][0]['children'][0]['content']['text'] ?? null);
 	}
 
 	private function createPage(int $siteId, string $title, string $slug, ?int $parentId = null): Page

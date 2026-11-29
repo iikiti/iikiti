@@ -35,11 +35,23 @@ final class McpApiRegistryWiringTest extends KernelTestCase
 		$catalog = $container->get(McpApiEndpointCatalog::class);
 		$tools = $container->get(ApiTools::class);
 
-		$page = $tools->apiList(limit: 200);
-		self::assertFalse($page->isError);
-		self::assertGreaterThan(50, $page->structuredContent['total']);
-		self::assertContains('iikiti.core.read_users.get.admin_users_list', array_column($page->structuredContent['items'], 'id'));
-		self::assertContains('iikiti.core.write_jobs.post.api_admin_batch_schedules_create', array_column($page->structuredContent['items'], 'id'));
+		$allListedIds = [];
+		$cursor = null;
+		$total = 0;
+		do {
+			$page = $tools->apiList(cursor: $cursor, limit: 200);
+			self::assertFalse($page->isError);
+			$total = $page->structuredContent['total'];
+			foreach ($page->structuredContent['items'] as $item) {
+				$allListedIds[] = $item['id'];
+			}
+			$cursor = $page->structuredContent['nextCursor'] ?? null;
+		} while (is_string($cursor) && '' !== $cursor);
+
+		self::assertGreaterThan(50, $total);
+		self::assertCount($total, $allListedIds);
+		self::assertContains('iikiti.core.read_users.get.admin_users_list', $allListedIds);
+		self::assertContains('iikiti.core.write_jobs.post.api_admin_batch_schedules_create', $allListedIds);
 		$apiIds = array_map(static fn (McpApiEndpoint $endpoint): string => $endpoint->id, $catalog->all());
 		self::assertGreaterThan(50, count($apiIds));
 		foreach (['objects', 'users', 'sites', 'groups', 'roles', 'activity', 'workflows', 'assets', 'templates', 'shells', 'plugins', 'search', 'security'] as $feature) {

@@ -137,20 +137,30 @@ final class IndexManager
 		}
 
 		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
-		if (false === $object->isPublished() || (null !== $object->getUnpublishAt() && $object->getUnpublishAt() <= $now)) {
-			$this->removeFromIndexes($object, $objectType);
-
-			return;
-		}
+		$isUnpublished = false === $object->isPublished() || (null !== $object->getUnpublishAt() && $object->getUnpublishAt() <= $now);
 
 		$resolvedType = $this->resolveObjectType($object, $objectType);
+		$resolvedId = $object->getId();
 		$indexes = $this->findEnabledIndexes(null);
 
 		foreach ($indexes as $index) {
 			$engine = $this->engineRegistry->resolveForConfig($index);
+			if ($isUnpublished && \iikiti\CMS\Search\Enum\SearchIndexType::Admin !== $index->getType()) {
+				if (null !== $resolvedId && '' !== $resolvedType && method_exists($engine, 'removeFromIndexByIdentity')) {
+					$engine->removeFromIndexByIdentity($index, $resolvedType, $resolvedId);
+				} else {
+					$engine->removeFromIndex($index, $object);
+				}
+				$this->eventDispatcher?->dispatch(
+					new IndexLifecycleEvent($index, $object, $resolvedType, $resolvedId),
+					SearchEvents::OBJECT_REMOVED,
+				);
+				continue;
+			}
+
 			$engine->reindexObject($index, $object);
 			$this->eventDispatcher?->dispatch(
-				new IndexLifecycleEvent($index, $object, $resolvedType, $object->getId()),
+				new IndexLifecycleEvent($index, $object, $resolvedType, $resolvedId),
 				SearchEvents::OBJECT_REINDEXED,
 			);
 		}

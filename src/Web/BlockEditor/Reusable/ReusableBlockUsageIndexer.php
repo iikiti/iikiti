@@ -182,6 +182,7 @@ final class ReusableBlockUsageIndexer
 		};
 
 		$repo = $this->entityManager->getRepository($class);
+		/** @psalm-suppress TooManyArguments */
 		$entity = $repo->find($contextId, null, null, ['filterBySite' => false, 'filterByPublished' => false, 'cache' => false]);
 
 		return $entity instanceof DbObject ? $entity : null;

@@ -174,6 +174,7 @@ final class PublicDiscoveryDocumentGenerator
 			return $this->cache->get($key, static function (ItemInterface $item) use ($builder): array {
 				$document = $builder();
 				$item->expiresAfter(self::CACHE_TTL_SECONDS);
+				/** @psalm-suppress UndefinedInterfaceMethod */
 				$item->tag([RenderedFragmentCache::CMS_DEPENDENCY_TAG]);
 
 				return $document;

@@ -129,14 +129,14 @@ final class AssetMimeTypeRegistry implements ResetInterface
 	 */
 	public function getAllowedMimeTypes(): array
 	{
-		return array_values(array_keys($this->resolveDefinitions()));
+		return array_keys($this->resolveDefinitions());
 	}
 
 	public function getCategory(string $mime): string
 	{
 		$definition = $this->get($mime);
 
-		return $definition?->category ?? 'other';
+		return null !== $definition ? $definition->category : 'other';
 	}
 
 	/**

@@ -9,7 +9,7 @@ use Doctrine\Persistence\ManagerRegistry;
 use iikiti\CMS\Entity\Workflow\WorkflowInstance;
 
 /** @extends ServiceEntityRepository<WorkflowInstance> */
-final class WorkflowInstanceRepository extends ServiceEntityRepository
+class WorkflowInstanceRepository extends ServiceEntityRepository
 {
 	public function __construct(ManagerRegistry $registry)
 	{

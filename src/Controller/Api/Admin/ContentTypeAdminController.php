@@ -212,6 +212,7 @@ class ContentTypeAdminController extends AppController
 
 		$entityManager->getConnection()->transactional(static function () use ($entityManager, $ct, $entryCount): void {
 			if ($entryCount > 0) {
+				/** @psalm-suppress TooManyArguments */
 				$entries = $entityManager->getRepository(\iikiti\CMS\Entity\Object\CustomContentEntry::class)->findBy(
 					['contentTypeSlug' => $ct->getSlug()],
 					null,

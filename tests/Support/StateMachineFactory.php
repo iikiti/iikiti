@@ -19,6 +19,13 @@ use Symfony\Component\Workflow\Transition;
  */
 final class StateMachineFactory
 {
+	/**
+	 * @template T of object
+	 *
+	 * @param T $machine
+	 *
+	 * @return T
+	 */
 	public static function wire(object $machine): object
 	{
 		if (!method_exists($machine, 'setWorkflow')) {

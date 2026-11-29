@@ -196,11 +196,11 @@ final class DigitalAssetBulkActionServiceTest extends TestCase
 		});
 
 		$completedInstance = $this->createStub(WorkflowInstance::class);
-		$workflowRepo = $this->createStub(WorkflowInstanceRepository::class);
-		$workflowRepo->method('findBySubject')->with('digital_asset', 301)->willReturn([$completedInstance]);
+		$workflowRepo = $this->createMock(WorkflowInstanceRepository::class);
+		$workflowRepo->expects(self::once())->method('findBySubject')->with('digital_asset', 301)->willReturn([$completedInstance]);
 
 		$em = $this->createMock(EntityManagerInterface::class);
-		$em->method('getRepository')->with(WorkflowInstance::class)->willReturn($workflowRepo);
+		$em->expects(self::once())->method('getRepository')->with(WorkflowInstance::class)->willReturn($workflowRepo);
 		$em->expects(self::once())->method('remove')->with($completedInstance);
 
 		$bus = $this->createMock(MessageBusInterface::class);
@@ -245,9 +245,11 @@ final class DigitalAssetBulkActionServiceTest extends TestCase
 		$tagsRepo = $tags ?? $this->createStub(DigitalAssetTagRepository::class);
 		$assetsRepo = $assets ?? $this->createStub(DigitalAssetRepository::class);
 
-		$messageBus = $bus ?? $this->createStub(MessageBusInterface::class);
 		if (null === $bus) {
+			$messageBus = $this->createStub(MessageBusInterface::class);
 			$messageBus->method('dispatch')->willReturnCallback(static fn (object $m): Envelope => new Envelope($m));
+		} else {
+			$messageBus = $bus;
 		}
 
 		$eventDispatcher = $dispatcher ?? $this->createStub(EventDispatcherInterface::class);

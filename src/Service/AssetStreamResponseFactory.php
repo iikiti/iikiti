@@ -231,7 +231,7 @@ final readonly class AssetStreamResponseFactory
 			try {
 				if ($start > 0) {
 					$meta = stream_get_meta_data($stream);
-					if (($meta['seekable'] ?? false) && 0 === @fseek($stream, $start, SEEK_SET)) {
+					if ($meta['seekable'] && 0 === @fseek($stream, $start, SEEK_SET)) {
 						// Positioned directly via fseek.
 					} else {
 						$remainingSkip = $start;

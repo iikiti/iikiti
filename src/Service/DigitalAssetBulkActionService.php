@@ -230,7 +230,7 @@ final class DigitalAssetBulkActionService
 				if (method_exists($exception, 'getUsages')) {
 					$usages = $exception->getUsages();
 					if (is_array($usages)) {
-						/** @var list<array<string,mixed>> $usages */
+						/** @var array<array-key, array<string,mixed>> $usages */
 						$entry['usages'] = array_values($usages);
 					}
 				}

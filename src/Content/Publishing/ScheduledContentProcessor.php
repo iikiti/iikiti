@@ -211,7 +211,7 @@ final readonly class ScheduledContentProcessor
 			return;
 		}
 		$attempt = $state->getScheduleAttempts();
-		$backoffMinutes = self::BACKOFF_MINUTES[min($attempt, count(self::BACKOFF_MINUTES) - 1)];
+		$backoffMinutes = self::BACKOFF_MINUTES[max(0, min($attempt, count(self::BACKOFF_MINUTES) - 1))];
 		$nextRetry = ($attempt + 1) >= self::MAX_ATTEMPTS ? null : $now->modify(sprintf('+%d minutes', $backoffMinutes));
 		$state->recordScheduleFailure($exception->getMessage(), $nextRetry);
 		$this->entityManager->flush();

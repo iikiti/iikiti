@@ -108,10 +108,6 @@ class DigitalAssetCollection extends DbObject
 	/** @return Collection<int,AbstractDigitalAsset> */
 	public function getAssets(): Collection
 	{
-		if (!isset($this->assets)) {
-			$this->assets = new ArrayCollection();
-		}
-
 		return $this->assets;
 	}
 

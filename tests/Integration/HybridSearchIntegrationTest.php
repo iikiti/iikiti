@@ -89,6 +89,7 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		$pageA->setSite($siteA);
 		$pageA->setCreatorId(0);
 		$pageA->setCreatedDate($now);
+		$pageA->setIsPublished(true);
 		$pageA->setProperties(new ArrayCollection());
 		$pageA->setProperty('title', 'Refund Policy Guide');
 		$this->entityManager->persist($pageA);
@@ -97,6 +98,7 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		$pageB->setSite($siteB);
 		$pageB->setCreatorId(0);
 		$pageB->setCreatedDate($now);
+		$pageB->setIsPublished(true);
 		$pageB->setProperties(new ArrayCollection());
 		$pageB->setProperty('title', 'Refund Policy Secret Site B');
 		$this->entityManager->persist($pageB);
@@ -245,6 +247,7 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		$pagePercent->setSite($site);
 		$pagePercent->setCreatorId(0);
 		$pagePercent->setCreatedDate($now);
+		$pagePercent->setIsPublished(true);
 		$pagePercent->setProperties(new ArrayCollection());
 		$pagePercent->setProperty('title', '50% Discount Guide');
 		$this->entityManager->persist($pagePercent);
@@ -253,6 +256,7 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		$pageOther->setSite($site);
 		$pageOther->setCreatorId(0);
 		$pageOther->setCreatedDate($now);
+		$pageOther->setIsPublished(true);
 		$pageOther->setProperties(new ArrayCollection());
 		$pageOther->setProperty('title', '500 Unrelated Page');
 		$this->entityManager->persist($pageOther);
@@ -304,6 +308,7 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		$page->setSite($site);
 		$page->setCreatorId(0);
 		$page->setCreatedDate($now);
+		$page->setIsPublished(true);
 		$page->setProperties(new ArrayCollection());
 		$page->setProperty('title', 'Annual Retreat Policy');
 		$this->entityManager->persist($page);

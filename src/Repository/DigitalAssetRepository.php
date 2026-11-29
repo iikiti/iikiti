@@ -555,7 +555,7 @@ class DigitalAssetRepository extends ObjectRepository
 		}
 
 		if ([] !== $criteria->tagIds) {
-			foreach (array_values($criteria->tagIds) as $index => $tagId) {
+			foreach ($criteria->tagIds as $index => $tagId) {
 				$aliasAsset = 'ft'.$index.'_asset';
 				$aliasTag = 'ft'.$index.'_tag';
 				$param = 'filterTagId'.$index;

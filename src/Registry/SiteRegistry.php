@@ -171,6 +171,7 @@ class SiteRegistry
 		}
 
 		$siteRep = $registry->getManager()->getRepository(Site::class);
+		/** @psalm-suppress UndefinedInterfaceMethod */
 		$sites = $siteRep->findByDomain($host);
 		if (empty($sites)) {
 			throw new NotFoundHttpException('Site does not exist for current domain.');

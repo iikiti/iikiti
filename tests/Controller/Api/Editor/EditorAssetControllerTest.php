@@ -4,23 +4,36 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Controller\Api\Editor;
 
+use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Controller\Api\Editor\EditorAssetController;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\DigitalAssetTag;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\DigitalAssetRepository;
+use iikiti\CMS\Repository\DigitalAssetTagRepository;
+use iikiti\CMS\Repository\DigitalAssetVariantRepository;
+use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Security\PermissionChecker;
+use iikiti\CMS\Service\DigitalAssetAccessPolicy;
 use iikiti\CMS\Service\DigitalAssetManager;
 use iikiti\CMS\Service\DigitalAssetSerializer;
+use iikiti\CMS\StateMachine\AssetProcessingStateMachine;
+use iikiti\CMS\Storage\AssetStorageInterface;
+use iikiti\CMS\Tests\Support\StateMachineFactory;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
+use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 final class EditorAssetControllerTest extends TestCase
 {
@@ -120,19 +133,61 @@ final class EditorAssetControllerTest extends TestCase
 	{
 		$site = $this->pushCurrentSite(10);
 		$user = new User();
-		$uploadedAsset = $this->makeAsset(77, 'Hero Photo', 'image/png', $site);
+		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($user, 1);
 
 		$tmpFile = tempnam(sys_get_temp_dir(), 'iikiti_editor_upload_');
 		self::assertIsString($tmpFile);
-		file_put_contents($tmpFile, 'fake-png-bytes');
+		$png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', true);
+		file_put_contents($tmpFile, $png);
 		try {
 			$file = new UploadedFile($tmpFile, 'hero.png', 'image/png', null, true);
 
-			$manager = $this->createMock(DigitalAssetManager::class);
-			$manager->expects(self::once())
-				->method('createUploadForSite')
-				->with($file, 'Hero Photo', 'public', $site, $user, null, ['3', '4'], DigitalAssetManager::DUPLICATE_POLICY_ALLOW)
-				->willReturn($uploadedAsset);
+			$persistedAsset = null;
+			$em = $this->createMock(EntityManagerInterface::class);
+			$em->expects(self::atLeastOnce())->method('persist')->willReturnCallback(static function (object $entity) use (&$persistedAsset): void {
+				if ($entity instanceof UploadedDigitalAsset) {
+					(new \ReflectionProperty(DbObject::class, 'id'))->setValue($entity, 77);
+					$persistedAsset = $entity;
+				}
+			});
+			$em->expects(self::atLeastOnce())->method('flush');
+
+			$storage = $this->createMock(AssetStorageInterface::class);
+			$storage->expects(self::once())
+				->method('storeUploadedFile')
+				->with($file, 'image/png')
+				->willReturn('ab/'.str_repeat('1', 64).'.png');
+
+			$bus = $this->createMock(MessageBusInterface::class);
+			$bus->expects(self::once())
+				->method('dispatch')
+				->willReturnCallback(static fn (object $m): Envelope => new Envelope($m));
+
+			$tag3 = new DigitalAssetTag('Tag 3');
+			(new \ReflectionProperty(DbObject::class, 'id'))->setValue($tag3, 3);
+			$tag4 = new DigitalAssetTag('Tag 4');
+			(new \ReflectionProperty(DbObject::class, 'id'))->setValue($tag4, 4);
+			$tags = $this->createStub(DigitalAssetTagRepository::class);
+			$tags->method('findByIds')->willReturn([$tag3, $tag4]);
+
+			$siteRepo = $this->createStub(SiteRepository::class);
+			$hierarchy = $this->createStub(RoleHierarchyInterface::class);
+			$hierarchy->method('getReachableRoleNames')->willReturnCallback(static fn (array $roles): array => $roles);
+			$dispatcher = $this->createStub(EventDispatcherInterface::class);
+			$dispatcher->method('dispatch')->willReturnArgument(0);
+
+			$manager = new DigitalAssetManager(
+				$em,
+				$this->createStub(DigitalAssetVariantRepository::class),
+				$siteRepo,
+				(new \ReflectionClass(SiteRegistry::class))->newInstanceWithoutConstructor(),
+				new DigitalAssetAccessPolicy($siteRepo, $hierarchy),
+				$storage,
+				$bus,
+				$dispatcher,
+				StateMachineFactory::wire(new AssetProcessingStateMachine()),
+				tags: $tags,
+			);
 
 			$checker = $this->permissionChecker(static fn (string $type, string $action): bool => 'Page' === $type && 'write' === $action);
 			$request = Request::create('/api/editor/assets/upload', 'POST', ['title' => 'Hero Photo', 'tagIds' => ['3', '4']], [], ['file' => $file]);
@@ -143,6 +198,8 @@ final class EditorAssetControllerTest extends TestCase
 		}
 
 		self::assertSame(201, $response->getStatusCode());
+		self::assertInstanceOf(UploadedDigitalAsset::class, $persistedAsset);
+		self::assertCount(2, $persistedAsset->getTags());
 		/** @var array<string,mixed> $body */
 		$body = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 		self::assertSame(77, $body['id']);

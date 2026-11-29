@@ -113,8 +113,8 @@ final class ImageMetadataProcessor implements DigitalAssetProcessorInterface
 	{
 		$imageInfo = [];
 		$dimensions = @getimagesize($path, $imageInfo);
-		$width = is_array($dimensions) && isset($dimensions[0]) && (int) $dimensions[0] > 0 ? (int) $dimensions[0] : null;
-		$height = is_array($dimensions) && isset($dimensions[1]) && (int) $dimensions[1] > 0 ? (int) $dimensions[1] : null;
+		$width = is_array($dimensions) && (int) $dimensions[0] > 0 ? (int) $dimensions[0] : null;
+		$height = is_array($dimensions) && (int) $dimensions[1] > 0 ? (int) $dimensions[1] : null;
 
 		[$exif, $orientation] = $this->extractExif($path, $preserveGps);
 		if (null !== $width && null !== $height && null !== $orientation && in_array($orientation, [5, 6, 7, 8], true)) {
@@ -310,7 +310,7 @@ final class ImageMetadataProcessor implements DigitalAssetProcessorInterface
 
 		foreach ($singleFields as $tag => $key) {
 			$values = $parsed[$tag] ?? null;
-			if (!is_array($values) || !isset($values[0]) || !is_string($values[0])) {
+			if (!is_array($values)) {
 				continue;
 			}
 			$sanitized = $this->sanitizeString($values[0]);
@@ -319,12 +319,9 @@ final class ImageMetadataProcessor implements DigitalAssetProcessorInterface
 			}
 		}
 
-		if (isset($parsed['2#025']) && is_array($parsed['2#025'])) {
+		if (isset($parsed['2#025'])) {
 			$keywords = [];
 			foreach ($parsed['2#025'] as $keyword) {
-				if (!is_string($keyword)) {
-					continue;
-				}
 				$sanitized = $this->sanitizeString($keyword);
 				if (null !== $sanitized) {
 					$keywords[] = $sanitized;
@@ -574,8 +571,7 @@ final class ImageMetadataProcessor implements DigitalAssetProcessorInterface
 	private function sanitizeString(string $value): ?string
 	{
 		if (!mb_check_encoding($value, 'UTF-8')) {
-			$converted = @mb_convert_encoding($value, 'UTF-8', 'ISO-8859-1');
-			$value = is_string($converted) ? $converted : '';
+			$value = @mb_convert_encoding($value, 'UTF-8', 'ISO-8859-1');
 		}
 		$cleaned = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $value) ?? '';
 		$cleaned = trim($cleaned);

@@ -14,11 +14,6 @@ use iikiti\CMS\Service\DatabaseCacheManager;
  * Repository for operator-defined trusted automations (global and site-scoped).
  *
  * @template-extends ObjectRepository<FirewallTrustedAutomation>
- *
- * @method FirewallTrustedAutomation|null find($id, $lockMode = null, $lockVersion = null, array<string,mixed> $options = [])
- * @method FirewallTrustedAutomation|null findOneBy(array<string,mixed> $criteria, ?array<string,mixed> $orderBy = null, array<string,mixed> $options = [])
- * @method FirewallTrustedAutomation[]    findAll(array<string,mixed> $options = [])
- * @method FirewallTrustedAutomation[]    findBy(array<string,mixed> $criteria, ?array<string,mixed> $orderBy = null, $limit = null, $offset = null, array<string,mixed> $options = [])
  */
 class FirewallTrustedAutomationRepository extends ObjectRepository
 {

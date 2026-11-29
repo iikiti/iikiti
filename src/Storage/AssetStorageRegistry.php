@@ -81,7 +81,7 @@ final class AssetStorageRegistry implements ResetInterface
 	 */
 	public function getDrivers(): array
 	{
-		return array_values(array_keys($this->providers));
+		return array_keys($this->providers);
 	}
 
 	public function reset(): void

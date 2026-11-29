@@ -174,7 +174,7 @@ final class BlurHashEncoder
 		}
 
 		$dimensions = @getimagesize($path);
-		if (!is_array($dimensions) || !isset($dimensions[0], $dimensions[1])) {
+		if (!is_array($dimensions)) {
 			return null;
 		}
 		$imgWidth = (int) $dimensions[0];
@@ -201,9 +201,6 @@ final class BlurHashEncoder
 
 		$srcWidth = imagesx($source);
 		$srcHeight = imagesy($source);
-		if ($srcWidth < 1 || $srcHeight < 1) {
-			return null;
-		}
 
 		$scale = min(1.0, self::MAX_SAMPLE_DIMENSION / max($srcWidth, $srcHeight));
 		$sampleWidth = max(1, (int) round($srcWidth * $scale));
@@ -375,7 +372,7 @@ final class BlurHashEncoder
 			}
 		}
 
-		if (null === $best || 0 === $best['count']) {
+		if (0 === $best['count']) {
 			return '#808080';
 		}
 

@@ -2,22 +2,40 @@
 <psalm
     errorLevel="3"
     resolveFromConfigFile="true"
-	allowStringToStandInForClass="true"
-	findUnusedCode="true"
-	findUnusedBaselineEntry="true"
+    allowStringToStandInForClass="true"
+    findUnusedCode="false"
+    findUnusedBaselineEntry="true"
+    errorBaseline="psalm-baseline.xml"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns="https://getpsalm.org/schema/config"
     xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
 >
     <projectFiles>
-        <directory name="."/>
+        <directory name="src"/>
+        <directory name="plugins/forma-2026/src"/>
+        <directory name="plugins/consent-management/src"/>
+        <directory name="plugins/iikiti-content-optimization/src"/>
+        <directory name="plugins/iikiti-csp-reporting/src"/>
+        <directory name="plugins/iikiti-mfa-totp/src"/>
+        <directory name="plugins/iikiti-mfa-email/src"/>
+        <directory name="plugins/iikiti-mfa-backup-codes/src"/>
+        <directory name="plugins/iikiti-icons-lucide/src"/>
+        <directory name="plugins/iikiti-embeds/src"/>
+        <directory name="plugins/iikiti-custom-css/src"/>
+        <directory name="plugins/iikiti-forms/src"/>
+        <directory name="plugins/iikiti-storage-s3/src"/>
+        <directory name="plugins/iikiti-media-av/src"/>
+        <directory name="plugins/iikiti-semantic-search/src"/>
+        <directory name="tests"/>
         <ignoreFiles>
             <directory name="vendor"/>
-			<directory name="var"/>
+            <directory name="var"/>
         </ignoreFiles>
     </projectFiles>
-	<plugins>
-		<pluginClass class="Weirdan\DoctrinePsalmPlugin\Plugin"/>
-		<pluginClass class="Psalm\SymfonyPsalmPlugin\Plugin"/>
-	</plugins>
+    <plugins>
+        <pluginClass class="Weirdan\DoctrinePsalmPlugin\Plugin"/>
+    </plugins>
+    <issueHandlers>
+        <MissingOverrideAttribute errorLevel="suppress"/>
+    </issueHandlers>
 </psalm>

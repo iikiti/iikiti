@@ -54,7 +54,6 @@ final class LocalAssetStorageTest extends TestCase
 		self::assertSame(23, $storage->size($key));
 
 		$readHandle = $storage->readStream($key);
-		self::assertIsResource($readHandle);
 		self::assertSame('hello pluggable storage', stream_get_contents($readHandle));
 		fclose($readHandle);
 

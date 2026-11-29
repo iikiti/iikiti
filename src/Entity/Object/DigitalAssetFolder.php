@@ -175,10 +175,6 @@ class DigitalAssetFolder extends DbObject
 	/** @return Collection<int,Site> */
 	public function getAccessSites(): Collection
 	{
-		if (!isset($this->accessSites)) {
-			$this->accessSites = new ArrayCollection();
-		}
-
 		return $this->accessSites;
 	}
 

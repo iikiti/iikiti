@@ -127,7 +127,6 @@ final class S3AssetStorageTest extends TestCase
 		self::assertSame(17, $storage->size($key));
 
 		$readHandle = $storage->readStream($key);
-		self::assertIsResource($readHandle);
 		self::assertSame('remote s3 payload', stream_get_contents($readHandle));
 		fclose($readHandle);
 
@@ -143,7 +142,6 @@ final class S3AssetStorageTest extends TestCase
 			'disposition' => 'inline',
 			'filename' => 'hello.txt',
 		]);
-		self::assertNotNull($temporaryUrl);
 		self::assertStringStartsWith($expectedUrl.'?', $temporaryUrl);
 		self::assertStringContainsString('X-Amz-Algorithm=AWS4-HMAC-SHA256', $temporaryUrl);
 		self::assertStringContainsString('response-content-type=text%2Fplain', $temporaryUrl);
@@ -335,12 +333,12 @@ final class S3AssetStorageTest extends TestCase
 				unset($this->store[$location]);
 			}
 
-			public function temporaryUrl(string $location, \DateTimeInterface $expiresAt, array $config = []): ?string
+			public function temporaryUrl(string $location, \DateTimeInterface $expiresAt, array $config = []): string
 			{
 				return 'https://signed.example.test/'.$location;
 			}
 
-			public function publicUrl(string $location, array $config = []): ?string
+			public function publicUrl(string $location, array $config = []): string
 			{
 				return 'https://public.example.test/'.$location;
 			}

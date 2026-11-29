@@ -102,7 +102,7 @@ final class PublicPageControllerSiteIndependentTest extends TestCase
 		$proxy = $this->proxy($proxyRequests);
 		$security = $this->createMock(Security::class);
 		$security->expects(self::exactly(2))->method('getUser')->willReturn(new User());
-		$security->method('isGranted')->with('IS_AUTHENTICATED_FULLY')->willReturn(false);
+		$security->expects(self::exactly(2))->method('isGranted')->with('IS_AUTHENTICATED_FULLY')->willReturn(false);
 		$mfaGate = new MfaAuthenticationGate($security, $this->createStub(TokenStorageInterface::class));
 		$container = $this->createStub(ContainerInterface::class);
 		$pages = $this->createMock(PageRepository::class);

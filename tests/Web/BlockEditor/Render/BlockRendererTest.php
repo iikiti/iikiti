@@ -246,17 +246,62 @@ final class BlockRendererTest extends TestCase
 		self::assertStringNotContainsString('<div class="iikiti-block iikiti-block--icon', $html);
 	}
 
-	public function testMultipleRootWidgetContentKeepsItsRequiredBlockWrapper(): void
+	public function testCaptionedImageMergesBlockClassesOntoFigureRoot(): void
 	{
 		$html = $this->renderer->renderTree([[
 			'id' => 'captioned-image',
 			'type' => 'image',
 			'content' => ['source' => ['url' => '/image.jpg'], 'alt' => 'A view', 'caption' => 'Image caption'],
-	]], new BlockRenderContext(editorMode: false));
+		]], new BlockRenderContext(editorMode: false));
 
-		self::assertStringContainsString('<div class="iikiti-block iikiti-block--image iikiti-block-id--captioned-image">', $html);
+		self::assertStringContainsString('<figure class="iikiti-block iikiti-block--image iikiti-block-id--captioned-image iikiti-image-figure">', $html);
 		self::assertStringContainsString('<img src="/image.jpg"', $html);
 		self::assertStringContainsString('<figcaption class="iikiti-image-caption">Image caption</figcaption>', $html);
+	}
+
+	public function testMultipleRootWidgetContentKeepsItsRequiredBlockWrapper(): void
+	{
+		$loader = new \Twig\Loader\ChainLoader([
+			new \Twig\Loader\ArrayLoader([
+				'@Test/multi_root.twig' => '<span class="a">One</span><span class="b">Two</span>',
+			]),
+			new FilesystemLoader(__DIR__.'/../../../../templates'),
+		]);
+		$twig = new Environment($loader, ['strict_variables' => false]);
+		$customType = new \iikiti\CMS\Web\BlockEditor\BlockType\BlockType(
+			type: 'multi_root_test',
+			label: 'Multi Root Test',
+			category: 'content',
+			renderTemplate: '@Test/multi_root.twig',
+		);
+		$provider = new class($customType) implements \iikiti\CMS\Web\BlockEditor\BlockType\BlockTypeInterface {
+			public function __construct(private readonly \iikiti\CMS\Web\BlockEditor\BlockType\BlockType $definition)
+			{
+			}
+
+			/** @return list<\iikiti\CMS\Web\BlockEditor\BlockType\BlockType> */
+			#[\Override]
+			public function getBlockTypes(): array
+			{
+				return [$this->definition];
+			}
+		};
+		$renderer = new BlockRenderer(
+			new BlockTypeRegistry([$provider]),
+			$twig,
+			new QueryExecutor([]),
+			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			new CustomCssCompiler(),
+		);
+
+		$html = $renderer->renderTree([[
+			'id' => 'multi-root-1',
+			'type' => 'multi_root_test',
+			'content' => [],
+		]], new BlockRenderContext(editorMode: false));
+
+		self::assertStringContainsString('<div class="iikiti-block iikiti-block--multi_root_test iikiti-block-id--multi-root-1">', $html);
+		self::assertStringContainsString('<span class="a">One</span><span class="b">Two</span>', $html);
 	}
 
 	public function testUnknownBlockTypeRendersPlaceholder(): void

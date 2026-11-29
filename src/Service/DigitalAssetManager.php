@@ -492,7 +492,7 @@ final class DigitalAssetManager
 
 		if ($force && [] !== $usages) {
 			$this->auditRecorder?->record(
-				sprintf('Force-deleted digital asset #%s despite %d active usage reference(s)', (string) ($assetId ?? ''), count($usages)),
+				sprintf('Force-deleted digital asset #%s despite %d active usage reference(s)', (string) $assetId, count($usages)),
 				'deleted',
 				'digital_asset',
 				$assetId,
@@ -515,10 +515,8 @@ final class DigitalAssetManager
 				$assetId = $asset->getId();
 				if (null !== $assetId) {
 					$workflowRepo = $this->entityManager->getRepository(WorkflowInstance::class);
-					if (method_exists($workflowRepo, 'findBySubject')) {
-						foreach ($workflowRepo->findBySubject('digital_asset', $assetId) as $instance) {
-							$this->entityManager->remove($instance);
-						}
+					foreach ($workflowRepo->findBySubject('digital_asset', $assetId) as $instance) {
+						$this->entityManager->remove($instance);
 					}
 				}
 			}

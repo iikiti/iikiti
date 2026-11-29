@@ -163,9 +163,6 @@ final class PageSeoSettingsNormalizer
 
 		if ('url' === $source) {
 			$rawUrl = $value['url'] ?? '';
-			if (null === $rawUrl) {
-				return '';
-			}
 			$url = $this->normalizeStringText($key, $rawUrl, $maximumLength);
 			if ('' === $url) {
 				return '';

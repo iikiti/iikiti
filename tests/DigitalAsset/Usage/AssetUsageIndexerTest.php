@@ -151,7 +151,7 @@ final class AssetUsageIndexerTest extends TestCase
 				return 3 === count($rows);
 			}));
 
-		$usageRepo->method('findByAssetId')->with(500)->willReturn([
+		$usageRepo->expects(self::once())->method('findByAssetId')->with(500)->willReturn([
 			new DigitalAssetUsage(500, 'template', 12, 'blocks.hero[0].background', false, 3),
 			new DigitalAssetUsage(500, 'template', 12, 'blocks_draft.hero[0].background', true, 3),
 		]);

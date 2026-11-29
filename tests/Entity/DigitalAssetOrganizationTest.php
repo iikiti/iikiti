@@ -132,7 +132,8 @@ final class DigitalAssetOrganizationTest extends TestCase
 		self::assertSame(['hero image', 'summer sale'], $asset->getProperties()->get('tags')?->getValue());
 
 		$asset->removeTag($tagB);
-		self::assertSame(['hero image'], $asset->getProperties()->get('tags')?->getValue());
+		$tagsProp = $asset->getProperties()->get('tags');
+		self::assertSame(['hero image'], $tagsProp->getValue());
 
 		$asset->removeTag($tagA);
 		self::assertNull($asset->getProperties()->get('tags'));

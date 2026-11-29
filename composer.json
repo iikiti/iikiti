@@ -167,7 +167,7 @@
 			"phpstan analyse tests --memory-limit=1G"
 		],
 		"psalm": [
-			"psalm --memory-limit=1G"
+			"psalm --memory-limit=2G"
 		],
 		"cs:check": [
 			"php-cs-fixer fix --dry-run --diff"

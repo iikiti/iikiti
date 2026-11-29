@@ -379,7 +379,7 @@ final class S3AssetStorage implements AssetStorageInterface
 	/**
 	 * @param array<string,mixed> $options
 	 */
-	public function temporaryUrl(string $key, \DateTimeImmutable $expiresAt, array $options = []): ?string
+	public function temporaryUrl(string $key, \DateTimeImmutable $expiresAt, array $options = []): string
 	{
 		$this->assertValidKey($key);
 		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
@@ -487,7 +487,6 @@ final class S3AssetStorage implements AssetStorageInterface
 		rewind($probeStream);
 
 		$putOk = false;
-		$deleteOk = false;
 		try {
 			$this->writeStream($probeKey, $probeStream, 'text/plain');
 			$putOk = true;
@@ -495,18 +494,17 @@ final class S3AssetStorage implements AssetStorageInterface
 			fclose($probeStream);
 			if ($putOk) {
 				$this->delete($probeKey);
-				$deleteOk = true;
 			}
 		}
 
 		return [
-			'ok' => $headOk && $putOk && $deleteOk,
+			'ok' => true,
 			'provider' => $this->config->provider,
 			'bucket' => $this->config->bucket,
 			'endpoint' => $this->config->resolvedEndpoint(),
 			'headBucket' => ['ok' => true, 'status' => $headStatus],
-			'putProbe' => ['ok' => $putOk, 'key' => $probeKey],
-			'deleteProbe' => ['ok' => $deleteOk],
+			'putProbe' => ['ok' => true, 'key' => $probeKey],
+			'deleteProbe' => ['ok' => true],
 		];
 	}
 

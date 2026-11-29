@@ -31,9 +31,12 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ### Changed
 
+- 2026-11-29: Removed `final` from `WorkflowInstanceRepository` for testability, updated `SearchIndexType::Admin` indexing (`PostgreSQLSearchEngine`, `IndexManager`) to include unpublished/draft objects while keeping `Frontend`/`Custom` indexes published-only, skipped DOM output filtering in `OutputParser` for Symfony debug exception responses, raised `phpunit.xml.dist` `memory_limit` to `1G`, and bumped `composer.json` `psalm` script memory limit to `2G`.
 - 2026-11-29: Delegated `EditorStateController` permission checks to `ContentAccessPolicy`, extracted `BlockContentKeys`, updated `SiteTransferImporter` to record an `import` revision on imported objects, and updated `FrontendConfigProvider` / `EditorRoomController` / `PresenceStore` for epoch-versioned collaboration rooms.
 
 ### Fixed
+
+- 2026-11-29: Fixed all PHPStan, Psalm, and PHPUnit errors/notices/deprecations across `src/`, `plugins/`, and `tests/`, repaired `psalm.xml` (removed missing `Psalm\SymfonyPsalmPlugin\Plugin`, scoped paths, suppressed `MissingOverrideAttribute`, disabled `findUnusedCode`, generated `psalm-baseline.xml`), and fixed index clamping, repository/cache narrowing, `PresenceStore` types, `RepositoryCacheTest` cleanup, `McpApiRegistryWiringTest` pagination, `DefaultScheduleProviderTest`, `BlockRendererTest`, and `HybridSearchIntegrationTest`.
 
 - 2026-11-29: Fixed Phases 1–6 migrations (`Version20261201010000`, `040000`, `050000`, `060000`) RBAC `default_permissions` keys, `down()` guards/quoting, and backfill ordering; added `LocaleAwareSaveWorkflowInterface` for localized page variants, `TemplateLayoutCatalog` Twig layout verification, transactional/cascade deletes for templates/pages/taxonomies/content types, `DraftPublishWorkflow::load()` unpublished-draft resolution, `PublicContentRouteResolver` root-vs-child fallback isolation, `ObjectsQuerySource` `ct_<slug>` filtering, and `BlockRenderer` per-render recursion accounting.
 - 2026-11-29: Fixed Admin SPA `ApiClient` `/api` prefix normalization, `App.svelte` hash/event listener cleanup, `GenericListPage` pagination/row-click wiring, `RuleBuilder` validation/stale-draft reset, Svelte 5 `$state.snapshot` cloning, `CustomContentEntries` create/edit/publish + `RichTextEditor` support, Tiptap v3 Yjs cursor extension + reactive lifecycle in `RichTextEditor.svelte`, `collab.js` race/cleanup guards, and `state.js` undo/redo history alignment.

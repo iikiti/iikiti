@@ -179,6 +179,7 @@ final class EditorRoomControllerTest extends TestCase
 		self::assertNotNull($signer->verify($payload['ticket']));
 	}
 
+	/** @param array<string, mixed> $body */
 	private function postRequest(string $uri, array $body = []): Request
 	{
 		return Request::create($uri, 'POST', [], [], [], ['HTTP_X_AUTH_TOKEN' => 'ok'], [] === $body ? '' : json_encode($body, JSON_THROW_ON_ERROR));

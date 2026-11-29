@@ -13,6 +13,7 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Search\Entity\SearchIndex;
 use iikiti\CMS\Search\Entity\SearchIndexField;
 use iikiti\CMS\Search\Enum\SearchFieldSourceType;
+use iikiti\CMS\Search\Enum\SearchIndexType;
 use iikiti\CMS\Search\Exception\SystemLockedException;
 use iikiti\CMS\Search\Service\SearchHit;
 use iikiti\CMS\Search\Service\SearchParams;
@@ -430,8 +431,11 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 			$tsVectorExpr,
 			$dataExpr
 		))->from($fromTable, 'o')
-			->where("lower(o.type) <> 'apitoken'")
-			->andWhere('(o.is_published IS NULL OR (o.is_published = true AND (o.unpublish_at IS NULL OR o.unpublish_at > CURRENT_TIMESTAMP)))');
+			->where("lower(o.type) <> 'apitoken'");
+
+		if (SearchIndexType::Admin !== $config->getType()) {
+			$qb->andWhere('(o.is_published IS NULL OR (o.is_published = true AND (o.unpublish_at IS NULL OR o.unpublish_at > CURRENT_TIMESTAMP)))');
+		}
 
 		foreach ($joins as $alias => $join) {
 			$qb->leftJoin('o', $join['table'], $alias, $join['condition']);
@@ -453,7 +457,7 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 
 		foreach ($config->getFields() as $field) {
 			$fieldExpr = $this->buildFieldExpression($field);
-			$weight = self::WEIGHT_MAP[min($field->getWeight() - 1, 3)];
+			$weight = self::WEIGHT_MAP[max(0, min($field->getWeight() - 1, 3))];
 			$fieldLang = $this->sqlHelper->sanitizeLanguage($field->getLanguage() ?: $language, $language);
 
 			$parts[] = sprintf(

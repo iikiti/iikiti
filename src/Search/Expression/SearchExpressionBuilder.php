@@ -37,7 +37,7 @@ final class SearchExpressionBuilder
 		$bag = new ParameterBag();
 
 		foreach ($fieldWeights as $item) {
-			$weight = self::WEIGHT_MAP[min($item['weight'], 4) - 1];
+			$weight = self::WEIGHT_MAP[max(0, min($item['weight'], 4) - 1)];
 			$column = $item['column'];
 			$columnSql = $column instanceof ExpressionInterface ? (string) $column : $column;
 
