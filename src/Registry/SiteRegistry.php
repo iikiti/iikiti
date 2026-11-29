@@ -161,6 +161,13 @@ class SiteRegistry
 					$host = $formHost;
 				}
 			}
+		} elseif ($routeClassifier->matchesPublicSiteAssetRoute($routeName)) {
+			// Site-scoped public asset routes on firewall 'main' resolve siteHost from the URL
+			// without requiring X-AUTH-TOKEN or honoring X-SITE-HOST header overrides.
+			$siteHost = $request->attributes->get('siteHost');
+			if (is_string($siteHost) && '' !== $siteHost) {
+				$host = $siteHost;
+			}
 		}
 
 		$siteRep = $registry->getManager()->getRepository(Site::class);

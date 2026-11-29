@@ -15,6 +15,7 @@ use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Notifier\AdminRecipientsProviderInterface;
 use Symfony\Component\Notifier\Notification\Notification;
 use Symfony\Component\Notifier\NotifierInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -32,6 +33,7 @@ final readonly class CheckExpiringDigitalAssetsHandler
 		private ?AuditRecorder $auditRecorder = null,
 		private ?NotifierInterface $notifier = null,
 		private ?LoggerInterface $logger = null,
+		private ?AdminRecipientsProviderInterface $adminRecipients = null,
 	) {
 	}
 
@@ -189,11 +191,17 @@ final readonly class CheckExpiringDigitalAssetsHandler
 			return;
 		}
 
+		$recipients = $this->adminRecipients?->getAdminRecipients()
+			?? ($this->notifier instanceof AdminRecipientsProviderInterface ? $this->notifier->getAdminRecipients() : []);
+		if ([] === $recipients) {
+			return;
+		}
+
 		try {
 			$notification = (new Notification($subject, ['email']))->
 				content($content)->
 				importance($importance);
-			$this->notifier->send($notification);
+			$this->notifier->send($notification, ...$recipients);
 		} catch (\Throwable $exception) {
 			$this->logger?->warning('Failed to dispatch digital asset license expiry notification.', [
 				'subject' => $subject,

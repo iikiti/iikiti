@@ -14,7 +14,16 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ## [Unreleased]
 
-> Last updated: 2026-11-28
+> Last updated: 2026-11-29
+
+### Fixed
+
+- 2026-11-29: Restored unauthenticated/session browser access to `api_public_site_asset_*` routes (`SiteRegistry::populate()` via `RouteContextClassifier::matchesPublicSiteAssetRoute()`, without requiring `X-AUTH-TOKEN` or honoring `X-SITE-HOST`), defaulted `notifier.admin_recipients` to `[]` in `config/packages/notifier.yaml`, hardened `ApiClient::handleReauthenticationRequired()` against `/\...` backslash redirects and origin mismatches, bounded `EntityExists(Site::class)` site IDs to `<= PHP_INT_MAX` to prevent PostgreSQL signed `BIGINT` overflow 500s, and added `semantic_search` to the signed Messenger transport docs in `docs/application-keys.md`.
+- 2026-11-29: Wired Symfony 8.2 `AdminRecipientsProviderInterface` into `CheckExpiringDigitalAssetsHandler` (skipping notification dispatch when no admin recipients are configured instead of throwing via `NoRecipient`) and configured global `mailer.headers.From` via `MAILER_FROM_EMAIL` (`no-reply@localhost` fallback) in `config/packages/mailer.yaml` so Symfony Notifier email alerts reuse the global sender automatically.
+
+### Changed
+
+- 2026-11-29: Removed redundant `processOnlyLastMissedRun(false)` call from `DefaultScheduleProvider` (already declared declaratively in `config/packages/scheduler.yaml`).
 
 ### Security
 

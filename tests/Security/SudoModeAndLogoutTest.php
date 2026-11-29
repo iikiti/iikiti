@@ -140,16 +140,22 @@ final class SudoModeAndLogoutTest extends TestCase
 		$repo = $this->createStub(ApiTokenRepository::class);
 		$repo->method('findOneBy')->willReturn($existing);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = $this->createMock(EntityManagerInterface::class);
 		$em->method('getRepository')->willReturn($repo);
+		$em->expects(self::once())->method('remove')->with(self::identicalTo($existing));
+		$em->expects(self::once())->method('persist')->with(self::isInstanceOf(ApiToken::class));
+		$em->expects(self::exactly(2))->method('flush');
 
-		$manager = new ApiTokenManager($em, $this->createStub(AuditRecorder::class));
+		$audit = $this->createMock(AuditRecorder::class);
+		$audit->expects(self::exactly(2))->method('record');
 
-		// Same/older proof timestamp -> reuses existing token without rotation.
+		$manager = new ApiTokenManager($em, $audit);
+
+		// Same/older proof timestamp -> reuses existing token without rotation or DB writes.
 		$reused = $manager->getOrCreateToken($user, [AuthenticationMethod::PASSWORD => 1_700_000_100]);
 		self::assertSame($existing, $reused);
 
-		// Upgraded proof timestamp -> revokes old token and mints a fresh secret.
+		// Upgraded proof timestamp -> revokes old token, records audit entries, and mints a fresh secret.
 		$rotated = $manager->getOrCreateToken($user, [
 			AuthenticationMethod::PASSWORD => 1_700_000_200,
 			AuthenticationMethod::MULTIPLE_FACTORS => 1_700_000_200,
@@ -214,7 +220,12 @@ final class SudoModeAndLogoutTest extends TestCase
 	public function testRouteContextClassifierMatchesPublicSiteAssetRoutes(): void
 	{
 		$classifier = new RouteContextClassifier();
-		self::assertTrue($classifier->matchesPublicRenderOrAssetRoute('api_public_site_asset_signed'));
-		self::assertTrue($classifier->matchesStatelessForwardedHostRoute('api_public_site_asset_signed', '/api/public/sites/example.com/assets/tok/original'));
+		foreach (['api_public_site_asset_file', 'api_public_site_asset_signed_file'] as $routeName) {
+			self::assertTrue($classifier->matchesPublicSiteAssetRoute($routeName));
+			self::assertFalse($classifier->matchesPublicRenderOrAssetRoute($routeName));
+			self::assertFalse($classifier->matchesStatelessForwardedHostRoute($routeName, '/api/public/sites/example.com/assets/tok/original'));
+		}
+		self::assertTrue($classifier->matchesPublicRenderOrAssetRoute('api_public_asset_file'));
+		self::assertTrue($classifier->matchesStatelessForwardedHostRoute('api_public_asset_signed_file', '/api/public/assets/signed/tok/original'));
 	}
 }

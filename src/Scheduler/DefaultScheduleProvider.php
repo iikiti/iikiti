@@ -28,6 +28,6 @@ final class DefaultScheduleProvider implements ScheduleProviderInterface
 			$schedule->add(RecurringMessage::every('1 day', new EnsureObjectPartitions()));
 		}
 
-		return $schedule->processOnlyLastMissedRun(false);
+		return $schedule;
 	}
 }

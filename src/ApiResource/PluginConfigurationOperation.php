@@ -38,6 +38,7 @@ class PluginConfigurationOperation
 		public string $slug = '',
 		#[Assert\Sequentially([
 			new Assert\Regex('/^[1-9]\d{0,18}$/', message: 'Site ID must be a positive integer.'),
+			new Assert\LessThanOrEqual(PHP_INT_MAX, message: 'Site ID must be a positive integer.'),
 			new EntityExists(entityClass: Site::class),
 		])]
 		public ?string $siteId = null,

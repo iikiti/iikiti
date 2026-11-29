@@ -1,2 +1,4 @@
 mailer:
     dsn: '%env(MAILER_DSN)%'
+    headers:
+        From: '%mailer_from_email%'

@@ -11,5 +11,5 @@ notifier:
         high: ['email']
         medium: ['email']
         low: ['email']
-    admin_recipients:
-        - { email: admin@example.com }
+    admin_recipients: []
+    #    - { email: admin@example.com }

@@ -56,8 +56,9 @@ final class Constraints82ValidationTest extends KernelTestCase
 		self::assertCount(1, $seqAttrs);
 		$seq = $seqAttrs[0]->newInstance();
 		self::assertInstanceOf(Assert\Regex::class, $seq->constraints[0] ?? null);
-		self::assertInstanceOf(EntityExists::class, $seq->constraints[1] ?? null);
-		self::assertSame(Site::class, $seq->constraints[1]->entityClass);
+		self::assertInstanceOf(Assert\LessThanOrEqual::class, $seq->constraints[1] ?? null);
+		self::assertInstanceOf(EntityExists::class, $seq->constraints[2] ?? null);
+		self::assertSame(Site::class, $seq->constraints[2]->entityClass);
 
 		/** @var ValidatorInterface $validator */
 		$validator = self::getContainer()->get(ValidatorInterface::class);

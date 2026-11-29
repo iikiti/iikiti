@@ -195,8 +195,12 @@ final class RouteContextClassifier
 		return null !== $route && (
 			str_starts_with($route, 'api_public_render_')
 			|| str_starts_with($route, 'api_public_asset_')
-			|| str_starts_with($route, 'api_public_site_asset_')
 		);
+	}
+
+	public function matchesPublicSiteAssetRoute(?string $route): bool
+	{
+		return null !== $route && str_starts_with($route, 'api_public_site_asset_');
 	}
 
 	public function matchesSessionForwardedHostRoute(?string $route, string $path): bool

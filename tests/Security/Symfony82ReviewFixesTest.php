@@ -65,6 +65,7 @@ use Symfony\Component\Lock\SharedLockInterface;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
+use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Role\RoleHierarchy;
 use Symfony\Component\Security\Core\User\InMemoryUser;
@@ -214,6 +215,86 @@ final class Symfony82ReviewFixesTest extends TestCase
 			$neverLockFactory,
 		);
 		self::assertSame(Response::HTTP_FORBIDDEN, $deniedResponse->getStatusCode());
+
+		// Authorized replace & rollback acquire post-auth lock, return 409 without release on contention,
+		// and release cleanly when acquired.
+		$admin = new User();
+		$admin->setProperties(new ArrayCollection());
+		$admin->setProperty('username', 'admin');
+		$admin->setProperty('roles', [0 => ['ROLE_SUPER_ADMIN']]);
+		$adminTokens = new TokenStorage();
+		$adminTokens->setToken(new UsernamePasswordToken($admin, 'main', ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN']));
+		$allowAuth = $this->createStub(AuthorizationCheckerInterface::class);
+		$allowAuth->method('isGranted')->willReturn(true);
+		$adminContainer = $this->createStub(ContainerInterface::class);
+		$adminContainer->method('has')->willReturnCallback(static fn (string $id): bool => in_array($id, ['security.token_storage', 'security.authorization_checker'], true));
+		$adminContainer->method('get')->willReturnCallback(static fn (string $id): mixed => match ($id) {
+			'security.token_storage' => $adminTokens,
+			'security.authorization_checker' => $allowAuth,
+			default => null,
+		});
+
+		$uploadedAsset = new UploadedDigitalAsset('Hero', 'image/png', str_repeat('c', 64));
+		$assetRepo = $this->createStub(DigitalAssetRepository::class);
+		$assetRepo->method('find')->willReturn($uploadedAsset);
+
+		$tmpFile = tempnam(sys_get_temp_dir(), 'iikiti_lock_test_');
+		self::assertNotFalse($tmpFile);
+		file_put_contents($tmpFile, 'png-bytes');
+		$file = new UploadedFile($tmpFile, 'hero.png', 'image/png', null, true);
+
+		$contendedLock = $this->createMock(SharedLockInterface::class);
+		$contendedLock->expects(self::exactly(2))->method('acquire')->with(false)->willReturn(false);
+		$contendedLock->expects(self::never())->method('release');
+		$contendedFactory = $this->createStub(LockFactory::class);
+		$contendedFactory->method('createLock')->willReturn($contendedLock);
+
+		$adminController = new DigitalAssetController($this->createStub(Security::class), $adminContainer);
+		try {
+			$replaceConflict = $adminController->replace(
+				5,
+				Request::create('/api/admin/assets/5/replace', 'POST', files: ['file' => $file]),
+				$assetRepo,
+				$accessPolicy,
+				$versionManager,
+				new DigitalAssetSerializer(),
+				$contendedFactory,
+			);
+			self::assertSame(Response::HTTP_CONFLICT, $replaceConflict->getStatusCode());
+
+			$rollbackConflict = $adminController->rollbackVersion(
+				5,
+				1,
+				Request::create('/api/admin/assets/5/versions/1/rollback', 'POST', content: '{}'),
+				$assetRepo,
+				$accessPolicy,
+				$versionManager,
+				new DigitalAssetSerializer(),
+				$contendedFactory,
+			);
+			self::assertSame(Response::HTTP_CONFLICT, $rollbackConflict->getStatusCode());
+
+			// Uncontended acquire + release even when rollback throws on missing version:
+			$acquiredLock = $this->createMock(SharedLockInterface::class);
+			$acquiredLock->expects(self::once())->method('acquire')->with(false)->willReturn(true);
+			$acquiredLock->expects(self::once())->method('release');
+			$acquiredFactory = $this->createStub(LockFactory::class);
+			$acquiredFactory->method('createLock')->willReturn($acquiredLock);
+
+			$missingVersionResponse = $adminController->rollbackVersion(
+				5,
+				99,
+				Request::create('/api/admin/assets/5/versions/99/rollback', 'POST', content: '{}'),
+				$assetRepo,
+				$accessPolicy,
+				$versionManager,
+				new DigitalAssetSerializer(),
+				$acquiredFactory,
+			);
+			self::assertSame(Response::HTTP_NOT_FOUND, $missingVersionResponse->getStatusCode());
+		} finally {
+			@unlink($tmpFile);
+		}
 	}
 
 	public function testExternalAssetStateTokenChangesWhenExternalUriChanges(): void
@@ -264,7 +345,7 @@ final class Symfony82ReviewFixesTest extends TestCase
 			'policy' => 'fixed_window',
 			'keyBy' => 'token',
 			'limit' => 1,
-			'interval' => '1 minute',
+			'interval' => 60,
 			'action' => 'throttle',
 			'match' => [
 				'routeGroup' => 'api',

@@ -41,7 +41,8 @@ export class ApiClient {
 
 	/**
 	 * Clears the expired API token and redirects to the API host login page on
-	 * Sudo Mode 403 responses while validating that `reauthUrl` is root-relative.
+	 * Sudo Mode 403 responses while validating that `reauthUrl` is root-relative
+	 * and stays on the API origin.
 	 *
 	 * @param {{reauthUrl?: unknown}} body
 	 */
@@ -50,11 +51,14 @@ export class ApiClient {
 		if (typeof window === 'undefined' || typeof window.location?.assign !== 'function') {
 			return;
 		}
-		const rawPath = typeof body?.reauthUrl === 'string' && /^\/(?!\/)/.test(body.reauthUrl)
+		const rawPath = typeof body?.reauthUrl === 'string' && /^\/(?![/\\])/.test(body.reauthUrl)
 			? body.reauthUrl
 			: '/login';
 		const apiOrigin = new URL(this.baseUrl, window.location.href).origin;
-		const target = new URL(rawPath, apiOrigin);
+		let target = new URL(rawPath, apiOrigin);
+		if (target.origin !== apiOrigin) {
+			target = new URL('/login', apiOrigin);
+		}
 		if (this.siteHost && !target.searchParams.has('siteHost')) {
 			target.searchParams.set('siteHost', this.siteHost);
 		}

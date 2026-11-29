@@ -65,6 +65,7 @@ class SiteGroupResource
 				new Assert\NotBlank(message: 'Site ID must be a positive integer.'),
 				new Assert\Type('string'),
 				new Assert\Regex('/^[1-9]\d{0,18}$/', message: 'Site ID must be a positive integer.'),
+				new Assert\LessThanOrEqual(PHP_INT_MAX, message: 'Site ID must be a positive integer.'),
 				new EntityExists(entityClass: Site::class),
 			]),
 		])]

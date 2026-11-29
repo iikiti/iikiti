@@ -43,8 +43,8 @@ test('request clears token and redirects to safe cross-origin API reauthUrl with
 	expect(assignedUrls).toEqual(['https://api.example.test/login?siteHost=tenant.example.test']);
 });
 
-test('request rejects protocol-relative or external reauthUrl and falls back to /login', async () => {
-	for (const unsafeUrl of ['//evil.example/phish', 'https://evil.example/phish']) {
+test('request rejects protocol-relative, backslash, or external reauthUrl and falls back to /login', async () => {
+	for (const unsafeUrl of ['//evil.example/phish', '/\\evil.example/phish', 'https://evil.example/phish']) {
 		assignedUrls = [];
 		globalThis.fetch = async () => ({
 			ok: false,
@@ -58,6 +58,33 @@ test('request rejects protocol-relative or external reauthUrl and falls back to 
 		await expect(api.request('/admin/plugins')).rejects.toThrow('403');
 		expect(assignedUrls).toEqual(['https://consumer.example.test/login?siteHost=site.example.test']);
 	}
+});
+
+test('request preserves token and does not redirect on ordinary 403 or non-JSON 403 responses', async () => {
+	globalThis.fetch = async () => ({
+		ok: false,
+		status: 403,
+		statusText: 'Forbidden',
+		headers: { get: () => 'application/json' },
+		json: async () => ({ error: 'Forbidden' }),
+	});
+	const api = new ApiClient('secret-token', '/api', false, 'site.example.test', 'https');
+	await expect(api.request('/admin/plugins')).rejects.toThrow('403: Forbidden');
+	expect(api.token).toBe('secret-token');
+	expect(assignedUrls).toEqual([]);
+
+	globalThis.fetch = async () => ({
+		ok: false,
+		status: 403,
+		statusText: 'Forbidden',
+		headers: { get: () => 'text/html' },
+		json: async () => {
+			throw new SyntaxError('Unexpected token <');
+		},
+	});
+	await expect(api.request('/admin/plugins')).rejects.toThrow('403: Forbidden');
+	expect(api.token).toBe('secret-token');
+	expect(assignedUrls).toEqual([]);
 });
 
 test('openStream redirects to safe reauthUrl on 403 reauthentication_required', async () => {

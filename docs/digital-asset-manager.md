@@ -228,8 +228,8 @@ Assets support structured licensing metadata via `PUT /api/admin/assets/{id}`:
 
 Expiration is enforced at two layers:
 
-1. **Scheduled background check (`CheckExpiringDigitalAssets`):** `DefaultScheduleProvider` schedules `CheckExpiringDigitalAssets` every hour through Symfony Scheduler (`scheduler_default`). `CheckExpiringDigitalAssetsHandler`:
-   - Scans assets expiring within `ASSET_EXPIRY_WARNING_DAYS` (default `14`) and sends notifications, warning logs, and audit entries idempotently (tracked via `expiryNotifiedAt`).
+1. **Scheduled background check (`CheckExpiringDigitalAssets`):** `DefaultScheduleProvider` schedules `CheckExpiringDigitalAssets` every hour through Symfony Scheduler (`scheduler_default`, configured as `stateful: true`, `process_only_last_missed_run: false` in `config/packages/scheduler.yaml`). `CheckExpiringDigitalAssetsHandler`:
+   - Scans assets expiring within `ASSET_EXPIRY_WARNING_DAYS` (default `14`) and sends notifications (resolved via `AdminRecipientsProviderInterface` / `notifier.admin_recipients`, reusing `mailer.headers.From` configured via `MAILER_FROM_EMAIL`), warning logs, and audit entries idempotently (tracked via `expiryNotifiedAt`).
    - Scans newly expired assets (`expiredHandledAt IS NULL`), records audit entries, dispatches `DigitalAssetEvents::EXPIRED`, and—when `expiryAction` is `make_private`—flips `visibility` to `private` and invalidates `RenderedFragmentCache`.
 2. **Request-time enforcement:** `AbstractDigitalAsset::isEffectivelyPrivate()` checks `expiresAt <= now` whenever `expiryAction === 'make_private'`. `DigitalAssetFileController`, `PublicAssetController`, `HlsDeliveryController`, `AssetRenderResolver`, and `SeoMetadataResolver` all evaluate `isEffectivelyPrivate()`, so expired `make_private` assets are immediately blocked from unauthenticated delivery, HLS playback, public block rendering, and social metadata even before the next hourly scheduler tick executes.
 

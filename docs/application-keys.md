@@ -106,8 +106,8 @@ all configured secrets verify existing valid URLs until they expire. If empty,
 ### `MESSENGER_SIGNING_SECRET`
 
 `MESSENGER_SIGNING_SECRET` signs queued Symfony Messenger envelopes across the
-`asset_processing`, `batch_processing`, `media_transcoding`, and `failed`
-transports (`config/packages/messenger.yaml` with `sign: true`). When unset, it
+`asset_processing`, `batch_processing`, `media_transcoding`, `semantic_search`,
+and `failed` transports (`config/packages/messenger.yaml` with `sign: true`). When unset, it
 falls back to `APP_SECRET`. Drain pending queues before enabling message
 signing or rotating `MESSENGER_SIGNING_SECRET` in production so previously queued
 unsigned or old-key messages are not rejected.

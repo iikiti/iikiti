@@ -70,6 +70,8 @@ parameters:
     firewall_automation_allow_legacy: '%env(bool:default:firewall_automation_allow_legacy_default:FIREWALL_AUTOMATION_ALLOW_LEGACY)%'
     messenger_signing_secret_default: '%env(APP_SECRET)%'
     messenger_signing_secret: '%env(default:messenger_signing_secret_default:MESSENGER_SIGNING_SECRET)%'
+    mailer_from_email_default: 'no-reply@localhost'
+    mailer_from_email: '%env(default:mailer_from_email_default:MAILER_FROM_EMAIL)%'
     widget_fragment_hmac_key_default: ''
     widget_fragment_hmac_key: '%env(base64:default:widget_fragment_hmac_key_default:WIDGET_FRAGMENT_HMAC_KEY)%'
     mcp_http_enabled_default: false
