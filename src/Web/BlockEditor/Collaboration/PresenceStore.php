@@ -16,6 +16,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final class PresenceStore
 {
 	private const TTL = 20; // seconds; editors refresh on each heartbeat
+	private const REPLACED_TTL = 300; // seconds; long enough for open tabs' polls to notice a restore/replace
 
 	public function __construct(
 		#[Autowire(service: 'cache.database')]
@@ -74,6 +75,36 @@ final class PresenceStore
 	public function leave(string $room, int|string $userId): void
 	{
 		$this->cache->deleteItem($this->key($room, $userId));
+	}
+
+	public function setContentReplaced(string $contextType, int $contextId, int $epoch, int $revisionNumber, ?string $authorLabel): void
+	{
+		$item = $this->cache->getItem($this->replacedKey($contextType, $contextId));
+		$item->set([
+			'epoch' => $epoch,
+			'revisionNumber' => $revisionNumber,
+			'authorLabel' => $authorLabel,
+			'replacedAt' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format(\DateTimeInterface::ATOM),
+		]);
+		$item->expiresAfter(self::REPLACED_TTL);
+		$this->cache->save($item);
+	}
+
+	/** @return array{epoch:int, revisionNumber:int, authorLabel:?string, replacedAt:string}|null */
+	public function getContentReplaced(string $contextType, int $contextId): ?array
+	{
+		$item = $this->cache->getItem($this->replacedKey($contextType, $contextId));
+		if (!$item->isHit()) {
+			return null;
+		}
+		$value = $item->get();
+
+		return is_array($value) ? $value : null;
+	}
+
+	private function replacedKey(string $contextType, int $contextId): string
+	{
+		return 'iikiti_content_replaced_'.md5($contextType.':'.$contextId);
 	}
 
 	private function key(string $room, int|string $userId): string

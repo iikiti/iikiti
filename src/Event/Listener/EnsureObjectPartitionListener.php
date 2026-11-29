@@ -8,15 +8,21 @@ use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\PrePersistEventArgs;
 use Doctrine\ORM\Event\PreUpdateEventArgs;
 use Doctrine\ORM\Events;
-use iikiti\CMS\Doctrine\ObjectPartitionManager;
+use iikiti\CMS\Doctrine\SitePartitionedInterface;
+use iikiti\CMS\Doctrine\SitePartitionManager;
 use iikiti\CMS\Entity\DbObject;
 
+/**
+ * Ensures the site/quarter partition exists before a partitioned row is
+ * written. For rows that pre-create their partition outside a transaction
+ * (content revisions) this is a memoized no-op fallback.
+ */
 #[AsDoctrineListener(event: Events::prePersist)]
 #[AsDoctrineListener(event: Events::preUpdate)]
 final readonly class EnsureObjectPartitionListener
 {
 	public function __construct(
-		private ObjectPartitionManager $partitions,
+		private SitePartitionManager $partitions,
 	) {
 	}
 
@@ -35,7 +41,7 @@ final readonly class EnsureObjectPartitionListener
 
 	private function ensureFor(object $entity): void
 	{
-		if (!$entity instanceof DbObject) {
+		if (!$entity instanceof SitePartitionedInterface) {
 			return;
 		}
 
@@ -44,6 +50,6 @@ final readonly class EnsureObjectPartitionListener
 			throw new \LogicException(sprintf('%s requires a creation date before it can be persisted.', $entity::class));
 		}
 
-		$this->partitions->ensurePartition($entity->getSiteId(), $createdDate);
+		$this->partitions->ensurePartition($entity->partitionRoot(), $entity->getSiteId(), $createdDate);
 	}
 }

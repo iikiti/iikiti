@@ -73,6 +73,10 @@
 		setSidebarMode($sidebarMode === 'settings' ? 'blocks' : 'settings');
 	}
 
+	function toggleHistory() {
+		setSidebarMode($sidebarMode === 'history' ? 'blocks' : 'history');
+	}
+
 	/**
 	 * Open the shared Add block dialog. With a block selected it targets that block
 	 * (its children, or the next sibling for a non-container) so the palette lists
@@ -136,6 +140,20 @@
 			aria-label={settingsLabel}
 		>
 			<Icon name="settings" size={18} />
+		</button>
+	</Tooltip>
+
+	<Tooltip content={$sidebarMode === 'history' ? 'Close history' : 'Revision history'}>
+		<button
+			type="button"
+			class="iikiti-editor-btn"
+			class:active={$sidebarMode === 'history'}
+			aria-pressed={$sidebarMode === 'history'}
+			onclick={toggleHistory}
+			data-tour="toolbar.history"
+			aria-label="Revision history"
+		>
+			<Icon name="history" size={18} />
 		</button>
 	</Tooltip>
 

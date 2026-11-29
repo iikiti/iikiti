@@ -14,6 +14,7 @@ use iikiti\CMS\Repository\Object\UserGroupRepository;
 use iikiti\CMS\Response\Composition\JsonObjectComposer;
 use iikiti\CMS\Security\ApiTokenManager;
 use iikiti\CMS\Security\PermissionChecker;
+use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -62,6 +63,7 @@ final class FrontendConfigProvider
 		?User $user = null,
 		int $version = 0,
 		array $settingsContext = [],
+		int $epoch = 0,
 	): ?array {
 		$user ??= $this->security->getUser();
 
@@ -87,7 +89,8 @@ final class FrontendConfigProvider
 			'contextType' => $contextType,
 			'contextId' => $contextId,
 			'version' => $version,
-			'room' => $this->roomChannel($contextType, $contextId),
+			'epoch' => $epoch,
+			'room' => $this->roomChannel($contextType, $contextId, $epoch),
 		], order: 20);
 		$composer->add([
 			'breakpoints' => ResponsiveBreakpoints::WIDTHS,
@@ -144,9 +147,9 @@ final class FrontendConfigProvider
 		return $user instanceof User && $this->permissionChecker->canAccess($user, $objectType, $action, $object);
 	}
 
-	private function roomChannel(string $contextType, int $contextId): string
+	private function roomChannel(string $contextType, int $contextId, int $epoch = 0): string
 	{
-		return sprintf('room/%s:%d', $contextType, $contextId);
+		return RoomChannel::for($contextType, $contextId, $epoch);
 	}
 
 	/**

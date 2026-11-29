@@ -16,6 +16,14 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 > Last updated: 2026-11-29
 
+### Added
+
+- 2026-11-29: Added immutable, append-only content revision history, structured + word-level + sandboxed side-by-side diffing, scoped restore (`both`/`blocks`/`settings`), and two-phase Search & Replace (writing new `replace` revisions, never mutating older ones): `Version20261129100000` (site/quarter-partitioned `content_revisions`, `content_revision_heads`, and PostgreSQL `BEFORE INSERT/UPDATE/DELETE` immutability triggers), `SitePartitionManager` + `SitePartitionedInterface` (generalized from `ObjectPartitionManager` with `iikiti:objects:ensure-partitions` covering both roots), `ContentTargetLock`, `RevisionRecorder` + `RecordingSaveWorkflow` + `EditorSettingsManager` recording, `RevisionTargetRegistry` (`template`, `object`, `site_home`), `RevisionSiteRelocationListener`, `RevisionAuthorRedactor`, `RevisionManager`, `BlockTreeDiffer`, `RevisionPreviewRenderer`, `SearchReplaceService` + `SearchReplaceBatchHandler`, `/api/content/*` controllers (automatically cataloged for MCP), 6 `iikiti:content:*` CLI commands + `content_revision_prune` scheduled task, editor History panel + epoch-versioned rooms (`RoomChannel`) + reload banner, admin `ContentRevisions` & `SearchReplace` screens, and `docs/content-revisions.md`.
+
+### Changed
+
+- 2026-11-29: Delegated `EditorStateController` permission checks to `ContentAccessPolicy`, extracted `BlockContentKeys`, updated `SiteTransferImporter` to record an `import` revision on imported objects, and updated `FrontendConfigProvider` / `EditorRoomController` / `PresenceStore` for epoch-versioned collaboration rooms.
+
 ### Fixed
 
 - 2026-11-29: Restored unauthenticated/session browser access to `api_public_site_asset_*` routes (`SiteRegistry::populate()` via `RouteContextClassifier::matchesPublicSiteAssetRoute()`, without requiring `X-AUTH-TOKEN` or honoring `X-SITE-HOST`), defaulted `notifier.admin_recipients` to `[]` in `config/packages/notifier.yaml`, hardened `ApiClient::handleReauthenticationRequired()` against `/\...` backslash redirects and origin mismatches, bounded `EntityExists(Site::class)` site IDs to `<= PHP_INT_MAX` to prevent PostgreSQL signed `BIGINT` overflow 500s, and added `semantic_search` to the signed Messenger transport docs in `docs/application-keys.md`.

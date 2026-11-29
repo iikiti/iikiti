@@ -13,6 +13,8 @@
 	import BatchesRoute from './routes/Batches.svelte';
 	import SchedulesRoute from './routes/Schedules.svelte';
 	import SiteTransferRoute from './routes/SiteTransfer.svelte';
+	import ContentRevisionsRoute from './routes/ContentRevisions.svelte';
+	import SearchReplaceRoute from './routes/SearchReplace.svelte';
 	import WorkflowDefinitionsRoute from './routes/WorkflowDefinitions.svelte';
 	import WorkflowTasksRoute from './routes/WorkflowTasks.svelte';
 	import SiteGroupsRoute from './routes/SiteGroups.svelte';
@@ -66,6 +68,8 @@
 		Batches: BatchesRoute,
 		Schedules: SchedulesRoute,
 		SiteTransfer: SiteTransferRoute,
+		ContentRevisions: ContentRevisionsRoute,
+		SearchReplace: SearchReplaceRoute,
 		WorkflowDefinitions: WorkflowDefinitionsRoute,
 		WorkflowTasks: WorkflowTasksRoute,
 		SiteGroups: SiteGroupsRoute,

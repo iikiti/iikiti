@@ -255,3 +255,8 @@ vs **Site** scope selector:
 - **L7 DoS Protection**: Configure early structural bounds, 4xx storm thresholds, expensive-route concurrency caps, and auto-ban escalation.
 - **Bots, AI & Automations**: Configure category and per-bot postures (`Search Engines`, `AI Training Crawlers`, `AI User Agents`, `Monitoring`, `Social Previews`, `Malicious Scanners`), FCrDNS opt-in, honeypot paths, built-in JS/PoW challenge difficulty/TTL, and custom trusted automations.
 - **WAF Rules & Rule Packs**: Manage site WAF rules and activate/roll back signed rule packs.
+
+## Content Revisions (`/content/revisions`) & Search & Replace (`/content/search-replace`)
+
+- **Content Revisions** (`ContentRevisions.svelte`): Select a `template`, `object`, or `site_home` target to browse its immutable revision timeline, compare any two snapshots (structured + word diff + sandboxed side-by-side preview), and restore drafts with scope selection (`both`, `blocks`, `settings`) and optional immediate publish.
+- **Search & Replace** (`SearchReplace.svelte`): Run a dry-run preview (site-wide or single target, literal or bounded regex, optional locale filter), toggle individual matches, and apply changes to create new `replace` revisions (batched automatically for > 25 targets with live `BatchProgress`). See [content-revisions.md](content-revisions.md).

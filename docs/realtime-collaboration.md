@@ -36,3 +36,7 @@ The block editor supports multi-user editing on the same live page:
 ## Follow-ups
 
 - A PHP WebSocket server alternative is pluggable via the transport interface.
+
+## Epoch Rooms & Restore/Replace Notices
+
+Collaboration rooms are versioned by `content_epoch` (`room/{type}:{id}:{epoch}` via `RoomChannel::for()`). Restoring a revision or applying Search & Replace increments `content_epoch` and writes a `contentReplaced` notice in `PresenceStore`. `GET /api/editor/room/{type}/{id}?epoch={epoch}` checks the client's epoch and returns `409 stale_epoch` when outdated so the editor prompts **Reload latest draft** instead of merging a stale Yjs document back over the restored content.

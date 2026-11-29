@@ -68,6 +68,10 @@ parameters:
     firewall_automation_keyring: '%env(json:default:firewall_automation_keyring_default:FIREWALL_AUTOMATION_KEYRING)%'
     firewall_automation_active_key_id: '%env(default:firewall_automation_active_key_id_default:FIREWALL_AUTOMATION_ACTIVE_KEY_ID)%'
     firewall_automation_allow_legacy: '%env(bool:default:firewall_automation_allow_legacy_default:FIREWALL_AUTOMATION_ALLOW_LEGACY)%'
+    content_revisions_autosave_window_default: 600
+    content_revisions_autosave_window: '%env(int:default:content_revisions_autosave_window_default:CONTENT_REVISIONS_AUTOSAVE_WINDOW)%'
+    content_revisions_autosave_retention_days_default: null
+    content_revisions_autosave_retention_days: '%env(default:content_revisions_autosave_retention_days_default:CONTENT_REVISIONS_AUTOSAVE_RETENTION_DAYS)%'
     messenger_signing_secret_default: '%env(APP_SECRET)%'
     messenger_signing_secret: '%env(default:messenger_signing_secret_default:MESSENGER_SIGNING_SECRET)%'
     mailer_from_email_default: 'no-reply@localhost'

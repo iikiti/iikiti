@@ -68,7 +68,7 @@ final class FrontendConfigProviderTest extends TestCase
 		$this->assertSame('ephemeral-token', $config['apiToken']);
 		$this->assertSame('en', $config['locale']);
 		$this->assertSame('/api', $config['apiBase']);
-		$this->assertSame('room/template:7', $config['room']);
+		$this->assertSame('room/template:7:0', $config['room']);
 		$this->assertSame(['sm' => 640, 'md' => 768, 'lg' => 1024, 'xl' => 1280], $config['breakpoints']);
 		$this->assertSame(10, $config['notifications']['durationSeconds']);
 		$this->assertSame('bottom-right', $config['notifications']['position']);

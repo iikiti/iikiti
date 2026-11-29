@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor\Workflow;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Content\Revision\BlockContentKeys;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\UnknownDbObject;
@@ -137,13 +138,13 @@ final class DraftPublishWorkflow implements SaveWorkflowInterface
 	 */
 	private function propertyKeys(string $contextType): array
 	{
-		return 'template' === $contextType ?
-			['blocks_draft', 'blocks'] :
-			['dynamic_blocks_draft', 'dynamic_blocks'];
+		$keys = BlockContentKeys::forContext($contextType);
+
+		return [$keys->draftKey, $keys->publishedKey];
 	}
 
 	private function versionKey(string $contextType): string
 	{
-		return 'template' === $contextType ? 'draft_version' : 'dynamic_version';
+		return BlockContentKeys::forContext($contextType)->versionKey;
 	}
 }

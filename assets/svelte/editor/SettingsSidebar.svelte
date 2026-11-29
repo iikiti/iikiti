@@ -20,6 +20,7 @@
 	} from './extensions.js';
 	import FormField from '$components/FormField.svelte';
 	import TextControl from './controls/TextControl.svelte';
+	import RevisionsPanel from './RevisionsPanel.svelte';
 	import { cleanExpiredSidebarStates, readAccordionStates, writeAccordionStates } from './sidebarPreferences.js';
 
 	/**
@@ -144,6 +145,7 @@
 		update: updateEditorSetting,
 	});
 	const isSettingsMode = $derived($sidebarMode === 'settings');
+	const isHistoryMode = $derived($sidebarMode === 'history');
 	const activeContext = $derived(isSettingsMode ? settingsCtx : ctx);
 
 	const sections = $derived.by(() => {
@@ -312,7 +314,7 @@
 <div class="iikiti-settings iikiti-settings--{side}" data-tour="editor.settings">
 	<div class="iikiti-settings__header">
 		<span class="iikiti-settings__title">
-			{isSettingsMode ? settingsContext.label : node ? (ctx?.schema?.label ?? node.type) : 'Settings'}
+			{isHistoryMode ? 'Revision History' : isSettingsMode ? settingsContext.label : node ? (ctx?.schema?.label ?? node.type) : 'Settings'}
 		</span>
 		<button
 			type="button"
@@ -323,7 +325,9 @@
 		>⇄ {side}</button>
 	</div>
 
-	{#if !isSettingsMode && !node}
+	{#if isHistoryMode}
+		<RevisionsPanel />
+	{:else if !isSettingsMode && !node}
 		<p class="iikiti-settings__empty">Select a block to edit its content, element and style.</p>
 	{:else}
 		{#if isSettingsMode && settingsContext.options.length > 1}

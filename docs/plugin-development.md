@@ -1573,3 +1573,8 @@ In Twig block templates, pass an `'object'` media field value to
 to render responsive AVIF/WebP `<picture>` markup with focal-point
 `object-position` and zero N+1 queries.
 
+## Content Revisions & Save Workflows
+
+- **Save workflows:** `SaveWorkflowRegistry` automatically wraps every `SaveWorkflowInterface` implementation in `RecordingSaveWorkflow`, so plugin workflows participate in `ContentTargetLock` and revision recording without extra boilerplate.
+- **Custom revision targets:** Implement `iikiti\CMS\Content\Revision\Target\RevisionTargetProviderInterface` (autoconfigured via `#[AutoconfigureTag('iikiti.cms.revision_target')]`) to expose plugin-owned `DbObject` content to revision history, diffing, restore, and Search & Replace. See [content-revisions.md](content-revisions.md).
+

@@ -41,6 +41,7 @@
         "@lucide/svelte": "^1.84.0",
         "baseline-browser-mapping": "^2.11.40",
         "caniuse-lite": "^1.0.30001829",
+        "diff": "^9.0.0",
         "lucide-static": "^1.84.0",
         "terser": "^5.51.4"
     }

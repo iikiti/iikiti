@@ -114,3 +114,7 @@ Override per site via `framework_override` in banner configuration, or leave emp
 - `DNT: 1` / `navigator.doNotTrack === '1'` → `signals.dnt`
 
 When any signal is present and the visitor has not previously consented, `analytics` and `marketing` default to denied.
+
+## Content Revision Author Redaction
+
+There is no general user-erasure workflow yet; however, when a `User` entity is deleted, `RevisionAuthorRedactionListener` invokes `RevisionAuthorRedactor::redact()` in the same transaction to clear `author_id` and `author_label` (`NULL`) on `content_revisions` (the UI displays `Redacted user`) without violating revision immutability. `RevisionAuthorRedactor` is also exposed as a callable service for any future erasure workflow.

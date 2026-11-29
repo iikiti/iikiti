@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { mount, unmount } from 'svelte';
-	import { regions, init, layersOpen, activeRegion, select, addBlockDialog, authHeader } from './state';
+	import { regions, init, layersOpen, activeRegion, select, addBlockDialog, authHeader, contentReplacedNotice, currentEpoch, reloadEditorLatest } from './state';
 	import Region from './Region.svelte';
 	import LayerMenu from './LayerMenu.svelte';
 	import AddBlockDialog from './AddBlockDialog.svelte';
@@ -28,6 +28,7 @@
 	let sidebarApp: ReturnType<typeof mount> | null = null;
 	let sidebarBar: { destroy(): void } | null = null;
 	let sidebarSide = $state(initialSide());
+	let roomPollTimer: ReturnType<typeof setInterval> | null = null;
 
 	const SIDES = ['left', 'right', 'top', 'bottom'];
 
@@ -160,16 +161,35 @@
 
 		await loadPluginEditorUis();
 
-		// Best-effort presence probe for the realtime room (Yjs relay is a Node sidecar).
+		// Best-effort presence probe + epoch polling for the realtime room (Yjs relay is a Node sidecar).
 		const contextType = config['contextType'] as string | undefined;
 		const contextId = config['contextId'] as string | number | undefined;
+		const pollRoom = async () => {
+			if (!contextType || contextId === undefined || contextId === null) return;
+			const url = `${config['apiBase'] ?? '/api'}/editor/room/${encodeURIComponent(contextType)}/${encodeURIComponent(String(contextId))}?token=${encodeURIComponent(token ?? '')}&epoch=${encodeURIComponent(String($currentEpoch))}`;
+			try {
+				const roomRes = await fetch(url, { credentials: 'same-origin' });
+				const roomData = await roomRes.json().catch(() => null);
+				if (roomRes.status === 409 || (roomData?.contentReplaced && Number(roomData.epoch ?? 0) !== $currentEpoch)) {
+					const by = roomData?.contentReplaced?.authorLabel ? ` by ${roomData.contentReplaced.authorLabel}` : '';
+					contentReplacedNotice.set({
+						reason: 'epoch',
+						message: `Content was restored or replaced${by}. Reload the latest draft before continuing.`,
+					});
+				}
+			} catch {
+				/* ignore transient network errors */
+			}
+		};
 		if (contextType && contextId !== undefined && contextId !== null) {
-			const url = `${config['apiBase'] ?? '/api'}/editor/room/${encodeURIComponent(contextType)}/${encodeURIComponent(String(contextId))}?token=${encodeURIComponent(token ?? '')}`;
-			fetch(url, { credentials: 'same-origin' }).catch(() => undefined);
+			void pollRoom();
+			roomPollTimer = setInterval(() => void pollRoom(), 15000);
 		}
 	});
 
 	onDestroy(() => {
+		if (roomPollTimer) clearInterval(roomPollTimer);
+		roomPollTimer = null;
 		window.removeEventListener('keydown', handleDeleteKey);
 		if (toolbarApp) unmount(toolbarApp);
 		toolbarApp = null;
@@ -183,6 +203,12 @@
 </script>
 
 <div class="iikiti-editor" data-iikiti-editor>
+	{#if $contentReplacedNotice}
+		<div class="iikiti-editor__replaced-banner" role="alert">
+			<span>{$contentReplacedNotice.message}</span>
+			<button type="button" onclick={reloadEditorLatest}>Reload latest draft</button>
+		</div>
+	{/if}
 	<div class="iikiti-editor__canvas" data-tour="editor.canvas">
 		{#each $regions as r (r.id)}
 			<div class="iikiti-region-frame" class:locked={r.id !== $activeRegion} data-region={r.id}>
@@ -238,5 +264,30 @@
 	}
 	.iikiti-editor__back:hover {
 		color: var(--ik-accent-hover, #945231);
+	}
+	.iikiti-editor__replaced-banner {
+		position: fixed;
+		bottom: 16px;
+		left: 50%;
+		transform: translateX(-50%);
+		z-index: var(--iikiti-z-modal, 1200);
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 10px 16px;
+		border-radius: 8px;
+		background: #fef3c7;
+		color: #92400e;
+		border: 1px solid #f59e0b;
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+	}
+	.iikiti-editor__replaced-banner button {
+		padding: 6px 12px;
+		border-radius: 6px;
+		border: 0;
+		background: #92400e;
+		color: #fff;
+		cursor: pointer;
+		font-weight: 600;
 	}
 </style>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api\Editor;
 
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\Revision\ContentAccessPolicy;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Site;
@@ -218,7 +219,7 @@ class EditorStateController extends AppController
 			return $this->json(['error' => 'Invalid settings version'], Response::HTTP_BAD_REQUEST);
 		}
 
-		$result = $settingsManager->save($target, $values, null === $version ? null : (string) $version);
+		$result = $settingsManager->save($target, $values, null === $version ? null : (string) $version, $user);
 		if ($result['ok']) {
 			$auditRecorder?->record(
 				summary: sprintf('Saved %s settings draft for #%d', $targetType, $targetId),
@@ -277,7 +278,7 @@ class EditorStateController extends AppController
 			}
 		}
 
-		$result = $settingsManager->publish($target, $ifMatch);
+		$result = $settingsManager->publish($target, $ifMatch, $user);
 		if ($result['ok']) {
 			$auditRecorder?->record(
 				summary: sprintf('Published %s settings for #%d', $targetType, $targetId),
@@ -356,16 +357,8 @@ class EditorStateController extends AppController
 			return false;
 		}
 
-		// Mirrors FrontendConfigProvider::canEdit(): editing a page's content goes
-		// through its template, so Page write (the editor bootstrap gate) must be
-		// sufficient here too — otherwise editors boot into the editor and then
-		// every save 403s.
-		if ('template' === $type) {
-			return $pc->canAccess($user, 'Template', $action) ||
-				$pc->canAccess($user, 'Page', $action);
-		}
-
-		return $pc->canAccess($user, 'Page', $action);
+		// Mirrors FrontendConfigProvider::canEdit(); see ContentAccessPolicy.
+		return (new ContentAccessPolicy($pc))->canAccessContext($user, $type, $action);
 	}
 
 	/**
@@ -402,12 +395,7 @@ class EditorStateController extends AppController
 		string $action,
 		DbObject $target,
 	): bool {
-		if ('template' === $type) {
-			return $pc->canAccess($user, 'Template', $action, $target) ||
-				$pc->canAccess($user, 'Page', $action, $target);
-		}
-
-		return $pc->canAccess($user, 'Page', $action, $target);
+		return (new ContentAccessPolicy($pc))->canAccessTarget($user, $type, $action, $target);
 	}
 
 	private function auditObjectType(string $targetType): string

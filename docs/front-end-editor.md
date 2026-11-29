@@ -362,3 +362,7 @@ sidebar.patchSettingsSection('advanced', (nodes) => [
 - Admin Templates CRUD screen (API resource + provider).
 - Tiptap + `y-prosemirror` real-time rich-text adapter (contenteditable fallback in v1).
 - MFA multistep fetch-submission branch.
+
+## Revision History & Checkpoints
+
+The toolbar **History** button opens `RevisionsPanel.svelte` in the editor sidebar to browse timestamped snapshots, save a noted checkpoint, compare structured/word-level diffs and sandboxed side-by-side HTML previews, and restore (`both`, `blocks`, or `settings`, with optional immediate publish). On a `409` save conflict or `stale_epoch` room poll notice, the editor shows a **Reload latest draft** banner. See [content-revisions.md](content-revisions.md).

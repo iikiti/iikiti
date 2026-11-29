@@ -281,9 +281,9 @@ export function setActiveSection(id) {
 	activeSectionId.set(id);
 }
 
-/** @param {'blocks'|'settings'} mode */
+/** @param {'blocks'|'settings'|'history'} mode */
 export function setSidebarMode(mode) {
-	sidebarMode.set(mode === 'settings' ? 'settings' : 'blocks');
+	sidebarMode.set(mode === 'settings' || mode === 'history' ? mode : 'blocks');
 }
 
 /**

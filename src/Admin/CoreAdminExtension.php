@@ -34,6 +34,8 @@ class CoreAdminExtension implements AdminExtensionInterface
 			AdminMenuItem::create('Firewall', '/security/firewall', 'shield-alert', 25),
 			AdminMenuItem::create('Templates', '/admin/templates', 'layout-template', 35),
 			AdminMenuItem::create('Layouts', '/admin/layouts', 'panels-top-left', 34),
+			AdminMenuItem::create('Revisions', '/content/revisions', 'history', 33),
+			AdminMenuItem::create('Search & Replace', '/content/search-replace', 'replace', 32),
 			AdminMenuItem::create('Site Groups', '/site-groups', 'layers', 50),
 			AdminMenuItem::create('Plugins', '/plugins', 'puzzle', 40, [
 				AdminMenuItem::create('Installed', '/plugins'),
@@ -198,6 +200,8 @@ class CoreAdminExtension implements AdminExtensionInterface
 			// Custom component: the list shows human summaries and the detail view
 			// is addressed by #/audit-log?id=N, which the generic list cannot do.
 			new AdminScreen(path: '/audit-log', title: 'Audit Log', type: 'custom', apiPath: '/admin/audit-logs', component: 'AuditLog'),
+			new AdminScreen(path: '/content/revisions', title: 'Content Revisions', type: 'custom', component: 'ContentRevisions', description: 'Inspect immutable snapshots, compare diffs, and restore drafts'),
+			new AdminScreen(path: '/content/search-replace', title: 'Search & Replace', type: 'custom', component: 'SearchReplace', description: 'Preview and replace text across content, creating new revisions'),
 			new AdminScreen(path: '/security/firewall', title: 'Firewall', type: 'custom', component: 'Firewall', description: 'Manage IP rules, rate limits, Layer 7 DoS protections, bot/AI policies, and WAF rules'),
 		];
 	}

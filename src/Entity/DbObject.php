@@ -7,6 +7,7 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use iikiti\CMS\Doctrine\SitePartitionedInterface;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Repository\ObjectRepository;
 use iikiti\CMS\Trait\LocaleConfigurableTrait;
@@ -25,7 +26,7 @@ use iikiti\CMS\Trait\PropertiedTrait;
 #[ORM\InheritanceType('SINGLE_TABLE')]
 #[ORM\DiscriminatorColumn(name: 'type', type: 'string')]
 #[ApiResource]
-class DbObject
+class DbObject implements SitePartitionedInterface
 {
 	use PropertiedTrait;
 	use LocaleConfigurableTrait;
@@ -58,6 +59,12 @@ class DbObject
 		orphanRemoval: true
 	)]
 	private Collection $properties;
+
+	#[\Override]
+	public function partitionRoot(): string
+	{
+		return 'objects';
+	}
 
 	public function getId(): int|string|null
 	{

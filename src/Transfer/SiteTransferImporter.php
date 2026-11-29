@@ -10,12 +10,19 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Batch\BatchMessageContext;
 use iikiti\CMS\Batch\BatchMessageSkipped;
+use iikiti\CMS\Content\Revision\RevisionKind;
+use iikiti\CMS\Content\Revision\RevisionRecorder;
+use iikiti\CMS\Content\Revision\RevisionState;
+use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Doctrine\SitePartitionManager;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\ExternalDigitalAsset;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Storage\AssetMimeTypeRegistry;
 use iikiti\CMS\Storage\AssetStorageInterface;
@@ -35,6 +42,9 @@ final class SiteTransferImporter
 		private readonly SiteRepository $sites,
 		private readonly DatabaseTableNameResolver $tableNames,
 		?AssetMimeTypeRegistry $mimeRegistry = null,
+		private readonly ?RevisionRecorder $revisionRecorder = null,
+		private readonly ?SitePartitionManager $sitePartitions = null,
+		private readonly ?RevisionTargetRegistry $revisionTargets = null,
 	) {
 		$this->mimeRegistry = $mimeRegistry ?? new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider()]);
 	}
@@ -119,11 +129,14 @@ final class SiteTransferImporter
 				$object->setProperty($name, $value);
 			}
 		}
+		$importNow = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+		$this->sitePartitions?->ensurePartition('content_revisions', $object->getSiteId(), $importNow);
 		$this->connection->beginTransaction();
 		try {
 			$this->entityManager->persist($object);
 			$this->entityManager->flush();
 			$this->storeMap($sourceInstanceId, $sourceSiteId, $type, $sourceId, $destinationSiteId, $object->getId());
+			$this->recordImportRevision($object, $creatorId, $importNow);
 			$this->connection->commit();
 		} catch (\Throwable $exception) {
 			$this->connection->rollBack();
@@ -132,6 +145,34 @@ final class SiteTransferImporter
 		} finally {
 			$this->entityManager->clear();
 		}
+	}
+
+	private function recordImportRevision(DbObject $object, string $creatorId, \DateTimeImmutable $now): void
+	{
+		if (null === $this->revisionRecorder || null === $this->revisionTargets || null === $object->getId()) {
+			return;
+		}
+		$revisionType = $object instanceof Template ? 'template' : ($object instanceof Site ? 'site_home' : 'object');
+		$provider = $this->revisionTargets->get($revisionType);
+		if (null === $provider) {
+			return;
+		}
+		$snapshot = $provider->snapshot($object, RevisionState::Published);
+		if ([] === ($snapshot->blocks ?? []) && [] === $snapshot->settings) {
+			return;
+		}
+		$author = $this->entityManager->find(User::class, $creatorId);
+		$this->revisionRecorder->record(
+			$revisionType,
+			$object,
+			RevisionKind::Import,
+			RevisionState::Published,
+			$snapshot,
+			$now,
+			$creatorId,
+			$author instanceof User ? $author->getUsername() : null,
+		);
+		$this->entityManager->flush();
 	}
 
 	/** @param array<string,mixed> $record

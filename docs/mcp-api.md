@@ -165,3 +165,7 @@ vendor/bin/phpunit tests/Mcp tests/Integration/McpApiRegistryWiringTest.php
 rejects anonymous requests; then use a least-privilege user API token to verify
 that `api_list`, `api_describe`, and an authorized read and write call respect
 existing API permissions.
+
+## Content Revisions & Search/Replace
+
+The `/api/content/revisions/*` and `/api/content/search-replace/*` endpoints are normal authenticated API routes and appear automatically in `iikiti.api_list` / `iikiti.api_describe` / `iikiti.api_request` (e.g. `GET /api/content/revisions/{type}/{id}`, `GET /api/content/revisions/{type}/{id}/diff`, `POST /api/content/revisions/{type}/{id}/{number}/restore`, `POST /api/content/search-replace/preview`, and `POST /api/content/search-replace/apply`). See [content-revisions.md](content-revisions.md).

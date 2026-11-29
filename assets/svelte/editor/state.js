@@ -65,6 +65,14 @@ export const blockTypes = derived(state, ($) => $.blockTypes);
 export const regions = derived(state, ($) => $.regions);
 export const editorConfig = derived(state, ($) => $.config);
 export const canPublish = derived(state, ($) => $.config['canPublish']);
+export const currentEpoch = derived(state, ($) => Number($.config['epoch'] ?? 0));
+export const contentReplacedNotice = writable(null);
+
+export function reloadEditorLatest() {
+	if (typeof window !== 'undefined') {
+		window.location.reload();
+	}
+}
 export const apiBase = derived(state, ($) => ($.config['apiBase'] || '/api'));
 export const apiToken = derived(state, ($) => $.config['apiToken']);
 export const apiSiteHost = derived(state, ($) => String($.config['apiSiteHost'] ?? ''));
@@ -855,6 +863,12 @@ export async function saveDraft() {
 		});
 		const data = await res.json().catch(() => ({ ok: false }));
 		if (!res.ok || !data.ok || data.conflict) {
+			if (data.conflict) {
+				contentReplacedNotice.set({
+					reason: 'conflict',
+					message: 'Another save or revision restore updated this draft. Reload the latest draft before saving.',
+				});
+			}
 			notifications.notify({ message: data.conflict ? 'Block draft conflict – reload and retry.' : 'Block draft save failed', type: 'error' });
 			return data;
 		}
@@ -866,6 +880,12 @@ export async function saveDraft() {
 	if (current.settingsDirty) {
 		const result = await saveSettingsDraft(current);
 		if (!result.ok) {
+			if (result.conflict) {
+				contentReplacedNotice.set({
+					reason: 'conflict',
+					message: 'Another save or revision restore updated these settings. Reload the latest draft before saving.',
+				});
+			}
 			notifications.notify({
 				message: result.conflict
 					? 'Settings draft conflict – reload and retry.'
@@ -920,6 +940,12 @@ export async function publish() {
 	if (current.settingsHasDraft) {
 		const result = await publishSettings(current);
 		if (!result.ok) {
+			if (result.conflict) {
+				contentReplacedNotice.set({
+					reason: 'conflict',
+					message: 'Another save or revision restore updated these settings. Reload the latest draft before saving.',
+				});
+			}
 			notifications.notify({
 				message: result.conflict
 					? 'Settings publish conflict – reload and retry.'

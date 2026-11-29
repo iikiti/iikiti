@@ -11,7 +11,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
 	name: 'iikiti:objects:ensure-partitions',
-	description: 'Ensure current and upcoming site/object quarter partitions exist.',
+	description: 'Ensure current and upcoming site/quarter partitions exist for objects and content revisions.',
 )]
 final class EnsureObjectPartitionsCommand extends Command
 {
@@ -26,7 +26,7 @@ final class EnsureObjectPartitionsCommand extends Command
 		$io = new SymfonyStyle($input, $output);
 		$count = $this->maintenance->ensureUpcoming();
 
-		$io->success(sprintf('Ensured quarterly object partitions for %d site/quarter combinations.', $count));
+		$io->success(sprintf('Ensured quarterly partitions for %d table/site/quarter combinations (objects and content revisions).', $count));
 
 		return Command::SUCCESS;
 	}

@@ -16,6 +16,7 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
 use iikiti\CMS\Web\Fragment\PageFragmentResult;
+use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
 use iikiti\CMS\Web\BlockEditor\Render\CustomCssCollector;
 use iikiti\CMS\Web\Template\TemplateRenderer;
@@ -193,6 +194,7 @@ final class PageRendering
 				// `If-Match` on save; a missing version would 409 every save.
 				version: $template->getDraftVersion(),
 				settingsContext: $settingsContext ?? [],
+				epoch: (int) (is_numeric($rawEpoch = $template->getProperties()->get(RoomChannel::EPOCH_PROPERTY)?->getValue()) ? $rawEpoch : 0),
 			) :
 			null;
 		$regionTrees = ($editorMode && $template->getBlocksDraft() ? $template->getBlocksDraft() : ($template->getBlocks() ?: []));
