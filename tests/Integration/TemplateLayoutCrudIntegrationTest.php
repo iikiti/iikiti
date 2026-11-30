@@ -111,4 +111,85 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 		$this->expectException(BadRequestHttpException::class);
 		$processor->process(new TemplateResource(title: 'Bad', layout: 'bogus_layout'), $operation);
 	}
+
+	public function testTemplateRepositoryFindBySiteWithPropertiesIncludesSiteAndGlobalTemplates(): void
+	{
+		self::getContainer()->get(SiteRegistry::class)->ensureInitialized();
+		$site = new Site();
+		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($site, 1);
+		SiteRegistry::pushSite($site);
+
+		$processor = self::getContainer()->get(TemplateProcessor::class);
+		$operation = new \ApiPlatform\Metadata\Post(name: 'admin_template_create');
+
+		/** @var TemplateResource $siteCreated */
+		$siteCreated = $processor->process(new TemplateResource(
+			title: 'Site Scoped Template',
+			layout: Template::DEFAULT_LAYOUT,
+			regions: [['id' => 'main', 'name' => 'Main', 'role' => 'main']],
+			assignments: [],
+		), $operation);
+		self::assertIsInt($siteCreated->id);
+		$this->createdIds[] = $siteCreated->id;
+
+		$globalTemplate = new Template();
+		$globalTemplate->setProperties(new \Doctrine\Common\Collections\ArrayCollection());
+		$globalTemplate->setSiteId(0);
+		$globalTemplate->setCreatorId(0);
+		$globalTemplate->setCreatedDate(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+		$globalTemplate->setIsPublished(true);
+		$globalTemplate->setProperty('title', 'Global Template');
+		$globalTemplate->setLayout(Template::DEFAULT_LAYOUT);
+		$globalTemplate->setRegions([['id' => 'main', 'name' => 'Main', 'role' => 'main']]);
+		$globalTemplate->setAssignments([]);
+		$this->entityManager->persist($globalTemplate);
+		$this->entityManager->flush();
+
+		$globalId = $globalTemplate->getId();
+		self::assertNotNull($globalId);
+		$this->createdIds[] = (int) $globalId;
+
+		$this->entityManager->clear();
+
+		$repository = self::getContainer()->get(\iikiti\CMS\Repository\Object\TemplateRepository::class);
+		$templates = $repository->findBySiteWithProperties($site);
+
+		$returnedIds = array_map(static fn (Template $t): int => (int) $t->getId(), $templates);
+		self::assertContains($siteCreated->id, $returnedIds);
+		self::assertContains((int) $globalId, $returnedIds);
+
+		$siteIndex = array_search($siteCreated->id, $returnedIds, true);
+		$globalIndex = array_search((int) $globalId, $returnedIds, true);
+		self::assertIsInt($siteIndex);
+		self::assertIsInt($globalIndex);
+		self::assertLessThan($globalIndex, $siteIndex);
+	}
+
+	public function testPublishedQueryBuilderOptionsAndAccessExtensionAvoidInlineValues(): void
+	{
+		$repository = self::getContainer()->get(\iikiti\CMS\Repository\Object\TemplateRepository::class);
+
+		$publishedQb = $repository->createQueryBuilder('o', null, ['filterBySite' => false, 'filterByPublished' => true]);
+		$publishedQuery = $publishedQb->getQuery();
+		self::assertStringContainsString(':_pubPublished', $publishedQuery->getDQL());
+		self::assertTrue($publishedQuery->getParameter('_pubPublished')?->getValue());
+
+		$user = new \iikiti\CMS\Entity\Object\User();
+		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($user, 42);
+		$accessQb = $repository->createQueryBuilder('o', null, ['filterBySite' => false, 'accessibleTo' => $user]);
+		$accessQuery = $accessQb->getQuery();
+		self::assertStringContainsString(':_accessPublished', $accessQuery->getDQL());
+		self::assertTrue($accessQuery->getParameter('_accessPublished')?->getValue());
+
+		$extension = self::getContainer()->get(\iikiti\CMS\Content\Publishing\PublishableObjectAccessExtension::class);
+		$apiQb = $repository->createQueryBuilder('o', null, ['filterBySite' => false]);
+		$extension->applyToCollection(
+			$apiQb,
+			new \ApiPlatform\Doctrine\Orm\Util\QueryNameGenerator(),
+			Template::class,
+		);
+		$apiQuery = $apiQb->getQuery();
+		self::assertStringContainsString(':_apiPublished', $apiQuery->getDQL());
+		self::assertTrue($apiQuery->getParameter('_apiPublished')?->getValue());
+	}
 }

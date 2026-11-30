@@ -38,8 +38,9 @@ class ConsentRecordRepository extends ObjectRepository
 			->setParameter('siteId', (int) ($site->getId() ?? 0))
 			->join('c.properties', 'pu', Join::WITH, 'pu.name = :userIdProp')
 			->setParameter('userIdProp', ConsentRecord::PROP_USER_ID)
-			->andWhere('JSONB_CONTAINS(pu.value, :userId) = true')
+			->andWhere('JSONB_CONTAINS(pu.value, :userId) = :isTrue')
 			->setParameter('userId', json_encode($userId))
+			->setParameter('isTrue', true)
 			->orderBy('c.id', 'DESC')
 			->setMaxResults(1);
 
@@ -56,8 +57,9 @@ class ConsentRecordRepository extends ObjectRepository
 			->setParameter('siteId', (int) ($site->getId() ?? 0))
 			->join('c.properties', 'ps', Join::WITH, 'ps.name = :sessionIdProp')
 			->setParameter('sessionIdProp', ConsentRecord::PROP_SESSION_ID)
-			->andWhere('JSONB_CONTAINS(ps.value, :sessionId) = true')
+			->andWhere('JSONB_CONTAINS(ps.value, :sessionId) = :isTrue')
 			->setParameter('sessionId', json_encode($sessionId))
+			->setParameter('isTrue', true)
 			->orderBy('c.id', 'DESC')
 			->setMaxResults(1);
 

@@ -39,8 +39,9 @@ class TemplateRepository extends ObjectRepository
 		$qb = $this->createQueryBuilder('o', null, ['filterBySite' => false])
 			->leftJoin('o.properties', 'all_props')
 			->addSelect('all_props')
-			->andWhere('o.site = :site OR o.site = 0')
+			->andWhere('o.site = :site OR o.site = :globalSite')
 			->setParameter('site', $site->getId())
+			->setParameter('globalSite', 0)
 			->orderBy('o.site', 'DESC');
 
 		/** @var list<Template> $templates */

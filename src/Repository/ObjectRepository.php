@@ -384,11 +384,13 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		if ($accessibleTo instanceof User) {
 			$creatorId = $accessibleTo->getId();
 			if (null !== $creatorId) {
-				$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = true AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_accessNow)) OR %1$s.creator_id = :_accessCreatorId)', $alias))
+				$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_accessPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_accessNow)) OR %1$s.creator_id = :_accessCreatorId)', $alias))
+					->setParameter('_accessPublished', true)
 					->setParameter('_accessNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')))
 					->setParameter('_accessCreatorId', $creatorId);
 			} else {
-				$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = true AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_accessNow)))', $alias))
+				$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_accessPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_accessNow)))', $alias))
+					->setParameter('_accessPublished', true)
 					->setParameter('_accessNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
 			}
 
@@ -396,7 +398,8 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		}
 
 		if (true === $filterByPublished && null === $publishedAt && (null === $publishStates || [] === $publishStates)) {
-			$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = true AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_pubNow)))', $alias))
+			$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_pubPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_pubNow)))', $alias))
+				->setParameter('_pubPublished', true)
 				->setParameter('_pubNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
 		}
 	}
