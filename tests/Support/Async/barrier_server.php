@@ -238,7 +238,7 @@ while (microtime(true) < $hardDeadline) {
 			continue;
 		}
 		if ('/signal' === $path) {
-			$gate = (string) ($query['gate'] ?? 'default');
+			$gate = is_string($query['gate'] ?? null) ? $query['gate'] : 'default';
 			$events[] = 'signal:'.$gate;
 			$released = $releaseGate($gate);
 			$sendResponse($sock, 200, 'application/json', json_encode(['released' => $released], JSON_THROW_ON_ERROR));
@@ -278,11 +278,11 @@ while (microtime(true) < $hardDeadline) {
 		}
 
 		if ('/hold' === $path) {
-			$gate = (string) ($query['gate'] ?? 'default');
-			$decodedBody = isset($query['body']) ? (base64_decode((string) $query['body'], true) ?: '') : 'held';
-			$status = (int) ($query['status'] ?? 200);
-			$contentType = (string) ($query['content_type'] ?? 'text/plain');
-			$timeout = (float) ($query['timeout'] ?? 3.0);
+			$gate = is_string($query['gate'] ?? null) ? $query['gate'] : 'default';
+			$decodedBody = is_string($query['body'] ?? null) ? (base64_decode($query['body'], true) ?: '') : 'held';
+			$status = is_scalar($query['status'] ?? null) ? (int) $query['status'] : 200;
+			$contentType = is_string($query['content_type'] ?? null) ? $query['content_type'] : 'text/plain';
+			$timeout = is_scalar($query['timeout'] ?? null) ? (float) $query['timeout'] : 3.0;
 			$events[] = 'received:'.$gate;
 			$held[$gate][] = [
 				'stream' => $sock,
@@ -296,14 +296,14 @@ while (microtime(true) < $hardDeadline) {
 		}
 
 		if ('/fast' === $path) {
-			$name = (string) ($query['name'] ?? 'fast');
-			$decodedBody = isset($query['body']) ? (base64_decode((string) $query['body'], true) ?: '') : $name;
-			$status = (int) ($query['status'] ?? 200);
-			$contentType = (string) ($query['content_type'] ?? 'text/plain');
+			$name = is_string($query['name'] ?? null) ? $query['name'] : 'fast';
+			$decodedBody = is_string($query['body'] ?? null) ? (base64_decode($query['body'], true) ?: '') : $name;
+			$status = is_scalar($query['status'] ?? null) ? (int) $query['status'] : 200;
+			$contentType = is_string($query['content_type'] ?? null) ? $query['content_type'] : 'text/plain';
 			$events[] = 'received:'.$name;
 			$sendResponse($sock, $status, $contentType, $decodedBody);
 			$events[] = 'responded:'.$name;
-			$signalGate = (string) ($query['signal'] ?? '');
+			$signalGate = is_string($query['signal'] ?? null) ? $query['signal'] : '';
 			if ('' !== $signalGate) {
 				$events[] = 'signal:'.$signalGate;
 				$releaseGate($signalGate);

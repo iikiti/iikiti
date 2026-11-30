@@ -55,8 +55,12 @@ final class ContentOptimizationKernelWiringTest extends KernelTestCase
 			self::assertNotNull($routes->get($routeName), sprintf('Expected route "%s" to be registered.', $routeName));
 		}
 
-		self::assertContains('HEAD', $routes->get('public_robots')->getMethods());
-		self::assertContains('HEAD', $routes->get('public_sitemap')->getMethods());
+		$robotsRoute = $routes->get('public_robots');
+		$sitemapRoute = $routes->get('public_sitemap');
+		self::assertNotNull($robotsRoute);
+		self::assertNotNull($sitemapRoute);
+		self::assertContains('HEAD', $robotsRoute->getMethods());
+		self::assertContains('HEAD', $sitemapRoute->getMethods());
 
 		/** @var AnalyticsConnectorRegistry $registry */
 		$registry = $container->get(AnalyticsConnectorRegistry::class);
@@ -84,6 +88,7 @@ final class ContentOptimizationKernelWiringTest extends KernelTestCase
 
 		/** @var Initializer $initializer */
 		$initializer = $container->get(Initializer::class);
+		self::assertNotNull(self::$kernel);
 		$event = new RequestEvent(self::$kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 		$initializer->onKernelRequest($event);
 

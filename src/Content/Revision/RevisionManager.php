@@ -287,6 +287,9 @@ final readonly class RevisionManager
 	}
 
 	/**
+	/**
+	 * @param 'read'|'write'|'publish' $action
+	 *
 	 * @return array{0:RevisionTargetProviderInterface, 1:DbObject}
 	 */
 	private function loadAndAuthorize(string $type, int $id, User $user, string $action, ?int $scopedSiteId): array

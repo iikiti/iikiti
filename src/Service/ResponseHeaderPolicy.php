@@ -237,12 +237,12 @@ final class ResponseHeaderPolicy
 			return $value === $condition['value'];
 		}
 		if ('prefix' === $condition['operator']) {
-			return str_starts_with($value, $condition['value']);
+			return is_string($value) && str_starts_with($value, $condition['value']);
 		}
 		if ('class' === $condition['operator']) {
-			return intdiv($value, 100) === $condition['value'];
+			return is_int($value) && intdiv($value, 100) === $condition['value'];
 		}
-		if (strlen($value) > 8192) {
+		if (!is_string($value) || strlen($value) > 8192) {
 			return null;
 		}
 		$match = @preg_match($this->pattern($condition['value']), $value);

@@ -49,7 +49,7 @@ final class SecretsApiTest extends TestCase
 		self::assertNull($api->get($object, 'acme.null'));
 
 		$api->delete($object, 'ordinary');
-		self::assertSame('keep', $object->getProperties()->get('ordinary')->getValue());
+		self::assertSame('keep', $object->getProperties()->get('ordinary')?->getValue());
 		$api->delete($object, 'acme.null');
 		self::assertFalse($api->has($object, 'acme.null'));
 	}
@@ -59,7 +59,10 @@ final class SecretsApiTest extends TestCase
 		[$api, $object] = $this->createApi($this->object(45, 0));
 		$api->set($object, 'acme.key', 'secret-value');
 		$property = $object->getProperties()->get('acme.key');
+		self::assertNotNull($property);
 		$payload = $property->readEncryptedSecretPayload();
+		self::assertIsArray($payload);
+		/** @var array{version:int,nonce:string,ciphertext:string} $payload */
 		$payload['ciphertext'] = base64_encode('tampered ciphertext');
 		$property->writeEncryptedSecretPayload($payload);
 
@@ -73,7 +76,9 @@ final class SecretsApiTest extends TestCase
 		[$api, $object] = $this->createApi($this->object(45, 0));
 		$api->set($object, 'acme.key', 'owner-bound');
 		$otherOwner = $this->object(46, 0);
-		$otherOwner->getProperties()->set('acme.key', $object->getProperties()->get('acme.key'));
+		$copiedProp = $object->getProperties()->get('acme.key');
+		self::assertNotNull($copiedProp);
+		$otherOwner->getProperties()->set('acme.key', $copiedProp);
 		try {
 			$api->get($otherOwner, 'acme.key');
 			self::fail('A payload copied to another object must not authenticate.');
@@ -86,6 +91,7 @@ final class SecretsApiTest extends TestCase
 	{
 		[$api, $object, $keys] = $this->createApi($this->object(45, 0));
 		$resource = fopen('php://memory', 'r');
+		self::assertIsResource($resource);
 		try {
 			$api->set($object, 'acme.invalid', $resource);
 			self::fail('Resources are not JSON encodable.');

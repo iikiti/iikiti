@@ -31,7 +31,7 @@ final readonly class FirewallTrustedAutomationProvider implements ProviderInterf
 	public function provide(Operation $operation, array $uriVariables = [], array $context = []): FirewallTrustedAutomationResource|array
 	{
 		$siteId = array_key_exists('siteId', $uriVariables)
-			? FirewallSiteScope::assertCurrent($uriVariables)->getId()
+			? (FirewallSiteScope::assertCurrent($uriVariables)->getId() ?? self::GLOBAL_SITE_ID)
 			: self::GLOBAL_SITE_ID;
 
 		if ($operation instanceof GetCollection) {

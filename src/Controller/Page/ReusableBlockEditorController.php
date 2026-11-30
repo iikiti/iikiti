@@ -82,7 +82,6 @@ class ReusableBlockEditorController extends AppController
 
 		$syntheticTemplate = new Template();
 		$prop = (new \ReflectionClass(DbObject::class))->getProperty('properties');
-		$prop->setAccessible(true);
 		$prop->setValue($syntheticTemplate, new ArrayCollection());
 		$syntheticTemplate->setLayout(Template::DEFAULT_LAYOUT);
 		$syntheticTemplate->setRegions([

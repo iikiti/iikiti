@@ -12,9 +12,12 @@ use iikiti\CMS\Security\ApiTokenManager;
 use iikiti\CMS\Security\PermissionChecker;
 use iikiti\CMS\State\Provider\AdminScreenProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class AdminWiringTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	public function testAdminServicesAreRegistered(): void
 	{
 		self::bootKernel();
@@ -56,7 +59,7 @@ final class AdminWiringTest extends KernelTestCase
 		self::bootKernel();
 		$container = self::getContainer();
 
-		$registry = $container->get(AdminMenuRegistry::class);
+		$registry = self::getService(AdminMenuRegistry::class);
 		$menu = $registry->getMenu();
 
 		$labels = array_map(fn ($item): string => $item->label, $menu);
@@ -69,6 +72,7 @@ final class AdminWiringTest extends KernelTestCase
 		self::bootKernel();
 
 		$router = self::getContainer()->get('router');
+		self::assertInstanceOf(\Symfony\Component\Routing\RouterInterface::class, $router);
 		$routeCollection = $router->getRouteCollection();
 
 		$expectedRoutes = [
@@ -108,7 +112,7 @@ final class AdminWiringTest extends KernelTestCase
 		self::bootKernel();
 		$container = self::getContainer();
 
-		$registry = $container->get(AdminMenuRegistry::class);
+		$registry = self::getService(AdminMenuRegistry::class);
 		$screens = $registry->getScreens();
 
 		$paths = array_map(fn ($s): string => $s->path, $screens);
@@ -123,7 +127,7 @@ final class AdminWiringTest extends KernelTestCase
 	public function testAssetDiscriminatorsExcludeAbstractBase(): void
 	{
 		self::bootKernel();
-		$entityManager = self::getContainer()->get(\Doctrine\ORM\EntityManagerInterface::class);
+		$entityManager = self::getService(\Doctrine\ORM\EntityManagerInterface::class);
 		$metadata = $entityManager->getClassMetadata(\iikiti\CMS\Entity\DbObject::class);
 
 		self::assertArrayHasKey('uploadeddigitalasset', $metadata->discriminatorMap);

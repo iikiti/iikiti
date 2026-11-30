@@ -46,6 +46,7 @@ final class EmbeddingProvidersTest extends TestCase
 
 		self::assertSame('POST', $captured['method']);
 		self::assertSame('https://api.openai.com/v1/embeddings', $captured['url']);
+		self::assertIsArray($captured['options'] ?? null);
 		self::assertSame(0, $captured['options']['max_redirects']);
 		self::assertCount(2, $vectors);
 		self::assertSame(0.5, $vectors[0][0]);
@@ -76,6 +77,7 @@ final class EmbeddingProvidersTest extends TestCase
 
 		self::assertSame('https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent', $captured['url']);
 		self::assertStringNotContainsString('AIzaTestSecret', $captured['url']);
+		self::assertIsArray($captured['options'] ?? null);
 		self::assertContains('x-goog-api-key: AIzaTestSecret', $captured['options']['headers']);
 		$body = json_decode((string) $captured['options']['body'], true, 512, JSON_THROW_ON_ERROR);
 		self::assertSame('RETRIEVAL_QUERY', $body['taskType']);

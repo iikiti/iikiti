@@ -49,6 +49,9 @@ final class RemoteAwareDoctrineDataCollector extends DoctrineDataCollector
 			];
 		}
 
+		// DoctrineBundle's DoctrineDataCollector::$data PHPDoc omits VarDumper Data,
+		// though Symfony's sanitizeQuery() stores cloneVar() Data in params at runtime.
+		/** @phpstan-ignore assign.propertyType */
 		$this->data['queries'] = $queries;
 	}
 }

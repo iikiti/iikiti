@@ -61,7 +61,7 @@ final class RecordingSaveWorkflow implements LocaleAwareSaveWorkflowInterface
 		$result = $this->lock->run($contextType, $contextId, function ($provider, $target, $now) use ($contextType, $user, $dispatch): array {
 			$before = $provider->snapshot($target, RevisionState::Draft);
 			$result = $dispatch();
-			if (true === ($result['ok'] ?? false)) {
+			if (true === $result['ok']) {
 				$this->recorder->captureDraft($contextType, $target, $before, $user, $now);
 				$this->recorder->noteDraftSaved($target, $user, $now);
 			}
@@ -97,7 +97,7 @@ final class RecordingSaveWorkflow implements LocaleAwareSaveWorkflowInterface
 		$result = $this->lock->run($contextType, $contextId, function ($provider, $target, $now) use ($contextType, $user, $dispatch): array {
 			$draft = $provider->snapshot($target, RevisionState::Draft);
 			$result = $dispatch();
-			if (true === ($result['ok'] ?? false)) {
+			if (true === $result['ok']) {
 				$this->recorder->captureDraft($contextType, $target, $draft, $user, $now, force: true);
 				$this->recorder->record(
 					$contextType,

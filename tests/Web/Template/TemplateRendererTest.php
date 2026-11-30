@@ -347,7 +347,7 @@ final class TemplateRendererTest extends TestCase
 			expectedRevision: str_repeat('f', 64),
 		);
 		self::assertNotNull($staleWidget);
-		self::assertFalse($staleWidget->metadata['found']);
+		self::assertFalse($staleWidget->metadata['found'] ?? null);
 		self::assertSame($multiManifest['revision'], $staleWidget->metadata['revision']);
 
 		$template->setLayout('changed.twig');

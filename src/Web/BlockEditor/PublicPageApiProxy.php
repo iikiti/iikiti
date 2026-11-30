@@ -152,7 +152,18 @@ final readonly class PublicPageApiProxy
 				? ['token' => $guestToken, 'from_session_cache' => false]
 				: $this->resolveApiToken($request, $siteHost, $guestToken, $forceTokenRefresh);
 			$apiToken = $tokenInfo['token'];
-			$baseQuery = array_merge($request->query->all(), $extraQuery);
+			$rawQuery = array_merge($request->query->all(), $extraQuery);
+			$baseQuery = [];
+			foreach ($rawQuery as $k => $v) {
+				if (is_bool($v) || is_float($v) || is_int($v) || is_string($v)) {
+					$baseQuery[(string) $k] = $v;
+				} elseif (is_array($v)) {
+					$baseQuery[(string) $k] = array_values(array_map(
+						static fn (mixed $item): int|string => is_int($item) ? $item : (is_scalar($item) ? (string) $item : ''),
+						$v,
+					));
+				}
+			}
 			$mainQuery = $baseQuery;
 			$mainQuery['_iikiti_fragment_id'] = '@main';
 			$bootstrap = $this->tasks->runUntil([

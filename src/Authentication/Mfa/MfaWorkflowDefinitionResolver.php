@@ -52,6 +52,7 @@ final class MfaWorkflowDefinitionResolver
 		if (in_array(MfaUserConfiguration::METHOD_BACKUP_CODE, $methods, true) && [] === $configuration->getBackupCodeHashes() && true !== ($sessionContext['backup_code_used'] ?? false)) {
 			throw new \LogicException('Backup codes are required by the MFA policy but none remain.');
 		}
+		$methods = array_values($methods);
 		$requiredProofs = $this->proofPolicy->requiredProofKeys($methods);
 		$definitionVersion = $this->findAssignedDefinition($user);
 		$graph = null;

@@ -121,6 +121,7 @@ final class ConsumerRuntimeDatabaseBoundaryTest extends WebTestCase
 			self::assertTrue(self::hasHeader($options['headers'], 'X-SITE-HOST', 'www.example.test'));
 			self::assertStringStartsWith('guest2.', (string) self::header($options['headers'], 'X-AUTH-TOKEN'));
 			parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+			self::assertIsString($query['params'] ?? null);
 			self::assertSame(['title' => 'Lazy'], json_decode($query['params'], true, 16, JSON_THROW_ON_ERROR));
 
 			return new MockResponse(json_encode([
@@ -136,7 +137,9 @@ final class ConsumerRuntimeDatabaseBoundaryTest extends WebTestCase
 		$client->request('GET', '/_iikiti/fragments/sample-plugin.card?params='.$params, server: ['HTTP_HOST' => 'www.example.test']);
 
 		self::assertResponseIsSuccessful();
-		self::assertSame('<aside>Lazy</aside>', json_decode($client->getResponse()->getContent(), true, 16, JSON_THROW_ON_ERROR)['html']);
+		$content = $client->getResponse()->getContent();
+		self::assertIsString($content);
+		self::assertSame('<aside>Lazy</aside>', json_decode($content, true, 16, JSON_THROW_ON_ERROR)['html']);
 		self::assertSame(2, $http->getRequestsCount());
 	}
 

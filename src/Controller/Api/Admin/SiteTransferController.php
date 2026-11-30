@@ -84,7 +84,8 @@ final class SiteTransferController extends AppController
 				return $this->json(['error' => 'A site export is already being queued for this site.'], Response::HTTP_CONFLICT);
 			}
 			try {
-				$job = $exports->create((string) $siteId, $types, $properties, $user->getId() ?? throw new \LogicException('Admin user has no ID.'));
+				$selectedTypes = array_values(array_map('strval', $types));
+				$job = $exports->create((string) $siteId, $selectedTypes, $properties, $user->getId() ?? throw new \LogicException('Admin user has no ID.'));
 			} finally {
 				$lock?->release();
 			}
@@ -275,7 +276,7 @@ final class SiteTransferController extends AppController
 				$site = $this->createSite($data['newSite'], $user, $entityManager);
 				$newSite = true;
 			}
-			$types = is_array($data['types'] ?? null) ? $data['types'] : [];
+			$types = is_array($data['types'] ?? null) ? array_values($data['types']) : [];
 			$properties = is_array($data['properties'] ?? null) ? $data['properties'] : [];
 			$job = $imports->create($sourceUrl, $exportId, $sourceToken, $header, $types, $properties, $site, $user->getId() ?? throw new \LogicException('Admin user has no ID.'), (int) ($data['maxAttempts'] ?? 3));
 			return $this->json(['jobId' => (string) $job->getId(), 'status' => $job->getStatus(), 'total' => $job->getTotalItems(), 'destinationSiteId' => (string) $site->getId()], Response::HTTP_ACCEPTED);
@@ -304,7 +305,7 @@ final class SiteTransferController extends AppController
 			}
 			return $this->json(['error' => 'Unable to create the site import job.'], Response::HTTP_BAD_GATEWAY);
 		} finally {
-			if ($lockAcquired) {
+			if ($lockAcquired && null !== $lock) {
 				$lock->release();
 			}
 		}

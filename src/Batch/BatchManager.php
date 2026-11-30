@@ -261,7 +261,7 @@ final class BatchManager
 	public function retryFailed(int|string $jobId): int
 	{
 		$connection = $this->entityManager->getConnection();
-		$updated = $connection->executeStatement(
+		$updated = (int) $connection->executeStatement(
 			$this->sql("UPDATE batch_items SET state = CASE WHEN EXISTS (SELECT 1 FROM batch_item_dependencies d WHERE d.dependent_item_id = batch_items.id) THEN :waiting ELSE :queued END, attempts = 0, last_error = NULL, locked_at = NULL, updated_at = :now WHERE batch_job_id = :job AND state IN (:failed, :skipped)"),
 			['waiting' => BatchItem::STATE_WAITING, 'queued' => BatchItem::STATE_QUEUED, 'now' => $this->now(), 'job' => $jobId, 'failed' => BatchItem::STATE_FAILED, 'skipped' => BatchItem::STATE_SKIPPED],
 		);
@@ -369,6 +369,9 @@ final class BatchManager
 	private function persistChunk(int|string $jobId, array $messages, Connection $connection): void
 	{
 		$job = $this->entityManager->getReference(BatchJob::class, $jobId);
+		if (!$job instanceof BatchJob) {
+			throw new \LogicException('Batch job not found.');
+		}
 		$items = [];
 		foreach ($messages as $message) {
 			$items[] = new BatchItem($job, $message->key, $message->type, $message->version, $message->payload, $message->summary, $message->idempotencyKey, [] !== $message->dependsOn);

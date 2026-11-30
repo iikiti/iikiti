@@ -9,13 +9,16 @@ use Doctrine\DBAL\Schema\Schema;
 use DoctrineMigrations\Version20261114170000;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class ResponseHeadersPolicyMigrationTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	public function testMigratesSitePoliciesWithoutChangingExistingProperties(): void
 	{
 		self::bootKernel();
-		$connection = self::getContainer()->get(Connection::class);
+		$connection = self::getService(Connection::class);
 		$schemaName = 'headers_test_'.bin2hex(random_bytes(6));
 		$schema = $connection->quoteSingleIdentifier($schemaName);
 		$oldEnv = $_ENV['DB_SCHEMA'] ?? null;

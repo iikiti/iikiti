@@ -105,7 +105,7 @@ final class WorkflowAdminController extends AppController
 			return $this->forbidden();
 		}
 		$repository = $entityManager->getRepository(WorkflowDefinition::class);
-		$records = $all ?
+		$records = null === $site ?
 			$repository->findBy([], ['name' => 'ASC']) :
 			$repository->findAssignedToSite($site);
 

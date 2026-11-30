@@ -50,6 +50,7 @@ final class PluginWiringTest extends KernelTestCase
 	public function testPluginCommandsAreRegistered(): void
 	{
 		self::bootKernel();
+		self::assertNotNull(self::$kernel);
 		$application = new \Symfony\Bundle\FrameworkBundle\Console\Application(self::$kernel);
 
 		$names = array_keys($application->all('iikiti:plugin'));

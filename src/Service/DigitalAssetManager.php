@@ -204,7 +204,7 @@ final class DigitalAssetManager
 			throw new \InvalidArgumentException(sprintf('The file must be between 1 byte and %d bytes.', $maxBytes));
 		}
 
-		if (str_starts_with(strtolower($mimeType), 'audio/')) {
+		if ('' !== $mimeType && str_starts_with(strtolower($mimeType), 'audio/')) {
 			$validator = $this->validator ?? Validation::createValidator();
 			$violations = $validator->validate($file, new Assert\Audio(maxSize: $maxBytes, mimeTypes: [$mimeType]));
 			if (count($violations) > 0) {
@@ -566,7 +566,7 @@ final class DigitalAssetManager
 			return [$currentSite];
 		}
 
-		$sites = $this->sites->findBy(['id' => $ids], ['id' => 'ASC'], null, null, ['filterBySite' => false]);
+		$sites = array_values($this->sites->findBy(['id' => $ids], ['id' => 'ASC'], null, null, ['filterBySite' => false]));
 		if (count($sites) !== count($ids)) {
 			throw new \InvalidArgumentException('One or more selected sites do not exist.');
 		}
@@ -666,7 +666,7 @@ final class DigitalAssetManager
 		if (
 			!$this->accessPolicy->isGlobalAdmin($user)
 			&& !$folder->isGlobalAccess()
-			&& !$this->accessPolicy->canManageAllSites($user, $folder->getAccessSites()->toArray())
+			&& !$this->accessPolicy->canManageAllSites($user, array_values($folder->getAccessSites()->toArray()))
 		) {
 			throw new AccessDeniedHttpException('You cannot assign assets to a folder you do not administer.');
 		}

@@ -104,6 +104,7 @@ final class VisualCaptionAssetProcessorTest extends TestCase
 	private function createSpyCaptioner(): ImageCaptionerInterface&\Countable
 	{
 		return new class () implements ImageCaptionerInterface, \Countable {
+			/** @var int<0, max> */
 			private int $calls = 0;
 
 			public function count(): int

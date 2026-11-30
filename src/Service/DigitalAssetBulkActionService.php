@@ -312,7 +312,7 @@ final class DigitalAssetBulkActionService
 		$seenKeys = [];
 
 		if (isset($params['tagIds']) && is_array($params['tagIds']) && [] !== $params['tagIds']) {
-			$ids = $this->normalizePositiveIdList($params['tagIds'], 'tagIds');
+			$ids = $this->normalizePositiveIdList(array_values($params['tagIds']), 'tagIds');
 			$found = $this->tags->findByIds($ids);
 			if (count($found) !== count($ids)) {
 				throw new \InvalidArgumentException('One or more specified tags do not exist.');
@@ -360,7 +360,7 @@ final class DigitalAssetBulkActionService
 		if (!isset($params['tagIds']) || !is_array($params['tagIds']) || [] === $params['tagIds']) {
 			throw new \InvalidArgumentException('tag_remove requires a non-empty tagIds list.');
 		}
-		$ids = $this->normalizePositiveIdList($params['tagIds'], 'tagIds');
+		$ids = $this->normalizePositiveIdList(array_values($params['tagIds']), 'tagIds');
 		$found = $this->tags->findByIds($ids);
 		if (count($found) !== count($ids)) {
 			throw new \InvalidArgumentException('One or more specified tags do not exist.');
@@ -436,11 +436,11 @@ final class DigitalAssetBulkActionService
 		if (!isset($params['siteIds']) || !is_array($params['siteIds'])) {
 			throw new \InvalidArgumentException('set_site_grants requires a non-empty siteIds list.');
 		}
-		$ids = $this->normalizePositiveIdList($params['siteIds'], 'siteIds');
+		$ids = $this->normalizePositiveIdList(array_values($params['siteIds']), 'siteIds');
 		if ([] === $ids) {
 			throw new \InvalidArgumentException('set_site_grants requires at least one site ID.');
 		}
-		$sites = $this->sites->findBy(['id' => $ids], ['id' => 'ASC'], null, null, ['filterBySite' => false]);
+		$sites = array_values($this->sites->findBy(['id' => $ids], ['id' => 'ASC'], null, null, ['filterBySite' => false]));
 		if (count($sites) !== count($ids)) {
 			throw new \InvalidArgumentException('One or more selected sites do not exist.');
 		}

@@ -71,7 +71,7 @@ class TaxonomyAdminController extends AppController
 				(string) ($payload['label'] ?? ''),
 				$rawSlug,
 				(bool) ($payload['hierarchical'] ?? false),
-				is_array($payload['objectTypes'] ?? null) ? array_map('strval', $payload['objectTypes']) : [],
+				is_array($payload['objectTypes'] ?? null) ? array_values(array_map('strval', $payload['objectTypes'])) : [],
 				$user,
 			);
 		} catch (\InvalidArgumentException $e) {
@@ -269,7 +269,7 @@ class TaxonomyAdminController extends AppController
 		if (!is_array($payload) || !is_array($payload['termIds'] ?? null)) {
 			return $this->json(['error' => 'Invalid JSON payload: termIds array required.'], Response::HTTP_BAD_REQUEST);
 		}
-		$termIds = array_map('intval', $payload['termIds']);
+		$termIds = array_values(array_map('intval', $payload['termIds']));
 		$service->assignTermsToObject($object, $termIds);
 
 		return $this->json(['ok' => true, 'termIds' => $service->getTermIdsForObject($id)]);

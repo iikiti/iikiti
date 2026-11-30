@@ -71,26 +71,16 @@ final class QueryFieldCatalog
 	 */
 	public function fields(?string $objectType): array
 	{
-		/** @var list<array<string,string>> $out */
-		$out = [];
-		$seen = [];
-
-		$push = function (array $field) use (&$out, &$seen): void {
-			$key = (string) ($field['key'] ?? '');
-			if ('' === $key || isset($seen[$key])) {
-				return;
-			}
-			$seen[$key] = true;
-			$out[] = $field;
-		};
+		/** @var array<string, array{key:string, label:string, group:string, kind:string}> $byKey */
+		$byKey = [];
 
 		$humanize = static fn (string $key): string => ucfirst(str_replace(['_', '.'], ' ', $key));
 
 		foreach (self::BASE_FIELDS as $key) {
-			$push(['key' => $key, 'label' => $humanize($key), 'group' => 'Object', 'kind' => 'field']);
+			$byKey[$key] ??= ['key' => $key, 'label' => $humanize($key), 'group' => 'Object', 'kind' => 'field'];
 		}
 		foreach (self::PROPERTY_FIELDS as $key) {
-			$push(['key' => $key, 'label' => $humanize($key), 'group' => 'Properties', 'kind' => 'property']);
+			$byKey[$key] ??= ['key' => $key, 'label' => $humanize($key), 'group' => 'Properties', 'kind' => 'property'];
 		}
 
 		$class = $this->classFor($objectType);
@@ -98,18 +88,19 @@ final class QueryFieldCatalog
 			if (in_array($key, self::BASE_FIELDS, true)) {
 				continue;
 			}
-			$push(['key' => $key, 'label' => $label, 'group' => 'Object', 'kind' => 'field']);
+			$byKey[$key] ??= ['key' => $key, 'label' => $label, 'group' => 'Object', 'kind' => 'field'];
 		}
 
 		// Related entities one level deep: `relation.field`.
 		foreach ($this->relationsOf($class) as $relation => $targetClass) {
 			foreach ($this->scalarsOf($targetClass) as $key => $label) {
-				$push([
-					'key' => $relation.'.'.$key,
+				$relKey = $relation.'.'.$key;
+				$byKey[$relKey] ??= [
+					'key' => $relKey,
 					'label' => $humanize($relation).' · '.$label,
 					'group' => 'Related ('.$humanize($relation).')',
 					'kind' => 'related',
-				]);
+				];
 			}
 		}
 
@@ -117,19 +108,20 @@ final class QueryFieldCatalog
 		foreach ($this->functions as $function) {
 			try {
 				foreach ($function->fields(self::normalizeObjectType($objectType)) as $spec) {
-					$push([
-						'key' => 'fn:'.(string) $spec['key'],
+					$fnKey = 'fn:'.(string) $spec['key'];
+					$byKey[$fnKey] ??= [
+						'key' => $fnKey,
 						'label' => (string) $spec['label'],
 						'group' => (string) ($spec['group'] ?? 'Functions'),
 						'kind' => 'function',
-					]);
+					];
 				}
 			} catch (\Throwable) {
 				// A broken plugin field provider must not break the catalog.
 			}
 		}
 
-		return $out;
+		return array_values($byKey);
 	}
 
 	/**

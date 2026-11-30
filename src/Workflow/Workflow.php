@@ -87,7 +87,7 @@ class Workflow implements RuntimeWorkflowInterface
 	/** @return list<WorkflowStepInterface> */
 	public function getSteps(): array
 	{
-		return $this->steps;
+		return array_values($this->steps);
 	}
 
 	public function getCurrentStepIndex(): int
@@ -125,10 +125,13 @@ class Workflow implements RuntimeWorkflowInterface
 	/** @return list<string> */
 	public function getActivePlaceIds(): array
 	{
-		if (null === $this->runtimeWorkflow) {
+		if (null === $this->runtimeWorkflow || null === $this->graph) {
 			return [];
 		}
 		$this->advanceAutomaticTransitions();
+		if (null === $this->runtimeWorkflow || null === $this->graph) {
+			return [];
+		}
 
 		$active = $this->runtimeWorkflow->getMarking($this)->getPlaces();
 		$order = array_flip($this->graph->places);
@@ -145,6 +148,9 @@ class Workflow implements RuntimeWorkflowInterface
 			return [];
 		}
 		$this->advanceAutomaticTransitions();
+		if (null === $this->runtimeWorkflow) {
+			return [];
+		}
 
 		$names = [];
 		foreach ($this->runtimeWorkflow->getEnabledTransitions($this) as $transition) {
@@ -163,6 +169,9 @@ class Workflow implements RuntimeWorkflowInterface
 			return [];
 		}
 		$this->advanceAutomaticTransitions();
+		if (null === $this->runtimeWorkflow) {
+			return [];
+		}
 
 		$names = [];
 		foreach ($this->runtimeWorkflow->getEnabledTransitions($this) as $transition) {
@@ -183,6 +192,9 @@ class Workflow implements RuntimeWorkflowInterface
 			return [];
 		}
 		$this->advanceAutomaticTransitions();
+		if (null === $this->runtimeWorkflow) {
+			return [];
+		}
 
 		return $this->runtimeWorkflow->getMarking($this)->getPlaces();
 	}
@@ -190,7 +202,7 @@ class Workflow implements RuntimeWorkflowInterface
 	/** @return list<string> */
 	public function getFinalPlaceIds(): array
 	{
-		return $this->graph->finalPlaces;
+		return null !== $this->graph ? $this->graph->finalPlaces : [];
 	}
 
 	public function isRuntimeAutomaticTransition(): bool
@@ -419,7 +431,7 @@ class Workflow implements RuntimeWorkflowInterface
 			return;
 		}
 
-		$stepIds = array_map(static fn (WorkflowStepInterface $step): string => $step->getId(), $this->steps);
+		$stepIds = array_values(array_map(static fn (WorkflowStepInterface $step): string => $step->getId(), $this->steps));
 		if (in_array(self::COMPLETE_PLACE, $stepIds, true)) {
 			throw new \InvalidArgumentException(sprintf('Workflow step ID "%s" is reserved.', self::COMPLETE_PLACE));
 		}

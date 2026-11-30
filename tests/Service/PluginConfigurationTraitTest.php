@@ -37,19 +37,21 @@ final class PluginConfigurationTraitTest extends TestCase
 
 		self::assertFalse($configuration->isPluginActive(self::DEFAULT_PLUGIN));
 		self::assertSame(['another-plugin'], $configuration->getActivePlugins());
-		self::assertSame([self::DEFAULT_PLUGIN], $configuration->getPluginData()->inactive);
+		self::assertSame([self::DEFAULT_PLUGIN], get_object_vars($configuration->getPluginData())['inactive'] ?? null);
 
 		$configuration->enablePlugin(self::DEFAULT_PLUGIN);
 		$configuration->enablePlugin(self::DEFAULT_PLUGIN);
 
 		self::assertTrue($configuration->isPluginActive(self::DEFAULT_PLUGIN));
 		self::assertSame([self::DEFAULT_PLUGIN, 'another-plugin'], $configuration->getActivePlugins());
-		self::assertSame([], $configuration->getPluginData()->inactive);
-		self::assertSame(['legacy-value' => 'preserved'], $configuration->get('extensions'));
-		self::assertSame('forma-2026', $configuration->get('theme'));
+		self::assertSame([], get_object_vars($configuration->getPluginData())['inactive'] ?? null);
+		$raw = $configuration->getJson(false);
+		self::assertIsArray($raw);
+		self::assertSame(['legacy-value' => 'preserved'], $raw['extensions'] ?? null);
+		self::assertSame('forma-2026', $raw['theme'] ?? null);
 		self::assertSame(
 			['another-plugin' => ['setting' => 'preserved']],
-			(array) $configuration->getPluginData()->configuration,
+			(array) (get_object_vars($configuration->getPluginData())['configuration'] ?? []),
 		);
 	}
 

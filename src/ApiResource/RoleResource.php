@@ -61,8 +61,10 @@ class RoleResource
 
 	public static function fromEntity(Role $role): self
 	{
+		$id = $role->getId();
+
 		return new self(
-			id: $role->getId(),
+			id: null !== $id ? (int) $id : null,
 			name: $role->getName(),
 			value: $role->getValue(),
 			isDefault: $role->isDefault(),

@@ -74,7 +74,7 @@ final class TextExtractionProcessor implements DigitalAssetProcessorInterface
 		try {
 			$process = new Process(['pdftotext', '-f', '1', '-l', (string) $maxPages, '-enc', 'UTF-8', '-nopgbrk', $source, $outputPath]);
 			$process->setTimeout(30)->mustRun();
-			$text = file_get_contents($outputPath, false, null, 0, $maxBytes + 1);
+			$text = file_get_contents($outputPath, false, null, 0, max(0, $maxBytes + 1));
 			if (!is_string($text)) {
 				throw new \RuntimeException('Extracted PDF text could not be read.');
 			}

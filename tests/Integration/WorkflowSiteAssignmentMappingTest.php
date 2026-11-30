@@ -19,7 +19,11 @@ final class WorkflowSiteAssignmentMappingTest extends KernelTestCase
 	protected function setUp(): void
 	{
 		self::bootKernel();
-		$this->entityManager = self::getContainer()->get('doctrine')->getManager();
+		$doctrine = self::getContainer()->get('doctrine');
+		self::assertInstanceOf(\Doctrine\Persistence\ManagerRegistry::class, $doctrine);
+		$em = $doctrine->getManager();
+		self::assertInstanceOf(EntityManagerInterface::class, $em);
+		$this->entityManager = $em;
 		$this->entityManager->getConnection()->beginTransaction();
 	}
 

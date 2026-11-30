@@ -55,6 +55,7 @@ final class Constraints82ValidationTest extends KernelTestCase
 		$seqAttrs = $reflConfig->getAttributes(Assert\Sequentially::class);
 		self::assertCount(1, $seqAttrs);
 		$seq = $seqAttrs[0]->newInstance();
+		self::assertIsArray($seq->constraints);
 		self::assertInstanceOf(Assert\Regex::class, $seq->constraints[0] ?? null);
 		self::assertInstanceOf(Assert\LessThanOrEqual::class, $seq->constraints[1] ?? null);
 		self::assertInstanceOf(EntityExists::class, $seq->constraints[2] ?? null);

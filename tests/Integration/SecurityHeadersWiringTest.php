@@ -8,25 +8,28 @@ use iikiti\CMS\Controller\Api\Admin\ResponseHeadersController;
 use iikiti\CMS\Event\Subscriber\SecurityHeadersSubscriber;
 use iikiti\Extension\CspReporting\Controller\Api\Internal\CspReportController;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class SecurityHeadersWiringTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	public function testResponseHeadersControllerIsRegistered(): void
 	{
 		self::bootKernel();
-		self::assertInstanceOf(ResponseHeadersController::class, self::getContainer()->get(ResponseHeadersController::class));
+		self::assertInstanceOf(ResponseHeadersController::class, self::getService(ResponseHeadersController::class));
 	}
 
 	public function testCspReportControllerIsRegistered(): void
 	{
 		self::bootKernel();
-		self::assertInstanceOf(CspReportController::class, self::getContainer()->get(CspReportController::class));
+		self::assertInstanceOf(CspReportController::class, self::getService(CspReportController::class));
 	}
 
 	public function testSecurityHeadersSubscriberIsRegistered(): void
 	{
 		self::bootKernel();
-		self::assertInstanceOf(SecurityHeadersSubscriber::class, self::getContainer()->get(SecurityHeadersSubscriber::class));
+		self::assertInstanceOf(SecurityHeadersSubscriber::class, self::getService(SecurityHeadersSubscriber::class));
 	}
 
 	public function testSecurityHeadersRoutesExist(): void
@@ -34,6 +37,7 @@ final class SecurityHeadersWiringTest extends KernelTestCase
 		self::bootKernel();
 
 		$router = self::getContainer()->get('router');
+		self::assertInstanceOf(\Symfony\Component\Routing\RouterInterface::class, $router);
 		$routeCollection = $router->getRouteCollection();
 
 		$expectedRoutes = [

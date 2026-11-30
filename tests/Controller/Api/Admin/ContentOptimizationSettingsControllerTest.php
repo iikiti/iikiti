@@ -84,7 +84,9 @@ final class ContentOptimizationSettingsControllerTest extends TestCase
 		$this->entityManager->expects(self::once())->method('flush');
 
 		$response = $this->controller(['ROLE_ADMIN'])->put($this->request('PUT', (new ContentOptimizationSettings())->defaults(), true));
-		$data = json_decode($response->getContent(), true, 64, JSON_THROW_ON_ERROR);
+		$content = $response->getContent();
+		self::assertIsString($content);
+		$data = json_decode($content, true, 64, JSON_THROW_ON_ERROR);
 
 		self::assertSame(200, $response->getStatusCode());
 		self::assertSame(7, $data['applicationId']);
@@ -97,8 +99,12 @@ final class ContentOptimizationSettingsControllerTest extends TestCase
 		$controller = $this->controller(['ROLE_ADMIN']);
 		$applicationResponse = $controller->get($this->request('GET', [], true));
 		$siteResponse = $controller->get($this->request('GET'));
-		$applicationData = json_decode($applicationResponse->getContent(), true, 64, JSON_THROW_ON_ERROR);
-		$siteData = json_decode($siteResponse->getContent(), true, 64, JSON_THROW_ON_ERROR);
+		$appContent = $applicationResponse->getContent();
+		$siteContent = $siteResponse->getContent();
+		self::assertIsString($appContent);
+		self::assertIsString($siteContent);
+		$applicationData = json_decode($appContent, true, 64, JSON_THROW_ON_ERROR);
+		$siteData = json_decode($siteContent, true, 64, JSON_THROW_ON_ERROR);
 
 		self::assertArrayHasKey('availableConnectors', $applicationData);
 		self::assertArrayHasKey('availableConnectors', $siteData);
@@ -121,7 +127,9 @@ final class ContentOptimizationSettingsControllerTest extends TestCase
 			'value' => 'nofollow',
 		]]);
 		$response = $this->controller(['ROLE_ADMIN'], [], $headers)->get($this->request('GET'));
-		$data = json_decode($response->getContent(), true, 64, JSON_THROW_ON_ERROR);
+		$content = $response->getContent();
+		self::assertIsString($content);
+		$data = json_decode($content, true, 64, JSON_THROW_ON_ERROR);
 
 		self::assertSame('noindex', $data['responseHeaderRules']['application'][0]['value']);
 		self::assertTrue($data['responseHeaderRules']['application'][0]['required']);
@@ -138,7 +146,9 @@ final class ContentOptimizationSettingsControllerTest extends TestCase
 			'version' => 1,
 			'overrides' => ['crawlers' => ['aiAccess' => 'disallow']],
 		]));
-		$data = json_decode($response->getContent(), true, 64, JSON_THROW_ON_ERROR);
+		$content = $response->getContent();
+		self::assertIsString($content);
+		$data = json_decode($content, true, 64, JSON_THROW_ON_ERROR);
 
 		self::assertSame(200, $response->getStatusCode());
 		self::assertSame('disallow', $data['effective']['crawlers']['aiAccess']);
@@ -154,12 +164,16 @@ final class ContentOptimizationSettingsControllerTest extends TestCase
 
 		$disabled = $controller->setActivation($this->activationRequest(false));
 		self::assertSame(200, $disabled->getStatusCode());
-		self::assertSame(['enabled' => false], json_decode($disabled->getContent(), true, 64, JSON_THROW_ON_ERROR));
+		$disabledContent = $disabled->getContent();
+		self::assertIsString($disabledContent);
+		self::assertSame(['enabled' => false], json_decode($disabledContent, true, 64, JSON_THROW_ON_ERROR));
 		self::assertFalse(in_array(ContentOptimizationSettings::PLUGIN_SLUG, $this->site->getEnabledPlugins(), true));
 
 		$enabled = $controller->setActivation($this->activationRequest(true));
 		self::assertSame(200, $enabled->getStatusCode());
-		self::assertSame(['enabled' => true], json_decode($enabled->getContent(), true, 64, JSON_THROW_ON_ERROR));
+		$enabledContent = $enabled->getContent();
+		self::assertIsString($enabledContent);
+		self::assertSame(['enabled' => true], json_decode($enabledContent, true, 64, JSON_THROW_ON_ERROR));
 		self::assertTrue(in_array(ContentOptimizationSettings::PLUGIN_SLUG, $this->site->getEnabledPlugins(), true));
 	}
 

@@ -130,7 +130,7 @@ final class AssetUsageIndexSubscriber implements ResetInterface
 	private function queuePropertyOwner(ObjectProperty $property): void
 	{
 		$name = $property->getName();
-		if (null === $name || !in_array($name, AssetUsageIndexer::TRACKED_PROPERTY_NAMES, true)) {
+		if (!in_array($name, AssetUsageIndexer::TRACKED_PROPERTY_NAMES, true)) {
 			return;
 		}
 		$owner = $property->getObject();
@@ -140,6 +140,9 @@ final class AssetUsageIndexSubscriber implements ResetInterface
 		$this->pendingReindexEntities[spl_object_id($owner)] = $owner;
 	}
 
+	/**
+	 * @phpstan-assert-if-true DbObject $entity
+	 */
 	private function isTrackedObject(object $entity): bool
 	{
 		return $entity instanceof Page

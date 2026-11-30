@@ -58,7 +58,8 @@ final readonly class FirewallFeedbackSubscriber
 			return;
 		}
 
-		if (!$this->hasPostAuthRule($context['policy']['rateLimits'])) {
+		$rateLimits = array_values(array_filter($context['policy']['rateLimits'], 'is_array'));
+		if (!$this->hasPostAuthRule($rateLimits)) {
 			return;
 		}
 
@@ -83,7 +84,7 @@ final readonly class FirewallFeedbackSubscriber
 			tokenIdentifier: '' !== $rawToken ? hash('sha256', $rawToken) : null,
 			siteId: is_int($context['siteId'] ?? null) || is_string($context['siteId'] ?? null) ? $context['siteId'] : null,
 		);
-		$decisions = $this->rateLimiter->evaluate($context['policy']['rateLimits'], 'post_auth', $rateContext);
+		$decisions = $this->rateLimiter->evaluate($rateLimits, 'post_auth', $rateContext);
 		$rejected = $this->firstThrottled($decisions);
 		if (null === $rejected) {
 			return;

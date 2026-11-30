@@ -35,7 +35,7 @@ final class SiteTransferCatalog
 			if (!$hasAssetGrants && is_subclass_of($class, AbstractDigitalAsset::class)) {
 				continue;
 			}
-			$this->typeMap[$discriminator] = $class;
+			$this->typeMap[(string) $discriminator] = $class;
 		}
 		if (isset($this->typeMap['reusableblock'])) {
 			$reusable = $this->typeMap['reusableblock'];

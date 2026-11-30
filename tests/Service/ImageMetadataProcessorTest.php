@@ -229,7 +229,9 @@ XML;
 	}
 
 	/**
-	 * @param array{0: int, 1: int, 2: int} $rgb
+	 * @param int<1, max>                   $width
+	 * @param int<1, max>                   $height
+	 * @param array{0: int<0, 255>, 1: int<0, 255>, 2: int<0, 255>} $rgb
 	 * @param list<string>                  $segments
 	 */
 	private function createJpegWithAppSegments(int $width, int $height, array $rgb, array $segments): string

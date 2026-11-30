@@ -8,7 +8,9 @@ require __DIR__.'/bootstrap.php';
 $kernel = new Kernel($_SERVER['APP_ENV'], (bool) $_SERVER['APP_DEBUG']);
 $kernel->boot();
 
-/** @var EntityManagerInterface $objectManager */
-$objectManager = $kernel->getContainer()->get('doctrine')->getManager();
+$doctrine = $kernel->getContainer()->get('doctrine');
+assert($doctrine instanceof \Doctrine\Persistence\ManagerRegistry);
+$objectManager = $doctrine->getManager();
+assert($objectManager instanceof EntityManagerInterface);
 
 return $objectManager;

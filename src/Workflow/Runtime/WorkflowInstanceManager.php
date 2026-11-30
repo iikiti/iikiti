@@ -92,7 +92,7 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 			}
 		}
 
-		$subject = $this->resolveSubject($subjectType, $subjectId, $site);
+		$subject = $this->resolveSubject($subjectType, null !== $subjectId ? (string) $subjectId : null, $site);
 		$instance = new WorkflowInstance($version, $site, $subjectType, $subjectId, $context, $idempotencyKey);
 		$graph = $this->graphCompiler->compile($version->getGraph());
 		$this->assertPolicyAllows($graph->workflowMetadata['policyKey'] ?? null, new WorkflowPolicyContext(

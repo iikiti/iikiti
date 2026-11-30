@@ -100,7 +100,9 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 
 		$passport = $authenticator->authenticate($request);
 
-		self::assertSame('admin', $passport->getBadge(\Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge::class)->getUserIdentifier());
+		$badge = $passport->getBadge(\Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge::class);
+		self::assertNotNull($badge);
+		self::assertSame('admin', $badge->getUserIdentifier());
 	}
 
 	public function testSupportsRecordsUnsupportedReasonWhenHeaderMissing(): void

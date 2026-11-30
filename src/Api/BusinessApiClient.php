@@ -157,7 +157,7 @@ final readonly class BusinessApiClient
 		}
 
 		return [
-			'status' => $status,
+			'status' => $status ?? 0,
 			'headers' => $response->getHeaders(false),
 			'body' => $response->getContent(false),
 		];
@@ -336,7 +336,7 @@ final readonly class BusinessApiClient
 			|| isset($parts['path']) && '' !== trim($parts['path'], '/')) {
 			throw new \InvalidArgumentException('INTERNAL_API_BASE_URL must be an HTTP(S) origin without credentials, path, query, or fragment.');
 		}
-		if ('http' === strtolower((string) $parts['scheme']) && 'prod' === $this->environment) {
+		if ('http' === strtolower((string) ($parts['scheme'] ?? '')) && 'prod' === $this->environment) {
 			throw new \InvalidArgumentException('INTERNAL_API_BASE_URL must use HTTPS in production.');
 		}
 	}

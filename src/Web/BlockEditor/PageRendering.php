@@ -193,7 +193,15 @@ final class PageRendering
 			'styles' => $state['custom_css']->fragments($state['editor_mode']),
 			'editor_mode' => $state['editor_mode'],
 			'revision' => $manifest['revision'],
-			'fragments' => $manifest['fragments'],
+			'fragments' => array_map(
+				static fn (array $fragment): array => $fragment + [
+					'kind' => (string) ($fragment['kind'] ?? ''),
+					'id' => (string) ($fragment['id'] ?? ''),
+					'role' => (string) ($fragment['role'] ?? ''),
+					'slot' => (string) ($fragment['slot'] ?? ''),
+				],
+				$manifest['fragments']
+			),
 			'inline_asset_minification' => $this->inlineAssetOptions->resolve(
 				$request,
 				SiteRegistry::isInitialized() && SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null,
@@ -334,18 +342,20 @@ final class PageRendering
 				: ($editorMode && 'template' === ($settingsContext['type'] ?? null) ?
 					$settingsContext['values'] :
 					$this->settingsManager->publishedSettings($template));
+			$templateId = null !== $template->getId() ? (int) $template->getId() : null;
 			$this->appendCustomCss(
 				$customCss,
 				$templateSettings,
-				$this->scopeClass('template', $template->getId()),
-				$editorMode ? $this->customCssStyleId('template', $template->getId()) : null,
+				$this->scopeClass('template', $templateId),
+				$editorMode ? $this->customCssStyleId('template', $templateId) : null,
 			);
 			if ($object instanceof Page) {
+				$pageId = null !== $object->getId() ? (int) $object->getId() : null;
 				$this->appendCustomCss(
 					$customCss,
 					$pageSettings,
-					$this->scopeClass('page', $object->getId()),
-					$editorMode ? $this->customCssStyleId('page', $object->getId()) : null,
+					$this->scopeClass('page', $pageId),
+					$editorMode ? $this->customCssStyleId('page', $pageId) : null,
 				);
 			}
 		}
@@ -384,8 +394,8 @@ final class PageRendering
 			'published_page_settings' => $publishedPageSettings,
 			'published_home_settings' => $publishedHomeSettings,
 			'scope_classes' => array_values(array_filter([
-				$this->scopeClass('template', $template->getId()),
-				$object instanceof Page ? $this->scopeClass('page', $object->getId()) : null,
+				$this->scopeClass('template', null !== $template->getId() ? (int) $template->getId() : null),
+				$object instanceof Page ? $this->scopeClass('page', null !== $object->getId() ? (int) $object->getId() : null) : null,
 			])),
 		];
 	}
@@ -524,7 +534,6 @@ final class PageRendering
 	{
 		$template = new Template();
 		$prop = (new \ReflectionClass(DbObject::class))->getProperty('properties');
-		$prop->setAccessible(true);
 		$prop->setValue($template, new ArrayCollection());
 		$template->setLayout(Template::DEFAULT_LAYOUT);
 		// Only `main` is a fixed region; header, footer, sidebars and dialogs are shells.
@@ -562,7 +571,7 @@ final class PageRendering
 		];
 
 		foreach ($this->settingsContributors as $contributor) {
-			$context = $contributor->contributeSettingsContext(
+			$contributed = $contributor->contributeSettingsContext(
 				$context,
 				$object,
 				$template,
@@ -572,6 +581,16 @@ final class PageRendering
 				$request,
 				['target' => $target, 'state' => $state],
 			);
+			$context = [
+				'type' => is_string($contributed['type'] ?? null) ? $contributed['type'] : $context['type'],
+				'id' => is_int($contributed['id'] ?? null) ? $contributed['id'] : $context['id'],
+				'label' => is_string($contributed['label'] ?? null) ? $contributed['label'] : $context['label'],
+				'values' => is_array($contributed['values'] ?? null) ? $contributed['values'] : $context['values'],
+				'version' => is_int($contributed['version'] ?? null) ? $contributed['version'] : $context['version'],
+				'hasDraft' => is_bool($contributed['hasDraft'] ?? null) ? $contributed['hasDraft'] : $context['hasDraft'],
+				'options' => is_array($contributed['options'] ?? null) ? array_values(array_filter($contributed['options'], 'is_array')) : $context['options'],
+				'seoPreviewDefaults' => is_array($contributed['seoPreviewDefaults'] ?? null) ? $contributed['seoPreviewDefaults'] : $context['seoPreviewDefaults'],
+			];
 		}
 
 		return $context;

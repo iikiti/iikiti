@@ -49,10 +49,12 @@ final class ControllerResponseComposerTest extends TestCase
 		self::assertInstanceOf(DomHtmlResponse::class, $response);
 		self::assertSame($document, $response->document());
 		self::assertSame(202, $response->getStatusCode());
-		self::assertStringContainsString('<strong>Header https://example.test/header</strong>', $response->getContent());
-		self::assertStringContainsString('<section>Main https://example.test/main</section>', $response->getContent());
-		self::assertStringNotContainsString('id="header-slot"', $response->getContent());
-		self::assertStringNotContainsString('id="main-slot"', $response->getContent());
+		$content = $response->getContent();
+		self::assertIsString($content);
+		self::assertStringContainsString('<strong>Header https://example.test/header</strong>', $content);
+		self::assertStringContainsString('<section>Main https://example.test/main</section>', $content);
+		self::assertStringNotContainsString('id="header-slot"', $content);
+		self::assertStringNotContainsString('id="main-slot"', $content);
 	}
 
 	public function testControllerJsonObjectPlanUsesTheExistingJsonResponse(): void
@@ -82,7 +84,9 @@ final class ControllerResponseComposerTest extends TestCase
 
 		self::assertInstanceOf(DomHtmlResponse::class, $response);
 		self::assertNotNull($response->document()->querySelector('main article'));
-		self::assertStringContainsString('<article>DOM fragment</article>', $response->getContent());
+		$content = $response->getContent();
+		self::assertIsString($content);
+		self::assertStringContainsString('<article>DOM fragment</article>', $content);
 	}
 
 	public function testControllerCanReturnAnIndexedDocumentFragment(): void
@@ -100,7 +104,9 @@ final class ControllerResponseComposerTest extends TestCase
 
 		self::assertInstanceOf(DomHtmlResponse::class, $response);
 		self::assertNotNull($response->indexedDocument()->querySelector('main article.card.highlighted'));
-		self::assertStringContainsString('<article class="card highlighted">Indexed fragment</article>', $response->getContent());
+		$content = $response->getContent();
+		self::assertIsString($content);
+		self::assertStringContainsString('<article class="card highlighted">Indexed fragment</article>', $content);
 	}
 
 	public function testControllerTextPlanUsesAnOrderedBufferAndPreservesCustomType(): void

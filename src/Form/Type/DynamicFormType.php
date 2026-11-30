@@ -71,6 +71,9 @@ class DynamicFormType extends AbstractType
 		$resolver->setAllowedTypes('fields', 'array');
 	}
 
+	/**
+	 * @return class-string<\Symfony\Component\Form\FormTypeInterface<mixed>>
+	 */
 	private function resolveType(mixed $type): string
 	{
 		return is_string($type) ? (self::ALLOWED_TYPES[$type] ?? TextType::class) : TextType::class;

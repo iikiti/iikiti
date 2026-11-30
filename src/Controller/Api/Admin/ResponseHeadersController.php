@@ -106,7 +106,7 @@ final class ResponseHeadersController
 			if (!$globalAdmin) {
 				throw new AccessDeniedHttpException('Global administrator authority is required.');
 			}
-			if (!is_scalar($applicationId) || !ctype_digit((string) $applicationId) || (int) $applicationId < 1) {
+			if ((!is_int($applicationId) && !is_string($applicationId)) || !ctype_digit((string) $applicationId) || (int) $applicationId < 1) {
 				throw new NotFoundHttpException('Application not found.');
 			}
 			$application = $this->applications->find($applicationId, null, null, ['filterBySite' => false]);

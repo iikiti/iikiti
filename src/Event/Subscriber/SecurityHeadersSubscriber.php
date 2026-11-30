@@ -42,7 +42,17 @@ final readonly class SecurityHeadersSubscriber implements EventSubscriberInterfa
 			$result = 'consumer' === $this->applicationRole ?
 				$this->remote->resolve($request, $response) :
 				$this->resolver->resolve($request, $response, $event->isMainRequest() && !$internal);
-			$this->applicator->apply($request, $response, $result['rules'], $result['siteMode']);
+			$rules = [];
+			foreach ($result['rules'] as $key => $rule) {
+				if (is_string($rule['name'] ?? null) && is_string($rule['action'] ?? null)) {
+					$normalized = ['name' => $rule['name'], 'action' => $rule['action']];
+					if (is_string($rule['value'] ?? null)) {
+						$normalized['value'] = $rule['value'];
+					}
+					$rules[$key] = $normalized;
+				}
+			}
+			$this->applicator->apply($request, $response, $rules, $result['siteMode']);
 			$response->setVary($result['vary'], false);
 		} catch (\Throwable $exception) {
 			$this->logger->error('Response header resolution failed: {error}', ['error' => $exception->getMessage()]);

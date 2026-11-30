@@ -36,10 +36,8 @@ final readonly class LocalizedPropertyResolver
 
 		$objectType = $object->getType() ?? strtolower((new \ReflectionClass($object))->getShortName());
 		$propertyName = $property->getName();
-		$definition = null === $propertyName ? null : (
-			$this->definitions->get($objectType, $propertyName) ??
-			$this->definitions->get($object::class, $propertyName)
-		);
+		$definition = $this->definitions->get($objectType, $propertyName) ??
+			$this->definitions->get($object::class, $propertyName);
 		$site = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
 		$application = $site instanceof Site && $this->applications->hasCurrentApplication() ?
 			$this->applications->getCurrent() :

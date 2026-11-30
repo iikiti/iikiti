@@ -219,6 +219,7 @@ final class PartitionedObjectStorageTest extends TestCase
 		$entityManager->flush();
 		$entityManager->clear();
 		$moved = $entityManager->find(PartitionedObjectStorageProbe::class, $id);
+		self::assertInstanceOf(PartitionedObjectStorageProbe::class, $moved);
 		self::assertSame(3, $moved->siteId);
 		self::assertSame('2027-02-10', $moved->createdDate->format('Y-m-d'));
 
@@ -357,6 +358,7 @@ final class PartitionedObjectStorageTest extends TestCase
 		}
 	}
 
+	/** @param class-string $class */
 	private function createMigration(string $class): AbstractMigration
 	{
 		$migration = (new \ReflectionClass($class))->newInstance($this->connection(), new NullLogger());

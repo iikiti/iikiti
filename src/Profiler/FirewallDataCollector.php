@@ -101,8 +101,17 @@ final class FirewallDataCollector extends DataCollector implements EventSubscrib
 	public function getRequestSummary(): ?array
 	{
 		$request = $this->currentData()['request'] ?? null;
+		if (!is_array($request)) {
+			return null;
+		}
+		$siteId = $request['site_id'] ?? null;
 
-		return is_array($request) ? $request : null;
+		return [
+			'method' => is_string($request['method'] ?? null) ? $request['method'] : '',
+			'path' => is_string($request['path'] ?? null) ? $request['path'] : '',
+			'site_id' => is_int($siteId) || is_string($siteId) ? $siteId : null,
+			'client_ip' => is_string($request['client_ip'] ?? null) ? $request['client_ip'] : '',
+		];
 	}
 
 	/** @return array{ip_action:string,bot:array<string,mixed>|null,rate_limit:array<string,mixed>|null,dos_status:string,bypass_waf:bool,denied_by:string|null} */
@@ -110,7 +119,7 @@ final class FirewallDataCollector extends DataCollector implements EventSubscrib
 	{
 		$stage = $this->currentData()['stage'] ?? [];
 
-		return is_array($stage) ? $stage : $this->safeStage([]);
+		return $this->safeStage(is_array($stage) ? $stage : []);
 	}
 
 	public function getAction(): ?string

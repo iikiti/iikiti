@@ -36,15 +36,18 @@ use iikiti\Extension\SemanticSearch\Service\VectorSchemaManager;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class HybridSearchIntegrationTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	private EntityManagerInterface $entityManager;
 
 	protected function setUp(): void
 	{
 		self::bootKernel();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->entityManager->getConnection()->beginTransaction();
 	}
 
@@ -158,8 +161,12 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		// Verify SearchDocumentExtractor skips expired/private assets and extracts LocalizedValue/public content cleanly.
 		/** @var SearchDocumentExtractor $extractor */
 		$extractor = $container->get(SearchDocumentExtractor::class);
-		self::assertSame('', $extractor->extract($frontendIndex, 'uploadeddigitalasset', $expiredPrivateAsset->getId(), allowPrivateAssets: true));
-		self::assertStringContainsString('Refund eligibility', $extractor->extract($frontendIndex, 'uploadeddigitalasset', $publicAsset->getId()));
+		$expiredId = $expiredPrivateAsset->getId();
+		$publicId = $publicAsset->getId();
+		self::assertNotNull($expiredId);
+		self::assertNotNull($publicId);
+		self::assertSame('', $extractor->extract($frontendIndex, 'uploadeddigitalasset', $expiredId, allowPrivateAssets: true));
+		self::assertStringContainsString('Refund eligibility', $extractor->extract($frontendIndex, 'uploadeddigitalasset', $publicId));
 
 		// Also verify admin-style BIGINT / TIMESTAMP columns rebuild cleanly without COALESCE or deleted_at errors.
 		$adminSlug = 'it_adm_'.bin2hex(random_bytes(4));

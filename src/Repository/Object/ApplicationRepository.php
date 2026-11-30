@@ -87,7 +87,12 @@ class ApplicationRepository extends ObjectRepository
 				return $site->getId();
 			})->toArray();
 
-		return $this->findByProperty($this->getDiscriminatorKey(Site::class), $siteIds);
+		$siteKey = $this->getDiscriminatorKey(Site::class);
+		if (null === $siteKey) {
+			return [];
+		}
+
+		return $this->findByProperty($siteKey, $siteIds);
 	}
 
 	/**

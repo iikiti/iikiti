@@ -63,11 +63,12 @@ final class ConsentServiceTest extends TestCase
 		$site = new Site();
 		$site->setSiteId(7);
 
-		$request = Request::create('/api/privacy/consent', 'POST', [], [], [], ['HTTP_X_GEO_COUNTRY' => 'DE'], json_encode([
+		$payload = json_encode([
 			'categories' => ['necessary' => true, 'analytics' => true, 'marketing' => false],
 			'session_id' => 'sess-123',
 			'version' => 1,
-		]));
+		], JSON_THROW_ON_ERROR);
+		$request = Request::create('/api/privacy/consent', 'POST', [], [], [], ['HTTP_X_GEO_COUNTRY' => 'DE'], $payload);
 
 		$result = $service->record(['categories' => ['analytics' => true, 'marketing' => false], 'session_id' => 'sess-123', 'version' => 1], $request, $site);
 

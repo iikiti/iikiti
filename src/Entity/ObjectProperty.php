@@ -59,12 +59,12 @@ class ObjectProperty
 		$this->created = new \DateTimeImmutable();
 	}
 
-	public function getName(): ?string
+	public function getName(): string
 	{
 		return $this->name;
 	}
 
-	public function setName(?string $name): void
+	public function setName(string $name): void
 	{
 		$this->name = $name;
 	}
@@ -155,7 +155,7 @@ class ObjectProperty
 		$this->object = $object;
 	}
 
-	public function getId(): int|float
+	public function getId(): int|string|null
 	{
 		return $this->id;
 	}

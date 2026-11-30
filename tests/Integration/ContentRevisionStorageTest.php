@@ -18,6 +18,7 @@ use iikiti\CMS\Entity\ContentRevision;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 /**
  * Exercises the content_revisions migration against the dev/test PostgreSQL
@@ -27,6 +28,8 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class ContentRevisionStorageTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	private const SCHEMA = 'iikiti_iikiti';
 	/** Existing sites whose current + upcoming quarter partitions the migration created. */
 	private const SITE_A = 1;
@@ -39,7 +42,7 @@ final class ContentRevisionStorageTest extends KernelTestCase
 	protected function setUp(): void
 	{
 		self::bootKernel();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
 		$this->connection->beginTransaction();
 		$partitions = new SitePartitionManager($this->connection, new DatabaseTableNameResolver($this->connection, self::SCHEMA));
@@ -89,6 +92,7 @@ final class ContentRevisionStorageTest extends KernelTestCase
 			['id' => $target],
 		));
 		$row = $this->connection->fetchAssociative(sprintf('SELECT author_id, author_label, change_note FROM %s.content_revisions WHERE target_id = :id', self::SCHEMA), ['id' => $target]);
+		self::assertIsArray($row);
 		self::assertNull($row['author_id']);
 		self::assertNull($row['author_label']);
 	}

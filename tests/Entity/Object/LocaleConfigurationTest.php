@@ -17,8 +17,8 @@ final class LocaleConfigurationTest extends TestCase
 		$application->setLocaleSettings('en-ca', ['en-ca', 'fr-CA'], ['en', 'fr-ca']);
 
 		self::assertSame('en-CA', $application->getDefaultLocale()?->getTag());
-		self::assertSame(['en-CA', 'fr-CA'], array_map(static fn ($locale) => $locale->getTag(), $application->getSupportedUiLocales()));
-		self::assertSame(['en', 'fr-CA'], array_map(static fn ($locale) => $locale->getTag(), $application->getSupportedContentLocales()));
+		self::assertSame(['en-CA', 'fr-CA'], array_map(static fn ($locale) => $locale->getTag(), $application->getSupportedUiLocales() ?? []));
+		self::assertSame(['en', 'fr-CA'], array_map(static fn ($locale) => $locale->getTag(), $application->getSupportedContentLocales() ?? []));
 	}
 
 	public function testSiteCanLeaveSettingsUnsetToInheritFromItsApplication(): void
@@ -32,7 +32,7 @@ final class LocaleConfigurationTest extends TestCase
 		$site->setLocaleSettings('fr-CA', ['fr-CA'], null);
 
 		self::assertSame('fr-CA', $site->getDefaultLocale()?->getTag());
-		self::assertSame(['fr-CA'], array_map(static fn ($locale) => $locale->getTag(), $site->getSupportedUiLocales()));
+		self::assertSame(['fr-CA'], array_map(static fn ($locale) => $locale->getTag(), $site->getSupportedUiLocales() ?? []));
 		self::assertNull($site->getSupportedContentLocales());
 	}
 
@@ -49,6 +49,6 @@ final class LocaleConfigurationTest extends TestCase
 		$object->setLocaleSettings('fr-CA', null, ['fr-CA', 'en-CA']);
 
 		self::assertSame('fr-CA', $object->getDefaultLocale()?->getTag());
-		self::assertSame(['fr-CA', 'en-CA'], array_map(static fn ($locale) => $locale->getTag(), $object->getSupportedContentLocales()));
+		self::assertSame(['fr-CA', 'en-CA'], array_map(static fn ($locale) => $locale->getTag(), $object->getSupportedContentLocales() ?? []));
 	}
 }

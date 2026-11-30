@@ -89,7 +89,9 @@ final class ResponseHeadersControllerTest extends KernelTestCase
 	public function testApplicationGlobalAdminAndMissingApplication(): void
 	{
 		$controller = $this->controller(['ROLE_ADMIN']);
-		self::assertSame(1, json_decode($controller->get($this->request('GET', [], true))->getContent(), true)['version']);
+		$content = $controller->get($this->request('GET', [], true))->getContent();
+		self::assertIsString($content);
+		self::assertSame(1, json_decode($content, true)['version']);
 		$request = $this->request('GET', [], true);
 		$request->attributes->set('applicationId', '99');
 		$this->expectException(NotFoundHttpException::class);
@@ -102,13 +104,19 @@ final class ResponseHeadersControllerTest extends KernelTestCase
 		$this->em->expects(self::once())->method('flush');
 		$rules = [['name' => 'X-Robots-Tag', 'action' => 'set', 'value' => 'noindex']];
 		$result = $controller->put($this->request('PUT', ['rules' => $rules]));
-		$data = json_decode($result->getContent(), true);
+		$resultContent = $result->getContent();
+		self::assertIsString($resultContent);
+		$data = json_decode($resultContent, true);
 		self::assertSame(2, $data['version']);
 		self::assertSame('x-robots-tag', $data['rules'][0]['name']);
-		self::assertSame($data, json_decode($controller->get($this->request('GET'))->getContent(), true));
+		$getContent = $controller->get($this->request('GET'))->getContent();
+		self::assertIsString($getContent);
+		self::assertSame($data, json_decode($getContent, true));
 		$bad = $controller->put($this->request('PUT', ['rules' => [['name' => 'Content-Length', 'action' => 'set', 'value' => '1']]]));
 		self::assertSame(400, $bad->getStatusCode());
-		self::assertStringContainsString('header', json_decode($bad->getContent(), true)['error']);
+		$badContent = $bad->getContent();
+		self::assertIsString($badContent);
+		self::assertStringContainsString('header', json_decode($badContent, true)['error']);
 	}
 
 	public function testWrongSiteAndInsufficientRole(): void
@@ -131,7 +139,9 @@ final class ResponseHeadersControllerTest extends KernelTestCase
 			'request' => ['scheme' => 'http', 'method' => 'GET', 'path' => '/missing'],
 			'status' => 404,
 		]));
-		self::assertSame('yes', json_decode($response->getContent(), true)['rules']['x-test']['value']);
+		$responseContent = $response->getContent();
+		self::assertIsString($responseContent);
+		self::assertSame('yes', json_decode($responseContent, true)['rules']['x-test']['value']);
 		self::assertSame(1, $this->store->getPolicy($this->site)['version']);
 		$bad = $controller->preview($this->request('POST', ['request' => ['headers' => ['Authorization' => 'secret']]]));
 		self::assertSame(400, $bad->getStatusCode());
@@ -145,7 +155,9 @@ final class ResponseHeadersControllerTest extends KernelTestCase
 			$request->attributes->set('applicationId', '7');
 			$response = $controller->put($request);
 			self::assertSame(400, $response->getStatusCode());
-			self::assertNotEmpty(json_decode($response->getContent(), true)['error']);
+			$responseContent = $response->getContent();
+			self::assertIsString($responseContent);
+			self::assertNotEmpty(json_decode($responseContent, true)['error']);
 		}
 	}
 
@@ -155,7 +167,9 @@ final class ResponseHeadersControllerTest extends KernelTestCase
 		$response = $this->controller([], ['ROLE_SITE_MANAGER'])->preview($this->request('POST', [
 			'rules' => [['name' => 'X-Test', 'action' => 'remove']],
 		]));
-		self::assertSame('required', json_decode($response->getContent(), true)['rules']['x-test']['value']);
+		$responseContent = $response->getContent();
+		self::assertIsString($responseContent);
+		self::assertSame('required', json_decode($responseContent, true)['rules']['x-test']['value']);
 	}
 
 	public function testGlobalAdminCanAccessSiteAndEmptySiteContextIsNotFound(): void

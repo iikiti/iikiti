@@ -35,12 +35,10 @@ final readonly class ObjectPropertyValueValidator
 
 		$type = $object->getType() ?? strtolower((new \ReflectionClass($object))->getShortName());
 		$name = $property->getName();
-		$definition = null === $name ? null : (
-			$this->definitions->get($type, $name) ??
-			$this->definitions->get($object::class, $name)
-		);
+		$definition = $this->definitions->get($type, $name) ??
+			$this->definitions->get($object::class, $name);
 		if (null === $definition) {
-			throw new \InvalidArgumentException(sprintf('Localized property "%s" is not declared by an active plugin for object type "%s".', $name ?? '', $type));
+			throw new \InvalidArgumentException(sprintf('Localized property "%s" is not declared by an active plugin for object type "%s".', $name, $type));
 		}
 		if ([] !== $localized->getSegments() && !$definition->allowMixedLanguage) {
 			throw new \InvalidArgumentException(sprintf('Property "%s" does not allow mixed-language segments.', $name));

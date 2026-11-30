@@ -104,17 +104,19 @@ class QueryBuilder extends OrmQueryBuilder
 	#[\Override]
 	public function where(mixed ...$predicates): static
 	{
-		$this->assertSafeParts($predicates);
+		$parts = array_values($predicates);
+		$this->assertSafeParts($parts);
 
-		return parent::where(...$this->materializeParts($predicates));
+		return parent::where(...$this->materializeParts($parts));
 	}
 
 	#[\Override]
 	public function andWhere(mixed ...$where): static
 	{
-		$this->assertSafeParts($where);
+		$parts = array_values($where);
+		$this->assertSafeParts($parts);
 
-		return parent::andWhere(...$this->materializeParts($where));
+		return parent::andWhere(...$this->materializeParts($parts));
 	}
 
 	#[\Override]

@@ -461,14 +461,13 @@ final class PageRenderingSeoMetadataTest extends TestCase
 
 	private function directRenderer(EntityManagerInterface $entityManager, Environment $twig): PageRendering
 	{
-		$empty = static fn (string $class): object => (new \ReflectionClass($class))->newInstanceWithoutConstructor();
 		$cssCompiler = new CustomCssCompiler();
-		$registry = $empty(BlockTypeRegistry::class);
+		$registry = (new \ReflectionClass(BlockTypeRegistry::class))->newInstanceWithoutConstructor();
 		$blockRenderer = new BlockRenderer(
 			$registry,
 			$twig,
-			$empty(QueryExecutor::class),
-			$empty(QueryFieldCatalog::class),
+			(new \ReflectionClass(QueryExecutor::class))->newInstanceWithoutConstructor(),
+			(new \ReflectionClass(QueryFieldCatalog::class))->newInstanceWithoutConstructor(),
 			$cssCompiler,
 		);
 		$templateRenderer = new TemplateRenderer($blockRenderer, $twig);
@@ -477,7 +476,7 @@ final class PageRenderingSeoMetadataTest extends TestCase
 			$security,
 			$this->createStub(PermissionChecker::class),
 			$this->createStub(ApiTokenManager::class),
-			$empty(PluginRegistry::class),
+			(new \ReflectionClass(PluginRegistry::class))->newInstanceWithoutConstructor(),
 		);
 		$settings = new ContentOptimizationSettings();
 		$applications = $this->createStub(ApplicationRegistry::class);

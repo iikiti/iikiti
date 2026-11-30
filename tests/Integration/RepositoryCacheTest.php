@@ -66,7 +66,9 @@ final class RepositoryCacheTest extends KernelTestCase
 		/** @var RequestStack $requestStack */
 		$requestStack = $container->get(RequestStack::class);
 		$requestStack->push(Request::create('http://'.$registryDomain));
-		$container->get(SiteRegistry::class)->initializeForRequest();
+		$siteRegistry = $container->get(SiteRegistry::class);
+		self::assertInstanceOf(SiteRegistry::class, $siteRegistry);
+		$siteRegistry->initializeForRequest();
 
 		/** @var SiteRepository $repository */
 		$repository = $em->getRepository(Site::class);

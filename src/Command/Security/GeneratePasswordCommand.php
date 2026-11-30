@@ -91,8 +91,11 @@ final class GeneratePasswordCommand extends Command
 			$characters[] = $classCharacters[random_int(0, strlen($classCharacters) - 1)];
 		}
 
-		while (count($characters) < $length) {
-			$characters[] = $alphabet[random_int(0, strlen($alphabet) - 1)];
+		$alphabetLength = strlen($alphabet);
+		if ($alphabetLength > 0) {
+			while (count($characters) < $length) {
+				$characters[] = $alphabet[random_int(0, $alphabetLength - 1)];
+			}
 		}
 
 		for ($index = count($characters) - 1; $index > 0; --$index) {

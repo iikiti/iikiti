@@ -135,7 +135,7 @@ class EditorRoomController extends AppController
 		}
 		$room = RoomChannel::for($contextType, $contextId, $currentEpoch, $siteId, $locale);
 
-		$displayName = $user->getUsername();
+		$displayName = $user->getUsername() ?? $user->getUserIdentifier();
 		$userId = (int) ($user->getId() ?? 0);
 		$color = self::PRESENCE_COLORS[abs($userId) % count(self::PRESENCE_COLORS)];
 		$blockId = is_string($payload['blockId'] ?? null) ? $payload['blockId'] : null;

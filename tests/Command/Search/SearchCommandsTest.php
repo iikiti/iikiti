@@ -41,7 +41,7 @@ final class SearchCommandsTest extends TestCase
 		$client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests, &$responses): MockResponse {
 			$requests[] = [$method, $url, $options];
 
-			return new MockResponse(array_shift($responses));
+			return new MockResponse(array_shift($responses) ?? '');
 		});
 		$command = new IndexRebuildCommand(new BusinessApiClient($client, 'https://api.example.test', 'test'), 'user-token');
 		$tester = new CommandTester($command);
@@ -82,7 +82,7 @@ final class SearchCommandsTest extends TestCase
 		$client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests, &$responses): MockResponse {
 			$requests[] = [$method, $url];
 
-			return new MockResponse(array_shift($responses));
+			return new MockResponse(array_shift($responses) ?? '');
 		});
 		$command = new IndexCreateCommand(new BusinessApiClient($client, 'https://api.example.test', 'test'), 'user-token');
 		$tester = new CommandTester($command);
@@ -103,7 +103,7 @@ final class SearchCommandsTest extends TestCase
 		$client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests, &$responses): MockResponse {
 			$requests[] = [$method, $url];
 
-			return new MockResponse(array_shift($responses));
+			return new MockResponse(array_shift($responses) ?? '');
 		});
 		$command = new ConfigInitCommand(new BusinessApiClient($client, 'https://api.example.test', 'test'), 'user-token');
 		$tester = new CommandTester($command);

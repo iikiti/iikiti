@@ -15,15 +15,18 @@ use iikiti\CMS\Security\ApiTokenAuthenticator;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class ApiTokenDbObjectIntegrationTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	private EntityManagerInterface $entityManager;
 
 	protected function setUp(): void
 	{
 		self::bootKernel();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->entityManager->getConnection()->beginTransaction();
 	}
 
@@ -71,7 +74,7 @@ final class ApiTokenDbObjectIntegrationTest extends KernelTestCase
 		self::assertInstanceOf(ApiTokenRepository::class, $this->entityManager->getRepository(ApiToken::class));
 
 		$this->entityManager->clear();
-		$authenticator = self::getContainer()->get(ApiTokenAuthenticator::class);
+		$authenticator = self::getService(ApiTokenAuthenticator::class);
 		$passport = $authenticator->authenticate(Request::create('/', 'GET', [], [], [], ['HTTP_X_AUTH_TOKEN' => $tokenValue]));
 		$badge = $passport->getBadge(UserBadge::class);
 

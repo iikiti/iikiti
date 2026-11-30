@@ -23,6 +23,7 @@ use iikiti\CMS\Repository\Object\PageRepository;
 use iikiti\CMS\Tests\Support\TestPartitionManager;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 /**
  * End-to-end integration test for universal DbObject editorial publishing
@@ -31,6 +32,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 {
+	use ContainerServiceTrait;
+
 	private const SCHEMA = 'iikiti_iikiti';
 
 	private KernelBrowser $client;
@@ -45,7 +48,7 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 	{
 		$this->client = static::createClient();
 		$this->client->disableReboot();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
 	}
 
@@ -81,7 +84,7 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 
 	public function testMcpCatalogExposesPublishingAndPreviewRoutes(): void
 	{
-		$catalog = self::getContainer()->get(McpApiEndpointCatalog::class);
+		$catalog = self::getService(McpApiEndpointCatalog::class);
 		$paths = array_map(static fn ($e): string => $e->method.' '.$e->path, $catalog->all());
 
 		foreach ([
@@ -158,8 +161,8 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 		self::assertSame(404, $this->client->getResponse()->getStatusCode());
 
 		// 2. Default live query hides draft page; filterByPublished => false returns it
-		$publishedContext = self::getContainer()->get(PublishedContentContext::class);
-		$pageRepo = self::getContainer()->get(PageRepository::class);
+		$publishedContext = self::getService(PublishedContentContext::class);
+		$pageRepo = self::getService(PageRepository::class);
 		$publishedContext->setLive();
 		$this->entityManager->clear();
 		self::assertNull($pageRepo->find($pageId, null, null, ['filterBySite' => false, 'cache' => false]));
@@ -251,14 +254,16 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 			['past' => $now->modify('-1 minute')->format('Y-m-d H:i:sP'), 't' => 'page', 'id' => $pageId],
 		);
 		// Simulate CLI/scheduler worker context (no HTTP Security token)
-		self::getContainer()->get('security.token_storage')->setToken(null);
-		self::getContainer()->get(EntityManagerInterface::class)->clear();
-		$processor = self::getContainer()->get(ScheduledContentProcessor::class);
+		$tokenStorage = self::getContainer()->get('security.token_storage');
+		self::assertInstanceOf(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class, $tokenStorage);
+		$tokenStorage->setToken(null);
+		self::getService(EntityManagerInterface::class)->clear();
+		$processor = self::getService(ScheduledContentProcessor::class);
 		$runResult = $processor->processDue($now, 10);
 		self::assertGreaterThanOrEqual(1, $runResult['unpublished']);
 
-		self::getContainer()->get(EntityManagerInterface::class)->clear();
-		$publishingManager = self::getContainer()->get(ContentPublishingManager::class);
+		self::getService(EntityManagerInterface::class)->clear();
+		$publishingManager = self::getService(ContentPublishingManager::class);
 		$afterUnpublish = $publishingManager->getStatus('page', $pageId, $adminUser);
 		self::assertFalse($afterUnpublish['isLive']);
 	}

@@ -192,14 +192,16 @@ final class TemplateRenderer
 				$vars[$this->regionVar($regionId)] = sprintf('<template data-iikiti-region-slot="%s"></template>', $token);
 			}
 
+			$shellVars = [];
 			$shellSlots = [];
 			foreach ($shells as $role => $roleShells) {
 				foreach ($roleShells as $shell) {
 					$token = bin2hex(random_bytes(16));
 					$shellSlots[$role][] = ['token' => $token, 'shell' => $shell];
-					$vars['iikiti_shells'][$role][] = sprintf('<template data-iikiti-shell-slot="%s"></template>', $token);
+					$shellVars[$role][] = sprintf('<template data-iikiti-shell-slot="%s"></template>', $token);
 				}
 			}
+			$vars['iikiti_shells'] = $shellVars;
 
 			try {
 				$layout = $this->twig->render($this->resolveLayoutTemplate($template->getLayout(), $renderContext), $vars);
@@ -226,8 +228,9 @@ final class TemplateRenderer
 			usort($roles, static fn (string $left, string $right): int => ($rolePriority[$left] ?? 1) <=> ($rolePriority[$right] ?? 1));
 			foreach ($roles as $role) {
 				foreach ($shellSlots[$role] as $entry) {
+					$rawBlocks = $entry['shell']['blocks'] ?? null;
 					$html = $this->blockRenderer->renderRegionTree(
-						is_array($entry['shell']['blocks'] ?? null) ? $entry['shell']['blocks'] : null,
+						is_array($rawBlocks) ? array_values(array_filter($rawBlocks, 'is_array')) : null,
 						$renderContext,
 					);
 					$selector = sprintf('template[data-iikiti-shell-slot="%s"]', $entry['token']);
@@ -351,11 +354,13 @@ final class TemplateRenderer
 		foreach ($regionPlaceholders as $regionId => $placeholder) {
 			$vars[$this->regionVar($regionId)] = $placeholder;
 		}
+		$shellVars = [];
 		foreach ($shellPlaceholders as $role => $rolePlaceholders) {
 			foreach ($rolePlaceholders as $placeholder) {
-				$vars['iikiti_shells'][$role][] = $placeholder;
+				$shellVars[$role][] = $placeholder;
 			}
 		}
+		$vars['iikiti_shells'] = $shellVars;
 
 		try {
 			$html = $this->twig->render($this->resolveLayoutTemplate($template->getLayout(), $context), $vars);
@@ -487,16 +492,17 @@ final class TemplateRenderer
 			$html = $rendered['html'];
 			$styles = $rendered['styles'];
 		} else {
+			$normalizedTree = is_array($tree) ? array_values(array_filter($tree, 'is_array')) : [];
 			if (null !== $this->fiberTaskRunner
-				&& null === $this->inlinedWidgetSlots($kind, $resolvedId, $tree ?? [], $context, $widgetPlan)) {
-				$fragmentTrees = 'region' === $kind ? [$resolvedId => $tree ?? []] : ['shell' => $tree ?? []];
+				&& null === $this->inlinedWidgetSlots($kind, $resolvedId, $normalizedTree, $context, $widgetPlan)) {
+				$fragmentTrees = 'region' === $kind ? [$resolvedId => $normalizedTree] : ['shell' => $normalizedTree];
 				$noopRender = static function (BlockRenderContext $ctx): void {};
 				foreach ($this->renderPrefetchers as $prefetcher) {
 					$context = $prefetcher->prefetchDuringRender($fragmentTrees, [], $context, $this->fiberTaskRunner, $noopRender);
 				}
 			}
 			$rootPath = WidgetFragmentPlan::rootPath($kind, $resolvedId);
-			$html = $this->blockRenderer->renderRegionTree($tree, $context, $widgetPlan, $rootPath);
+			$html = $this->blockRenderer->renderRegionTree(null !== $tree ? $normalizedTree : null, $context, $widgetPlan, $rootPath);
 			$styles = $context->customCssCollector?->fragments($context->editorMode) ?? [];
 		}
 
@@ -650,8 +656,9 @@ final class TemplateRenderer
 		$byRole = [];
 		foreach ($shells as $role => $roleShells) {
 			foreach ($roleShells as $shell) {
+				$rawBlocks = $shell['blocks'] ?? null;
 				$html = $this->blockRenderer->renderRegionTree(
-					is_array($shell['blocks'] ?? null) ? $shell['blocks'] : null,
+					is_array($rawBlocks) ? array_values(array_filter($rawBlocks, 'is_array')) : null,
 					$context,
 				);
 				if ('' === $html && !$context->editorMode) {

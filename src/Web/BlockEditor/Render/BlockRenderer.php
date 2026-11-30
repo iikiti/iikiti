@@ -109,10 +109,10 @@ final class BlockRenderer
 
 		$rules = ['responsive' => [], 'customCss' => [], 'syncedExpansions' => 0];
 		$nodes = [];
-		foreach ($tree as $index => $node) {
+		foreach ($tree as $node) {
 			$type = (string) ($node['type'] ?? '');
 			if ($context->editorMode || RootContainerRule::isAllowedAtRoot($type)) {
-				$nodes[$index] = $node;
+				$nodes[] = $node;
 			}
 		}
 
@@ -242,11 +242,13 @@ final class BlockRenderer
 			$children = is_array($dynamicChildren) ? $dynamicChildren : [];
 		}
 
+		$childNodes = is_array($children) ? array_values(array_filter($children, 'is_array')) : [];
+
 		// `query` blocks act as per-result templates. Nested queries (inside another
 		// query's row loop) fall back to the legacy rendering to bound the work.
 		$extraVars = [];
-		if ('query' === $type && $blockType->acceptsChildren && is_array($children) && [] !== $children && 0 === $context->queryDepth) {
-			$extraVars = $this->queryRowVars($node, $content, $children, $context, $rules, $fragmentPlan, $path, $fragmentTargetPath);
+		if ('query' === $type && $blockType->acceptsChildren && [] !== $childNodes && 0 === $context->queryDepth) {
+			$extraVars = $this->queryRowVars($node, $content, $childNodes, $context, $rules, $fragmentPlan, $path, $fragmentTargetPath);
 		} elseif ('synced_component' === $type) {
 			$extraVars = $this->syncedComponentVars($content, $context, $rules);
 		}
@@ -261,8 +263,8 @@ final class BlockRenderer
 			$content['content'] = ($this->richTextSanitizer ?? new RichTextSanitizer())->sanitize($content['content']);
 		}
 
-		$childrenHtml = ($blockType->acceptsChildren && is_array($children) && [] === $extraVars) ?
-			$this->renderNodesWithRules($children, $context, $rules, $fragmentPlan, $path, $fragmentTargetPath) :
+		$childrenHtml = ($blockType->acceptsChildren && [] !== $childNodes && [] === $extraVars) ?
+			$this->renderNodesWithRules($childNodes, $context, $rules, $fragmentPlan, $path, $fragmentTargetPath) :
 			'';
 
 		$inner = $this->renderTemplate($blockType, $node, $content, $childrenHtml, $context, $extraVars);

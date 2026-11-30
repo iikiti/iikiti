@@ -48,6 +48,7 @@ final class DbObjectLocaleNormalizerTest extends TestCase
 		$normalized = $normalizer->normalize($page, 'json', [
 			AbstractNormalizer::CIRCULAR_REFERENCE_HANDLER => static fn (object $object): string => 'object-ref',
 		]);
+		self::assertIsArray($normalized);
 		$properties = $normalized['properties'];
 		$property = $properties['title'] ?? null;
 		if (null === $property) {

@@ -10,6 +10,7 @@ use iikiti\CMS\Batch\BatchManager;
 use iikiti\CMS\Batch\BatchMessage;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Batch\BatchJob;
+use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Site;
 
 final class SiteTransferExportService
@@ -73,7 +74,10 @@ final class SiteTransferExportService
 	public function createMessages(array $plan): iterable
 	{
 		$siteId = $plan['siteId'];
-		$selectedTypes = $plan['types'];
+		$selectedTypes = array_values(array_filter(
+			$plan['types'],
+			static fn (string $class): bool => is_a($class, DbObject::class, true),
+		));
 		$propertySelection = $plan['properties'];
 		$header = $plan['header'];
 		$catalog = $this->catalog;

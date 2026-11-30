@@ -29,7 +29,7 @@ class AuditLogEntryRepository extends ServiceEntityRepository
 
 	/**
 	 * @param array<string,mixed> $criteria
-	 * @param array<string,string>|null $orderBy
+	 * @param array<string,'ASC'|'asc'|'DESC'|'desc'>|null $orderBy
 	 *
 	 * @return array<AuditLogEntry>
 	 */

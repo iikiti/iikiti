@@ -101,7 +101,7 @@ class Template extends DbObject
 	{
 		$value = $this->getProperties()->get('assignments')?->getValue();
 
-		return is_array($value) ? $value : [];
+		return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
 	}
 
 	/**

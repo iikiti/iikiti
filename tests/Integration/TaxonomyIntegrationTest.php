@@ -18,9 +18,12 @@ use iikiti\CMS\Web\Taxonomy\TaxonomyService;
 use iikiti\CMS\Web\Template\Rule\TaxonomyTermRule;
 use iikiti\CMS\Web\Template\TemplateResolutionContext;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class TaxonomyIntegrationTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	private EntityManagerInterface $entityManager;
 	private Connection $connection;
 	private DatabaseTableNameResolver $tables;
@@ -30,16 +33,16 @@ final class TaxonomyIntegrationTest extends KernelTestCase
 	protected function setUp(): void
 	{
 		self::bootKernel();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
-		$this->tables = self::getContainer()->get(DatabaseTableNameResolver::class);
-		self::getContainer()->get(PublishedContentContext::class)->reset();
+		$this->tables = self::getService(DatabaseTableNameResolver::class);
+		self::getService(PublishedContentContext::class)->reset();
 		$this->connection->beginTransaction();
 	}
 
 	protected function tearDown(): void
 	{
-		self::getContainer()->get(PublishedContentContext::class)->reset();
+		self::getService(PublishedContentContext::class)->reset();
 		if ($this->connection->isTransactionActive()) {
 			$this->connection->rollBack();
 		}
@@ -55,10 +58,10 @@ final class TaxonomyIntegrationTest extends KernelTestCase
 
 	public function testHierarchicalTaxonomyTermAssignmentQueryAndTemplateRule(): void
 	{
-		$service = self::getContainer()->get(TaxonomyService::class);
-		$querySource = self::getContainer()->get(ObjectsQuerySource::class);
-		$fn = self::getContainer()->get(TaxonomyQueryFieldFunction::class);
-		$rule = self::getContainer()->get(TaxonomyTermRule::class);
+		$service = self::getService(TaxonomyService::class);
+		$querySource = self::getService(ObjectsQuerySource::class);
+		$fn = self::getService(TaxonomyQueryFieldFunction::class);
+		$rule = self::getService(TaxonomyTermRule::class);
 
 		$user = new User();
 		$user->setSiteId(1);

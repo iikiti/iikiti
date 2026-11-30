@@ -49,8 +49,10 @@ final class HtmlFragmentComposerTest extends TestCase
 
 		self::assertSame($document, $response->document());
 		self::assertNotNull($document->querySelector('main blockquote'));
-		self::assertStringContainsString('<blockquote>Loaded</blockquote>', $response->getContent());
-		self::assertStringNotContainsString('data-iikiti-async-embed', $response->getContent());
+		$content = $response->getContent();
+		self::assertIsString($content);
+		self::assertStringContainsString('<blockquote>Loaded</blockquote>', $content);
+		self::assertStringNotContainsString('data-iikiti-async-embed', $content);
 	}
 
 	public function testHeadFragmentsRemainInTheHead(): void
@@ -59,8 +61,8 @@ final class HtmlFragmentComposerTest extends TestCase
 		$composer->insertIntoPlaceholder('#styles', '<link id="font" rel="stylesheet" href="icons.css"><style id="custom">body{color:red}</style>');
 		$document = $composer->document();
 
-		self::assertSame('head', strtolower($document->querySelector('#font')->parentNode->nodeName));
-		self::assertSame('head', strtolower($document->querySelector('#custom')->parentNode->nodeName));
+		self::assertSame('head', strtolower((string) $document->querySelector('#font')?->parentNode?->nodeName));
+		self::assertSame('head', strtolower((string) $document->querySelector('#custom')?->parentNode?->nodeName));
 	}
 
 	public function testTableAndSelectFragmentsPreserveContextSensitiveElements(): void
@@ -84,7 +86,9 @@ final class HtmlFragmentComposerTest extends TestCase
 		$response = new DomHtmlResponse($composer->document());
 
 		// Mutate the retained DOM before first getContent() — lazy serialization captures it.
-		$response->document()->querySelector('#msg')->textContent = 'Mutated';
+		$msg = $response->document()->querySelector('#msg');
+		self::assertNotNull($msg);
+		$msg->textContent = 'Mutated';
 		self::assertStringContainsString('<p id="msg">Mutated</p>', (string) $response->getContent());
 
 		// Explicit setContent() (e.g. CSP nonce injection or WDT) must not be overwritten on sendContent().

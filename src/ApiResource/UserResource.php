@@ -69,14 +69,18 @@ class UserResource
 			$groupIds = array_values($rawGroups);
 		}
 
+		$id = $user->getId();
+		$creatorId = $user->getCreatorId();
+		$emails = $user->getEmails();
+
 		return new self(
-			id: $user->getId(),
+			id: null !== $id ? (int) $id : null,
 			username: $user->getUsername(),
-			emails: $user->getEmails(),
+			emails: null !== $emails ? array_values($emails) : null,
 			globalRoles: ['*' => $globalRoles],
 			siteRoles: $siteRoles,
 			groupIds: $groupIds,
-			creatorId: $user->getCreatorId(),
+			creatorId: null !== $creatorId ? (int) $creatorId : null,
 			createdDate: $user->getCreatedDate(),
 		);
 	}

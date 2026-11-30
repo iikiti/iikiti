@@ -76,8 +76,15 @@ final class DatabaseCacheDataCollector extends DataCollector
 	public function ikitiStrategy(): array
 	{
 		$strategy = $this->data['strategy'] ?? null;
+		if (!is_array($strategy)) {
+			return ['name' => 'none', 'label' => 'None', 'enabled' => false];
+		}
 
-		return is_array($strategy) ? $strategy : ['name' => 'none', 'label' => 'None', 'enabled' => false];
+		return [
+			'name' => is_string($strategy['name'] ?? null) ? $strategy['name'] : 'none',
+			'label' => is_string($strategy['label'] ?? null) ? $strategy['label'] : 'None',
+			'enabled' => (bool) ($strategy['enabled'] ?? false),
+		];
 	}
 
 	/**

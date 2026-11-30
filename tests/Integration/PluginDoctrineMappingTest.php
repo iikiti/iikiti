@@ -8,6 +8,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\Extension\ConsentManagement\Entity\ConsentRecord;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 /**
  * Verifies PluginBundle::prependExtension() auto-registers plugin Doctrine
@@ -15,11 +16,13 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class PluginDoctrineMappingTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	public function testConsentRecordIsMappedInDoctrineAndDiscriminatorMap(): void
 	{
 		self::bootKernel();
 		/** @var EntityManagerInterface $em */
-		$em = self::getContainer()->get(EntityManagerInterface::class);
+		$em = self::getService(EntityManagerInterface::class);
 
 		$allClasses = array_map(
 			static fn ($meta): string => $meta->getName(),

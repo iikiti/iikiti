@@ -44,14 +44,14 @@ readonly class SearchActionProvider implements ProviderInterface
 	{
 		$engines = $this->engineRegistry->describe();
 
-		return array_map(
+		return array_values(array_map(
 			static fn (array $e): SearchActionResource => new SearchActionResource(
 				action: 'list_engines',
 				status: 'ok',
 				result: $e,
 			),
 			$engines
-		);
+		));
 	}
 
 	/**

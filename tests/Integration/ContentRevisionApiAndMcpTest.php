@@ -20,6 +20,7 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Tests\Support\TestPartitionManager;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 /**
  * Verifies MCP catalog discovery and HTTP behavior (401/403/404/409/200,
@@ -28,6 +29,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class ContentRevisionApiAndMcpTest extends WebTestCase
 {
+	use ContainerServiceTrait;
+
 	private const SCHEMA = 'iikiti_iikiti';
 
 	private KernelBrowser $client;
@@ -42,7 +45,7 @@ final class ContentRevisionApiAndMcpTest extends WebTestCase
 	{
 		$this->client = static::createClient();
 		$this->client->disableReboot();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
 	}
 
@@ -71,7 +74,7 @@ final class ContentRevisionApiAndMcpTest extends WebTestCase
 
 	public function testMcpCatalogExposesAllContentRevisionAndSearchReplaceRoutes(): void
 	{
-		$catalog = self::getContainer()->get(McpApiEndpointCatalog::class);
+		$catalog = self::getService(McpApiEndpointCatalog::class);
 		$paths = array_map(static fn ($e): string => $e->method.' '.$e->path, $catalog->all());
 
 		foreach ([

@@ -67,7 +67,8 @@ final class EmbedResolver implements EmbedResolverInterface
 		}
 
 		// oEmbed-backed social providers.
-		$host = parse_url($sanitized, PHP_URL_HOST) ?? '';
+		$host = parse_url($sanitized, PHP_URL_HOST);
+		$host = is_string($host) ? $host : '';
 		foreach (self::HOSTS as $oembedTemplate => $knownHost) {
 			if ($this->hostMatches($host, $knownHost)) {
 				if (null !== $this->fiberTaskRunner && [] === $options) {
@@ -325,7 +326,7 @@ final class EmbedResolver implements EmbedResolverInterface
 
 		return
 			str_contains($html, $host) ||
-			($needle !== $host && str_contains($html, $needle))
+			(is_string($needle) && $needle !== $host && str_contains($html, $needle))
 		;
 	}
 }

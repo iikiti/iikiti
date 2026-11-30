@@ -174,7 +174,7 @@ final class WorkflowInstanceRuntime
 		} finally {
 			$instance->setRuntimeContext($actor, $subject);
 		}
-		$applied[] = new AppliedWorkflowTransition($name, $transition->getFroms(), $transition->getTos(), $metadata, $fromMarking, $instance->getMarking());
+		$applied[] = new AppliedWorkflowTransition($name, array_values($transition->getFroms()), array_values($transition->getTos()), $metadata, $fromMarking, $instance->getMarking());
 	}
 
 	/** @return array{\iikiti\CMS\Workflow\Graph\WorkflowGraph,WorkflowInterface} */

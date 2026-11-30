@@ -36,7 +36,7 @@ final class PostgreSQLQueryBuilder extends QueryBuilder
 			throw UnsupportedFeatureException::feature('RETURNING', $this->getPlatformStrategy()->getName());
 		}
 
-		$this->returningColumns = array_map(
+		$this->returningColumns = array_values(array_map(
 			static function (string|Column $column): string {
 				if ($column instanceof Column) {
 					return (string) $column;
@@ -46,7 +46,7 @@ final class PostgreSQLQueryBuilder extends QueryBuilder
 				return $column;
 			},
 			$columns
-		);
+		));
 
 		return $this;
 	}

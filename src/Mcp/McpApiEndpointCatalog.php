@@ -451,7 +451,7 @@ final class McpApiEndpointCatalog
 			return null;
 		}
 		[$className, $methodName] = array_pad(explode('::', $controller, 2), 2, null);
-		if (!class_exists($className)) {
+		if (!is_string($className) || !class_exists($className)) {
 			return null;
 		}
 

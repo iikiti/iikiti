@@ -80,13 +80,15 @@ final class ConsentService
 
 		$stale = $record->getVersion() !== $configVersion;
 
+		$legalFramework = $record->getLegalFramework() ?? $this->frameworkResolver->resolve($record->getGeoCountry());
+
 		return [
 			'hasConsented' => !$stale,
 			'categories' => $record->getCategories(),
 			'version' => $record->getVersion(),
 			'configVersion' => $configVersion,
 			'stale' => $stale,
-			'legalFramework' => $record->getLegalFramework(),
+			'legalFramework' => $legalFramework,
 			'geoCountry' => $record->getGeoCountry(),
 			'signals' => $record->getSignals(),
 			'proofToken' => $record->getProofToken(),
@@ -158,11 +160,13 @@ final class ConsentService
 		$record->setVersion($configVersion);
 		$geoCountry = $this->geoIpResolver->resolveCountry($request);
 		$record->setGeoCountry($geoCountry);
-		$record->setLegalFramework(
-			$config[self::CONFIG_FRAMEWORK_OVERRIDE_KEY] ?? $this->frameworkResolver->resolve($geoCountry)
-		);
+		$proofToken = $record->getProofToken() ?? $this->newProofToken();
+		$legalFramework = is_string($config[self::CONFIG_FRAMEWORK_OVERRIDE_KEY] ?? null)
+			? $config[self::CONFIG_FRAMEWORK_OVERRIDE_KEY]
+			: $this->frameworkResolver->resolve($geoCountry);
+		$record->setLegalFramework($legalFramework);
 		$record->setSignals($this->detectSignals($request));
-		$record->setProofToken($record->getProofToken() ?? $this->newProofToken());
+		$record->setProofToken($proofToken);
 		$record->setConsentedAt(new \DateTimeImmutable());
 		$record->setIpAddress($request->getClientIp());
 		$record->setUserAgent($request->headers->get('User-Agent'));
@@ -179,9 +183,9 @@ final class ConsentService
 		$this->auditConsentChange($record, $before, $isNew, $clientVersion === $configVersion);
 
 		return [
-			'proofToken' => $record->getProofToken(),
+			'proofToken' => $proofToken,
 			'categories' => $record->getCategories(),
-			'legalFramework' => $record->getLegalFramework(),
+			'legalFramework' => $legalFramework,
 			'version' => $record->getVersion(),
 			'configVersion' => $configVersion,
 			'stale' => false,

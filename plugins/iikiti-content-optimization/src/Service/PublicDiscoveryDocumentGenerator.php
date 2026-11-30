@@ -213,7 +213,7 @@ final class PublicDiscoveryDocumentGenerator
 		}
 
 		$customCanonical = $normalized['iikiti_content_optimization_canonical_url'] ?? '';
-		if ('' !== $customCanonical) {
+		if (is_string($customCanonical) && '' !== $customCanonical) {
 			$resolvedCanonical = str_starts_with($customCanonical, '/') ? $origin.$customCanonical : $customCanonical;
 			if ($resolvedCanonical !== $url) {
 				// Advertise only pages that are self-canonical on this URL.

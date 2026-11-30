@@ -38,6 +38,7 @@ final class FiberTaskRunnerTest extends TestCase
 		$mockHttpClient->expects(self::once())
 			->method('stream')
 			->willReturnCallback(static function (ResponseInterface|iterable $responses, ?float $timeout) use ($transport): ResponseStreamInterface {
+				self::assertIsIterable($responses);
 				self::assertCount(2, $responses);
 
 				return $transport->stream($responses, $timeout);
@@ -307,6 +308,7 @@ final class FiberTaskRunnerTest extends TestCase
 		$http->method('request')->willReturnCallback(static fn (string $method, string $url, array $options): ResponseInterface =>
 			$transport->request($method, $url, $options));
 		$http->method('stream')->willReturnCallback(static function (ResponseInterface|iterable $responses, ?float $timeout) use ($transport, &$streamSizes): ResponseStreamInterface {
+			self::assertIsArray($responses);
 			$streamSizes[] = count($responses);
 
 			return $transport->stream($responses, $timeout);

@@ -43,7 +43,7 @@ class DynamicRoleHierarchyPass implements CompilerPassInterface
 		// Collect role values from UserRoleEnum (core + plugin-registered at
 		// bundle build time, available during container compilation).
 		$allRoles = UserRoleManager::getAllRoles();
-		$knownRoles = array_map(static fn ($case): string => (string) $case->getValue(), $allRoles);
+		$knownRoles = array_values(array_map(static fn ($case): string => (string) $case->getValue(), $allRoles));
 
 		// Build the merged hierarchy — static chain + wildcard patterns +
 		// standalone keys for any known roles not already covered by a pattern.

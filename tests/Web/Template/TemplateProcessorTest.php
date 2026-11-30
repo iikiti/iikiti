@@ -20,7 +20,7 @@ use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
 
 final class TemplateProcessorTest extends TestCase
 {
-	private function operation(string $name): object
+	private function operation(string $name): \ApiPlatform\Metadata\Operation
 	{
 		$op = $this->createStub(\ApiPlatform\Metadata\Operation::class);
 		$op->method('getName')->willReturn($name);

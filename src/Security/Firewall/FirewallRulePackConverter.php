@@ -195,7 +195,7 @@ final class SecLangRuleConverter
 		$transformations = [];
 		foreach ($this->splitActions($actions) as $value) {
 			[$name, $argument] = array_pad(explode(':', $value, 2), 2, null);
-			$name = strtolower(trim($name));
+			$name = strtolower(trim((string) $name));
 			$argument = null === $argument ? null : $this->unquote(trim($argument));
 			switch ($name) {
 				case 'id':

@@ -123,7 +123,7 @@ final class Promise
 				throw self::exceptionFor($firstRejection['reason']);
 			}
 
-			return array_map(static fn (array $outcome): mixed => $outcome['value'], $outcomes);
+			return array_map(static fn (array $outcome): mixed => 'fulfilled' === $outcome['status'] ? $outcome['value'] : null, $outcomes);
 		});
 	}
 
@@ -176,7 +176,10 @@ final class Promise
 
 			$values = [];
 			foreach ($promises as $key => $_promise) {
-				$values[$key] = $outcomes[$key]['value'];
+				$outcome = $outcomes[$key];
+				if ('fulfilled' === $outcome['status']) {
+					$values[$key] = $outcome['value'];
+				}
 			}
 
 			return $values;
@@ -232,7 +235,9 @@ final class Promise
 
 			$reasons = [];
 			foreach ($outcomes as $outcome) {
-				$reasons[] = $outcome['reason'];
+				if ('rejected' === $outcome['status']) {
+					$reasons[] = $outcome['reason'];
+				}
 			}
 
 			throw new PromiseAggregateError($reasons);

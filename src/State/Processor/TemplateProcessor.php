@@ -109,6 +109,9 @@ readonly class TemplateProcessor implements ProcessorInterface
 
 	private function update(TemplateResource $resource, int|string|null $id): TemplateResource
 	{
+		if (null === $id) {
+			throw new NotFoundHttpException('Template not found.');
+		}
 		$template = $this->templateRepository->find($id, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
 		if (!$template instanceof Template) {
 			throw new NotFoundHttpException(sprintf('Template %s not found.', $id));

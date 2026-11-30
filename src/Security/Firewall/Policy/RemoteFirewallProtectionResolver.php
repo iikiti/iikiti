@@ -54,11 +54,16 @@ final readonly class RemoteFirewallProtectionResolver implements FirewallProtect
 			throw new \UnexpectedValueException('Invalid firewall policy resolver result.');
 		}
 
+		$rateLimits = array_values(array_filter($result['rateLimits'], 'is_array'));
+		$ipMatch = is_array($result['ipMatch'] ?? null) && is_string($result['ipMatch']['action'] ?? null)
+			? ['action' => $result['ipMatch']['action']]
+			: null;
+
 		return new FirewallResolvedPolicy(
-			$result['rateLimits'],
+			$rateLimits,
 			$result['dos'],
 			$result['bots'],
-			is_array($result['ipMatch'] ?? null) ? $result['ipMatch'] : null,
+			$ipMatch,
 		);
 	}
 }

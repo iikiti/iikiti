@@ -102,8 +102,10 @@ final class AuditRecorderTest extends TestCase
 		self::assertCount(2, $persisted);
 
 		// Sub-events are persisted as they are recorded, the parent on close.
-		$subEvent = array_values(array_filter($persisted, static fn (object $e): bool => null !== $e->getParent()))[0];
+		/** @var list<\iikiti\CMS\Entity\AuditLogEntry> $persisted */
+		$subEvent = array_values(array_filter($persisted, static fn (\iikiti\CMS\Entity\AuditLogEntry $e): bool => null !== $e->getParent()))[0];
 		$parent = $subEvent->getParent();
+		self::assertNotNull($parent);
 		self::assertSame('jimbo logged in', $parent->getSummary());
 		self::assertNull($parent->getParent());
 	}
@@ -127,6 +129,7 @@ final class AuditRecorderTest extends TestCase
 		$order = [];
 		$this->entityManager->method('persist')->willReturnCallback(
 			static function (object $entry) use (&$order): void {
+				self::assertInstanceOf(\iikiti\CMS\Entity\AuditLogEntry::class, $entry);
 				$order[] = $entry->getAction();
 			},
 		);

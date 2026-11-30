@@ -63,11 +63,13 @@ final class TextMatcherAndWalkerTest extends TestCase
 		$applied = $walker->apply($snapshot, 'Hello', '<script>alert(1)</script>', false, true, false);
 		self::assertSame(3, $applied['count']);
 
-		$updatedHtml = $applied['snapshot']->blocks['main'][0]['content']['content'];
+		$blocks = $applied['snapshot']->blocks;
+		self::assertIsArray($blocks);
+		$updatedHtml = $blocks['main'][0]['content']['content'];
 		self::assertStringContainsString('<a href="https://example.com/Hello">', $updatedHtml, 'Attributes must never be modified.');
 		self::assertStringNotContainsString('<script>alert(1)</script>', $updatedHtml, 'XSS payload must be entity-encoded.');
 		self::assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $updatedHtml);
-		self::assertSame('https://example.com/Hello', $applied['snapshot']->blocks['main'][0]['content']['url']);
+		self::assertSame('https://example.com/Hello', $blocks['main'][0]['content']['url']);
 		self::assertSame('Hello { color: red; }', $applied['snapshot']->settings['customCss']);
 	}
 
@@ -105,7 +107,9 @@ final class TextMatcherAndWalkerTest extends TestCase
 			['blocks.main.h1.content.text|en-CA' => [1]],
 		);
 		self::assertSame(1, $applied['count']);
-		self::assertSame('Foo one Bar two', $applied['snapshot']->blocks['main'][0]['content']['text']['translations']['en-CA']);
-		self::assertSame('Foo trois', $applied['snapshot']->blocks['main'][0]['content']['text']['translations']['fr-CA']);
+		$blocks = $applied['snapshot']->blocks;
+		self::assertIsArray($blocks);
+		self::assertSame('Foo one Bar two', $blocks['main'][0]['content']['text']['translations']['en-CA']);
+		self::assertSame('Foo trois', $blocks['main'][0]['content']['text']['translations']['fr-CA']);
 	}
 }

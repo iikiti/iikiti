@@ -29,9 +29,12 @@ use iikiti\CMS\Web\BlockEditor\Reusable\SyncedComponentResolver;
 use iikiti\CMS\Web\BlockEditor\Reusable\SyncedComponentTreeValidator;
 use iikiti\CMS\Web\BlockEditor\Workflow\DraftPublishWorkflow;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class ReusableBlockIntegrationTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	private EntityManagerInterface $entityManager;
 	private Connection $connection;
 	private DatabaseTableNameResolver $tables;
@@ -46,15 +49,15 @@ final class ReusableBlockIntegrationTest extends KernelTestCase
 		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
 		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
 		self::bootKernel();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
-		$this->tables = self::getContainer()->get(DatabaseTableNameResolver::class);
-		self::getContainer()->get(PublishedContentContext::class)->reset();
+		$this->tables = self::getService(DatabaseTableNameResolver::class);
+		self::getService(PublishedContentContext::class)->reset();
 	}
 
 	protected function tearDown(): void
 	{
-		self::getContainer()->get(PublishedContentContext::class)->reset();
+		self::getService(PublishedContentContext::class)->reset();
 		if ($this->connection->isTransactionActive()) {
 			$this->connection->rollBack();
 		}
@@ -81,11 +84,11 @@ final class ReusableBlockIntegrationTest extends KernelTestCase
 
 	public function testCreateAndRenderSyncedComponentPropagatesEditsAndRespectsSiteIsolation(): void
 	{
-		$service = self::getContainer()->get(ReusableBlockService::class);
-		$renderer = self::getContainer()->get(BlockRenderer::class);
-		$resolver = self::getContainer()->get(SyncedComponentResolver::class);
-		$usages = self::getContainer()->get(ReusableBlockUsageRepository::class);
-		$indexer = self::getContainer()->get(ReusableBlockUsageIndexer::class);
+		$service = self::getService(ReusableBlockService::class);
+		$renderer = self::getService(BlockRenderer::class);
+		$resolver = self::getService(SyncedComponentResolver::class);
+		$usages = self::getService(ReusableBlockUsageRepository::class);
+		$indexer = self::getService(ReusableBlockUsageIndexer::class);
 		$site1 = $this->createSite();
 		$site2 = $this->createSite();
 		$user = $this->createUser($site1, ['ROLE_ADMIN']);
@@ -177,9 +180,9 @@ final class ReusableBlockIntegrationTest extends KernelTestCase
 
 	public function testCycleDetectionRejectsDirectAndTransitiveCycles(): void
 	{
-		$service = self::getContainer()->get(ReusableBlockService::class);
-		$validator = self::getContainer()->get(SyncedComponentTreeValidator::class);
-		$indexer = self::getContainer()->get(ReusableBlockUsageIndexer::class);
+		$service = self::getService(ReusableBlockService::class);
+		$validator = self::getService(SyncedComponentTreeValidator::class);
+		$indexer = self::getService(ReusableBlockUsageIndexer::class);
 		$user = $this->createUser(1, ['ROLE_ADMIN']);
 
 		$compA = $service->createFromSubtree('Comp A', ReusableBlock::KIND_SYNCED, ['id' => 'hA', 'type' => 'heading', 'content' => ['text' => 'A']], 1, $user, publish: true);
@@ -212,8 +215,8 @@ final class ReusableBlockIntegrationTest extends KernelTestCase
 
 	public function testRevisionsAndRestoreForReusableBlock(): void
 	{
-		$service = self::getContainer()->get(ReusableBlockService::class);
-		$revisions = self::getContainer()->get(RevisionManager::class);
+		$service = self::getService(ReusableBlockService::class);
+		$revisions = self::getService(RevisionManager::class);
 		$user = $this->createUser(1, ['ROLE_ADMIN']);
 
 		$pattern = $service->createFromSubtree('Hero Pattern', ReusableBlock::KIND_PATTERN, ['id' => 'h1', 'type' => 'heading', 'content' => ['text' => 'V1']], 1, $user, publish: true);
@@ -229,7 +232,7 @@ final class ReusableBlockIntegrationTest extends KernelTestCase
 		$restored = $revisions->restore('reusable_block', $id, $revNum, $user, RestoreScope::Blocks, 'revert');
 		self::assertTrue($restored['ok']);
 		$this->entityManager->clear();
-		$reloaded = self::getContainer()->get(ReusableBlockRepository::class)->find($id, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
+		$reloaded = self::getService(ReusableBlockRepository::class)->find($id, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
 		self::assertSame('V1', $reloaded?->getBlocksDraft()['main'][0]['children'][0]['content']['text'] ?? null);
 	}
 
@@ -291,12 +294,12 @@ final class ReusableBlockIntegrationTest extends KernelTestCase
 
 	private function publishReusableBlockViaWorkflow(int $blockId, User $actor): void
 	{
-		$publishing = self::getContainer()->get(ContentPublishingManager::class);
-		$workflow = self::getContainer()->get(DraftPublishWorkflow::class);
+		$publishing = self::getService(ContentPublishingManager::class);
+		$workflow = self::getService(DraftPublishWorkflow::class);
 		$publishing->applyTransition('reusable_block', $blockId, 'submit_for_review', [], $actor);
 		$publishing->applyTransition('reusable_block', $blockId, 'approve', [], $actor);
 		$publishing->applyTransition('reusable_block', $blockId, 'publish_now', [], $actor);
 		$result = $workflow->publish('reusable_block', $blockId, $actor);
-		self::assertTrue($result['ok'] ?? false, (string) ($result['error'] ?? 'Failed to publish reusable block via workflow'));
+		self::assertTrue($result['ok'], 'Failed to publish reusable block via workflow');
 	}
 }

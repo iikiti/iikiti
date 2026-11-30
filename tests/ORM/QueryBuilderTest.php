@@ -17,7 +17,7 @@ final class QueryBuilderTest extends TestCase
 			where($qb->expr()->eq('s.domain', 'example.com'));
 
 		$this->assertStringContainsString('s.domain = :qp1', $qb->getDQL());
-		$this->assertSame('example.com', $qb->getParameterBag()->get('qp1')->getValue());
+		$this->assertSame('example.com', $qb->getParameterBag()->get('qp1')?->getValue());
 	}
 
 	public function testCriteriaValueIsBoundNotInlined(): void
@@ -27,7 +27,7 @@ final class QueryBuilderTest extends TestCase
 			where($qb->expr()->in('s.id', [1, 2, 3]));
 
 		$this->assertStringContainsString('s.id IN(:qp1)', $qb->getDQL());
-		$this->assertSame([1, 2, 3], $qb->getParameterBag()->get('qp1')->getValue());
+		$this->assertSame([1, 2, 3], $qb->getParameterBag()->get('qp1')?->getValue());
 	}
 
 	public function testInlineValueInWhereIsRejected(): void

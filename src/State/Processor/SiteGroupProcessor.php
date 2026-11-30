@@ -9,6 +9,7 @@ use iikiti\CMS\ApiResource\SiteGroupResource;
 use iikiti\CMS\Entity\Object\SiteGroup;
 use iikiti\CMS\Repository\Object\SiteGroupRepository;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -32,8 +33,12 @@ readonly class SiteGroupProcessor implements ProcessorInterface
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
 	{
 		return match ($operation->getName()) {
-			'admin_site_group_create' => $this->create($data),
-			'admin_site_group_update' => $this->update($data, $uriVariables['id'] ?? null),
+			'admin_site_group_create' => $data instanceof SiteGroupResource
+				? $this->create($data)
+				: throw new BadRequestHttpException('Invalid site group payload.'),
+			'admin_site_group_update' => $data instanceof SiteGroupResource
+				? $this->update($data, $uriVariables['id'] ?? null)
+				: throw new BadRequestHttpException('Invalid site group payload.'),
 			'admin_site_group_delete' => $this->delete($uriVariables['id'] ?? null),
 			default => $data,
 		};
@@ -56,6 +61,9 @@ readonly class SiteGroupProcessor implements ProcessorInterface
 
 	private function update(SiteGroupResource $resource, int|string|null $id): SiteGroupResource
 	{
+		if (null === $id) {
+			throw new NotFoundHttpException('Site group not found.');
+		}
 		$group = $this->siteGroupRepository->find($id);
 		if (null === $group) {
 			throw new NotFoundHttpException(sprintf('Site group %d not found.', $id));
@@ -76,6 +84,9 @@ readonly class SiteGroupProcessor implements ProcessorInterface
 
 	private function delete(int|string|null $id): null
 	{
+		if (null === $id) {
+			return null;
+		}
 		$group = $this->siteGroupRepository->find($id);
 		if (null === $group) {
 			return null;

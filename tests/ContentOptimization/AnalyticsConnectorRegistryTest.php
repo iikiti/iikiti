@@ -250,9 +250,9 @@ final class AnalyticsConnectorRegistryTest extends TestCase
 final class TestAnalyticsConnector implements AnalyticsConnectorInterface
 {
 	/**
-	 * @param array<string,mixed>|null               $descriptor
-	 * @param list<string>|null                      $scriptSrc
-	 * @param array<string,array<string,mixed>>|null $schema
+	 * @param array{adapter: string, scriptUrl: string, parameters: array<string, bool|float|int|string>}|null $descriptor
+	 * @param list<string>|null                                                                               $scriptSrc
+	 * @param array<string, array{type: 'boolean'|'enum'|'string', label: non-empty-string, required?: bool, maxLength?: int<1, max>, pattern?: non-empty-string, options?: array<string, non-empty-string>}>|null $schema
 	 */
 	public function __construct(
 		private string $key = 'vendor.metrics',

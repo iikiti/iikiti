@@ -54,6 +54,6 @@ final readonly class FirewallIpRuleProvider implements ProviderInterface
 			return FirewallIpRuleService::GLOBAL_SITE_ID;
 		}
 
-		return FirewallSiteScope::assertCurrent($uriVariables)->getId();
+		return FirewallSiteScope::assertCurrent($uriVariables)->getId() ?? FirewallIpRuleService::GLOBAL_SITE_ID;
 	}
 }

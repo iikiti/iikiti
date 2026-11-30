@@ -126,7 +126,7 @@ final class WidgetFragmentPlanner
 			}
 			if (is_array($children)) {
 				$this->visitNodes(
-					$children,
+					array_values(array_filter($children, 'is_array')),
 					$context,
 					$root,
 					$path,

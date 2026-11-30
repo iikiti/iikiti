@@ -180,14 +180,14 @@ class EditorStateController extends AppController
 		$result = $workflow instanceof LocaleAwareSaveWorkflowInterface && null !== $contentLocale
 			? $workflow->saveForLocale($type, (int) $id, $tree, $request->headers->get('If-Match'), $user, $contentLocale)
 			: $workflow->save($type, (int) $id, $tree, $request->headers->get('If-Match'), $user);
-		if (true === ($result['ok'] ?? false)) {
+		if (true === $result['ok']) {
 			$publishingType = $this->resolvePublishingType($type, (int) $id, $targets);
 			$this->publishingManager?->onDraftSaved($publishingType, (int) $id, $user);
 
 			return $this->json($result, Response::HTTP_OK);
 		}
 
-		$statusCode = ($result['conflict'] ?? false)
+		$statusCode = $result['conflict']
 			? Response::HTTP_CONFLICT
 			: (is_int($result['status'] ?? null) ? $result['status'] : (isset($result['violations']) ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_BAD_REQUEST));
 
@@ -437,7 +437,7 @@ class EditorStateController extends AppController
 		string $action,
 	): array {
 		if (null === $user) {
-			return ['', $request->query->get('contextId'), $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN)];
+			return ['', (string) ($request->query->get('contextId') ?? ''), $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN)];
 		}
 		$payload = $this->payload($request);
 		$type = (string) ($payload['contextType'] ?? $request->query->get('contextType') ?? '');

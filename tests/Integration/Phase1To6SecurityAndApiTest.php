@@ -26,9 +26,12 @@ use iikiti\CMS\Web\Page\PagePathManager;
 use iikiti\CMS\Web\Routing\PublicContentRouteResolver;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class Phase1To6SecurityAndApiTest extends WebTestCase
 {
+	use ContainerServiceTrait;
+
 	private KernelBrowser $client;
 	private EntityManagerInterface $entityManager;
 	private Connection $connection;
@@ -42,15 +45,15 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 	{
 		$this->client = static::createClient();
 		$this->client->disableReboot();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
-		$this->tables = self::getContainer()->get(DatabaseTableNameResolver::class);
-		self::getContainer()->get(PublishedContentContext::class)->reset();
+		$this->tables = self::getService(DatabaseTableNameResolver::class);
+		self::getService(PublishedContentContext::class)->reset();
 	}
 
 	protected function tearDown(): void
 	{
-		self::getContainer()->get(PublishedContentContext::class)->reset();
+		self::getService(PublishedContentContext::class)->reset();
 		if ($this->connection->isTransactionActive()) {
 			$this->connection->rollBack();
 		}
@@ -149,7 +152,7 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
 
 		$this->entityManager->clear();
-		$savedEntry = self::getContainer()->get(CustomContentEntryRepository::class)->find($entryId, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
+		$savedEntry = self::getService(CustomContentEntryRepository::class)->find($entryId, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
 		self::assertNotNull($savedEntry);
 		$savedBody = (string) ($savedEntry->getProperties()->get('body')?->getValue()['en-US'] ?? '');
 		self::assertStringNotContainsString('<script', $savedBody);
@@ -218,7 +221,7 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		$pageA->setProperty('dynamic_blocks', ['main' => [['id' => 'blk_c1', 'type' => 'container', 'children' => [['id' => 'blk_s1', 'type' => 'synced_component', 'content' => ['componentId' => $blockId]]]]]]);
 		$pageB->setProperty('dynamic_blocks', ['main' => [['id' => 'blk_c2', 'type' => 'container', 'children' => [['id' => 'blk_s2', 'type' => 'synced_component', 'content' => ['componentId' => $blockId]]]]]]);
 		$this->entityManager->flush();
-		$indexer = self::getContainer()->get(ReusableBlockUsageIndexer::class);
+		$indexer = self::getService(ReusableBlockUsageIndexer::class);
 		$indexer->reindexContext('page', (int) $pageA->getId());
 		$indexer->reindexContext('page', (int) $pageB->getId());
 
@@ -284,8 +287,10 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
 
 		$this->entityManager->clear();
-		self::getContainer()->get('security.token_storage')->setToken(null);
-		$reloadedPageA = self::getContainer()->get(PageRepository::class)->find((int) $pageA->getId(), null, null, ['filterBySite' => false, 'filterByPublished' => false]);
+		$tokenStorage = self::getContainer()->get('security.token_storage');
+		self::assertInstanceOf(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class, $tokenStorage);
+		$tokenStorage->setToken(null);
+		$reloadedPageA = self::getService(PageRepository::class)->find((int) $pageA->getId(), null, null, ['filterBySite' => false, 'filterByPublished' => false]);
 		self::assertNotNull($reloadedPageA);
 		self::assertSame('blk_fr', $reloadedPageA->getDynamicBlocksForLocale('fr-CA')['main'][0]['id'] ?? null);
 
@@ -301,8 +306,10 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
 
 		$this->entityManager->clear();
-		self::getContainer()->get('security.token_storage')->setToken(null);
-		$clearedPage = self::getContainer()->get(PageRepository::class)->find((int) $pageWithTpl->getId(), null, null, ['filterBySite' => false, 'filterByPublished' => false]);
+		$tokenStorage = self::getContainer()->get('security.token_storage');
+		self::assertInstanceOf(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class, $tokenStorage);
+		$tokenStorage->setToken(null);
+		$clearedPage = self::getService(PageRepository::class)->find((int) $pageWithTpl->getId(), null, null, ['filterBySite' => false, 'filterByPublished' => false]);
 		self::assertNull($clearedPage?->getProperties()->get('template_id')?->getValue());
 
 		$parentSlug = 'parent-'.bin2hex(random_bytes(3));
@@ -334,8 +341,8 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		$em->flush();
 
 		// 5. PublicContentRouteResolver legacy slug fallback must NOT match nested child at root
-		self::getContainer()->get(PublishedContentContext::class)->setLive();
-		$resolver = self::getContainer()->get(PublicContentRouteResolver::class);
+		self::getService(PublishedContentContext::class)->setLive();
+		$resolver = self::getService(PublicContentRouteResolver::class);
 		$siteAEntity = $em->find(Site::class, $siteAId);
 		self::assertNotNull($siteAEntity);
 		SiteRegistry::pushSite($siteAEntity);
@@ -354,13 +361,15 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
 
 		$this->em()->clear();
-		$reparentedChild = self::getContainer()->get(PageRepository::class)->find($childId, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
+		$reparentedChild = self::getService(PageRepository::class)->find($childId, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
 		self::assertNotNull($reparentedChild);
 		self::assertNull($reparentedChild->getParentId());
 		self::assertSame($childSlug, $reparentedChild->getPagePath());
 
 		// 6. C2: ContentType rejects searchable on non-localized field, and allows identical slug on Site B
-		self::getContainer()->get('security.token_storage')->setToken(null);
+		$tokenStorage = self::getContainer()->get('security.token_storage');
+		self::assertInstanceOf(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class, $tokenStorage);
+		$tokenStorage->setToken(null);
 		[$siteBAdmin, $siteBAdminToken] = $this->createUserWithToken('sec-admin-b', ['ROLE_ADMIN'], $siteBId);
 		$this->jsonRequest('POST', '/api/admin/content-types', $hostA, $siteAAdminToken, [
 			'label' => 'Invalid Searchable',
@@ -384,14 +393,16 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 
 	private function em(): EntityManagerInterface
 	{
-		return self::getContainer()->get(EntityManagerInterface::class);
+		return self::getService(EntityManagerInterface::class);
 	}
 
 	/** @param array<string, mixed>|null $body */
 	private function jsonRequest(string $method, string $uri, string $host, string $token, ?array $body = null): void
 	{
-		self::getContainer()->get('security.token_storage')->setToken(null);
-		self::getContainer()->get(PublishedContentContext::class)->reset();
+		$tokenStorage = self::getContainer()->get('security.token_storage');
+		self::assertInstanceOf(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class, $tokenStorage);
+		$tokenStorage->setToken(null);
+		self::getService(PublishedContentContext::class)->reset();
 		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
 		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
 		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());

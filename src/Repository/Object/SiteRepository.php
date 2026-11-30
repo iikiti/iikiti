@@ -37,7 +37,11 @@ class SiteRepository extends ObjectRepository
 
 	public function getApplicationBySite(Site $site): ?Application
 	{
-		$applicationProperty = $site->getProperties()->get($this->getDiscriminatorKey(Application::class));
+		$applicationKey = $this->getDiscriminatorKey(Application::class);
+		if (null === $applicationKey) {
+			return null;
+		}
+		$applicationProperty = $site->getProperties()->get($applicationKey);
 		$applicationId = $applicationProperty?->getValue();
 		if (null === $applicationId || is_array($applicationId)) {
 			return null;
@@ -104,10 +108,13 @@ class SiteRepository extends ObjectRepository
 	 */
 	public function findByApplication(int|Application|null $application = null): array
 	{
-		return $this->findByProperty(
-			$this->getDiscriminatorKey(Application::class),
-			$application instanceof Application ? $application->getId() : $application
-		);
+		$applicationKey = $this->getDiscriminatorKey(Application::class);
+		$applicationId = $application instanceof Application ? $application->getId() : $application;
+		if (null === $applicationKey || null === $applicationId) {
+			return [];
+		}
+
+		return $this->findByProperty($applicationKey, $applicationId);
 	}
 
 	/**
@@ -115,8 +122,13 @@ class SiteRepository extends ObjectRepository
 	 */
 	public function findByDomainAndApplication(string $domain, int $appId): array
 	{
+		$applicationKey = $this->getDiscriminatorKey(Application::class);
+		if (null === $applicationKey) {
+			return [];
+		}
+
 		return $this->findByProperty(
-			[Site::DOMAIN_PROPERTY_KEY, $this->getDiscriminatorKey(Application::class)],
+			[Site::DOMAIN_PROPERTY_KEY, $applicationKey],
 			[$domain, $appId]
 		);
 	}

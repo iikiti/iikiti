@@ -10,6 +10,7 @@ use iikiti\CMS\Mcp\McpApiEndpointCatalog;
 use iikiti\CMS\Mcp\McpRuntimeGuardSubscriber;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\GuestApiTokenManager;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -20,6 +21,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
 
 final class McpApiRegistryWiringTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	protected function setUp(): void
 	{
 		parent::setUp();
@@ -31,9 +34,8 @@ final class McpApiRegistryWiringTest extends KernelTestCase
 	public function testAllCallerFacingApiRoutesAppearBehindOnePaginatedCatalog(): void
 	{
 		static::bootKernel();
-		$container = static::getContainer();
-		$catalog = $container->get(McpApiEndpointCatalog::class);
-		$tools = $container->get(ApiTools::class);
+		$catalog = self::getService(McpApiEndpointCatalog::class);
+		$tools = self::getService(ApiTools::class);
 
 		$allListedIds = [];
 		$cursor = null;
@@ -86,12 +88,14 @@ final class McpApiRegistryWiringTest extends KernelTestCase
 	public function testMcpHttpEndpointGuardHonorsTheConfiguredSetting(): void
 	{
 		static::bootKernel();
-		new SiteRegistry(new RequestStack(), static::getContainer()->get(ManagerRegistry::class), static::getContainer()->get(GuestApiTokenManager::class), 'api');
+		new SiteRegistry(new RequestStack(), self::getService(ManagerRegistry::class), self::getService(GuestApiTokenManager::class), 'api');
 		$kernel = static::getContainer()->get('kernel');
-		$subscriber = static::getContainer()->get(McpRuntimeGuardSubscriber::class);
+		self::assertInstanceOf(HttpKernelInterface::class, $kernel);
+		$subscriber = self::getService(McpRuntimeGuardSubscriber::class);
 		$event = new RequestEvent($kernel, Request::create('/api/mcp'), HttpKernelInterface::MAIN_REQUEST);
 		if (static::getContainer()->getParameter('mcp_http_enabled')) {
-			self::assertNull($subscriber($event));
+			$subscriber($event);
+			self::assertNull($event->getResponse());
 		} else {
 			$this->expectException(NotFoundHttpException::class);
 			$subscriber($event);

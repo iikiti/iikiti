@@ -45,7 +45,7 @@ final readonly class LocalizedPropertyIndexUpdater
 
 		$object = $property->getObject();
 		$name = $property->getName();
-		if (null === $object || null === $name) {
+		if (null === $object) {
 			return;
 		}
 

@@ -109,7 +109,9 @@ final class WorkflowTest extends TestCase
 		$restored->restoreMarking($marking);
 
 		$this->assertSame(['b' => 1], $restored->getWorkflowMarking());
-		$this->assertSame('b', $restored->getCurrentStep()->getId());
+		$currentStep = $restored->getCurrentStep();
+		$this->assertNotNull($currentStep);
+		$this->assertSame('b', $currentStep->getId());
 		$this->assertSame(1, $restored->getCurrentStepIndex());
 	}
 
@@ -212,7 +214,7 @@ final class WorkflowTest extends TestCase
 	}
 
 	/**
-	 * @param array<WorkflowStepInterface> $steps
+	 * @param list<WorkflowStepInterface> $steps
 	 */
 	private function createWorkflow(array $steps): Workflow
 	{

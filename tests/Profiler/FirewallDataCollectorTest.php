@@ -41,7 +41,9 @@ final class FirewallDataCollectorTest extends TestCase
 		self::assertTrue($collector->isEvaluated());
 		self::assertSame('blocked', $collector->getOutcome());
 		self::assertSame(Response::HTTP_FORBIDDEN, $collector->getResponseStatus());
-		self::assertSame(null, $collector->getRequestSummary()['site_id']);
+		$summary = $collector->getRequestSummary();
+		self::assertIsArray($summary);
+		self::assertSame(null, $summary['site_id']);
 		self::assertSame([[
 			'rule_id' => 'core:test',
 			'name' => 'Suspicious request',
@@ -119,9 +121,11 @@ final class FirewallDataCollectorTest extends TestCase
 
 		$stage = $collector->getStage();
 		self::assertSame('none', $stage['ip_action']);
+		self::assertIsArray($stage['bot']);
 		self::assertSame('block', $stage['bot']['action']);
 		self::assertSame('googlebot', $stage['bot']['botId']);
 		self::assertTrue($stage['bot']['impersonated']);
+		self::assertIsArray($stage['rate_limit']);
 		self::assertSame('core:rl-public-api', $stage['rate_limit']['rule']);
 		self::assertTrue($stage['rate_limit']['accepted']);
 		self::assertSame('bot_block', $stage['denied_by']);

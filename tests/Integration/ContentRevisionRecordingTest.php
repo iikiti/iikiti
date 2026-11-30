@@ -27,6 +27,7 @@ use iikiti\CMS\Web\BlockEditor\Workflow\RecordingSaveWorkflow;
 use iikiti\CMS\Web\BlockEditor\Workflow\SaveWorkflowRegistry;
 use iikiti\Extension\ContentOptimization\Web\ContentOptimizationEditorSettingsHandler;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 /**
  * End-to-end recording through the real save workflow registry, settings
@@ -35,6 +36,8 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class ContentRevisionRecordingTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	private const SCHEMA = 'iikiti_iikiti';
 	private const SITE_A = 1;
 	private const SITE_B = 9;
@@ -47,7 +50,7 @@ final class ContentRevisionRecordingTest extends KernelTestCase
 	protected function setUp(): void
 	{
 		self::bootKernel();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
 		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
 		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
@@ -94,7 +97,7 @@ final class ContentRevisionRecordingTest extends KernelTestCase
 		$template = $this->createTemplate();
 		$id = (int) $template->getId();
 
-		$workflow = self::getContainer()->get(SaveWorkflowRegistry::class)->default();
+		$workflow = self::getService(SaveWorkflowRegistry::class)->default();
 		self::assertInstanceOf(RecordingSaveWorkflow::class, $workflow);
 
 		$treeOne = $this->tree('one');
@@ -121,7 +124,7 @@ final class ContentRevisionRecordingTest extends KernelTestCase
 		$author = $this->createUser('S');
 		$template = $this->createTemplate();
 		$id = (int) $template->getId();
-		$manager = self::getContainer()->get(EditorSettingsManager::class);
+		$manager = self::getService(EditorSettingsManager::class);
 
 		self::assertTrue($manager->save($template, ['seo' => ['title' => 'Hello']], null, $author)['ok']);
 		$fresh = $this->entityManager->find(Template::class, $id);
@@ -140,7 +143,7 @@ final class ContentRevisionRecordingTest extends KernelTestCase
 		$author = $this->createUser('M');
 		$template = $this->createTemplate();
 		$id = (int) $template->getId();
-		$workflow = self::getContainer()->get(SaveWorkflowRegistry::class)->default();
+		$workflow = self::getService(SaveWorkflowRegistry::class)->default();
 		$workflow->save('template', $id, $this->tree('moving'), null, $author);
 		$workflow->publish('template', $id, $author);
 		self::assertCount(2, $this->revisionRows($id));
@@ -171,7 +174,7 @@ final class ContentRevisionRecordingTest extends KernelTestCase
 		};
 		$this->entityManager->getEventManager()->addEventListener(Events::onFlush, $seen);
 
-		self::getContainer()->get(SaveWorkflowRegistry::class)->default()->save('template', (int) $template->getId(), $this->tree('observed'), null, $author);
+		self::getService(SaveWorkflowRegistry::class)->default()->save('template', (int) $template->getId(), $this->tree('observed'), null, $author);
 
 		self::assertContains(ContentRevision::class, $seen->insertedClasses);
 		self::assertContains(ObjectProperty::class, $seen->insertedClasses);
@@ -182,7 +185,10 @@ final class ContentRevisionRecordingTest extends KernelTestCase
 		$template = $this->createTemplate(['main' => [['id' => 'v1']]]);
 		$id = (int) $template->getId();
 		$stale = $this->entityManager->find(Template::class, $id);
-		self::assertSame(['main' => [['id' => 'v1']]], $stale->getProperties()->get('blocks_draft')->getValue());
+		self::assertInstanceOf(Template::class, $stale);
+		$draftProp = $stale->getProperties()->get('blocks_draft');
+		self::assertNotNull($draftProp);
+		self::assertSame(['main' => [['id' => 'v1']]], $draftProp->getValue());
 
 		// Another transaction commits a newer draft behind this entity manager's back.
 		$other = DriverManager::getConnection($this->connection->getParams());
@@ -192,14 +198,16 @@ final class ContentRevisionRecordingTest extends KernelTestCase
 		);
 		$other->close();
 
-		$blocks = self::getContainer()->get(ContentTargetLock::class)->run(
+		$blocks = self::getService(ContentTargetLock::class)->run(
 			'template',
 			$id,
 			static fn (RevisionTargetProviderInterface $provider, DbObject $target) => $provider->snapshot($target, RevisionState::Draft)->blocks,
 		);
 
 		self::assertSame(['main' => [['id' => 'v2']]], $blocks);
-		self::assertSame(['main' => [['id' => 'v1']]], $stale->getProperties()->get('blocks_draft')->getValue(), 'The previously managed copy is stale; the lock reloads a fresh one.');
+		$staleDraftProp = $stale->getProperties()->get('blocks_draft');
+		self::assertNotNull($staleDraftProp);
+		self::assertSame(['main' => [['id' => 'v1']]], $staleDraftProp->getValue(), 'The previously managed copy is stale; the lock reloads a fresh one.');
 	}
 
 	public function testASecondWriterBlocksWhileTheTargetIsLocked(): void
@@ -213,7 +221,7 @@ final class ContentRevisionRecordingTest extends KernelTestCase
 		$this->connection->executeStatement("SET lock_timeout = '300ms'");
 
 		try {
-			self::getContainer()->get(ContentTargetLock::class)->run('template', $id, static fn (): string => 'ran');
+			self::getService(ContentTargetLock::class)->run('template', $id, static fn (): string => 'ran');
 			self::fail('The lock callback ran although another transaction holds the target row.');
 		} catch (DriverException $exception) {
 			self::assertSame('55P03', $exception->getSQLState(), 'lock_not_available expected');
@@ -221,7 +229,7 @@ final class ContentRevisionRecordingTest extends KernelTestCase
 			$other->rollBack();
 			$other->close();
 			self::bootKernel();
-			$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+			$this->entityManager = self::getService(EntityManagerInterface::class);
 			$this->connection = $this->entityManager->getConnection();
 		}
 	}

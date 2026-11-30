@@ -5,6 +5,7 @@ namespace iikiti\CMS\Audit;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Events;
+use Doctrine\ORM\PersistentCollection;
 use Doctrine\ORM\UnitOfWork;
 use iikiti\CMS\Entity\AuditLogEntry;
 use iikiti\CMS\Entity\DbObject;
@@ -141,7 +142,7 @@ class AuditSubscriber
 	private function describeDeletion(object $entity, string $type): string
 	{
 		if ($entity instanceof ObjectProperty) {
-			$name = $entity->getName() ?? 'unnamed';
+			$name = $entity->getName();
 			$owner = $entity->getObject();
 			$ownerId = $owner instanceof DbObject ? $owner->getId() : '?';
 
@@ -217,7 +218,7 @@ class AuditSubscriber
 	}
 
 	/**
-	 * @param array<string,array<int,mixed>> $changeSet
+	 * @param array<string,PersistentCollection<int|string,object>|array<int,mixed>> $changeSet
 	 *
 	 * @return array<string,mixed>|null
 	 */
@@ -229,6 +230,9 @@ class AuditSubscriber
 
 		$old = [];
 		foreach ($changeSet as $field => $changes) {
+			if (!is_array($changes)) {
+				continue;
+			}
 			$old[$field] = $changes[0] ?? null;
 		}
 
@@ -236,7 +240,7 @@ class AuditSubscriber
 	}
 
 	/**
-	 * @param array<string,array<int,mixed>> $changeSet
+	 * @param array<string,PersistentCollection<int|string,object>|array<int,mixed>> $changeSet
 	 *
 	 * @return array<string,mixed>|null
 	 */
@@ -248,6 +252,9 @@ class AuditSubscriber
 
 		$new = [];
 		foreach ($changeSet as $field => $changes) {
+			if (!is_array($changes)) {
+				continue;
+			}
 			$new[$field] = $changes[1] ?? null;
 		}
 
@@ -255,12 +262,20 @@ class AuditSubscriber
 	}
 
 	/**
-	 * @param array<string,array<int,mixed>> $changeSet
+	 * @param array<string,PersistentCollection<int|string,object>|array<int,mixed>> $changeSet
 	 *
 	 * @return array<string,array{0:mixed,1:mixed}>
 	 */
 	private function flattenChangeSet(array $changeSet): array
 	{
-		return array_map(static fn (array $changes): array => [$changes[0] ?? null, $changes[1] ?? null], $changeSet);
+		$flattened = [];
+		foreach ($changeSet as $field => $changes) {
+			if (!is_array($changes)) {
+				continue;
+			}
+			$flattened[$field] = [$changes[0] ?? null, $changes[1] ?? null];
+		}
+
+		return $flattened;
 	}
 }

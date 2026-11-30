@@ -34,7 +34,7 @@ final readonly class FirewallIpRuleProcessor implements ProcessorInterface
 		$this->sudoMode?->requireRecentAuthentication();
 
 		$siteId = array_key_exists('siteId', $uriVariables)
-			? FirewallSiteScope::assertCurrent($uriVariables)->getId()
+			? (FirewallSiteScope::assertCurrent($uriVariables)->getId() ?? FirewallIpRuleService::GLOBAL_SITE_ID)
 			: FirewallIpRuleService::GLOBAL_SITE_ID;
 
 		$attributes = $this->attributesFrom($data);

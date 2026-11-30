@@ -24,7 +24,8 @@ final class ResponseHeaderApplicatorTest extends TestCase
 		$csp = (string) $response->headers->get('Content-Security-Policy');
 		self::assertStringNotContainsString('__IIKITI_CSP_NONCE__', $csp);
 		self::assertMatchesRegularExpression('/nonce-([A-Za-z0-9+\/=]+)/', $csp);
-		preg_match('/nonce-([A-Za-z0-9+\/=]+)/', $csp, $matches);
+		$matched = preg_match('/nonce-([A-Za-z0-9+\/=]+)/', $csp, $matches);
+		self::assertSame(1, $matched);
 		self::assertStringContainsString('nonce="'.$matches[1].'"', (string) $response->getContent());
 	}
 
@@ -50,7 +51,8 @@ final class ResponseHeaderApplicatorTest extends TestCase
 		self::assertFalse($response->headers->has('X-Frame-Options'));
 		self::assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
 		self::assertMatchesRegularExpression('/script-src nonce-([A-Za-z0-9+\/=]+)/', (string) $response->headers->get('Content-Security-Policy'));
-		preg_match('/script-src nonce-([A-Za-z0-9+\/=]+)/', (string) $response->headers->get('Content-Security-Policy'), $matches);
+		$matched = preg_match('/script-src nonce-([A-Za-z0-9+\/=]+)/', (string) $response->headers->get('Content-Security-Policy'), $matches);
+		self::assertSame(1, $matched);
 		self::assertStringContainsString('nonce="'.$matches[1].'"', (string) $response->getContent());
 	}
 
@@ -87,7 +89,8 @@ final class ResponseHeaderApplicatorTest extends TestCase
 
 		$csp = (string) $response->headers->get('Content-Security-Policy');
 		self::assertMatchesRegularExpression('/script-src nonce-([A-Za-z0-9+\/=]+)/', $csp);
-		preg_match('/script-src nonce-([A-Za-z0-9+\/=]+)/', $csp, $matches);
+		$matched = preg_match('/script-src nonce-([A-Za-z0-9+\/=]+)/', $csp, $matches);
+		self::assertSame(1, $matched);
 		self::assertStringContainsString('nonce="'.$matches[1].'"', (string) $response->getContent());
 	}
 }

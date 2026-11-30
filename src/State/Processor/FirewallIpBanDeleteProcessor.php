@@ -43,6 +43,9 @@ final readonly class FirewallIpBanDeleteProcessor implements ProcessorInterface
 
 		$cidr = $ban->getCidr();
 		$banId = $ban->getId();
+		if (null === $banId) {
+			throw new NotFoundHttpException('Firewall ban not found.');
+		}
 		$this->autoBans->unban($banId);
 		$this->audit->record(
 			sprintf('Unbanned %s', $cidr),

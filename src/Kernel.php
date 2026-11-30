@@ -15,6 +15,7 @@ use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Yaml\Yaml;
@@ -208,8 +209,11 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 			));
 			foreach ($requiredBundles as $requiredBundleClass) {
 				if (!isset($yieldedBundles[$requiredBundleClass]) && class_exists($requiredBundleClass)) {
-					$yieldedBundles[$requiredBundleClass] = true;
-					yield new $requiredBundleClass();
+					$requiredBundle = new $requiredBundleClass();
+					if ($requiredBundle instanceof BundleInterface) {
+						$yieldedBundles[$requiredBundleClass] = true;
+						yield $requiredBundle;
+					}
 				}
 			}
 

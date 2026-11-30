@@ -83,7 +83,9 @@ final class PublicPageApiProxyTest extends TestCase
 
 		self::assertSame(404, $response->getStatusCode());
 		self::assertSame('text/html; charset=UTF-8', $response->headers->get('Content-Type'));
-		self::assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+		$cacheControl = $response->headers->get('Cache-Control');
+		self::assertIsString($cacheControl);
+		self::assertStringContainsString('no-store', $cacheControl);
 		self::assertStringContainsString('Page not found', (string) $response->getContent());
 	}
 
@@ -1058,8 +1060,12 @@ final class PublicPageApiProxyTest extends TestCase
 	private static function query(string $url): array
 	{
 		parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+		$normalized = [];
+		foreach ($query as $k => $v) {
+			$normalized[(string) $k] = $v;
+		}
 
-		return $query;
+		return $normalized;
 	}
 
 	/** @param array<array-key,mixed> $headers */

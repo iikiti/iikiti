@@ -153,7 +153,7 @@ final readonly class FirewallBotVerifier
 		}
 		$decodedKey = base64_decode($publicKey, true);
 		$decodedSignature = base64_decode($signature, true);
-		if (false === $decodedKey || false === $decodedSignature || SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES !== strlen($decodedKey)) {
+		if (false === $decodedKey || false === $decodedSignature || '' === $decodedSignature || SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES !== strlen($decodedKey)) {
 			return false;
 		}
 

@@ -484,6 +484,9 @@ final class ImageMetadataProcessor implements DigitalAssetProcessorInterface
 		$nodes = $xpath->query(sprintf('//%s', $qname));
 		if ($nodes instanceof \DOMNodeList) {
 			foreach ($nodes as $node) {
+				if (!$node instanceof \DOMNode) {
+					continue;
+				}
 				$sanitized = $this->sanitizeString($node->textContent);
 				if (null !== $sanitized) {
 					return $sanitized;
@@ -513,6 +516,9 @@ final class ImageMetadataProcessor implements DigitalAssetProcessorInterface
 		$nodes = $xpath->query(sprintf('//%s//rdf:li', $qname));
 		if ($nodes instanceof \DOMNodeList && $nodes->length > 0) {
 			foreach ($nodes as $node) {
+				if (!$node instanceof \DOMNode) {
+					continue;
+				}
 				$sanitized = $this->sanitizeString($node->textContent);
 				if (null !== $sanitized) {
 					$results[] = $sanitized;

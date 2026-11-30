@@ -47,7 +47,9 @@ final class ApiFormLoginFirewallTest extends WebTestCase
 		$client->loginUser(new \Symfony\Component\Security\Core\User\InMemoryUser('admin', null, ['ROLE_ADMIN']), 'main');
 		$client->request('GET', '/');
 
-		$token = static::getContainer()->get('security.token_storage')->getToken();
+		$tokenStorage = static::getContainer()->get('security.token_storage');
+		self::assertInstanceOf(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class, $tokenStorage);
+		$token = $tokenStorage->getToken();
 		self::assertNotNull($token);
 		self::assertSame('admin', $token->getUserIdentifier());
 	}

@@ -65,10 +65,18 @@ class UserGroupResource
 
 	public static function fromEntity(UserGroup $group): self
 	{
-		$perms = $group->getPermissions();
+		$id = $group->getId();
+		$perms = [];
+		foreach ($group->getPermissions() as $resource => $actions) {
+			$normalizedActions = [];
+			foreach ($actions as $action => $scopes) {
+				$normalizedActions[(string) $action] = $scopes;
+			}
+			$perms[$resource] = $normalizedActions;
+		}
 
 		return new self(
-			id: $group->getId(),
+			id: null !== $id ? (int) $id : null,
 			name: $group->getName() ?? '',
 			label: $group->getLabel() ?? '',
 			description: $group->getDescription(),

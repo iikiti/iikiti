@@ -198,7 +198,7 @@ final class FrontendConfigProvider
 	{
 		$settings = $this->notificationDefaults;
 		$prefs = $user->getPreferences()->getJson();
-		$editor = is_array($prefs['editor'] ?? null) ? $prefs['editor'] : [];
+		$editor = is_array($prefs) && is_array($prefs['editor'] ?? null) ? $prefs['editor'] : [];
 		$notif = is_array($editor['notifications'] ?? null) ? $editor['notifications'] : [];
 
 		if (array_key_exists('autoDismiss', $notif)) {
@@ -227,7 +227,7 @@ final class FrontendConfigProvider
 			return [];
 		}
 
-		$enabledPlugins = null === $this->activationChecker ? $site->getEnabledPlugins() : null;
+		$enabledPlugins = null === $this->activationChecker ? $site->getEnabledPlugins() : [];
 		foreach ($this->plugins->getManifests() as $manifest) {
 			$isActive = null !== $this->activationChecker
 				? $this->activationChecker->isActiveForSite($manifest->slug, $site)

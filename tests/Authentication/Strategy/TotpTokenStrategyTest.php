@@ -13,10 +13,12 @@ final class TotpTokenStrategyTest extends TestCase
 	{
 		$strategy = new TotpTokenStrategy();
 		$secret = $strategy->generateSecret();
+		if ('' === $secret) {
+			self::fail('Generated TOTP secret must not be empty.');
+		}
 		$challenge = $strategy->generateChallenge($secret);
 		$code = TOTP::createFromSecret($secret)->now();
 
-		$this->assertNotSame('', $secret);
 		$this->assertCount(0, $strategy->validateChallenge($challenge, $code));
 	}
 
@@ -24,6 +26,9 @@ final class TotpTokenStrategyTest extends TestCase
 	{
 		$strategy = new TotpTokenStrategy();
 		$secret = $strategy->generateSecret();
+		if ('' === $secret) {
+			self::fail('Generated TOTP secret must not be empty.');
+		}
 		$challenge = $strategy->generateChallenge($secret);
 		$code = TOTP::createFromSecret($secret)->now();
 		$wrong = str_pad((string) (((int) $code + 1) % 1000000), 6, '0', STR_PAD_LEFT);

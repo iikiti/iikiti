@@ -102,8 +102,20 @@ final class PresenceStore
 			return null;
 		}
 		$value = $item->get();
+		if (!is_array($value)) {
+			return null;
+		}
+		if (!is_int($value['epoch'] ?? null) || !is_int($value['revisionNumber'] ?? null) || !is_string($value['replacedAt'] ?? null)) {
+			return null;
+		}
+		$authorLabel = $value['authorLabel'] ?? null;
 
-		return is_array($value) ? $value : null;
+		return [
+			'epoch' => $value['epoch'],
+			'revisionNumber' => $value['revisionNumber'],
+			'authorLabel' => is_string($authorLabel) ? $authorLabel : null,
+			'replacedAt' => $value['replacedAt'],
+		];
 	}
 
 	private function replacedKey(string $contextType, int $contextId): string

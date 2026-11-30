@@ -109,8 +109,15 @@ final class AsyncResponseDataCollector extends DataCollector
 	public function getResponse(): array
 	{
 		$response = $this->currentData()['response'] ?? null;
+		if (!is_array($response)) {
+			return ['mode' => 'not collected', 'content_type' => 'unknown', 'status' => 0];
+		}
 
-		return is_array($response) ? $response : ['mode' => 'not collected', 'content_type' => 'unknown', 'status' => 0];
+		return [
+			'mode' => is_string($response['mode'] ?? null) ? $response['mode'] : 'not collected',
+			'content_type' => is_string($response['content_type'] ?? null) ? $response['content_type'] : 'unknown',
+			'status' => is_int($response['status'] ?? null) ? $response['status'] : 0,
+		];
 	}
 
 	/** @return list<array{tasks:int,work_ms:float,wait_ms:float,failures:int}> */
@@ -247,7 +254,8 @@ final class AsyncResponseDataCollector extends DataCollector
 	{
 		return implode('&', array_map(static function (string $pair): string {
 			[$key, $value] = array_pad(explode('=', $pair, 2), 2, null);
-			$components = preg_split('/[^a-zA-Z0-9]+|(?<=[a-z0-9])(?=[A-Z])/', urldecode($key)) ?: [];
+			$keyStr = (string) $key;
+			$components = preg_split('/[^a-zA-Z0-9]+|(?<=[a-z0-9])(?=[A-Z])/', urldecode($keyStr)) ?: [];
 			$sensitive = [] !== array_intersect(array_map('strtolower', $components), self::SENSITIVE_QUERY_COMPONENTS);
 			if (null === $value || !$sensitive) {
 				return $pair;

@@ -90,8 +90,11 @@ class SearchIndexResource
 			];
 		}
 
+		$id = $index->getId();
+		$siteId = $index->getSiteId();
+
 		return new self(
-			id: $index->getId(),
+			id: null !== $id ? (int) $id : null,
 			slug: $index->getSlug(),
 			name: $index->getName(),
 			type: $index->getType()->value,
@@ -100,7 +103,7 @@ class SearchIndexResource
 			description: $index->getDescription(),
 			systemLocked: $index->isSystemLocked(),
 			isEnabled: $index->isEnabled(),
-			siteId: $index->getSiteId(),
+			siteId: (int) $siteId,
 			options: $index->getOptions(),
 			fields: $fields,
 		);

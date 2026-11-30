@@ -11,6 +11,7 @@ use iikiti\CMS\Entity\IconSetEntity;
 use iikiti\CMS\Repository\IconRepository;
 use iikiti\CMS\Repository\IconSetRepository;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Web\Icon\IconResolver;
 use iikiti\CMS\Web\Icon\IconSetManager;
 use iikiti\CMS\Web\Icon\SvgRejectedException;
@@ -23,6 +24,8 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class IconSetIntegrationTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	private EntityManagerInterface $em;
 	private IconSetManager $manager;
 	private IconResolver $resolver;
@@ -30,10 +33,9 @@ final class IconSetIntegrationTest extends KernelTestCase
 	protected function setUp(): void
 	{
 		self::bootKernel();
-		$container = self::getContainer();
-		$this->em = $container->get(EntityManagerInterface::class);
-		$this->manager = $container->get(IconSetManager::class);
-		$this->resolver = $container->get(IconResolver::class);
+		$this->em = self::getService(EntityManagerInterface::class);
+		$this->manager = self::getService(IconSetManager::class);
+		$this->resolver = self::getService(IconResolver::class);
 		$this->em->getConnection()->beginTransaction();
 	}
 
@@ -82,7 +84,9 @@ final class IconSetIntegrationTest extends KernelTestCase
 	{
 		$slug = 'test-'.bin2hex(random_bytes(4));
 		$this->manager->createSet($slug, 'Test set');
-		$this->manager->putIcon($this->manager->findSet($slug), 'logo', self::CLEAN_SVG);
+		$foundSet = $this->manager->findSet($slug);
+		self::assertNotNull($foundSet);
+		$this->manager->putIcon($foundSet, 'logo', self::CLEAN_SVG);
 
 		$resolved = $this->resolver->resolve($slug.'/logo');
 

@@ -171,8 +171,9 @@ class QueryBuilder extends DbalQueryBuilder
 		if ($clause->hasLimit()) {
 			parent::setMaxResults($clause->getLimit());
 		}
-		if ($clause->hasOffset()) {
-			parent::setFirstResult($clause->getOffset());
+		$offset = $clause->getOffset();
+		if (null !== $offset) {
+			parent::setFirstResult($offset);
 		}
 
 		return $this;
@@ -442,7 +443,7 @@ class QueryBuilder extends DbalQueryBuilder
 	}
 
 	/**
-	 * @return array<string,mixed>
+	 * @return array<int<0, max>|string, mixed>
 	 */
 	#[\Override]
 	public function getParameters(): array

@@ -9,6 +9,7 @@ use iikiti\CMS\ApiResource\UserGroupResource;
 use iikiti\CMS\Entity\Object\UserGroup;
 use iikiti\CMS\Repository\Object\UserGroupRepository;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
@@ -31,8 +32,12 @@ readonly class UserGroupProcessor implements ProcessorInterface
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
 	{
 		return match ($operation->getName()) {
-			'admin_user_group_create' => $this->create($data),
-			'admin_user_group_update' => $this->update($data, $uriVariables['id'] ?? null),
+			'admin_user_group_create' => $data instanceof UserGroupResource
+				? $this->create($data)
+				: throw new BadRequestHttpException('Invalid user group payload.'),
+			'admin_user_group_update' => $data instanceof UserGroupResource
+				? $this->update($data, $uriVariables['id'] ?? null)
+				: throw new BadRequestHttpException('Invalid user group payload.'),
 			'admin_user_group_delete' => $this->delete($uriVariables['id'] ?? null),
 			default => $data,
 		};
@@ -55,6 +60,9 @@ readonly class UserGroupProcessor implements ProcessorInterface
 
 	private function update(UserGroupResource $resource, int|string|null $id): UserGroupResource
 	{
+		if (null === $id) {
+			throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException('User group not found.');
+		}
 		$group = $this->userGroupRepository->find($id);
 		if (null === $group) {
 			throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException(sprintf('User group %d not found.', $id));
@@ -78,6 +86,9 @@ readonly class UserGroupProcessor implements ProcessorInterface
 
 	private function delete(int|string|null $id): null
 	{
+		if (null === $id) {
+			return null;
+		}
 		$group = $this->userGroupRepository->find($id);
 		if (null === $group) {
 			return null;

@@ -75,8 +75,10 @@ class SiteGroupResource
 
 	public static function fromEntity(SiteGroup $group): self
 	{
+		$id = $group->getId();
+
 		return new self(
-			id: $group->getId(),
+			id: null !== $id ? (int) $id : null,
 			name: $group->getName() ?? '',
 			label: $group->getLabel() ?? '',
 			description: $group->getDescription(),

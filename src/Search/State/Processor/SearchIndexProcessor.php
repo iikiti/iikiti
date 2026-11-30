@@ -95,7 +95,8 @@ readonly class SearchIndexProcessor implements ProcessorInterface
 			return $resource;
 		}
 
-		$this->assertAuthorizedForIndex($index->getSiteId(), $resource->siteId, $index->isSystemLocked());
+		$existingSiteId = $index->getSiteId();
+		$this->assertAuthorizedForIndex(null !== $existingSiteId ? (int) $existingSiteId : null, $resource->siteId, $index->isSystemLocked());
 
 		$index->setName($resource->name);
 		$index->setDescription($resource->description);
@@ -129,16 +130,21 @@ readonly class SearchIndexProcessor implements ProcessorInterface
 			return null;
 		}
 
-		$this->assertAuthorizedForIndex($index->getSiteId(), $index->getSiteId(), $index->isSystemLocked());
+		$existingSiteId = $index->getSiteId();
+		$normalizedSiteId = null !== $existingSiteId ? (int) $existingSiteId : null;
+		$this->assertAuthorizedForIndex($normalizedSiteId, $normalizedSiteId, $index->isSystemLocked());
 
 		if ($index->isSystemLocked()) {
 			throw new ConflictHttpException(sprintf('Search index "%s" is system-locked and cannot be deleted.', $index->getSlug()));
 		}
 
-		try {
-			$this->indexManager->dropIndex($index->getId());
-		} catch (\Throwable) {
-			// Log but don't fail — the config can still be removed
+		$indexId = $index->getId();
+		if (null !== $indexId) {
+			try {
+				$this->indexManager->dropIndex($indexId);
+			} catch (\Throwable) {
+				// Log but don't fail — the config can still be removed
+			}
 		}
 
 		$this->entityManager->remove($index);

@@ -19,9 +19,10 @@ final readonly class GuestApiUser implements UserInterface
 		return $this->siteHost;
 	}
 
+	/** @return non-empty-string */
 	public function getUserIdentifier(): string
 	{
-		return $this->identifier;
+		return '' !== $this->identifier ? $this->identifier : 'guest-api-user';
 	}
 
 	public function getRoles(): array

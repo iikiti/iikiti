@@ -170,6 +170,7 @@ final class FrontendConfigProviderTest extends TestCase
 		);
 
 		$config = $provider->build(7, 'template', $user);
+		self::assertIsArray($config);
 		self::assertSame('https://api.example.test/api', $config['apiBase']);
 	}
 
@@ -198,6 +199,7 @@ final class FrontendConfigProviderTest extends TestCase
 		);
 
 		$config = $provider->build(7, 'template', $user);
+		self::assertIsArray($config);
 
 		self::assertSame('www.example.test', $config['apiSiteHost']);
 		self::assertSame('https', $config['apiSiteScheme']);

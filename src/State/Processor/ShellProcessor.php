@@ -25,7 +25,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * Create/update for global shells. Validation runs before anything is persisted.
  *
- * @implements ProcessorInterface<ShellResource, ShellResource>
+ * @implements ProcessorInterface<ShellResource, ShellResource|null>
  */
 #[AutoconfigureTag('api_platform.state_processor')]
 readonly class ShellProcessor implements ProcessorInterface
@@ -62,6 +62,9 @@ readonly class ShellProcessor implements ProcessorInterface
 
 	private function find(int|string|null $id): Shell
 	{
+		if (null === $id) {
+			throw new NotFoundHttpException('Shell not found.');
+		}
 		$shell = $this->shellRepository->find($id, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
 		if (!$shell instanceof Shell) {
 			throw new NotFoundHttpException(sprintf('Shell %s not found.', $id));

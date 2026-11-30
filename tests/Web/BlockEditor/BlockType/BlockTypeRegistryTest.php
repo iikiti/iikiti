@@ -61,6 +61,11 @@ final class BlockTypeRegistryTest extends TestCase
 		$input = $registry->get('input');
 		$fieldset = $registry->get('fieldset');
 		$select = $registry->get('select');
+		self::assertNotNull($form);
+		self::assertNotNull($button);
+		self::assertNotNull($input);
+		self::assertNotNull($fieldset);
+		self::assertNotNull($select);
 		$buttonTypeField = array_values(array_filter($button->contentFields, static fn (array $field): bool => 'type' === $field['key']))[0] ?? [];
 		$inputTypeField = array_values(array_filter($input->contentFields, static fn (array $field): bool => 'type' === $field['key']))[0] ?? [];
 		$selectOptionsField = array_values(array_filter($select->contentFields, static fn (array $field): bool => 'options' === $field['key']))[0] ?? [];

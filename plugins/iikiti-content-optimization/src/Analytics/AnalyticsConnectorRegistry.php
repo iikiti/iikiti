@@ -122,7 +122,7 @@ final class AnalyticsConnectorRegistry
 	/** @return array<string,AnalyticsConnectorInterface> Connectors enabled on the site, keyed by connector key. */
 	public function forSite(Site $site): array
 	{
-		$enabledPlugins = null === $this->activationChecker ? $site->getEnabledPlugins() : null;
+		$enabledPlugins = null === $this->activationChecker ? $site->getEnabledPlugins() : [];
 		$connectors = [];
 		foreach ($this->connectors as $key => $connector) {
 			[$pluginSlug] = explode('.', $key, 2);
@@ -286,19 +286,20 @@ final class AnalyticsConnectorRegistry
 		}
 	}
 
-	/** @param array{type:'string'|'boolean'|'enum',label:string,required?:bool,maxLength?:int,pattern?:string,options?:array<string,string>} $definition */
+	/** @param array<string,mixed> $definition */
 	private function validateSettingValue(string $key, string $field, array $definition, mixed $value): string|bool
 	{
-		switch ($definition['type']) {
+		switch ($definition['type'] ?? null) {
 			case 'string':
 				if (!is_string($value)) {
 					throw new \InvalidArgumentException(sprintf('Analytics setting "%s" for connector "%s" must be a string.', $field, $key));
 				}
 				$this->assertSafeScalar($value, sprintf('setting "%s"', $field));
-				if (mb_strlen($value, 'UTF-8') > ($definition['maxLength'] ?? self::MAX_STRING_SETTING_LENGTH)) {
+				$maxLength = is_int($definition['maxLength'] ?? null) ? $definition['maxLength'] : self::MAX_STRING_SETTING_LENGTH;
+				if (mb_strlen($value, 'UTF-8') > $maxLength) {
 					throw new \InvalidArgumentException(sprintf('Analytics setting "%s" for connector "%s" exceeds its maximum length.', $field, $key));
 				}
-				if (isset($definition['pattern']) && 1 !== preg_match($definition['pattern'], $value)) {
+				if (is_string($definition['pattern'] ?? null) && 1 !== preg_match($definition['pattern'], $value)) {
 					throw new \InvalidArgumentException(sprintf('Analytics setting "%s" for connector "%s" does not match its required pattern.', $field, $key));
 				}
 
@@ -310,12 +311,15 @@ final class AnalyticsConnectorRegistry
 
 				return $value;
 			case 'enum':
-				if (!is_string($value) || !array_key_exists($value, $definition['options'])) {
+				$options = is_array($definition['options'] ?? null) ? $definition['options'] : [];
+				if (!is_string($value) || !array_key_exists($value, $options)) {
 					throw new \InvalidArgumentException(sprintf('Analytics setting "%s" for connector "%s" must be one of its declared options.', $field, $key));
 				}
 				$this->assertSafeScalar($value, sprintf('setting "%s"', $field));
 
 				return $value;
+			default:
+				throw new \InvalidArgumentException(sprintf('Analytics setting "%s" for connector "%s" has an unsupported type.', $field, $key));
 		}
 	}
 
@@ -472,13 +476,13 @@ final class AnalyticsConnectorRegistry
 	private function scriptUrlMatchesRules(string $scriptUrl, array $rules): bool
 	{
 		$script = parse_url($scriptUrl);
-		if (!is_array($script)) {
+		if (!is_array($script) || !isset($script['host'])) {
 			return false;
 		}
 		$scriptPath = $script['path'] ?? '';
 		foreach ($rules as $rule) {
 			$source = parse_url($rule);
-			if (!is_array($source) || str_contains((string) ($source['host'] ?? ''), '*')) {
+			if (!is_array($source) || !isset($source['host']) || str_contains($source['host'], '*')) {
 				continue;
 			}
 			if (strtolower($source['host']) !== strtolower($script['host']) || ($source['port'] ?? 443) !== ($script['port'] ?? 443)) {

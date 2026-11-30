@@ -19,9 +19,12 @@ use iikiti\CMS\Web\Routing\PublicContentRouteResolver;
 use iikiti\CMS\Web\Template\Rule\ObjectTypeRule;
 use iikiti\CMS\Web\Template\TemplateResolutionContext;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class CustomContentTypeIntegrationTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	private EntityManagerInterface $entityManager;
 	private Connection $connection;
 	private DatabaseTableNameResolver $tables;
@@ -31,16 +34,16 @@ final class CustomContentTypeIntegrationTest extends KernelTestCase
 	protected function setUp(): void
 	{
 		self::bootKernel();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
-		$this->tables = self::getContainer()->get(DatabaseTableNameResolver::class);
-		self::getContainer()->get(PublishedContentContext::class)->reset();
+		$this->tables = self::getService(DatabaseTableNameResolver::class);
+		self::getService(PublishedContentContext::class)->reset();
 		$this->connection->beginTransaction();
 	}
 
 	protected function tearDown(): void
 	{
-		self::getContainer()->get(PublishedContentContext::class)->reset();
+		self::getService(PublishedContentContext::class)->reset();
 		if ($this->connection->isTransactionActive()) {
 			$this->connection->rollBack();
 		}
@@ -58,7 +61,7 @@ final class CustomContentTypeIntegrationTest extends KernelTestCase
 
 	public function testValidatorRejectsReDoSAndOversizedPayloadsAndSanitizesRichText(): void
 	{
-		$validator = self::getContainer()->get(CustomContentEntryValidator::class);
+		$validator = self::getService(CustomContentEntryValidator::class);
 
 		// Valid schema
 		$schema = $validator->validateAndNormalizeSchema([
@@ -96,9 +99,9 @@ final class CustomContentTypeIntegrationTest extends KernelTestCase
 
 	public function testDynamicPropertyRegistryEntryRoutingAndObjectTypeRule(): void
 	{
-		$tableNames = self::getContainer()->get(DatabaseTableNameResolver::class);
-		$registry = self::getContainer()->get(ObjectPropertyDefinitionRegistry::class);
-		$routeResolver = self::getContainer()->get(PublicContentRouteResolver::class);
+		$tableNames = self::getService(DatabaseTableNameResolver::class);
+		$registry = self::getService(ObjectPropertyDefinitionRegistry::class);
+		$routeResolver = self::getService(PublicContentRouteResolver::class);
 		$rule = new ObjectTypeRule();
 
 		$ctSlug = 'study_'.bin2hex(random_bytes(3));
@@ -164,7 +167,7 @@ final class CustomContentTypeIntegrationTest extends KernelTestCase
 
 		// Validate all 15 supported field types in CustomContentEntryValidator
 		/** @var \iikiti\CMS\Web\CustomContent\CustomContentEntryValidator $validator */
-		$validator = self::getContainer()->get(\iikiti\CMS\Web\CustomContent\CustomContentEntryValidator::class);
+		$validator = self::getService(\iikiti\CMS\Web\CustomContent\CustomContentEntryValidator::class);
 		$allFieldsCt = new ContentTypeDefinition();
 		$allFieldsCt->setProperties(new ArrayCollection());
 		$allFieldsCt->setSiteId(1);

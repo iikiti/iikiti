@@ -53,7 +53,12 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 
 	public function getCreator(DbObject $object): ?User
 	{
-		return $this->getEntityManager()->getRepository(User::class)->find($object->getCreatorId());
+		$creatorId = $object->getCreatorId();
+		if (null === $creatorId) {
+			return null;
+		}
+
+		return $this->getEntityManager()->getRepository(User::class)->find($creatorId);
 	}
 
 	/**
@@ -361,8 +366,10 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		return $this->_withPublishedScope($options, function () use ($qb, $context): ?object {
 			$query = $qb->getQuery();
 			$this->_applyCache($query, $context);
+			/** @var T|null $result */
+			$result = $query->getOneOrNullResult();
 
-			return $query->getOneOrNullResult();
+			return $result;
 		});
 	}
 
@@ -540,11 +547,13 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 			$rcmd = $cmd;
 		}
 
-		return array_find_key($rcmd->discriminatorMap, fn ($name) => $name == $cmd->getName());
+		$key = array_find_key($rcmd->discriminatorMap, fn ($name) => $name == $cmd->getName());
+
+		return is_string($key) ? $key : null;
 	}
 
 	/**
-	 * @param array<int|string> $arguments
+	 * @param list<mixed> $arguments
 	 *
 	 * @return T|array<T>|null
 	 */

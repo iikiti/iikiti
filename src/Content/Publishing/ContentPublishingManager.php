@@ -381,6 +381,7 @@ final readonly class ContentPublishingManager
 		return $instance;
 	}
 
+	/** @param 'read'|'write'|'publish' $action */
 	private function resolveAndAuthorize(string $type, int $id, User $actor, string $action): ContentWorkflowSubject
 	{
 		$normalized = $this->types->normalizeTypeAlias($type);

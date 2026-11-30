@@ -29,8 +29,10 @@ final class PluginAutoloaderTest extends TestCase
 	public function testRegisterPluginMapsNamespaceToSourceDirectory(): void
 	{
 		$class = 'Acme\\Fixture\\Auto'.bin2hex(random_bytes(3));
-		$short = substr($class, strrpos($class, '\\') + 1);
-		$namespace = substr($class, 0, strrpos($class, '\\'));
+		$pos = strrpos($class, '\\');
+		self::assertIsInt($pos);
+		$short = substr($class, $pos + 1);
+		$namespace = substr($class, 0, $pos);
 
 		file_put_contents($this->tmp.'/src/'.$short.'.php', "<?php\nnamespace {$namespace};\nclass {$short} {}\n");
 

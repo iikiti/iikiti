@@ -18,9 +18,12 @@ use iikiti\CMS\Web\BlockEditor\Workflow\DraftPublishWorkflow;
 use iikiti\CMS\Web\Page\PagePathManager;
 use iikiti\CMS\Web\Routing\PublicContentRouteResolver;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class PageTreeAndLocaleIntegrationTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	private EntityManagerInterface $entityManager;
 	private Connection $connection;
 	private DatabaseTableNameResolver $tables;
@@ -30,16 +33,16 @@ final class PageTreeAndLocaleIntegrationTest extends KernelTestCase
 	protected function setUp(): void
 	{
 		self::bootKernel();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
-		$this->tables = self::getContainer()->get(DatabaseTableNameResolver::class);
-		self::getContainer()->get(PublishedContentContext::class)->reset();
+		$this->tables = self::getService(DatabaseTableNameResolver::class);
+		self::getService(PublishedContentContext::class)->reset();
 		$this->connection->beginTransaction();
 	}
 
 	protected function tearDown(): void
 	{
-		self::getContainer()->get(PublishedContentContext::class)->reset();
+		self::getService(PublishedContentContext::class)->reset();
 		if ($this->connection->isTransactionActive()) {
 			$this->connection->rollBack();
 		}
@@ -56,7 +59,7 @@ final class PageTreeAndLocaleIntegrationTest extends KernelTestCase
 
 	public function testHierarchyPathSyncReparentCascadeAndReservedPrefixes(): void
 	{
-		$pathManager = self::getContainer()->get(PagePathManager::class);
+		$pathManager = self::getService(PagePathManager::class);
 
 		$parent = $this->createPage(1, 'Docs', 'docs-'.bin2hex(random_bytes(3)));
 		$pathManager->syncPageAndDescendants($parent);
@@ -83,9 +86,9 @@ final class PageTreeAndLocaleIntegrationTest extends KernelTestCase
 
 	public function testSitemapBatchPrefersPagePathAndLocalizedVariantsSave(): void
 	{
-		$pathManager = self::getContainer()->get(PagePathManager::class);
-		$pagesRepo = self::getContainer()->get(PageRepository::class);
-		$workflow = self::getContainer()->get(DraftPublishWorkflow::class);
+		$pathManager = self::getService(PagePathManager::class);
+		$pagesRepo = self::getService(PageRepository::class);
+		$workflow = self::getService(DraftPublishWorkflow::class);
 
 		$parent = $this->createPage(1, 'Blog', 'blog-'.bin2hex(random_bytes(3)));
 		$pathManager->syncPageAndDescendants($parent);

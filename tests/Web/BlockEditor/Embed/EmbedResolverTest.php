@@ -22,7 +22,7 @@ final class EmbedResolverTest extends TestCase
 	private function resolver(array $responses = []): EmbedResolver
 	{
 		$http = new MockHttpClient(array_map(
-			static fn (array $r): MockResponse => new MockResponse(json_encode($r)),
+			static fn (array $r): MockResponse => new MockResponse(json_encode($r, JSON_THROW_ON_ERROR)),
 			$responses
 		));
 

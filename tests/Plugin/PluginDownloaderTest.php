@@ -114,6 +114,8 @@ final class PluginDownloaderTest extends TestCase
 			'acme-theme' => '1.5.0',
 		]);
 
+		self::assertIsArray($updates['acme-blog']);
+		self::assertIsArray($updates['acme-theme']);
 		self::assertSame('2.0.0', $updates['acme-blog']['version']);
 		self::assertSame('2.0.0', $updates['acme-theme']['version']);
 	}

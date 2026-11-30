@@ -134,8 +134,6 @@ final class ReusableBlockUsageSubscriber implements ResetInterface
 
 	private function isTrackedProperty(ObjectProperty $property): bool
 	{
-		$name = $property->getName();
-
-		return null !== $name && in_array($name, ReusableBlockUsageIndexer::TRACKED_PROPERTY_NAMES, true);
+		return in_array($property->getName(), ReusableBlockUsageIndexer::TRACKED_PROPERTY_NAMES, true);
 	}
 }

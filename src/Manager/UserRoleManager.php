@@ -39,6 +39,9 @@ class UserRoleManager
 	{
 		$newRoles = [];
 		foreach ($roles as $role) {
+			if (!is_int($role) && !is_string($role)) {
+				continue;
+			}
 			$roleEnum = UserRoleEnum::tryFrom($role);
 			if (null === $roleEnum) {
 				continue;
@@ -50,9 +53,9 @@ class UserRoleManager
 	}
 
 	/**
-	 * @param array<string,EnumCase> $roles
+	 * @param array<int|string,EnumCase> $roles
 	 *
-	 * @return array<string,string>
+	 * @return array<int|string,string>
 	 */
 	public static function convertEnumsToStrings(array $roles): array
 	{

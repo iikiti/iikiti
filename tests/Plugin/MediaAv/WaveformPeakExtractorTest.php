@@ -48,6 +48,9 @@ final class WaveformPeakExtractorTest extends TestCase
 
 		$silence = str_repeat("\x00\x00", 240);
 		$silentPeaks = $extractor->computePeaks($silence, 120);
+		if ([] === $silentPeaks) {
+			self::fail('Expected non-empty peaks.');
+		}
 		self::assertCount(120, $silentPeaks);
 		self::assertSame(0.0, max($silentPeaks));
 

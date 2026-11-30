@@ -40,6 +40,7 @@ final class LucideIconSetTest extends TestCase
 	public function testMarksSvgDecorativeForAssistiveTech(): void
 	{
 		$svg = (new LucideIconSet())->svg('box');
+		$this->assertIsString($svg);
 
 		$this->assertStringContainsString('aria-hidden="true"', $svg);
 		$this->assertStringContainsString('focusable="false"', $svg);
@@ -48,6 +49,7 @@ final class LucideIconSetTest extends TestCase
 	public function testEscapesHostileColourValue(): void
 	{
 		$svg = (new LucideIconSet())->svg('box', 24, '"><script>alert(1)</script>');
+		$this->assertIsString($svg);
 
 		$this->assertStringNotContainsString('<script>', $svg);
 		$this->assertStringContainsString('&quot;&gt;', $svg);
@@ -56,6 +58,7 @@ final class LucideIconSetTest extends TestCase
 	public function testClampsNonPositiveSizeToOne(): void
 	{
 		$svg = (new LucideIconSet())->svg('box', 0);
+		$this->assertIsString($svg);
 
 		$this->assertStringContainsString('width="1px"', $svg);
 	}
@@ -63,6 +66,7 @@ final class LucideIconSetTest extends TestCase
 	public function testOmittedSizeSizesToContainerInEm(): void
 	{
 		$svg = (new LucideIconSet())->svg('box');
+		$this->assertIsString($svg);
 
 		$this->assertStringContainsString('width="1em"', $svg);
 		$this->assertStringContainsString('height="1em"', $svg);
@@ -70,8 +74,12 @@ final class LucideIconSetTest extends TestCase
 
 	public function testStrokeWidthIsFormattedWithoutTrailingZeros(): void
 	{
-		$this->assertStringContainsString('stroke-width="2"', (new LucideIconSet())->svg('box', 24, 'currentColor', 2.0));
-		$this->assertStringContainsString('stroke-width="1.5"', (new LucideIconSet())->svg('box', 24, 'currentColor', 1.5));
+		$svgTwo = (new LucideIconSet())->svg('box', 24, 'currentColor', 2.0);
+		$svgHalf = (new LucideIconSet())->svg('box', 24, 'currentColor', 1.5);
+		$this->assertIsString($svgTwo);
+		$this->assertIsString($svgHalf);
+		$this->assertStringContainsString('stroke-width="2"', $svgTwo);
+		$this->assertStringContainsString('stroke-width="1.5"', $svgHalf);
 	}
 
 	public function testGlyphReturnsNumericReferenceForKnownIcon(): void

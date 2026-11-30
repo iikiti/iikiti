@@ -62,7 +62,7 @@ final class CspReportController extends AppController
 
 		$entity = new CspReport();
 		if (SiteRegistry::hasCurrent()) {
-			$entity->setSiteId(SiteRegistry::getCurrent()->getId());
+			$entity->setSiteId(SiteRegistry::getCurrent()->getId() ?? 0);
 		}
 		$entity->setClientIp($this->boundedString($ip, 64));
 		$entity->setUserAgent($this->boundedString($request->headers->get('User-Agent'), 255));

@@ -30,8 +30,12 @@ final class MfaWiringTest extends KernelTestCase
 		$mfaRoute = $routes->get('mfa_challenge');
 		$this->assertNotNull($mfaRoute);
 		$this->assertSame('/api/auth/mfa/challenge', $mfaRoute->getPath());
-		$this->assertSame('/api/forms/{workflow}', $routes->get('multi_step_form')->getPath());
-		$this->assertSame('/api/forms/db/{workflow}', $routes->get('multi_step_form_db')->getPath());
+		$multiStepRoute = $routes->get('multi_step_form');
+		$multiStepDbRoute = $routes->get('multi_step_form_db');
+		$this->assertNotNull($multiStepRoute);
+		$this->assertNotNull($multiStepDbRoute);
+		$this->assertSame('/api/forms/{workflow}', $multiStepRoute->getPath());
+		$this->assertSame('/api/forms/db/{workflow}', $multiStepDbRoute->getPath());
 		$loginRoute = $routes->get('api_auth_login');
 		$this->assertNotNull($loginRoute);
 		$this->assertSame('/api/auth/login', $loginRoute->getPath());

@@ -141,7 +141,7 @@ class SearchFilter
 	 */
 	public function getRequiredRoles(): array
 	{
-		return $this->requiredRoles ?? [];
+		return array_values($this->requiredRoles ?? []);
 	}
 
 	/**

@@ -35,6 +35,7 @@ use iikiti\CMS\State\Processor\FirewallTrustedAutomationProcessor;
 use iikiti\CMS\State\Processor\PluginConfigurationProcessor;
 use iikiti\CMS\State\Processor\PluginProcessor;
 use iikiti\CMS\State\Processor\RoleProcessor;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Transfer\SiteTransferImportService;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -53,6 +54,8 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 final class Symfony82HardeningKernelTest extends WebTestCase
 {
+	use ContainerServiceTrait;
+
 	private KernelBrowser $client;
 	private EntityManagerInterface $entityManager;
 
@@ -60,7 +63,7 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 	{
 		$this->client = static::createClient();
 		$this->client->disableReboot();
-		$this->entityManager = static::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->entityManager->getConnection()->beginTransaction();
 	}
 
@@ -137,7 +140,7 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 
 	public function testEntityExistsRejectsNonNumericSiteIdWithoutPostgreSql500(): void
 	{
-		$validator = static::getContainer()->get(ValidatorInterface::class);
+		$validator = self::getService(ValidatorInterface::class);
 
 		$pluginViolations = $validator->validate(new PluginConfigurationOperation(slug: 'demo', siteId: 'abc'));
 		self::assertGreaterThan(0, count($pluginViolations));
@@ -192,7 +195,7 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 		]);
 		self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
 
-		$tokenRepo = static::getContainer()->get(ApiTokenRepository::class);
+		$tokenRepo = self::getService(ApiTokenRepository::class);
 		self::assertNull($tokenRepo->findOneBy(['token' => $issuedSecret], options: ['cache' => false]));
 
 		$this->client->request('POST', '/api/auth/session-token', server: [
@@ -267,7 +270,7 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 		$requestStack->push($publicSiteRequest);
 		try {
 			self::resetSiteRegistry();
-			static::getContainer()->get(SiteRegistry::class)->initializeForRequest();
+			self::getService(SiteRegistry::class)->initializeForRequest();
 			self::assertSame($site->getId(), SiteRegistry::getCurrent()->getId());
 		} finally {
 			$requestStack->pop();
@@ -338,7 +341,9 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 	{
 		$container = static::getContainer();
 		$admin = $this->createUser('lock-admin-'.bin2hex(random_bytes(4)), [0 => ['ROLE_SUPER_ADMIN']]);
-		$container->get('security.token_storage')->setToken(new UsernamePasswordToken($admin, 'main', ['ROLE_SUPER_ADMIN']));
+		$tokenStorage = $container->get('security.token_storage');
+		self::assertInstanceOf(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class, $tokenStorage);
+		$tokenStorage->setToken(new UsernamePasswordToken($admin, 'main', ['ROLE_SUPER_ADMIN']));
 
 		$job = new BatchJob('import', 'site_transfer_import', 1, $admin->getId(), 3, true);
 		$job->setStatus(BatchJob::STATUS_PAUSED);
@@ -351,20 +356,19 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 		$contendedFactory = $this->createStub(LockFactory::class);
 		$contendedFactory->method('createLock')->willReturn($contendedLock);
 
-		/** @var SiteTransferController $transferController */
-		$transferController = $container->get(SiteTransferController::class);
+		$transferController = self::getService(SiteTransferController::class);
 		$conflict = $transferController->refreshImportCredentials(
 			10,
 			Request::create('/api/admin/site-transfer/imports/10/credentials', 'POST', content: '{"sourceToken":"x"}'),
 			$emStub,
-			$container->get(BatchAccessPolicy::class),
-			$container->get(SiteTransferImportService::class),
+			self::getService(BatchAccessPolicy::class),
+			self::getService(SiteTransferImportService::class),
 			$contendedFactory,
 		);
 		self::assertSame(Response::HTTP_CONFLICT, $conflict->getStatusCode());
 
 		$processor = new FirewallRulePackActivationProcessor(
-			$container->get(FirewallRulePackStore::class),
+			self::getService(FirewallRulePackStore::class),
 			null,
 			$contendedFactory,
 		);

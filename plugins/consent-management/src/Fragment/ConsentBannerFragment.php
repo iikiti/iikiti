@@ -29,10 +29,12 @@ final class ConsentBannerFragment implements FragmentProviderInterface
 
 	public function render(FragmentContext $context): FragmentResult
 	{
-		$config = $this->consentService?->publicConfig($context->site) ?? [
-			'version' => 1,
-			'default_categories' => ['necessary' => true, 'analytics' => false, 'marketing' => false],
-		];
+		$config = (null !== $this->consentService && null !== $context->site)
+			? $this->consentService->publicConfig($context->site)
+			: [
+				'version' => 1,
+				'default_categories' => ['necessary' => true, 'analytics' => false, 'marketing' => false],
+			];
 		$configJson = json_encode(
 			$config,
 			JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT,

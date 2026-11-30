@@ -9,9 +9,12 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Test\MessengerAssertionsTrait;
 use Symfony\Component\Messenger\BatchDispatcher;
 use Symfony\Component\Messenger\MessageBusInterface;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class MessengerBatchDispatchTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	use MessengerAssertionsTrait;
 
 	public function testBatchDispatcherQueuesMessagesOnInMemoryBatchTransport(): void
@@ -19,7 +22,7 @@ final class MessengerBatchDispatchTest extends KernelTestCase
 		self::bootKernel();
 
 		/** @var MessageBusInterface $bus */
-		$bus = self::getContainer()->get(MessageBusInterface::class);
+		$bus = self::getService(MessageBusInterface::class);
 		$dispatcher = new BatchDispatcher($bus);
 		$dispatcher->dispatch([
 			new ProcessBatchItem('batch-item-1'),

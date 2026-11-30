@@ -25,6 +25,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 /**
  * Verifies the PostgreSQL SQL prefilter (site scoping + global templates) and
@@ -32,6 +33,8 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
  */
 final class SearchReplaceIntegrationTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	private const SCHEMA = 'iikiti_iikiti';
 
 	private EntityManagerInterface $entityManager;
@@ -42,7 +45,7 @@ final class SearchReplaceIntegrationTest extends KernelTestCase
 	protected function setUp(): void
 	{
 		self::bootKernel();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
 	}
 
@@ -96,7 +99,7 @@ final class SearchReplaceIntegrationTest extends KernelTestCase
 		$stubConnection->method('fetchOne')->willReturn((string) $user->getId());
 
 		$handler = new SearchReplaceBatchHandler(
-			self::getContainer()->get(SearchReplaceTargetApplier::class),
+			self::getService(SearchReplaceTargetApplier::class),
 			$this->entityManager,
 			$stubConnection,
 			new DatabaseTableNameResolver($stubConnection, self::SCHEMA),
@@ -109,9 +112,9 @@ final class SearchReplaceIntegrationTest extends KernelTestCase
 			$this->createStub(MessageBusInterface::class),
 			new EventDispatcher(),
 			new DatabaseTableNameResolver($stubConnection, self::SCHEMA),
-			self::getContainer()->get(SiteRegistry::class),
+			self::getService(SiteRegistry::class),
 			$this->createStub(TokenStorageInterface::class),
-			self::getContainer()->get(BatchAccessPolicy::class),
+			self::getService(BatchAccessPolicy::class),
 		);
 		$context = new BatchMessageContext('batch-1', 'item-1', 'key-1', $batchManager);
 		$handler->handle(new BatchMessage('item-1', SearchReplaceService::BATCH_MESSAGE_TYPE, [

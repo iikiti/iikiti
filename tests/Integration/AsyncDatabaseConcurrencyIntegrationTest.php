@@ -205,7 +205,8 @@ final class AsyncDatabaseConcurrencyIntegrationTest extends TestCase
 		$this->insertProperty($pageId, 'template_id', $templateId);
 
 		// Resolve exact widget fragment IDs from the API manifest before spawning workers.
-		$appSecret = (string) ($kernel->getContainer()->getParameter('kernel.secret') ?: '88329482d392f');
+		$rawSecret = $kernel->getContainer()->getParameter('kernel.secret');
+		$appSecret = is_string($rawSecret) && '' !== $rawSecret ? $rawSecret : '88329482d392f';
 		$keyringJson = (string) ($_SERVER['GUEST_API_TOKEN_KEYRING'] ?? getenv('GUEST_API_TOKEN_KEYRING') ?: '');
 		$activeKeyId = (string) ($_SERVER['GUEST_API_TOKEN_ACTIVE_KEY_ID'] ?? getenv('GUEST_API_TOKEN_ACTIVE_KEY_ID') ?: 'test');
 		/** @var array<string,string> $decodedKeys */

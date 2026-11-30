@@ -68,8 +68,10 @@ final class TemplateResource
 
 	public static function fromEntity(Template $template): self
 	{
+		$id = $template->getId();
+
 		return new self(
-			id: $template->getId(),
+			id: null !== $id ? (int) $id : null,
 			title: $template->getTitle(),
 			layout: $template->getLayout(),
 			regions: $template->getRegions() ?: null,

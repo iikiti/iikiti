@@ -10,7 +10,7 @@ class WorkflowManager
 	private EventDispatcherInterface $eventDispatcher;
 	/** @var array<string,WorkflowInterface> */
 	private array $workflows = [];
-	/** @var array<string,array<int,StepProviderInterface>> */
+	/** @var array<string,list<callable(WorkflowInterface, array<string,mixed>): mixed>> */
 	private array $stepProviders = [];
 
 	public function __construct(EventDispatcherInterface $eventDispatcher)

@@ -15,7 +15,7 @@ interface LocaleAwareSaveWorkflowInterface extends SaveWorkflowInterface
 	/**
 	 * @param array<string,list<array<string,mixed>>> $tree
 	 *
-	 * @return array<string, mixed>
+	 * @return array{ok:bool, version:int, conflict:bool}|array{ok:false, status?:int, conflict:false, error:string, violations:non-empty-list<array{region:string, index:int, type:string}>}
 	 */
 	public function saveForLocale(
 		string $contextType,
@@ -27,7 +27,7 @@ interface LocaleAwareSaveWorkflowInterface extends SaveWorkflowInterface
 	): array;
 
 	/**
-	 * @return array<string, mixed>
+	 * @return array{ok:bool, version?:int}
 	 */
 	public function publishForLocale(
 		string $contextType,

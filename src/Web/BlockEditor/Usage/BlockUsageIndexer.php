@@ -45,7 +45,7 @@ final class BlockUsageIndexer implements BlockUsageIndexInterface
 				foreach ($trees as $nodes) {
 					/** @var mixed $nodes */
 					if (is_array($nodes)) {
-						$counts = $this->walk($nodes, 'template', $contextId, $counts);
+						$counts = $this->walk(array_values($nodes), 'template', $contextId, $counts);
 					}
 				}
 			}
@@ -64,7 +64,7 @@ final class BlockUsageIndexer implements BlockUsageIndexInterface
 			foreach ($value as $nodes) {
 				/** @var mixed $nodes */
 				if (is_array($nodes)) {
-					$counts = $this->walk($nodes, 'object', $contextId, $counts);
+					$counts = $this->walk(array_values($nodes), 'object', $contextId, $counts);
 				}
 			}
 		}
@@ -117,7 +117,7 @@ final class BlockUsageIndexer implements BlockUsageIndexInterface
 			}
 			$children = $node['children'] ?? null;
 			if (is_array($children)) {
-				$counts = $this->walk($children, $contextType, $contextId, $counts);
+				$counts = $this->walk(array_values($children), $contextType, $contextId, $counts);
 			}
 		}
 

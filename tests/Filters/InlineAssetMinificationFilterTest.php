@@ -470,6 +470,19 @@ final class InlineAssetMinificationFilterTest extends TestCase
 		self::assertCount(1, $cache->getValues());
 	}
 
+	public function testCssFilterFailsClosedWithoutWarningsOnComplexWhereSelector(): void
+	{
+		$css = 'body.forma-theme :where(button, .forma-button) { color: red; }';
+		$response = new Response(sprintf('<!doctype html><html><head><style>%s</style></head><body></body></html>', $css));
+		$event = $this->responseEvent(new Request(), $response);
+
+		$this->cssFilter()->filter($event);
+
+		$content = $response->getContent();
+		self::assertIsString($content);
+		self::assertStringContainsString('body.forma-theme :where(button, .forma-button)', $content);
+	}
+
 	public function testOutputParserSkipsExceptionResponsesWithDebugExceptionHeaders(): void
 	{
 		$parser = new OutputParser();

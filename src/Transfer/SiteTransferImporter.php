@@ -318,7 +318,7 @@ final class SiteTransferImporter
 		$asset->setOriginalName(isset($assetInfo['originalName']) ? (string) $assetInfo['originalName'] : null);
 		$asset->setExternalUri(is_string($externalUri) ? $externalUri : null);
 		if (null !== $storageKey) {
-			$asset->setStorageKey($storageKey)->setSize($size)->setChecksum($checksum);
+			$asset->setStorageKey($storageKey)->setSize($size)->setChecksum(false !== $checksum ? $checksum : null);
 		}
 		$asset->setProcessingStatus('complete');
 		foreach (($record['properties'] ?? []) as $name => $value) {

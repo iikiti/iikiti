@@ -107,6 +107,7 @@ final readonly class ContentWorkflowSubjectResolver implements WorkflowSubjectRe
 		return $objectSiteId === (int) $siteId;
 	}
 
+	/** @param 'read'|'write'|'publish' $action */
 	public function authorizeActor(User $actor, ContentWorkflowSubject $subject, string $action): bool
 	{
 		if ($this->accessPolicy->isGlobalAdmin($actor)) {

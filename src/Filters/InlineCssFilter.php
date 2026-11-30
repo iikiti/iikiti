@@ -111,6 +111,13 @@ final class InlineCssFilter extends AbstractFilter
 
 	private function minifySource(string $source): ?string
 	{
+		// Fail closed on parser warnings/notices (e.g. php-css-typed-om v3.0.0
+		// CSSSelectorList::parseComplexSelector() on `body.forma-theme :where(...)`)
+		// so unminified CSS is preserved intact without corrupted selectors.
+		set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
+			throw new \ErrorException($message, 0, $severity, $file, $line);
+		}, E_WARNING | E_NOTICE | E_USER_WARNING | E_USER_NOTICE);
+
 		try {
 			$stylesheet = CSSStyleSheet::parse($source);
 			if ([] !== $stylesheet->getParseErrors()) {
@@ -130,6 +137,8 @@ final class InlineCssFilter extends AbstractFilter
 			));
 		} catch (\Throwable) {
 			return null;
+		} finally {
+			restore_error_handler();
 		}
 	}
 }

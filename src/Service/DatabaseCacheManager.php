@@ -207,6 +207,6 @@ class DatabaseCacheManager
 			return 0;
 		}
 
-		return SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent()->getId() : 0;
+		return SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
 	}
 }

@@ -17,9 +17,12 @@ use iikiti\CMS\Web\Template\TemplateLayoutCatalog;
 use iikiti\CMS\Web\Template\TemplateValidator;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 {
+	use ContainerServiceTrait;
+
 	private EntityManagerInterface $entityManager;
 	private Connection $connection;
 	private DatabaseTableNameResolver $tables;
@@ -29,9 +32,9 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 	protected function setUp(): void
 	{
 		self::bootKernel();
-		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
+		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
-		$this->tables = self::getContainer()->get(DatabaseTableNameResolver::class);
+		$this->tables = self::getService(DatabaseTableNameResolver::class);
 	}
 
 	protected function tearDown(): void
@@ -51,8 +54,8 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 
 	public function testTemplateLayoutCatalogAndValidator(): void
 	{
-		$catalog = self::getContainer()->get(TemplateLayoutCatalog::class);
-		$validator = self::getContainer()->get(TemplateValidator::class);
+		$catalog = self::getService(TemplateLayoutCatalog::class);
+		$validator = self::getService(TemplateValidator::class);
 
 		self::assertNotEmpty($catalog->layouts());
 		self::assertTrue($catalog->hasLayout(Template::DEFAULT_LAYOUT));
@@ -64,12 +67,12 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 
 	public function testTemplateProcessorCreatePreservesAssociativeBlockKeys(): void
 	{
-		self::getContainer()->get(SiteRegistry::class)->ensureInitialized();
+		self::getService(SiteRegistry::class)->ensureInitialized();
 		$site = new Site();
 		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($site, 1);
 		SiteRegistry::pushSite($site);
 
-		$processor = self::getContainer()->get(TemplateProcessor::class);
+		$processor = self::getService(TemplateProcessor::class);
 		$operation = new \ApiPlatform\Metadata\Post(name: 'admin_template_create');
 
 		$resource = new TemplateResource(
@@ -100,12 +103,12 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 
 	public function testTemplateProcessorRejectsInvalidLayout(): void
 	{
-		self::getContainer()->get(SiteRegistry::class)->ensureInitialized();
+		self::getService(SiteRegistry::class)->ensureInitialized();
 		$site = new Site();
 		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($site, 1);
 		SiteRegistry::pushSite($site);
 
-		$processor = self::getContainer()->get(TemplateProcessor::class);
+		$processor = self::getService(TemplateProcessor::class);
 		$operation = new \ApiPlatform\Metadata\Post(name: 'admin_template_create');
 
 		$this->expectException(BadRequestHttpException::class);
@@ -114,12 +117,12 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 
 	public function testTemplateRepositoryFindBySiteWithPropertiesIncludesSiteAndGlobalTemplates(): void
 	{
-		self::getContainer()->get(SiteRegistry::class)->ensureInitialized();
+		self::getService(SiteRegistry::class)->ensureInitialized();
 		$site = new Site();
 		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($site, 1);
 		SiteRegistry::pushSite($site);
 
-		$processor = self::getContainer()->get(TemplateProcessor::class);
+		$processor = self::getService(TemplateProcessor::class);
 		$operation = new \ApiPlatform\Metadata\Post(name: 'admin_template_create');
 
 		/** @var TemplateResource $siteCreated */
@@ -151,7 +154,7 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 
 		$this->entityManager->clear();
 
-		$repository = self::getContainer()->get(\iikiti\CMS\Repository\Object\TemplateRepository::class);
+		$repository = self::getService(\iikiti\CMS\Repository\Object\TemplateRepository::class);
 		$templates = $repository->findBySiteWithProperties($site);
 
 		$returnedIds = array_map(static fn (Template $t): int => (int) $t->getId(), $templates);
@@ -167,21 +170,21 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 
 	public function testPublishedQueryBuilderOptionsAndAccessExtensionAvoidInlineValues(): void
 	{
-		$repository = self::getContainer()->get(\iikiti\CMS\Repository\Object\TemplateRepository::class);
+		$repository = self::getService(\iikiti\CMS\Repository\Object\TemplateRepository::class);
 
 		$publishedQb = $repository->createQueryBuilder('o', null, ['filterBySite' => false, 'filterByPublished' => true]);
 		$publishedQuery = $publishedQb->getQuery();
-		self::assertStringContainsString(':_pubPublished', $publishedQuery->getDQL());
+		self::assertStringContainsString(':_pubPublished', (string) $publishedQuery->getDQL());
 		self::assertTrue($publishedQuery->getParameter('_pubPublished')?->getValue());
 
 		$user = new \iikiti\CMS\Entity\Object\User();
 		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($user, 42);
 		$accessQb = $repository->createQueryBuilder('o', null, ['filterBySite' => false, 'accessibleTo' => $user]);
 		$accessQuery = $accessQb->getQuery();
-		self::assertStringContainsString(':_accessPublished', $accessQuery->getDQL());
+		self::assertStringContainsString(':_accessPublished', (string) $accessQuery->getDQL());
 		self::assertTrue($accessQuery->getParameter('_accessPublished')?->getValue());
 
-		$extension = self::getContainer()->get(\iikiti\CMS\Content\Publishing\PublishableObjectAccessExtension::class);
+		$extension = self::getService(\iikiti\CMS\Content\Publishing\PublishableObjectAccessExtension::class);
 		$apiQb = $repository->createQueryBuilder('o', null, ['filterBySite' => false]);
 		$extension->applyToCollection(
 			$apiQb,

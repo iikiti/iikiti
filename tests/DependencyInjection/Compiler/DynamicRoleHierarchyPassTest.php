@@ -20,8 +20,8 @@ final class DynamicRoleHierarchyPassTest extends TestCase
 		$pass->process($container);
 
 		$merged = $container->getParameter('security.role_hierarchy.roles');
-
 		self::assertIsArray($merged);
+
 		// Static hierarchy
 		self::assertArrayHasKey('ROLE_SYSTEM', $merged);
 		self::assertSame(['ROLE_SUPER_ADMIN'], $merged['ROLE_SYSTEM']);
@@ -43,6 +43,7 @@ final class DynamicRoleHierarchyPassTest extends TestCase
 		$pass->process($container);
 
 		$merged = $container->getParameter('security.role_hierarchy.roles');
+		self::assertIsArray($merged);
 
 		$allRoles = UserRoleEnum::cases();
 		foreach ($allRoles as $case) {
@@ -72,6 +73,7 @@ final class DynamicRoleHierarchyPassTest extends TestCase
 		$pass->process($container);
 
 		$merged = $container->getParameter('security.role_hierarchy.roles');
+		self::assertIsArray($merged);
 
 		// The static chain is preserved from DynamicRoleHierarchy, not the
 		// arbitrary input parameter.

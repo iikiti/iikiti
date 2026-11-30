@@ -44,9 +44,15 @@ readonly class SearchActionProcessor implements ProcessorInterface
 		}
 
 		return match ($operation->getName()) {
-			'admin_search_index_create_table' => $this->createIndex($index),
-			'admin_search_index_drop_table' => $this->dropIndex($index),
-			'admin_search_index_rebuild_table' => $this->rebuildIndex($index),
+			'admin_search_index_create_table' => null !== $index
+				? $this->createIndex($index)
+				: throw new NotFoundHttpException('Search index id is required.'),
+			'admin_search_index_drop_table' => null !== $index
+				? $this->dropIndex($index)
+				: throw new NotFoundHttpException('Search index id is required.'),
+			'admin_search_index_rebuild_table' => null !== $index
+				? $this->rebuildIndex($index)
+				: throw new NotFoundHttpException('Search index id is required.'),
 			'admin_search_rebuild_all' => $this->rebuildAll($data),
 			'admin_search_config_init' => $this->initializeDefaults(),
 			default => $data,
@@ -55,8 +61,12 @@ readonly class SearchActionProcessor implements ProcessorInterface
 
 	private function createIndex(SearchIndex $index): SearchActionResource
 	{
+		$id = $index->getId();
+		if (null === $id) {
+			return $this->failure('Failed to create index: %s', 'Search index has no id.');
+		}
 		try {
-			$this->indexManager->createIndex($index->getId());
+			$this->indexManager->createIndex($id);
 
 			return $this->success('Created search index table for "%s".', $index->getSlug());
 		} catch (\Throwable $e) {
@@ -66,8 +76,12 @@ readonly class SearchActionProcessor implements ProcessorInterface
 
 	private function dropIndex(SearchIndex $index): SearchActionResource
 	{
+		$id = $index->getId();
+		if (null === $id) {
+			return $this->failure('Failed to drop index: %s', 'Search index has no id.');
+		}
 		try {
-			$this->indexManager->dropIndex($index->getId());
+			$this->indexManager->dropIndex($id);
 
 			return $this->success('Dropped search index table for "%s".', $index->getSlug());
 		} catch (\Throwable $e) {
@@ -77,8 +91,12 @@ readonly class SearchActionProcessor implements ProcessorInterface
 
 	private function rebuildIndex(SearchIndex $index): SearchActionResource
 	{
+		$id = $index->getId();
+		if (null === $id) {
+			return $this->failure('Failed to rebuild index: %s', 'Search index has no id.');
+		}
 		try {
-			$this->indexManager->rebuildIndex($index->getId());
+			$this->indexManager->rebuildIndex($id);
 
 			return $this->success('Rebuilt search index for "%s".', $index->getSlug());
 		} catch (\Throwable $e) {
@@ -148,7 +166,11 @@ readonly class SearchActionProcessor implements ProcessorInterface
 			$group = new SearchConfigGroup('default', 'Default Search Configuration');
 			$group->setDescription('Default search configuration group containing frontend and admin search indexes.');
 			$group->setSystem(true);
-			$group->setSearchIndexIds([$frontend->getId(), $admin->getId()]);
+			$indexIds = array_values(array_filter(
+				[$frontend->getId(), $admin->getId()],
+				static fn (int|string|null $id): bool => null !== $id
+			));
+			$group->setSearchIndexIds($indexIds);
 			$this->entityManager->persist($group);
 
 			$siteGroup = new SiteGroup('default', 'All Sites');

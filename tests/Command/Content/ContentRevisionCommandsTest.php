@@ -60,11 +60,17 @@ final class ContentRevisionCommandsTest extends TestCase
 
 	public function testAllSixCommandsDefineExpectedNames(): void
 	{
-		self::assertSame('iikiti:content:revisions:list', (new \ReflectionClass(RevisionsListCommand::class))->getAttributes()[0]->newInstance()->name);
-		self::assertSame('iikiti:content:revisions:show', (new \ReflectionClass(RevisionsShowCommand::class))->getAttributes()[0]->newInstance()->name);
-		self::assertSame('iikiti:content:revisions:diff', (new \ReflectionClass(RevisionsDiffCommand::class))->getAttributes()[0]->newInstance()->name);
-		self::assertSame('iikiti:content:revisions:restore', (new \ReflectionClass(RevisionsRestoreCommand::class))->getAttributes()[0]->newInstance()->name);
-		self::assertSame('iikiti:content:search-replace', (new \ReflectionClass(SearchReplaceCommand::class))->getAttributes()[0]->newInstance()->name);
-		self::assertSame('iikiti:content:revisions:prune', (new \ReflectionClass(RevisionsPruneCommand::class))->getAttributes()[0]->newInstance()->name);
+		$commandName = static function (string $class): string {
+			self::assertTrue(class_exists($class));
+			$attr = (new \ReflectionClass($class))->getAttributes(\Symfony\Component\Console\Attribute\AsCommand::class)[0]->newInstance();
+
+			return $attr->name;
+		};
+		self::assertSame('iikiti:content:revisions:list', $commandName(RevisionsListCommand::class));
+		self::assertSame('iikiti:content:revisions:show', $commandName(RevisionsShowCommand::class));
+		self::assertSame('iikiti:content:revisions:diff', $commandName(RevisionsDiffCommand::class));
+		self::assertSame('iikiti:content:revisions:restore', $commandName(RevisionsRestoreCommand::class));
+		self::assertSame('iikiti:content:search-replace', $commandName(SearchReplaceCommand::class));
+		self::assertSame('iikiti:content:revisions:prune', $commandName(RevisionsPruneCommand::class));
 	}
 }
