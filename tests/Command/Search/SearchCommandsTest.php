@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Tests\Command\Search;
 
 use iikiti\CMS\Api\BusinessApiClient;

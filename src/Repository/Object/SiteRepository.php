@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Repository\Object;
 
 use Doctrine\ORM\Query\Expr\Join;

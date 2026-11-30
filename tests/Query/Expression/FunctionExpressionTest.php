@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Tests\Query\Expression;
 
 use iikiti\CMS\Query\Exception\UnsupportedFeatureException;

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Admin;
 
 use iikiti\CMS\ApiResource\AdminApiResource;

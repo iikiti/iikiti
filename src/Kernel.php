@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS;
 
 use iikiti\CMS\DependencyInjection\Compiler\DynamicRoleHierarchyPass;

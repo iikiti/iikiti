@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Authentication\Event\Subscriber;
 
 use iikiti\CMS\Authentication\MfaPreferenceResolver;

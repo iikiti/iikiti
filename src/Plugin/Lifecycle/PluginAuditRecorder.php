@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Plugin\Lifecycle;
 
 use iikiti\CMS\Audit\AuditRecorder;

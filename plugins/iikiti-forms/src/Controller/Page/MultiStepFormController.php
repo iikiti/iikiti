@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\Extension\Forms\Controller\Page;
 
 use iikiti\CMS\Controller\AppController;

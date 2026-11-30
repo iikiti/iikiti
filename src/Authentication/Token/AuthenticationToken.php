@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Authentication\Token;
 
 use Symfony\Component\Security\Core\Authentication\Token\AbstractToken;

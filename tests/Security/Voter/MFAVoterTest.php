@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Tests\Security\Voter;
 
 use iikiti\CMS\Authentication\Token\AuthenticationToken;

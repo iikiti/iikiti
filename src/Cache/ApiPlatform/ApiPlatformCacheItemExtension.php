@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Cache\ApiPlatform;
 
 use ApiPlatform\Doctrine\Orm\Extension\QueryItemExtensionInterface;

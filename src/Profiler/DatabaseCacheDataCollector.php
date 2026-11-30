@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Profiler;
 
 use iikiti\CMS\Cache\StrategyMetadata;

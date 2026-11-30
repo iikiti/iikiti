@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Search\Strategy;
 
 use Doctrine\DBAL\Platforms\AbstractPlatform;

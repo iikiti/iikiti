@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Tests\Cache\Strategy;
 
 use Doctrine\ORM\AbstractQuery;

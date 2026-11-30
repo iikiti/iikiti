@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Query\DatabasePlatform;
 
 use Doctrine\DBAL\Connection;

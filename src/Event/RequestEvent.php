@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Event;
 
 use Symfony\Component\HttpKernel\Event\RequestEvent as EventRequestEvent;

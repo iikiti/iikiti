@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use iikiti\CMS\Kernel;
 use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\ErrorHandler\Debug;

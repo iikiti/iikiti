@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Query\DatabasePlatform\PostgreSQL;
 
 use Doctrine\DBAL\ParameterType;

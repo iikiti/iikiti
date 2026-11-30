@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\DependencyInjection\Compiler;
 
 use iikiti\CMS\Enum\UserRoleEnum;

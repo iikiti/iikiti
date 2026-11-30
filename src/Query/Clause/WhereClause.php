@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Query\Clause;
 
 use iikiti\CMS\Query\Expression\CompositeExpression;

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Entity\Plugin;
 
 use Doctrine\DBAL\Types\Types;

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Tests\Search\Entity;
 
 use iikiti\CMS\Search\Entity\SearchFilter;

@@ -15,6 +15,7 @@ return (new PhpCsFixer\Config())->
 		'class_definition' => [
 			'single_line' => false,
 		],
+		'declare_strict_types' => true,
 	])->
 	setFinder($finder)->
 	setIndent("\t")

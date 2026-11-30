@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Tests\Form\Type;
 
 use iikiti\CMS\Form\Type\DynamicFormType;

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\ApiResource;
 
 use Symfony\Component\Serializer\Attribute\Groups;

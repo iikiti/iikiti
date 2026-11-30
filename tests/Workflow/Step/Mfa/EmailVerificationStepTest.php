@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Tests\Workflow\Step\Mfa;
 
 use iikiti\CMS\Authentication\Mail\MfaCodeMailerInterface;

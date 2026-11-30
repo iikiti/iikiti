@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Workflow\Example;
 
 use iikiti\CMS\Workflow\Step\AbstractWorkflowStep;

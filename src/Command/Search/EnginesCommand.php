@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Command\Search;
 
 use iikiti\CMS\Search\Strategy\SearchEngineRegistry;

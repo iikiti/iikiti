@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Service;
 
 use Symfony\Component\DependencyInjection\Attribute\Autowire;

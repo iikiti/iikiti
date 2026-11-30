@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace iikiti\CMS\Query;
 
 use iikiti\CMS\Query\Exception\InlineValueException;
