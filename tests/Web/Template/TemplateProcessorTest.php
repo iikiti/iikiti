@@ -22,7 +22,7 @@ final class TemplateProcessorTest extends TestCase
 {
 	private function operation(string $name): \ApiPlatform\Metadata\Operation
 	{
-		$op = $this->createStub(\ApiPlatform\Metadata\Operation::class);
+		$op = self::createStub(\ApiPlatform\Metadata\Operation::class);
 		$op->method('getName')->willReturn($name);
 
 		return $op;
@@ -45,12 +45,12 @@ final class TemplateProcessorTest extends TestCase
 		$properties->setValue($user, new ArrayCollection());
 		$user->setProperty('roles', [0 => ['ROLE_SUPER_ADMIN']]);
 
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
 
-		$roleHierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$roleHierarchy = self::createStub(RoleHierarchyInterface::class);
 		$roleHierarchy->method('getReachableRoleNames')->willReturn(['ROLE_SUPER_ADMIN']);
-		$siteAccessPolicy = new SiteAccessPolicy($this->createStub(SiteRepository::class), $roleHierarchy);
+		$siteAccessPolicy = new SiteAccessPolicy(self::createStub(SiteRepository::class), $roleHierarchy);
 
 		return new TemplateProcessor($repo, $em, $security, siteAccessPolicy: $siteAccessPolicy);
 	}
@@ -61,7 +61,7 @@ final class TemplateProcessorTest extends TestCase
 		$em->expects(self::once())->method('persist')->with(self::isInstanceOf(Template::class));
 		$em->expects(self::once())->method('flush');
 
-		$repo = $this->createStub(TemplateRepository::class);
+		$repo = self::createStub(TemplateRepository::class);
 		$processor = $this->globalAdminProcessor($repo, $em);
 
 		$resource = new TemplateResource(
@@ -82,7 +82,7 @@ final class TemplateProcessorTest extends TestCase
 	{
 		$existing = $this->templateEntity('Old title');
 
-		$repo = $this->createStub(TemplateRepository::class);
+		$repo = self::createStub(TemplateRepository::class);
 		$repo->method('find')->willReturn($existing);
 
 		$em = $this->createMock(EntityManagerInterface::class);
@@ -103,9 +103,9 @@ final class TemplateProcessorTest extends TestCase
 
 	public function testUpdateThrowsWhenTemplateNotFound(): void
 	{
-		$repo = $this->createStub(TemplateRepository::class);
+		$repo = self::createStub(TemplateRepository::class);
 		$repo->method('find')->willReturn(null);
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$processor = new TemplateProcessor($repo, $em);
 
 		$this->expectException(NotFoundHttpException::class);

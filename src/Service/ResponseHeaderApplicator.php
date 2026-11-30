@@ -78,7 +78,7 @@ final readonly class ResponseHeaderApplicator
 			$html = $response->getContent();
 			if (is_string($html) && '' !== $html) {
 				$html = preg_replace_callback('/<(script|style)\b([^>]*?)\/?>/i', static function (array $matches) use ($nonce): string {
-					if (preg_match('/\bnonce\s*=/i', $matches[2])) {
+					if (1 === preg_match('/\bnonce\s*=/i', $matches[2])) {
 						return $matches[0];
 					}
 

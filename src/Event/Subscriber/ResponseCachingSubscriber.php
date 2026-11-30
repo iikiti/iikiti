@@ -34,7 +34,7 @@ class ResponseCachingSubscriber implements EventSubscriberInterface
 			return;
 		}
 
-		if (false == $event->isMainRequest()) {
+		if (false === $event->isMainRequest()) {
 			return;
 		}
 	}

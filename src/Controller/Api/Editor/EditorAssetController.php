@@ -136,7 +136,7 @@ final class EditorAssetController extends AppController
 			return $this->json(['error' => 'Site context is not available.'], Response::HTTP_NOT_FOUND);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		$checksum = is_array($payload) && isset($payload['checksum']) && is_string($payload['checksum'])
 			? strtolower(trim($payload['checksum']))
 			: '';

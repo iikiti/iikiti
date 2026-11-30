@@ -106,7 +106,7 @@ final readonly class SecretsApi
 
 	private function validateName(string $name): void
 	{
-		if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/D', $name)) {
+		if (1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/D', $name)) {
 			throw new \InvalidArgumentException('Secret property names must contain 1-128 safe ASCII characters.');
 		}
 	}

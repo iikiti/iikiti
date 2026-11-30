@@ -80,10 +80,21 @@ class PartitionedObjectStorageReferenceProbe
 
 class PartitionedObjectStorageTestSiteRepository extends SiteRepository
 {
-	public function __construct(private readonly Site $site)
+	private Site $site;
+
+	public static function forSite(Site $site): self
 	{
+		$repo = (new \ReflectionClass(self::class))->newInstanceWithoutConstructor();
+		$repo->site = $site;
+
+		return $repo;
 	}
 
+	/**
+	 * @param mixed                           $id
+	 * @param \Doctrine\DBAL\LockMode|int|null $lockMode
+	 * @param array<string,mixed>             $options
+	 */
 	public function find($id, $lockMode = null, $lockVersion = null, array $options = []): ?object
 	{
 		return $this->site;
@@ -250,7 +261,7 @@ final class PartitionedObjectStorageTest extends TestCase
 		$site = new Site();
 		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, 2);
 		$site->setLocaleSettings('en-CA', ['en-CA', 'fr-CA'], ['en-CA', 'fr-CA']);
-		$siteRepository = new PartitionedObjectStorageTestSiteRepository($site);
+		$siteRepository = PartitionedObjectStorageTestSiteRepository::forSite($site);
 		$user = new User();
 		$user->setPreferredLocale('fr-CA');
 		$tokenStorage = new TokenStorage();

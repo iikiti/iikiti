@@ -43,7 +43,7 @@ final class SearchIndexListenerTest extends TestCase
 		$secretProp->setObject($secretPage);
 
 		$index = new SearchIndex('frontend', 'Frontend');
-		$indexRepo = $this->createStub(SearchIndexRepository::class);
+		$indexRepo = self::createStub(SearchIndexRepository::class);
 		$indexRepo->method('findBy')->willReturn([$index]);
 
 		$engine = $this->createMock(SearchEngineInterface::class);
@@ -53,15 +53,15 @@ final class SearchIndexListenerTest extends TestCase
 		$registry = new SearchEngineRegistry([$engine], 'postgresql');
 		$indexManager = new IndexManager($registry, $indexRepo, true);
 
-		$metadata = $this->createStub(ClassMetadata::class);
+		$metadata = self::createStub(ClassMetadata::class);
 		$metadata->discriminatorValue = 'page';
 
-		$uow = $this->createStub(UnitOfWork::class);
+		$uow = self::createStub(UnitOfWork::class);
 		$uow->method('getScheduledEntityDeletions')->willReturn([]);
 		$uow->method('getScheduledEntityInsertions')->willReturn([$publicProp]);
 		$uow->method('getScheduledEntityUpdates')->willReturn([$publicProp, $secretProp]);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getUnitOfWork')->willReturn($uow);
 		$em->method('getClassMetadata')->willReturn($metadata);
 
@@ -80,7 +80,7 @@ final class SearchIndexListenerTest extends TestCase
 		$adminIndex = new SearchIndex('admin', 'Admin', SearchIndexType::Admin);
 		$adminIndex->setSystemLocked(true);
 
-		$indexRepo = $this->createStub(SearchIndexRepository::class);
+		$indexRepo = self::createStub(SearchIndexRepository::class);
 		$indexRepo->method('findBy')->willReturn([$frontendIndex, $adminIndex]);
 
 		/** @var \ArrayObject<int,array{slug:string,type:string,id:int|string}> $removed */
@@ -117,15 +117,15 @@ final class SearchIndexListenerTest extends TestCase
 		$registry = new SearchEngineRegistry([$engine], 'postgresql');
 		$indexManager = new IndexManager($registry, $indexRepo, true);
 
-		$metadata = $this->createStub(ClassMetadata::class);
+		$metadata = self::createStub(ClassMetadata::class);
 		$metadata->discriminatorValue = 'Page';
 
-		$uow = $this->createStub(UnitOfWork::class);
+		$uow = self::createStub(UnitOfWork::class);
 		$uow->method('getScheduledEntityDeletions')->willReturn([$deletedPage]);
 		$uow->method('getScheduledEntityInsertions')->willReturn([]);
 		$uow->method('getScheduledEntityUpdates')->willReturn([]);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getUnitOfWork')->willReturn($uow);
 		$em->method('getClassMetadata')->willReturn($metadata);
 

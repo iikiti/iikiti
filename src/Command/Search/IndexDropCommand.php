@@ -40,13 +40,13 @@ final class IndexDropCommand extends AbstractSearchCommand
 			return Command::INVALID;
 		}
 
-		if ($index['systemLocked'] ?? false) {
+		if (true === ($index['systemLocked'] ?? false)) {
 			$io->error(sprintf('Search index "%s" is system-locked and cannot be dropped. Use the admin UI to manage fields instead.', $slug));
 
 			return Command::INVALID;
 		}
 
-		if (!$input->getOption('force')) {
+		if (true !== $input->getOption('force')) {
 			if (!$io->confirm(sprintf('Drop search index "%s"? This will remove all indexed data.', $slug), false)) {
 				$io->note('Operation cancelled.');
 

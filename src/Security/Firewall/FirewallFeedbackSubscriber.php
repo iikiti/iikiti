@@ -73,7 +73,7 @@ final readonly class FirewallFeedbackSubscriber
 			return;
 		}
 
-		$rawToken = trim((string) $request->headers->get('X-AUTH-TOKEN', ''));
+		$rawToken = trim($request->headers->get('X-AUTH-TOKEN', ''));
 		$rateContext = new FirewallRateLimitContext(
 			clientIp: (string) $context['clientIp'],
 			method: $request->getMethod(),

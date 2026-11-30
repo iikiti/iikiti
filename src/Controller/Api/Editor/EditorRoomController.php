@@ -197,7 +197,7 @@ class EditorRoomController extends AppController
 	 */
 	private function decodePayload(Request $request): array
 	{
-		$raw = (string) $request->getContent();
+		$raw = $request->getContent();
 		if ('' === trim($raw)) {
 			return [];
 		}

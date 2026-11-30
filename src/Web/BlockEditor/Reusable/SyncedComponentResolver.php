@@ -78,7 +78,7 @@ final class SyncedComponentResolver
 
 				$tree = $useDrafts
 					? ($block->getBlocksDraft() ?? $block->getBlocks() ?? [])
-					: (($context->previewMode && null !== $context->previewAt && !$block->isPublished())
+					: (($context->previewMode && null !== $context->previewAt && true !== $block->isPublished())
 						? ($block->getBlocksDraft() ?? $block->getBlocks() ?? [])
 						: ($block->getBlocks() ?? []));
 				$mainNodes = is_array($tree['main'] ?? null) ? $tree['main'] : [];

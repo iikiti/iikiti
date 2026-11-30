@@ -216,7 +216,7 @@ class DbObject implements SitePartitionedInterface
 			($existingProperty ?? new ObjectProperty());
 		$property->setName($name);
 		$property->setObject($this);
-		if (false == $isProperty) {
+		if (false === $isProperty) {
 			$property->setValue($value);
 		}
 		$this->getProperties()->set($name, $property);

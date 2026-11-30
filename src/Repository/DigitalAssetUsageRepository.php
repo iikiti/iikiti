@@ -104,7 +104,7 @@ class DigitalAssetUsageRepository extends ServiceEntityRepository
 					continue;
 				}
 				$fieldPath = mb_substr(trim($row['fieldPath']), 0, 255);
-				$isDraft = (bool) $row['isDraft'];
+				$isDraft = $row['isDraft'];
 				$siteId = (int) $row['siteId'];
 
 				$dedupeKey = $assetId.'|'.$fieldPath.'|'.($isDraft ? '1' : '0');

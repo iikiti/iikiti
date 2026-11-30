@@ -83,9 +83,9 @@ final class RotateApplicationKeysCommandTest extends TestCase
 
 	private function entityManager(Connection $connection): EntityManagerInterface
 	{
-		$repository = $this->createStub(EntityRepository::class);
+		$repository = self::createStub(EntityRepository::class);
 		$repository->method('findAll')->willReturn([]);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getConnection')->willReturn($connection);
 		$entityManager->method('getRepository')->willReturn($repository);
 

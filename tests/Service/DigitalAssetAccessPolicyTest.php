@@ -49,8 +49,8 @@ final class DigitalAssetAccessPolicyTest extends TestCase
 
 	private function policy(): DigitalAssetAccessPolicy
 	{
-		$sites = $this->createStub(SiteRepository::class);
-		$hierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$sites = self::createStub(SiteRepository::class);
+		$hierarchy = self::createStub(RoleHierarchyInterface::class);
 		$hierarchy->method('getReachableRoleNames')->willReturnCallback(static fn (array $roles): array => array_values($roles));
 
 		return new DigitalAssetAccessPolicy($sites, $hierarchy);

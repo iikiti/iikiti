@@ -39,7 +39,7 @@ final class SearchDocumentExtractorTest extends TestCase
 			])],
 		]);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 
 		$extractor = new SearchDocumentExtractor($em, new DatabaseTableNameResolver($connection, 'cms'));
@@ -57,7 +57,7 @@ final class SearchDocumentExtractorTest extends TestCase
 
 	public function testExtractsDamAssetMetadataTagsExtractedTextAndVisualCaption(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('fetchAssociative')->willReturn([
 			'id' => 44,
 			'type' => 'UploadedDigitalAsset',
@@ -75,7 +75,7 @@ final class SearchDocumentExtractorTest extends TestCase
 			['name' => 'extracted_text', 'value' => json_encode('Annual summit itinerary')],
 		]);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 
 		$extractor = new SearchDocumentExtractor($em, new DatabaseTableNameResolver($connection, 'cms'));
@@ -91,7 +91,7 @@ final class SearchDocumentExtractorTest extends TestCase
 
 	public function testSkipsSensitiveObjectsPrivateExpiredAssetsAndExtractsLocalizedBlocks(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('fetchAssociative')->willReturnCallback(static function (string $sql, array $params): array {
 			return match ($params['id']) {
 				70 => ['id' => 70, 'type' => 'UploadedDigitalAsset', 'asset_title' => 'Private Memo', 'asset_visibility' => 'private'],
@@ -115,7 +115,7 @@ final class SearchDocumentExtractorTest extends TestCase
 			])],
 		]);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 		$extractor = new SearchDocumentExtractor($em, new DatabaseTableNameResolver($connection, 'cms'));
 

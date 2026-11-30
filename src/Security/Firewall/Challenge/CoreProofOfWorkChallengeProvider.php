@@ -44,7 +44,7 @@ final readonly class CoreProofOfWorkChallengeProvider implements FirewallChallen
 			return false;
 		}
 
-		return str_contains((string) $request->headers->get('Accept', ''), 'text/html');
+		return str_contains($request->headers->get('Accept', ''), 'text/html');
 	}
 
 	/** @param array<string,mixed> $botsConfig */

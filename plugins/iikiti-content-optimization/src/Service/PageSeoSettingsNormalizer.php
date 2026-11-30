@@ -267,7 +267,7 @@ final class PageSeoSettingsNormalizer
 			throw new \InvalidArgumentException(sprintf('Setting "%s" must be an absolute HTTPS or root-relative URL.', $key));
 		}
 
-		if (false === filter_var($value, FILTER_VALIDATE_URL) || empty($parts['host'])) {
+		if (false === filter_var($value, FILTER_VALIDATE_URL) || !isset($parts['host']) || '' === $parts['host']) {
 			throw new \InvalidArgumentException(sprintf('Setting "%s" must be a well-formed URL.', $key));
 		}
 

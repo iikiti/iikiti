@@ -26,11 +26,11 @@ final class RemoteSiteClient
 	public function normalizeBaseUrl(string $baseUrl): string
 	{
 		$parts = parse_url(trim($baseUrl));
-		if (!is_array($parts) || 'https' !== strtolower((string) ($parts['scheme'] ?? '')) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+		if (!is_array($parts) || 'https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || '' === $parts['host'] || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
 			throw new \InvalidArgumentException('Source server URL must be an HTTPS origin without credentials, query, or fragment.');
 		}
 		$port = isset($parts['port']) ? ':'.$parts['port'] : '';
-		$path = rtrim((string) ($parts['path'] ?? ''), '/');
+		$path = rtrim($parts['path'] ?? '', '/');
 
 		return 'https://'.strtolower($parts['host']).$port.$path;
 	}

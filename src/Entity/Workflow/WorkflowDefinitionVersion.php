@@ -57,10 +57,10 @@ class WorkflowDefinitionVersion
 		if ([] === $graph) {
 			throw new \InvalidArgumentException('A workflow graph cannot be empty.');
 		}
-		if (null !== $policyKey && !preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $policyKey)) {
+		if (null !== $policyKey && 1 !== preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $policyKey)) {
 			throw new \InvalidArgumentException('Invalid workflow policy key.');
 		}
-		if (null !== $sourceHash && !preg_match('/^[a-f0-9]{64}$/D', $sourceHash)) {
+		if (null !== $sourceHash && 1 !== preg_match('/^[a-f0-9]{64}$/D', $sourceHash)) {
 			throw new \InvalidArgumentException('Workflow source hash must be a SHA-256 hex digest.');
 		}
 

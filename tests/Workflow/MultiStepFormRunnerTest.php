@@ -26,7 +26,7 @@ final class MultiStepFormRunnerTest extends TestCase
 	protected function setUp(): void
 	{
 		$session = new Session(new MockArraySessionStorage());
-		$requestStack = $this->createStub(RequestStack::class);
+		$requestStack = self::createStub(RequestStack::class);
 		$requestStack->method('getSession')->willReturn($session);
 		$this->storage = new WorkflowSessionStorage($requestStack);
 
@@ -35,7 +35,7 @@ final class MultiStepFormRunnerTest extends TestCase
 			$manager,
 			new WorkflowFactory($manager),
 			$this->storage,
-			$this->createStub(FormFactoryInterface::class)
+			self::createStub(FormFactoryInterface::class)
 		);
 	}
 
@@ -43,8 +43,8 @@ final class MultiStepFormRunnerTest extends TestCase
 	{
 		$workflow = $this->runner->create('checkout', 'checkout');
 
-		$this->assertSame('checkout', $workflow->getName());
-		$this->assertTrue($this->storage->has('checkout'));
+		self::assertSame('checkout', $workflow->getName());
+		self::assertTrue($this->storage->has('checkout'));
 	}
 
 	public function testDatabaseGraphCanRunInSessionWithPersistedMarking(): void
@@ -73,7 +73,7 @@ final class MultiStepFormRunnerTest extends TestCase
 
 	public function testLoadReturnsNullWhenNothingStored(): void
 	{
-		$this->assertNull($this->runner->load('missing'));
+		self::assertNull($this->runner->load('missing'));
 	}
 
 	public function testSubmitPersistsWorkflowUntilComplete(): void
@@ -83,24 +83,24 @@ final class MultiStepFormRunnerTest extends TestCase
 			new StubWorkflowStep('payment'),
 		]);
 
-		$this->assertTrue($this->runner->submit('checkout', $workflow, ['city' => 'Lisbon']));
-		$this->assertSame('payment', $workflow->getCurrentStep()?->getId());
-		$this->assertNotNull($this->storage->load('checkout'));
+		self::assertTrue($this->runner->submit('checkout', $workflow, ['city' => 'Lisbon']));
+		self::assertSame('payment', $workflow->getCurrentStep()?->getId());
+		self::assertNotNull($this->storage->load('checkout'));
 	}
 
 	public function testSubmitRejectionDoesNotPersist(): void
 	{
 		$workflow = new Workflow('checkout', new EventDispatcher(), [new StubWorkflowStep('address', false)]);
 
-		$this->assertFalse($this->runner->submit('checkout', $workflow, []));
-		$this->assertNull($this->storage->load('checkout'));
+		self::assertFalse($this->runner->submit('checkout', $workflow, []));
+		self::assertNull($this->storage->load('checkout'));
 	}
 
 	public function testSubmitRemovesPersistedStateWhenComplete(): void
 	{
 		$workflow = new Workflow('checkout', new EventDispatcher(), [new StubWorkflowStep('address')]);
 
-		$this->assertTrue($this->runner->submit('checkout', $workflow, []));
-		$this->assertTrue($workflow->isComplete());
+		self::assertTrue($this->runner->submit('checkout', $workflow, []));
+		self::assertTrue($workflow->isComplete());
 	}
 }

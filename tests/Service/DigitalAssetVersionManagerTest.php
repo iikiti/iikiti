@@ -58,14 +58,14 @@ final class DigitalAssetVersionManagerTest extends TestCase
 		try {
 			$uploaded = new UploadedFile($tmpPng, 'hero-v2.png', 'image/png', null, true);
 
-			$versionRepo = $this->createStub(DigitalAssetVersionRepository::class);
+			$versionRepo = self::createStub(DigitalAssetVersionRepository::class);
 			$versionRepo->method('findMaxVersionNumber')->willReturn(1);
 			$versionRepo->method('countStorageKeyReferences')->willReturn(0);
 
-			$variantRepo = $this->createStub(DigitalAssetVariantRepository::class);
+			$variantRepo = self::createStub(DigitalAssetVariantRepository::class);
 			$variantRepo->method('findByAsset')->willReturn([$oldVariant]);
 
-			$workflowRepo = $this->createStub(WorkflowInstanceRepository::class);
+			$workflowRepo = self::createStub(WorkflowInstanceRepository::class);
 			$workflowRepo->method('findBySubject')->willReturn([]);
 
 			$em = $this->createMock(EntityManagerInterface::class);
@@ -135,13 +135,13 @@ final class DigitalAssetVersionManagerTest extends TestCase
 			$uploaded = new UploadedFile($tmpPng, 'photo.png', 'image/png', null, true);
 
 			$manager = new DigitalAssetVersionManager(
-				$this->createStub(EntityManagerInterface::class),
-				$this->createStub(DigitalAssetVersionRepository::class),
-				$this->createStub(DigitalAssetVariantRepository::class),
+				self::createStub(EntityManagerInterface::class),
+				self::createStub(DigitalAssetVersionRepository::class),
+				self::createStub(DigitalAssetVariantRepository::class),
 				$this->accessPolicy([$site]),
-				$this->createStub(AssetStorageInterface::class),
-				$this->createStub(MessageBusInterface::class),
-				$this->createStub(EventDispatcherInterface::class),
+				self::createStub(AssetStorageInterface::class),
+				self::createStub(MessageBusInterface::class),
+				self::createStub(EventDispatcherInterface::class),
 				StateMachineFactory::wire(new AssetProcessingStateMachine()),
 			);
 
@@ -179,10 +179,10 @@ final class DigitalAssetVersionManagerTest extends TestCase
 		$versionRepo->method('findMaxVersionNumber')->willReturn(2);
 		$versionRepo->method('countStorageKeyReferences')->willReturn(1);
 
-		$variantRepo = $this->createStub(DigitalAssetVariantRepository::class);
+		$variantRepo = self::createStub(DigitalAssetVariantRepository::class);
 		$variantRepo->method('findByAsset')->willReturn([]);
 
-		$workflowRepo = $this->createStub(WorkflowInstanceRepository::class);
+		$workflowRepo = self::createStub(WorkflowInstanceRepository::class);
 		$workflowRepo->method('findBySubject')->willReturn([]);
 
 		$em = $this->createMock(EntityManagerInterface::class);
@@ -201,7 +201,7 @@ final class DigitalAssetVersionManagerTest extends TestCase
 		$bus = $this->createMock(MessageBusInterface::class);
 		$bus->expects(self::once())->method('dispatch')->willReturn(new Envelope(new \stdClass()));
 
-		$dispatcher = $this->createStub(EventDispatcherInterface::class);
+		$dispatcher = self::createStub(EventDispatcherInterface::class);
 		$dispatcher->method('dispatch')->willReturnArgument(0);
 
 		$manager = new DigitalAssetVersionManager(
@@ -255,10 +255,10 @@ final class DigitalAssetVersionManagerTest extends TestCase
 
 	private function zeroCountQueryBuilder(): QueryBuilder
 	{
-		$query = $this->createStub(Query::class);
+		$query = self::createStub(Query::class);
 		$query->method('getSingleScalarResult')->willReturn(0);
 
-		$qb = $this->createStub(QueryBuilder::class);
+		$qb = self::createStub(QueryBuilder::class);
 		$qb->method('select')->willReturnSelf();
 		$qb->method('from')->willReturnSelf();
 		$qb->method('andWhere')->willReturnSelf();
@@ -271,9 +271,9 @@ final class DigitalAssetVersionManagerTest extends TestCase
 	/** @param list<Site> $sites */
 	private function accessPolicy(array $sites): DigitalAssetAccessPolicy
 	{
-		$siteRepo = $this->createStub(SiteRepository::class);
+		$siteRepo = self::createStub(SiteRepository::class);
 		$siteRepo->method('findBy')->willReturn($sites);
-		$roleHierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$roleHierarchy = self::createStub(RoleHierarchyInterface::class);
 		$roleHierarchy->method('getReachableRoleNames')->willReturnCallback(static fn (array $roles): array => $roles);
 
 		return new DigitalAssetAccessPolicy($siteRepo, $roleHierarchy);

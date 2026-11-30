@@ -79,7 +79,7 @@ final class TemplateRendererTest extends TestCase
 			new BlockTypeRegistry([new CoreBlockTypeProvider()]),
 			$blockTwig,
 			new QueryExecutor([]),
-			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
 			new CustomCssCompiler(),
 		);
 
@@ -109,7 +109,7 @@ final class TemplateRendererTest extends TestCase
 
 		$html = $this->renderer()->render($template, new BlockRenderContext(editorMode: false), []);
 
-		$this->assertStringContainsString('<main id="main">', $html);
+		self::assertStringContainsString('<main id="main">', $html);
 	}
 
 	public function testEmptyNonMainRegionRendersNoPlaceholderText(): void
@@ -121,7 +121,7 @@ final class TemplateRendererTest extends TestCase
 
 		$html = $this->renderer()->render($template, new BlockRenderContext(editorMode: false), []);
 
-		$this->assertStringNotContainsString('Empty', $html);
+		self::assertStringNotContainsString('Empty', $html);
 	}
 
 	public function testStaticSocialEmbedsArePrefetchedBeforeBlockRendering(): void
@@ -161,7 +161,7 @@ final class TemplateRendererTest extends TestCase
 			new BlockTypeRegistry([new CoreBlockTypeProvider(), new EmbedBlockTypeProvider()]),
 			$blockTwig,
 			new QueryExecutor([]),
-			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
 			new CustomCssCompiler(),
 		);
 		$renderer = new TemplateRenderer(
@@ -203,7 +203,7 @@ final class TemplateRendererTest extends TestCase
 
 		$html = $this->renderer()->render($template, new BlockRenderContext(editorMode: false), []);
 
-		$this->assertStringContainsString('main content area must be provided', $html);
+		self::assertStringContainsString('main content area must be provided', $html);
 	}
 
 	public function testNoMainRegionShowsEditorErrorInEditMode(): void
@@ -214,8 +214,8 @@ final class TemplateRendererTest extends TestCase
 
 		$html = $this->renderer()->render($template, new BlockRenderContext(editorMode: true), []);
 
-		$this->assertStringContainsString('no_main_region', $html);
-		$this->assertStringContainsString('main content area must be provided', $html);
+		self::assertStringContainsString('no_main_region', $html);
+		self::assertStringContainsString('main content area must be provided', $html);
 	}
 
 	public function testDefaultLayoutFallsBackToCoreFallbackWhenThemeTemplateIsMissing(): void
@@ -228,7 +228,7 @@ final class TemplateRendererTest extends TestCase
 			new BlockTypeRegistry([new CoreBlockTypeProvider()]),
 			$blockTwig,
 			new QueryExecutor([]),
-			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
 			new CustomCssCompiler(),
 		);
 		$renderer = new TemplateRenderer($blockRenderer, $layoutEnv);
@@ -254,7 +254,7 @@ final class TemplateRendererTest extends TestCase
 		]));
 		$siteRegistry = new \iikiti\CMS\Registry\SiteRegistry(
 			new \Symfony\Component\HttpFoundation\RequestStack(),
-			$this->createStub(\Doctrine\Persistence\ManagerRegistry::class),
+			self::createStub(\Doctrine\Persistence\ManagerRegistry::class),
 			new \iikiti\CMS\Security\GuestApiTokenManager('test-secret'),
 			'api',
 		);
@@ -398,7 +398,7 @@ final class TemplateRendererTest extends TestCase
 				return new FragmentResult('<aside>'.$title.'</aside>', [['id' => 'sample-plugin.card', 'css' => '.sample-card{}']]);
 			}
 		};
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getEnabledPlugins')->willReturn(['sample-plugin']);
 		$runtime = new FragmentRuntime(new FragmentProviderRegistry([$provider]));
 		$extension = new FragmentTwigExtension(static fn (): FragmentRuntime => $runtime, new RequestStack());
@@ -434,7 +434,7 @@ final class TemplateRendererTest extends TestCase
 				return new FragmentResult('', [['id' => 'sample-plugin.theme', 'css' => '.theme{color:teal}']]);
 			}
 		};
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getEnabledPlugins')->willReturn(['sample-plugin']);
 		$runtime = new FragmentRuntime(new FragmentProviderRegistry([$provider]));
 		$extension = new FragmentTwigExtension(static fn (): FragmentRuntime => $runtime, new RequestStack());
@@ -479,7 +479,7 @@ final class TemplateRendererTest extends TestCase
 				return new FragmentResult('<p>second</p>', [['id' => 'sample-plugin.second', 'css' => '.leaked{}']]);
 			}
 		};
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getEnabledPlugins')->willReturn(['sample-plugin']);
 		$runtime = new FragmentRuntime(new FragmentProviderRegistry([$serverProvider, $inlineProvider]));
 		$extension = new FragmentTwigExtension(static fn (): FragmentRuntime => $runtime, new RequestStack());
@@ -515,7 +515,7 @@ final class TemplateRendererTest extends TestCase
 			)->holdUntil(static function () use ($composer, &$localHtmlSnapshot, &$localFinished): bool {
 				if (!$localFinished && $composer->hasPlaceholder('footer')) {
 					$localFinished = true;
-					$localHtmlSnapshot = $composer->document()->saveHTML($composer->document());
+					$localHtmlSnapshot = $composer->document()->saveHtml($composer->document());
 				}
 
 				return $localFinished;
@@ -548,7 +548,7 @@ final class TemplateRendererTest extends TestCase
 			new BlockTypeRegistry([new CoreBlockTypeProvider(), new EmbedBlockTypeProvider()]),
 			$blockTwig,
 			new QueryExecutor([]),
-			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
 			new CustomCssCompiler(),
 		);
 
@@ -565,7 +565,7 @@ final class TemplateRendererTest extends TestCase
 			'style' => ['base' => []],
 			'children' => [['id' => 'footer-text', 'type' => 'text', 'content' => ['content' => '<p>Footer Shell</p>'], 'style' => ['base' => []]]],
 		]]);
-		$shellRepo = $this->createStub(ShellRepository::class);
+		$shellRepo = self::createStub(ShellRepository::class);
 		$shellRepo->method('findAllWithProperties')->willReturn([$shell]);
 		$alwaysRule = new class implements TemplateRuleInterface {
 			public function getName(): string { return 'always'; }
@@ -661,7 +661,7 @@ final class TemplateRendererTest extends TestCase
 			new BlockTypeRegistry([new CoreBlockTypeProvider(), new EmbedBlockTypeProvider()]),
 			$blockTwig,
 			new QueryExecutor([]),
-			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
 			new CustomCssCompiler(),
 		);
 		$renderer = new TemplateRenderer(
@@ -738,7 +738,7 @@ final class TemplateRendererTest extends TestCase
 			new BlockTypeRegistry([new CoreBlockTypeProvider(), new EmbedBlockTypeProvider()]),
 			$blockTwig,
 			new QueryExecutor([]),
-			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
 			new CustomCssCompiler(),
 		);
 		$renderer = new TemplateRenderer(

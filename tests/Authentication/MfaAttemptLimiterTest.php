@@ -12,8 +12,8 @@ final class MfaAttemptLimiterTest extends TestCase
 	{
 		$limiter = $this->createLimiter();
 
-		$this->assertFalse($limiter->isLocked('jane'));
-		$this->assertSame(0, $limiter->getSecondsUntilUnlock('jane'));
+		self::assertFalse($limiter->isLocked('jane'));
+		self::assertSame(0, $limiter->getSecondsUntilUnlock('jane'));
 	}
 
 	public function testLocksAfterMaxAttempts(): void
@@ -22,11 +22,11 @@ final class MfaAttemptLimiterTest extends TestCase
 
 		$limiter->registerFailure('jane');
 		$limiter->registerFailure('jane');
-		$this->assertFalse($limiter->isLocked('jane'));
+		self::assertFalse($limiter->isLocked('jane'));
 
 		$limiter->registerFailure('jane');
-		$this->assertTrue($limiter->isLocked('jane'));
-		$this->assertGreaterThan(0, $limiter->getSecondsUntilUnlock('jane'));
+		self::assertTrue($limiter->isLocked('jane'));
+		self::assertGreaterThan(0, $limiter->getSecondsUntilUnlock('jane'));
 	}
 
 	public function testFailuresAreScopedPerUser(): void
@@ -36,8 +36,8 @@ final class MfaAttemptLimiterTest extends TestCase
 		$limiter->registerFailure('jane');
 		$limiter->registerFailure('jane');
 
-		$this->assertTrue($limiter->isLocked('jane'));
-		$this->assertFalse($limiter->isLocked('john'));
+		self::assertTrue($limiter->isLocked('jane'));
+		self::assertFalse($limiter->isLocked('john'));
 	}
 
 	public function testResetClearsFailures(): void
@@ -46,11 +46,11 @@ final class MfaAttemptLimiterTest extends TestCase
 
 		$limiter->registerFailure('jane');
 		$limiter->registerFailure('jane');
-		$this->assertTrue($limiter->isLocked('jane'));
+		self::assertTrue($limiter->isLocked('jane'));
 
 		$limiter->reset('jane');
 
-		$this->assertFalse($limiter->isLocked('jane'));
+		self::assertFalse($limiter->isLocked('jane'));
 	}
 
 	public function testExpiredLockoutStartsFreshWindow(): void
@@ -59,7 +59,7 @@ final class MfaAttemptLimiterTest extends TestCase
 
 		$limiter->registerFailure('jane');
 
-		$this->assertFalse($limiter->isLocked('jane'));
+		self::assertFalse($limiter->isLocked('jane'));
 	}
 
 	private function createLimiter(int $maxAttempts = 5, int $lockoutSeconds = 300): MfaAttemptLimiter

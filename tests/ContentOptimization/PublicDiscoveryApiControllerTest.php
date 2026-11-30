@@ -57,9 +57,9 @@ final class PublicDiscoveryApiControllerTest extends TestCase
 
 	public function testGuestUserWithMatchingSiteHostReceivesDiscoveryDocuments(): void
 	{
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn(new GuestApiUser('example.test', 'guest:example.test'));
-		$mfa = new MfaAuthenticationGate($security, $this->createStub(TokenStorageInterface::class));
+		$mfa = new MfaAuthenticationGate($security, self::createStub(TokenStorageInterface::class));
 
 		$controller = new PublicDiscoveryApiController($security, $mfa, $this->generator());
 
@@ -84,10 +84,10 @@ final class PublicDiscoveryApiControllerTest extends TestCase
 	public function testRejectsAnonymousMismatchedGuestHostAndUnfinishedMfaUser(): void
 	{
 		$documents = $this->generator();
-		$tokenStorage = $this->createStub(TokenStorageInterface::class);
+		$tokenStorage = self::createStub(TokenStorageInterface::class);
 
 		// Anonymous
-		$anonSecurity = $this->createStub(Security::class);
+		$anonSecurity = self::createStub(Security::class);
 		$anonSecurity->method('getUser')->willReturn(null);
 		$anonController = new PublicDiscoveryApiController($anonSecurity, new MfaAuthenticationGate($anonSecurity, $tokenStorage), $documents);
 		try {
@@ -97,7 +97,7 @@ final class PublicDiscoveryApiControllerTest extends TestCase
 		}
 
 		// Mismatched guest host
-		$guestSecurity = $this->createStub(Security::class);
+		$guestSecurity = self::createStub(Security::class);
 		$guestSecurity->method('getUser')->willReturn(new GuestApiUser('tenant-a.example.test', 'guest:tenant-a.example.test'));
 		$guestController = new PublicDiscoveryApiController($guestSecurity, new MfaAuthenticationGate($guestSecurity, $tokenStorage), $documents);
 		$mismatchRequest = Request::create('/api/public/content-optimization/robots');
@@ -109,7 +109,7 @@ final class PublicDiscoveryApiControllerTest extends TestCase
 		}
 
 		// Unfinished MFA user
-		$userSecurity = $this->createStub(Security::class);
+		$userSecurity = self::createStub(Security::class);
 		$userSecurity->method('getUser')->willReturn(new User());
 		$userSecurity->method('isGranted')->willReturn(false);
 		$mfa = new MfaAuthenticationGate($userSecurity, $tokenStorage);
@@ -120,11 +120,11 @@ final class PublicDiscoveryApiControllerTest extends TestCase
 
 	private function generator(): PublicDiscoveryDocumentGenerator
 	{
-		$sites = $this->createStub(SiteRepository::class);
+		$sites = self::createStub(SiteRepository::class);
 		$sites->method('getApplicationBySite')->willReturn(new Application());
-		$pages = $this->createStub(PageRepository::class);
+		$pages = self::createStub(PageRepository::class);
 		$pages->method('findSitemapBatchForSite')->willReturn([]);
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getRepository')->willReturn($sites);
 		$settings = new ContentOptimizationSettings();
 		$normalizer = new PageSeoSettingsNormalizer();

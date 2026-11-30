@@ -125,7 +125,7 @@ class SiteRegistry
 			$forwardedHost = $request->headers->get('X-SITE-HOST');
 			if (is_string($forwardedHost) && '' !== $forwardedHost) {
 				if ($isStatelessForwarded) {
-					$token = (string) $request->headers->get('X-AUTH-TOKEN', '');
+					$token = $request->headers->get('X-AUTH-TOKEN', '');
 					$isPublicRenderOrAsset = $routeClassifier->matchesPublicRenderOrAssetRoute($routeName);
 					$isGuestToken = str_starts_with($token, 'guest1.') || str_starts_with($token, 'guest2.');
 					if ($isGuestToken) {
@@ -143,7 +143,7 @@ class SiteRegistry
 					$host = $forwardedHost;
 				}
 			} elseif ($isStatelessForwarded && $routeClassifier->matchesPublicRenderOrAssetRoute($routeName)) {
-				$token = (string) $request->headers->get('X-AUTH-TOKEN', '');
+				$token = $request->headers->get('X-AUTH-TOKEN', '');
 				if ('' === $token) {
 					throw new AccessDeniedHttpException('A site-scoped API credential is required.');
 				}
@@ -173,7 +173,7 @@ class SiteRegistry
 		$siteRep = $registry->getManager()->getRepository(Site::class);
 		/** @psalm-suppress UndefinedInterfaceMethod */
 		$sites = $siteRep->findByDomain($host);
-		if (empty($sites)) {
+		if ([] === $sites) {
 			throw new NotFoundHttpException('Site does not exist for current domain.');
 		}
 		foreach ($sites as $site) {

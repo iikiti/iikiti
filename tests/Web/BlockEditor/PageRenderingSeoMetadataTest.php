@@ -88,7 +88,7 @@ final class PageRenderingSeoMetadataTest extends TestCase
 			'iikiti_content_optimization_title' => 'Published SEO title',
 			'iikiti_content_optimization_description' => 'Published description',
 		]);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('find')->willReturn($template);
 		$twig = $this->twig(new ChainLoader([
 			new ArrayLoader(['seo-test-page.twig' => '<main>Rendered page body</main>']),
@@ -96,7 +96,7 @@ final class PageRenderingSeoMetadataTest extends TestCase
 		]));
 		$siteRegistry = new SiteRegistry(
 			new RequestStack(),
-			$this->createStub(ManagerRegistry::class),
+			self::createStub(ManagerRegistry::class),
 			new GuestApiTokenManager('test-secret'),
 			'consumer',
 		);
@@ -427,14 +427,14 @@ final class PageRenderingSeoMetadataTest extends TestCase
 		$localizedPropertyResolver = new LocalizedPropertyResolver(
 			new LocaleResolver(),
 			new ObjectPropertyDefinitionRegistry([]),
-			$this->createStub(ApplicationRegistry::class),
-			$this->createStub(Security::class),
+			self::createStub(ApplicationRegistry::class),
+			self::createStub(Security::class),
 		);
 		$seoContributor = new ContentOptimizationPageRenderContributor(
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$settings,
 			new SeoMetadataResolver($settings, new PageSeoSettingsNormalizer()),
-			new EditorSettingsManager($this->createStub(EntityManagerInterface::class)),
+			new EditorSettingsManager(self::createStub(EntityManagerInterface::class)),
 			$analytics ? new AnalyticsDescriptorResolver($registry) : null,
 			$localizedPropertyResolver,
 			fragmentRuntime: $fragmentRuntime,
@@ -471,15 +471,15 @@ final class PageRenderingSeoMetadataTest extends TestCase
 			$cssCompiler,
 		);
 		$templateRenderer = new TemplateRenderer($blockRenderer, $twig);
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$configProvider = new FrontendConfigProvider(
 			$security,
-			$this->createStub(PermissionChecker::class),
-			$this->createStub(ApiTokenManager::class),
+			self::createStub(PermissionChecker::class),
+			self::createStub(ApiTokenManager::class),
 			(new \ReflectionClass(PluginRegistry::class))->newInstanceWithoutConstructor(),
 		);
 		$settings = new ContentOptimizationSettings();
-		$applications = $this->createStub(ApplicationRegistry::class);
+		$applications = self::createStub(ApplicationRegistry::class);
 		$settingsManager = new EditorSettingsManager($entityManager);
 		$seoContributor = new ContentOptimizationPageRenderContributor(
 			$applications,
@@ -497,7 +497,7 @@ final class PageRenderingSeoMetadataTest extends TestCase
 			$cssCompiler,
 			$security,
 			$twig,
-			new InlineAssetMinificationOptionsResolver($this->createStub(EventDispatcherInterface::class), true, true, false),
+			new InlineAssetMinificationOptionsResolver(self::createStub(EventDispatcherInterface::class), true, true, false),
 			renderContributors: [$seoContributor],
 		);
 	}
@@ -539,22 +539,22 @@ final class PageRenderingSeoMetadataTest extends TestCase
 	/** @return array<string,mixed> */
 	private function homepageSettingsContext(Site $site, Template $template, bool $canPublishTemplate): array
 	{
-		$permissionChecker = $this->createStub(PermissionChecker::class);
+		$permissionChecker = self::createStub(PermissionChecker::class);
 		$permissionChecker->method('canAccess')->willReturnCallback(
 			static fn (User $user, string $objectType, string $action, ?\iikiti\CMS\Entity\DbObject $object = null): bool => !('Template' === $objectType && 'publish' === $action) || $canPublishTemplate,
 		);
-		$roleHierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$roleHierarchy = self::createStub(RoleHierarchyInterface::class);
 		$roleHierarchy->method('getReachableRoleNames')->willReturn(['ROLE_SYSTEM']);
-		$siteAccess = new DigitalAssetAccessPolicy($this->createStub(SiteRepository::class), $roleHierarchy);
+		$siteAccess = new DigitalAssetAccessPolicy(self::createStub(SiteRepository::class), $roleHierarchy);
 		$workflowAccess = new WorkflowAccessPolicy($siteAccess, $roleHierarchy);
 		$configProvider = new FrontendConfigProvider(
-			$this->createStub(Security::class),
+			self::createStub(Security::class),
 			$permissionChecker,
-			$this->createStub(ApiTokenManager::class),
-			$this->createStub(PluginRegistry::class),
+			self::createStub(ApiTokenManager::class),
+			self::createStub(PluginRegistry::class),
 		);
-		$applications = $this->createStub(ApplicationRegistry::class);
-		$settingsManager = new EditorSettingsManager($this->createStub(EntityManagerInterface::class));
+		$applications = self::createStub(ApplicationRegistry::class);
+		$settingsManager = new EditorSettingsManager(self::createStub(EntityManagerInterface::class));
 		$optimizationSettings = new ContentOptimizationSettings();
 		$settingsContributor = new ContentOptimizationSettingsContributor(
 			$settingsManager,

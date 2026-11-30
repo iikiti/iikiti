@@ -189,15 +189,15 @@ final class ResponseHeadersController
 		$path = $context['path'] ?? '/';
 		$status = $data['status'] ?? 200;
 		$headers = $context['headers'] ?? [];
-		if (!is_string($scheme) || !in_array($scheme, ['http', 'https'], true) || !is_string($method) || !preg_match('/^[A-Z]{1,32}$/D', $method) ||
-			!is_string($path) || !str_starts_with($path, '/') || str_starts_with($path, '//') || preg_match('/[\x00-\x20\x7f?#]/', $path) ||
+		if (!is_string($scheme) || !in_array($scheme, ['http', 'https'], true) || !is_string($method) || 1 !== preg_match('/^[A-Z]{1,32}$/D', $method) ||
+			!is_string($path) || !str_starts_with($path, '/') || str_starts_with($path, '//') || 1 === preg_match('/[\x00-\x20\x7f?#]/', $path) ||
 			!is_int($status) || $status < 100 || $status > 599 || !is_array($headers) || ([] !== $headers && array_is_list($headers))) {
 			throw new \InvalidArgumentException('Invalid preview request or response status.');
 		}
 		$hypothetical = Request::create($scheme.'://localhost'.$path, $method);
 		foreach ($headers as $name => $value) {
-			if (!is_string($name) || !preg_match('/^[!#$%&\x27*+.^_`|~0-9A-Za-z-]+$/D', $name) || !is_string($value) ||
-				preg_match('/[\x00-\x1f\x7f]/', $value) || preg_match('/auth|cookie|token|secret|api-key/i', $name)) {
+			if (!is_string($name) || 1 !== preg_match('/^[!#$%&\x27*+.^_`|~0-9A-Za-z-]+$/D', $name) || !is_string($value) ||
+				1 === preg_match('/[\x00-\x1f\x7f]/', $value) || 1 === preg_match('/auth|cookie|token|secret|api-key/i', $name)) {
 				throw new \InvalidArgumentException('Invalid or sensitive preview request header.');
 			}
 			$hypothetical->headers->set($name, $value);

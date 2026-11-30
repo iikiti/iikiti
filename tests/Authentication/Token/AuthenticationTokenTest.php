@@ -15,17 +15,17 @@ final class AuthenticationTokenTest extends TestCase
 		$user = new InMemoryUser('jane', 'secret', ['ROLE_USER']);
 		$token = $this->createProxy($user, false);
 
-		$this->assertSame($user, $token->getUser());
-		$this->assertSame('jane', $token->getUserIdentifier());
-		$this->assertFalse($token->isAuthenticated());
+		self::assertSame($user, $token->getUser());
+		self::assertSame('jane', $token->getUserIdentifier());
+		self::assertFalse($token->isAuthenticated());
 	}
 
 	public function testRolesAreOnlyExposedOnceAuthenticated(): void
 	{
 		$user = new InMemoryUser('jane', 'secret', ['ROLE_USER']);
 
-		$this->assertSame([], $this->createProxy($user, false)->getRoleNames());
-		$this->assertSame(['ROLE_USER'], $this->createProxy($user, true)->getRoleNames());
+		self::assertSame([], $this->createProxy($user, false)->getRoleNames());
+		self::assertSame(['ROLE_USER'], $this->createProxy($user, true)->getRoleNames());
 	}
 
 	public function testAuthenticationFlagCanBeSet(): void
@@ -33,7 +33,7 @@ final class AuthenticationTokenTest extends TestCase
 		$user = new InMemoryUser('jane', 'secret', ['ROLE_USER']);
 		$token = $this->createProxy($user, true);
 
-		$this->assertTrue($token->isAuthenticated());
+		self::assertTrue($token->isAuthenticated());
 	}
 
 	public function testSerializationPreservesAuthenticationFlag(): void
@@ -43,9 +43,9 @@ final class AuthenticationTokenTest extends TestCase
 
 		$restored = unserialize(serialize($token));
 
-		$this->assertInstanceOf(AuthenticationToken::class, $restored);
-		$this->assertTrue($restored->isAuthenticated());
-		$this->assertSame('jane', $restored->getUserIdentifier());
+		self::assertInstanceOf(AuthenticationToken::class, $restored);
+		self::assertTrue($restored->isAuthenticated());
+		self::assertSame('jane', $restored->getUserIdentifier());
 	}
 
 	public function testAuthenticationProofsAreWithheldUntilChallengeCompletes(): void
@@ -58,7 +58,7 @@ final class AuthenticationTokenTest extends TestCase
 		$token->setAssociatedToken($inner);
 		$token->setIsAuthenticated(false);
 
-		$this->assertSame([], $token->getAuthenticationProofs());
+		self::assertSame([], $token->getAuthenticationProofs());
 
 		$token->setIsAuthenticated(true);
 		$token->setAuthenticationProofs([
@@ -69,7 +69,7 @@ final class AuthenticationTokenTest extends TestCase
 		/** @var AuthenticationToken $restored */
 		$restored = unserialize(serialize($token));
 
-		$this->assertSame([
+		self::assertSame([
 			AuthenticationMethod::PASSWORD => 1_700_000_100,
 			AuthenticationMethod::MULTIPLE_FACTORS => 1_700_000_200,
 			AuthenticationMethod::ONE_TIME_PASSWORD => 1_700_000_200,

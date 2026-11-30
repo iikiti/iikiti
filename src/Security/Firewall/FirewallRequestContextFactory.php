@@ -51,7 +51,7 @@ final class FirewallRequestContextFactory
 		$this->addScalars($request->query->all(), 'query', $add);
 		$this->addScalars($request->request->all(), 'field', $add);
 
-		$contentType = strtolower((string) $request->headers->get('Content-Type', ''));
+		$contentType = strtolower($request->headers->get('Content-Type', ''));
 		$isMultipart = str_starts_with($contentType, 'multipart/form-data');
 		if (!$isMultipart) {
 			$contentLength = $request->headers->get('Content-Length');
@@ -100,7 +100,7 @@ final class FirewallRequestContextFactory
 			throw new FirewallInspectionException('Request field nesting exceeds the inspection limit.');
 		}
 		foreach ($input as $name => $value) {
-			$key = null === $prefix ? (string) $name : $prefix.'.'.(string) $name;
+			$key = null === $prefix ? $name : $prefix.'.'.$name;
 			if (is_array($value)) {
 				$this->addScalars($value, $target, $add, $key, $depth + 1);
 			} elseif (is_scalar($value)) {
@@ -133,8 +133,8 @@ final class FirewallRequestContextFactory
 			if (!$file->isValid()) {
 				throw new FirewallInspectionException('An uploaded file could not be inspected.');
 			}
-			$add('upload_name', (string) $name, $file->getClientOriginalName());
-			$add('upload_type', (string) $name, (string) $file->getClientMimeType());
+			$add('upload_name', $name, $file->getClientOriginalName());
+			$add('upload_type', $name, $file->getClientMimeType());
 			$stream = @fopen($file->getPathname(), 'rb');
 			if (false === $stream) {
 				throw new FirewallInspectionException('An uploaded file could not be read for inspection.');
@@ -152,7 +152,7 @@ final class FirewallRequestContextFactory
 			} finally {
 				fclose($stream);
 			}
-			$add('upload', (string) $name, $contents);
+			$add('upload', $name, $contents);
 		}
 	}
 

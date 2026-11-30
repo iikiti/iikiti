@@ -188,13 +188,13 @@ final class DigitalAssetWorkflowManagerTest extends TestCase
 		$appConfig->enablePlugin('iikiti-semantic-search');
 		$app->setConfiguration($appConfig);
 
-		$appRepo = $this->createStub(\iikiti\CMS\Repository\Object\ApplicationRepository::class);
+		$appRepo = self::createStub(\iikiti\CMS\Repository\Object\ApplicationRepository::class);
 		$appRepo->method('findOneBy')->willReturn($app);
 
 		$activationChecker = new \iikiti\CMS\Plugin\PluginActivationChecker(
 			$pluginRegistry,
-			$this->createStub(\iikiti\CMS\Registry\SiteRegistry::class),
-			$this->createStub(\iikiti\CMS\Registry\ApplicationRegistry::class),
+			self::createStub(\iikiti\CMS\Registry\SiteRegistry::class),
+			self::createStub(\iikiti\CMS\Registry\ApplicationRegistry::class),
 			$appRepo,
 		);
 
@@ -263,21 +263,21 @@ final class DigitalAssetWorkflowManagerTest extends TestCase
 	): DigitalAssetWorkflowManager {
 		$events = [];
 		$transitions = [];
-		$eventDispatcher = $this->createStub(EventDispatcherInterface::class);
+		$eventDispatcher = self::createStub(EventDispatcherInterface::class);
 		$eventDispatcher->method('dispatch')->willReturnCallback(static function (object $event, ?string $eventName) use (&$events): object {
 			$events[] = (string) $eventName;
 
 			return $event;
 		});
-		$entityManager = $this->createStub(EntityManagerInterface::class);
-		$versionRepository = $this->createStub(EntityRepository::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
+		$versionRepository = self::createStub(EntityRepository::class);
 		$versionRepository->method('findOneBy')->willReturn($this->version);
 		$entityManager->method('getRepository')->willReturn($versionRepository);
-		$assetRepository = $this->createStub(DigitalAssetRepository::class);
+		$assetRepository = self::createStub(DigitalAssetRepository::class);
 		$assetRepository->method('find')->willReturn($this->asset);
-		$workflowRepository = $this->createStub(WorkflowDefinitionRepository::class);
+		$workflowRepository = self::createStub(WorkflowDefinitionRepository::class);
 		$workflowRepository->method('findEnabled')->willReturn([$this->definition]);
-		$instanceManager = $this->createStub(WorkflowInstanceManagerInterface::class);
+		$instanceManager = self::createStub(WorkflowInstanceManagerInterface::class);
 		$instanceManager->method('findBySubject')->willReturn(null === $existingInstance ? [] : [$existingInstance]);
 		$instanceManager->method('findByIdempotencyKey')->willReturn($existingInstance);
 		$instanceManager->method('start')->willReturn($this->instance);

@@ -41,10 +41,10 @@ final class SearchQueryControllerTest extends TestCase
 		$publicFilter = new SearchFilter('category', 'Category');
 		$publicFilter->setVisibility(SearchFilterVisibility::PublicFrontend);
 
-		$indexRepo = $this->createStub(SearchIndexRepository::class);
+		$indexRepo = self::createStub(SearchIndexRepository::class);
 		$indexRepo->method('findBySlug')->willReturn($index);
 
-		$filterRepo = $this->createStub(SearchFilterRepository::class);
+		$filterRepo = self::createStub(SearchFilterRepository::class);
 		$filterRepo->method('findEnabledByIndex')->willReturn([$publicFilter]);
 
 		$engine = $this->createMock(SearchEngineInterface::class);
@@ -72,13 +72,13 @@ final class SearchQueryControllerTest extends TestCase
 			$filterRepo,
 			new SearchFilterRegistry([]),
 			new EventDispatcher(),
-			$this->createStub(Security::class),
+			self::createStub(Security::class),
 			true,
 		);
 
 		$controller = new SearchQueryController(
 			$service,
-			new SiteAccessPolicy($this->createStub(SiteRepository::class), new RoleHierarchy([])),
+			new SiteAccessPolicy(self::createStub(SiteRepository::class), new RoleHierarchy([])),
 		);
 
 		$request = Request::create('/api/search', 'GET', [
@@ -100,16 +100,16 @@ final class SearchQueryControllerTest extends TestCase
 	{
 		$service = new SearchService(
 			new SearchEngineRegistry([], 'postgresql'),
-			$this->createStub(SearchIndexRepository::class),
-			$this->createStub(SearchFilterRepository::class),
+			self::createStub(SearchIndexRepository::class),
+			self::createStub(SearchFilterRepository::class),
 			new SearchFilterRegistry([]),
 			new EventDispatcher(),
-			$this->createStub(Security::class),
+			self::createStub(Security::class),
 			true,
 		);
 		$controller = new SearchQueryController(
 			$service,
-			new SiteAccessPolicy($this->createStub(SiteRepository::class), new RoleHierarchy([])),
+			new SiteAccessPolicy(self::createStub(SiteRepository::class), new RoleHierarchy([])),
 		);
 
 		self::assertSame(400, $controller->searchPublic(Request::create('/api/search', 'GET', ['q' => '   ']))->getStatusCode());
@@ -119,9 +119,9 @@ final class SearchQueryControllerTest extends TestCase
 	public function testAdminSearchIncludesDebugScoresAndRespectsGlobalAdmin(): void
 	{
 		$index = new SearchIndex('admin', 'Admin', SearchIndexType::Admin);
-		$indexRepo = $this->createStub(SearchIndexRepository::class);
+		$indexRepo = self::createStub(SearchIndexRepository::class);
 		$indexRepo->method('findBySlug')->willReturn($index);
-		$filterRepo = $this->createStub(SearchFilterRepository::class);
+		$filterRepo = self::createStub(SearchFilterRepository::class);
 		$filterRepo->method('findEnabledByIndex')->willReturn([]);
 
 		$engine = $this->createMock(SearchEngineInterface::class);
@@ -137,14 +137,14 @@ final class SearchQueryControllerTest extends TestCase
 			degraded: false,
 		));
 
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getGlobalRoles')->willReturn([UserRoleEnum::from('ROLE_SUPER_ADMIN')]);
 
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('isGranted')->willReturn(true);
 		$security->method('getUser')->willReturn($user);
 
-		$policy = new SiteAccessPolicy($this->createStub(SiteRepository::class), new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]));
+		$policy = new SiteAccessPolicy(self::createStub(SiteRepository::class), new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]));
 		$service = new SearchService(
 			new SearchEngineRegistry([$engine], 'postgresql'),
 			$indexRepo,
@@ -156,14 +156,14 @@ final class SearchQueryControllerTest extends TestCase
 			$policy,
 		);
 
-		$authChecker = $this->createStub(AuthorizationCheckerInterface::class);
+		$authChecker = self::createStub(AuthorizationCheckerInterface::class);
 		$authChecker->method('isGranted')->willReturn(true);
-		$tokenStorage = $this->createStub(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class);
-		$token = $this->createStub(\Symfony\Component\Security\Core\Authentication\Token\TokenInterface::class);
+		$tokenStorage = self::createStub(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class);
+		$token = self::createStub(\Symfony\Component\Security\Core\Authentication\Token\TokenInterface::class);
 		$token->method('getUser')->willReturn($user);
 		$tokenStorage->method('getToken')->willReturn($token);
 
-		$container = $this->createStub(ContainerInterface::class);
+		$container = self::createStub(ContainerInterface::class);
 		$container->method('has')->willReturnCallback(static fn (string $id): bool => in_array($id, ['security.authorization_checker', 'security.token_storage'], true));
 		$container->method('get')->willReturnCallback(static fn (string $id): mixed => match ($id) {
 			'security.authorization_checker' => $authChecker,

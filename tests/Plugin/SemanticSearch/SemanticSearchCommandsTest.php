@@ -41,7 +41,7 @@ final class SemanticSearchCommandsTest extends TestCase
 {
 	public function testStatusInitBackfillAndPruneCommands(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('quote')->willReturnCallback(static fn (mixed $v): string => "'".(string) $v."'");
 		$connection->method('fetchAssociative')->willReturn(['default_version' => '0.8.0', 'installed_version' => '0.8.0']);
 		$connection->method('fetchOne')->willReturn(1);
@@ -50,7 +50,7 @@ final class SemanticSearchCommandsTest extends TestCase
 			['object_type' => 'page', 'object_id' => 10],
 		]);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 
 		$app = new Application();
@@ -58,7 +58,7 @@ final class SemanticSearchCommandsTest extends TestCase
 		$cfg->enablePlugin(SemanticSearchConfig::PLUGIN_SLUG);
 		$app->setConfiguration($cfg);
 
-		$appRepo = $this->createStub(ApplicationRepository::class);
+		$appRepo = self::createStub(ApplicationRepository::class);
 		$appRepo->method('findOneBy')->willReturn($app);
 
 		$registry = new PluginRegistry();
@@ -73,14 +73,14 @@ final class SemanticSearchCommandsTest extends TestCase
 			scope: PluginManifest::SCOPE_APPLICATION,
 		));
 
-		$checker = new PluginActivationChecker($registry, $this->createStub(SiteRegistry::class), $this->createStub(ApplicationRegistry::class), $appRepo);
-		$resolver = new SemanticSearchConfigResolver($this->createStub(ApplicationRegistry::class), $appRepo, null, 'openai', 'https://api.openai.com/v1', 'text-embedding-3-small', 64, 'sk-test');
+		$checker = new PluginActivationChecker($registry, self::createStub(SiteRegistry::class), self::createStub(ApplicationRegistry::class), $appRepo);
+		$resolver = new SemanticSearchConfigResolver(self::createStub(ApplicationRegistry::class), $appRepo, null, 'openai', 'https://api.openai.com/v1', 'text-embedding-3-small', 64, 'sk-test');
 		$tableNames = new DatabaseTableNameResolver($connection, 'cms');
 		$sqlHelper = new PostgreSQLSearchSqlHelper();
 		$schemaManager = new VectorSchemaManager($em, $tableNames, $sqlHelper);
 
 		$frontend = new SearchIndex('frontend', 'Frontend');
-		$indexRepo = $this->createStub(SearchIndexRepository::class);
+		$indexRepo = self::createStub(SearchIndexRepository::class);
 		$indexRepo->method('findBy')->willReturn([$frontend]);
 		$indexRepo->method('findBySlug')->willReturnCallback(static fn (string $s): ?SearchIndex => 'frontend' === $s ? $frontend : null);
 
@@ -94,7 +94,7 @@ final class SemanticSearchCommandsTest extends TestCase
 		self::assertSame(Command::SUCCESS, $initTester->execute([]));
 
 		$dispatched = [];
-		$bus = $this->createStub(MessageBusInterface::class);
+		$bus = self::createStub(MessageBusInterface::class);
 		$bus->method('dispatch')->willReturnCallback(static function (object $m) use (&$dispatched): Envelope {
 			$dispatched[] = $m;
 
@@ -130,7 +130,7 @@ final class SemanticSearchCommandsTest extends TestCase
 
 		// Cover --sync backfill branch (composite keyset SQL + ParameterType::INTEGER + outcome summary)
 		$syncQueries = [];
-		$syncConn = $this->createStub(Connection::class);
+		$syncConn = self::createStub(Connection::class);
 		$syncConn->method('quote')->willReturnCallback(static fn (mixed $v): string => "'".(string) $v."'");
 		$syncConn->method('fetchAssociative')->willReturn(['default_version' => '0.8.0', 'installed_version' => '0.8.0']);
 		$syncConn->method('fetchOne')->willReturn(1);
@@ -146,7 +146,7 @@ final class SemanticSearchCommandsTest extends TestCase
 				return [];
 			},
 		);
-		$syncEm = $this->createStub(EntityManagerInterface::class);
+		$syncEm = self::createStub(EntityManagerInterface::class);
 		$syncEm->method('getConnection')->willReturn($syncConn);
 
 		$syncHandler = new EmbedSearchObjectHandler(
@@ -169,7 +169,7 @@ final class SemanticSearchCommandsTest extends TestCase
 		self::assertStringContainsString('Synchronously processed embeddings: 0 embedded, 0 unchanged, 1 deleted, 0 skipped.', $normalizedSyncDisplay);
 
 		// Cover blocked private endpoint failure
-		$privateResolver = new SemanticSearchConfigResolver($this->createStub(ApplicationRegistry::class), $appRepo, null, 'ollama', 'http://127.0.0.1:11434', 'nomic-embed-text', 768, '');
+		$privateResolver = new SemanticSearchConfigResolver(self::createStub(ApplicationRegistry::class), $appRepo, null, 'ollama', 'http://127.0.0.1:11434', 'nomic-embed-text', 768, '');
 		$blockedCmd = new EmbeddingsBackfillCommand($em, $tableNames, $indexRepo, $privateResolver, $checker, $schemaManager, $handler, $bus, $sqlHelper);
 		$blockedTester = new CommandTester($blockedCmd);
 		self::assertSame(Command::FAILURE, $blockedTester->execute(['slug' => 'frontend']));

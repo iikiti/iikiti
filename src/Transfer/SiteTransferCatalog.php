@@ -327,7 +327,7 @@ final class SiteTransferCatalog
 	private static function safeExternalUri(mixed $value): ?string
 	{
 		$parts = is_string($value) ? parse_url($value) : false;
-		if (!is_array($parts) || 'https' !== strtolower((string) ($parts['scheme'] ?? '')) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+		if (!is_array($parts) || 'https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || '' === $parts['host'] || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
 			return null;
 		}
 

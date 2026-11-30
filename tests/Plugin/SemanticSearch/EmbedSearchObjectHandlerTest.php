@@ -42,7 +42,7 @@ final class EmbedSearchObjectHandlerTest extends TestCase
 		$config = new SemanticSearchConfig(dimensions: 64, apiKey: 'sk-test');
 		$expectedHash = $chunker->computeContentHash('Refund Policy', $config);
 
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$connection->method('fetchOne')->willReturn(1);
 		$connection->method('fetchAssociative')->willReturnCallback(static function (string $sql) use ($expectedHash): array|false {
@@ -78,7 +78,7 @@ final class EmbedSearchObjectHandlerTest extends TestCase
 	public function testUpsertsChunksAndDeletesStaleChunksWhenChanged(): void
 	{
 		$statements = [];
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$connection->method('fetchOne')->willReturn(1);
 		$connection->method('fetchAssociative')->willReturnCallback(static function (string $sql): array|false {
@@ -120,7 +120,7 @@ final class EmbedSearchObjectHandlerTest extends TestCase
 	public function testDeletesStaleEmbeddingsForPrivateAssetsAndHandlesRetryableVsPermanentErrors(): void
 	{
 		$deleted = 0;
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$connection->method('fetchOne')->willReturn(1);
 		$connection->method('fetchAssociative')->willReturnCallback(static function (string $sql): array|false {
@@ -147,7 +147,7 @@ final class EmbedSearchObjectHandlerTest extends TestCase
 		self::assertSame(1, $deleted);
 
 		// Permanent 400 HTTP error returns skipped cleanly
-		$pageConn = $this->createStub(Connection::class);
+		$pageConn = self::createStub(Connection::class);
 		$pageConn->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$pageConn->method('fetchOne')->willReturn(1);
 		$pageConn->method('fetchAssociative')->willReturnCallback(static function (string $sql): array|false {
@@ -173,7 +173,7 @@ final class EmbedSearchObjectHandlerTest extends TestCase
 
 	private function createHandler(Connection $connection, MockHttpClient $httpClient): EmbedSearchObjectHandler
 	{
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 
 		$tableNames = new DatabaseTableNameResolver($connection, 'cms');
@@ -185,7 +185,7 @@ final class EmbedSearchObjectHandlerTest extends TestCase
 		$config->enablePlugin(SemanticSearchConfig::PLUGIN_SLUG);
 		$app->setConfiguration($config);
 
-		$appRepo = $this->createStub(ApplicationRepository::class);
+		$appRepo = self::createStub(ApplicationRepository::class);
 		$appRepo->method('findOneBy')->willReturn($app);
 
 		$registry = new PluginRegistry();
@@ -202,12 +202,12 @@ final class EmbedSearchObjectHandlerTest extends TestCase
 
 		$checker = new PluginActivationChecker(
 			$registry,
-			$this->createStub(SiteRegistry::class),
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(SiteRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 		);
 		$resolver = new SemanticSearchConfigResolver(
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 			null,
 			'openai',
@@ -219,7 +219,7 @@ final class EmbedSearchObjectHandlerTest extends TestCase
 
 		$index = new SearchIndex('frontend', 'Frontend');
 		$index->addField(new SearchIndexField('title', SearchFieldSourceType::Property, 'title'));
-		$indexRepo = $this->createStub(SearchIndexRepository::class);
+		$indexRepo = self::createStub(SearchIndexRepository::class);
 		$indexRepo->method('findBySlug')->willReturn($index);
 
 		return new EmbedSearchObjectHandler(

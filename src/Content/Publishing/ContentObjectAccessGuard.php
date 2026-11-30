@@ -162,7 +162,8 @@ final readonly class ContentObjectAccessGuard
 			return ['public' => false, 'permissions' => ['write'], 'allowCreator' => true];
 		}
 
-		$placeKey = $state->getLifecycleState() ?: 'draft';
+		$lifecycleState = $state->getLifecycleState();
+		$placeKey = '' !== $lifecycleState ? $lifecycleState : 'draft';
 		$graph = $instance->getDefinitionVersion()->getGraph();
 		foreach ($graph['places'] ?? [] as $place) {
 			if (is_array($place) && ($place['id'] ?? null) === $placeKey) {

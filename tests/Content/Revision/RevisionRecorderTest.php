@@ -145,7 +145,7 @@ final class RevisionRecorderTest extends TestCase
 
 	private function recorder(): RevisionRecorder
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('quoteSingleIdentifier')->willReturnCallback(static fn (string $name): string => '"'.$name.'"');
 		$connection->method('fetchOne')->willReturnCallback(function (string $sql, array $params): int {
 			$key = $params['type'].':'.$params['id'];
@@ -154,7 +154,7 @@ final class RevisionRecorderTest extends TestCase
 		});
 		$numbers = new RevisionNumberAllocator($connection, new DatabaseTableNameResolver($connection));
 
-		$repository = $this->createStub(ContentRevisionRepository::class);
+		$repository = self::createStub(ContentRevisionRepository::class);
 		$repository->method('findLatest')->willReturnCallback(fn (): ?ContentRevision => [] === $this->stored ? null : $this->stored[array_key_last($this->stored)]);
 		$repository->method('findLatestByState')->willReturnCallback(function ($siteId, $type, $id, RevisionState $state): ?ContentRevision {
 			$matching = array_values(array_filter($this->stored, static fn (ContentRevision $r): bool => $r->getState() === $state));
@@ -162,7 +162,7 @@ final class RevisionRecorderTest extends TestCase
 			return [] === $matching ? null : $matching[array_key_last($matching)];
 		});
 
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('persist')->willReturnCallback(function (object $entity): void {
 			if ($entity instanceof ContentRevision) {
 				$this->stored[] = $entity;
@@ -185,7 +185,7 @@ final class RevisionRecorderTest extends TestCase
 
 	private function user(int $id): User
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getId')->willReturn($id);
 		$user->method('getUsername')->willReturn('user-'.$id);
 

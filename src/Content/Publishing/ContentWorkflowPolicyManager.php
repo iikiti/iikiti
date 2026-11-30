@@ -92,7 +92,7 @@ final readonly class ContentWorkflowPolicyManager
 
 		$validAllowed = [(int) $defaultDef->getId()];
 		foreach ($allowedDefinitionIds as $id) {
-			$intId = (int) $id;
+			$intId = $id;
 			if ($intId < 1 || in_array($intId, $validAllowed, true)) {
 				continue;
 			}

@@ -102,7 +102,7 @@ final class FirewallSecurityAuditSubscriberTest extends TestCase
 
 	public function testRecorderFailureDoesNotPropagate(): void
 	{
-		$recorder = $this->createStub(AuditRecorder::class);
+		$recorder = self::createStub(AuditRecorder::class);
 		$recorder->method('record')->willThrowException(new \RuntimeException('database unavailable'));
 
 		$subscriber = $this->subscriber($recorder);

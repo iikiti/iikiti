@@ -33,17 +33,17 @@ final class WorkflowSchemaExtractorTest extends TestCase
 			$byKey[$f['key']] = $f;
 		}
 
-		$this->assertArrayHasKey('name', $byKey);
-		$this->assertSame('Name', $byKey['name']['label']);
-		$this->assertTrue($byKey['name']['required']);
-		$this->assertSame('text', $byKey['name']['type']);
+		self::assertArrayHasKey('name', $byKey);
+		self::assertSame('Name', $byKey['name']['label']);
+		self::assertTrue($byKey['name']['required']);
+		self::assertSame('text', $byKey['name']['type']);
 
-		$this->assertArrayHasKey('role', $byKey);
-		$this->assertSame('select', $byKey['role']['type']);
-		$this->assertCount(2, $byKey['role']['options']);
+		self::assertArrayHasKey('role', $byKey);
+		self::assertSame('select', $byKey['role']['type']);
+		self::assertCount(2, $byKey['role']['options']);
 
-		$this->assertArrayHasKey('subscribe', $byKey);
-		$this->assertSame('toggle', $byKey['subscribe']['type']);
+		self::assertArrayHasKey('subscribe', $byKey);
+		self::assertSame('toggle', $byKey['subscribe']['type']);
 	}
 
 	public function testPopulateSubmitsData(): void
@@ -51,7 +51,7 @@ final class WorkflowSchemaExtractorTest extends TestCase
 		$form = $this->factory->create(StubWorkflowType::class);
 		(new WorkflowSchemaExtractor())->populate($form, ['name' => 'Tester']);
 
-		$this->assertSame('Tester', $form->get('name')->getData());
+		self::assertSame('Tester', $form->get('name')->getData());
 	}
 }
 

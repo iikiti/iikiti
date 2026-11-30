@@ -17,14 +17,14 @@ final class WorkflowAccessPolicyTest extends TestCase
 {
 	public function testSiteManagerCanManageOnlyDefinitionsOwnedByTheirSite(): void
 	{
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getId')->willReturn(7);
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getGlobalRoles')->willReturn([]);
 		$user->method('getRegistrationRoles')->willReturn(['site_manager' => \iikiti\CMS\Enum\UserRoleEnum::from('ROLE_SITE_MANAGER')]);
-		$hierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$hierarchy = self::createStub(RoleHierarchyInterface::class);
 		$hierarchy->method('getReachableRoleNames')->willReturn(['ROLE_SITE_MANAGER']);
-		$policy = new WorkflowAccessPolicy(new DigitalAssetAccessPolicy($this->createStub(SiteRepository::class), $hierarchy), $hierarchy);
+		$policy = new WorkflowAccessPolicy(new DigitalAssetAccessPolicy(self::createStub(SiteRepository::class), $hierarchy), $hierarchy);
 		$siteDefinition = new WorkflowDefinition('site.review', 'Review', 'site', '7');
 		$coreDefinition = new WorkflowDefinition('core.review', 'Review', 'core', 'core');
 		$pluginDefinition = new WorkflowDefinition('plugin.review', 'Review', 'plugin', 'vendor/plugin');

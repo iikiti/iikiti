@@ -48,7 +48,7 @@ readonly class UserProvider implements ProviderInterface
 			->setFirstResult($offset);
 
 		$results = $qb->getQuery()->getResult();
-		$total = (int) $this->userRepository->count([]);
+		$total = $this->userRepository->count([]);
 
 		$items = array_map(static fn (User $user): UserResource => UserResource::fromEntity($user), $results);
 

@@ -120,6 +120,8 @@ final class SitePartitionManager implements ResetInterface
 			throw new \InvalidArgumentException('Object site IDs must be non-negative decimal integers.');
 		}
 
-		return ltrim($siteId, '0') ?: '0';
+		$trimmed = ltrim($siteId, '0');
+
+		return '' !== $trimmed ? $trimmed : '0';
 	}
 }

@@ -70,14 +70,18 @@ final class TemplateResource
 	{
 		$id = $template->getId();
 
+		$regions = $template->getRegions();
+		$assignments = $template->getAssignments();
+		$settings = $template->getSettings();
+
 		return new self(
 			id: null !== $id ? (int) $id : null,
 			title: $template->getTitle(),
 			layout: $template->getLayout(),
-			regions: $template->getRegions() ?: null,
+			regions: [] !== $regions ? $regions : null,
 			blocks: $template->getBlocks(),
-			assignments: $template->getAssignments() ?: null,
-			settings: $template->getSettings() ?: null,
+			assignments: [] !== $assignments ? $assignments : null,
+			settings: [] !== $settings ? $settings : null,
 		);
 	}
 }

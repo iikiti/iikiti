@@ -124,7 +124,7 @@ final readonly class ReusableBlockService
 	public function expandForDetach(ReusableBlock $block, bool $useDraft = false): array
 	{
 		if (!$useDraft) {
-			if (!$block->isPublished()) {
+			if (true !== $block->isPublished()) {
 				return [];
 			}
 			$tree = $block->getBlocks() ?? [];

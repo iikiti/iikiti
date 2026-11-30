@@ -38,7 +38,7 @@ class BatchCacheDisablerSubscriber implements EventSubscriberInterface
 
 		$request = $event->getRequest();
 
-		if ($request->attributes->get('_disable_db_cache')) {
+		if (true === $request->attributes->get('_disable_db_cache')) {
 			$this->cacheState->disable();
 		}
 

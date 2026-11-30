@@ -17,17 +17,17 @@ final class NoCacheStrategyTest extends TestCase
 
 	public function testMetadata(): void
 	{
-		$this->assertSame('none', $this->strategy->getName());
-		$this->assertSame('Disabled', $this->strategy->getLabel());
-		$this->assertNotSame('', $this->strategy->getDescription());
-		$this->assertSame([], $this->strategy->getCapabilities());
+		self::assertSame('none', $this->strategy->getName());
+		self::assertSame('Disabled', $this->strategy->getLabel());
+		self::assertNotSame('', $this->strategy->getDescription());
+		self::assertSame([], $this->strategy->getCapabilities());
 	}
 
 	public function testIsNeverEnabled(): void
 	{
-		$this->assertFalse($this->strategy->isEnabled([]));
-		$this->assertFalse($this->strategy->isEnabled(['cache' => true]));
-		$this->assertFalse($this->strategy->isEnabled(['cache' => false]));
+		self::assertFalse($this->strategy->isEnabled([]));
+		self::assertFalse($this->strategy->isEnabled(['cache' => true]));
+		self::assertFalse($this->strategy->isEnabled(['cache' => false]));
 	}
 
 	public function testDecorateQueryIsNoOp(): void
@@ -48,8 +48,8 @@ final class NoCacheStrategyTest extends TestCase
 			return 'value';
 		}, 300, ['tag']);
 
-		$this->assertSame('value', $result);
-		$this->assertSame(1, $invocations);
+		self::assertSame('value', $result);
+		self::assertSame(1, $invocations);
 	}
 
 	public function testInvalidateAndClearAreNoOps(): void

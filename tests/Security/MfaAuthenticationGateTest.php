@@ -17,10 +17,10 @@ final class MfaAuthenticationGateTest extends TestCase
 	public function testRejectsPendingMfaProxyEvenIfAuthorizationVoterIsMisconfigured(): void
 	{
 		$pending = new AuthenticationToken();
-		$pending->setAssociatedToken(new UsernamePasswordToken($this->createStub(User::class), 'main', ['ROLE_ADMIN']));
-		$security = $this->createStub(Security::class);
+		$pending->setAssociatedToken(new UsernamePasswordToken(self::createStub(User::class), 'main', ['ROLE_ADMIN']));
+		$security = self::createStub(Security::class);
 		$security->method('isGranted')->willReturn(true);
-		$storage = $this->createStub(TokenStorageInterface::class);
+		$storage = self::createStub(TokenStorageInterface::class);
 		$storage->method('getToken')->willReturn($pending);
 
 		self::assertFalse((new MfaAuthenticationGate($security, $storage))->allowsFullyAuthenticatedUser());
@@ -28,9 +28,9 @@ final class MfaAuthenticationGateTest extends TestCase
 
 	public function testAllowsFullyAuthenticatedSessionToken(): void
 	{
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('isGranted')->willReturn(true);
-		$storage = $this->createStub(TokenStorageInterface::class);
+		$storage = self::createStub(TokenStorageInterface::class);
 
 		self::assertTrue((new MfaAuthenticationGate($security, $storage))->allowsFullyAuthenticatedUser());
 	}
@@ -38,11 +38,11 @@ final class MfaAuthenticationGateTest extends TestCase
 	public function testAllowsCompletedMfaProxyOnlyWhenFullyAuthenticated(): void
 	{
 		$completed = new AuthenticationToken();
-		$completed->setAssociatedToken(new UsernamePasswordToken($this->createStub(User::class), 'main', ['ROLE_ADMIN']));
+		$completed->setAssociatedToken(new UsernamePasswordToken(self::createStub(User::class), 'main', ['ROLE_ADMIN']));
 		$completed->setIsAuthenticated(true);
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('isGranted')->willReturn(true);
-		$storage = $this->createStub(TokenStorageInterface::class);
+		$storage = self::createStub(TokenStorageInterface::class);
 		$storage->method('getToken')->willReturn($completed);
 
 		self::assertTrue((new MfaAuthenticationGate($security, $storage))->allowsFullyAuthenticatedUser());
@@ -50,9 +50,9 @@ final class MfaAuthenticationGateTest extends TestCase
 
 	public function testRejectsIncompleteAuthentication(): void
 	{
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('isGranted')->willReturn(false);
-		$storage = $this->createStub(TokenStorageInterface::class);
+		$storage = self::createStub(TokenStorageInterface::class);
 
 		self::assertFalse((new MfaAuthenticationGate($security, $storage))->allowsFullyAuthenticatedUser());
 	}

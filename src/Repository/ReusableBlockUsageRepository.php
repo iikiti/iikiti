@@ -168,12 +168,12 @@ class ReusableBlockUsageRepository extends ServiceEntityRepository
 
 			$seen = [];
 			foreach ($usages as $row) {
-				$blockId = (int) $row['reusableBlockId'];
+				$blockId = $row['reusableBlockId'];
 				if ($blockId < 1) {
 					continue;
 				}
 				$blockPath = mb_substr(trim($row['blockPath']), 0, 255);
-				$isDraft = (bool) $row['isDraft'];
+				$isDraft = $row['isDraft'];
 				$dedupeKey = $blockId.'|'.$blockPath.'|'.($isDraft ? '1' : '0');
 				if (isset($seen[$dedupeKey])) {
 					continue;
@@ -186,7 +186,7 @@ class ReusableBlockUsageRepository extends ServiceEntityRepository
 						'blockId' => $blockId,
 						'contextType' => $normalizedType,
 						'contextId' => (int) $contextId,
-						'siteId' => (int) $row['siteId'],
+						'siteId' => $row['siteId'],
 						'isDraft' => $isDraft,
 						'blockPath' => $blockPath,
 					],

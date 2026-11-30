@@ -42,7 +42,7 @@ final class PreviewLinksRevokeCommand extends Command
 		$io = new SymfonyStyle($input, $output);
 		$target = (string) $input->getArgument('target');
 
-		if ($input->getOption('all')) {
+		if (true === $input->getOption('all')) {
 			$id = $input->getArgument('id');
 			if (!is_scalar($id) || !ctype_digit((string) $id) || (int) $id <= 0) {
 				throw new \InvalidArgumentException('A positive integer <id> argument is required with --all.');

@@ -82,8 +82,8 @@ final class HybridSearchExecutor
 		$schema = $this->tableNames->getSchema();
 		$indexTable = $this->sqlHelper->getIndexTableName($index, $schema);
 		$embTable = $this->schemaManager->getTableName();
-		$limit = max(1, (int) ($params->limit ?? 20));
-		$offset = max(0, (int) ($params->offset ?? 0));
+		$limit = max(1, $params->limit ?? 20);
+		$offset = max(0, $params->offset ?? 0);
 		$candidateLimit = min(500, max(60, ($limit + $offset) * $config->candidateMultiplier));
 		$chunkCandidateLimit = $candidateLimit * 4;
 		$efSearch = max(100, min(1000, $chunkCandidateLimit));

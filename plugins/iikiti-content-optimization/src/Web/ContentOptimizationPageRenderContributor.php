@@ -117,7 +117,7 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 			'og:description' => $og['description'],
 			'og:site_name' => $og['siteName'],
 			'og:type' => $og['type'],
-			'og:locale' => (string) ($metadata['locale'] ?? ''),
+			'og:locale' => $metadata['locale'] ?? '',
 			'og:image' => $og['image'],
 			'og:image:width' => '' !== $og['image'] && is_int($og['imageWidth'] ?? null) && $og['imageWidth'] > 0 ? (string) $og['imageWidth'] : '',
 			'og:image:height' => '' !== $og['image'] && is_int($og['imageHeight'] ?? null) && $og['imageHeight'] > 0 ? (string) $og['imageHeight'] : '',

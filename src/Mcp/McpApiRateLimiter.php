@@ -24,7 +24,8 @@ final class McpApiRateLimiter
 		$request = $this->requestStack->getCurrentRequest();
 		$user = $this->security->getUser();
 		$identity = $user?->getUserIdentifier() ?? $request?->getClientIp() ?? 'anonymous';
-		$site = $request?->headers->get('X-SITE-HOST') ?: $request?->getHost() ?: 'global';
+		$headerHost = $request?->headers->get('X-SITE-HOST');
+		$site = null !== $headerHost && '' !== $headerHost ? $headerHost : ($request?->getHost() ?? 'global');
 		$key = hash('sha256', strtolower($site)."\0".$identity);
 		$rateLimit = $this->limiterFactory->create($key)->consume();
 

@@ -16,7 +16,7 @@ final class SearchEngineRegistryTest extends TestCase
 
 	protected function setUp(): void
 	{
-		$this->engine = $this->createStub(SearchEngineInterface::class);
+		$this->engine = self::createStub(SearchEngineInterface::class);
 		$this->engine->method('getName')->willReturn('test_engine');
 		$this->engine->method('getLabel')->willReturn('Test Engine');
 
@@ -40,7 +40,7 @@ final class SearchEngineRegistryTest extends TestCase
 
 	public function testRegisterNewEngine(): void
 	{
-		$engine = $this->createStub(SearchEngineInterface::class);
+		$engine = self::createStub(SearchEngineInterface::class);
 		$engine->method('getName')->willReturn('custom_engine');
 		$engine->method('getLabel')->willReturn('Custom Engine');
 
@@ -65,7 +65,7 @@ final class SearchEngineRegistryTest extends TestCase
 
 	public function testResolveFallsBackToDefault(): void
 	{
-		$engine = $this->createStub(SearchEngineInterface::class);
+		$engine = self::createStub(SearchEngineInterface::class);
 		$engine->method('getName')->willReturn('postgresql');
 		$engine->method('getLabel')->willReturn('PostgreSQL');
 

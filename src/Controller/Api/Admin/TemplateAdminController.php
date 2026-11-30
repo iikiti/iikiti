@@ -59,8 +59,10 @@ class TemplateAdminController extends AppController
 		$copy->setSiteId($siteId);
 		$copy->setCreatorId($user instanceof User ? (int) ($user->getId() ?? 0) : 0);
 		$copy->setCreatedDate(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
-		$copy->setProperty('title', ($source->getTitle() ?: 'Template').' (Copy)');
-		$copy->setLayout($source->getLayout() ?: Template::DEFAULT_LAYOUT);
+		$sourceTitle = $source->getTitle();
+		$copy->setProperty('title', (null !== $sourceTitle && '' !== $sourceTitle ? $sourceTitle : 'Template').' (Copy)');
+		$sourceLayout = $source->getLayout();
+		$copy->setLayout('' !== $sourceLayout ? $sourceLayout : Template::DEFAULT_LAYOUT);
 		$copy->setRegions($source->getRegions());
 		$copy->setAssignments($source->getAssignments());
 		$blocks = $source->getBlocks() ?? $source->getBlocksDraft() ?? [];

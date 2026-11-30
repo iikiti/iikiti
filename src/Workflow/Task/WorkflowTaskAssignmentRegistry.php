@@ -18,7 +18,7 @@ final class WorkflowTaskAssignmentRegistry
 	) {
 		foreach ($resolvers as $resolver) {
 			$key = $resolver->getKey();
-			if (!preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $key) || isset($this->resolvers[$key])) {
+			if (1 !== preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $key) || isset($this->resolvers[$key])) {
 				throw new \LogicException(sprintf('Invalid or duplicate workflow task assignment key "%s".', $key));
 			}
 			$this->resolvers[$key] = $resolver;

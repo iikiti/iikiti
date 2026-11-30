@@ -423,8 +423,8 @@ final readonly class AssetStreamResponseFactory
 		if (!is_array($parts)) {
 			return false;
 		}
-		$scheme = strtolower((string) ($parts['scheme'] ?? ''));
+		$scheme = strtolower($parts['scheme'] ?? '');
 
-		return in_array($scheme, ['http', 'https'], true) && !empty($parts['host']);
+		return in_array($scheme, ['http', 'https'], true) && isset($parts['host']) && '' !== $parts['host'];
 	}
 }

@@ -128,7 +128,7 @@ final class ContentPublishingTypeRegistry
 				if (!is_subclass_of($className, DbObject::class)) {
 					continue;
 				}
-				$definition = $this->fromAttribute($className, (string) $discriminator);
+				$definition = $this->fromAttribute($className, $discriminator);
 				if (null === $definition || !$definition->enabled) {
 					continue;
 				}

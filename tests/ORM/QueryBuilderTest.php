@@ -16,8 +16,8 @@ final class QueryBuilderTest extends TestCase
 		$qb->select('s')->from('sites', 's')->
 			where($qb->expr()->eq('s.domain', 'example.com'));
 
-		$this->assertStringContainsString('s.domain = :qp1', $qb->getDQL());
-		$this->assertSame('example.com', $qb->getParameterBag()->get('qp1')?->getValue());
+		self::assertStringContainsString('s.domain = :qp1', $qb->getDQL());
+		self::assertSame('example.com', $qb->getParameterBag()->get('qp1')?->getValue());
 	}
 
 	public function testCriteriaValueIsBoundNotInlined(): void
@@ -26,8 +26,8 @@ final class QueryBuilderTest extends TestCase
 		$qb->select('s')->from('sites', 's')->
 			where($qb->expr()->in('s.id', [1, 2, 3]));
 
-		$this->assertStringContainsString('s.id IN(:qp1)', $qb->getDQL());
-		$this->assertSame([1, 2, 3], $qb->getParameterBag()->get('qp1')?->getValue());
+		self::assertStringContainsString('s.id IN(:qp1)', $qb->getDQL());
+		self::assertSame([1, 2, 3], $qb->getParameterBag()->get('qp1')?->getValue());
 	}
 
 	public function testInlineValueInWhereIsRejected(): void
@@ -53,9 +53,9 @@ final class QueryBuilderTest extends TestCase
 	{
 		$qb = $this->createQueryBuilder();
 
-		$this->assertTrue($qb->isSafetyEnabled());
+		self::assertTrue($qb->isSafetyEnabled());
 		$qb->disableSafety();
-		$this->assertFalse($qb->isSafetyEnabled());
+		self::assertFalse($qb->isSafetyEnabled());
 	}
 
 	public function testRawDqlBypassesSafety(): void
@@ -64,7 +64,7 @@ final class QueryBuilderTest extends TestCase
 		$qb->select('s')->from('sites', 's')->
 			where($qb->expr()->raw('s.id = 42'));
 
-		$this->assertStringContainsString('s.id = 42', $qb->getDQL());
+		self::assertStringContainsString('s.id = 42', $qb->getDQL());
 	}
 
 	public function testColumnAliasIsValidatedInPredicate(): void

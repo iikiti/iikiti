@@ -74,7 +74,7 @@ class EmailTokenStrategy extends AbstractTokenStrategy
 
 	public function generateSecret(): string
 	{
-		return (string) $this->stringGenerator->generate([
+		return $this->stringGenerator->generate([
 			'min' => 0,
 			'max' => 9,
 			'length' => self::CODE_LENGTH,

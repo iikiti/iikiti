@@ -88,7 +88,7 @@ class EmailVerificationStep extends AbstractWorkflowStep
     /** @param array<string,mixed> $context */
     public function isAvailable(array $context): bool
     {
-        return isset($context['email']) && !empty($context['email']);
+        return isset($context['email']) && is_string($context['email']) && '' !== $context['email'];
     }
 }
 
@@ -120,7 +120,7 @@ class SmsVerificationStep extends AbstractWorkflowStep
     /** @param array<string,mixed> $context */
     public function isAvailable(array $context): bool
     {
-        return isset($context['phone']) && !empty($context['phone']);
+        return isset($context['phone']) && is_string($context['phone']) && '' !== $context['phone'];
     }
 }
 

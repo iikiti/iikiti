@@ -31,8 +31,8 @@ final readonly class CollabCspDirectiveContributor implements CspDirectiveContri
 			return [];
 		}
 
-		$scheme = strtolower((string) ($parts['scheme'] ?? ''));
-		$host = (string) ($parts['host'] ?? '');
+		$scheme = strtolower($parts['scheme'] ?? '');
+		$host = $parts['host'] ?? '';
 		if (!in_array($scheme, ['ws', 'wss'], true) || '' === $host) {
 			return [];
 		}

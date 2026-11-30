@@ -10,7 +10,7 @@ final class BatchMessageSkipped extends \RuntimeException
 
 	public function __construct(string $reason)
 	{
-		$this->safeReason = preg_match('/token|password|secret|credential/i', $reason) ? 'Message was skipped because required access was unavailable.' : mb_substr($reason, 0, 400);
+		$this->safeReason = 1 === preg_match('/token|password|secret|credential/i', $reason) ? 'Message was skipped because required access was unavailable.' : mb_substr($reason, 0, 400);
 		parent::__construct($this->safeReason);
 	}
 

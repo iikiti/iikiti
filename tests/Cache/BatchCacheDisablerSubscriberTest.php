@@ -14,7 +14,7 @@ final class BatchCacheDisablerSubscriberTest extends TestCase
 	private function createEvent(Request $request): RequestEvent
 	{
 		/** @var HttpKernelInterface&\PHPUnit\Framework\MockObject\Stub $kernel */
-		$kernel = $this->createStub(HttpKernelInterface::class);
+		$kernel = self::createStub(HttpKernelInterface::class);
 
 		return new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 	}
@@ -26,7 +26,7 @@ final class BatchCacheDisablerSubscriberTest extends TestCase
 
 		$subscriber->onKernelRequest($this->createEvent(Request::create('/api/sites')));
 
-		$this->assertTrue($state->isEnabled());
+		self::assertTrue($state->isEnabled());
 	}
 
 	public function testDisablesWhenRequestAttributeSet(): void
@@ -38,7 +38,7 @@ final class BatchCacheDisablerSubscriberTest extends TestCase
 		$request->attributes->set('_disable_db_cache', true);
 		$subscriber->onKernelRequest($this->createEvent($request));
 
-		$this->assertFalse($state->isEnabled());
+		self::assertFalse($state->isEnabled());
 	}
 
 	public function testDisablesWhenRouteMatchesBatchPattern(): void
@@ -50,7 +50,7 @@ final class BatchCacheDisablerSubscriberTest extends TestCase
 		$request->attributes->set('_route', 'batch_reindex');
 		$subscriber->onKernelRequest($this->createEvent($request));
 
-		$this->assertFalse($state->isEnabled());
+		self::assertFalse($state->isEnabled());
 	}
 
 	public function testDoesNotDisableForOtherRoutes(): void
@@ -62,7 +62,7 @@ final class BatchCacheDisablerSubscriberTest extends TestCase
 		$request->attributes->set('_route', 'api_sites_get_collection');
 		$subscriber->onKernelRequest($this->createEvent($request));
 
-		$this->assertTrue($state->isEnabled());
+		self::assertTrue($state->isEnabled());
 	}
 
 	public function testStrategyOverrideFromRequestAttribute(): void
@@ -74,7 +74,7 @@ final class BatchCacheDisablerSubscriberTest extends TestCase
 		$request->attributes->set('_cache_strategy', 'none');
 		$subscriber->onKernelRequest($this->createEvent($request));
 
-		$this->assertSame('none', $state->getOverrideStrategy());
+		self::assertSame('none', $state->getOverrideStrategy());
 	}
 
 	public function testSubRequestIsIgnored(): void
@@ -82,13 +82,13 @@ final class BatchCacheDisablerSubscriberTest extends TestCase
 		$state = new CacheState();
 
 		/** @var HttpKernelInterface&\PHPUnit\Framework\MockObject\Stub $kernel */
-		$kernel = $this->createStub(HttpKernelInterface::class);
+		$kernel = self::createStub(HttpKernelInterface::class);
 		$subRequest = new Request();
 		$subRequest->attributes->set('_disable_db_cache', true);
 		$event = new RequestEvent($kernel, $subRequest, HttpKernelInterface::SUB_REQUEST);
 
 		(new BatchCacheDisablerSubscriber($state, 'batch_'))->onKernelRequest($event);
 
-		$this->assertTrue($state->isEnabled());
+		self::assertTrue($state->isEnabled());
 	}
 }

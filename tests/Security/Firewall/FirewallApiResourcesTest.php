@@ -139,7 +139,7 @@ final class FirewallApiResourcesTest extends TestCase
 
 	private function site(int $id): Site
 	{
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getId')->willReturn($id);
 
 		return $site;

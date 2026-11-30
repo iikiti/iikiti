@@ -57,21 +57,21 @@ final class DigitalAssetBulkActionServiceTest extends TestCase
 		$tag = new DigitalAssetTag('Featured');
 		$this->assignId($tag, 5);
 
-		$assets = $this->createStub(DigitalAssetRepository::class);
+		$assets = self::createStub(DigitalAssetRepository::class);
 		$assets->method('find')->willReturnCallback(static fn (mixed $id): mixed => match ((string) $id) {
 			'101' => $manageable,
 			'102' => $sharedRestricted,
 			default => null,
 		});
 
-		$tags = $this->createStub(DigitalAssetTagRepository::class);
+		$tags = self::createStub(DigitalAssetTagRepository::class);
 		$tags->method('findByIds')->willReturn([$tag]);
 
 		$em = $this->createMock(EntityManagerInterface::class);
 		$em->expects(self::once())->method('flush');
 
 		$dispatchedEvents = [];
-		$dispatcher = $this->createStub(EventDispatcherInterface::class);
+		$dispatcher = self::createStub(EventDispatcherInterface::class);
 		$dispatcher->method('dispatch')->willReturnCallback(static function (object $event, ?string $eventName = null) use (&$dispatchedEvents): object {
 			$dispatchedEvents[] = [$event, $eventName];
 
@@ -115,17 +115,17 @@ final class DigitalAssetBulkActionServiceTest extends TestCase
 		$this->assignId($collection, 40);
 		$collection->setCreatorId(7);
 
-		$assets = $this->createStub(DigitalAssetRepository::class);
+		$assets = self::createStub(DigitalAssetRepository::class);
 		$assets->method('find')->willReturn($asset);
 
-		$folders = $this->createStub(DigitalAssetFolderRepository::class);
+		$folders = self::createStub(DigitalAssetFolderRepository::class);
 		$folders->method('find')->willReturn($folder);
 
-		$collections = $this->createStub(DigitalAssetCollectionRepository::class);
+		$collections = self::createStub(DigitalAssetCollectionRepository::class);
 		$collections->method('find')->willReturn($collection);
 
 		$service = $this->createService(
-			$this->createStub(EntityManagerInterface::class),
+			self::createStub(EntityManagerInterface::class),
 			assets: $assets,
 			folders: $folders,
 			collections: $collections,
@@ -160,14 +160,14 @@ final class DigitalAssetBulkActionServiceTest extends TestCase
 		$this->assignId($otherCollection, 41);
 		$otherCollection->setCreatorId(99);
 
-		$assets = $this->createStub(DigitalAssetRepository::class);
+		$assets = self::createStub(DigitalAssetRepository::class);
 		$assets->method('find')->willReturn($asset);
 
-		$collections = $this->createStub(DigitalAssetCollectionRepository::class);
+		$collections = self::createStub(DigitalAssetCollectionRepository::class);
 		$collections->method('find')->willReturn($otherCollection);
 
 		$service = $this->createService(
-			$this->createStub(EntityManagerInterface::class),
+			self::createStub(EntityManagerInterface::class),
 			assets: $assets,
 			collections: $collections,
 		);
@@ -188,14 +188,14 @@ final class DigitalAssetBulkActionServiceTest extends TestCase
 		$this->assignId($external, 302);
 		$external->setAccessSites([$siteA]);
 
-		$assets = $this->createStub(DigitalAssetRepository::class);
+		$assets = self::createStub(DigitalAssetRepository::class);
 		$assets->method('find')->willReturnCallback(static fn (mixed $id): mixed => match ((string) $id) {
 			'301' => $uploaded,
 			'302' => $external,
 			default => null,
 		});
 
-		$completedInstance = $this->createStub(WorkflowInstance::class);
+		$completedInstance = self::createStub(WorkflowInstance::class);
 		$workflowRepo = $this->createMock(WorkflowInstanceRepository::class);
 		$workflowRepo->expects(self::once())->method('findBySubject')->with('digital_asset', 301)->willReturn([$completedInstance]);
 
@@ -218,7 +218,7 @@ final class DigitalAssetBulkActionServiceTest extends TestCase
 
 	public function testUnsupportedBulkActionThrowsInvalidArgumentException(): void
 	{
-		$service = $this->createService($this->createStub(EntityManagerInterface::class));
+		$service = $this->createService(self::createStub(EntityManagerInterface::class));
 		$admin = $this->user([0 => ['ROLE_SYSTEM']], 1);
 
 		$this->expectException(\InvalidArgumentException::class);
@@ -234,33 +234,33 @@ final class DigitalAssetBulkActionServiceTest extends TestCase
 		?MessageBusInterface $bus = null,
 		?EventDispatcherInterface $dispatcher = null,
 	): DigitalAssetBulkActionService {
-		$siteRepo = $this->createStub(SiteRepository::class);
-		$hierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$siteRepo = self::createStub(SiteRepository::class);
+		$hierarchy = self::createStub(RoleHierarchyInterface::class);
 		$hierarchy->method('getReachableRoleNames')->willReturnCallback(static fn (array $roles): array => array_values($roles));
 		$policy = new DigitalAssetAccessPolicy($siteRepo, $hierarchy);
-		$siteRegistry = $this->createStub(SiteRegistry::class);
+		$siteRegistry = self::createStub(SiteRegistry::class);
 
-		$foldersRepo = $folders ?? $this->createStub(DigitalAssetFolderRepository::class);
-		$collectionsRepo = $collections ?? $this->createStub(DigitalAssetCollectionRepository::class);
-		$tagsRepo = $tags ?? $this->createStub(DigitalAssetTagRepository::class);
-		$assetsRepo = $assets ?? $this->createStub(DigitalAssetRepository::class);
+		$foldersRepo = $folders ?? self::createStub(DigitalAssetFolderRepository::class);
+		$collectionsRepo = $collections ?? self::createStub(DigitalAssetCollectionRepository::class);
+		$tagsRepo = $tags ?? self::createStub(DigitalAssetTagRepository::class);
+		$assetsRepo = $assets ?? self::createStub(DigitalAssetRepository::class);
 
 		if (null === $bus) {
-			$messageBus = $this->createStub(MessageBusInterface::class);
+			$messageBus = self::createStub(MessageBusInterface::class);
 			$messageBus->method('dispatch')->willReturnCallback(static fn (object $m): Envelope => new Envelope($m));
 		} else {
 			$messageBus = $bus;
 		}
 
-		$eventDispatcher = $dispatcher ?? $this->createStub(EventDispatcherInterface::class);
+		$eventDispatcher = $dispatcher ?? self::createStub(EventDispatcherInterface::class);
 
 		$assetManager = new DigitalAssetManager(
 			$em,
-			$this->createStub(DigitalAssetVariantRepository::class),
+			self::createStub(DigitalAssetVariantRepository::class),
 			$siteRepo,
 			$siteRegistry,
 			$policy,
-			$this->createStub(AssetStorageInterface::class),
+			self::createStub(AssetStorageInterface::class),
 			$messageBus,
 			$eventDispatcher,
 			StateMachineFactory::wire(new AssetProcessingStateMachine()),

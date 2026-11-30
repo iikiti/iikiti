@@ -40,7 +40,7 @@ final readonly class TemplateValidator
 				continue;
 			}
 			$id = trim((string) ($region['id'] ?? ''));
-			if ('' === $id || !preg_match('/^[a-zA-Z0-9_-]{1,64}$/', $id)) {
+			if ('' === $id || 1 !== preg_match('/^[a-zA-Z0-9_-]{1,64}$/', $id)) {
 				$errors[] = sprintf('Region #%d requires a valid alphanumeric id.', (int) $idx);
 				continue;
 			}

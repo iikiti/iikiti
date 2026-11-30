@@ -368,7 +368,7 @@ class PluginManager
 
 		$count = 0;
 		foreach ($siteIds as $siteId) {
-			if ($this->disableForSite($slug, (string) $siteId)) {
+			if ($this->disableForSite($slug, $siteId)) {
 				++$count;
 			}
 		}
@@ -762,7 +762,7 @@ class PluginManager
 
 		$sites = [];
 		foreach ($siteIds as $siteId) {
-			$site = $this->findSite((string) $siteId);
+			$site = $this->findSite($siteId);
 			$sites[(string) $site->getId()] = $site;
 		}
 

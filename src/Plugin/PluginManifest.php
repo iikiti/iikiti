@@ -102,17 +102,17 @@ final class PluginManifest
 			}
 		}
 
-		$slug = trim((string) $data['slug']);
+		$slug = trim($data['slug']);
 		if (1 !== preg_match('/^[a-z0-9][a-z0-9-]*$/', $slug)) {
 			throw new InvalidManifestException(sprintf('Plugin slug "%s" must be lowercase alphanumeric with dashes.', $slug));
 		}
 
-		$namespace = trim((string) $data['namespace'], '\\');
+		$namespace = trim($data['namespace'], '\\');
 		if (1 !== preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/', $namespace)) {
 			throw new InvalidManifestException(sprintf('Plugin namespace "%s" is not a valid PHP namespace.', $namespace));
 		}
 
-		$bundleClass = ltrim((string) $data['bundle_class'], '\\');
+		$bundleClass = ltrim($data['bundle_class'], '\\');
 		if (!str_starts_with($bundleClass, $namespace.'\\')) {
 			throw new InvalidManifestException(sprintf('Bundle class "%s" must live inside the declared namespace "%s".', $bundleClass, $namespace));
 		}
@@ -152,8 +152,8 @@ final class PluginManifest
 			slug: $slug,
 			namespace: $namespace,
 			bundleClass: $bundleClass,
-			version: trim((string) $data['version']),
-			iikitiVersion: trim((string) $data['iikiti_version']),
+			version: trim($data['version']),
+			iikitiVersion: trim($data['iikiti_version']),
 			description: (string) ($data['description'] ?? ''),
 			authors: $authors,
 			license: (string) ($data['license'] ?? ''),

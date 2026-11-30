@@ -46,7 +46,7 @@ final class RepositoryCacheTest extends KernelTestCase
 		try {
 			$em->getConnection()->executeQuery('SELECT 1');
 		} catch (\Throwable $e) {
-			$this->markTestSkipped('Database not available: '.$e->getMessage());
+			self::markTestSkipped('Database not available: '.$e->getMessage());
 		}
 
 		$this->em = $em;
@@ -75,7 +75,7 @@ final class RepositoryCacheTest extends KernelTestCase
 		$this->repository = $repository;
 
 		$current = SiteRegistry::getCurrent();
-		$this->assertInstanceOf(Site::class, $current);
+		self::assertInstanceOf(Site::class, $current);
 
 		$this->cacheState->enable();
 	}
@@ -95,15 +95,15 @@ final class RepositoryCacheTest extends KernelTestCase
 
 		$sites = $this->repository->findByDomain($domain);
 
-		$this->assertCount(1, $sites);
-		$this->assertInstanceOf(Site::class, $sites[0]);
-		$this->assertSame($domain, $sites[0]->getProperties()->get(Site::DOMAIN_PROPERTY_KEY)?->getValue());
+		self::assertCount(1, $sites);
+		self::assertInstanceOf(Site::class, $sites[0]);
+		self::assertSame($domain, $sites[0]->getProperties()->get(Site::DOMAIN_PROPERTY_KEY)?->getValue());
 	}
 
 	public function testCacheIsUsedOnSecondFetch(): void
 	{
 		$domain = $this->seedSite(self::REGISTRY_DOMAIN);
-		$this->assertCount(1, $this->repository->findByDomain($domain));
+		self::assertCount(1, $this->repository->findByDomain($domain));
 
 		// Cache the result, then remove the row behind Doctrine's back so any
 		// cache hit must come from the cached result, not the database.
@@ -112,17 +112,17 @@ final class RepositoryCacheTest extends KernelTestCase
 
 		$sites = $this->repository->findByDomain($domain);
 
-		$this->assertCount(1, $sites);
-		$this->assertInstanceOf(Site::class, $sites[0]);
+		self::assertCount(1, $sites);
+		self::assertInstanceOf(Site::class, $sites[0]);
 		// The cached raw result is re-hydrated even though the rows were
 		// deleted behind Doctrine's back, proving the result came from cache.
-		$this->assertSame($this->createdSiteIds[0], (int) $sites[0]->getId());
+		self::assertSame($this->createdSiteIds[0], (int) $sites[0]->getId());
 	}
 
 	public function testCacheDisabledPerQuery(): void
 	{
 		$domain = $this->seedSite(self::REGISTRY_DOMAIN);
-		$this->assertCount(
+		self::assertCount(
 			1,
 			$this->repository->findByProperty(Site::DOMAIN_PROPERTY_KEY, $domain, ['cache' => false])
 		);
@@ -132,13 +132,13 @@ final class RepositoryCacheTest extends KernelTestCase
 
 		$sites = $this->repository->findByProperty(Site::DOMAIN_PROPERTY_KEY, $domain, ['cache' => false]);
 
-		$this->assertCount(0, $sites);
+		self::assertCount(0, $sites);
 	}
 
 	public function testCacheDisabledPerRequest(): void
 	{
 		$domain = $this->seedSite(self::REGISTRY_DOMAIN);
-		$this->assertCount(1, $this->repository->findByDomain($domain));
+		self::assertCount(1, $this->repository->findByDomain($domain));
 
 		$this->cacheState->disable();
 		$this->deleteSiteRows();
@@ -146,7 +146,7 @@ final class RepositoryCacheTest extends KernelTestCase
 
 		$sites = $this->repository->findByDomain($domain);
 
-		$this->assertCount(0, $sites);
+		self::assertCount(0, $sites);
 	}
 
 	public function testInvalidationBumpsGeneration(): void
@@ -155,13 +155,13 @@ final class RepositoryCacheTest extends KernelTestCase
 
 		$this->cacheManager->invalidate(Site::class);
 
-		$this->assertSame($generationBefore + 1, $this->cacheManager->getGeneration(Site::class));
+		self::assertSame($generationBefore + 1, $this->cacheManager->getGeneration(Site::class));
 	}
 
 	public function testInvalidatedEntityIsRefetchedFromDatabase(): void
 	{
 		$domain = $this->seedSite(self::REGISTRY_DOMAIN);
-		$this->assertCount(
+		self::assertCount(
 			1,
 			$this->repository->findByProperty(Site::DOMAIN_PROPERTY_KEY, $domain, ['cacheTTL' => 3600])
 		);
@@ -171,7 +171,7 @@ final class RepositoryCacheTest extends KernelTestCase
 
 		$sites = $this->repository->findByProperty(Site::DOMAIN_PROPERTY_KEY, $domain);
 
-		$this->assertCount(1, $sites);
+		self::assertCount(1, $sites);
 	}
 
 	public function testFindOneByUsesCaching(): void
@@ -179,19 +179,19 @@ final class RepositoryCacheTest extends KernelTestCase
 		$domain = $this->seedSite(self::REGISTRY_DOMAIN);
 		$site = $this->repository->findOneBy(['id' => $this->createdSiteIds[0]]);
 
-		$this->assertInstanceOf(Site::class, $site);
-		$this->assertSame($domain, $site->getProperties()->get(Site::DOMAIN_PROPERTY_KEY)?->getValue());
+		self::assertInstanceOf(Site::class, $site);
+		self::assertSame($domain, $site->getProperties()->get(Site::DOMAIN_PROPERTY_KEY)?->getValue());
 	}
 
 	public function testStrategiesAreSelectableThroughRegistry(): void
 	{
-		$this->assertSame(
+		self::assertSame(
 			DoctrineResultCacheStrategy::NAME,
 			$this->cacheManager->getStrategy()->getName()
 		);
 
 		$this->cacheState->setOverrideStrategy('none');
-		$this->assertSame('none', $this->cacheManager->getStrategy()->getName());
+		self::assertSame('none', $this->cacheManager->getStrategy()->getName());
 	}
 
 	/**
@@ -204,7 +204,7 @@ final class RepositoryCacheTest extends KernelTestCase
 		$this->createdSiteIds[] = $this->insertSite($uniqueDomain, true);
 
 		$found = $this->repository->findByProperty(Site::DOMAIN_PROPERTY_KEY, $uniqueDomain, ['cache' => false]);
-		$this->assertCount(1, $found, 'Seed data could not be queried back.');
+		self::assertCount(1, $found, 'Seed data could not be queried back.');
 
 		return $uniqueDomain;
 	}

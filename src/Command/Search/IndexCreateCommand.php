@@ -40,7 +40,7 @@ final class IndexCreateCommand extends AbstractSearchCommand
 			return Command::INVALID;
 		}
 
-		if (!($index['isEnabled'] ?? true)) {
+		if (true !== ($index['isEnabled'] ?? true)) {
 			$io->warning(sprintf('Search index "%s" is disabled. Enable it first.', $slug));
 
 			return Command::INVALID;

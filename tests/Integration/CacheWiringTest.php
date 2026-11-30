@@ -19,13 +19,13 @@ final class CacheWiringTest extends KernelTestCase
 		self::bootKernel();
 		$container = self::getContainer();
 
-		$this->assertInstanceOf(CacheState::class, $container->get(CacheState::class));
-		$this->assertInstanceOf(DatabaseCacheManager::class, $container->get(DatabaseCacheManager::class));
-		$this->assertInstanceOf(
+		self::assertInstanceOf(CacheState::class, $container->get(CacheState::class));
+		self::assertInstanceOf(DatabaseCacheManager::class, $container->get(DatabaseCacheManager::class));
+		self::assertInstanceOf(
 			CachingStrategyRegistry::class,
 			$container->get(CachingStrategyRegistry::class)
 		);
-		$this->assertInstanceOf(
+		self::assertInstanceOf(
 			BatchCacheDisablerSubscriber::class,
 			$container->get(BatchCacheDisablerSubscriber::class)
 		);
@@ -39,15 +39,15 @@ final class CacheWiringTest extends KernelTestCase
 		/** @var CachingStrategyRegistry $registry */
 		$registry = $container->get(CachingStrategyRegistry::class);
 
-		$this->assertTrue($registry->hasStrategy(DoctrineResultCacheStrategy::NAME));
-		$this->assertTrue($registry->hasStrategy('none'));
+		self::assertTrue($registry->hasStrategy(DoctrineResultCacheStrategy::NAME));
+		self::assertTrue($registry->hasStrategy('none'));
 
 		$names = array_map(
 			static fn (object $metadata): string => $metadata->name,
 			$registry->getAvailableStrategies()
 		);
-		$this->assertContains(DoctrineResultCacheStrategy::NAME, $names);
-		$this->assertContains('none', $names);
+		self::assertContains(DoctrineResultCacheStrategy::NAME, $names);
+		self::assertContains('none', $names);
 	}
 
 	public function testStrategiesExposeMetadataForEnumeration(): void
@@ -59,9 +59,9 @@ final class CacheWiringTest extends KernelTestCase
 		$registry = $container->get(CachingStrategyRegistry::class);
 		$metadata = $registry->getStrategy(DoctrineResultCacheStrategy::NAME);
 
-		$this->assertNotNull($metadata);
-		$this->assertSame('Doctrine ORM Result Cache', $metadata->getLabel());
-		$this->assertNotSame('', (string) $metadata->getDescription());
-		$this->assertContains('query_level', $metadata->getCapabilities());
+		self::assertNotNull($metadata);
+		self::assertSame('Doctrine ORM Result Cache', $metadata->getLabel());
+		self::assertNotSame('', $metadata->getDescription());
+		self::assertContains('query_level', $metadata->getCapabilities());
 	}
 }

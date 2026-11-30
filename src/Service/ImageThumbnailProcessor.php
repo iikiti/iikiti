@@ -130,7 +130,8 @@ final class ImageThumbnailProcessor implements DigitalAssetProcessorInterface
 	public static function parseFormatListOutput(string $output): array
 	{
 		$formats = [];
-		foreach (preg_split('/\r?\n/', $output) ?: [] as $line) {
+		$lines = preg_split('/\r?\n/', $output);
+		foreach (false !== $lines ? $lines : [] as $line) {
 			if (1 === preg_match('/^\s*([A-Z0-9]+)\*?\s+[r-]w[-+]\s/i', $line, $matches)) {
 				$format = strtolower($matches[1]);
 				$formats[$format] = true;
@@ -207,7 +208,7 @@ final class ImageThumbnailProcessor implements DigitalAssetProcessorInterface
 				throw new \RuntimeException('Image dimensions are invalid or exceed the processing limit.');
 			}
 
-			[$srcW, $srcH] = $this->effectiveDimensions($source, (int) $dimensions[0], (int) $dimensions[1]);
+			[$srcW, $srcH] = $this->effectiveDimensions($source, $dimensions[0], $dimensions[1]);
 			$conditions = $workflow->getConditions();
 			if (($srcW < (int) ($conditions['min_width'] ?? 0)) || ($srcH < (int) ($conditions['min_height'] ?? 0))) {
 				return;
@@ -236,15 +237,16 @@ final class ImageThumbnailProcessor implements DigitalAssetProcessorInterface
 
 					$outputDimensions = @getimagesize($temporaryPath);
 					if (false !== $outputDimensions) {
-						$outW = (int) $outputDimensions[0];
-						$outH = (int) $outputDimensions[1];
-					} elseif ('avif' === $job['format'] && is_file($temporaryPath) && (filesize($temporaryPath) ?: 0) > 0) {
+						$outW = $outputDimensions[0];
+						$outH = $outputDimensions[1];
+					} elseif ('avif' === $job['format'] && is_file($temporaryPath) && false !== ($rawSize = filesize($temporaryPath)) && $rawSize > 0) {
 						[$outW, $outH] = $this->estimateOutputDimensions($srcW, $srcH, $job);
 					} else {
 						throw new \RuntimeException('Thumbnail generation produced an invalid image.');
 					}
 
-					$variantSize = filesize($temporaryPath) ?: 0;
+					$rawVariantSize = filesize($temporaryPath);
+					$variantSize = false !== $rawVariantSize ? $rawVariantSize : 0;
 					$variantChecksum = hash_file('sha256', $temporaryPath);
 					$storageKey = $this->storage->storeTemporaryFile($temporaryPath, $job['mimeType']);
 					$existing = $this->variants->findByAssetAndKey($asset, $job['name']);
@@ -376,7 +378,7 @@ final class ImageThumbnailProcessor implements DigitalAssetProcessorInterface
 				? filter_var($variant['height'], FILTER_VALIDATE_INT)
 				: (null !== $aspectRatio && false !== $width ? max(1, (int) round($width / $aspectRatio)) : false);
 
-			if (!preg_match('/^[a-z][a-z0-9_-]{0,63}$/', $name) || false === $width || false === $height || $width < 1 || $height < 1 || $width > 4096 || $height > 4096) {
+			if (1 !== preg_match('/^[a-z][a-z0-9_-]{0,63}$/', $name) || false === $width || false === $height || $width < 1 || $height < 1 || $width > 4096 || $height > 4096) {
 				throw new \InvalidArgumentException('Image variant name or dimensions are invalid.');
 			}
 

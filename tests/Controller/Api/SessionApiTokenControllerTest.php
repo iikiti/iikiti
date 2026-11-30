@@ -17,15 +17,15 @@ final class SessionApiTokenControllerTest extends TestCase
 {
 	public function testIssuesTheCurrentSessionUsersToken(): void
 	{
-		$user = $this->createStub(User::class);
-		$token = $this->createStub(ApiToken::class);
+		$user = self::createStub(User::class);
+		$token = self::createStub(ApiToken::class);
 		$token->method('getToken')->willReturn('user-scoped-token');
 		$user->method('getUsername')->willReturn('editor');
 		$user->method('getTimeZone')->willReturn(null);
 		$user->method('getPreferredLocale')->willReturn(null);
 		$tokenManager = $this->createMock(ApiTokenManager::class);
 		$tokenManager->expects(self::once())->method('getOrCreateToken')->with($user)->willReturn($token);
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
 
 		$response = (new SessionApiTokenController($security, $tokenManager, $this->mfaGate(true)))->issue();
@@ -45,7 +45,7 @@ final class SessionApiTokenControllerTest extends TestCase
 	{
 		$tokenManager = $this->createMock(ApiTokenManager::class);
 		$tokenManager->expects(self::never())->method('getOrCreateToken');
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn(null);
 
 		$response = (new SessionApiTokenController($security, $tokenManager, $this->mfaGate(false)))->issue();
@@ -55,10 +55,10 @@ final class SessionApiTokenControllerTest extends TestCase
 
 	public function testDoesNotIssueTokenFromAnMfaPendingUserProxy(): void
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$tokenManager = $this->createMock(ApiTokenManager::class);
 		$tokenManager->expects(self::never())->method('getOrCreateToken');
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
 		$controller = new SessionApiTokenController($security, $tokenManager, $this->mfaGate(true, true));
 
@@ -67,13 +67,13 @@ final class SessionApiTokenControllerTest extends TestCase
 
 	private function mfaGate(bool $fullyAuthenticated, bool $pending = false): MfaAuthenticationGate
 	{
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('isGranted')->willReturn($fullyAuthenticated);
-		$storage = $this->createStub(TokenStorageInterface::class);
+		$storage = self::createStub(TokenStorageInterface::class);
 		if ($pending) {
 			$mfaToken = new \iikiti\CMS\Authentication\Token\AuthenticationToken();
 			$mfaToken->setAssociatedToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken(
-				$this->createStub(User::class),
+				self::createStub(User::class),
 				'main',
 				['ROLE_ADMIN'],
 			));

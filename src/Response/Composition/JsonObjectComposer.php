@@ -31,8 +31,11 @@ final class JsonObjectComposer
 	public function compose(): array
 	{
 		$pieces = $this->pieces;
-		usort($pieces, static fn (array $left, array $right): int =>
-			$left['order'] <=> $right['order'] ?: $left['sequence'] <=> $right['sequence']);
+		usort($pieces, static function (array $left, array $right): int {
+			$cmp = $left['order'] <=> $right['order'];
+
+			return 0 !== $cmp ? $cmp : $left['sequence'] <=> $right['sequence'];
+		});
 
 		$result = [];
 		foreach ($pieces as $entry) {

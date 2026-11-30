@@ -289,7 +289,7 @@ final readonly class ContentPublishingActionHandler
 				$subject->revisionTarget->type(),
 				$subject->objectId,
 				$epoch,
-				(int) ($publishedRevNumber ?? 0),
+				$publishedRevNumber ?? 0,
 				$context->actor?->getUsername(),
 			);
 		}

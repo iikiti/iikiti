@@ -30,9 +30,9 @@ final class DraftPublishWorkflowTest extends TestCase
 
 	private function workflow(Template $template): DraftPublishWorkflow
 	{
-		$repo = $this->createStub(TemplateRepository::class);
+		$repo = self::createStub(TemplateRepository::class);
 		$repo->method('find')->willReturn($template);
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getRepository')->willReturn($repo);
 
 		return new DraftPublishWorkflow($em, [new FormBlockTreeValidator()]);
@@ -40,7 +40,7 @@ final class DraftPublishWorkflowTest extends TestCase
 
 	private function user(): User
 	{
-		return $this->createStub(User::class);
+		return self::createStub(User::class);
 	}
 
 	public function testSaveWritesDraftAndBumpsVersion(): void
@@ -50,10 +50,10 @@ final class DraftPublishWorkflowTest extends TestCase
 
 		$result = $workflow->save('template', 1, ['main' => [['type' => 'container', 'children' => [['type' => 'text']]]]], null, $this->user());
 
-		$this->assertTrue($result['ok']);
-		$this->assertSame(1, $result['version']);
-		$this->assertSame(['main' => [['type' => 'container', 'children' => [['type' => 'text']]]]], $template->getBlocksDraft());
-		$this->assertSame(1, $template->getDraftVersion());
+		self::assertTrue($result['ok']);
+		self::assertSame(1, $result['version']);
+		self::assertSame(['main' => [['type' => 'container', 'children' => [['type' => 'text']]]]], $template->getBlocksDraft());
+		self::assertSame(1, $template->getDraftVersion());
 	}
 
 	public function testSaveRejectsInvalidFormHierarchy(): void
@@ -79,9 +79,9 @@ final class DraftPublishWorkflowTest extends TestCase
 
 		$result = $workflow->save('template', 1, ['main' => []], '2', $this->user());
 
-		$this->assertFalse($result['ok']);
-		$this->assertTrue($result['conflict']);
-		$this->assertSame(3, $result['version']);
+		self::assertFalse($result['ok']);
+		self::assertTrue($result['conflict']);
+		self::assertSame(3, $result['version']);
 	}
 
 	public function testSaveSucceedsWithMatchingVersion(): void
@@ -92,8 +92,8 @@ final class DraftPublishWorkflowTest extends TestCase
 
 		$result = $workflow->save('template', 1, ['main' => []], '3', $this->user());
 
-		$this->assertTrue($result['ok']);
-		$this->assertSame(4, $result['version']);
+		self::assertTrue($result['ok']);
+		self::assertSame(4, $result['version']);
 	}
 
 	public function testPublishCopiesDraftToPublished(): void
@@ -105,8 +105,8 @@ final class DraftPublishWorkflowTest extends TestCase
 
 		$result = $workflow->publish('template', 1, $this->user());
 
-		$this->assertSame(['ok' => true, 'version' => 5], $result);
-		$this->assertSame(['main' => [['type' => 'text']]], $template->getBlocks());
-		$this->assertSame(5, $template->getDraftVersion());
+		self::assertSame(['ok' => true, 'version' => 5], $result);
+		self::assertSame(['main' => [['type' => 'text']]], $template->getBlocks());
+		self::assertSame(5, $template->getDraftVersion());
 	}
 }

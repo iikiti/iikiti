@@ -37,14 +37,14 @@ final class IconSetControllerTest extends TestCase
 	private function controller(?UserInterface $user): IconSetController
 	{
 		$token = null === $user ? null : new UsernamePasswordToken($user, 'main', []);
-		$tokenStorage = $this->createStub(TokenStorageInterface::class);
+		$tokenStorage = self::createStub(TokenStorageInterface::class);
 		$tokenStorage->method('getToken')->willReturn($token);
 
-		$container = $this->createStub(ContainerInterface::class);
+		$container = self::createStub(ContainerInterface::class);
 		$container->method('has')->willReturnCallback(static fn (string $id): bool => 'security.token_storage' === $id);
 		$container->method('get')->willReturnCallback(static fn (string $id): mixed => 'security.token_storage' === $id ? $tokenStorage : null);
 
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
 
 		return new IconSetController($security, $container);
@@ -52,12 +52,12 @@ final class IconSetControllerTest extends TestCase
 
 	private function managerWith(EntityManagerInterface $em, IconSetRepository $sets): IconSetManager
 	{
-		return new IconSetManager($em, $sets, $this->createStub(IconRepository::class), new SvgSanitizer());
+		return new IconSetManager($em, $sets, self::createStub(IconRepository::class), new SvgSanitizer());
 	}
 
 	private function persistenceThatMustNotRun(): EntityManagerInterface
 	{
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('persist')->willReturnCallback(static function (): void {
 			throw new \LogicException('A rejected SVG must never be persisted.');
 		});
@@ -70,7 +70,7 @@ final class IconSetControllerTest extends TestCase
 
 	private function setRepositoryReturning(?IconSetEntity $set): IconSetRepository
 	{
-		$sets = $this->createStub(IconSetRepository::class);
+		$sets = self::createStub(IconSetRepository::class);
 		$sets->method('findOneBySlug')->willReturn($set);
 
 		return $sets;
@@ -78,7 +78,7 @@ final class IconSetControllerTest extends TestCase
 
 	private function allowed(): PermissionChecker
 	{
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
 
 		return $checker;
@@ -86,7 +86,7 @@ final class IconSetControllerTest extends TestCase
 
 	private function denied(): PermissionChecker
 	{
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(false);
 
 		return $checker;

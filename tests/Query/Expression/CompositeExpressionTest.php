@@ -25,9 +25,9 @@ final class CompositeExpressionTest extends TestCase
 
 		$composite = CompositeExpression::and($left, $right);
 
-		$this->assertSame('(a = :qp1) AND (b = :qp2)', (string) $composite);
-		$this->assertSame(CompositeExpression::TYPE_AND, $composite->getType());
-		$this->assertCount(2, $composite->getParameters()->all());
+		self::assertSame('(a = :qp1) AND (b = :qp2)', (string) $composite);
+		self::assertSame(CompositeExpression::TYPE_AND, $composite->getType());
+		self::assertCount(2, $composite->getParameters()->all());
 	}
 
 	public function testOrRendering(): void
@@ -38,14 +38,14 @@ final class CompositeExpressionTest extends TestCase
 
 		$composite = CompositeExpression::or($left, $right);
 
-		$this->assertSame('(a IS NULL) OR (b IS NULL)', (string) $composite);
-		$this->assertSame(CompositeExpression::TYPE_OR, $composite->getType());
+		self::assertSame('(a IS NULL) OR (b IS NULL)', (string) $composite);
+		self::assertSame(CompositeExpression::TYPE_OR, $composite->getType());
 	}
 
 	public function testSinglePartIsNotWrapped(): void
 	{
 		$expression = new NullCheckExpression(new Column('a'), false, $this->createStrategy());
 
-		$this->assertSame('a IS NULL', (string) CompositeExpression::and($expression));
+		self::assertSame('a IS NULL', (string) CompositeExpression::and($expression));
 	}
 }

@@ -28,7 +28,7 @@ class RemoveCommand extends AbstractPluginCommand
 		$io = new SymfonyStyle($input, $output);
 		$slug = (string) $input->getArgument('slug');
 
-		if (!$input->getOption('force') && !$io->confirm(sprintf('Remove plugin "%s" and all of its files?', $slug), false)) {
+		if (true !== $input->getOption('force') && !$io->confirm(sprintf('Remove plugin "%s" and all of its files?', $slug), false)) {
 			$io->warning('Aborted.');
 
 			return self::SUCCESS;

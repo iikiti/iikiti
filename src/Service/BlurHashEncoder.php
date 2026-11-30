@@ -115,7 +115,7 @@ final class BlurHashEncoder
 			foreach ($ac as $component) {
 				$actualMaximum = max($actualMaximum, abs($component[0]), abs($component[1]), abs($component[2]));
 			}
-			$quantisedMaximum = (int) max(0, min(82, (int) floor($actualMaximum * 166.0 - 0.5)));
+			$quantisedMaximum = max(0, min(82, (int) floor($actualMaximum * 166.0 - 0.5)));
 			$maximumValue = ($quantisedMaximum + 1) / 166.0;
 			$hash .= self::encode83($quantisedMaximum, 1);
 		} else {
@@ -177,8 +177,8 @@ final class BlurHashEncoder
 		if (!is_array($dimensions)) {
 			return null;
 		}
-		$imgWidth = (int) $dimensions[0];
-		$imgHeight = (int) $dimensions[1];
+		$imgWidth = $dimensions[0];
+		$imgHeight = $dimensions[1];
 		if (
 			$imgWidth < 1
 			|| $imgHeight < 1
@@ -232,10 +232,10 @@ final class BlurHashEncoder
 					continue;
 				}
 				$rgba = imagecolorsforindex($canvas, $colorIndex);
-				$alpha = (int) $rgba['alpha']; // 0 = opaque, 127 = fully transparent
-				$r = (int) $rgba['red'];
-				$g = (int) $rgba['green'];
-				$b = (int) $rgba['blue'];
+				$alpha = $rgba['alpha']; // 0 = opaque, 127 = fully transparent
+				$r = $rgba['red'];
+				$g = $rgba['green'];
+				$b = $rgba['blue'];
 
 				if ($alpha > 0) {
 					$opacity = (127 - $alpha) / 127.0;
@@ -419,9 +419,9 @@ final class BlurHashEncoder
 
 	private static function encodeAc(float $r, float $g, float $b, float $maximumValue): int
 	{
-		$quantR = (int) max(0, min(18, (int) floor(self::signPow($r / $maximumValue, 0.5) * 9.0 + 9.5)));
-		$quantG = (int) max(0, min(18, (int) floor(self::signPow($g / $maximumValue, 0.5) * 9.0 + 9.5)));
-		$quantB = (int) max(0, min(18, (int) floor(self::signPow($b / $maximumValue, 0.5) * 9.0 + 9.5)));
+		$quantR = max(0, min(18, (int) floor(self::signPow($r / $maximumValue, 0.5) * 9.0 + 9.5)));
+		$quantG = max(0, min(18, (int) floor(self::signPow($g / $maximumValue, 0.5) * 9.0 + 9.5)));
+		$quantB = max(0, min(18, (int) floor(self::signPow($b / $maximumValue, 0.5) * 9.0 + 9.5)));
 
 		return $quantR * 19 * 19 + $quantG * 19 + $quantB;
 	}

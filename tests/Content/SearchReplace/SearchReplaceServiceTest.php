@@ -102,7 +102,7 @@ final class SearchReplaceServiceTest extends TestCase
 
 	private function user(int $id): User
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getId')->willReturn($id);
 		$user->method('getUsername')->willReturn('user-'.$id);
 
@@ -111,7 +111,7 @@ final class SearchReplaceServiceTest extends TestCase
 
 	private function service(Template $template): SearchReplaceService
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('quoteSingleIdentifier')->willReturnCallback(static fn (string $n): string => '"'.$n.'"');
 		$connection->method('quote')->willReturnCallback(static fn (string $v): string => "'".$v."'");
 		$connection->method('fetchOne')->willReturnCallback(function (string $sql) use ($template): mixed {
@@ -126,10 +126,10 @@ final class SearchReplaceServiceTest extends TestCase
 		});
 		$names = new DatabaseTableNameResolver($connection);
 
-		$tplRepo = $this->createStub(TemplateRepository::class);
+		$tplRepo = self::createStub(TemplateRepository::class);
 		$tplRepo->method('find')->willReturn($template);
 
-		$revRepo = $this->createStub(ContentRevisionRepository::class);
+		$revRepo = self::createStub(ContentRevisionRepository::class);
 		$revRepo->method('findLatest')->willReturnCallback(fn (): ?ContentRevision => [] === $this->revisions ? null : $this->revisions[array_key_last($this->revisions)]);
 		$revRepo->method('findLatestByState')->willReturnCallback(function ($s, $t, $id, RevisionState $state): ?ContentRevision {
 			$filtered = array_values(array_filter($this->revisions, static fn (ContentRevision $r): bool => $r->getState() === $state));
@@ -137,7 +137,7 @@ final class SearchReplaceServiceTest extends TestCase
 			return [] === $filtered ? null : $filtered[array_key_last($filtered)];
 		});
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 		$em->method('wrapInTransaction')->willReturnCallback(static fn (callable $fn): mixed => $fn($em));
 		$em->method('getRepository')->willReturn($tplRepo);
@@ -148,7 +148,7 @@ final class SearchReplaceServiceTest extends TestCase
 		});
 		$em->method('find')->willReturn(null);
 
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
 		$policy = new ContentAccessPolicy($checker);
 		$targets = new RevisionTargetRegistry([new TemplateRevisionTarget($em, $policy)]);
@@ -156,7 +156,7 @@ final class SearchReplaceServiceTest extends TestCase
 		$recorder = new RevisionRecorder($em, new RevisionNumberAllocator($connection, $names), $revRepo, 600);
 
 		$poolValues = [];
-		$pool = $this->createStub(CacheItemPoolInterface::class);
+		$pool = self::createStub(CacheItemPoolInterface::class);
 		$pool->method('getItem')->willReturnCallback(function (string $k) use (&$poolValues): CacheItemInterface {
 			return new class($k, $poolValues) implements CacheItemInterface {
 				/** @param array<string,mixed> $v */

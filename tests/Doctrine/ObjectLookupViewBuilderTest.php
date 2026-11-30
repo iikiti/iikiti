@@ -12,7 +12,7 @@ final class ObjectLookupViewBuilderTest extends TestCase
 {
 	public function testBuildRefreshSqlGeneratesDropViewFunctionsAndTriggersMatchingSchema(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('quoteSingleIdentifier')->willReturnCallback(
 			static fn (string $identifier): string => '"'.str_replace('"', '""', $identifier).'"',
 		);
@@ -84,7 +84,7 @@ final class ObjectLookupViewBuilderTest extends TestCase
 
 	public function testRejectsInvalidSchemaIdentifier(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$builder = new ObjectLookupViewBuilder();
 
 		$this->expectException(\InvalidArgumentException::class);
@@ -93,7 +93,7 @@ final class ObjectLookupViewBuilderTest extends TestCase
 
 	public function testRejectsMissingRequiredColumns(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$builder = new ObjectLookupViewBuilder();
 
 		$this->expectException(\InvalidArgumentException::class);

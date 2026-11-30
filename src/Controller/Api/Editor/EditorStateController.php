@@ -397,7 +397,7 @@ class EditorStateController extends AppController
 			return new Response('', Response::HTTP_FORBIDDEN);
 		}
 		$payload = $this->payload($request);
-		$node = is_array($payload['block'] ?? null) ? (array) $payload['block'] : ['type' => 'unknown'];
+		$node = is_array($payload['block'] ?? null) ? $payload['block'] : ['type' => 'unknown'];
 		$node = $treeSanitizer->sanitizeNode($node);
 		$html = $blockRenderer->renderNode($node, new BlockRenderContext(editorMode: true, canEdit: true));
 
@@ -422,7 +422,7 @@ class EditorStateController extends AppController
 		)) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
-		$objectType = trim((string) $request->query->get('objectType', ''));
+		$objectType = trim($request->query->get('objectType', ''));
 
 		return $this->json(['fields' => $catalog->fields('' !== $objectType ? $objectType : null)]);
 	}
@@ -437,7 +437,7 @@ class EditorStateController extends AppController
 		string $action,
 	): array {
 		if (null === $user) {
-			return ['', (string) ($request->query->get('contextId') ?? ''), $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN)];
+			return ['', $request->query->get('contextId') ?? '', $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN)];
 		}
 		$payload = $this->payload($request);
 		$type = (string) ($payload['contextType'] ?? $request->query->get('contextType') ?? '');
@@ -561,7 +561,7 @@ class EditorStateController extends AppController
 	 */
 	private function payload(Request $request): array
 	{
-		$decoded = json_decode((string) $request->getContent(), true);
+		$decoded = json_decode($request->getContent(), true);
 
 		return is_array($decoded) ? $decoded : [];
 	}
@@ -604,6 +604,6 @@ class EditorStateController extends AppController
 			return ['', 0, $this->json(['error' => 'Invalid settings target'], Response::HTTP_BAD_REQUEST)];
 		}
 
-		return [$type, (int) $validatedId, null];
+		return [$type, $validatedId, null];
 	}
 }

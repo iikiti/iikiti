@@ -18,8 +18,8 @@ final class ClauseTest extends TestCase
 		$expr = $this->createExpressionBuilder();
 		$clause = WhereClause::and($expr->condition('a', \iikiti\CMS\Query\Operator::EQ, 1), $expr->condition('b', \iikiti\CMS\Query\Operator::EQ, 2));
 
-		$this->assertSame('(a = :qp1) AND (b = :qp2)', (string) $clause);
-		$this->assertCount(2, $clause->getParameters()->all());
+		self::assertSame('(a = :qp1) AND (b = :qp2)', (string) $clause);
+		self::assertCount(2, $clause->getParameters()->all());
 	}
 
 	public function testWhereClauseCombinesWithOr(): void
@@ -27,12 +27,12 @@ final class ClauseTest extends TestCase
 		$expr = $this->createExpressionBuilder();
 		$clause = WhereClause::or($expr->condition('a', \iikiti\CMS\Query\Operator::EQ, 1), $expr->condition('b', \iikiti\CMS\Query\Operator::EQ, 2));
 
-		$this->assertSame('(a = :qp1) OR (b = :qp2)', (string) $clause);
+		self::assertSame('(a = :qp1) OR (b = :qp2)', (string) $clause);
 	}
 
 	public function testEmptyWhereClauseIsTautology(): void
 	{
-		$this->assertSame('1 = 1', (string) WhereClause::and());
+		self::assertSame('1 = 1', (string) WhereClause::and());
 	}
 
 	public function testHavingClause(): void
@@ -40,13 +40,13 @@ final class ClauseTest extends TestCase
 		$expr = $this->createExpressionBuilder();
 		$clause = HavingClause::and($expr->condition('total', \iikiti\CMS\Query\Operator::GT, 10));
 
-		$this->assertSame('total > :qp1', (string) $clause);
+		self::assertSame('total > :qp1', (string) $clause);
 	}
 
 	public function testOrderByClause(): void
 	{
-		$this->assertSame('u.name ASC', (string) new OrderByClause(new Column('u.name')));
-		$this->assertSame(
+		self::assertSame('u.name ASC', (string) new OrderByClause(new Column('u.name')));
+		self::assertSame(
 			'u.created_at DESC NULLS LAST',
 			(string) new OrderByClause(new Column('u.created_at'), 'DESC', 'LAST')
 		);
@@ -63,10 +63,10 @@ final class ClauseTest extends TestCase
 	{
 		$clause = new OffsetLimitClause(10, 20);
 
-		$this->assertSame(10, $clause->getLimit());
-		$this->assertSame(20, $clause->getOffset());
-		$this->assertTrue($clause->hasLimit());
-		$this->assertTrue($clause->hasOffset());
+		self::assertSame(10, $clause->getLimit());
+		self::assertSame(20, $clause->getOffset());
+		self::assertTrue($clause->hasLimit());
+		self::assertTrue($clause->hasOffset());
 	}
 
 	public function testOffsetLimitRejectsNegativeValues(): void

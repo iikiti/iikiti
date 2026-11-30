@@ -26,11 +26,11 @@ final class CacheInvalidationSubscriberTest extends TestCase
 {
 	public function testCmsObjectAndPropertyWritesInvalidateRenderedFragmentsAndQueryGenerations(): void
 	{
-		$unitOfWork = $this->createStub(UnitOfWork::class);
+		$unitOfWork = self::createStub(UnitOfWork::class);
 		$unitOfWork->method('getScheduledEntityInsertions')->willReturn([new Page()]);
 		$unitOfWork->method('getScheduledEntityUpdates')->willReturn([new ObjectProperty()]);
 		$unitOfWork->method('getScheduledEntityDeletions')->willReturn([]);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
 
 		$cacheManager = $this->createMock(DatabaseCacheManager::class);
@@ -39,8 +39,8 @@ final class CacheInvalidationSubscriberTest extends TestCase
 		});
 		$renderedCache = new RenderedFragmentCache(
 			new TagAwareAdapter(new ArrayAdapter()),
-			$this->createStub(EntityManagerInterface::class),
-			$this->createStub(Security::class),
+			self::createStub(EntityManagerInterface::class),
+			self::createStub(Security::class),
 		);
 		$site = new Site();
 		(new \ReflectionClass(DbObject::class))->getProperty('id')->setValue($site, 11);
@@ -70,14 +70,14 @@ final class CacheInvalidationSubscriberTest extends TestCase
 		$collection = new \Doctrine\ORM\PersistentCollection(null, null, new \Doctrine\Common\Collections\ArrayCollection());
 		(new \ReflectionProperty(\Doctrine\ORM\PersistentCollection::class, 'owner'))->setValue($collection, $asset);
 
-		$unitOfWork = $this->createStub(UnitOfWork::class);
+		$unitOfWork = self::createStub(UnitOfWork::class);
 		$unitOfWork->method('getScheduledEntityInsertions')->willReturn([]);
 		$unitOfWork->method('getScheduledEntityUpdates')->willReturn([]);
 		$unitOfWork->method('getScheduledEntityDeletions')->willReturn([]);
 		$unitOfWork->method('getScheduledCollectionUpdates')->willReturn([$collection]);
 		$unitOfWork->method('getScheduledCollectionDeletions')->willReturn([]);
 
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getUnitOfWork')->willReturn($unitOfWork);
 
 		$invalidated = [];
@@ -88,8 +88,8 @@ final class CacheInvalidationSubscriberTest extends TestCase
 
 		$renderedCache = new RenderedFragmentCache(
 			new TagAwareAdapter(new ArrayAdapter()),
-			$this->createStub(EntityManagerInterface::class),
-			$this->createStub(Security::class),
+			self::createStub(EntityManagerInterface::class),
+			self::createStub(Security::class),
 		);
 		$site = new Site();
 		(new \ReflectionClass(DbObject::class))->getProperty('id')->setValue($site, 12);

@@ -33,7 +33,7 @@ final class DbObjectSecretNormalizer implements NormalizerInterface, NormalizerA
 		$secretNames = [];
 		foreach ($data->getProperties() as $name => $property) {
 			if ($property->isSecret()) {
-				$secretNames[(string) $name] = true;
+				$secretNames[$name] = true;
 			}
 		}
 

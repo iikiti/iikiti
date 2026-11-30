@@ -26,7 +26,7 @@ trait CreatesQueryBuilders
 
 	private function createConnection(): Connection
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$connection->method('quote')->willReturnCallback(
 			static fn (string $value): string => "'".str_replace("'", "''", $value)."'"

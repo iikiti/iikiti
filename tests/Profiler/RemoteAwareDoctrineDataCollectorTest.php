@@ -28,7 +28,7 @@ final class RemoteAwareDoctrineDataCollectorTest extends TestCase
 			]],
 			'omitted' => 0,
 		]);
-		$registry = $this->createStub(ManagerRegistry::class);
+		$registry = self::createStub(ManagerRegistry::class);
 		$registry->method('getConnectionNames')->willReturn(['default' => 'doctrine.dbal.default_connection']);
 		$registry->method('getManagerNames')->willReturn([]);
 		$registry->method('getManagers')->willReturn([]);

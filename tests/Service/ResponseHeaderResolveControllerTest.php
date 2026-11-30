@@ -34,18 +34,18 @@ final class ResponseHeaderResolveControllerTest extends TestCase
 		$store = new ResponseHeaderStore($policy);
 		$app = new Application();
 		$store->setPolicy($app, [['name' => 'X-Robots-Tag', 'action' => 'set', 'value' => 'noindex']]);
-		$sites = $this->createStub(SiteRepository::class);
+		$sites = self::createStub(SiteRepository::class);
 		$sites->method('findByDomain')->willReturn([]);
-		$apps = $this->createStub(ApplicationRepository::class);
+		$apps = self::createStub(ApplicationRepository::class);
 		$apps->method('findByIdWithProperties')->willReturn($app);
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getRepository')->willReturnCallback(static fn (string $class) => Site::class === $class ? $sites : $apps);
 		$resolver = new ResponseHeaderResolver($em, $store, $policy, 7);
 		$remote = new RemoteResponseHeaderResolver(new BusinessApiClient(new MockHttpClient(), 'http://api.internal', 'test'), 'secret');
 		$subscriber = new SecurityHeadersSubscriber($resolver, $remote, new ResponseHeaderApplicator(new SecurityHeaderPolicy('prod'), 'default'), new NullLogger(), 'api');
 		foreach ([200, 401] as $status) {
 			$response = new Response('', $status, ['Cache-Control' => 'no-store']);
-			$event = new ResponseEvent($this->createStub(HttpKernelInterface::class), Request::create('http://api.test/api/internal/response-headers/resolve'), HttpKernelInterface::MAIN_REQUEST, $response);
+			$event = new ResponseEvent(self::createStub(HttpKernelInterface::class), Request::create('http://api.test/api/internal/response-headers/resolve'), HttpKernelInterface::MAIN_REQUEST, $response);
 			$subscriber->onKernelResponse($event);
 			self::assertSame($status, $event->getResponse()->getStatusCode());
 			self::assertSame('noindex', $event->getResponse()->headers->get('X-Robots-Tag'));

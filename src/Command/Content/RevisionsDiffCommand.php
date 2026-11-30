@@ -49,7 +49,7 @@ final class RevisionsDiffCommand extends Command
 			$user,
 		);
 
-		if ($input->getOption('json')) {
+		if (true === $input->getOption('json')) {
 			$output->writeln(json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
 			return Command::SUCCESS;
@@ -57,7 +57,7 @@ final class RevisionsDiffCommand extends Command
 
 		$io = new SymfonyStyle($input, $output);
 		$diff = $result['diff'];
-		$io->section(sprintf('Block changes (%d%s)', count($diff['blocks']), $diff['truncated'] ? ', truncated' : ''));
+		$io->section(sprintf('Block changes (%d%s)', count($diff['blocks']), true === $diff['truncated'] ? ', truncated' : ''));
 		foreach ($diff['blocks'] as $change) {
 			$io->writeln(sprintf(' - [%s] %s (%s)%s', $change['kind'], $change['blockId'], $change['blockType'], isset($change['path']) ? ' '.$change['path'] : ''));
 		}

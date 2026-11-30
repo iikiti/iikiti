@@ -73,7 +73,7 @@ final class DomHtmlResponse extends Response
 
 		$this->dirty = false;
 		$this->contentOverridden = false;
-		parent::setContent($this->document->saveHTML($this->document));
+		parent::setContent($this->document->saveHtml($this->document));
 	}
 
 	#[\Override]

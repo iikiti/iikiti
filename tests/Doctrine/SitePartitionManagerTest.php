@@ -75,7 +75,7 @@ final class SitePartitionManagerTest extends TestCase
 	 */
 	private function connection(array &$statements, array &$lockKeys, bool $transactionActive): Connection
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('quoteSingleIdentifier')->willReturnCallback(static fn (string $name): string => '"'.$name.'"');
 		$connection->method('quote')->willReturnCallback(static fn (string $value): string => "'".$value."'");
 		$connection->method('isTransactionActive')->willReturn($transactionActive);

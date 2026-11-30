@@ -58,6 +58,6 @@ final readonly class FirewallChallengeCookie
 
 	public static function userAgentHash(Request $request): string
 	{
-		return hash('sha256', (string) $request->headers->get('User-Agent', ''));
+		return hash('sha256', $request->headers->get('User-Agent', ''));
 	}
 }

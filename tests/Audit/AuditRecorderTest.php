@@ -25,10 +25,10 @@ final class AuditRecorderTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->entityManager = $this->createMock(EntityManagerInterface::class);
-		$tokenStorage = $this->createStub(TokenStorageInterface::class);
+		$tokenStorage = self::createStub(TokenStorageInterface::class);
 		$tokenStorage->method('getToken')->willReturn(null);
 
-		$this->logger = $this->createStub(\Psr\Log\LoggerInterface::class);
+		$this->logger = self::createStub(\Psr\Log\LoggerInterface::class);
 		$this->context = new AuditContext();
 		$logger = new AuditLogger(
 			$this->entityManager,
@@ -116,7 +116,7 @@ final class AuditRecorderTest extends TestCase
 		$logger->expects(self::once())->method('warning')
 			->with(self::stringContains('without a human-readable summary'), self::arrayHasKey('source'));
 
-		$tokenStorage = $this->createStub(TokenStorageInterface::class);
+		$tokenStorage = self::createStub(TokenStorageInterface::class);
 		$tokenStorage->method('getToken')->willReturn(null);
 		$auditLogger = new AuditLogger($this->entityManager, $tokenStorage, new RequestStack(), new AuditContext(), $logger, 'test');
 

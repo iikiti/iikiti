@@ -46,7 +46,8 @@ final class TemplateLayoutCatalog
 		$seen = array_column($out, 'id', 'id');
 
 		if (is_dir($this->layoutsDir)) {
-			$files = glob($this->layoutsDir.'/*.twig') ?: [];
+			$globFiles = glob($this->layoutsDir.'/*.twig');
+			$files = false !== $globFiles ? $globFiles : [];
 			foreach ($files as $file) {
 				$id = 'layouts/'.basename($file);
 				if (isset($seen[$id])) {

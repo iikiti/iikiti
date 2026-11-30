@@ -39,7 +39,7 @@ final class BatchAdminController extends AppController
 		}
 		if ($request->query->has('siteId')) {
 			$siteId = $request->query->get('siteId');
-			if (!$access->isGlobalAdmin($user) && !$access->canManageSite($user, is_scalar($siteId) ? (string) $siteId : null)) {
+			if (!$access->isGlobalAdmin($user) && !$access->canManageSite($user, is_scalar($siteId) ? $siteId : null)) {
 				return $this->forbidden();
 			}
 			$qb->andWhere('job.siteId = :siteId')->setParameter('siteId', $siteId);
@@ -115,7 +115,7 @@ final class BatchAdminController extends AppController
 			$lastHeartbeat = $startedAt;
 			echo "event: snapshot\ndata: ".json_encode($initialSnapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n\n";
 			flush();
-			while (!connection_aborted() && microtime(true) - $startedAt < 25) {
+			while (0 === connection_aborted() && microtime(true) - $startedAt < 25) {
 				$rows = $connection->fetchAllAssociative(
 					$tableNames->qualifySql(' SELECT id, event_type, summary, details, created_at FROM batch_events WHERE batch_job_id = :job AND id > :cursor ORDER BY id ASC LIMIT 100'),
 					['job' => $id, 'cursor' => $cursor],

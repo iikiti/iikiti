@@ -10,7 +10,7 @@ final class AliasTest extends TestCase
 {
 	public function testSimpleAlias(): void
 	{
-		$this->assertSame('u', (string) new Alias('u'));
+		self::assertSame('u', (string) new Alias('u'));
 	}
 
 	public function testRejectsQualifiedAlias(): void

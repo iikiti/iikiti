@@ -10,12 +10,12 @@ final class TableTest extends TestCase
 {
 	public function testBareName(): void
 	{
-		$this->assertSame('objects', (string) new Table('objects'));
+		self::assertSame('objects', (string) new Table('objects'));
 	}
 
 	public function testSchemaQualified(): void
 	{
-		$this->assertSame('public.objects', (string) new Table('objects', 'public'));
+		self::assertSame('public.objects', (string) new Table('objects', 'public'));
 	}
 
 	public function testRejectsInvalidName(): void

@@ -38,15 +38,11 @@ final class BlockUsageIndexer implements BlockUsageIndexInterface
 		foreach ($this->entityManager->getRepository(Template::class)->findAll() as $template) {
 			$contextId = (string) $template->getId();
 			foreach ([$template->getBlocks(), $template->getBlocksDraft()] as $trees) {
-				/** @var mixed $trees */
 				if (!is_array($trees)) {
 					continue;
 				}
 				foreach ($trees as $nodes) {
-					/** @var mixed $nodes */
-					if (is_array($nodes)) {
-						$counts = $this->walk(array_values($nodes), 'template', $contextId, $counts);
-					}
+					$counts = $this->walk($nodes, 'template', $contextId, $counts);
 				}
 			}
 		}
@@ -83,7 +79,7 @@ final class BlockUsageIndexer implements BlockUsageIndexInterface
 			$blockType = $this->registry->get($type);
 			$out[] = [
 				'type' => $type,
-				'label' => $blockType ? $blockType->label : $type,
+				'label' => null !== $blockType ? $blockType->label : $type,
 				'count' => $data['count'],
 				'usedBy' => $usedBy,
 			];
@@ -91,7 +87,11 @@ final class BlockUsageIndexer implements BlockUsageIndexInterface
 
 		usort(
 			$out,
-			static fn (array $a, array $b): int => $b['count'] <=> $a['count'] ?: strcmp($a['type'], $b['type']),
+			static function (array $a, array $b): int {
+				$cmp = $b['count'] <=> $a['count'];
+
+				return 0 !== $cmp ? $cmp : strcmp($a['type'], $b['type']);
+			},
 		);
 
 		return $out;

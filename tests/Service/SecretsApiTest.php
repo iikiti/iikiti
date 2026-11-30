@@ -142,7 +142,7 @@ final class SecretsApiTest extends TestCase
 	{
 		$keyring = new SecretsKeyring(['test-v1' => base64_encode(str_repeat('k', 32))], 'test-v1');
 		$keys = new SecretsApiTestKeyRegistry($keyring);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('find')->willReturnCallback(static function (string $class, mixed $id) use ($keys): ?SecretSiteKey {
 			return SecretSiteKey::class === $class ? $keys->get((string) $id) : null;
 		});

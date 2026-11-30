@@ -23,13 +23,13 @@ final readonly class AssetWorkflowDefinition
 		public array $conditions = [],
 		public array $options = [],
 	) {
-		if (!preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $this->key)) {
+		if (1 !== preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $this->key)) {
 			throw new \InvalidArgumentException('Workflow key must be a lowercase identifier.');
 		}
-		if (!preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $this->processorKey)) {
+		if (1 !== preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $this->processorKey)) {
 			throw new \InvalidArgumentException('Invalid processor key.');
 		}
-		if (!preg_match('~^[a-z0-9.+-]+/(?:[a-z0-9.+-]+|\*)$~D', strtolower(trim($this->mimePattern)))) {
+		if (1 !== preg_match('~^[a-z0-9.+-]+/(?:[a-z0-9.+-]+|\*)$~D', strtolower(trim($this->mimePattern)))) {
 			throw new \InvalidArgumentException('Invalid MIME pattern.');
 		}
 	}

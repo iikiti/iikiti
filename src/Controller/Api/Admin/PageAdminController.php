@@ -44,8 +44,8 @@ class PageAdminController extends AppController
 		}
 
 		$site = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
-		$siteId = $site ? (int) ($site->getId() ?? 0) : 0;
-		$search = strtolower(trim((string) $request->query->get('q', '')));
+		$siteId = null !== $site ? (int) ($site->getId() ?? 0) : 0;
+		$search = strtolower(trim($request->query->get('q', '')));
 
 		$all = $pages->findBySiteWithProperties($siteId);
 
@@ -84,7 +84,7 @@ class PageAdminController extends AppController
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
@@ -162,7 +162,7 @@ class PageAdminController extends AppController
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
@@ -227,7 +227,7 @@ class PageAdminController extends AppController
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
@@ -318,7 +318,7 @@ class PageAdminController extends AppController
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		$rawLocale = is_string($payload['locale'] ?? null) ? trim($payload['locale']) : '';
 		try {
 			$parsedLocale = '' !== $rawLocale ? \iikiti\CMS\Value\LocaleTag::tryFromString($rawLocale) : null;

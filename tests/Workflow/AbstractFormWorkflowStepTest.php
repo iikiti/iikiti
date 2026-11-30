@@ -17,10 +17,10 @@ final class AbstractFormWorkflowStepTest extends TestCase
 			}
 		};
 
-		$this->assertSame(EmailVerificationFormType::class, $step->getFormType());
-		$this->assertSame([], $step->getFormOptions([]));
-		$this->assertSame([], $step->prepare([]));
-		$this->assertTrue($step->validate([]));
-		$this->assertSame(['code' => '123456'], $step->process(['code' => '123456'], []));
+		self::assertSame(EmailVerificationFormType::class, $step->getFormType());
+		self::assertSame([], $step->getFormOptions([]));
+		self::assertSame([], $step->prepare([]));
+		self::assertTrue($step->validate([]));
+		self::assertSame(['code' => '123456'], $step->process(['code' => '123456'], []));
 	}
 }

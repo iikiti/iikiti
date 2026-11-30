@@ -13,32 +13,32 @@ final class ColumnTest extends TestCase
 	{
 		$column = new Column('id');
 
-		$this->assertSame('id', $column->getValue());
-		$this->assertSame('id', (string) $column);
+		self::assertSame('id', $column->getValue());
+		self::assertSame('id', (string) $column);
 	}
 
 	public function testQualifiedNameFromParts(): void
 	{
 		$column = new Column('id', 'u');
 
-		$this->assertSame('u.id', (string) $column);
+		self::assertSame('u.id', (string) $column);
 	}
 
 	public function testQualifiedNameFromString(): void
 	{
 		$column = new Column('u.id');
 
-		$this->assertSame('u.id', (string) $column);
+		self::assertSame('u.id', (string) $column);
 	}
 
 	public function testSchemaQualifiedName(): void
 	{
-		$this->assertSame('public.objects.id', (string) new Column('public.objects.id'));
+		self::assertSame('public.objects.id', (string) new Column('public.objects.id'));
 	}
 
 	public function testCarriesNoParameters(): void
 	{
-		$this->assertTrue((new Column('id'))->getParameters()->isEmpty());
+		self::assertTrue((new Column('id'))->getParameters()->isEmpty());
 	}
 
 	#[DataProvider('invalidIdentifiers')]

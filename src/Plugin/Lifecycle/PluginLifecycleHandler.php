@@ -104,10 +104,11 @@ class PluginLifecycleHandler
 		}
 
 		try {
+			$method = new \ReflectionMethod($hookTarget, $hookMethod);
 			if ('onPluginUpdate' === $hookMethod) {
-				$hookTarget->{$hookMethod}($context, $fromVersion ?? '');
+				$method->invoke($hookTarget, $context, $fromVersion ?? '');
 			} else {
-				$hookTarget->{$hookMethod}($context);
+				$method->invoke($hookTarget, $context);
 			}
 		} catch (\Throwable $exception) {
 			$this->logger?->error('Plugin lifecycle hook failed.', [

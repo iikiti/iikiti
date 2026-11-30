@@ -45,7 +45,7 @@ final class HybridSearchExecutorTest extends TestCase
 		$connection->method('fetchAssociative')->willReturn(false);
 		$connection->method('fetchOne')->willReturn(false);
 
-		$lexicalResult = $this->createStub(Result::class);
+		$lexicalResult = self::createStub(Result::class);
 		$lexicalResult->method('fetchAllAssociative')->willReturn([
 			[
 				'object_type' => 'Page',
@@ -89,7 +89,7 @@ final class HybridSearchExecutorTest extends TestCase
 			return 0;
 		});
 
-		$rrfResult = $this->createStub(Result::class);
+		$rrfResult = self::createStub(Result::class);
 		$rrfResult->method('fetchAllAssociative')->willReturn([
 			[
 				'object_type' => 'UploadedDigitalAsset',
@@ -171,7 +171,7 @@ final class HybridSearchExecutorTest extends TestCase
 
 	public function testSemanticModeReturnsEmptyResultWhenIndexTableIsMissing(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$connection->method('quote')->willReturnCallback(static fn (mixed $v): string => "'".(string) $v."'");
 		$connection->method('isTransactionActive')->willReturn(false);
@@ -223,7 +223,7 @@ final class HybridSearchExecutorTest extends TestCase
 		if ($highlight) {
 			$row['headline'] = $headlineRaw;
 		}
-		$dbResult = $this->createStub(Result::class);
+		$dbResult = self::createStub(Result::class);
 		$dbResult->method('fetchAllAssociative')->willReturn([$row]);
 
 		$connection->expects(self::once())->method('executeQuery')->willReturnCallback(
@@ -271,7 +271,7 @@ final class HybridSearchExecutorTest extends TestCase
 	public function testDegradesSafelyInsideActiveTransactionUsingSavepoint(): void
 	{
 		$savepoints = [];
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$connection->method('quote')->willReturnCallback(static fn (mixed $v): string => "'".(string) $v."'");
 		$connection->method('isTransactionActive')->willReturn(true);
@@ -290,7 +290,7 @@ final class HybridSearchExecutorTest extends TestCase
 			$savepoints[] = 'rollback:'.$name;
 		});
 
-		$lexicalResult = $this->createStub(Result::class);
+		$lexicalResult = self::createStub(Result::class);
 		$lexicalResult->method('fetchAllAssociative')->willReturn([
 			[
 				'object_type' => 'page',
@@ -327,11 +327,11 @@ final class HybridSearchExecutorTest extends TestCase
 
 	public function testSubscriberHandlesOptedInPostgresqlAdminIndexWithoutTouchingHybridEngine(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$connection->method('fetchAssociative')->willReturn(false);
 		$connection->method('fetchOne')->willReturn(false);
-		$lexicalResult = $this->createStub(Result::class);
+		$lexicalResult = self::createStub(Result::class);
 		$lexicalResult->method('fetchAllAssociative')->willReturn([]);
 		$connection->method('executeQuery')->willReturn($lexicalResult);
 
@@ -365,7 +365,7 @@ final class HybridSearchExecutorTest extends TestCase
 	 */
 	private function buildComponents(Connection $connection, bool $active, int $dimensions = 64): array
 	{
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 
 		$tableNames = new DatabaseTableNameResolver($connection, 'cms_schema');
@@ -389,7 +389,7 @@ final class HybridSearchExecutorTest extends TestCase
 		}
 		$app->setConfiguration($appConfig);
 
-		$appRepo = $this->createStub(ApplicationRepository::class);
+		$appRepo = self::createStub(ApplicationRepository::class);
 		$appRepo->method('findOneBy')->willReturn($app);
 
 		$pluginRegistry = new PluginRegistry();
@@ -406,13 +406,13 @@ final class HybridSearchExecutorTest extends TestCase
 
 		$activationChecker = new PluginActivationChecker(
 			$pluginRegistry,
-			$this->createStub(SiteRegistry::class),
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(SiteRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 		);
 
 		$configResolver = new SemanticSearchConfigResolver(
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 			null,
 			'openai',

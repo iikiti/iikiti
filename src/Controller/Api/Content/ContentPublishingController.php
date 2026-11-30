@@ -54,10 +54,10 @@ class ContentPublishingController extends AppController
 		$status = is_string($status) && '' !== trim($status) ? trim($status) : null;
 
 		$limitParam = $request->query->get('limit', '100');
-		$limit = ctype_digit((string) $limitParam) ? max(1, min(200, (int) $limitParam)) : 100;
+		$limit = ctype_digit($limitParam) ? max(1, min(200, (int) $limitParam)) : 100;
 
 		return $this->runGuarded(fn (): JsonResponse => $this->json(
-			$manager->listScheduled($user, null !== $siteId ? (int) $siteId : null, $objectType, $status, $limit),
+			$manager->listScheduled($user, $siteId, $objectType, $status, $limit),
 		));
 	}
 
@@ -211,7 +211,9 @@ class ContentPublishingController extends AppController
 		} catch (NotFoundHttpException $e) {
 			return $this->json(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
 		} catch (AccessDeniedHttpException $e) {
-			return $this->json(['error' => $e->getMessage() ?: 'Forbidden'], Response::HTTP_FORBIDDEN);
+			$msg = $e->getMessage();
+
+			return $this->json(['error' => '' !== $msg ? $msg : 'Forbidden'], Response::HTTP_FORBIDDEN);
 		} catch (\InvalidArgumentException $e) {
 			return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (\LogicException $e) {
@@ -225,13 +227,13 @@ class ContentPublishingController extends AppController
 	{
 		$validated = filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => PHP_INT_MAX]]);
 
-		return false === $validated ? null : (int) $validated;
+		return false === $validated ? null : $validated;
 	}
 
 	/** @return array<string,mixed> */
 	private function payload(Request $request): array
 	{
-		$decoded = json_decode((string) $request->getContent(), true);
+		$decoded = json_decode($request->getContent(), true);
 
 		return is_array($decoded) ? $decoded : [];
 	}

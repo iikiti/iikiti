@@ -70,7 +70,6 @@ final class ReusableBlockUsageIndexer
 			foreach ($classes as $class => $type) {
 				$lastId = 0;
 				while (true) {
-					/** @var ObjectRepository<DbObject> $repo */
 					$repo = $this->entityManager->getRepository($class);
 					/** @var list<DbObject> $batch */
 					$batch = $repo->createQueryBuilder('e', null, ['filterBySite' => false, 'filterByPublished' => false])

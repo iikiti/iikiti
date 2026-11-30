@@ -42,17 +42,17 @@ final class DatabaseCacheManagerTest extends TestCase
 	public function testGenerationStartsAtOne(): void
 	{
 		$manager = $this->createManager();
-		$this->assertSame(1, $manager->getGeneration(self::ENTITY));
+		self::assertSame(1, $manager->getGeneration(self::ENTITY));
 	}
 
 	public function testBumpGenerationIncrements(): void
 	{
 		$manager = $this->createManager();
 		$manager->bumpGeneration(self::ENTITY);
-		$this->assertSame(2, $manager->getGeneration(self::ENTITY));
+		self::assertSame(2, $manager->getGeneration(self::ENTITY));
 
 		$manager->bumpGeneration(self::ENTITY);
-		$this->assertSame(3, $manager->getGeneration(self::ENTITY));
+		self::assertSame(3, $manager->getGeneration(self::ENTITY));
 	}
 
 	public function testGenerateCacheKeyIncludesGenerationAndSite(): void
@@ -64,10 +64,10 @@ final class DatabaseCacheManagerTest extends TestCase
 			'value' => 'jane',
 		]);
 
-		$this->assertStringStartsWith('db_cache_v1_', $key);
-		$this->assertStringContainsString('User', $key);
-		$this->assertSame('_0', substr($key, (int) strrpos($key, '_')));
-		$this->assertDoesNotMatchRegularExpression('/[{}()\/\\@:]/', $key);
+		self::assertStringStartsWith('db_cache_v1_', $key);
+		self::assertStringContainsString('User', $key);
+		self::assertSame('_0', substr($key, (int) strrpos($key, '_')));
+		self::assertDoesNotMatchRegularExpression('/[{}()\/\\@:]/', $key);
 		$this->pool->getItem($key);
 	}
 
@@ -80,8 +80,8 @@ final class DatabaseCacheManagerTest extends TestCase
 		$manager->invalidate(self::ENTITY);
 		$after = $manager->generateCacheKey(self::ENTITY, 'findByProperty', $context);
 
-		$this->assertNotSame($before, $after);
-		$this->assertStringStartsWith('db_cache_v2_', $after);
+		self::assertNotSame($before, $after);
+		self::assertStringStartsWith('db_cache_v2_', $after);
 	}
 
 	public function testGenerateCacheKeyTracksDependentClassesRegardlessOfOrder(): void
@@ -100,8 +100,8 @@ final class DatabaseCacheManagerTest extends TestCase
 			'dependentClasses' => [$depB, $depA],
 		]);
 
-		$this->assertNotSame($plain, $withDeps);
-		$this->assertSame($withDeps, $reversedDeps);
+		self::assertNotSame($plain, $withDeps);
+		self::assertSame($withDeps, $reversedDeps);
 
 		$manager->invalidate($depA);
 		$afterDepInvalidation = $manager->generateCacheKey(self::ENTITY, 'findWithProperties', [
@@ -109,7 +109,7 @@ final class DatabaseCacheManagerTest extends TestCase
 			'dependentClasses' => [$depA, $depB],
 		]);
 
-		$this->assertNotSame($withDeps, $afterDepInvalidation);
+		self::assertNotSame($withDeps, $afterDepInvalidation);
 	}
 
 	public function testDecorateQueryAppliesCacheWhenEnabled(): void
@@ -121,7 +121,7 @@ final class DatabaseCacheManagerTest extends TestCase
 		$query->expects($this->once())->method('setResultCache');
 		$query->expects($this->once())->
 			method('enableResultCache')->
-			with(300, $this->stringStartsWith('db_cache_v1_'));
+			with(300, self::stringStartsWith('db_cache_v1_'));
 
 		$manager->decorateQuery($query, self::ENTITY, [
 			'operation' => 'findOneBy',
@@ -162,9 +162,9 @@ final class DatabaseCacheManagerTest extends TestCase
 	{
 		$manager = $this->createManager(defaultTTL: 60);
 
-		$this->assertSame(60, $manager->resolveTtl([]));
-		$this->assertSame(120, $manager->resolveTtl(['cacheTTL' => 120]));
-		$this->assertSame(60, $manager->resolveTtl(['cacheTTL' => 'nope']));
+		self::assertSame(60, $manager->resolveTtl([]));
+		self::assertSame(120, $manager->resolveTtl(['cacheTTL' => 120]));
+		self::assertSame(60, $manager->resolveTtl(['cacheTTL' => 'nope']));
 	}
 
 	public function testCacheResultWithMethodLevelStrategy(): void
@@ -182,8 +182,8 @@ final class DatabaseCacheManagerTest extends TestCase
 			[]
 		);
 
-		$this->assertSame(['result'], $result);
-		$this->assertSame(1, $invocations);
+		self::assertSame(['result'], $result);
+		self::assertSame(1, $invocations);
 	}
 
 	public function testGetAvailableStrategies(): void
@@ -193,7 +193,7 @@ final class DatabaseCacheManagerTest extends TestCase
 		$available = $manager->getAvailableStrategies();
 		$names = array_map(static fn ($metadata) => $metadata->name, $available);
 
-		$this->assertContains('doctrine_result_cache', $names);
-		$this->assertContains('none', $names);
+		self::assertContains('doctrine_result_cache', $names);
+		self::assertContains('none', $names);
 	}
 }

@@ -129,14 +129,14 @@ final class AssetUsageIndexerTest extends TestCase
 		$site->setProperties(new ArrayCollection());
 		$site->setProperty('name', 'Main Site');
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('find')->willReturnCallback(static fn (string $class, mixed $id): ?object => match (true) {
 			Template::class === $class && 12 === (int) $id => $template,
 			Site::class === $class && 3 === (int) $id => $site,
 			default => null,
 		});
 
-		$assetRepo = $this->createStub(DigitalAssetRepository::class);
+		$assetRepo = self::createStub(DigitalAssetRepository::class);
 		$assetRepo->method('findByPublicToken')->willReturnCallback(
 			static fn (string $t): ?UploadedDigitalAsset => $t === $token ? $asset : null,
 		);

@@ -73,7 +73,7 @@ final class DigitalAssetDuplicateAndRightsTest extends TestCase
 			$checksum = (string) hash_file('sha256', $tmpPng);
 			$existing->setChecksum($checksum);
 
-			$assetRepo = $this->createStub(DigitalAssetRepository::class);
+			$assetRepo = self::createStub(DigitalAssetRepository::class);
 			$assetRepo->method('findByChecksumForSites')->willReturnCallback(
 				static fn (string $c, array $siteIds, bool $isGlobal): array => $c === $checksum && in_array(10, array_map('intval', $siteIds), true)
 					? [$existing]
@@ -192,32 +192,32 @@ final class DigitalAssetDuplicateAndRightsTest extends TestCase
 		?AssetUsageIndexInterface $usageIndex = null,
 		?AssetStorageInterface $storage = null,
 	): DigitalAssetManager {
-		$siteRepo = $this->createStub(SiteRepository::class);
+		$siteRepo = self::createStub(SiteRepository::class);
 		$siteRepo->method('findBy')->willReturn($sites);
-		$roleHierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$roleHierarchy = self::createStub(RoleHierarchyInterface::class);
 		$roleHierarchy->method('getReachableRoleNames')->willReturnCallback(static fn (array $roles): array => $roles);
 		$accessPolicy = new DigitalAssetAccessPolicy($siteRepo, $roleHierarchy);
 
-		$workflowRepo = $this->createStub(WorkflowInstanceRepository::class);
+		$workflowRepo = self::createStub(WorkflowInstanceRepository::class);
 		$workflowRepo->method('findBySubject')->willReturn([]);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getRepository')->willReturn($workflowRepo);
 
-		$variantRepo = $this->createStub(DigitalAssetVariantRepository::class);
+		$variantRepo = self::createStub(DigitalAssetVariantRepository::class);
 		$variantRepo->method('findByAsset')->willReturn([]);
 
-		$dispatcher = $this->createStub(EventDispatcherInterface::class);
+		$dispatcher = self::createStub(EventDispatcherInterface::class);
 		$dispatcher->method('dispatch')->willReturnArgument(0);
 
 		return new DigitalAssetManager(
 			$em,
 			$variantRepo,
 			$siteRepo,
-			$this->createStub(SiteRegistry::class),
+			self::createStub(SiteRegistry::class),
 			$accessPolicy,
-			$storage ?? $this->createStub(AssetStorageInterface::class),
-			$this->createStub(MessageBusInterface::class),
+			$storage ?? self::createStub(AssetStorageInterface::class),
+			self::createStub(MessageBusInterface::class),
 			$dispatcher,
 			StateMachineFactory::wire(new AssetProcessingStateMachine()),
 			null,

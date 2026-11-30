@@ -66,7 +66,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	 */
 	public function createQueryBuilder($alias, $indexBy = null, array $options = []): QueryBuilder
 	{
-		$filterBySite = (bool) $this->_checkOption(
+		$filterBySite = (bool) self::_checkOption(
 			'filterBySite',
 			$options,
 			\Closure::fromCallable([$this, '_typeCheck_bool'])
@@ -89,7 +89,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	}
 
 	/**
-	 * @param string|int          $id
+	 * @param mixed               $id
 	 * @param LockMode|int|null   $lockMode
 	 * @param array<string,mixed> $options
 	 *
@@ -97,8 +97,18 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	 */
 	public function find($id, $lockMode = null, $lockVersion = null, array $options = []): ?object
 	{
+		$identifier = $this->getClassMetadata()->getIdentifier()[0];
+		if (is_array($id)) {
+			if (!array_key_exists($identifier, $id)) {
+				return null;
+			}
+			$id = $id[$identifier];
+		}
+		if (!is_int($id) && !is_string($id)) {
+			return null;
+		}
 		$entity = $this->findOneBy(
-			[$this->getClassMetadata()->getIdentifier()[0] => $id],
+			[$identifier => $id],
 			null,
 			$options
 		);
@@ -114,7 +124,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	/**
 	 * @param array<string,mixed> $options
 	 *
-	 * @return array<T>
+	 * @return list<T>
 	 */
 	public function findAll(array $options = []): array
 	{
@@ -124,7 +134,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	/**
 	 * @param array<string,mixed> $options
 	 *
-	 * @return array<T>
+	 * @return list<T>
 	 */
 	public function findBy(
 		array $criteria,
@@ -137,15 +147,15 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		$this->_applyCriteriaToQueryBuilder($qb, $criteria);
 		if (null !== $orderBy) {
 			foreach ($orderBy as $field => $direction) {
-				Column::assertValid((string) $field);
-				$qb->addOrderBy('o.'.((string) $field), $direction);
+				Column::assertValid($field);
+				$qb->addOrderBy('o.'.$field, $direction);
 			}
 		}
 		if (null !== $limit) {
-			$qb->setMaxResults((int) $limit);
+			$qb->setMaxResults($limit);
 		}
 		if (null !== $offset) {
-			$qb->setFirstResult((int) $offset);
+			$qb->setFirstResult($offset);
 		}
 
 		$context = [
@@ -157,7 +167,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 			'offset' => $offset,
 		];
 
-		return $this->_executeAndCache($qb, $context);
+		return array_values($this->_executeAndCache($qb, $context));
 	}
 
 	/**
@@ -174,8 +184,8 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		$this->_applyCriteriaToQueryBuilder($qb, $criteria);
 		if (null !== $orderBy) {
 			foreach ($orderBy as $field => $direction) {
-				Column::assertValid((string) $field);
-				$qb->addOrderBy('o.'.((string) $field), $direction);
+				Column::assertValid($field);
+				$qb->addOrderBy('o.'.$field, $direction);
 			}
 		}
 		$qb->setMaxResults(1);
@@ -198,7 +208,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	protected function __filterBySite(
 		array|QueryBuilder $criteriaOrBuilder = [],
 	): array|QueryBuilder {
-		$siteId = $this->getClassMetadata()->getReflectionClass()->getConstant('SITE_SPECIFIC') ?
+		$siteId = true === $this->getClassMetadata()->getReflectionClass()->getConstant('SITE_SPECIFIC') ?
 			($this->siteRegistry::getCurrent()->getId()) :
 			0;
 		if ($criteriaOrBuilder instanceof QueryBuilder) {
@@ -263,7 +273,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		string|int|float|array $value,
 		array $options = [],
 	): QueryBuilder {
-		$indexBy = $this->_checkOption(
+		$indexBy = self::_checkOption(
 			'indexBy',
 			$options,
 			\Closure::fromCallable([$this, '_typeCheck_stringOrArray'])
@@ -275,7 +285,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 			}
 			if (count($name) < 1) {
 				throw new \InvalidArgumentException('Must be at least 1 criteria.');
-			} elseif (count($name) != count($value)) {
+			} elseif (count($name) !== count($value)) {
 				throw new \InvalidArgumentException('Size of $name must match size of $comparison');
 			}
 			foreach ($name as $idx => $n) {
@@ -324,7 +334,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	 */
 	protected function _cacheTTL(array $options): ?int
 	{
-		return $this->_checkOption(
+		return self::_checkOption(
 			'cacheTTL',
 			$options,
 			\Closure::fromCallable([$this, '_typeCheck_positiveInt'])
@@ -378,10 +388,10 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	 */
 	private function _applyPublishedQueryBuilderOptions(QueryBuilder $qb, string $alias, array $options): void
 	{
-		$filterByPublished = $this->_checkOption('filterByPublished', $options, \Closure::fromCallable([$this, '_typeCheck_bool']));
-		$publishStates = $this->_checkOption('publishStates', $options, \Closure::fromCallable([$this, '_typeCheck_stringList']));
-		$accessibleTo = $this->_checkOption('accessibleTo', $options, \Closure::fromCallable([$this, '_typeCheck_user']));
-		$publishedAt = $this->_checkOption('publishedAt', $options, \Closure::fromCallable([$this, '_typeCheck_nullableDateTime']));
+		$filterByPublished = self::_checkOption('filterByPublished', $options, \Closure::fromCallable([$this, '_typeCheck_bool']));
+		$publishStates = self::_checkOption('publishStates', $options, \Closure::fromCallable([$this, '_typeCheck_stringList']));
+		$accessibleTo = self::_checkOption('accessibleTo', $options, \Closure::fromCallable([$this, '_typeCheck_user']));
+		$publishedAt = self::_checkOption('publishedAt', $options, \Closure::fromCallable([$this, '_typeCheck_nullableDateTime']));
 
 		if (is_array($publishStates) && [] !== $publishStates) {
 			$qb->andWhere($alias.'.publishState IN (:_publishStates)')
@@ -462,7 +472,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 			return 'as_of:'.$options['publishedAt']->format(\DateTimeInterface::ATOM);
 		}
 		if (array_key_exists('filterByPublished', $options) && null !== $options['filterByPublished']) {
-			return $options['filterByPublished'] ? 'live' : 'unfiltered';
+			return true === $options['filterByPublished'] ? 'live' : 'unfiltered';
 		}
 
 		return 'inherit';
@@ -492,9 +502,9 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 				continue;
 			}
 
-			Column::assertValid((string) $field);
-			$column = 'o.'.((string) $field);
-			$parameter = 'crit_'.preg_replace('/[^a-zA-Z0-9_]/', '_', (string) $field);
+			Column::assertValid($field);
+			$column = 'o.'.$field;
+			$parameter = 'crit_'.preg_replace('/[^a-zA-Z0-9_]/', '_', $field);
 
 			if (is_array($value)) {
 				if ([] === $value) {
@@ -534,20 +544,18 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 			/** @var class-string<object> $classname */
 			$cmd = $this->getEntityManager()->getClassMetadata($classname);
 		} else {
-			/** @var ClassMetadata<object> $cmd */
 			$cmd = $this->getClassMetadata();
 		}
 
 		if (!$cmd->isRootEntity()) {
 			/** @var class-string<object> $rootName */
 			$rootName = $cmd->rootEntityName;
-			/** @var ClassMetadata<object> $rcmd */
 			$rcmd = $this->getEntityManager()->getClassMetadata($rootName);
 		} else {
 			$rcmd = $cmd;
 		}
 
-		$key = array_find_key($rcmd->discriminatorMap, fn ($name) => $name == $cmd->getName());
+		$key = array_find_key($rcmd->discriminatorMap, fn ($name) => $name === $cmd->getName());
 
 		return is_string($key) ? $key : null;
 	}

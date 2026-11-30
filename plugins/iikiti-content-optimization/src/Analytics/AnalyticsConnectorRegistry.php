@@ -72,7 +72,7 @@ final class AnalyticsConnectorRegistry
 		}
 
 		$key = $connector->key();
-		if (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/D', $key)) {
+		if (1 !== preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/D', $key)) {
 			throw new \InvalidArgumentException(sprintf('Analytics connector key "%s" must use plugin-slug.connector-id form.', $key));
 		}
 		[$pluginSlug] = explode('.', $key, 2);
@@ -95,7 +95,7 @@ final class AnalyticsConnectorRegistry
 			throw new \InvalidArgumentException(sprintf('Analytics connector "%s" must have a label.', $key));
 		}
 		$adapter = $connector->adapterIdentifier();
-		if (!preg_match('/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/D', $adapter)) {
+		if (1 !== preg_match('/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/D', $adapter)) {
 			throw new \InvalidArgumentException(sprintf('Analytics connector "%s" has an invalid adapter identifier.', $key));
 		}
 
@@ -179,7 +179,7 @@ final class AnalyticsConnectorRegistry
 		}
 
 		foreach ($schema as $field => $definition) {
-			if (!$partial && ($definition['required'] ?? true) && !array_key_exists($field, $validated)) {
+			if (!$partial && true === ($definition['required'] ?? true) && !array_key_exists($field, $validated)) {
 				throw new \InvalidArgumentException(sprintf('Analytics setting "%s" is required for connector "%s".', $field, $key));
 			}
 		}
@@ -325,7 +325,7 @@ final class AnalyticsConnectorRegistry
 
 	private function isSafeFieldName(string $name): bool
 	{
-		if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_]*$/D', $name)) {
+		if (1 !== preg_match('/^[a-zA-Z][a-zA-Z0-9_]*$/D', $name)) {
 			return false;
 		}
 
@@ -350,10 +350,10 @@ final class AnalyticsConnectorRegistry
 		if (!is_string($value)) {
 			return;
 		}
-		if (1 !== preg_match('//u', $value) || preg_match('/[\x00-\x1F\x7F<>]/u', $value)) {
+		if (1 !== preg_match('//u', $value) || 1 === preg_match('/[\x00-\x1F\x7F<>]/u', $value)) {
 			throw new \InvalidArgumentException(sprintf('Analytics %s must not contain invalid text, controls, or markup.', $description));
 		}
-		if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $value) || preg_match('#^(?:/|[a-z0-9.-]+\.[a-z]{2,}(?::[0-9]+)?(?:/|$))#i', $value)) {
+		if (1 === preg_match('/^[a-z][a-z0-9+.-]*:/i', $value) || 1 === preg_match('#^(?:/|[a-z0-9.-]+\.[a-z]{2,}(?::[0-9]+)?(?:/|$))#i', $value)) {
 			throw new \InvalidArgumentException(sprintf('Analytics %s must not contain a URL.', $description));
 		}
 	}
@@ -377,7 +377,7 @@ final class AnalyticsConnectorRegistry
 
 	private function validatedHttpsUrl(mixed $url, string $description, bool $allowWildcardHost): string
 	{
-		if (!is_string($url) || '' === $url || preg_match('/[\s\x00-\x1F\x7F;,]/', $url) || preg_match('/%(?![a-f0-9]{2})/i', $url) || str_contains($url, '\\') || str_contains($url, '*') && !$allowWildcardHost) {
+		if (!is_string($url) || '' === $url || 1 === preg_match('/[\s\x00-\x1F\x7F;,]/', $url) || 1 === preg_match('/%(?![a-f0-9]{2})/i', $url) || str_contains($url, '\\') || str_contains($url, '*') && !$allowWildcardHost) {
 			throw new \InvalidArgumentException(sprintf('Analytics %s must be a valid HTTPS URL.', $description));
 		}
 		try {
@@ -385,7 +385,7 @@ final class AnalyticsConnectorRegistry
 		} catch (\ValueError) {
 			$parts = false;
 		}
-		if (!is_array($parts) || 'https' !== strtolower((string) ($parts['scheme'] ?? '')) || !isset($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+		if (!is_array($parts) || 'https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
 			throw new \InvalidArgumentException(sprintf('Analytics %s must be credential-free HTTPS without query or fragment.', $description));
 		}
 
@@ -407,7 +407,7 @@ final class AnalyticsConnectorRegistry
 		}
 		$path = $parts['path'] ?? '';
 		$decodedPath = rawurldecode($path);
-		if (str_contains($path, '\\') || str_contains($decodedPath, '//') || preg_match('/[\x00-\x1F\x7F;,]/', $decodedPath) || preg_match('#(?:^|/)\.\.?(/|$)#', $decodedPath)) {
+		if (str_contains($path, '\\') || str_contains($decodedPath, '//') || 1 === preg_match('/[\x00-\x1F\x7F;,]/', $decodedPath) || 1 === preg_match('#(?:^|/)\.\.?(/|$)#', $decodedPath)) {
 			throw new \InvalidArgumentException(sprintf('Analytics %s declares an unsafe path.', $description));
 		}
 		if (str_contains($url, '*') && (!$allowWildcardHost || !str_starts_with(strtolower($parts['host']), '*.') || 1 !== substr_count($url, '*'))) {

@@ -63,7 +63,7 @@ readonly class AuditLogProvider implements ProviderInterface
 		}
 
 		$results = $qb->getQuery()->getResult();
-		$total = (int) $this->auditLogRepository->count(['parent' => null]);
+		$total = $this->auditLogRepository->count(['parent' => null]);
 
 		$items = array_map(
 			static fn (AuditLogEntry $entry): AuditLogResource => AuditLogResource::fromEntity($entry, true),

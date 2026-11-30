@@ -36,10 +36,10 @@ class HtmlFilter extends AbstractFilter
 		$useHtmlFilter = V::is_true($_ENV['HTML_FILTER'] ?? true);
 		$appEnv = $_ENV['APP_ENV'] ?? 'prod';
 		if (
-			('dev' === $appEnv && false == $useHtmlFilter) ||
+			('dev' === $appEnv && false === $useHtmlFilter) ||
 			false === $useHtmlFilter ||
 			false === $event->isMainRequest() ||
-			false == static::isHtmlResponseType($event->getRequest(), $event->getResponse())
+			false === static::isHtmlResponseType($event->getRequest(), $event->getResponse())
 		) {
 			return;
 		}

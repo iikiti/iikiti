@@ -145,10 +145,10 @@ final readonly class TaxonomyService
 		if (null !== $term->getParentId()) {
 			$parent = $this->terms->find($term->getParentId(), null, null, ['filterBySite' => false, 'filterByPublished' => false]);
 			if ($parent instanceof TaxonomyTerm) {
-				$parentPath = trim((string) ($parent->getTermPath() ?? $parent->getSlug() ?? ''), '/');
+				$parentPath = trim($parent->getTermPath() ?? $parent->getSlug() ?? '', '/');
 			}
 		}
-		$slug = (string) ($term->getSlug() ?? '');
+		$slug = $term->getSlug() ?? '';
 		$path = '' !== $parentPath ? $parentPath.'/'.$slug : $slug;
 		if (strlen($path) > 512) {
 			throw new \InvalidArgumentException('Taxonomy term path exceeds 512 characters.');
@@ -276,7 +276,7 @@ final readonly class TaxonomyService
 	{
 		$slug = strtolower((string) preg_replace('/[^a-zA-Z0-9_-]+/', '-', trim($raw)));
 		$slug = trim($slug, '-');
-		if ('' === $slug || mb_strlen($slug) > $maxLen || !preg_match('/^[a-z0-9][a-z0-9_-]*$/', $slug)) {
+		if ('' === $slug || mb_strlen($slug) > $maxLen || 1 !== preg_match('/^[a-z0-9][a-z0-9_-]*$/', $slug)) {
 			throw new \InvalidArgumentException('Slug must be 1–'.$maxLen.' lowercase alphanumeric/hyphen/underscore characters.');
 		}
 

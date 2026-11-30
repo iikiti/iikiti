@@ -80,7 +80,7 @@ final class ControllableHttpClient implements HttpClientInterface
 		return $this->maxConcurrentInFlight;
 	}
 
-	/** @param array<string,mixed> $options */
+	/** @param array<mixed> $options */
 	public function request(string $method, string $url, array $options = []): ResponseInterface
 	{
 		if (is_array($options['query'] ?? null) && [] !== $options['query']) {
@@ -198,7 +198,7 @@ final class ControllableHttpClient implements HttpClientInterface
 		return new ControllableResponseStream($generator);
 	}
 
-	/** @param array<string,mixed> $options */
+	/** @param array<mixed> $options */
 	public function withOptions(array $options): static
 	{
 		return clone $this;

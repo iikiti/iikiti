@@ -20,9 +20,9 @@ final class CteSetTest extends TestCase
 
 		$set->validate();
 
-		$this->assertCount(2, $set->all());
-		$this->assertFalse($set->isEmpty());
-		$this->assertFalse($set->isRecursive());
+		self::assertCount(2, $set->all());
+		self::assertFalse($set->isEmpty());
+		self::assertFalse($set->isRecursive());
 	}
 
 	public function testDuplicateNameThrows(): void
@@ -56,14 +56,14 @@ final class CteSetTest extends TestCase
 
 		$set->validate();
 
-		$this->assertCount(2, $set->all());
+		self::assertCount(2, $set->all());
 	}
 
 	public function testRecursiveFlag(): void
 	{
 		$set = new CteSet([new Cte('tree', 'SELECT 1', null, true)]);
 
-		$this->assertTrue($set->isRecursive());
+		self::assertTrue($set->isRecursive());
 	}
 
 	public function testMergesParameters(): void
@@ -73,6 +73,6 @@ final class CteSetTest extends TestCase
 
 		$set = new CteSet([new Cte('active', $builder)]);
 
-		$this->assertCount(1, $set->getParameters()->all());
+		self::assertCount(1, $set->getParameters()->all());
 	}
 }

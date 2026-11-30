@@ -37,7 +37,7 @@ class BatchEvent
 	/** @param array<string,scalar|null> $details */
 	public function __construct(BatchJob $job, string $type, string $summary, array $details = [])
 	{
-		if (!preg_match('/^[a-z][a-z0-9_.-]{0,31}$/D', $type)) {
+		if (1 !== preg_match('/^[a-z][a-z0-9_.-]{0,31}$/D', $type)) {
 			throw new \InvalidArgumentException('Invalid batch event type.');
 		}
 		$this->job = $job;
@@ -62,7 +62,7 @@ class BatchEvent
 	{
 		$safe = [];
 		foreach ($details as $key => $value) {
-			if (preg_match('/password|token|secret|credential|payload|content/i', $key)) {
+			if (1 === preg_match('/password|token|secret|credential|payload|content/i', $key)) {
 				continue;
 			}
 			$safe[$key] = is_string($value) ? mb_substr($value, 0, 512) : $value;

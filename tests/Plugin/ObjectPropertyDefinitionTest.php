@@ -58,9 +58,9 @@ final class ObjectPropertyDefinitionTest extends TestCase
 	public function testRegistryRejectsDuplicatePropertyDefinitions(): void
 	{
 		$definition = new ObjectPropertyDefinition('Article', 'title', ['en']);
-		$provider = $this->createStub(ObjectPropertyDefinitionProviderInterface::class);
+		$provider = self::createStub(ObjectPropertyDefinitionProviderInterface::class);
 		$provider->method('getObjectPropertyDefinitions')->willReturn([$definition]);
-		$duplicateProvider = $this->createStub(ObjectPropertyDefinitionProviderInterface::class);
+		$duplicateProvider = self::createStub(ObjectPropertyDefinitionProviderInterface::class);
 		$duplicateProvider->method('getObjectPropertyDefinitions')->willReturn([$definition]);
 
 		$this->expectException(\LogicException::class);
@@ -69,11 +69,11 @@ final class ObjectPropertyDefinitionTest extends TestCase
 
 	public function testObjectSpecificDefinitionTakesPrecedenceOverCoreWildcard(): void
 	{
-		$core = $this->createStub(ObjectPropertyDefinitionProviderInterface::class);
+		$core = self::createStub(ObjectPropertyDefinitionProviderInterface::class);
 		$core->method('getObjectPropertyDefinitions')->willReturn([
 			new ObjectPropertyDefinition('*', 'title', searchable: true, sortable: true, allowAnyLocale: true),
 		]);
-		$plugin = $this->createStub(ObjectPropertyDefinitionProviderInterface::class);
+		$plugin = self::createStub(ObjectPropertyDefinitionProviderInterface::class);
 		$plugin->method('getObjectPropertyDefinitions')->willReturn([
 			new ObjectPropertyDefinition('Page', 'title', ['fr-CA'], LocaleTag::fromString('fr-CA'), searchable: true),
 		]);
@@ -92,7 +92,7 @@ final class ObjectPropertyDefinitionTest extends TestCase
 			LocaleTag::fromString('en-CA'),
 			allowMixedLanguage: true,
 		);
-		$provider = $this->createStub(ObjectPropertyDefinitionProviderInterface::class);
+		$provider = self::createStub(ObjectPropertyDefinitionProviderInterface::class);
 		$provider->method('getObjectPropertyDefinitions')->willReturn([$definition]);
 		$registry = new ObjectPropertyDefinitionRegistry([$provider]);
 		$validator = new ObjectPropertyValueValidator($registry);
@@ -126,7 +126,7 @@ final class ObjectPropertyDefinitionTest extends TestCase
 	public function testValidatorEnforcesObjectEnabledLocales(): void
 	{
 		$definition = new ObjectPropertyDefinition('page', 'title', ['en', 'fr']);
-		$provider = $this->createStub(ObjectPropertyDefinitionProviderInterface::class);
+		$provider = self::createStub(ObjectPropertyDefinitionProviderInterface::class);
 		$provider->method('getObjectPropertyDefinitions')->willReturn([$definition]);
 		$validator = new ObjectPropertyValueValidator(new ObjectPropertyDefinitionRegistry([$provider]));
 		$object = new DbObject();

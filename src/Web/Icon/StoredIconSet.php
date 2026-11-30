@@ -99,7 +99,9 @@ final class StoredIconSet implements IconSet
 		$root->setAttribute('focusable', 'false');
 		$root->setAttribute('class', $class);
 
-		return $document->saveXML($root) ?: '';
+		$xml = $document->saveXML($root);
+
+		return false !== $xml ? $xml : '';
 	}
 
 	/** @return array<string, string> */

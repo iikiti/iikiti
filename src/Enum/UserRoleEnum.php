@@ -32,7 +32,7 @@ final class UserRoleEnum extends DynamicBackedEnumerator
 	 */
 	protected static function validateValue(string $name, int|string $value): void
 	{
-		if (!is_string($value) || !preg_match('/^ROLE_[A-Z0-9_]+$/', $value)) {
+		if (!is_string($value) || 1 !== preg_match('/^ROLE_[A-Z0-9_]+$/', $value)) {
 			throw new \InvalidArgumentException(sprintf('Role value "%s" must start with "ROLE_" and contain only uppercase letters, digits, and underscores.', $value));
 		}
 	}

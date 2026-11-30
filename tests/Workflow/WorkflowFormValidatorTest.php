@@ -50,7 +50,7 @@ final class WorkflowFormValidatorTest extends TestCase
 		$formFactory = Forms::createFormFactoryBuilder()->
 			addType(new DynamicFormType())->
 			addExtension(new ValidatorExtension(Validation::createValidator()))->
-			addExtension(new CsrfExtension($this->createStub(CsrfTokenManagerInterface::class)))->
+			addExtension(new CsrfExtension(self::createStub(CsrfTokenManagerInterface::class)))->
 			getFormFactory();
 
 		return new WorkflowFormValidator(new WorkflowGraphCompiler(), $formFactory);

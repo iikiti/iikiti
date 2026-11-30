@@ -43,7 +43,7 @@ final class WorkflowGraphCompiler
 		}
 		$unknown = array_diff(array_keys($document), ['type', 'places', 'transitions', 'initialPlaces', 'finalPlaces', 'metadata']);
 		if ([] !== $unknown) {
-			throw new \InvalidArgumentException(sprintf('Unsupported workflow graph property "%s".', (string) reset($unknown)));
+			throw new \InvalidArgumentException(sprintf('Unsupported workflow graph property "%s".', reset($unknown)));
 		}
 		if (isset($document['type']) && 'workflow' !== $document['type']) {
 			throw new \InvalidArgumentException('Runtime workflow graphs must use Symfony workflow semantics.');
@@ -70,7 +70,7 @@ final class WorkflowGraphCompiler
 			} else {
 				throw new \InvalidArgumentException('Workflow places must be identifiers or place objects.');
 			}
-			if (!is_string($id) || !preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/D', $id)) {
+			if (!is_string($id) || 1 !== preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/D', $id)) {
 				throw new \InvalidArgumentException('Workflow place IDs must be stable identifiers.');
 			}
 			$metadata = $this->validateMetadata($metadata, ['label', 'form', 'humanTask', 'mfaFactorKey', 'publishingRole', 'liveState', 'visibility']);
@@ -112,7 +112,7 @@ final class WorkflowGraphCompiler
 				throw new \InvalidArgumentException(sprintf('Unsupported workflow transition property "%s".', (string) reset($unknown)));
 			}
 			$name = $rawTransition['name'] ?? null;
-			if (!is_string($name) || !preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/D', $name)) {
+			if (!is_string($name) || 1 !== preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/D', $name)) {
 				throw new \InvalidArgumentException('Workflow transition names must be stable identifiers.');
 			}
 			$from = $this->placeList($rawTransition['from'] ?? null, 'source');
@@ -199,7 +199,7 @@ final class WorkflowGraphCompiler
 			throw new \InvalidArgumentException(sprintf('Workflow %s places must be a non-empty string list.', $label));
 		}
 		foreach ($places as $place) {
-			if (!is_string($place) || !preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/D', $place)) {
+			if (!is_string($place) || 1 !== preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/D', $place)) {
 				throw new \InvalidArgumentException(sprintf('Invalid workflow %s place identifier.', $label));
 			}
 		}
@@ -285,7 +285,7 @@ final class WorkflowGraphCompiler
 		}
 		$proofKeys = $isMfaGraph ? $this->registeredProofKeys() : [];
 		foreach ($form['fields'] as $field) {
-			if (!is_array($field) || !is_string($field['name'] ?? null) || !preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/D', $field['name'])) {
+			if (!is_array($field) || !is_string($field['name'] ?? null) || 1 !== preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/D', $field['name'])) {
 				throw new \InvalidArgumentException('Workflow form field names must be valid identifiers.');
 			}
 			if ($this->isReservedFieldName($field['name'], $proofKeys)) {
@@ -331,7 +331,7 @@ final class WorkflowGraphCompiler
 		if (isset($task['assignmentKey']) && !$this->isProviderKey($task['assignmentKey'])) {
 			throw new \InvalidArgumentException('Human task assignmentKey must be a registered resolver key.');
 		}
-		if (isset($task['roleKey']) && (!is_string($task['roleKey']) || !preg_match('/^[A-Z][A-Z0-9_]{1,127}$/D', $task['roleKey']))) {
+		if (isset($task['roleKey']) && (!is_string($task['roleKey']) || 1 !== preg_match('/^[A-Z][A-Z0-9_]{1,127}$/D', $task['roleKey']))) {
 			throw new \InvalidArgumentException('Human task roleKey is invalid.');
 		}
 		if (isset($task['userId']) && !is_int($task['userId']) && !is_string($task['userId'])) {
@@ -355,7 +355,7 @@ final class WorkflowGraphCompiler
 			throw new \InvalidArgumentException('Asset processor key must be a registered stable key.');
 		}
 		$mimePattern = $definition['mimePattern'] ?? null;
-		if (!is_string($mimePattern) || !preg_match('~^[a-z0-9.+-]+/(?:[a-z0-9.+-]+|\*)$~D', strtolower($mimePattern))) {
+		if (!is_string($mimePattern) || 1 !== preg_match('~^[a-z0-9.+-]+/(?:[a-z0-9.+-]+|\*)$~D', strtolower($mimePattern))) {
 			throw new \InvalidArgumentException('Asset processor MIME pattern is invalid.');
 		}
 		if (isset($definition['allSites']) && !is_bool($definition['allSites'])) {
@@ -504,6 +504,6 @@ final class WorkflowGraphCompiler
 
 	private function isProviderKey(mixed $key): bool
 	{
-		return is_string($key) && preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $key);
+		return is_string($key) && 1 === preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $key);
 	}
 }

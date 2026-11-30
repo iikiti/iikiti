@@ -108,7 +108,7 @@ final class Symfony82ReviewFixesTest extends TestCase
 		$alreadyActive = $cipherV2->encryptHmacSecret('secret-three', 'site:7');
 		$v2Auto->setSecretMaterial($alreadyActive);
 
-		$repo = $this->createStub(FirewallTrustedAutomationRepository::class);
+		$repo = self::createStub(FirewallTrustedAutomationRepository::class);
 		$repo->method('findBy')->willReturn([$legacyAuto, $v1Auto, $v2Auto]);
 
 		$cache = $this->createMock(DatabaseCacheManager::class);
@@ -138,7 +138,7 @@ final class Symfony82ReviewFixesTest extends TestCase
 		$bad->setSiteId(1);
 		$bad->setSecretMaterial('v2.'.rtrim(strtr(base64_encode('k1'), '+/', '-_'), '=').'.corrupt');
 
-		$repo = $this->createStub(FirewallTrustedAutomationRepository::class);
+		$repo = self::createStub(FirewallTrustedAutomationRepository::class);
 		$repo->method('findBy')->willReturn([$bad]);
 
 		$rotator = new FirewallAutomationKeyRotator($repo, $cipherV2, $keyringV2);
@@ -148,18 +148,18 @@ final class Symfony82ReviewFixesTest extends TestCase
 
 	public function testBackgroundQueueRunnerAcquiresAndReleasesLockAndSkipsReleaseOnConflict(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('fetchOne')->willReturn(false);
 		$tableNames = new DatabaseTableNameResolver($connection, '');
-		$bus = $this->createStub(MessageBusInterface::class);
-		$receivers = $this->createStub(ServiceProviderInterface::class);
+		$bus = self::createStub(MessageBusInterface::class);
+		$receivers = self::createStub(ServiceProviderInterface::class);
 		$dispatcher = new EventDispatcher();
 
 		// Uncontended lock: acquires once, releases once.
 		$acquiredLock = $this->createMock(SharedLockInterface::class);
 		$acquiredLock->expects(self::once())->method('acquire')->with(false)->willReturn(true);
 		$acquiredLock->expects(self::once())->method('release');
-		$uncontendedFactory = $this->createStub(LockFactory::class);
+		$uncontendedFactory = self::createStub(LockFactory::class);
 		$uncontendedFactory->method('createLock')->willReturn($acquiredLock);
 
 		$runner = new BackgroundQueueRunner($connection, $tableNames, $bus, $receivers, $dispatcher, lockFactory: $uncontendedFactory);
@@ -169,7 +169,7 @@ final class Symfony82ReviewFixesTest extends TestCase
 		$contendedLock = $this->createMock(SharedLockInterface::class);
 		$contendedLock->expects(self::once())->method('acquire')->with(false)->willReturn(false);
 		$contendedLock->expects(self::never())->method('release');
-		$contendedFactory = $this->createStub(LockFactory::class);
+		$contendedFactory = self::createStub(LockFactory::class);
 		$contendedFactory->method('createLock')->willReturn($contendedLock);
 
 		$runner2 = new BackgroundQueueRunner($connection, $tableNames, $bus, $receivers, $dispatcher, lockFactory: $contendedFactory);
@@ -182,25 +182,25 @@ final class Symfony82ReviewFixesTest extends TestCase
 		$neverLockFactory->expects(self::never())->method('createLock');
 
 		$emptyTokens = new TokenStorage();
-		$denyAuth = $this->createStub(AuthorizationCheckerInterface::class);
+		$denyAuth = self::createStub(AuthorizationCheckerInterface::class);
 		$denyAuth->method('isGranted')->willReturn(false);
-		$deniedContainer = $this->createStub(ContainerInterface::class);
+		$deniedContainer = self::createStub(ContainerInterface::class);
 		$deniedContainer->method('has')->willReturnCallback(static fn (string $id): bool => in_array($id, ['security.token_storage', 'security.authorization_checker'], true));
 		$deniedContainer->method('get')->willReturnCallback(static fn (string $id): mixed => match ($id) {
 			'security.token_storage' => $emptyTokens,
 			'security.authorization_checker' => $denyAuth,
 			default => null,
 		});
-		$securityDenied = $this->createStub(Security::class);
-		$accessPolicy = new DigitalAssetAccessPolicy($this->createStub(SiteRepository::class), new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]));
+		$securityDenied = self::createStub(Security::class);
+		$accessPolicy = new DigitalAssetAccessPolicy(self::createStub(SiteRepository::class), new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]));
 		$versionManager = new DigitalAssetVersionManager(
-			$this->createStub(EntityManagerInterface::class),
-			$this->createStub(DigitalAssetVersionRepository::class),
-			$this->createStub(DigitalAssetVariantRepository::class),
+			self::createStub(EntityManagerInterface::class),
+			self::createStub(DigitalAssetVersionRepository::class),
+			self::createStub(DigitalAssetVariantRepository::class),
 			$accessPolicy,
-			$this->createStub(AssetStorageInterface::class),
-			$this->createStub(MessageBusInterface::class),
-			$this->createStub(EventDispatcherInterface::class),
+			self::createStub(AssetStorageInterface::class),
+			self::createStub(MessageBusInterface::class),
+			self::createStub(EventDispatcherInterface::class),
 			new AssetProcessingStateMachine(),
 		);
 
@@ -208,7 +208,7 @@ final class Symfony82ReviewFixesTest extends TestCase
 		$deniedResponse = $assetController->replace(
 			5,
 			Request::create('/api/admin/assets/5/replace', 'POST'),
-			$this->createStub(DigitalAssetRepository::class),
+			self::createStub(DigitalAssetRepository::class),
 			$accessPolicy,
 			$versionManager,
 			new DigitalAssetSerializer(),
@@ -224,9 +224,9 @@ final class Symfony82ReviewFixesTest extends TestCase
 		$admin->setProperty('roles', [0 => ['ROLE_SUPER_ADMIN']]);
 		$adminTokens = new TokenStorage();
 		$adminTokens->setToken(new UsernamePasswordToken($admin, 'main', ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN']));
-		$allowAuth = $this->createStub(AuthorizationCheckerInterface::class);
+		$allowAuth = self::createStub(AuthorizationCheckerInterface::class);
 		$allowAuth->method('isGranted')->willReturn(true);
-		$adminContainer = $this->createStub(ContainerInterface::class);
+		$adminContainer = self::createStub(ContainerInterface::class);
 		$adminContainer->method('has')->willReturnCallback(static fn (string $id): bool => in_array($id, ['security.token_storage', 'security.authorization_checker'], true));
 		$adminContainer->method('get')->willReturnCallback(static fn (string $id): mixed => match ($id) {
 			'security.token_storage' => $adminTokens,
@@ -235,7 +235,7 @@ final class Symfony82ReviewFixesTest extends TestCase
 		});
 
 		$uploadedAsset = new UploadedDigitalAsset('Hero', 'image/png', str_repeat('c', 64));
-		$assetRepo = $this->createStub(DigitalAssetRepository::class);
+		$assetRepo = self::createStub(DigitalAssetRepository::class);
 		$assetRepo->method('find')->willReturn($uploadedAsset);
 
 		$tmpFile = tempnam(sys_get_temp_dir(), 'iikiti_lock_test_');
@@ -246,10 +246,10 @@ final class Symfony82ReviewFixesTest extends TestCase
 		$contendedLock = $this->createMock(SharedLockInterface::class);
 		$contendedLock->expects(self::exactly(2))->method('acquire')->with(false)->willReturn(false);
 		$contendedLock->expects(self::never())->method('release');
-		$contendedFactory = $this->createStub(LockFactory::class);
+		$contendedFactory = self::createStub(LockFactory::class);
 		$contendedFactory->method('createLock')->willReturn($contendedLock);
 
-		$adminController = new DigitalAssetController($this->createStub(Security::class), $adminContainer);
+		$adminController = new DigitalAssetController(self::createStub(Security::class), $adminContainer);
 		try {
 			$replaceConflict = $adminController->replace(
 				5,
@@ -278,7 +278,7 @@ final class Symfony82ReviewFixesTest extends TestCase
 			$acquiredLock = $this->createMock(SharedLockInterface::class);
 			$acquiredLock->expects(self::once())->method('acquire')->with(false)->willReturn(true);
 			$acquiredLock->expects(self::once())->method('release');
-			$acquiredFactory = $this->createStub(LockFactory::class);
+			$acquiredFactory = self::createStub(LockFactory::class);
 			$acquiredFactory->method('createLock')->willReturn($acquiredLock);
 
 			$missingVersionResponse = $adminController->rollbackVersion(
@@ -316,14 +316,14 @@ final class Symfony82ReviewFixesTest extends TestCase
 		$rateLimiter = new FirewallRateLimiterManager($cache, new LockFactory(new InMemoryStore()));
 
 		$user = new InMemoryUser('alice', null, ['ROLE_USER']);
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
 
 		$anomalies = new FirewallAnomalyDetector($cache, new NullLogger());
 		$autoBans = new FirewallAutoBanManager(
-			$this->createStub(FirewallIpBanRepository::class),
-			$this->createStub(EntityManagerInterface::class),
-			new FirewallIpRuleStore($this->createStub(FirewallIpRuleRepository::class), $cache, new NullLogger()),
+			self::createStub(FirewallIpBanRepository::class),
+			self::createStub(EntityManagerInterface::class),
+			new FirewallIpRuleStore(self::createStub(FirewallIpRuleRepository::class), $cache, new NullLogger()),
 			$cache,
 			new NullLogger(),
 		);
@@ -356,7 +356,7 @@ final class Symfony82ReviewFixesTest extends TestCase
 			],
 		]];
 
-		$kernel = $this->createStub(HttpKernelInterface::class);
+		$kernel = self::createStub(HttpKernelInterface::class);
 		foreach (['tok-alpha', 'tok-beta'] as $token) {
 			$req = Request::create('/api/items', 'GET', server: ['HTTP_X_AUTH_TOKEN' => $token]);
 			$req->attributes->set(FirewallRequestSubscriber::CONTEXT_ATTRIBUTE, [
@@ -394,7 +394,7 @@ final class Symfony82ReviewFixesTest extends TestCase
 		$uploaded = new UploadedFile($tmpFile, 'clip.wav', $sniffedMime, null, true);
 		$asset = new UploadedDigitalAsset('Clip', $sniffedMime, str_repeat('b', 64));
 
-		$accessPolicy = new DigitalAssetAccessPolicy($this->createStub(SiteRepository::class), new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]));
+		$accessPolicy = new DigitalAssetAccessPolicy(self::createStub(SiteRepository::class), new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]));
 		$audioProvider = new class($sniffedMime) implements AssetMimeTypeProviderInterface {
 			public function __construct(private readonly string $mime)
 			{
@@ -416,13 +416,13 @@ final class Symfony82ReviewFixesTest extends TestCase
 			]));
 
 		$manager = new DigitalAssetVersionManager(
-			$this->createStub(EntityManagerInterface::class),
-			$this->createStub(DigitalAssetVersionRepository::class),
-			$this->createStub(DigitalAssetVariantRepository::class),
+			self::createStub(EntityManagerInterface::class),
+			self::createStub(DigitalAssetVersionRepository::class),
+			self::createStub(DigitalAssetVariantRepository::class),
 			$accessPolicy,
-			$this->createStub(AssetStorageInterface::class),
-			$this->createStub(MessageBusInterface::class),
-			$this->createStub(EventDispatcherInterface::class),
+			self::createStub(AssetStorageInterface::class),
+			self::createStub(MessageBusInterface::class),
+			self::createStub(EventDispatcherInterface::class),
 			new AssetProcessingStateMachine(),
 			new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider(), $audioProvider]),
 			validator: $validator,

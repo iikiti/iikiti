@@ -21,7 +21,7 @@ final readonly class FirewallRulePackStore
 	public function activate(string $source, string $version, string $checksum, array $rules): void
 	{
 		$this->assertIdentifiers($source, $version);
-		if (!preg_match('/^[a-f0-9]{64}$/D', $checksum)) {
+		if (1 !== preg_match('/^[a-f0-9]{64}$/D', $checksum)) {
 			throw new \InvalidArgumentException('Firewall rule-pack checksum is invalid.');
 		}
 		$rules = $this->validator->validateRules($rules);
@@ -68,7 +68,7 @@ final readonly class FirewallRulePackStore
 		$checksum = $artifact['checksum'] ?? null;
 		$rules = $artifact['rules'] ?? null;
 		if (($artifact['source'] ?? null) !== $source || ($artifact['version'] ?? null) !== $version ||
-			!is_string($checksum) || !preg_match('/^[a-f0-9]{64}$/D', $checksum) ||
+			!is_string($checksum) || 1 !== preg_match('/^[a-f0-9]{64}$/D', $checksum) ||
 			!is_array($rules) || !array_is_list($rules)
 		) {
 			throw new \InvalidArgumentException('Stored firewall rule-pack version is invalid.');
@@ -134,7 +134,7 @@ final readonly class FirewallRulePackStore
 		$version = $pointer['version'] ?? null;
 		$checksum = $pointer['checksum'] ?? null;
 		if (!is_string($version) || !FirewallRulePackVersion::isValid($version) || !is_string($checksum) ||
-			!preg_match('/^[a-f0-9]{64}$/D', $checksum)
+			1 !== preg_match('/^[a-f0-9]{64}$/D', $checksum)
 		) {
 			throw new \RuntimeException('Active firewall rule-pack pointer is malformed.');
 		}
@@ -157,7 +157,8 @@ final readonly class FirewallRulePackStore
 				$checksum = is_string($pointer['checksum'] ?? null) ? $pointer['checksum'] : null;
 			}
 			$versions = [];
-			foreach (glob($directory.'/*.json') ?: [] as $path) {
+			$globPaths = glob($directory.'/*.json');
+			foreach (false !== $globPaths ? $globPaths : [] as $path) {
 				$version = basename($path, '.json');
 				if ('active' !== $version && FirewallRulePackVersion::isValid($version)) {
 					$versions[] = $version;
@@ -172,7 +173,7 @@ final readonly class FirewallRulePackStore
 
 	private function sourceDirectory(string $source): string
 	{
-		if (!preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $source)) {
+		if (1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $source)) {
 			throw new \InvalidArgumentException('Firewall rule-pack source key is invalid.');
 		}
 

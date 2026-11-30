@@ -288,9 +288,9 @@ final class FirewallBotDetectionTest extends TestCase
 	 */
 	private function detector(?DnsLookupInterface $dns = null, array $automations = []): FirewallBotDetector
 	{
-		$repository = $this->createStub(FirewallTrustedAutomationRepository::class);
+		$repository = self::createStub(FirewallTrustedAutomationRepository::class);
 		$repository->method('findForSiteAndGlobal')->willReturn($automations);
-		$fcrdns = new FirewallFcrdnsVerifier($dns ?? $this->createStub(DnsLookupInterface::class), $this->cache);
+		$fcrdns = new FirewallFcrdnsVerifier($dns ?? self::createStub(DnsLookupInterface::class), $this->cache);
 		$verifier = new FirewallBotVerifier($this->feeds(), $fcrdns, $this->cipher());
 
 		return new FirewallBotDetector($this->catalog, $verifier, $repository);

@@ -304,7 +304,7 @@ final class DigitalAssetManager
 	): ExternalDigitalAsset {
 		$uri = $this->validateExternalUri($uri);
 		$mimeType = null === $mimeType || '' === trim($mimeType) ? 'application/octet-stream' : strtolower(trim($mimeType));
-		if (strlen($mimeType) > 127 || !preg_match('~^[a-z0-9.+-]+/[a-z0-9.+-]+$~', $mimeType)) {
+		if (strlen($mimeType) > 127 || 1 !== preg_match('~^[a-z0-9.+-]+/[a-z0-9.+-]+$~', $mimeType)) {
 			throw new \InvalidArgumentException('Invalid MIME type.');
 		}
 
@@ -566,7 +566,7 @@ final class DigitalAssetManager
 			return [$currentSite];
 		}
 
-		$sites = array_values($this->sites->findBy(['id' => $ids], ['id' => 'ASC'], null, null, ['filterBySite' => false]));
+		$sites = $this->sites->findBy(['id' => $ids], ['id' => 'ASC'], null, null, ['filterBySite' => false]);
 		if (count($sites) !== count($ids)) {
 			throw new \InvalidArgumentException('One or more selected sites do not exist.');
 		}
@@ -595,7 +595,7 @@ final class DigitalAssetManager
 	{
 		$uri = trim($uri);
 		$parts = parse_url($uri);
-		if (strlen($uri) > 2048 || false === $parts || 'https' !== strtolower($parts['scheme'] ?? '') || empty($parts['host']) || isset($parts['user']) || isset($parts['pass']) || false === filter_var($uri, FILTER_VALIDATE_URL)) {
+		if (strlen($uri) > 2048 || false === $parts || 'https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || '' === $parts['host'] || isset($parts['user']) || isset($parts['pass']) || false === filter_var($uri, FILTER_VALIDATE_URL)) {
 			throw new \InvalidArgumentException('External assets must use a valid HTTPS URI without embedded credentials.');
 		}
 
@@ -747,7 +747,7 @@ final class DigitalAssetManager
 			throw new \InvalidArgumentException('One or more selected tags do not exist.');
 		}
 
-		return array_values($found);
+		return $found;
 	}
 
 	/**

@@ -47,25 +47,25 @@ final class PluginManagerApplicationScopeTest extends TestCase
 		$siteId->setValue($site, 1);
 		$site->setConfiguration(new Configuration([]));
 
-		$siteQuery = $this->createStub(Query::class);
+		$siteQuery = self::createStub(Query::class);
 		$siteQuery->method('setParameters')->willReturnSelf();
 		$siteQuery->method('setFirstResult')->willReturnSelf();
 		$siteQuery->method('setMaxResults')->willReturnSelf();
 		$siteQuery->method('getResult')->willReturn([$site]);
 
-		$appQuery = $this->createStub(Query::class);
+		$appQuery = self::createStub(Query::class);
 		$appQuery->method('setParameters')->willReturnSelf();
 		$appQuery->method('setFirstResult')->willReturnSelf();
 		$appQuery->method('setMaxResults')->willReturnSelf();
 		$appQuery->method('getResult')->willReturn([$application]);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('find')->willReturn($site);
 		$em->method('createQuery')->willReturnCallback(static function (string $dql) use ($siteQuery, $appQuery): Query {
 			return str_contains($dql, Application::class) ? $appQuery : $siteQuery;
 		});
 
-		$loader = $this->createStub(PluginLoader::class);
+		$loader = self::createStub(PluginLoader::class);
 		$loader->method('discoverBundled')->willReturn([[
 			'manifest' => $manifest,
 			'path' => '/tmp/iikiti-semantic-search',
@@ -73,7 +73,7 @@ final class PluginManagerApplicationScopeTest extends TestCase
 		]]);
 		$loader->method('getInstalledPath')->willReturn('/tmp/nonexistent-installed');
 
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$factory = new QueryBuilderFactory(
 			$connection,
@@ -83,11 +83,11 @@ final class PluginManagerApplicationScopeTest extends TestCase
 
 		$manager = new PluginManager(
 			$loader,
-			$this->createStub(PluginValidator::class),
+			self::createStub(PluginValidator::class),
 			new PluginRegistry(),
 			new PluginActionMatcher(),
-			$this->createStub(PluginLifecycleHandler::class),
-			$this->createStub(PluginContainerRebuilder::class),
+			self::createStub(PluginLifecycleHandler::class),
+			self::createStub(PluginContainerRebuilder::class),
 			$factory,
 			$em,
 			'test',
@@ -131,25 +131,25 @@ final class PluginManagerApplicationScopeTest extends TestCase
 		$siteId->setValue($site, 1);
 		$site->setConfiguration(new Configuration([]));
 
-		$siteQuery = $this->createStub(Query::class);
+		$siteQuery = self::createStub(Query::class);
 		$siteQuery->method('setParameters')->willReturnSelf();
 		$siteQuery->method('setFirstResult')->willReturnSelf();
 		$siteQuery->method('setMaxResults')->willReturnSelf();
 		$siteQuery->method('getResult')->willReturn([$site]);
 
-		$appQuery = $this->createStub(Query::class);
+		$appQuery = self::createStub(Query::class);
 		$appQuery->method('setParameters')->willReturnSelf();
 		$appQuery->method('setFirstResult')->willReturnSelf();
 		$appQuery->method('setMaxResults')->willReturnSelf();
 		$appQuery->method('getResult')->willReturn([$application]);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('find')->willReturn($site);
 		$em->method('createQuery')->willReturnCallback(static function (string $dql) use ($siteQuery, $appQuery): Query {
 			return str_contains($dql, Application::class) ? $appQuery : $siteQuery;
 		});
 
-		$loader = $this->createStub(PluginLoader::class);
+		$loader = self::createStub(PluginLoader::class);
 		$loader->method('discoverBundled')->willReturn([[
 			'manifest' => $manifest,
 			'path' => '/tmp/both-plugin',
@@ -157,7 +157,7 @@ final class PluginManagerApplicationScopeTest extends TestCase
 		]]);
 		$loader->method('getInstalledPath')->willReturn('/tmp/nonexistent-installed');
 
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$factory = new QueryBuilderFactory(
 			$connection,
@@ -167,11 +167,11 @@ final class PluginManagerApplicationScopeTest extends TestCase
 
 		$manager = new PluginManager(
 			$loader,
-			$this->createStub(PluginValidator::class),
+			self::createStub(PluginValidator::class),
 			new PluginRegistry(),
 			new PluginActionMatcher(),
-			$this->createStub(PluginLifecycleHandler::class),
-			$this->createStub(PluginContainerRebuilder::class),
+			self::createStub(PluginLifecycleHandler::class),
+			self::createStub(PluginContainerRebuilder::class),
 			$factory,
 			$em,
 			'test',

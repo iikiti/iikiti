@@ -93,7 +93,7 @@ final class McpApiRegistryWiringTest extends KernelTestCase
 		self::assertInstanceOf(HttpKernelInterface::class, $kernel);
 		$subscriber = self::getService(McpRuntimeGuardSubscriber::class);
 		$event = new RequestEvent($kernel, Request::create('/api/mcp'), HttpKernelInterface::MAIN_REQUEST);
-		if (static::getContainer()->getParameter('mcp_http_enabled')) {
+		if (true === static::getContainer()->getParameter('mcp_http_enabled')) {
 			$subscriber($event);
 			self::assertNull($event->getResponse());
 		} else {

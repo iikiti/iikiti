@@ -15,9 +15,9 @@ final class ParameterBagTest extends TestCase
 		$first = $bag->add(new Parameter('a'));
 		$second = $bag->add(new Parameter('b'));
 
-		$this->assertSame('qp1', $first->getName());
-		$this->assertSame('qp2', $second->getName());
-		$this->assertSame(':qp1', $first->getPlaceholder());
+		self::assertSame('qp1', $first->getName());
+		self::assertSame('qp2', $second->getName());
+		self::assertSame(':qp1', $first->getPlaceholder());
 	}
 
 	public function testAddKeepsExistingName(): void
@@ -27,8 +27,8 @@ final class ParameterBagTest extends TestCase
 
 		$bag->add($named);
 
-		$this->assertSame('custom', $named->getName());
-		$this->assertTrue($bag->has('custom'));
+		self::assertSame('custom', $named->getName());
+		self::assertTrue($bag->has('custom'));
 	}
 
 	public function testNamesAreDeterministicPerBag(): void
@@ -36,12 +36,12 @@ final class ParameterBagTest extends TestCase
 		$first = new ParameterBag();
 		$second = new ParameterBag();
 
-		$this->assertSame('qp1', $first->add(new Parameter('a'))->getName());
-		$this->assertSame('qp2', $first->add(new Parameter('b'))->getName());
+		self::assertSame('qp1', $first->add(new Parameter('a'))->getName());
+		self::assertSame('qp2', $first->add(new Parameter('b'))->getName());
 		// A second bag starts from the same sequence, so identical queries
 		// render identical SQL text.
-		$this->assertSame('qp1', $second->add(new Parameter('x'))->getName());
-		$this->assertSame('qp2', $second->add(new Parameter('y'))->getName());
+		self::assertSame('qp1', $second->add(new Parameter('x'))->getName());
+		self::assertSame('qp2', $second->add(new Parameter('y'))->getName());
 	}
 
 	public function testMergeRenamesCollidingParameters(): void
@@ -54,11 +54,11 @@ final class ParameterBagTest extends TestCase
 
 		$first->merge($second);
 
-		$this->assertSame('qp2', $incoming->getName());
-		$this->assertCount(2, $first->all());
-		$this->assertSame('a', $first->get('qp1')?->getValue());
-		$this->assertSame('b', $first->get('qp2')?->getValue());
-		$this->assertFalse($first->isEmpty());
+		self::assertSame('qp2', $incoming->getName());
+		self::assertCount(2, $first->all());
+		self::assertSame('a', $first->get('qp1')?->getValue());
+		self::assertSame('b', $first->get('qp2')?->getValue());
+		self::assertFalse($first->isEmpty());
 	}
 
 	public function testImportRenamesCollidingParameter(): void
@@ -68,7 +68,7 @@ final class ParameterBagTest extends TestCase
 
 		$imported = $bag->import((new Parameter('b'))->setName('qp1'));
 
-		$this->assertSame('qp2', $imported->getName());
+		self::assertSame('qp2', $imported->getName());
 	}
 
 	public function testGetAndHas(): void
@@ -76,13 +76,13 @@ final class ParameterBagTest extends TestCase
 		$bag = new ParameterBag();
 		$parameter = $bag->add(new Parameter('a'));
 
-		$this->assertTrue($bag->has('qp1'));
-		$this->assertSame($parameter, $bag->get('qp1'));
-		$this->assertNull($bag->get('missing'));
+		self::assertTrue($bag->has('qp1'));
+		self::assertSame($parameter, $bag->get('qp1'));
+		self::assertNull($bag->get('missing'));
 	}
 
 	public function testEmptyBag(): void
 	{
-		$this->assertTrue((new ParameterBag())->isEmpty());
+		self::assertTrue((new ParameterBag())->isEmpty());
 	}
 }

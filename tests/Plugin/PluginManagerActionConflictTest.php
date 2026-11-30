@@ -95,7 +95,7 @@ final class PluginManagerActionConflictTest extends TestCase
 	 */
 	private function manager(array $manifests, array $sites): PluginManager
 	{
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('find')->willReturnCallback(static function (string $class, mixed $id) use ($sites): ?Site {
 			foreach ($sites as $site) {
 				if ((string) $site->getId() === (string) $id) {
@@ -105,7 +105,7 @@ final class PluginManagerActionConflictTest extends TestCase
 
 			return null;
 		});
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$factory = new QueryBuilderFactory(
 			$connection,
@@ -113,12 +113,12 @@ final class PluginManagerActionConflictTest extends TestCase
 			true,
 		);
 		$manager = new PluginManager(
-			$this->createStub(PluginLoader::class),
-			$this->createStub(PluginValidator::class),
-			$this->createStub(PluginRegistry::class),
+			self::createStub(PluginLoader::class),
+			self::createStub(PluginValidator::class),
+			self::createStub(PluginRegistry::class),
 			new PluginActionMatcher(),
-			$this->createStub(PluginLifecycleHandler::class),
-			$this->createStub(PluginContainerRebuilder::class),
+			self::createStub(PluginLifecycleHandler::class),
+			self::createStub(PluginContainerRebuilder::class),
 			$factory,
 			$entityManager,
 			'test',
@@ -135,9 +135,9 @@ final class PluginManagerActionConflictTest extends TestCase
 	/** @param list<string> $activePlugins */
 	private function site(string $id, array $activePlugins): Site
 	{
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getId')->willReturn($id);
-		$configuration = $this->createStub(Configuration::class);
+		$configuration = self::createStub(Configuration::class);
 		$configuration->method('getActivePlugins')->willReturn($activePlugins);
 		$site->method('getConfiguration')->willReturn($configuration);
 

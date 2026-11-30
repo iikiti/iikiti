@@ -14,9 +14,9 @@ final class CteTest extends TestCase
 	{
 		$cte = new Cte('active', 'SELECT id FROM sites');
 
-		$this->assertSame('active', $cte->name);
-		$this->assertSame('SELECT id FROM sites', $cte->getQuerySql());
-		$this->assertTrue($cte->getParameters()->isEmpty());
+		self::assertSame('active', $cte->name);
+		self::assertSame('SELECT id FROM sites', $cte->getQuerySql());
+		self::assertTrue($cte->getParameters()->isEmpty());
 	}
 
 	public function testWithQueryBuilderCapturesSqlAndParameters(): void
@@ -26,8 +26,8 @@ final class CteTest extends TestCase
 
 		$cte = new Cte('active', $builder, ['id']);
 
-		$this->assertSame('SELECT id FROM sites WHERE id = :qp1', $cte->getQuerySql());
-		$this->assertCount(1, $cte->getParameters()->all());
+		self::assertSame('SELECT id FROM sites WHERE id = :qp1', $cte->getQuerySql());
+		self::assertCount(1, $cte->getParameters()->all());
 	}
 
 	public function testRejectsInvalidName(): void

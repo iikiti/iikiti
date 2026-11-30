@@ -92,7 +92,7 @@ final class BusinessApiClientTest extends TestCase
 		$diagnostics = new ProfilerQueryDiagnostics('shared-dev-secret');
 		$remoteProfiler = new RemoteDoctrineDataCollector();
 		$httpProfiler = new AsyncResponseDataCollector();
-		$symfonyProfiler = $this->createStub(Profiler::class);
+		$symfonyProfiler = self::createStub(Profiler::class);
 		$symfonyProfiler->method('isEnabled')->willReturn(true);
 		$client = new MockHttpClient(static function (string $method, string $url, array $options): MockResponse {
 			self::assertSame('GET', $method);
@@ -142,7 +142,7 @@ final class BusinessApiClientTest extends TestCase
 	{
 		$remoteProfiler = new RemoteDoctrineDataCollector();
 		$httpProfiler = new AsyncResponseDataCollector();
-		$symfonyProfiler = $this->createStub(Profiler::class);
+		$symfonyProfiler = self::createStub(Profiler::class);
 		$symfonyProfiler->method('isEnabled')->willReturn(true);
 		$client = new MockHttpClient(static fn (): MockResponse => new MockResponse('{"ok":true}'));
 		$api = new BusinessApiClient(

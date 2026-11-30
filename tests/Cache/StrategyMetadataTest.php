@@ -16,17 +16,17 @@ final class StrategyMetadataTest extends TestCase
 			['method_level', 'tags']
 		);
 
-		$this->assertSame('redis_cache', $metadata->name);
-		$this->assertSame('Redis Cache', $metadata->label);
-		$this->assertSame('Stores entries in Redis.', $metadata->description);
-		$this->assertSame(['method_level', 'tags'], $metadata->capabilities);
+		self::assertSame('redis_cache', $metadata->name);
+		self::assertSame('Redis Cache', $metadata->label);
+		self::assertSame('Stores entries in Redis.', $metadata->description);
+		self::assertSame(['method_level', 'tags'], $metadata->capabilities);
 	}
 
 	public function testDefaults(): void
 	{
 		$metadata = new StrategyMetadata('none', 'Disabled');
 
-		$this->assertSame('', $metadata->description);
-		$this->assertSame([], $metadata->capabilities);
+		self::assertSame('', $metadata->description);
+		self::assertSame([], $metadata->capabilities);
 	}
 }

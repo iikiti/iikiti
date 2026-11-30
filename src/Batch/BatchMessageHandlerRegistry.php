@@ -16,7 +16,7 @@ final class BatchMessageHandlerRegistry
 	{
 		foreach ($handlers as $handler) {
 			$type = $handler->getType();
-			if (!preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $type) || isset($this->handlers[$type])) {
+			if (1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $type) || isset($this->handlers[$type])) {
 				throw new \LogicException(sprintf('Invalid or duplicate batch message handler type "%s".', $type));
 			}
 			$this->handlers[$type] = $handler;

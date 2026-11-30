@@ -59,7 +59,7 @@ final class FirewallUnbanCommand extends Command
 		if (null === $raw) {
 			return null;
 		}
-		if (!is_string($raw) || !preg_match('/^(0|[1-9][0-9]{0,19})$/D', $raw)) {
+		if (!is_string($raw) || 1 !== preg_match('/^(0|[1-9][0-9]{0,19})$/D', $raw)) {
 			throw new \InvalidArgumentException('The --site option must be a non-negative integer.');
 		}
 

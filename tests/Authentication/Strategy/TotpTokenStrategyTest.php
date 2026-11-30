@@ -19,7 +19,7 @@ final class TotpTokenStrategyTest extends TestCase
 		$challenge = $strategy->generateChallenge($secret);
 		$code = TOTP::createFromSecret($secret)->now();
 
-		$this->assertCount(0, $strategy->validateChallenge($challenge, $code));
+		self::assertCount(0, $strategy->validateChallenge($challenge, $code));
 	}
 
 	public function testWrongCodeIsRejected(): void
@@ -33,7 +33,7 @@ final class TotpTokenStrategyTest extends TestCase
 		$code = TOTP::createFromSecret($secret)->now();
 		$wrong = str_pad((string) (((int) $code + 1) % 1000000), 6, '0', STR_PAD_LEFT);
 
-		$this->assertGreaterThan(0, count($strategy->validateChallenge($challenge, $wrong)));
+		self::assertGreaterThan(0, count($strategy->validateChallenge($challenge, $wrong)));
 	}
 
 	public function testEmptySecretIsRejected(): void

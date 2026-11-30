@@ -57,7 +57,7 @@ final class FirewallResolveControllerTest extends TestCase
 	public function testReturnsResolvedPolicyWithNoStoreForValidSignedRequest(): void
 	{
 		$policy = new FirewallResolvedPolicy([], ['enabled' => true], ['enabled' => false]);
-		$resolver = $this->createStub(FirewallProtectionPolicyResolverInterface::class);
+		$resolver = self::createStub(FirewallProtectionPolicyResolverInterface::class);
 		$resolver->method('resolveFor')->willReturn($policy);
 		$controller = $this->controller($resolver);
 		$payload = ['siteId' => null, 'includeSiteRules' => false, 'time' => time()];
@@ -79,7 +79,7 @@ final class FirewallResolveControllerTest extends TestCase
 	{
 		$payload = ['siteId' => 4, 'includeSiteRules' => true, 'time' => time()];
 		$signature = hash_hmac('sha256', json_encode($payload, JSON_THROW_ON_ERROR), self::SECRET);
-		$resolver = $this->createStub(FirewallProtectionPolicyResolverInterface::class);
+		$resolver = self::createStub(FirewallProtectionPolicyResolverInterface::class);
 		$resolver->method('resolveFor')->willReturn(new FirewallResolvedPolicy([], [], []));
 		$controller = $this->controller($resolver);
 
@@ -113,10 +113,10 @@ final class FirewallResolveControllerTest extends TestCase
 
 	private function controller(?FirewallProtectionPolicyResolverInterface $resolver = null): FirewallResolveController
 	{
-		$policyResolver = $resolver ?? $this->createStub(FirewallProtectionPolicyResolverInterface::class);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$policyResolver = $resolver ?? self::createStub(FirewallProtectionPolicyResolverInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$ipRules = new FirewallIpRuleStore(
-			$this->createStub(FirewallIpRuleRepository::class),
+			self::createStub(FirewallIpRuleRepository::class),
 			new ArrayAdapter(),
 			new NullLogger(),
 		);

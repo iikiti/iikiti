@@ -51,7 +51,7 @@ class TaxonomyAdminController extends AppController
 		if (!$user instanceof User || !$permissionChecker->canAccess($user, 'Taxonomy', 'write')) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
@@ -159,7 +159,7 @@ class TaxonomyAdminController extends AppController
 			return $this->json(['error' => 'Only global administrators can add terms to global taxonomies.'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
@@ -208,7 +208,7 @@ class TaxonomyAdminController extends AppController
 
 		/** @var list<TaxonomyTerm> $children */
 		$children = $terms->findBy(
-			['parentId' => $termId, 'taxonomyId' => (int) $term->getTaxonomyId()],
+			['parentId' => $termId, 'taxonomyId' => $term->getTaxonomyId()],
 			['position' => 'ASC', 'id' => 'ASC'],
 			null,
 			null,
@@ -265,7 +265,7 @@ class TaxonomyAdminController extends AppController
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload) || !is_array($payload['termIds'] ?? null)) {
 			return $this->json(['error' => 'Invalid JSON payload: termIds array required.'], Response::HTTP_BAD_REQUEST);
 		}

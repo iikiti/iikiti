@@ -71,7 +71,7 @@ final class InlineAssetMinificationOptionsResolverTest extends TestCase
 	/** @param array<string,mixed> $values */
 	private function siteWithConfiguration(array $values): Site
 	{
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getConfiguration')->willReturn(new Configuration($values));
 
 		return $site;

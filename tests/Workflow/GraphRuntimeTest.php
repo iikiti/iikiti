@@ -185,7 +185,7 @@ final class GraphRuntimeTest extends TestCase
 
 	public function testCompilerRejectsFieldNamesCollidingWithRegisteredProofKeysInMfaGraphs(): void
 	{
-		$provider = $this->createStub(MfaFactorProviderInterface::class);
+		$provider = self::createStub(MfaFactorProviderInterface::class);
 		$provider->method('getKey')->willReturn('vendor.factor');
 		$provider->method('getProofKey')->willReturn('vendor.custom_proof');
 		$compiler = new WorkflowGraphCompiler(new MfaFactorProviderRegistry([$provider]));

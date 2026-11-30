@@ -92,7 +92,7 @@ class CustomContentEntryAdminController extends AppController
 			return $this->json(['error' => 'Content type not found'], Response::HTTP_NOT_FOUND);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
@@ -102,7 +102,7 @@ class CustomContentEntryAdminController extends AppController
 		}
 		$rawSlug = is_string($payload['slug'] ?? null) ? trim($payload['slug'], " \t\n\r\0\x0B/") : '';
 		$slug = strtolower('' !== $rawSlug ? $rawSlug : $this->slugify($title));
-		if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,127}$/', $slug)) {
+		if (1 !== preg_match('/^[a-z0-9][a-z0-9_-]{0,127}$/', $slug)) {
 			return $this->json(['error' => 'Invalid slug format.'], Response::HTTP_BAD_REQUEST);
 		}
 
@@ -132,7 +132,7 @@ class CustomContentEntryAdminController extends AppController
 
 		$path = null;
 		if ($ct->hasPublicRoutes()) {
-			$prefix = trim((string) ($ct->getRoutePrefix() ?? ''), '/');
+			$prefix = trim($ct->getRoutePrefix() ?? '', '/');
 			$path = '' !== $prefix ? $prefix.'/'.$slug : $slug;
 			if ($reservedPrefixes->isReserved($path)) {
 				return $this->json(['error' => sprintf('Route path "%s" uses a reserved prefix.', $path)], Response::HTTP_BAD_REQUEST);
@@ -236,7 +236,7 @@ class CustomContentEntryAdminController extends AppController
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
@@ -353,7 +353,7 @@ class CustomContentEntryAdminController extends AppController
 			'isPublished' => (bool) $entry->isPublished(),
 			'publishState' => $entry->getPublishState(),
 			'values' => $values,
-			'editorUrl' => $entry->getPath() ? '/'.ltrim($entry->getPath(), '/').'?edit' : null,
+			'editorUrl' => null !== $entry->getPath() && '' !== $entry->getPath() ? '/'.ltrim($entry->getPath(), '/').'?edit' : null,
 		];
 	}
 

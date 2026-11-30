@@ -17,10 +17,13 @@ final class IconResolverFactory
 {
 	public static function bundledOnly(): IconResolver
 	{
+		$sets = (new \ReflectionClass(EmptyIconSetRepository::class))->newInstanceWithoutConstructor();
+		$icons = (new \ReflectionClass(EmptyIconRepository::class))->newInstanceWithoutConstructor();
+
 		return new IconResolver(
 			new LucideIconSet(),
-			new EmptyIconSetRepository(),
-			new EmptyIconRepository(),
+			$sets,
+			$icons,
 		);
 	}
 }
@@ -28,11 +31,6 @@ final class IconResolverFactory
 /** Returns no stored sets; `findBy`/`findOneBy` are overridden so no database is touched. */
 final class EmptyIconSetRepository extends IconSetRepository
 {
-	public function __construct()
-	{
-		// Deliberately skips the Doctrine constructor: there is no database in unit tests.
-	}
-
 	public function findOneBySlug(string $slug): null
 	{
 		return null;
@@ -52,11 +50,6 @@ final class EmptyIconSetRepository extends IconSetRepository
 /** Returns no stored icons. */
 final class EmptyIconRepository extends IconRepository
 {
-	public function __construct()
-	{
-		// Deliberately skips the Doctrine constructor: there is no database in unit tests.
-	}
-
 	/** @return list<never> */
 	public function findBySet(\iikiti\CMS\Entity\IconSetEntity $set): array
 	{

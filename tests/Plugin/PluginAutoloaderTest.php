@@ -19,7 +19,8 @@ final class PluginAutoloaderTest extends TestCase
 	protected function tearDown(): void
 	{
 		PluginAutoloader::reset();
-		foreach (glob($this->tmp.'/src/*') ?: [] as $file) {
+		$glob = glob($this->tmp.'/src/*');
+		foreach (false !== $glob ? $glob : [] as $file) {
 			unlink($file);
 		}
 		@rmdir($this->tmp.'/src');
@@ -48,23 +49,23 @@ final class PluginAutoloaderTest extends TestCase
 		// Register the fixture namespace explicitly against the temp source dir.
 		PluginAutoloader::register($namespace, $this->tmp.'/src');
 
-		$this->assertTrue(class_exists($class));
-		$this->assertArrayHasKey($namespace.'\\', PluginAutoloader::getPrefixes());
+		self::assertTrue(class_exists($class));
+		self::assertArrayHasKey($namespace.'\\', PluginAutoloader::getPrefixes());
 	}
 
 	public function testUnregisterRemovesPrefix(): void
 	{
 		PluginAutoloader::register('Acme\\Unregister\\Test', $this->tmp);
-		$this->assertArrayHasKey('Acme\\Unregister\\Test\\', PluginAutoloader::getPrefixes());
+		self::assertArrayHasKey('Acme\\Unregister\\Test\\', PluginAutoloader::getPrefixes());
 
 		PluginAutoloader::unregister('Acme\\Unregister\\Test');
-		$this->assertArrayNotHasKey('Acme\\Unregister\\Test\\', PluginAutoloader::getPrefixes());
+		self::assertArrayNotHasKey('Acme\\Unregister\\Test\\', PluginAutoloader::getPrefixes());
 	}
 
 	public function testLoadReturnsFalseForUnknownClass(): void
 	{
 		PluginAutoloader::reset();
 
-		$this->assertFalse(PluginAutoloader::load('Unknown\\Class\\Name'));
+		self::assertFalse(PluginAutoloader::load('Unknown\\Class\\Name'));
 	}
 }

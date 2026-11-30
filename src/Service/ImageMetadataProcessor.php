@@ -50,7 +50,7 @@ final class ImageMetadataProcessor implements DigitalAssetProcessorInterface
 			'image/gif' => 'gif',
 			'image/webp' => 'webp',
 			'image/avif' => 'avif',
-			default => pathinfo($sourceKey, PATHINFO_EXTENSION) ?: null,
+			default => '' !== ($ext = pathinfo($sourceKey, PATHINFO_EXTENSION)) ? $ext : null,
 		};
 
 		$preserveGps = true === ($workflow->getOptions()['preserve_gps'] ?? false);
@@ -113,8 +113,8 @@ final class ImageMetadataProcessor implements DigitalAssetProcessorInterface
 	{
 		$imageInfo = [];
 		$dimensions = @getimagesize($path, $imageInfo);
-		$width = is_array($dimensions) && (int) $dimensions[0] > 0 ? (int) $dimensions[0] : null;
-		$height = is_array($dimensions) && (int) $dimensions[1] > 0 ? (int) $dimensions[1] : null;
+		$width = is_array($dimensions) && $dimensions[0] > 0 ? $dimensions[0] : null;
+		$height = is_array($dimensions) && $dimensions[1] > 0 ? $dimensions[1] : null;
 
 		[$exif, $orientation] = $this->extractExif($path, $preserveGps);
 		if (null !== $width && null !== $height && null !== $orientation && in_array($orientation, [5, 6, 7, 8], true)) {

@@ -69,7 +69,11 @@ final class FirewallProtectionPolicyResolver
 		}
 
 		$merged = [...array_values($required), ...array_values($effective)];
-		usort($merged, static fn (array $a, array $b): int => ($a['priority'] <=> $b['priority']) ?: strcmp((string) $a['id'], (string) $b['id']));
+		usort($merged, static function (array $a, array $b): int {
+			$cmp = $a['priority'] <=> $b['priority'];
+
+			return 0 !== $cmp ? $cmp : strcmp((string) $a['id'], (string) $b['id']);
+		});
 
 		return array_values(array_filter($merged, static fn (array $rule): bool => (bool) ($rule['enabled'] ?? true)));
 	}

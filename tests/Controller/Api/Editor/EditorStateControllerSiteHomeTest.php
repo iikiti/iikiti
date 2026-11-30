@@ -61,7 +61,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 
 		// Unpersisted default template (id === null) must normalize to null for object-level ACL checks
 		$observedObject = 'unset';
-		$objectAwareChecker = $this->createStub(PermissionChecker::class);
+		$objectAwareChecker = self::createStub(PermissionChecker::class);
 		$objectAwareChecker->method('canAccess')->willReturnCallback(
 			static function (User $u, string $type, string $action, ?DbObject $obj = null) use (&$observedObject): bool {
 				if ('Template' === $type && 'publish' === $action) {
@@ -147,7 +147,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 		$site = $this->currentSite();
 		$user = new User();
 		$user->setProperty('roles', [0 => [], 42 => ['ROLE_SITE_MANAGER']]);
-		$roleHierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$roleHierarchy = self::createStub(RoleHierarchyInterface::class);
 		$roleHierarchy->method('getReachableRoleNames')->willReturnCallback(static fn (array $roles): array => $roles);
 		$workflow = $this->workflowPolicy($roleHierarchy);
 		self::assertTrue($workflow->canManageSite($user, $site));
@@ -174,12 +174,12 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 		$entityManager->expects(self::never())->method('persist');
 
 		// Unauthenticated
-		$emptyTokenStorage = $this->createStub(TokenStorageInterface::class);
+		$emptyTokenStorage = self::createStub(TokenStorageInterface::class);
 		$emptyTokenStorage->method('getToken')->willReturn(null);
-		$emptyContainer = $this->createStub(ContainerInterface::class);
+		$emptyContainer = self::createStub(ContainerInterface::class);
 		$emptyContainer->method('has')->willReturnCallback(static fn (string $id): bool => 'security.token_storage' === $id);
 		$emptyContainer->method('get')->willReturnCallback(static fn (string $id): mixed => 'security.token_storage' === $id ? $emptyTokenStorage : null);
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn(null);
 		$checker = $this->permissionChecker(static fn (): bool => true);
 		$settingsManager = new EditorSettingsManager($entityManager);
@@ -199,7 +199,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 
 		// Authenticated non-manager querying mismatched site ID must still receive 403, not 404
 		$regularUser = new User();
-		$roleHierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$roleHierarchy = self::createStub(RoleHierarchyInterface::class);
 		$roleHierarchy->method('getReachableRoleNames')->willReturn(['ROLE_USER']);
 		$nonManagerWorkflow = $this->workflowPolicy($roleHierarchy);
 		$nonManagerResponse = $this->controller($regularUser, $checker, $nonManagerWorkflow, $settingsManager)->saveSettings(
@@ -221,7 +221,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 			'customCss' => '.hero { color: blue; }',
 			'iikiti_content_optimization_title' => '  Legacy untrimmed title  ',
 		]);
-		$pageRepo = $this->createStub(\iikiti\CMS\Repository\Object\PageRepository::class);
+		$pageRepo = self::createStub(\iikiti\CMS\Repository\Object\PageRepository::class);
 		$pageRepo->method('find')->willReturnCallback(static fn (mixed $id): ?Page => 77 === $id ? $page : null);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturnCallback(static fn (string $class) => Page::class === $class ? $pageRepo : null);
@@ -251,7 +251,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 		$badPage->setProperty('settings_draft', [
 			'iikiti_content_optimization_canonical_url' => 'javascript:alert(1)',
 		]);
-		$badPageRepo = $this->createStub(\iikiti\CMS\Repository\Object\PageRepository::class);
+		$badPageRepo = self::createStub(\iikiti\CMS\Repository\Object\PageRepository::class);
 		$badPageRepo->method('find')->willReturnCallback(static fn (mixed $id): ?Page => 78 === $id ? $badPage : null);
 		$em2 = $this->createMock(EntityManagerInterface::class);
 		$em2->method('getRepository')->willReturnCallback(static fn (string $class) => Page::class === $class ? $badPageRepo : null);
@@ -269,7 +269,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 
 	private function globalAdminPolicy(): WorkflowAccessPolicy
 	{
-		$roleHierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$roleHierarchy = self::createStub(RoleHierarchyInterface::class);
 		$roleHierarchy->method('getReachableRoleNames')->willReturn(['ROLE_SYSTEM']);
 
 		return $this->workflowPolicy($roleHierarchy);
@@ -277,7 +277,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 
 	private function workflowPolicy(RoleHierarchyInterface $roleHierarchy): WorkflowAccessPolicy
 	{
-		$assetAccess = new DigitalAssetAccessPolicy($this->createStub(SiteRepository::class), $roleHierarchy);
+		$assetAccess = new DigitalAssetAccessPolicy(self::createStub(SiteRepository::class), $roleHierarchy);
 
 		return new WorkflowAccessPolicy($assetAccess, $roleHierarchy);
 	}
@@ -285,7 +285,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 	/** @param callable(string,string):bool $check */
 	private function permissionChecker(callable $check): PermissionChecker
 	{
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturnCallback(
 			static fn (User $user, string $type, string $action): bool => $check($type, $action),
 		);
@@ -311,12 +311,12 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 		WorkflowAccessPolicy $workflow,
 		EditorSettingsManager $settingsManager,
 	): EditorStateController {
-		$tokenStorage = $this->createStub(TokenStorageInterface::class);
+		$tokenStorage = self::createStub(TokenStorageInterface::class);
 		$tokenStorage->method('getToken')->willReturn(new UsernamePasswordToken($user, 'main', []));
-		$container = $this->createStub(ContainerInterface::class);
+		$container = self::createStub(ContainerInterface::class);
 		$container->method('has')->willReturnCallback(static fn (string $id): bool => 'security.token_storage' === $id);
 		$container->method('get')->willReturnCallback(static fn (string $id): mixed => 'security.token_storage' === $id ? $tokenStorage : null);
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
 
 		return new EditorStateController(

@@ -33,11 +33,11 @@ final class SiteRegistryContentOptimizationTest extends TestCase
 		$site = new Site();
 		$siteRepository = $this->createMock(SiteRepository::class);
 		$siteRepository->expects(self::once())->method('findByDomain')->with('selected.example.test')->willReturn([$site]);
-		$token = $this->createStub(ApiToken::class);
+		$token = self::createStub(ApiToken::class);
 		$token->method('isExpired')->willReturn(false);
 		$tokenRepository = $this->createMock(ApiTokenRepository::class);
 		$tokenRepository->expects(self::once())->method('findOneBy')->with(['token' => ApiToken::TOKEN_PREFIX.'valid-admin-token'])->willReturn($token);
-		$entityManager = $this->createStub(\Doctrine\ORM\EntityManagerInterface::class);
+		$entityManager = self::createStub(\Doctrine\ORM\EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturnCallback(
 			static fn (string $class) => match ($class) {
 				ApiToken::class => $tokenRepository,
@@ -45,7 +45,7 @@ final class SiteRegistryContentOptimizationTest extends TestCase
 				default => null,
 			},
 		);
-		$registry = $this->createStub(ManagerRegistry::class);
+		$registry = self::createStub(ManagerRegistry::class);
 		$registry->method('getManager')->willReturn($entityManager);
 		$request = Request::create('https://api.example.test/api/site/42/content-optimization/settings');
 		$request->attributes->set('_route', 'api_site_content_optimization_settings_get');
@@ -66,9 +66,9 @@ final class SiteRegistryContentOptimizationTest extends TestCase
 		$site = new Site();
 		$siteRepository = $this->createMock(SiteRepository::class);
 		$siteRepository->expects(self::once())->method('findByDomain')->with('api.example.test')->willReturn([$site]);
-		$tokenRepository = $this->createStub(ApiTokenRepository::class);
+		$tokenRepository = self::createStub(ApiTokenRepository::class);
 		$tokenRepository->method('findOneBy')->willReturn(null);
-		$entityManager = $this->createStub(\Doctrine\ORM\EntityManagerInterface::class);
+		$entityManager = self::createStub(\Doctrine\ORM\EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturnCallback(
 			static fn (string $class) => match ($class) {
 				ApiToken::class => $tokenRepository,
@@ -76,7 +76,7 @@ final class SiteRegistryContentOptimizationTest extends TestCase
 				default => null,
 			},
 		);
-		$registry = $this->createStub(ManagerRegistry::class);
+		$registry = self::createStub(ManagerRegistry::class);
 		$registry->method('getManager')->willReturn($entityManager);
 
 		$request = Request::create('https://api.example.test/api/site/42/content-optimization/settings');

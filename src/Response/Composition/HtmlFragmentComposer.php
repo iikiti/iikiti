@@ -120,8 +120,11 @@ final class HtmlFragmentComposer
 				throw new RuntimeException(sprintf('HTML fragment placeholder "%s" was not found.', $selector));
 			}
 
-			usort($fragments, static fn (array $left, array $right): int =>
-				$left['order'] <=> $right['order'] ?: $left['sequence'] <=> $right['sequence']);
+			usort($fragments, static function (array $left, array $right): int {
+				$cmp = $left['order'] <=> $right['order'];
+
+				return 0 !== $cmp ? $cmp : $left['sequence'] <=> $right['sequence'];
+			});
 			$prepared = [];
 			foreach ($fragments as $fragment) {
 				$prepared[] = $this->prepareFragment($fragment['html'], $parent->nodeName);

@@ -16,7 +16,7 @@ final class McpRuntimeGuardSubscriberTest extends TestCase
 {
 	public function testConsumerRuntimeHidesTheMcpEndpoint(): void
 	{
-		$kernel = $this->createStub(HttpKernelInterface::class);
+		$kernel = self::createStub(HttpKernelInterface::class);
 		$event = new RequestEvent($kernel, Request::create('/api/mcp'), HttpKernelInterface::MAIN_REQUEST);
 		$subscriber = new McpRuntimeGuardSubscriber('consumer', true, 1_048_576);
 
@@ -26,7 +26,7 @@ final class McpRuntimeGuardSubscriberTest extends TestCase
 
 	public function testApiRuntimeLeavesTheMcpEndpointAvailable(): void
 	{
-		$kernel = $this->createStub(HttpKernelInterface::class);
+		$kernel = self::createStub(HttpKernelInterface::class);
 		$event = new RequestEvent($kernel, Request::create('/api/mcp'), HttpKernelInterface::MAIN_REQUEST);
 		$subscriber = new McpRuntimeGuardSubscriber('api', true, 1_048_576);
 
@@ -36,7 +36,7 @@ final class McpRuntimeGuardSubscriberTest extends TestCase
 
 	public function testApiRuntimeRejectsOversizedMcpRequests(): void
 	{
-		$kernel = $this->createStub(HttpKernelInterface::class);
+		$kernel = self::createStub(HttpKernelInterface::class);
 		$request = Request::create('/api/mcp', 'POST');
 		$request->headers->set('Content-Length', '100');
 		$event = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
@@ -48,7 +48,7 @@ final class McpRuntimeGuardSubscriberTest extends TestCase
 
 	public function testDisabledMcpTransportReturnsNotFound(): void
 	{
-		$kernel = $this->createStub(HttpKernelInterface::class);
+		$kernel = self::createStub(HttpKernelInterface::class);
 		$event = new RequestEvent($kernel, Request::create('/api/mcp'), HttpKernelInterface::MAIN_REQUEST);
 		$subscriber = new McpRuntimeGuardSubscriber('api', false, 1_048_576);
 

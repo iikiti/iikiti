@@ -78,7 +78,7 @@ final class WidgetFragmentPlanner
 				continue;
 			}
 
-			$path = WidgetFragmentPlan::childPath($parentPath, (int) $index);
+			$path = WidgetFragmentPlan::childPath($parentPath, $index);
 			$blockType = $this->registry->get($type);
 			if (null === $blockType) {
 				continue;

@@ -155,7 +155,7 @@ abstract class PluginBundle extends AbstractBundle implements PluginBundleInterf
 	 * implementation imports `config/services.{php,yaml}` when present, which
 	 * keeps plugin code minimal.
 	 *
-	 * @param array<string,mixed> $config
+	 * @param array<mixed> $config
 	 */
 	public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
 	{

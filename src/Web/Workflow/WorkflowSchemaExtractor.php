@@ -89,7 +89,7 @@ final class WorkflowSchemaExtractor
 		if (is_string($label) && $label !== '') {
 			return $label;
 		}
-		$name = (string) $config->getName();
+		$name = $config->getName();
 
 		return ucfirst(str_replace(['_', '.', '-'], ' ', $name));
 	}

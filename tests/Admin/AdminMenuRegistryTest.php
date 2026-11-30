@@ -144,7 +144,7 @@ final class AdminMenuRegistryTest extends TestCase
 
 		$siteRegistry = new SiteRegistry(
 			new RequestStack(),
-			$this->createStub(ManagerRegistry::class),
+			self::createStub(ManagerRegistry::class),
 			new GuestApiTokenManager('test-secret'),
 			'api',
 		);

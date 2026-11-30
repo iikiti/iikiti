@@ -217,7 +217,7 @@ final class HtmlFilterIndexedDomTest extends TestCase
 		// HtmlFilter::minifyHtml() accepts both IndexedHtmlDocument and raw Dom\Document.
 		$rawDoc = HTMLDocument::createFromString('<!doctype html><html><body><!-- c --><p>A    B</p></body></html>', LIBXML_COMPACT | LIBXML_NOERROR);
 		ExposedHtmlFilter::callMinifyHtml($rawDoc);
-		self::assertSame('<!DOCTYPE html><html><head></head><body><p>A B</p></body></html>', $rawDoc->saveHTML($rawDoc));
+		self::assertSame('<!DOCTYPE html><html><head></head><body><p>A B</p></body></html>', $rawDoc->saveHtml($rawDoc));
 
 		$indexedDoc = IndexedHtmlDocument::createFromString('<!doctype html><html><body><!-- c --><p>C    D</p></body></html>', LIBXML_COMPACT | LIBXML_NOERROR, lazyIndex: true);
 		ExposedHtmlFilter::callMinifyHtml($indexedDoc);
@@ -346,7 +346,7 @@ final class HtmlFilterIndexedDomTest extends TestCase
 	private function responseEvent(Request $request, Response $response): ResponseEvent
 	{
 		return new ResponseEvent(
-			$this->createStub(HttpKernelInterface::class),
+			self::createStub(HttpKernelInterface::class),
 			$request,
 			HttpKernelInterface::MAIN_REQUEST,
 			$response,

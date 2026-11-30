@@ -199,7 +199,7 @@ final class PublicPageApiProxyTest extends TestCase
 			new GuestApiTokenManager('test-secret'),
 		);
 		$request = Request::create('https://www.example.test/about');
-		$session = $this->createStub(SessionInterface::class);
+		$session = self::createStub(SessionInterface::class);
 		$session->method('getName')->willReturn('APPSESSID');
 		$request->setSession($session);
 		$request->cookies->set('APPSESSID', 'anonymous-session');
@@ -294,7 +294,7 @@ final class PublicPageApiProxyTest extends TestCase
 	{
 		/** @var array<string,mixed> $sessionData */
 		$sessionData = [];
-		$session = $this->createStub(SessionInterface::class);
+		$session = self::createStub(SessionInterface::class);
 		$session->method('getName')->willReturn('APPSESSID');
 		$session->method('get')->willReturnCallback(static fn (string $key): mixed => $sessionData[$key] ?? null);
 		$session->method('set')->willReturnCallback(static function (string $key, mixed $value) use (&$sessionData): void {
@@ -413,7 +413,7 @@ final class PublicPageApiProxyTest extends TestCase
 	{
 		/** @var array<string,mixed> $sessionData */
 		$sessionData = [];
-		$session = $this->createStub(SessionInterface::class);
+		$session = self::createStub(SessionInterface::class);
 		$session->method('getName')->willReturn('APPSESSID');
 		$session->method('get')->willReturnCallback(static function (string $key) use (&$sessionData): mixed {
 			return $sessionData[$key] ?? null;

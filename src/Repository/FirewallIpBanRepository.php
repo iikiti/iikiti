@@ -70,7 +70,7 @@ class FirewallIpBanRepository extends ServiceEntityRepository
 	{
 		$now ??= new \DateTimeImmutable();
 
-		return (int) $this->createQueryBuilder('b')
+		return $this->createQueryBuilder('b')
 			->delete()
 			->andWhere('b.expiresAt IS NOT NULL')
 			->andWhere('b.expiresAt <= :now')

@@ -124,11 +124,11 @@ final class PluginDownloaderTest extends TestCase
 	{
 		$package = $this->downloader()->download('acme-blog', '1.0.0');
 
-		$this->assertInstanceOf(PluginPackage::class, $package);
-		$this->assertSame('acme-blog', $package->slug);
-		$this->assertSame(PluginState::Published, $package->state);
-		$this->assertSame(PluginSource::IikitiStore, $package->source);
-		$this->assertFileExists($package->filePath);
+		self::assertInstanceOf(PluginPackage::class, $package);
+		self::assertSame('acme-blog', $package->slug);
+		self::assertSame(PluginState::Published, $package->state);
+		self::assertSame(PluginSource::IikitiStore, $package->source);
+		self::assertFileExists($package->filePath);
 	}
 
 	public function testRejectsChecksumMismatch(): void
@@ -161,7 +161,7 @@ final class PluginDownloaderTest extends TestCase
 
 		$package = $downloader->download('acme-blog', '1.0.0');
 
-		$this->assertSame(PluginState::Testing, $package->state);
+		self::assertSame(PluginState::Testing, $package->state);
 	}
 
 	public function testRejectsNonApprovedInProductionEvenWithOverride(): void
@@ -192,7 +192,7 @@ final class PluginDownloaderTest extends TestCase
 	{
 		$downloader = $this->downloader(environment: 'dev', allowThirdParty: true);
 
-		$this->assertSame(PluginSource::ThirdParty, $downloader->resolveSource('https://plugins.example.com'));
+		self::assertSame(PluginSource::ThirdParty, $downloader->resolveSource('https://plugins.example.com'));
 	}
 
 	public function testRequiresSignatureWhenConfigured(): void

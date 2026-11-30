@@ -48,7 +48,7 @@ final readonly class ObjectPropertyValueValidator
 		if (null === $scopeLocales && $site instanceof Site) {
 			$scopeLocales = $site->getSupportedContentLocales();
 		}
-		if (null === $scopeLocales && $site instanceof Site && $this->applications?->hasCurrentApplication()) {
+		if (null === $scopeLocales && $site instanceof Site && true === $this->applications?->hasCurrentApplication()) {
 			$application = $this->applications->getCurrent();
 			$scopeLocales = $application->getSupportedContentLocales();
 		}

@@ -61,14 +61,14 @@ class ContentRevisionController extends AppController
 		$beforeParam = $request->query->get('before');
 		$before = null;
 		if (null !== $beforeParam && '' !== $beforeParam) {
-			$before = $this->positiveInt((string) $beforeParam);
+			$before = $this->positiveInt($beforeParam);
 			if (null === $before) {
 				return $this->json(['error' => 'Invalid before cursor'], Response::HTTP_BAD_REQUEST);
 			}
 		}
 
 		$limitParam = $request->query->get('limit', '50');
-		$limit = ctype_digit((string) $limitParam) ? max(1, min(100, (int) $limitParam)) : 50;
+		$limit = ctype_digit($limitParam) ? max(1, min(100, (int) $limitParam)) : 50;
 
 		return $this->runGuarded(fn (): JsonResponse => $this->json(
 			$manager->list($type, $targetId, $user, $kind, $state, $before, $limit, $this->currentSiteId()),
@@ -91,8 +91,8 @@ class ContentRevisionController extends AppController
 			return $this->json(['error' => 'Revision target not found'], Response::HTTP_NOT_FOUND);
 		}
 
-		$from = (string) $request->query->get('from', '');
-		$to = (string) $request->query->get('to', 'draft');
+		$from = $request->query->get('from', '');
+		$to = $request->query->get('to', 'draft');
 		if ('' === $from || '' === $to) {
 			return $this->json(['error' => 'Both "from" and "to" query parameters are required'], Response::HTTP_BAD_REQUEST);
 		}
@@ -169,7 +169,7 @@ class ContentRevisionController extends AppController
 		return $this->runGuarded(function () use ($manager, $type, $targetId, $user, $note): JsonResponse {
 			$result = $manager->createCheckpoint($type, $targetId, $user, $note, $this->currentSiteId());
 
-			return $this->json($result, $result['created'] ? Response::HTTP_CREATED : Response::HTTP_OK);
+			return $this->json($result, true === $result['created'] ? Response::HTTP_CREATED : Response::HTTP_OK);
 		});
 	}
 
@@ -214,7 +214,7 @@ class ContentRevisionController extends AppController
 		return $this->runGuarded(function () use ($manager, $type, $targetId, $revNumber, $user, $scope, $note, $publish, $ifMatch): JsonResponse {
 			$result = $manager->restore($type, $targetId, $revNumber, $user, $scope, $note, $publish, $ifMatch, $this->currentSiteId());
 
-			return $this->json($result, ($result['conflict'] ?? false) ? Response::HTTP_CONFLICT : Response::HTTP_OK);
+			return $this->json($result, true === ($result['conflict'] ?? false) ? Response::HTTP_CONFLICT : Response::HTTP_OK);
 		});
 	}
 
@@ -236,7 +236,7 @@ class ContentRevisionController extends AppController
 	{
 		$validated = filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => PHP_INT_MAX]]);
 
-		return false === $validated ? null : (int) $validated;
+		return false === $validated ? null : $validated;
 	}
 
 	private function currentSiteId(): ?int
@@ -249,7 +249,7 @@ class ContentRevisionController extends AppController
 	/** @return array<string,mixed> */
 	private function payload(Request $request): array
 	{
-		$decoded = json_decode((string) $request->getContent(), true);
+		$decoded = json_decode($request->getContent(), true);
 
 		return is_array($decoded) ? $decoded : [];
 	}

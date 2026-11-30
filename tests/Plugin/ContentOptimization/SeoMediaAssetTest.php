@@ -69,7 +69,7 @@ final class SeoMediaAssetTest extends TestCase
 	public function testContentOptimizationSettingsAcceptsDamDefaultSocialImageAndResolvesAtomically(): void
 	{
 		$settings = new ContentOptimizationSettings();
-		$input = json_decode((string) json_encode([
+		$encoded = json_encode([
 			'version' => 1,
 			'seo' => [
 				'titleTemplate' => '{pageTitle} | {siteName}',
@@ -84,7 +84,9 @@ final class SeoMediaAssetTest extends TestCase
 				'clarity' => ['enabled' => false, 'projectId' => ''],
 				'connectors' => new \stdClass(),
 			],
-		], JSON_THROW_ON_ERROR));
+		], JSON_THROW_ON_ERROR);
+		$input = json_decode($encoded, false, 512, JSON_THROW_ON_ERROR);
+		self::assertInstanceOf(\stdClass::class, $input);
 
 		$validated = $settings->validateApplicationSettings($input);
 		self::assertSame(['source' => 'asset', 'assetId' => 15], $validated['seo']['defaultSocialImage']);
@@ -151,7 +153,7 @@ final class SeoMediaAssetTest extends TestCase
 		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($privateAsset, 99);
 		$privateAsset->setVisibility('private');
 
-		$assetRepo = $this->createStub(DigitalAssetRepository::class);
+		$assetRepo = self::createStub(DigitalAssetRepository::class);
 		$assetRepo->method('findAccessibleToSite')->willReturn($privateAsset);
 
 		$settings = new ContentOptimizationSettings();
@@ -226,7 +228,7 @@ final class SeoMediaAssetTest extends TestCase
 		self::assertSame('', $normalized['iikiti_content_optimization_twitter_image']);
 
 		$settings = new ContentOptimizationSettings();
-		$input = json_decode((string) json_encode([
+		$encoded = json_encode([
 			'version' => 1,
 			'seo' => [
 				'titleTemplate' => '{pageTitle} | {siteName}',
@@ -241,7 +243,9 @@ final class SeoMediaAssetTest extends TestCase
 				'clarity' => ['enabled' => false, 'projectId' => ''],
 				'connectors' => new \stdClass(),
 			],
-		], JSON_THROW_ON_ERROR));
+		], JSON_THROW_ON_ERROR);
+		$input = json_decode($encoded, false, 512, JSON_THROW_ON_ERROR);
+		self::assertInstanceOf(\stdClass::class, $input);
 
 		$validated = $settings->validateApplicationSettings($input);
 		self::assertSame('', $validated['seo']['defaultSocialImage']);

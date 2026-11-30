@@ -43,7 +43,7 @@ class Taxonomy extends DbObject
 
 	public function isHierarchical(): bool
 	{
-		return (bool) ($this->hierarchical ?? false);
+		return $this->hierarchical ?? false;
 	}
 
 	public function setHierarchical(bool $hierarchical): void

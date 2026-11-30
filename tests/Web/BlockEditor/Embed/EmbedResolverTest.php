@@ -37,38 +37,38 @@ final class EmbedResolverTest extends TestCase
 	{
 		$html = $this->resolver()->resolve('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 
-		$this->assertStringContainsString('youtube.com/embed/dQw4w9WgXcQ', $html);
-		$this->assertStringContainsString('iframe', $html);
+		self::assertStringContainsString('youtube.com/embed/dQw4w9WgXcQ', $html);
+		self::assertStringContainsString('iframe', $html);
 	}
 
 	public function testYouTubeShortsUrlRendersIframe(): void
 	{
 		$html = $this->resolver()->resolve('https://youtu.be/abc123_-9XY');
 
-		$this->assertStringContainsString('youtube.com/embed/abc123_-9XY', $html);
+		self::assertStringContainsString('youtube.com/embed/abc123_-9XY', $html);
 	}
 
 	public function testVimeoUrlRendersIframe(): void
 	{
 		$html = $this->resolver()->resolve('https://vimeo.com/76979871');
 
-		$this->assertStringContainsString('player.vimeo.com/video/76979871', $html);
+		self::assertStringContainsString('player.vimeo.com/video/76979871', $html);
 	}
 
 	public function testDirectMediaUrlRendersVideo(): void
 	{
 		$html = $this->resolver()->resolve('https://example.com/video.mp4');
 
-		$this->assertStringContainsString('<video', $html);
-		$this->assertStringContainsString('https://example.com/video.mp4', $html);
+		self::assertStringContainsString('<video', $html);
+		self::assertStringContainsString('https://example.com/video.mp4', $html);
 	}
 
 	public function testInvalidUrlFallsBackToLinkCard(): void
 	{
 		$html = $this->resolver()->resolve('not-a-url');
 
-		$this->assertStringContainsString('iikiti-embed--link-card', $html);
-		$this->assertStringContainsString('Invalid URL', $html);
+		self::assertStringContainsString('iikiti-embed--link-card', $html);
+		self::assertStringContainsString('Invalid URL', $html);
 	}
 
 	public function testSocialUrlUsesOembedCache(): void
@@ -81,8 +81,8 @@ final class EmbedResolverTest extends TestCase
 
 		$html = $resolver->resolve('https://twitter.com/example/status/1');
 
-		$this->assertStringContainsString('<blockquote', $html);
-		$this->assertStringContainsString('twitter-tweet', $html);
+		self::assertStringContainsString('<blockquote', $html);
+		self::assertStringContainsString('twitter-tweet', $html);
 	}
 
 	public function testPrefetchesAllowlistedOembedsThroughFiberTasks(): void

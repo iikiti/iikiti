@@ -83,7 +83,7 @@ class EditorReusableBlockController extends AppController
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}

@@ -317,9 +317,11 @@ final class PublicDiscoveryDocumentGenerator
 			return false;
 		}
 
-		foreach (preg_split('/[,;]/', (string) ($rule['value'] ?? '')) ?: [] as $directive) {
+		$splitDirectives = preg_split('/[,;]/', (string) ($rule['value'] ?? ''));
+		foreach (false !== $splitDirectives ? $splitDirectives : [] as $directive) {
 			$directive = preg_replace('/^[^:]+:\s*/', '', trim($directive)) ?? '';
-			if ([] !== array_intersect(['noindex', 'none'], preg_split('/\s+/', strtolower($directive)) ?: [])) {
+			$tokens = preg_split('/\s+/', strtolower($directive));
+			if ([] !== array_intersect(['noindex', 'none'], false !== $tokens ? $tokens : [])) {
 				return true;
 			}
 		}

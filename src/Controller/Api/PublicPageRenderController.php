@@ -198,7 +198,7 @@ final readonly class PublicPageRenderController
 	public function provider(Request $request, string $provider, FragmentRuntime $fragments): JsonResponse
 	{
 		$this->assertPublicRenderAccess($request);
-		if ($this->queryDiagnostics?->isTrustedRequest($request)) {
+		if (true === $this->queryDiagnostics?->isTrustedRequest($request)) {
 			$request->attributes->set(ProfilerQueryDiagnostics::RENDER_CONTEXT_ATTRIBUTE, sprintf('Fragment provider "%s"', $provider));
 		}
 		$paramsJson = $request->query->get('params', '{}');
@@ -217,7 +217,7 @@ final readonly class PublicPageRenderController
 		try {
 			$result = $fragments->render($provider, new FragmentContext(
 				SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null,
-				(string) $request->headers->get('X-SITE-LOCALE', $request->getLocale()),
+				$request->headers->get('X-SITE-LOCALE', $request->getLocale()),
 				$params,
 			));
 		} catch (NotFoundHttpException $exception) {
@@ -251,8 +251,8 @@ final readonly class PublicPageRenderController
 
 	private function renderRequest(Request $request, string $path, bool $stripFragmentParameters = false, bool $stripByPathParam = false): Request
 	{
-		$host = (string) $request->headers->get('X-SITE-HOST', $request->getHost());
-		$scheme = (string) $request->headers->get('X-SITE-SCHEME', 'https');
+		$host = $request->headers->get('X-SITE-HOST', $request->getHost());
+		$scheme = $request->headers->get('X-SITE-SCHEME', 'https');
 		if (!in_array($scheme, ['http', 'https'], true)) {
 			$scheme = 'https';
 		}
@@ -269,7 +269,7 @@ final readonly class PublicPageRenderController
 		}
 
 		$renderRequest = Request::create($uri, 'GET', [], $request->cookies->all());
-		if ($this->queryDiagnostics?->isTrustedRequest($request)) {
+		if (true === $this->queryDiagnostics?->isTrustedRequest($request)) {
 			$renderRequest->attributes->set(ProfilerQueryDiagnostics::RENDER_CONTEXT_ENABLED_ATTRIBUTE, true);
 		}
 		$locale = $request->headers->get('X-SITE-LOCALE');
@@ -350,8 +350,10 @@ final readonly class PublicPageRenderController
 			$headers['X-Robots-Tag'] = 'noindex, nofollow';
 		}
 
+		$content = $response->getContent();
+
 		return new JsonResponse(
-			['html' => $response->getContent() ?: ''],
+			['html' => false !== $content ? $content : ''],
 			$response->getStatusCode(),
 			$headers,
 		);
@@ -376,7 +378,7 @@ final readonly class PublicPageRenderController
 	 */
 	private function loadAuthorizedByPath(Request $request): array
 	{
-		$rawPath = trim((string) $request->query->get('path', ''), '/');
+		$rawPath = trim($request->query->get('path', ''), '/');
 		$object = '' !== $rawPath ? $this->routeResolver?->resolve($rawPath) : null;
 		if (!$object instanceof DbObject) {
 			throw new NotFoundHttpException(sprintf('Content at "%s" not found.', $rawPath));

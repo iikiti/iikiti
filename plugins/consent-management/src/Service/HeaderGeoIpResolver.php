@@ -16,7 +16,7 @@ final class HeaderGeoIpResolver implements GeoIpResolver
 	{
 		$country = $request->headers->get('X-Geo-Country');
 		if (null !== $country && '' !== trim($country)) {
-			return strtoupper(trim((string) $country));
+			return strtoupper(trim($country));
 		}
 
 		$env = $_ENV['CONSENT_DEFAULT_COUNTRY'] ?? $_SERVER['CONSENT_DEFAULT_COUNTRY'] ?? getenv('CONSENT_DEFAULT_COUNTRY');

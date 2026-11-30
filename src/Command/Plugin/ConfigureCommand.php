@@ -52,7 +52,8 @@ class ConfigureCommand extends AbstractPluginCommand
 			$message = $this->operationMessage($response);
 			if (!$hasChanges) {
 				$io->text(sprintf('Configuration for "%s":', $slug));
-				$io->writeln(json_encode($response['configuration'] ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '{}');
+				$encoded = json_encode($response['configuration'] ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+				$io->writeln(false !== $encoded ? $encoded : '{}');
 
 				return self::SUCCESS;
 			}

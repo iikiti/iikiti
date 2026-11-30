@@ -16,19 +16,19 @@ final class WorkflowTest extends TestCase
 	{
 		$workflow = $this->createWorkflow([new StubWorkflowStep('a'), new StubWorkflowStep('b')]);
 
-		$this->assertSame('a', $workflow->getCurrentStep()?->getId());
-		$this->assertFalse($workflow->isComplete());
+		self::assertSame('a', $workflow->getCurrentStep()?->getId());
+		self::assertFalse($workflow->isComplete());
 
 		$workflow->nextStep();
 
-		$this->assertSame('b', $workflow->getCurrentStep()?->getId());
-		$this->assertFalse($workflow->isComplete());
+		self::assertSame('b', $workflow->getCurrentStep()?->getId());
+		self::assertFalse($workflow->isComplete());
 
 		$workflow->nextStep();
 
-		$this->assertNull($workflow->getCurrentStep());
-		$this->assertTrue($workflow->isComplete());
-		$this->assertSame(2, $workflow->getCurrentStepIndex());
+		self::assertNull($workflow->getCurrentStep());
+		self::assertTrue($workflow->isComplete());
+		self::assertSame(2, $workflow->getCurrentStepIndex());
 	}
 
 	public function testPreviousStepMovesBack(): void
@@ -38,7 +38,7 @@ final class WorkflowTest extends TestCase
 		$workflow->nextStep();
 		$workflow->previousStep();
 
-		$this->assertSame('a', $workflow->getCurrentStep()?->getId());
+		self::assertSame('a', $workflow->getCurrentStep()?->getId());
 	}
 
 	public function testGoToStepCannotSkipDisabledTransitions(): void
@@ -51,17 +51,17 @@ final class WorkflowTest extends TestCase
 
 		$workflow->goToStep('c');
 
-		$this->assertSame('a', $workflow->getCurrentStep()?->getId());
-		$this->assertSame(0, $workflow->getCurrentStepIndex());
+		self::assertSame('a', $workflow->getCurrentStep()?->getId());
+		self::assertSame(0, $workflow->getCurrentStepIndex());
 
 		$workflow->goToStep('b');
 
-		$this->assertSame('a', $workflow->getCurrentStep()?->getId());
+		self::assertSame('a', $workflow->getCurrentStep()?->getId());
 		$workflow->nextStep();
 		$workflow->goToStep('a');
 
-		$this->assertSame('a', $workflow->getCurrentStep()?->getId());
-		$this->assertSame(0, $workflow->getCurrentStepIndex());
+		self::assertSame('a', $workflow->getCurrentStep()?->getId());
+		self::assertSame(0, $workflow->getCurrentStepIndex());
 	}
 
 	public function testBranchSubmissionRequiresAnExplicitEnabledTransition(): void
@@ -88,14 +88,14 @@ final class WorkflowTest extends TestCase
 			$graph,
 		);
 
-		$this->assertSame(['choose_left', 'choose_right'], $workflow->getEnabledTransitionNames());
-		$this->assertFalse($workflow->submitCurrentStep(['answer' => 'left']));
-		$this->assertSame('choice', $workflow->getCurrentStep()?->getId());
-		$this->assertSame([], $workflow->getContext());
+		self::assertSame(['choose_left', 'choose_right'], $workflow->getEnabledTransitionNames());
+		self::assertFalse($workflow->submitCurrentStep(['answer' => 'left']));
+		self::assertSame('choice', $workflow->getCurrentStep()?->getId());
+		self::assertSame([], $workflow->getContext());
 
-		$this->assertTrue($workflow->submitCurrentStepWithTransition(['answer' => 'left'], 'choose_left'));
-		$this->assertSame('left', $workflow->getCurrentStep()->getId());
-		$this->assertSame(['answer' => 'left'], $workflow->getContext());
+		self::assertTrue($workflow->submitCurrentStepWithTransition(['answer' => 'left'], 'choose_left'));
+		self::assertSame('left', $workflow->getCurrentStep()->getId());
+		self::assertSame(['answer' => 'left'], $workflow->getContext());
 	}
 
 	public function testRestoringMarkingResumesAtTheSameStep(): void
@@ -108,11 +108,11 @@ final class WorkflowTest extends TestCase
 		$restored = $this->createWorkflow($steps);
 		$restored->restoreMarking($marking);
 
-		$this->assertSame(['b' => 1], $restored->getWorkflowMarking());
+		self::assertSame(['b' => 1], $restored->getWorkflowMarking());
 		$currentStep = $restored->getCurrentStep();
-		$this->assertNotNull($currentStep);
-		$this->assertSame('b', $currentStep->getId());
-		$this->assertSame(1, $restored->getCurrentStepIndex());
+		self::assertNotNull($currentStep);
+		self::assertSame('b', $currentStep->getId());
+		self::assertSame(1, $restored->getCurrentStepIndex());
 	}
 
 	public function testParallelFormBranchesAutoJoinAfterEachBranchCompletes(): void
@@ -134,15 +134,15 @@ final class WorkflowTest extends TestCase
 			$graph,
 		);
 
-		$this->assertSame('left', $workflow->getCurrentStep()?->getId());
-		$this->assertSame(['finish_left'], $workflow->getEnabledTransitionNamesForPlace('left'));
-		$this->assertTrue($workflow->submitCurrentStepWithTransition([], 'finish_left'));
-		$this->assertSame('right', $workflow->getCurrentStep()->getId());
-		$this->assertFalse($workflow->isComplete());
+		self::assertSame('left', $workflow->getCurrentStep()?->getId());
+		self::assertSame(['finish_left'], $workflow->getEnabledTransitionNamesForPlace('left'));
+		self::assertTrue($workflow->submitCurrentStepWithTransition([], 'finish_left'));
+		self::assertSame('right', $workflow->getCurrentStep()->getId());
+		self::assertFalse($workflow->isComplete());
 
-		$this->assertTrue($workflow->submitCurrentStepWithTransition([], 'finish_right'));
-		$this->assertTrue($workflow->isComplete());
-		$this->assertSame(['complete' => 1], $workflow->getWorkflowMarking());
+		self::assertTrue($workflow->submitCurrentStepWithTransition([], 'finish_right'));
+		self::assertTrue($workflow->isComplete());
+		self::assertSame(['complete' => 1], $workflow->getWorkflowMarking());
 	}
 
 	public function testGoToUnknownStepIsIgnored(): void
@@ -151,7 +151,7 @@ final class WorkflowTest extends TestCase
 
 		$workflow->goToStep('missing');
 
-		$this->assertSame('a', $workflow->getCurrentStep()?->getId());
+		self::assertSame('a', $workflow->getCurrentStep()?->getId());
 	}
 
 	public function testMergeContextCombinesValues(): void
@@ -161,7 +161,7 @@ final class WorkflowTest extends TestCase
 		$workflow->mergeContext(['first' => 'value']);
 		$workflow->mergeContext(['second' => 'value']);
 
-		$this->assertSame(['first' => 'value', 'second' => 'value'], $workflow->getContext());
+		self::assertSame(['first' => 'value', 'second' => 'value'], $workflow->getContext());
 	}
 
 	public function testSubmitCurrentStepAdvancesAndMergesResult(): void
@@ -171,9 +171,9 @@ final class WorkflowTest extends TestCase
 			new StubWorkflowStep('b'),
 		]);
 
-		$this->assertTrue($workflow->submitCurrentStep(['code' => '123456']));
-		$this->assertSame('b', $workflow->getCurrentStep()?->getId());
-		$this->assertSame(['verified' => true], $workflow->getContext());
+		self::assertTrue($workflow->submitCurrentStep(['code' => '123456']));
+		self::assertSame('b', $workflow->getCurrentStep()?->getId());
+		self::assertSame(['verified' => true], $workflow->getContext());
 	}
 
 	public function testSubmitCurrentStepRejectsInvalidDataWithoutAdvancing(): void
@@ -183,34 +183,34 @@ final class WorkflowTest extends TestCase
 			new StubWorkflowStep('b'),
 		]);
 
-		$this->assertFalse($workflow->submitCurrentStep(['code' => '000000']));
-		$this->assertSame('a', $workflow->getCurrentStep()?->getId());
-		$this->assertSame([], $workflow->getContext());
+		self::assertFalse($workflow->submitCurrentStep(['code' => '000000']));
+		self::assertSame('a', $workflow->getCurrentStep()?->getId());
+		self::assertSame([], $workflow->getContext());
 	}
 
 	public function testSubmitCurrentStepCompletesFinalStep(): void
 	{
 		$workflow = $this->createWorkflow([new StubWorkflowStep('only')]);
 
-		$this->assertTrue($workflow->submitCurrentStep([]));
-		$this->assertTrue($workflow->isComplete());
+		self::assertTrue($workflow->submitCurrentStep([]));
+		self::assertTrue($workflow->isComplete());
 	}
 
 	public function testValidateCurrentStepReportsResult(): void
 	{
 		$workflow = $this->createWorkflow([new StubWorkflowStep('a', true)]);
 
-		$this->assertTrue($workflow->validateCurrentStep());
+		self::assertTrue($workflow->validateCurrentStep());
 	}
 
 	public function testGetStepByIdAndIndex(): void
 	{
 		$workflow = $this->createWorkflow([new StubWorkflowStep('a'), new StubWorkflowStep('b')]);
 
-		$this->assertInstanceOf(WorkflowStepInterface::class, $workflow->getStepById('b'));
-		$this->assertSame(1, $workflow->getStepIndex('b'));
-		$this->assertNull($workflow->getStepById('missing'));
-		$this->assertSame(-1, $workflow->getStepIndex('missing'));
+		self::assertInstanceOf(WorkflowStepInterface::class, $workflow->getStepById('b'));
+		self::assertSame(1, $workflow->getStepIndex('b'));
+		self::assertNull($workflow->getStepById('missing'));
+		self::assertSame(-1, $workflow->getStepIndex('missing'));
 	}
 
 	/**

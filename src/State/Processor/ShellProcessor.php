@@ -99,7 +99,7 @@ readonly class ShellProcessor implements ProcessorInterface
 
 	private function save(Shell $shell, ShellResource $resource, bool $isNew): ShellResource
 	{
-		$role = (string) ($resource->role ?? '');
+		$role = $resource->role ?? '';
 		$blocks = $resource->blocks ?? [];
 		$displayRules = $resource->displayRules ?? [];
 
@@ -116,8 +116,8 @@ readonly class ShellProcessor implements ProcessorInterface
 			$blocks = $this->treeSanitizer->sanitizeNodeList($blocks);
 		}
 		$shell->setRole($role);
-		$shell->setName((string) ($resource->name ?? ''));
-		$shell->setPriority((int) ($resource->priority ?? 0));
+		$shell->setName($resource->name ?? '');
+		$shell->setPriority($resource->priority ?? 0);
 		$shell->setEnabled($resource->enabled ?? true);
 		$shell->setDisplayRules($displayRules);
 		$shell->setBlocks($blocks);

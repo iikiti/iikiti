@@ -45,14 +45,14 @@ final class AsyncDatabaseConcurrencyIntegrationTest extends TestCase
 	protected function setUp(): void
 	{
 		if (!extension_loaded('curl')) {
-			$this->markTestSkipped('ext-curl is required for consumer CurlHttpClient integration tests.');
+			self::markTestSkipped('ext-curl is required for consumer CurlHttpClient integration tests.');
 		}
 		if (!extension_loaded('pdo_pgsql')) {
-			$this->markTestSkipped('ext-pdo_pgsql is required for PostgreSQL concurrency integration tests.');
+			self::markTestSkipped('ext-pdo_pgsql is required for PostgreSQL concurrency integration tests.');
 		}
 		$probe = @stream_socket_server('tcp://127.0.0.1:0');
 		if (false === $probe) {
-			$this->markTestSkipped('Loopback TCP sockets cannot be bound in this environment.');
+			self::markTestSkipped('Loopback TCP sockets cannot be bound in this environment.');
 		}
 		fclose($probe);
 	}
@@ -129,7 +129,7 @@ final class AsyncDatabaseConcurrencyIntegrationTest extends TestCase
 			$connection->executeQuery('SELECT 1')->fetchOne();
 		} catch (\Throwable $exception) {
 			$kernel->shutdown();
-			$this->markTestSkipped('PostgreSQL test database is unavailable: '.$exception->getMessage());
+			self::markTestSkipped('PostgreSQL test database is unavailable: '.$exception->getMessage());
 		}
 		$this->connection = $connection;
 		$this->dbParams = $connection->getParams();
@@ -207,8 +207,10 @@ final class AsyncDatabaseConcurrencyIntegrationTest extends TestCase
 		// Resolve exact widget fragment IDs from the API manifest before spawning workers.
 		$rawSecret = $kernel->getContainer()->getParameter('kernel.secret');
 		$appSecret = is_string($rawSecret) && '' !== $rawSecret ? $rawSecret : '88329482d392f';
-		$keyringJson = (string) ($_SERVER['GUEST_API_TOKEN_KEYRING'] ?? getenv('GUEST_API_TOKEN_KEYRING') ?: '');
-		$activeKeyId = (string) ($_SERVER['GUEST_API_TOKEN_ACTIVE_KEY_ID'] ?? getenv('GUEST_API_TOKEN_ACTIVE_KEY_ID') ?: 'test');
+		$rawKeyring = $_SERVER['GUEST_API_TOKEN_KEYRING'] ?? getenv('GUEST_API_TOKEN_KEYRING');
+		$keyringJson = is_string($rawKeyring) ? $rawKeyring : '';
+		$rawKeyId = $_SERVER['GUEST_API_TOKEN_ACTIVE_KEY_ID'] ?? getenv('GUEST_API_TOKEN_ACTIVE_KEY_ID');
+		$activeKeyId = is_string($rawKeyId) && '' !== $rawKeyId ? $rawKeyId : 'test';
 		/** @var array<string,string> $decodedKeys */
 		$decodedKeys = '' !== $keyringJson ? json_decode($keyringJson, true, flags: JSON_THROW_ON_ERROR) : [];
 		$guestTokenManager = new GuestApiTokenManager(

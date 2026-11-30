@@ -76,13 +76,13 @@ class WorkflowTask
 		?User $assigneeUser = null,
 		?Role $assigneeRole = null,
 	) {
-		if (!preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $placeKey) || $tokenIndex < 0) {
+		if (1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $placeKey) || $tokenIndex < 0) {
 			throw new \InvalidArgumentException('Invalid workflow task place or token index.');
 		}
 		if ((null === $assigneeUser) === (null === $assigneeRole)) {
 			throw new \InvalidArgumentException('Workflow task must target exactly one user or site role.');
 		}
-		if (null !== $assigneeRole && (null === $site || !preg_match('/^[A-Z][A-Z0-9_]{1,127}$/D', $assigneeRole->getValue()))) {
+		if (null !== $assigneeRole && (null === $site || 1 !== preg_match('/^[A-Z][A-Z0-9_]{1,127}$/D', $assigneeRole->getValue()))) {
 			throw new \InvalidArgumentException('Role-assigned workflow tasks require a site and a valid role key.');
 		}
 		$label = trim($label);

@@ -209,7 +209,7 @@ final class FirewallRequestSubscriberTest extends TestCase
 			'api',
 			$enabled,
 		);
-		$kernel = $this->createStub(HttpKernelInterface::class);
+		$kernel = self::createStub(HttpKernelInterface::class);
 		$event = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 		$subscriber->onKernelRequest($event);
 

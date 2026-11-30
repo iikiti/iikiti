@@ -99,7 +99,7 @@ final readonly class PublishedFilterRequestSubscriber implements EventSubscriber
 	public function syncDoctrineFilter(PublishedContentContext $context): void
 	{
 		$filters = $this->entityManager->getFilters();
-		if (!$this->entityManager->getConfiguration()->getFilterClassName(PublishedObjectFilter::FILTER_NAME)) {
+		if (null === $this->entityManager->getConfiguration()->getFilterClassName(PublishedObjectFilter::FILTER_NAME)) {
 			return;
 		}
 

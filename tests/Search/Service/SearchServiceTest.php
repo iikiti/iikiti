@@ -29,10 +29,10 @@ final class SearchServiceTest extends TestCase
 	public function testSearchBySlugFrontendEnforcesPublicAllowedTypes(): void
 	{
 		$index = new SearchIndex('frontend', 'Frontend', SearchIndexType::Frontend);
-		$indexRepo = $this->createStub(SearchIndexRepository::class);
+		$indexRepo = self::createStub(SearchIndexRepository::class);
 		$indexRepo->method('findBySlug')->willReturn($index);
 
-		$filterRepo = $this->createStub(SearchFilterRepository::class);
+		$filterRepo = self::createStub(SearchFilterRepository::class);
 		$filterRepo->method('findEnabledByIndex')->willReturn([]);
 
 		$engine = $this->createMock(SearchEngineInterface::class);
@@ -51,7 +51,7 @@ final class SearchServiceTest extends TestCase
 			$filterRepo,
 			new SearchFilterRegistry([]),
 			new EventDispatcher(),
-			$this->createStub(Security::class),
+			self::createStub(Security::class),
 			true,
 		);
 
@@ -61,10 +61,10 @@ final class SearchServiceTest extends TestCase
 	public function testHandledEmptyEventResultShortCircuitsEngineExecution(): void
 	{
 		$index = new SearchIndex('admin', 'Admin', SearchIndexType::Admin);
-		$indexRepo = $this->createStub(SearchIndexRepository::class);
+		$indexRepo = self::createStub(SearchIndexRepository::class);
 		$indexRepo->method('findBySlug')->willReturn($index);
 
-		$filterRepo = $this->createStub(SearchFilterRepository::class);
+		$filterRepo = self::createStub(SearchFilterRepository::class);
 		$filterRepo->method('findEnabledByIndex')->willReturn([]);
 
 		$engine = $this->createMock(SearchEngineInterface::class);
@@ -76,7 +76,7 @@ final class SearchServiceTest extends TestCase
 			$event->setResult(new SearchResult(hits: [], total: 0, mode: SearchParams::MODE_HYBRID));
 		});
 
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('isGranted')->willReturn(true);
 
 		$service = new SearchService(
@@ -97,10 +97,10 @@ final class SearchServiceTest extends TestCase
 	public function testSearchAdminClampsIncludeAllSitesForSiteScopedAdmin(): void
 	{
 		$index = new SearchIndex('admin', 'Admin', SearchIndexType::Admin);
-		$indexRepo = $this->createStub(SearchIndexRepository::class);
+		$indexRepo = self::createStub(SearchIndexRepository::class);
 		$indexRepo->method('findBySlug')->willReturn($index);
 
-		$filterRepo = $this->createStub(SearchFilterRepository::class);
+		$filterRepo = self::createStub(SearchFilterRepository::class);
 		$filterRepo->method('findEnabledByIndex')->willReturn([]);
 
 		$engine = $this->createMock(SearchEngineInterface::class);
@@ -111,14 +111,14 @@ final class SearchServiceTest extends TestCase
 			'retreat',
 		)->willReturn(new SearchResult());
 
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getGlobalRoles')->willReturn([]);
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('isGranted')->willReturn(true);
 		$security->method('getUser')->willReturn($user);
 
 		$policy = new SiteAccessPolicy(
-			$this->createStub(SiteRepository::class),
+			self::createStub(SiteRepository::class),
 			new RoleHierarchy([]),
 		);
 

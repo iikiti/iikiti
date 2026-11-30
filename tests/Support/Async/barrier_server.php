@@ -279,7 +279,7 @@ while (microtime(true) < $hardDeadline) {
 
 		if ('/hold' === $path) {
 			$gate = is_string($query['gate'] ?? null) ? $query['gate'] : 'default';
-			$decodedBody = is_string($query['body'] ?? null) ? (base64_decode($query['body'], true) ?: '') : 'held';
+			$decodedBody = is_string($query['body'] ?? null) ? (($b = base64_decode($query['body'], true)) !== false ? $b : '') : 'held';
 			$status = is_scalar($query['status'] ?? null) ? (int) $query['status'] : 200;
 			$contentType = is_string($query['content_type'] ?? null) ? $query['content_type'] : 'text/plain';
 			$timeout = is_scalar($query['timeout'] ?? null) ? (float) $query['timeout'] : 3.0;
@@ -297,7 +297,7 @@ while (microtime(true) < $hardDeadline) {
 
 		if ('/fast' === $path) {
 			$name = is_string($query['name'] ?? null) ? $query['name'] : 'fast';
-			$decodedBody = is_string($query['body'] ?? null) ? (base64_decode($query['body'], true) ?: '') : $name;
+			$decodedBody = is_string($query['body'] ?? null) ? (($b = base64_decode($query['body'], true)) !== false ? $b : '') : $name;
 			$status = is_scalar($query['status'] ?? null) ? (int) $query['status'] : 200;
 			$contentType = is_string($query['content_type'] ?? null) ? $query['content_type'] : 'text/plain';
 			$events[] = 'received:'.$name;

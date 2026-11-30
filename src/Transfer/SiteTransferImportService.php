@@ -86,7 +86,7 @@ final class SiteTransferImportService
 				'exportId' => (string) $exportId,
 				'sourceInstanceId' => (string) $header['sourceInstanceId'],
 				'sourceSiteId' => (string) $header['sourceSiteId'],
-				'destinationSiteId' => (string) $destinationSiteId,
+				'destinationSiteId' => $destinationSiteId,
 				'types' => $selectedTypes,
 				'properties' => $propertySelection,
 			],

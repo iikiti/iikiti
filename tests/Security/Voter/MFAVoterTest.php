@@ -22,23 +22,23 @@ final class MFAVoterTest extends TestCase
 	public function testNormalTokenIsGrantedAuthenticatedAttribute(): void
 	{
 		$result = $this->voter->vote(
-			$this->createStub(TokenInterface::class),
+			self::createStub(TokenInterface::class),
 			null,
 			[AuthenticatedVoter::IS_AUTHENTICATED_FULLY]
 		);
 
-		$this->assertSame(Voter::ACCESS_GRANTED, $result);
+		self::assertSame(Voter::ACCESS_GRANTED, $result);
 	}
 
 	public function testNormalTokenIsDeniedMfaInProgressAttribute(): void
 	{
 		$result = $this->voter->vote(
-			$this->createStub(TokenInterface::class),
+			self::createStub(TokenInterface::class),
 			null,
 			[MFAVoter::IS_MFA_IN_PROGRESS]
 		);
 
-		$this->assertSame(Voter::ACCESS_DENIED, $result);
+		self::assertSame(Voter::ACCESS_DENIED, $result);
 	}
 
 	public function testUnauthenticatedMfaTokenIsDenied(): void
@@ -49,7 +49,7 @@ final class MFAVoterTest extends TestCase
 			[AuthenticatedVoter::IS_AUTHENTICATED_FULLY]
 		);
 
-		$this->assertSame(Voter::ACCESS_DENIED, $result);
+		self::assertSame(Voter::ACCESS_DENIED, $result);
 	}
 
 	public function testAuthenticatedMfaTokenIsGranted(): void
@@ -59,7 +59,7 @@ final class MFAVoterTest extends TestCase
 
 		$result = $this->voter->vote($token, null, [AuthenticatedVoter::IS_AUTHENTICATED]);
 
-		$this->assertSame(Voter::ACCESS_GRANTED, $result);
+		self::assertSame(Voter::ACCESS_GRANTED, $result);
 	}
 
 	public function testMfaTokenIsGrantedMfaInProgressAttribute(): void
@@ -70,17 +70,17 @@ final class MFAVoterTest extends TestCase
 			[MFAVoter::IS_MFA_IN_PROGRESS]
 		);
 
-		$this->assertSame(Voter::ACCESS_GRANTED, $result);
+		self::assertSame(Voter::ACCESS_GRANTED, $result);
 	}
 
 	public function testUnsupportedAttributeAbstains(): void
 	{
 		$result = $this->voter->vote(
-			$this->createStub(TokenInterface::class),
+			self::createStub(TokenInterface::class),
 			null,
 			['SOME_UNRELATED_ATTRIBUTE']
 		);
 
-		$this->assertSame(Voter::ACCESS_ABSTAIN, $result);
+		self::assertSame(Voter::ACCESS_ABSTAIN, $result);
 	}
 }

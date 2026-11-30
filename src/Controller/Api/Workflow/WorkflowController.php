@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Controller\Api\Workflow;
 
-use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Web\Workflow\WorkflowSchemaExtractor;
 use iikiti\CMS\Workflow\FlowProviderInterface;
 use iikiti\CMS\Workflow\FormStepInterface;
 use iikiti\CMS\Workflow\MultiStepFormRunner;
 use iikiti\CMS\Workflow\RuntimeWorkflowInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,7 +25,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * additional flows via tagged {@see FlowProviderInterface} services.
  */
 #[AsController]
-class WorkflowController extends AppController
+class WorkflowController extends AbstractController
 {
 	/** Flow name => session key holding the persisted workflow state. */
 	private const BASE_FLOWS = [
@@ -77,7 +77,7 @@ class WorkflowController extends AppController
 		return $this->json([
 			'active' => true,
 			'flow' => $flow,
-			'step' => $step ? $step->getId() : null,
+			'step' => null !== $step ? $step->getId() : null,
 			'stepIndex' => $workflow->getCurrentStepIndex(),
 			'stepCount' => count($workflow->getSteps()),
 			'complete' => $workflow->isComplete(),

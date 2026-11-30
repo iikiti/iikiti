@@ -89,7 +89,7 @@ class WorkflowInstance
 		if ((null === $subjectType) !== (null === $subjectId)) {
 			throw new \InvalidArgumentException('Workflow subjects require both a registered type key and an ID.');
 		}
-		if (null !== $subjectType && (!preg_match('/^[a-z][a-z0-9_.-]{1,63}$/D', $subjectType) || mb_strlen((string) $subjectId) > 128)) {
+		if (null !== $subjectType && (1 !== preg_match('/^[a-z][a-z0-9_.-]{1,63}$/D', $subjectType) || mb_strlen((string) $subjectId) > 128)) {
 			throw new \InvalidArgumentException('Invalid workflow subject reference.');
 		}
 		if (null !== $idempotencyKey && ('' === trim($idempotencyKey) || mb_strlen($idempotencyKey) > 128)) {

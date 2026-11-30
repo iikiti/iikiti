@@ -56,7 +56,7 @@ final class FragmentPlanCollector
 		];
 
 		if ('browser' === $delivery) {
-			return $this->browserPlaceholder($provider, $params, $key, $dependsOn);
+			return self::browserPlaceholder($provider, $params, $key, $dependsOn);
 		}
 		if ('inline' === $delivery) {
 			return '';

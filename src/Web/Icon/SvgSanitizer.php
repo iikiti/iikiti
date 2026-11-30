@@ -77,7 +77,12 @@ final class SvgSanitizer
 
 		$this->assertTree($root);
 
-		return $document->saveXML($root) ?: throw new SvgRejectedException('SVG could not be serialised.');
+		$xml = $document->saveXML($root);
+		if (false === $xml || '' === $xml) {
+			throw new SvgRejectedException('SVG could not be serialised.');
+		}
+
+		return $xml;
 	}
 
 	/** Walk the whole tree; any violation throws. */

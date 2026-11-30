@@ -16,7 +16,7 @@ final class SearchExpressionBuilderTest extends TestCase
 	protected function setUp(): void
 	{
 		$strategy = new PostgreSQLPlatformStrategy();
-		$connection = $this->createStub(\Doctrine\DBAL\Connection::class);
+		$connection = self::createStub(\Doctrine\DBAL\Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new \Doctrine\DBAL\Platforms\PostgreSQLPlatform());
 		$connection->method('quote')->willReturnCallback(
 			static fn (string $v): string => "'".str_replace("'", "''", $v)."'"

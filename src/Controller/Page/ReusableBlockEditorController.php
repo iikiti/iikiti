@@ -69,7 +69,7 @@ class ReusableBlockEditorController extends AppController
 		}
 
 		$site = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
-		$siteId = $site ? (int) ($site->getId() ?? 0) : 0;
+		$siteId = null !== $site ? (int) ($site->getId() ?? 0) : 0;
 		$blockSiteId = (int) $block->getSiteId();
 		if (0 !== $blockSiteId && $blockSiteId !== $siteId) {
 			throw new NotFoundHttpException(sprintf('Reusable block #%d not found.', $id));
@@ -125,15 +125,17 @@ class ReusableBlockEditorController extends AppController
 
 		$body = $templateRenderer->render($syntheticTemplate, $renderContext, $trees);
 		$usageCount = ($usages->countDistinctContextsByBlockIds([$id])[$id] ?? 0);
+		$blockTitle = $block->getTitle();
+		$displayTitle = '' !== $blockTitle ? $blockTitle : 'Untitled Component';
 		$banner = sprintf(
 			'<aside class="iikiti-reusable-banner" style="padding:8px 16px;background:#1e293b;color:#f8fafc;font:500 13px/1.4 system-ui,sans-serif;display:flex;justify-content:space-between;align-items:center"><span><strong>%s</strong> (%s) — updates %d placement(s) on publish</span><a href="/admin#/content/reusable-blocks" style="color:#93c5fd">Back to Admin</a></aside>',
-			htmlspecialchars($block->getTitle() ?: 'Untitled Component', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+			htmlspecialchars($displayTitle, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
 			htmlspecialchars($block->getKind(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
 			$usageCount,
 		);
 
 		$html = $twig->render('base/layout.twig', [
-			'doc' => ['title' => ($block->getTitle() ?: 'Reusable Block').' — Editor'],
+			'doc' => ['title' => ('' !== $blockTitle ? $blockTitle : 'Reusable Block').' — Editor'],
 			'iikiti_page_locale' => 'en',
 			'iikiti_page_body' => $body,
 			'iikiti_editor_noindex' => true,

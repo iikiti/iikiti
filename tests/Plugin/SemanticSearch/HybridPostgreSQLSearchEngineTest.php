@@ -38,14 +38,14 @@ final class HybridPostgreSQLSearchEngineTest extends TestCase
 {
 	public function testSkipsDispatchingEmbeddingsWhenPluginInactive(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$connection->method('createQueryBuilder')->willReturnCallback(
 			static fn (): \Doctrine\DBAL\Query\QueryBuilder => new \Doctrine\DBAL\Query\QueryBuilder($connection),
 		);
 		$connection->method('fetchAssociative')->willReturn(false);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 
 		$bus = $this->createMock(MessageBusInterface::class);
@@ -61,7 +61,7 @@ final class HybridPostgreSQLSearchEngineTest extends TestCase
 
 	public function testDispatchesEmbedMessageWhenActiveConfiguredAndSchemaReady(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$connection->method('createQueryBuilder')->willReturnCallback(
 			static fn (): \Doctrine\DBAL\Query\QueryBuilder => new \Doctrine\DBAL\Query\QueryBuilder($connection),
@@ -75,10 +75,10 @@ final class HybridPostgreSQLSearchEngineTest extends TestCase
 		});
 		$connection->method('fetchOne')->willReturn(1);
 
-		$metadata = $this->createStub(ClassMetadata::class);
+		$metadata = self::createStub(ClassMetadata::class);
 		$metadata->discriminatorValue = 'Page';
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 		$em->method('getClassMetadata')->willReturn($metadata);
 
@@ -115,7 +115,7 @@ final class HybridPostgreSQLSearchEngineTest extends TestCase
 		}
 		$app->setConfiguration($config);
 
-		$appRepo = $this->createStub(ApplicationRepository::class);
+		$appRepo = self::createStub(ApplicationRepository::class);
 		$appRepo->method('findOneBy')->willReturn($app);
 
 		$registry = new PluginRegistry();
@@ -132,12 +132,12 @@ final class HybridPostgreSQLSearchEngineTest extends TestCase
 
 		$checker = new PluginActivationChecker(
 			$registry,
-			$this->createStub(SiteRegistry::class),
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(SiteRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 		);
 		$resolver = new SemanticSearchConfigResolver(
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 			null,
 			'openai',

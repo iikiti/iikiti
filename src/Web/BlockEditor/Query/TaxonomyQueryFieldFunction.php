@@ -100,7 +100,7 @@ final class TaxonomyQueryFieldFunction implements QueryFieldFunctionInterface, R
 			return null;
 		}
 		$objectId = (int) ($item->getId() ?? 0);
-		$taxonomySlug = trim((string) ($args[0] ?? ''));
+		$taxonomySlug = trim($args[0] ?? '');
 		if ($objectId <= 0 || '' === $taxonomySlug) {
 			return null;
 		}

@@ -182,7 +182,7 @@ final class BlockTwigExtension
 
 		$canEdit = $twig->getGlobals()['iikiti_can_edit'] ?? false;
 
-		if ($canEdit) {
+		if (true === $canEdit) {
 			$attributes .= ' data-component="BlockEditorComponent"';
 			$attributes .= ' data-region-id="'.htmlspecialchars($id, ENT_QUOTES).'"';
 			$attributes .= ' data-region-role="'.htmlspecialchars($role, ENT_QUOTES).'"';

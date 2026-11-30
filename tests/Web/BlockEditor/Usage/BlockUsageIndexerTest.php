@@ -43,12 +43,12 @@ final class BlockUsageIndexerTest extends TestCase
 			],
 		], 7);
 
-		$templateRepository = $this->createStub(EntityRepository::class);
+		$templateRepository = self::createStub(EntityRepository::class);
 		$templateRepository->method('findAll')->willReturn([$template]);
-		$propertyRepository = $this->createStub(EntityRepository::class);
+		$propertyRepository = self::createStub(EntityRepository::class);
 		$propertyRepository->method('findBy')->willReturn([]);
 
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturnCallback(
 			static fn (string $class): EntityRepository => Template::class === $class ? $templateRepository : $propertyRepository,
 		);
@@ -73,12 +73,12 @@ final class BlockUsageIndexerTest extends TestCase
 		$template = $this->template(['main' => [['type' => 'text']]], 3);
 		$template->setProperty('blocks_draft', ['main' => [['type' => 'text'], ['type' => 'text']]]);
 
-		$templateRepository = $this->createStub(EntityRepository::class);
+		$templateRepository = self::createStub(EntityRepository::class);
 		$templateRepository->method('findAll')->willReturn([$template]);
-		$propertyRepository = $this->createStub(EntityRepository::class);
+		$propertyRepository = self::createStub(EntityRepository::class);
 		$propertyRepository->method('findBy')->willReturn([]);
 
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturnCallback(
 			static fn (string $class): EntityRepository => Template::class === $class ? $templateRepository : $propertyRepository,
 		);

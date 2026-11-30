@@ -175,8 +175,8 @@ abstract class AbstractSearchCommand extends Command
 					default => 'Custom Index',
 				},
 				$index['engine'] ?? '',
-				($index['isEnabled'] ?? true) ? '<info>Yes</info>' : '<comment>No</comment>',
-				($index['systemLocked'] ?? false) ? '<info>Yes</info>' : '<comment>No</comment>',
+				true === ($index['isEnabled'] ?? true) ? '<info>Yes</info>' : '<comment>No</comment>',
+				true === ($index['systemLocked'] ?? false) ? '<info>Yes</info>' : '<comment>No</comment>',
 			];
 		}
 

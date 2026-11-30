@@ -47,7 +47,7 @@ final class FirewallIpAllowCommand extends Command
 		$rule = new FirewallIpRule();
 		$rule->setCidr($normalized['cidr']);
 		$rule->setAction('allow');
-		$rule->setInheritance($input->getOption('required') ? 'required' : 'default');
+		$rule->setInheritance(true === $input->getOption('required') ? 'required' : 'default');
 		$rule->setReason((string) $input->getOption('reason'));
 		$rule->setPriority($priority);
 		$rule->setEnabled(true);

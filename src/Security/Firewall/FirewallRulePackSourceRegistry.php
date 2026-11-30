@@ -18,9 +18,9 @@ final class FirewallRulePackSourceRegistry
 			$key = $source->getKey();
 			$url = parse_url($source->getUrl());
 			$publicKey = base64_decode($source->getPublicKey(), true);
-			if (!preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $key) || isset($this->sources[$key]) ||
-				!is_array($url) || 'https' !== strtolower((string) ($url['scheme'] ?? '')) ||
-				'' === (string) ($url['host'] ?? '') || isset($url['user']) || isset($url['pass']) || isset($url['fragment']) ||
+			if (1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $key) || isset($this->sources[$key]) ||
+				!is_array($url) || 'https' !== strtolower($url['scheme'] ?? '') ||
+				'' === ($url['host'] ?? '') || isset($url['user']) || isset($url['pass']) || isset($url['fragment']) ||
 				false === $publicKey || SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES !== strlen($publicKey)
 			) {
 				throw new \LogicException(sprintf('Invalid or duplicate signed firewall pack source "%s".', $key));

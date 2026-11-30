@@ -50,11 +50,11 @@ final class CspReportingPluginTest extends TestCase
 		]));
 		$siteRegistry = new SiteRegistry(
 			new RequestStack(),
-			$this->createStub(ManagerRegistry::class),
+			self::createStub(ManagerRegistry::class),
 			new GuestApiTokenManager('test-secret'),
 			'api',
 		);
-		$checker = new PluginActivationChecker($registry, $siteRegistry, $this->createStub(ApplicationRegistry::class));
+		$checker = new PluginActivationChecker($registry, $siteRegistry, self::createStub(ApplicationRegistry::class));
 		$inactiveContributor = new CspReportingDirectiveContributor($checker);
 		$inactivePolicy = new SecurityHeaderPolicy('prod', [$inactiveContributor]);
 		$inactiveRendered = $inactivePolicy->renderHeaders([], 'on');
@@ -83,10 +83,10 @@ final class CspReportingPluginTest extends TestCase
 	public function testCspReportControllerRejectsOversizedPayloadsAndMalformedFields(): void
 	{
 		$controller = new CspReportController(
-			$this->createStub(Security::class),
-			$this->createStub(ContainerInterface::class),
+			self::createStub(Security::class),
+			self::createStub(ContainerInterface::class),
 			new FirewallRateLimiterManager(new ArrayAdapter()),
-			$this->createStub(EntityManagerInterface::class),
+			self::createStub(EntityManagerInterface::class),
 		);
 
 		$tooLarge = Request::create(

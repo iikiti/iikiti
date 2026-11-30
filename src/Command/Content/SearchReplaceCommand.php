@@ -83,8 +83,8 @@ final class SearchReplaceCommand extends Command
 			$targetId,
 		);
 
-		$io->writeln(sprintf('Dry run: %d match(es) across %d target(s)%s.', $preview['totalMatches'], $preview['targetCount'], $preview['truncated'] ? ' (truncated)' : ''));
-		if (!$input->getOption('apply')) {
+		$io->writeln(sprintf('Dry run: %d match(es) across %d target(s)%s.', $preview['totalMatches'], $preview['targetCount'], true === $preview['truncated'] ? ' (truncated)' : ''));
+		if (true !== $input->getOption('apply')) {
 			foreach (array_slice($preview['matches'], 0, 20) as $m) {
 				$io->writeln(sprintf(' - %s #%d [%s] %s', $m['targetType'], $m['targetId'], $m['fieldPath'], $m['matched']));
 			}

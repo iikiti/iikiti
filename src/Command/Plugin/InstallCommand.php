@@ -32,7 +32,7 @@ class InstallCommand extends AbstractPluginCommand
 		$slug = (string) $input->getArgument('slug');
 		$version = $input->getOption('plugin-version');
 		$storeUrl = $input->getOption('store');
-		$activate = !$input->getOption('no-activate');
+		$activate = true !== $input->getOption('no-activate');
 		$forceConflicts = (bool) $input->getOption('force-conflicts');
 		$siteIds = $this->resolveSiteIds($input);
 

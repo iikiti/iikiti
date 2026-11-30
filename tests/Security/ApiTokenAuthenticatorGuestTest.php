@@ -24,7 +24,7 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 	public function testGuestCredentialIsAcceptedOnlyForItsPublicSiteRenderRoute(): void
 	{
 		$manager = new GuestApiTokenManager('test-secret');
-		$authenticator = new ApiTokenAuthenticator($this->createStub(ApiTokenRepository::class), $manager);
+		$authenticator = new ApiTokenAuthenticator(self::createStub(ApiTokenRepository::class), $manager);
 		$request = Request::create('/api/public/render/pages/about', 'GET');
 		$request->headers->set('X-AUTH-TOKEN', $manager->issue('www.example.test'));
 		$request->headers->set('X-SITE-HOST', 'www.example.test');
@@ -38,7 +38,7 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 	{
 		$manager = new GuestApiTokenManager('test-secret');
 		$classifier = new RouteContextClassifier([new ContentOptimizationRouteContextContributor()]);
-		$authenticator = new ApiTokenAuthenticator($this->createStub(ApiTokenRepository::class), $manager, $classifier);
+		$authenticator = new ApiTokenAuthenticator(self::createStub(ApiTokenRepository::class), $manager, $classifier);
 
 		foreach (['robots', 'sitemap'] as $document) {
 			$request = Request::create('/api/public/content-optimization/'.$document, 'GET');
@@ -52,7 +52,7 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 	public function testGuestCredentialCannotCallAWriteOrOtherApiOperation(): void
 	{
 		$manager = new GuestApiTokenManager('test-secret');
-		$authenticator = new ApiTokenAuthenticator($this->createStub(ApiTokenRepository::class), $manager);
+		$authenticator = new ApiTokenAuthenticator(self::createStub(ApiTokenRepository::class), $manager);
 		$request = Request::create('/api/public/render/pages/about', 'POST');
 		$request->headers->set('X-AUTH-TOKEN', $manager->issue('www.example.test'));
 		$request->headers->set('X-SITE-HOST', 'www.example.test');
@@ -64,7 +64,7 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 	public function testGuestCredentialCannotBeReplayedForAnotherSite(): void
 	{
 		$manager = new GuestApiTokenManager('test-secret');
-		$authenticator = new ApiTokenAuthenticator($this->createStub(ApiTokenRepository::class), $manager);
+		$authenticator = new ApiTokenAuthenticator(self::createStub(ApiTokenRepository::class), $manager);
 		$request = Request::create('/api/public/render/pages/about', 'GET');
 		$request->headers->set('X-AUTH-TOKEN', $manager->issue('www.example.test'));
 		$request->headers->set('X-SITE-HOST', 'other.example.test');
@@ -87,9 +87,9 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 
 	public function testAcceptsCurrentVersionUserTokens(): void
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getUserIdentifier')->willReturn('admin');
-		$token = $this->createStub(ApiToken::class);
+		$token = self::createStub(ApiToken::class);
 		$token->method('getUser')->willReturn($user);
 		$token->method('isExpired')->willReturn(false);
 		$repository = $this->createMock(ApiTokenRepository::class);
@@ -108,7 +108,7 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 	public function testSupportsRecordsUnsupportedReasonWhenHeaderMissing(): void
 	{
 		$authenticator = new ApiTokenAuthenticator(
-			$this->createStub(ApiTokenRepository::class),
+			self::createStub(ApiTokenRepository::class),
 			new GuestApiTokenManager('test-secret'),
 		);
 		$reasons = new UnsupportedReasons();
@@ -125,15 +125,15 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 			AuthenticationMethod::PASSWORD => 1_700_000_100,
 			AuthenticationMethod::MULTIPLE_FACTORS => 1_700_000_200,
 		];
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getUserIdentifier')->willReturn('admin');
 		$user->method('getRoles')->willReturn(['ROLE_ADMIN']);
-		$token = $this->createStub(ApiToken::class);
+		$token = self::createStub(ApiToken::class);
 		$token->method('getUser')->willReturn($user);
 		$token->method('isExpired')->willReturn(false);
 		$token->method('getAuthenticationProofs')->willReturn($proofs);
 
-		$repository = $this->createStub(ApiTokenRepository::class);
+		$repository = self::createStub(ApiTokenRepository::class);
 		$repository->method('findOneBy')->willReturn($token);
 
 		$authenticator = new ApiTokenAuthenticator($repository, new GuestApiTokenManager('test-secret'));

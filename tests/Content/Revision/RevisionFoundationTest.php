@@ -58,15 +58,15 @@ final class RevisionFoundationTest extends TestCase
 
 	public function testTemplateAccessAcceptsTemplateOrPageButObjectsNeedPage(): void
 	{
-		$user = $this->createStub(User::class);
-		$target = $this->createStub(Page::class);
-		$checker = $this->createStub(PermissionChecker::class);
+		$user = self::createStub(User::class);
+		$target = self::createStub(Page::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturnCallback(
 			static fn (User $u, string $type, string $action): bool => 'Page' === $type && 'write' === $action,
 		);
-		$roleHierarchy = $this->createStub(\Symfony\Component\Security\Core\Role\RoleHierarchyInterface::class);
+		$roleHierarchy = self::createStub(\Symfony\Component\Security\Core\Role\RoleHierarchyInterface::class);
 		$roleHierarchy->method('getReachableRoleNames')->willReturn(['ROLE_SUPER_ADMIN']);
-		$siteAccess = new SiteAccessPolicy($this->createStub(\iikiti\CMS\Repository\Object\SiteRepository::class), $roleHierarchy);
+		$siteAccess = new SiteAccessPolicy(self::createStub(\iikiti\CMS\Repository\Object\SiteRepository::class), $roleHierarchy);
 		$policy = new ContentAccessPolicy($checker, $siteAccess);
 
 		self::assertTrue($policy->canAccessContext($user, 'template', 'write'));

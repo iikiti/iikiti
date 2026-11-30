@@ -12,7 +12,7 @@ final class DatabaseTableNameResolverTest extends TestCase
 {
 	public function testQualifiesUnqualifiedProjectTablesOnlyWhenSchemaIsConfigured(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('quoteSingleIdentifier')->willReturnCallback(static fn (string $identifier): string => '"'.$identifier.'"');
 		$resolver = new DatabaseTableNameResolver($connection, 'cms_data');
 
@@ -26,7 +26,7 @@ final class DatabaseTableNameResolverTest extends TestCase
 
 	public function testLeavesDefaultSchemaSqlUnqualified(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$resolver = new DatabaseTableNameResolver($connection);
 
 		self::assertSame('SELECT * FROM batch_jobs', $resolver->qualifySql('SELECT * FROM batch_jobs'));

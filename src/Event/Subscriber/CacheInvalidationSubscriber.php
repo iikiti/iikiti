@@ -75,7 +75,7 @@ class CacheInvalidationSubscriber
 			}
 		}
 
-		$this->affectedClasses = array_values(array_unique(array_filter($classes)));
+		$this->affectedClasses = array_values(array_unique(array_filter($classes, static fn (string $c): bool => '' !== $c)));
 	}
 
 	public function postFlush(PostFlushEventArgs $args): void

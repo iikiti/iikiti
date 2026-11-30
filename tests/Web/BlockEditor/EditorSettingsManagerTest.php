@@ -22,39 +22,39 @@ final class EditorSettingsManagerTest extends TestCase
 		$page->setProperty('settings', ['title' => 'Published', 'plugin' => ['keep' => true]]);
 		$page->setProperty('settings_draft', ['title' => 'Draft', 'plugin' => ['keep' => true]]);
 		$page->setProperty('settings_version', 4);
-		$manager = new EditorSettingsManager($this->createStub(EntityManagerInterface::class));
+		$manager = new EditorSettingsManager(self::createStub(EntityManagerInterface::class));
 
-		$this->assertSame([
+		self::assertSame([
 			'values' => ['title' => 'Draft', 'plugin' => ['keep' => true]],
 			'version' => 4,
 			'hasDraft' => true,
 		], $manager->state($page));
 
 		$page->setProperty('settings_draft', null);
-		$this->assertSame(['title' => 'Published', 'plugin' => ['keep' => true]], $manager->state($page)['values']);
+		self::assertSame(['title' => 'Published', 'plugin' => ['keep' => true]], $manager->state($page)['values']);
 	}
 
 	public function testFindTargetRestrictsSiteHomeToCurrentSite(): void
 	{
 		$page = $this->object(Page::class);
 		$template = $this->object(Template::class);
-		$repository = $this->createStub(EntityRepository::class);
+		$repository = self::createStub(EntityRepository::class);
 		$repository->method('find')->willReturnCallback(fn (int $id) => 10 === $id ? $page : $template);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturn($repository);
 		$manager = new EditorSettingsManager($entityManager);
 
-		$this->assertSame($page, $manager->findTarget('page', 10));
-		$this->assertSame($template, $manager->findTarget('template', 11));
-		$this->assertNull($manager->findTarget('template', 10));
-		$this->assertNull($manager->findTarget('object', 10));
+		self::assertSame($page, $manager->findTarget('page', 10));
+		self::assertSame($template, $manager->findTarget('template', 11));
+		self::assertNull($manager->findTarget('template', 10));
+		self::assertNull($manager->findTarget('object', 10));
 
 		$site = $this->object(Site::class);
 		$id = (new \ReflectionClass(DbObject::class))->getProperty('id');
 		$id->setValue($site, 12);
-		$this->assertSame($site, $manager->findTarget('site_home', 12, $site));
-		$this->assertNull($manager->findTarget('site_home', 13, $site));
-		$this->assertNull($manager->findTarget('site_home', 12));
+		self::assertSame($site, $manager->findTarget('site_home', 12, $site));
+		self::assertNull($manager->findTarget('site_home', 13, $site));
+		self::assertNull($manager->findTarget('site_home', 12));
 	}
 
 	public function testSaveRejectsStaleSettingsVersionWithoutReplacingDraft(): void
@@ -62,32 +62,32 @@ final class EditorSettingsManagerTest extends TestCase
 		$page = $this->object(Page::class);
 		$page->setProperty('settings_draft', ['title' => 'Existing']);
 		$page->setProperty('settings_version', 3);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$manager = new EditorSettingsManager($entityManager);
 
 		$result = $manager->save($page, ['title' => 'Stale'], '2');
 
-		$this->assertSame(['ok' => false, 'version' => 3, 'conflict' => true], $result);
-		$this->assertSame(['title' => 'Existing'], $page->getProperties()->get('settings_draft')?->getValue());
+		self::assertSame(['ok' => false, 'version' => 3, 'conflict' => true], $result);
+		self::assertSame(['title' => 'Existing'], $page->getProperties()->get('settings_draft')?->getValue());
 	}
 
 	public function testSaveAndPublishMoveSettingsThroughDraftLifecycle(): void
 	{
 		$template = $this->object(Template::class);
 		$template->setSettings(['legacy' => 'preserved']);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$manager = new EditorSettingsManager($entityManager);
 
 		$saved = $manager->save($template, ['legacy' => 'updated', 'seoTitle' => 'Home'], '0');
-		$this->assertSame(['ok' => true, 'version' => 1, 'conflict' => false], $saved);
-		$this->assertSame(['legacy' => 'preserved'], $template->getSettings());
-		$this->assertSame(['legacy' => 'updated', 'seoTitle' => 'Home'], $manager->state($template)['values']);
+		self::assertSame(['ok' => true, 'version' => 1, 'conflict' => false], $saved);
+		self::assertSame(['legacy' => 'preserved'], $template->getSettings());
+		self::assertSame(['legacy' => 'updated', 'seoTitle' => 'Home'], $manager->state($template)['values']);
 
 		$published = $manager->publish($template, '1');
-		$this->assertSame(['ok' => true, 'version' => 2, 'conflict' => false, 'hasDraft' => false], $published);
-		$this->assertSame(['legacy' => 'updated', 'seoTitle' => 'Home'], $template->getSettings());
-		$this->assertNull($template->getProperties()->get('settings_draft'));
-		$this->assertFalse($manager->state($template)['hasDraft']);
+		self::assertSame(['ok' => true, 'version' => 2, 'conflict' => false, 'hasDraft' => false], $published);
+		self::assertSame(['legacy' => 'updated', 'seoTitle' => 'Home'], $template->getSettings());
+		self::assertNull($template->getProperties()->get('settings_draft'));
+		self::assertFalse($manager->state($template)['hasDraft']);
 	}
 
 	/**

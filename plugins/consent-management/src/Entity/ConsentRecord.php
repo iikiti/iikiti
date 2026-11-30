@@ -52,9 +52,9 @@ class ConsentRecord extends DbObject
 	public function setCategories(array $categories): void
 	{
 		$this->setProperty(self::PROP_CATEGORIES, [
-			'necessary' => (bool) ($categories['necessary'] ?? true),
-			'analytics' => (bool) ($categories['analytics'] ?? false),
-			'marketing' => (bool) ($categories['marketing'] ?? false),
+			'necessary' => $categories['necessary'] ?? true,
+			'analytics' => $categories['analytics'] ?? false,
+			'marketing' => $categories['marketing'] ?? false,
 		]);
 	}
 

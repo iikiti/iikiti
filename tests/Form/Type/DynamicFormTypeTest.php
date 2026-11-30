@@ -24,9 +24,9 @@ final class DynamicFormTypeTest extends TestCase
 			],
 		]);
 
-		$this->assertTrue($form->has('full_name'));
-		$this->assertTrue($form->has('email'));
-		$this->assertInstanceOf(
+		self::assertTrue($form->has('full_name'));
+		self::assertTrue($form->has('email'));
+		self::assertInstanceOf(
 			EmailType::class,
 			$form->get('email')->getConfig()->getType()->getInnerType()
 		);
@@ -42,9 +42,9 @@ final class DynamicFormTypeTest extends TestCase
 			],
 		]);
 
-		$this->assertFalse($form->has(''));
-		$this->assertTrue($form->has('notes'));
-		$this->assertInstanceOf(
+		self::assertFalse($form->has(''));
+		self::assertTrue($form->has('notes'));
+		self::assertInstanceOf(
 			TextType::class,
 			$form->get('notes')->getConfig()->getType()->getInnerType()
 		);
@@ -78,7 +78,7 @@ final class DynamicFormTypeTest extends TestCase
 		return Forms::createFormFactoryBuilder()
 			->addType(new DynamicFormType())
 			->addExtension(new ValidatorExtension(Validation::createValidator()))
-			->addExtension(new CsrfExtension($this->createStub(CsrfTokenManagerInterface::class)))
+			->addExtension(new CsrfExtension(self::createStub(CsrfTokenManagerInterface::class)))
 			->getFormFactory();
 	}
 }

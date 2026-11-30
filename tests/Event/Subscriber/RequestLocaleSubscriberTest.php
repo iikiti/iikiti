@@ -37,9 +37,9 @@ final class RequestLocaleSubscriberTest extends TestCase
 		$user = new User();
 		$user->setPreferredLocale('en-CA');
 		$user->setTimeZone('America/Toronto');
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
-		$applications = $this->createStub(ApplicationRegistry::class);
+		$applications = self::createStub(ApplicationRegistry::class);
 		$applications->method('hasCurrentApplication')->willReturn(false);
 		$translator = $this->createMock(LocaleAwareInterface::class);
 		$translator->expects(self::once())->method('setLocale')->with('en_CA');
@@ -69,9 +69,9 @@ final class RequestLocaleSubscriberTest extends TestCase
 		$site->setLocaleSettings('fr-CA');
 		SiteRegistry::pushSite($site);
 
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn(null);
-		$applications = $this->createStub(ApplicationRegistry::class);
+		$applications = self::createStub(ApplicationRegistry::class);
 		$applications->method('hasCurrentApplication')->willReturn(false);
 		$translator = $this->createMock(LocaleAwareInterface::class);
 		$translator->expects(self::once())->method('setLocale')->with('fr_CA');
@@ -96,7 +96,7 @@ final class RequestLocaleSubscriberTest extends TestCase
 
 		$security = $this->createMock(Security::class);
 		$security->expects(self::never())->method('getUser');
-		$applications = $this->createStub(ApplicationRegistry::class);
+		$applications = self::createStub(ApplicationRegistry::class);
 		$applications->method('hasCurrentApplication')->willReturn(false);
 		$translator = $this->createMock(LocaleAwareInterface::class);
 		$translator->expects(self::once())->method('setLocale')->with('en');
@@ -127,7 +127,7 @@ final class RequestLocaleSubscriberTest extends TestCase
 
 		$security = $this->createMock(Security::class);
 		$security->expects(self::never())->method('getUser');
-		$applications = $this->createStub(ApplicationRegistry::class);
+		$applications = self::createStub(ApplicationRegistry::class);
 		$applications->method('hasCurrentApplication')->willReturn(false);
 		$translator = $this->createMock(LocaleAwareInterface::class);
 		$translator->expects(self::once())->method('setLocale')->with('en');
@@ -154,7 +154,7 @@ final class RequestLocaleSubscriberTest extends TestCase
 	private function requestEvent(Request $request): RequestEvent
 	{
 		return new RequestEvent(
-			$this->createStub(HttpKernelInterface::class),
+			self::createStub(HttpKernelInterface::class),
 			$request,
 			HttpKernelInterface::MAIN_REQUEST,
 		);

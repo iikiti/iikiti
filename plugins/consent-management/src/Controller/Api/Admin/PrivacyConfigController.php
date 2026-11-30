@@ -114,9 +114,9 @@ final class PrivacyConfigController extends AbstractController
 			}
 		}
 		$categories = [
-			'necessary' => (bool) ($rawCategories['necessary'] ?? true),
-			'analytics' => (bool) ($rawCategories['analytics'] ?? false),
-			'marketing' => (bool) ($rawCategories['marketing'] ?? false),
+			'necessary' => $rawCategories['necessary'] ?? true,
+			'analytics' => $rawCategories['analytics'] ?? false,
+			'marketing' => $rawCategories['marketing'] ?? false,
 		];
 
 		$framework = $data['framework_override'] ?? ($existing['framework_override'] ?? null);

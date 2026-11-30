@@ -49,7 +49,7 @@ final class EditorAssetControllerTest extends TestCase
 	public function testIndexForbidsUnauthenticatedOrUnauthorizedUsers(): void
 	{
 		$this->pushCurrentSite(10);
-		$assets = $this->createStub(DigitalAssetRepository::class);
+		$assets = self::createStub(DigitalAssetRepository::class);
 		$serializer = new DigitalAssetSerializer();
 		$checker = $this->permissionChecker(static fn (string $type, string $action): bool => false);
 
@@ -167,18 +167,18 @@ final class EditorAssetControllerTest extends TestCase
 			(new \ReflectionProperty(DbObject::class, 'id'))->setValue($tag3, 3);
 			$tag4 = new DigitalAssetTag('Tag 4');
 			(new \ReflectionProperty(DbObject::class, 'id'))->setValue($tag4, 4);
-			$tags = $this->createStub(DigitalAssetTagRepository::class);
+			$tags = self::createStub(DigitalAssetTagRepository::class);
 			$tags->method('findByIds')->willReturn([$tag3, $tag4]);
 
-			$siteRepo = $this->createStub(SiteRepository::class);
-			$hierarchy = $this->createStub(RoleHierarchyInterface::class);
+			$siteRepo = self::createStub(SiteRepository::class);
+			$hierarchy = self::createStub(RoleHierarchyInterface::class);
 			$hierarchy->method('getReachableRoleNames')->willReturnCallback(static fn (array $roles): array => $roles);
-			$dispatcher = $this->createStub(EventDispatcherInterface::class);
+			$dispatcher = self::createStub(EventDispatcherInterface::class);
 			$dispatcher->method('dispatch')->willReturnArgument(0);
 
 			$manager = new DigitalAssetManager(
 				$em,
-				$this->createStub(DigitalAssetVariantRepository::class),
+				self::createStub(DigitalAssetVariantRepository::class),
 				$siteRepo,
 				(new \ReflectionClass(SiteRegistry::class))->newInstanceWithoutConstructor(),
 				new DigitalAssetAccessPolicy($siteRepo, $hierarchy),
@@ -232,7 +232,7 @@ final class EditorAssetControllerTest extends TestCase
 	/** @param callable(string,string):bool $check */
 	private function permissionChecker(callable $check): PermissionChecker
 	{
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturnCallback(
 			static fn (User $user, string $type, string $action): bool => $check($type, $action),
 		);
@@ -242,12 +242,12 @@ final class EditorAssetControllerTest extends TestCase
 
 	private function controller(User $user): EditorAssetController
 	{
-		$tokenStorage = $this->createStub(TokenStorageInterface::class);
+		$tokenStorage = self::createStub(TokenStorageInterface::class);
 		$tokenStorage->method('getToken')->willReturn(new UsernamePasswordToken($user, 'main', []));
-		$container = $this->createStub(ContainerInterface::class);
+		$container = self::createStub(ContainerInterface::class);
 		$container->method('has')->willReturnCallback(static fn (string $id): bool => 'security.token_storage' === $id);
 		$container->method('get')->willReturnCallback(static fn (string $id): mixed => 'security.token_storage' === $id ? $tokenStorage : null);
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
 
 		return new EditorAssetController($security, $container);

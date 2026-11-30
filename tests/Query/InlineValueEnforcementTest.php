@@ -60,7 +60,7 @@ final class InlineValueEnforcementTest extends TestCase
 		$qb = $this->createQueryBuilder();
 		$qb->select('*')->from('sites')->where('id = :id');
 
-		$this->assertSame('SELECT * FROM sites WHERE id = :id', $qb->getSQL());
+		self::assertSame('SELECT * FROM sites WHERE id = :id', $qb->getSQL());
 	}
 
 	public function testPlaceholderWithDigitsIsNotMistakenForLiteral(): void
@@ -68,7 +68,7 @@ final class InlineValueEnforcementTest extends TestCase
 		$qb = $this->createQueryBuilder();
 		$qb->select('*')->from('sites')->where('id = :qp12');
 
-		$this->assertStringContainsString(':qp12', $qb->getSQL());
+		self::assertStringContainsString(':qp12', $qb->getSQL());
 	}
 
 	public function testExpressionBuilderOutputPasses(): void
@@ -76,7 +76,7 @@ final class InlineValueEnforcementTest extends TestCase
 		$qb = $this->createQueryBuilder();
 		$qb->select('*')->from('sites')->where($qb->expr()->eq('id', 42));
 
-		$this->assertSame('SELECT * FROM sites WHERE id = :qp1', $qb->getSQL());
+		self::assertSame('SELECT * FROM sites WHERE id = :qp1', $qb->getSQL());
 	}
 
 	public function testRawExpressionIsAllowed(): void
@@ -84,7 +84,7 @@ final class InlineValueEnforcementTest extends TestCase
 		$qb = $this->createQueryBuilder();
 		$qb->select('*')->from('sites')->where($qb->expr()->raw('id = 42'));
 
-		$this->assertSame('SELECT * FROM sites WHERE id = 42', $qb->getSQL());
+		self::assertSame('SELECT * FROM sites WHERE id = 42', $qb->getSQL());
 	}
 
 	public function testSafetyCanBeDisabled(): void
@@ -92,7 +92,7 @@ final class InlineValueEnforcementTest extends TestCase
 		$qb = $this->createQueryBuilder(safetyEnabled: false);
 		$qb->select('*')->from('sites')->where('id = 42');
 
-		$this->assertSame('SELECT * FROM sites WHERE id = 42', $qb->getSQL());
+		self::assertSame('SELECT * FROM sites WHERE id = 42', $qb->getSQL());
 	}
 
 	public function testCompositeExpressionWithLiteralIsRejected(): void
@@ -172,7 +172,7 @@ final class InlineValueEnforcementTest extends TestCase
 		$qb = $this->createQueryBuilder();
 		$qb->select('*')->from('sites')->where('deleted_at IS NULL');
 
-		$this->assertSame('SELECT * FROM sites WHERE deleted_at IS NULL', $qb->getSQL());
+		self::assertSame('SELECT * FROM sites WHERE deleted_at IS NULL', $qb->getSQL());
 	}
 
 	public function testIsNotNullOperatorIsAllowed(): void
@@ -180,7 +180,7 @@ final class InlineValueEnforcementTest extends TestCase
 		$qb = $this->createQueryBuilder();
 		$qb->select('*')->from('sites')->where('published_at IS NOT NULL');
 
-		$this->assertSame('SELECT * FROM sites WHERE published_at IS NOT NULL', $qb->getSQL());
+		self::assertSame('SELECT * FROM sites WHERE published_at IS NOT NULL', $qb->getSQL());
 	}
 
 	public function testLikeWithEscapeCharIsParameterised(): void
@@ -188,7 +188,7 @@ final class InlineValueEnforcementTest extends TestCase
 		$qb = $this->createQueryBuilder();
 		$qb->select('*')->from('sites')->where($qb->expr()->like('name', 'A\\%', '\\'));
 
-		$this->assertStringContainsString('LIKE :qp1 ESCAPE :qp2', $qb->getSQL());
-		$this->assertSame(['qp1' => 'A\\%', 'qp2' => '\\'], $qb->getParameters());
+		self::assertStringContainsString('LIKE :qp1 ESCAPE :qp2', $qb->getSQL());
+		self::assertSame(['qp1' => 'A\\%', 'qp2' => '\\'], $qb->getParameters());
 	}
 }

@@ -204,7 +204,7 @@ final readonly class SemanticSearchConfig
 
 		$rawEnvProvider = strtolower(self::nonEmptyString($envDefaults['provider'] ?? null) ?? self::PROVIDER_OPENAI);
 		$envProvider = in_array($rawEnvProvider, self::ALLOWED_PROVIDERS, true) ? $rawEnvProvider : self::PROVIDER_OPENAI;
-		$rawEnvEndpoint = rtrim(trim((string) ($envDefaults['endpoint'] ?? '')), '/');
+		$rawEnvEndpoint = rtrim(trim($envDefaults['endpoint'] ?? ''), '/');
 		$envResolvedEndpoint = '' !== $rawEnvEndpoint ? $rawEnvEndpoint : self::DEFAULT_ENDPOINTS[$envProvider];
 
 		$provider = self::nonEmptyString($stored['provider'] ?? null)
@@ -227,7 +227,7 @@ final readonly class SemanticSearchConfig
 
 		$dimensions = isset($stored['dimensions']) && is_numeric($stored['dimensions'])
 			? (int) $stored['dimensions']
-			: (int) ($envDefaults['dimensions'] ?? 0);
+			: ($envDefaults['dimensions'] ?? 0);
 		if ($dimensions <= 0) {
 			$dimensions = self::DEFAULT_DIMENSIONS[$provider];
 		}
@@ -274,7 +274,7 @@ final readonly class SemanticSearchConfig
 			maxChunksPerObject: isset($stored['maxChunksPerObject']) && is_numeric($stored['maxChunksPerObject']) ? (int) $stored['maxChunksPerObject'] : 32,
 			queryTimeoutMs: isset($stored['queryTimeoutMs']) && is_numeric($stored['queryTimeoutMs'])
 				? (int) $stored['queryTimeoutMs']
-				: (int) ($envDefaults['queryTimeoutMs'] ?? 2500),
+				: ($envDefaults['queryTimeoutMs'] ?? 2500),
 			hybridIndexSlugs: $hybridIndexSlugs,
 			visionCaptioningEnabled: (bool) ($stored['visionCaptioningEnabled'] ?? false),
 			visionModel: is_string($stored['visionModel'] ?? null) ? $stored['visionModel'] : '',
@@ -425,8 +425,8 @@ final readonly class SemanticSearchConfig
 			throw new \InvalidArgumentException(sprintf('Field "%s" cannot contain query strings or URL fragments.', $field));
 		}
 
-		$scheme = strtolower((string) ($parts['scheme'] ?? ''));
-		$rawHostRaw = trim((string) ($parts['host'] ?? ''));
+		$scheme = strtolower($parts['scheme'] ?? '');
+		$rawHostRaw = trim($parts['host'] ?? '');
 		if (str_ends_with($rawHostRaw, '.')) {
 			throw new \InvalidArgumentException(sprintf('Field "%s" cannot contain a trailing dot in the hostname.', $field));
 		}

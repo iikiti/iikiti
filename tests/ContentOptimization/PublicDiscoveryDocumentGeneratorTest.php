@@ -46,7 +46,7 @@ final class PublicDiscoveryDocumentGeneratorTest extends TestCase
 
 	protected function setUp(): void
 	{
-		new SiteRegistry(new RequestStack(), $this->createStub(ManagerRegistry::class), new GuestApiTokenManager('test-secret'), 'api');
+		new SiteRegistry(new RequestStack(), self::createStub(ManagerRegistry::class), new GuestApiTokenManager('test-secret'), 'api');
 		while (SiteRegistry::hasCurrent()) {
 			SiteRegistry::popSite();
 		}
@@ -56,10 +56,10 @@ final class PublicDiscoveryDocumentGeneratorTest extends TestCase
 		$this->site->setProperty('name', 'Example Site');
 		SiteRegistry::pushSite($this->site);
 		$this->application = new Application();
-		$this->sites = $this->createStub(SiteRepository::class);
+		$this->sites = self::createStub(SiteRepository::class);
 		$this->sites->method('getApplicationBySite')->willReturn($this->application);
 		$this->settings = new ContentOptimizationSettings();
-		$this->pages = $this->createStub(PageRepository::class);
+		$this->pages = self::createStub(PageRepository::class);
 		$policy = new ResponseHeaderPolicy();
 		$this->headerStore = new ResponseHeaderStore($policy);
 	}
@@ -244,7 +244,7 @@ final class PublicDiscoveryDocumentGeneratorTest extends TestCase
 
 	private function generator(?SiteRepository $sites = null, ?TagAwareCacheInterface $cache = null): PublicDiscoveryDocumentGenerator
 	{
-		$entityManager = $this->createStub(\Doctrine\ORM\EntityManagerInterface::class);
+		$entityManager = self::createStub(\Doctrine\ORM\EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturn($this->sites);
 
 		return new PublicDiscoveryDocumentGenerator(

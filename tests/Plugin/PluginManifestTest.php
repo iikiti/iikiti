@@ -32,12 +32,12 @@ final class PluginManifestTest extends TestCase
 			'dependencies' => ['acme-core' => '^2.0'],
 		]));
 
-		$this->assertSame('acme-blog', $manifest->slug);
-		$this->assertSame('Acme\\Plugin\\Blog', $manifest->namespace);
-		$this->assertSame('1.2.3', $manifest->version);
-		$this->assertSame(PluginManifest::EDITION_PRO, $manifest->edition);
-		$this->assertSame(['acme-core' => '^2.0'], $manifest->dependencies);
-		$this->assertFalse($manifest->usesReservedVendor());
+		self::assertSame('acme-blog', $manifest->slug);
+		self::assertSame('Acme\\Plugin\\Blog', $manifest->namespace);
+		self::assertSame('1.2.3', $manifest->version);
+		self::assertSame(PluginManifest::EDITION_PRO, $manifest->edition);
+		self::assertSame(['acme-core' => '^2.0'], $manifest->dependencies);
+		self::assertFalse($manifest->usesReservedVendor());
 	}
 
 	public function testParsesAndSerializesActionDeclarations(): void
@@ -49,9 +49,9 @@ final class PluginManifestTest extends TestCase
 			],
 		]));
 
-		$this->assertSame(['security.firewall.inspect.sqli'], $manifest->actions);
-		$this->assertSame(['content.transform.minify.html'], $manifest->actionConflicts);
-		$this->assertSame([
+		self::assertSame(['security.firewall.inspect.sqli'], $manifest->actions);
+		self::assertSame(['content.transform.minify.html'], $manifest->actionConflicts);
+		self::assertSame([
 			'claims' => ['security.firewall.inspect.sqli'],
 			'conflicts' => ['content.transform.minify.html'],
 		], $manifest->toArray()['actions']);
@@ -61,11 +61,11 @@ final class PluginManifestTest extends TestCase
 	{
 		$manifest = PluginManifest::fromArray($this->validData());
 
-		$this->assertSame([], $manifest->actions);
-		$this->assertSame([], $manifest->actionConflicts);
-		$this->assertSame(PluginManifest::ACTIVATION_OPT_IN, $manifest->activationMode);
-		$this->assertSame(PluginManifest::SCOPE_SITE, $manifest->scope);
-		$this->assertSame([], $manifest->requiredBundles);
+		self::assertSame([], $manifest->actions);
+		self::assertSame([], $manifest->actionConflicts);
+		self::assertSame(PluginManifest::ACTIVATION_OPT_IN, $manifest->activationMode);
+		self::assertSame(PluginManifest::SCOPE_SITE, $manifest->scope);
+		self::assertSame([], $manifest->requiredBundles);
 	}
 
 	public function testParsesBuiltInLifecycleAndRequiredBundles(): void
@@ -76,9 +76,9 @@ final class PluginManifestTest extends TestCase
 			'required_bundles' => ['Acme\\Bundle\\ExtraBundle'],
 		]));
 
-		$this->assertSame(PluginManifest::ACTIVATION_DEFAULT_ON, $manifest->activationMode);
-		$this->assertSame(PluginManifest::SCOPE_BOTH, $manifest->scope);
-		$this->assertSame(['Acme\\Bundle\\ExtraBundle'], $manifest->requiredBundles);
+		self::assertSame(PluginManifest::ACTIVATION_DEFAULT_ON, $manifest->activationMode);
+		self::assertSame(PluginManifest::SCOPE_BOTH, $manifest->scope);
+		self::assertSame(['Acme\\Bundle\\ExtraBundle'], $manifest->requiredBundles);
 	}
 
 	public function testRejectsInvalidActivationMode(): void
@@ -142,7 +142,7 @@ final class PluginManifestTest extends TestCase
 			'bundle_class' => 'iikiti\\Extension\\Blog\\BlogBundle',
 		]));
 
-		$this->assertTrue($manifest->usesReservedVendor());
+		self::assertTrue($manifest->usesReservedVendor());
 	}
 
 	public function testFromFileReadsJson(): void
@@ -152,7 +152,7 @@ final class PluginManifestTest extends TestCase
 
 		try {
 			$manifest = PluginManifest::fromFile($path);
-			$this->assertSame('acme-blog', $manifest->slug);
+			self::assertSame('acme-blog', $manifest->slug);
 		} finally {
 			unlink($path);
 		}

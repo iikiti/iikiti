@@ -74,11 +74,11 @@ final class DbObjectLocaleNormalizerTest extends TestCase
 
 		$user = new User();
 		$user->setPreferredLocale($userLocale);
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
-		$applications = $this->createStub(ApplicationRegistry::class);
+		$applications = self::createStub(ApplicationRegistry::class);
 		$applications->method('hasCurrentApplication')->willReturn(false);
-		$provider = $this->createStub(ObjectPropertyDefinitionProviderInterface::class);
+		$provider = self::createStub(ObjectPropertyDefinitionProviderInterface::class);
 		$provider->method('getObjectPropertyDefinitions')->willReturn([
 			new ObjectPropertyDefinition('page', 'title', ['en', 'fr'], LocaleTag::fromString('en')),
 		]);

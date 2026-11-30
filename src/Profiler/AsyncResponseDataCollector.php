@@ -222,20 +222,20 @@ final class AsyncResponseDataCollector extends DataCollector
 
 		$sanitized = '';
 		if (isset($parts['scheme'])) {
-			$sanitized .= strtolower((string) $parts['scheme']).'://';
+			$sanitized .= strtolower($parts['scheme']).'://';
 		}
 		if (isset($parts['host'])) {
-			$sanitized .= (string) $parts['host'];
+			$sanitized .= $parts['host'];
 		}
 		if (isset($parts['port'])) {
 			$sanitized .= ':'.$parts['port'];
 		}
 
-		$path = (string) ($parts['path'] ?? '');
+		$path = $parts['path'] ?? '';
 		$path = preg_replace('#(/api/public/(?:assets/|sites/[^/?]+/assets/))[^/?]+(?=/|$)#i', '$1[redacted]', $path) ?? $path;
 		$sanitized .= $path;
 
-		$queryString = (string) ($parts['query'] ?? '');
+		$queryString = $parts['query'] ?? '';
 		if ([] !== $query) {
 			$additionalQuery = http_build_query($query, '', '&', PHP_QUERY_RFC3986);
 			if ('' !== $additionalQuery) {
@@ -255,7 +255,8 @@ final class AsyncResponseDataCollector extends DataCollector
 		return implode('&', array_map(static function (string $pair): string {
 			[$key, $value] = array_pad(explode('=', $pair, 2), 2, null);
 			$keyStr = (string) $key;
-			$components = preg_split('/[^a-zA-Z0-9]+|(?<=[a-z0-9])(?=[A-Z])/', urldecode($keyStr)) ?: [];
+			$splitComponents = preg_split('/[^a-zA-Z0-9]+|(?<=[a-z0-9])(?=[A-Z])/', urldecode($keyStr));
+			$components = false !== $splitComponents ? $splitComponents : [];
 			$sensitive = [] !== array_intersect(array_map('strtolower', $components), self::SENSITIVE_QUERY_COMPONENTS);
 			if (null === $value || !$sensitive) {
 				return $pair;

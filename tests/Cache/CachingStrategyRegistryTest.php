@@ -13,21 +13,21 @@ final class CachingStrategyRegistryTest extends TestCase
 		$noCache = new NoCacheStrategy();
 		$registry = new CachingStrategyRegistry([$noCache], 'none');
 
-		$this->assertTrue($registry->hasStrategy('none'));
-		$this->assertSame($noCache, $registry->getStrategy('none'));
-		$this->assertSame('none', $registry->getDefaultStrategy());
+		self::assertTrue($registry->hasStrategy('none'));
+		self::assertSame($noCache, $registry->getStrategy('none'));
+		self::assertSame('none', $registry->getDefaultStrategy());
 	}
 
 	public function testRuntimeRegistration(): void
 	{
 		$registry = new CachingStrategyRegistry();
-		$this->assertFalse($registry->hasStrategy('none'));
+		self::assertFalse($registry->hasStrategy('none'));
 
 		$noCache = new NoCacheStrategy();
 		$registry->register('none', $noCache);
 
-		$this->assertTrue($registry->hasStrategy('none'));
-		$this->assertSame($noCache, $registry->getStrategy('none'));
+		self::assertTrue($registry->hasStrategy('none'));
+		self::assertSame($noCache, $registry->getStrategy('none'));
 	}
 
 	public function testRuntimeRegistrationReplacesExisting(): void
@@ -39,7 +39,7 @@ final class CachingStrategyRegistryTest extends TestCase
 		$registry->register('none', $first);
 		$registry->register('none', $second);
 
-		$this->assertSame($second, $registry->getStrategy('none'));
+		self::assertSame($second, $registry->getStrategy('none'));
 	}
 
 	public function testUnregister(): void
@@ -49,23 +49,23 @@ final class CachingStrategyRegistryTest extends TestCase
 
 		$registry->unregister('none');
 
-		$this->assertFalse($registry->hasStrategy('none'));
-		$this->assertNull($registry->getStrategy('none'));
+		self::assertFalse($registry->hasStrategy('none'));
+		self::assertNull($registry->getStrategy('none'));
 	}
 
 	public function testGetStrategyReturnsNullForUnknown(): void
 	{
 		$registry = new CachingStrategyRegistry();
-		$this->assertNull($registry->getStrategy('unknown'));
+		self::assertNull($registry->getStrategy('unknown'));
 	}
 
 	public function testSetDefaultStrategy(): void
 	{
 		$registry = new CachingStrategyRegistry([], 'doctrine_result_cache');
-		$this->assertSame('doctrine_result_cache', $registry->getDefaultStrategy());
+		self::assertSame('doctrine_result_cache', $registry->getDefaultStrategy());
 
 		$registry->setDefaultStrategy('none');
-		$this->assertSame('none', $registry->getDefaultStrategy());
+		self::assertSame('none', $registry->getDefaultStrategy());
 	}
 
 	public function testGetAvailableStrategiesReturnsMetadata(): void
@@ -73,11 +73,11 @@ final class CachingStrategyRegistryTest extends TestCase
 		$registry = new CachingStrategyRegistry([new NoCacheStrategy()], 'none');
 
 		$available = $registry->getAvailableStrategies();
-		$this->assertCount(1, $available);
+		self::assertCount(1, $available);
 
 		$metadata = $available[0];
-		$this->assertSame('none', $metadata->name);
-		$this->assertSame('Disabled', $metadata->label);
-		$this->assertSame([], $metadata->capabilities);
+		self::assertSame('none', $metadata->name);
+		self::assertSame('Disabled', $metadata->label);
+		self::assertSame([], $metadata->capabilities);
 	}
 }

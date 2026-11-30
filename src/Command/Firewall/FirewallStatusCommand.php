@@ -44,7 +44,7 @@ final class FirewallStatusCommand extends Command
 		$siteOption = $input->getOption('site');
 		$siteId = null;
 		if (null !== $siteOption) {
-			if (!is_string($siteOption) || !preg_match('/^(0|[1-9][0-9]{0,19})$/D', $siteOption)) {
+			if (!is_string($siteOption) || 1 !== preg_match('/^(0|[1-9][0-9]{0,19})$/D', $siteOption)) {
 				$io->error('The --site option must be a non-negative integer.');
 
 				return Command::FAILURE;

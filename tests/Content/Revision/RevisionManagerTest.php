@@ -129,7 +129,7 @@ final class RevisionManagerTest extends TestCase
 			new BlockTypeRegistry([]),
 			$twig,
 			new QueryExecutor([]),
-			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
 			new PlainCssCompiler(),
 		);
 		$preview = new RevisionPreviewRenderer($renderer);
@@ -162,7 +162,7 @@ final class RevisionManagerTest extends TestCase
 
 	private function user(int $id): User
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getId')->willReturn($id);
 		$user->method('getUsername')->willReturn('editor-'.$id);
 
@@ -171,7 +171,7 @@ final class RevisionManagerTest extends TestCase
 
 	private function manager(Template $template, bool $canWrite, bool $canPublish): RevisionManager
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('quoteSingleIdentifier')->willReturnCallback(static fn (string $n): string => '"'.$n.'"');
 		$connection->method('quote')->willReturnCallback(static fn (string $v): string => "'".$v."'");
 		$connection->method('fetchOne')->willReturnCallback(function (string $sql, array $params = []) use ($template): mixed {
@@ -186,10 +186,10 @@ final class RevisionManagerTest extends TestCase
 		});
 		$names = new DatabaseTableNameResolver($connection);
 
-		$tplRepo = $this->createStub(TemplateRepository::class);
+		$tplRepo = self::createStub(TemplateRepository::class);
 		$tplRepo->method('find')->willReturn($template);
 
-		$revRepo = $this->createStub(ContentRevisionRepository::class);
+		$revRepo = self::createStub(ContentRevisionRepository::class);
 		$revRepo->method('findOneByNumber')->willReturnCallback(fn ($s, $t, $id, int $num): ?ContentRevision => $this->stored[$num] ?? null);
 		$revRepo->method('findLatest')->willReturnCallback(fn (): ?ContentRevision => [] === $this->stored ? null : $this->stored[array_key_last($this->stored)]);
 		$revRepo->method('findLatestByState')->willReturnCallback(function ($s, $t, $id, RevisionState $state): ?ContentRevision {
@@ -198,7 +198,7 @@ final class RevisionManagerTest extends TestCase
 			return [] === $filtered ? null : $filtered[array_key_last($filtered)];
 		});
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 		$em->method('wrapInTransaction')->willReturnCallback(static fn (callable $fn): mixed => $fn($em));
 		$em->method('getRepository')->willReturn($tplRepo);
@@ -209,20 +209,20 @@ final class RevisionManagerTest extends TestCase
 		});
 		$em->method('find')->willReturn(null);
 
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturnCallback(
 			static fn (User $u, string $obj, string $action): bool => 'publish' === $action ? $canPublish : $canWrite,
 		);
-		$roleHierarchy = $this->createStub(\Symfony\Component\Security\Core\Role\RoleHierarchyInterface::class);
+		$roleHierarchy = self::createStub(\Symfony\Component\Security\Core\Role\RoleHierarchyInterface::class);
 		$roleHierarchy->method('getReachableRoleNames')->willReturn(['ROLE_SUPER_ADMIN']);
-		$siteAccess = new \iikiti\CMS\Security\SiteAccessPolicy($this->createStub(\iikiti\CMS\Repository\Object\SiteRepository::class), $roleHierarchy);
+		$siteAccess = new \iikiti\CMS\Security\SiteAccessPolicy(self::createStub(\iikiti\CMS\Repository\Object\SiteRepository::class), $roleHierarchy);
 		$policy = new ContentAccessPolicy($checker, $siteAccess);
 		$targets = new RevisionTargetRegistry([new TemplateRevisionTarget($em, $policy)]);
 		$lock = new ContentTargetLock($em, $targets, new SitePartitionManager($connection, $names), $names);
 		$recorder = new RevisionRecorder($em, new RevisionNumberAllocator($connection, $names), $revRepo, 600);
 
 		$poolValues = [];
-		$pool = $this->createStub(CacheItemPoolInterface::class);
+		$pool = self::createStub(CacheItemPoolInterface::class);
 		$pool->method('getItem')->willReturnCallback(function (string $k) use (&$poolValues): CacheItemInterface {
 			return new class($k, $poolValues) implements CacheItemInterface {
 				/** @param array<string,mixed> $v */
@@ -241,7 +241,7 @@ final class RevisionManagerTest extends TestCase
 			new BlockTypeRegistry([]),
 			new Environment(new ArrayLoader([])),
 			new QueryExecutor([]),
-			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
 			new PlainCssCompiler(),
 		);
 

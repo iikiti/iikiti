@@ -40,7 +40,7 @@ final readonly class PublicFragmentController
 		$params = $this->params($request);
 		$result = ($this->fragmentRuntime)()->render($provider, new FragmentContext(
 			SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null,
-			(string) $request->headers->get('X-SITE-LOCALE', $request->getLocale()),
+			$request->headers->get('X-SITE-LOCALE', $request->getLocale()),
 			$params,
 		));
 

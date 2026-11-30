@@ -38,7 +38,7 @@ final class DigitalAssetOrganizationManagerTest extends TestCase
 		$newParent = new DigitalAssetFolder('Archive');
 		$this->assignId($newParent, 4);
 
-		$folders = $this->createStub(DigitalAssetFolderRepository::class);
+		$folders = self::createStub(DigitalAssetFolderRepository::class);
 		$folders->method('findByParentAndSlug')->willReturn(null);
 		$folders->method('find')->willReturnMap([
 			['4', null, null, [], $newParent],
@@ -77,10 +77,10 @@ final class DigitalAssetOrganizationManagerTest extends TestCase
 		$grandchild = new DigitalAssetFolder('Grandchild', $child);
 		$this->assignId($grandchild, 3);
 
-		$folders = $this->createStub(DigitalAssetFolderRepository::class);
+		$folders = self::createStub(DigitalAssetFolderRepository::class);
 		$folders->method('find')->willReturn($grandchild);
 
-		$manager = $this->createManager($this->createStub(EntityManagerInterface::class), folders: $folders);
+		$manager = $this->createManager(self::createStub(EntityManagerInterface::class), folders: $folders);
 		$admin = $this->user([0 => ['ROLE_SYSTEM']], 99);
 
 		$this->expectException(\InvalidArgumentException::class);
@@ -100,7 +100,7 @@ final class DigitalAssetOrganizationManagerTest extends TestCase
 		$this->assignId($ownSiteFolder, 3);
 		$ownSiteFolder->setAccessSites([$siteA]);
 
-		$manager = $this->createManager($this->createStub(EntityManagerInterface::class));
+		$manager = $this->createManager(self::createStub(EntityManagerInterface::class));
 		$siteAdmin = $this->user(['10' => ['ROLE_ADMIN']], 5);
 
 		self::assertFalse($manager->canManageFolder($siteAdmin, $globalFolder));
@@ -118,7 +118,7 @@ final class DigitalAssetOrganizationManagerTest extends TestCase
 		$existing = new DigitalAssetTag('Product Shots', 'asset', 'product-shots');
 		$this->assignId($existing, 42);
 
-		$tags = $this->createStub(DigitalAssetTagRepository::class);
+		$tags = self::createStub(DigitalAssetTagRepository::class);
 		$tags->method('findOneByNamespaceAndSlug')->willReturnMap([
 			['asset', 'product-shots', $existing],
 			['asset', 'new-tag', null],
@@ -147,13 +147,13 @@ final class DigitalAssetOrganizationManagerTest extends TestCase
 		$this->assignId($assetB, 100);
 		$assetB->setAccessSites([$siteB]);
 
-		$assets = $this->createStub(DigitalAssetRepository::class);
+		$assets = self::createStub(DigitalAssetRepository::class);
 		$assets->method('find')->willReturn($assetB);
 
 		$collection = new DigitalAssetCollection('Featured');
 		$this->assignId($collection, 1);
 
-		$manager = $this->createManager($this->createStub(EntityManagerInterface::class), assets: $assets);
+		$manager = $this->createManager(self::createStub(EntityManagerInterface::class), assets: $assets);
 		$siteAdmin = $this->user(['10' => ['ROLE_ADMIN']], 5);
 
 		$this->expectException(AccessDeniedHttpException::class);
@@ -181,7 +181,7 @@ final class DigitalAssetOrganizationManagerTest extends TestCase
 		$tag = new DigitalAssetTag('Featured');
 		$this->assignId($tag, 5);
 
-		$manager = $this->createManager($this->createStub(EntityManagerInterface::class));
+		$manager = $this->createManager(self::createStub(EntityManagerInterface::class));
 		$siteAdmin = $this->user(['10' => ['ROLE_ADMIN']], 5);
 		$globalAdmin = $this->user([0 => ['ROLE_SYSTEM']], 99);
 
@@ -223,7 +223,7 @@ final class DigitalAssetOrganizationManagerTest extends TestCase
 		$ownCollection->setCreatorId(5);
 		$ownCollection->addAsset($assetA);
 
-		$collections = $this->createStub(DigitalAssetCollectionRepository::class);
+		$collections = self::createStub(DigitalAssetCollectionRepository::class);
 		$collections->method('findBySlug')->willReturn(null);
 
 		$em = $this->createMock(EntityManagerInterface::class);
@@ -252,11 +252,11 @@ final class DigitalAssetOrganizationManagerTest extends TestCase
 		$this->assignId($restrictedChild, 2);
 		$restrictedChild->setAccessSites([$siteA, $siteB]);
 
-		$foldersBlocked = $this->createStub(DigitalAssetFolderRepository::class);
+		$foldersBlocked = self::createStub(DigitalAssetFolderRepository::class);
 		$foldersBlocked->method('findChildren')->willReturn([$restrictedChild]);
 		$foldersBlocked->method('findDescendantsByPathPrefix')->willReturn([$restrictedChild]);
 
-		$managerBlocked = $this->createManager($this->createStub(EntityManagerInterface::class), folders: $foldersBlocked);
+		$managerBlocked = $this->createManager(self::createStub(EntityManagerInterface::class), folders: $foldersBlocked);
 		$siteAdmin = $this->user(['10' => ['ROLE_ADMIN']], 5);
 
 		try {
@@ -273,7 +273,7 @@ final class DigitalAssetOrganizationManagerTest extends TestCase
 		$existingRootHero = new DigitalAssetFolder('Hero');
 		$this->assignId($existingRootHero, 4);
 
-		$foldersOk = $this->createStub(DigitalAssetFolderRepository::class);
+		$foldersOk = self::createStub(DigitalAssetFolderRepository::class);
 		$foldersOk->method('findChildren')->willReturn([$child]);
 		$foldersOk->method('findDescendantsByPathPrefix')->willReturn([]);
 		$foldersOk->method('findByParentAndSlug')->willReturnCallback(
@@ -299,19 +299,19 @@ final class DigitalAssetOrganizationManagerTest extends TestCase
 		?DigitalAssetTagRepository $tags = null,
 		?DigitalAssetRepository $assets = null,
 	): DigitalAssetOrganizationManager {
-		$siteRepo = $this->createStub(SiteRepository::class);
-		$hierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$siteRepo = self::createStub(SiteRepository::class);
+		$hierarchy = self::createStub(RoleHierarchyInterface::class);
 		$hierarchy->method('getReachableRoleNames')->willReturnCallback(static fn (array $roles): array => array_values($roles));
 		$policy = new DigitalAssetAccessPolicy($siteRepo, $hierarchy);
 
 		return new DigitalAssetOrganizationManager(
 			$em,
-			$folders ?? $this->createStub(DigitalAssetFolderRepository::class),
-			$collections ?? $this->createStub(DigitalAssetCollectionRepository::class),
-			$tags ?? $this->createStub(DigitalAssetTagRepository::class),
-			$assets ?? $this->createStub(DigitalAssetRepository::class),
+			$folders ?? self::createStub(DigitalAssetFolderRepository::class),
+			$collections ?? self::createStub(DigitalAssetCollectionRepository::class),
+			$tags ?? self::createStub(DigitalAssetTagRepository::class),
+			$assets ?? self::createStub(DigitalAssetRepository::class),
 			$siteRepo,
-			$this->createStub(SiteRegistry::class),
+			self::createStub(SiteRegistry::class),
 			$policy,
 		);
 	}

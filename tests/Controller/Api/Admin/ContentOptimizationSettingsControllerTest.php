@@ -288,8 +288,8 @@ final class ContentOptimizationSettingsControllerTest extends TestCase
 	): ContentOptimizationSettingsController
 	{
 		$user = $this->createMock(User::class);
-		$user->method('getGlobalRoles')->willReturn(UserRoleManager::convertStringsToEnums(array_combine($globalRoles, $globalRoles) ?: []));
-		$user->method('getRegistrationRoles')->willReturn(UserRoleManager::convertStringsToEnums(array_combine($siteRoles, $siteRoles) ?: []));
+		$user->method('getGlobalRoles')->willReturn(UserRoleManager::convertStringsToEnums([] !== $globalRoles ? array_combine($globalRoles, $globalRoles) : []));
+		$user->method('getRegistrationRoles')->willReturn(UserRoleManager::convertStringsToEnums([] !== $siteRoles ? array_combine($siteRoles, $siteRoles) : []));
 		$security = $this->createMock(Security::class);
 		$security->method('getUser')->willReturn($user);
 		$roles = new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN'], 'ROLE_ADMIN' => ['ROLE_SITE_MANAGER']]);

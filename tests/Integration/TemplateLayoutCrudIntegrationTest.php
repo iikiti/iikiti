@@ -174,7 +174,7 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 
 		$publishedQb = $repository->createQueryBuilder('o', null, ['filterBySite' => false, 'filterByPublished' => true]);
 		$publishedQuery = $publishedQb->getQuery();
-		self::assertStringContainsString(':_pubPublished', (string) $publishedQuery->getDQL());
+		self::assertStringContainsString(':_pubPublished', $publishedQuery->getDQL());
 		self::assertTrue($publishedQuery->getParameter('_pubPublished')?->getValue());
 
 		$user = new \iikiti\CMS\Entity\Object\User();

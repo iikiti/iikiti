@@ -111,6 +111,6 @@ class PluginRegistry
 			return null;
 		}
 
-		return $this->paths[$slug] ?: null;
+		return '' !== $this->paths[$slug] ? $this->paths[$slug] : null;
 	}
 }

@@ -91,7 +91,7 @@ class BatchSchedule
 	public function update(string $name, string $providerKey, string $cronExpression, string $timezone, string $scope, int|string|null $siteId, array $options, bool $enabled, bool $allowOverlap): void
 	{
 		$name = trim($name);
-		if ('' === $name || mb_strlen($name) > 128 || !preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $providerKey)) {
+		if ('' === $name || mb_strlen($name) > 128 || 1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $providerKey)) {
 			throw new \InvalidArgumentException('Schedule name or provider key is invalid.');
 		}
 		if (!in_array($scope, ['site', 'global'], true) || ('site' === $scope && null === $siteId) || ('global' === $scope && null !== $siteId)) {

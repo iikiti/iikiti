@@ -281,7 +281,7 @@ final class FirewallBotChallengeIntegrationTest extends TestCase
 			$applicationRole,
 		);
 
-		$event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
+		$event = new RequestEvent(self::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
 		$subscriber->onKernelRequest($event);
 
 		return [$event, $securityEvents];
@@ -289,10 +289,10 @@ final class FirewallBotChallengeIntegrationTest extends TestCase
 
 	private function detector(): FirewallBotDetector
 	{
-		$automations = $this->createStub(FirewallTrustedAutomationRepository::class);
+		$automations = self::createStub(FirewallTrustedAutomationRepository::class);
 		$automations->method('findForSiteAndGlobal')->willReturn([]);
 
-		$dns = $this->createStub(DnsLookupInterface::class);
+		$dns = self::createStub(DnsLookupInterface::class);
 		$dns->method('reverseLookup')->willReturn(null);
 		$fcrdns = new FirewallFcrdnsVerifier($dns, $this->cache);
 		$verifier = new FirewallBotVerifier(
@@ -331,7 +331,7 @@ final class FirewallBotChallengeIntegrationTest extends TestCase
 
 	private function ipRuleStore(): FirewallIpRuleStore
 	{
-		return new FirewallIpRuleStore($this->createStub(FirewallIpRuleRepository::class), $this->matcherCache, new NullLogger());
+		return new FirewallIpRuleStore(self::createStub(FirewallIpRuleRepository::class), $this->matcherCache, new NullLogger());
 	}
 
 	private function seedMatcher(FirewallIpMatcher $matcher): void
@@ -343,9 +343,9 @@ final class FirewallBotChallengeIntegrationTest extends TestCase
 
 	private function autoBans(): FirewallAutoBanManager
 	{
-		$bans = $this->createStub(FirewallIpBanRepository::class);
+		$bans = self::createStub(FirewallIpBanRepository::class);
 		$bans->method('findActiveOneByCidr')->willReturn(null);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 
 		return new FirewallAutoBanManager($bans, $entityManager, $this->ipRuleStore(), $this->cache, new NullLogger());
 	}
@@ -360,7 +360,8 @@ final class FirewallBotChallengeIntegrationTest extends TestCase
 		if (!is_dir($path)) {
 			return;
 		}
-		foreach (scandir($path) ?: [] as $entry) {
+		$entries = scandir($path);
+		foreach (false !== $entries ? $entries : [] as $entry) {
 			if ('.' === $entry || '..' === $entry) {
 				continue;
 			}

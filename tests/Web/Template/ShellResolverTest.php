@@ -14,7 +14,7 @@ final class ShellResolverTest extends TestCase
 {
 	private function context(int $siteId = 1): TemplateResolutionContext
 	{
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getId')->willReturn($siteId);
 
 		return new TemplateResolutionContext(site: $site);
@@ -26,7 +26,7 @@ final class ShellResolverTest extends TestCase
 
 		$resolved = $resolver->resolve([], $this->context());
 
-		$this->assertSame([], $resolved);
+		self::assertSame([], $resolved);
 	}
 
 	public function testRendersAllMatchingShellsInAscendingPriorityOrder(): void
@@ -39,7 +39,7 @@ final class ShellResolverTest extends TestCase
 
 		$resolved = $resolver->resolve($shells, $this->context());
 
-		$this->assertSame(['low', 'high'], array_column($resolved, 'id'));
+		self::assertSame(['low', 'high'], array_column($resolved, 'id'));
 	}
 
 	public function testSkipsShellWhenNoRuleMatches(): void
@@ -49,7 +49,7 @@ final class ShellResolverTest extends TestCase
 			['id' => 'other-site', 'role' => 'footer', 'priority' => 0, 'display_rules' => [['rule' => 'site', 'config' => ['site_id' => 2]]]],
 		];
 
-		$this->assertSame([], $resolver->resolve($shells, $this->context(1)));
+		self::assertSame([], $resolver->resolve($shells, $this->context(1)));
 	}
 
 	public function testSkipsDisabledShells(): void
@@ -59,7 +59,7 @@ final class ShellResolverTest extends TestCase
 			['id' => 'off', 'role' => 'footer', 'enabled' => false, 'priority' => 0, 'display_rules' => [['rule' => 'site', 'config' => ['site_id' => 1]]]],
 		];
 
-		$this->assertSame([], $resolver->resolve($shells, $this->context()));
+		self::assertSame([], $resolver->resolve($shells, $this->context()));
 	}
 
 	public function testUnknownRuleDoesNotMatch(): void
@@ -69,6 +69,6 @@ final class ShellResolverTest extends TestCase
 			['id' => 'plugin', 'role' => 'footer', 'priority' => 0, 'display_rules' => [['rule' => 'not_registered', 'config' => []]]],
 		];
 
-		$this->assertSame([], $resolver->resolve($shells, $this->context()));
+		self::assertSame([], $resolver->resolve($shells, $this->context()));
 	}
 }

@@ -97,7 +97,7 @@ final readonly class FirewallBotDetector
 	/** @param array<string,mixed> $botsConfig */
 	private function knownBot(Request $request, string $clientIp, array $botsConfig): ?FirewallBotEvaluationResult
 	{
-		$userAgent = (string) $request->headers->get('User-Agent', '');
+		$userAgent = $request->headers->get('User-Agent', '');
 		$bot = $this->catalog->matchUserAgent($userAgent);
 		if (null === $bot) {
 			return null;
@@ -162,7 +162,7 @@ final readonly class FirewallBotDetector
 
 	private function claimsBrowser(Request $request): bool
 	{
-		$userAgent = (string) $request->headers->get('User-Agent', '');
+		$userAgent = $request->headers->get('User-Agent', '');
 
 		return str_starts_with($userAgent, self::BROWSER_UA_PREFIX);
 	}

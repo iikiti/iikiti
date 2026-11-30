@@ -128,7 +128,7 @@ final class UserSiteContextSubscriberTest extends TestCase
 
 	private function subscriber(): UserSiteContextSubscriber
 	{
-		return new UserSiteContextSubscriber($this->createStub(SiteRegistry::class));
+		return new UserSiteContextSubscriber(self::createStub(SiteRegistry::class));
 	}
 
 	private function siteWithId(int $id): Site

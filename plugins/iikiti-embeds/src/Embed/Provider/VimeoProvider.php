@@ -26,7 +26,7 @@ final class VimeoProvider implements EmbedProviderInterface
 
 		return '<div class="iikiti-embed iikiti-embed--video" data-aspect-ratio="'.
 			htmlspecialchars($ratio, ENT_QUOTES).'">'.
-			'<iframe src="https://player.vimeo.com/video/'.rawurlencode((string) $id).
+			'<iframe src="https://player.vimeo.com/video/'.rawurlencode($id).
 			'" class="iikiti-embed__iframe" allowfullscreen loading="lazy" '.
 			'referrerpolicy="no-referrer" title="Vimeo video"></iframe>'.
 			'</div>';
@@ -34,7 +34,7 @@ final class VimeoProvider implements EmbedProviderInterface
 
 	private function extractId(string $url): ?string
 	{
-		if (preg_match('#vimeo\.com/(?:[0-9a-f]+/)?(\d+)#i', $url, $m)) {
+		if (1 === preg_match('#vimeo\.com/(?:[0-9a-f]+/)?(\d+)#i', $url, $m)) {
 			return $m[1];
 		}
 

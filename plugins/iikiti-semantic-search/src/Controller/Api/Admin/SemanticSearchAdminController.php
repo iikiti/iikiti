@@ -314,7 +314,7 @@ final class SemanticSearchAdminController extends AbstractController
 		}
 
 		$this->auditRecorder?->record(
-			summary: sprintf('Triggered Semantic Search embedding backfill (%s) for Application #%s', implode(', ', $queued) ?: 'none', (string) ($application->getId() ?? '0')),
+			summary: sprintf('Triggered Semantic Search embedding backfill (%s) for Application #%s', [] !== $queued ? implode(', ', $queued) : 'none', (string) ($application->getId() ?? '0')),
 			action: 'triggered_backfill',
 			objectType: 'Application',
 			objectId: $application->getId(),

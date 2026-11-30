@@ -57,8 +57,8 @@ final readonly class LocalizedPropertyIndexQuery
 
 		$ordered = [];
 		foreach ($ids as $id) {
-			if (isset($byId[(string) $id])) {
-				$ordered[] = $byId[(string) $id];
+			if (isset($byId[$id])) {
+				$ordered[] = $byId[$id];
 			}
 		}
 
@@ -299,7 +299,7 @@ final readonly class LocalizedPropertyIndexQuery
 		}
 		$parts = explode('\\', $type);
 
-		return strtolower((string) end($parts));
+		return strtolower(end($parts));
 	}
 
 	private function propertyName(string $field): ?string

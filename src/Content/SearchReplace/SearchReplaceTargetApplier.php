@@ -151,7 +151,7 @@ final readonly class SearchReplaceTargetApplier
 					$outcome['error'] = $pubOutcome['error'] ?? 'Approval workflow required before publishing.';
 				}
 			}
-			$this->presence->setContentReplaced($type, $id, (int) $outcome['epoch'], (int) $outcome['revisionNumber'], $user->getUsername());
+			$this->presence->setContentReplaced($type, $id, $outcome['epoch'], $outcome['revisionNumber'], $user->getUsername());
 			$this->auditRecorder?->record(
 				summary: sprintf('Replaced %d occurrence(s) in %s #%d', $outcome['replacedCount'], $type, $id),
 				action: 'updated',

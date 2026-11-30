@@ -53,7 +53,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 {
 	public function testSiteScopedAdminIsDenied(): void
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getGlobalRoles')->willReturn([]);
 
 		['controller' => $controller] = $this->createControllerBundle($user, pluginActive: true);
@@ -64,7 +64,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 
 	public function testInactivePluginReturnsNotFound(): void
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getGlobalRoles')->willReturn([UserRoleEnum::from('ROLE_SUPER_ADMIN')]);
 
 		['controller' => $controller] = $this->createControllerBundle($user, pluginActive: false);
@@ -75,7 +75,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 
 	public function testUpdateConfigStoresSecretViaSecretsApiAndAuditsWithoutLeakingKey(): void
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getGlobalRoles')->willReturn([UserRoleEnum::from('ROLE_SUPER_ADMIN')]);
 
 		$audit = $this->createMock(AuditRecorder::class);
@@ -121,7 +121,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 
 	public function testBackfillInitializesAndDispatchesAsyncMessages(): void
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getGlobalRoles')->willReturn([UserRoleEnum::from('ROLE_SUPER_ADMIN')]);
 
 		$bus = $this->createMock(MessageBusInterface::class);
@@ -148,7 +148,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 
 	public function testRequiresKeyReentryWhenChangingProviderOrEndpointWithStoredSecretAndEnforcesSudoAttributes(): void
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getGlobalRoles')->willReturn([UserRoleEnum::from('ROLE_SUPER_ADMIN')]);
 
 		[
@@ -158,7 +158,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 		] = $this->createControllerBundle(
 			$user,
 			pluginActive: true,
-			bus: $this->createStub(MessageBusInterface::class),
+			bus: self::createStub(MessageBusInterface::class),
 			envApiKey: 'sk-existing',
 		);
 
@@ -204,7 +204,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 
 	public function testRequiresKeyReentryWhenChangingEndpointOrProviderWithEnvApiKey(): void
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getGlobalRoles')->willReturn([UserRoleEnum::from('ROLE_SUPER_ADMIN')]);
 
 		['controller' => $controller] = $this->createControllerBundle(
@@ -275,14 +275,14 @@ final class SemanticSearchAdminControllerTest extends TestCase
 		?MessageBusInterface $bus = null,
 		string $envApiKey = '',
 	): array {
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$connection->method('quote')->willReturnCallback(static fn (mixed $v): string => "'".(string) $v."'");
 		$connection->method('fetchAssociative')->willReturn(['default_version' => '0.8.0', 'installed_version' => '0.8.0']);
 		$connection->method('fetchOne')->willReturn(1);
 
 		$storedKeys = [];
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 		$em->method('persist')->willReturnCallback(static function (object $entity) use (&$storedKeys): void {
 			if ($entity instanceof SecretSiteKey) {
@@ -307,7 +307,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 		}
 		$app->setConfiguration($config);
 
-		$appRepo = $this->createStub(ApplicationRepository::class);
+		$appRepo = self::createStub(ApplicationRepository::class);
 		$appRepo->method('findOneBy')->willReturn($app);
 
 		$registry = new PluginRegistry();
@@ -324,8 +324,8 @@ final class SemanticSearchAdminControllerTest extends TestCase
 
 		$checker = new PluginActivationChecker(
 			$registry,
-			$this->createStub(SiteRegistry::class),
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(SiteRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 		);
 
@@ -334,7 +334,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 		$schemaManager = new VectorSchemaManager($em, $tableNames, $sqlHelper);
 
 		$resolver = new SemanticSearchConfigResolver(
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 			$secretsApi,
 			'openai',
@@ -345,18 +345,18 @@ final class SemanticSearchAdminControllerTest extends TestCase
 		);
 
 		$frontendIndex = new SearchIndex('frontend', 'Frontend');
-		$indexRepo = $this->createStub(SearchIndexRepository::class);
+		$indexRepo = self::createStub(SearchIndexRepository::class);
 		$indexRepo->method('findBy')->willReturn([$frontendIndex]);
 		$indexRepo->method('findBySlug')->willReturnCallback(static fn (string $slug): ?SearchIndex => 'frontend' === $slug ? $frontendIndex : null);
 
-		$authChecker = $this->createStub(AuthorizationCheckerInterface::class);
+		$authChecker = self::createStub(AuthorizationCheckerInterface::class);
 		$authChecker->method('isGranted')->willReturn(true);
-		$tokenStorage = $this->createStub(TokenStorageInterface::class);
-		$token = $this->createStub(TokenInterface::class);
+		$tokenStorage = self::createStub(TokenStorageInterface::class);
+		$token = self::createStub(TokenInterface::class);
 		$token->method('getUser')->willReturn($user);
 		$tokenStorage->method('getToken')->willReturn($token);
 
-		$container = $this->createStub(ContainerInterface::class);
+		$container = self::createStub(ContainerInterface::class);
 		$container->method('has')->willReturnCallback(static fn (string $id): bool => in_array($id, ['security.authorization_checker', 'security.token_storage'], true));
 		$container->method('get')->willReturnCallback(static fn (string $id): mixed => match ($id) {
 			'security.authorization_checker' => $authChecker,
@@ -366,7 +366,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 
 		$mockHttp = new MockHttpClient([new MockResponse('{}')]);
 		$controller = new SemanticSearchAdminController(
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 			$em,
 			$secretsApi,
@@ -374,7 +374,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 			$schemaManager,
 			new EmbeddingProviderRegistry([new OpenAiCompatibleEmbeddingProvider($mockHttp)]),
 			$indexRepo,
-			new SiteAccessPolicy($this->createStub(SiteRepository::class), new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']])),
+			new SiteAccessPolicy(self::createStub(SiteRepository::class), new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']])),
 			$checker,
 			$bus,
 			$audit,

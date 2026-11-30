@@ -141,7 +141,9 @@ class ContentPreviewLinkController extends AppController
 		} catch (NotFoundHttpException $e) {
 			return $this->json(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
 		} catch (AccessDeniedHttpException $e) {
-			return $this->json(['error' => $e->getMessage() ?: 'Forbidden'], Response::HTTP_FORBIDDEN);
+			$msg = $e->getMessage();
+
+			return $this->json(['error' => '' !== $msg ? $msg : 'Forbidden'], Response::HTTP_FORBIDDEN);
 		} catch (\InvalidArgumentException $e) {
 			return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
 		}
@@ -151,13 +153,13 @@ class ContentPreviewLinkController extends AppController
 	{
 		$validated = filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => PHP_INT_MAX]]);
 
-		return false === $validated ? null : (int) $validated;
+		return false === $validated ? null : $validated;
 	}
 
 	/** @return array<string,mixed> */
 	private function payload(Request $request): array
 	{
-		$decoded = json_decode((string) $request->getContent(), true);
+		$decoded = json_decode($request->getContent(), true);
 
 		return is_array($decoded) ? $decoded : [];
 	}

@@ -59,7 +59,7 @@ class ContentTypeAdminController extends AppController
 		if (!$user instanceof User || !$permissionChecker->canAccess($user, 'ContentTypeDefinition', 'write')) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
@@ -71,7 +71,7 @@ class ContentTypeAdminController extends AppController
 		}
 
 		$slug = strtolower(trim((string) ($payload['slug'] ?? '')));
-		if (!preg_match('/^[a-z][a-z0-9_]{1,60}$/', $slug)) {
+		if (1 !== preg_match('/^[a-z][a-z0-9_]{1,60}$/', $slug)) {
 			return $this->json(['error' => 'Content type slug must match /^[a-z][a-z0-9_]{1,60}$/.'], Response::HTTP_BAD_REQUEST);
 		}
 		$label = trim((string) ($payload['label'] ?? ''));
@@ -82,7 +82,7 @@ class ContentTypeAdminController extends AppController
 		$rawPrefix = is_string($payload['routePrefix'] ?? null) ? trim($payload['routePrefix'], " \t\n\r\0\x0B/") : '';
 		$routePrefix = strtolower('' !== $rawPrefix ? $rawPrefix : str_replace('_', '-', $slug));
 		if ($hasPublicRoutes) {
-			if (strlen($routePrefix) > 128 || !preg_match('/^[a-z0-9][a-z0-9_-]{0,63}(?:\/[a-z0-9][a-z0-9_-]{0,63}){0,3}$/', $routePrefix)) {
+			if (strlen($routePrefix) > 128 || 1 !== preg_match('/^[a-z0-9][a-z0-9_-]{0,63}(?:\/[a-z0-9][a-z0-9_-]{0,63}){0,3}$/', $routePrefix)) {
 				return $this->json(['error' => 'Invalid routePrefix format (max 128 chars).'], Response::HTTP_BAD_REQUEST);
 			}
 			if ($reservedPrefixes->isReserved($routePrefix)) {
@@ -156,7 +156,7 @@ class ContentTypeAdminController extends AppController
 			return $this->json(['error' => 'Only global administrators can modify global content types.'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}

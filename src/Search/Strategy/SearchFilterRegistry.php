@@ -103,9 +103,12 @@ final class SearchFilterRegistry
 				}
 			}
 
-			$implementation = $config->getHook() ?
-				$this->get(substr($config->getHook(), 0, strpos($config->getHook(), '::') ?: 0)) :
-				null;
+			$hook = $config->getHook();
+			$implementation = null;
+			if (null !== $hook && '' !== $hook) {
+				$sepPos = strpos($hook, '::');
+				$implementation = $this->get(substr($hook, 0, false !== $sepPos ? $sepPos : 0));
+			}
 
 			if (null === $implementation && null !== $config->getHook()) {
 				$hookName = $config->getHook();

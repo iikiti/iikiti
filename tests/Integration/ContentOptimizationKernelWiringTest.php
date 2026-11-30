@@ -104,10 +104,10 @@ final class ContentOptimizationKernelWiringTest extends KernelTestCase
 		$connection->executeStatement("INSERT INTO object_lookup (id, type, site_id) VALUES (1, 'page', 5), (2, 'page', 5), (3, 'page', 9), (4, 'template', 5)");
 		$connection->executeStatement("INSERT INTO object_properties (object_id, name, value, secret) VALUES (1, 'slug', '\"about\"', 0), (1, 'settings', '{\"iikiti_content_optimization_robots_index\":\"index\"}', 0), (2, 'slug', '\"secret-page\"', 1), (2, 'slug', '\"contact\"', 0), (3, 'slug', '\"other-site\"', 0)");
 
-		$em = $this->createStub(\Doctrine\ORM\EntityManagerInterface::class);
+		$em = self::createStub(\Doctrine\ORM\EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 		$em->method('getClassMetadata')->willReturn(new \Doctrine\ORM\Mapping\ClassMetadata(\iikiti\CMS\Entity\Object\Page::class));
-		$registry = $this->createStub(\Doctrine\Persistence\ManagerRegistry::class);
+		$registry = self::createStub(\Doctrine\Persistence\ManagerRegistry::class);
 		$registry->method('getManagerForClass')->willReturn($em);
 		$repo = (new \ReflectionClass(PageRepository::class))->newInstanceWithoutConstructor();
 		(new \ReflectionProperty(\Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository::class, 'registry'))->setValue($repo, $registry);

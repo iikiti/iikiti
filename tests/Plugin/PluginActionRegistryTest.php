@@ -16,14 +16,14 @@ final class PluginActionRegistryTest extends TestCase
 	{
 		$active = $this->manifest('security-active', ['security.firewall.inspect.sqli']);
 		$inactive = $this->manifest('security-inactive', ['security.firewall.inspect.sqli']);
-		$manager = $this->createStub(PluginManager::class);
+		$manager = self::createStub(PluginManager::class);
 		$manager->method('getInstalled')->willReturn([
 			$active->slug => ['manifest' => $active],
 			$inactive->slug => ['manifest' => $inactive],
 		]);
 		$registry = new PluginActionRegistry($manager, new PluginActionMatcher());
-		$site = $this->createStub(Site::class);
-		$configuration = $this->createStub(Configuration::class);
+		$site = self::createStub(Site::class);
+		$configuration = self::createStub(Configuration::class);
 		$configuration->method('getActivePlugins')->willReturn([$active->slug]);
 		$site->method('getConfiguration')->willReturn($configuration);
 

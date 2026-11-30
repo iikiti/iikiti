@@ -224,7 +224,7 @@ class AuditSubscriber
 	 */
 	private function extractOldState(object $entity, array $changeSet): ?array
 	{
-		if (!$entity instanceof DbObject || empty($changeSet)) {
+		if (!$entity instanceof DbObject || [] === $changeSet) {
 			return null;
 		}
 
@@ -246,7 +246,7 @@ class AuditSubscriber
 	 */
 	private function extractNewState(object $entity, array $changeSet): ?array
 	{
-		if (!$entity instanceof DbObject || empty($changeSet)) {
+		if (!$entity instanceof DbObject || [] === $changeSet) {
 			return null;
 		}
 

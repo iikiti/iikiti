@@ -107,7 +107,7 @@ final class FirewallAnomalyDetector
 	{
 		try {
 			$item = $this->cache->getItem($key);
-			$count = ($item->isHit() && is_int($item->get()) ? (int) $item->get() : 0) + 1;
+			$count = ($item->isHit() && is_int($item->get()) ? $item->get() : 0) + 1;
 			$item->set($count);
 			$item->expiresAfter($ttl);
 			$this->cache->save($item);
@@ -127,7 +127,7 @@ final class FirewallAnomalyDetector
 			if (!$item->isHit() || !is_int($item->get())) {
 				return;
 			}
-			$count = max(0, (int) $item->get() - 1);
+			$count = max(0, $item->get() - 1);
 			$item->set($count);
 			$this->cache->save($item);
 		} catch (\Throwable $exception) {

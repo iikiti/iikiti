@@ -49,11 +49,11 @@ final class AsyncHttpConcurrencyIntegrationTest extends TestCase
 	protected function setUp(): void
 	{
 		if (!extension_loaded('curl')) {
-			$this->markTestSkipped('ext-curl is required for CurlHttpClient integration tests.');
+			self::markTestSkipped('ext-curl is required for CurlHttpClient integration tests.');
 		}
 		$probe = @stream_socket_server('tcp://127.0.0.1:0');
 		if (false === $probe) {
-			$this->markTestSkipped('Loopback TCP sockets cannot be bound in this environment.');
+			self::markTestSkipped('Loopback TCP sockets cannot be bound in this environment.');
 		}
 		fclose($probe);
 
@@ -149,7 +149,7 @@ final class AsyncHttpConcurrencyIntegrationTest extends TestCase
 			new BlockTypeRegistry([new CoreBlockTypeProvider()]),
 			$blockTwig,
 			new QueryExecutor([]),
-			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
 			new CustomCssCompiler(),
 		);
 		$renderer = new TemplateRenderer(

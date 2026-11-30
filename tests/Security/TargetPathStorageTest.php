@@ -16,8 +16,8 @@ final class TargetPathStorageTest extends TestCase
 		$storage = $this->createStorage();
 		$storage->store('/admin?tab=users');
 
-		$this->assertSame('/admin?tab=users', $storage->pull());
-		$this->assertNull($storage->pull());
+		self::assertSame('/admin?tab=users', $storage->pull());
+		self::assertNull($storage->pull());
 	}
 
 	#[DataProvider('unsafePaths')]
@@ -26,7 +26,7 @@ final class TargetPathStorageTest extends TestCase
 		$storage = $this->createStorage();
 		$storage->store($path);
 
-		$this->assertNull($storage->pull());
+		self::assertNull($storage->pull());
 	}
 
 	/**
@@ -46,7 +46,7 @@ final class TargetPathStorageTest extends TestCase
 	private function createStorage(): TargetPathStorage
 	{
 		$session = new Session(new MockArraySessionStorage());
-		$requestStack = $this->createStub(RequestStack::class);
+		$requestStack = self::createStub(RequestStack::class);
 		$requestStack->method('getSession')->willReturn($session);
 
 		return new TargetPathStorage($requestStack);

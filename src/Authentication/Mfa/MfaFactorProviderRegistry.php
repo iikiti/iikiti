@@ -19,8 +19,8 @@ final class MfaFactorProviderRegistry
 		foreach ($providers as $provider) {
 			$key = $provider->getKey();
 			$proofKey = $provider->getProofKey();
-			if (!preg_match('/^[a-z][a-z0-9_.-]{1,63}$/D', $key) ||
-				!preg_match('/^[a-z][a-z0-9_.-]{1,63}$/D', $proofKey) ||
+			if (1 !== preg_match('/^[a-z][a-z0-9_.-]{1,63}$/D', $key) ||
+				1 !== preg_match('/^[a-z][a-z0-9_.-]{1,63}$/D', $proofKey) ||
 				isset($this->providers[$key])) {
 				throw new \LogicException(sprintf('Invalid or duplicate MFA factor key "%s".', $key));
 			}

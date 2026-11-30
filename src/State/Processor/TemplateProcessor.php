@@ -142,8 +142,8 @@ readonly class TemplateProcessor implements ProcessorInterface
 
 	private function apply(Template $template, TemplateResource $resource): void
 	{
-		$title = (string) ($resource->title ?? '');
-		$layout = $resource->layout ?: Template::DEFAULT_LAYOUT;
+		$title = $resource->title ?? '';
+		$layout = null !== $resource->layout && '' !== $resource->layout ? $resource->layout : Template::DEFAULT_LAYOUT;
 		$regions = $resource->regions ?? [];
 		$assignments = $resource->assignments ?? [];
 

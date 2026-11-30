@@ -390,7 +390,7 @@ final class ConsentService
 		$summary = sprintf(
 			'Consent %s for %s (proof %s, framework %s)',
 			$isNew ? 'granted' : 'updated',
-			$record->getUserId() ? 'user '.$record->getUserId() : 'session '.$record->getSessionId(),
+			null !== $record->getUserId() && '' !== (string) $record->getUserId() ? 'user '.$record->getUserId() : 'session '.$record->getSessionId(),
 			$record->getProofToken(),
 			$record->getLegalFramework()
 		);

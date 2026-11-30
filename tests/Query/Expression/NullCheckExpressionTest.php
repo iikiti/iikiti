@@ -15,14 +15,14 @@ final class NullCheckExpressionTest extends TestCase
 	{
 		$expression = new NullCheckExpression(new Column('deleted_at'), false, $this->createStrategy());
 
-		$this->assertSame('deleted_at IS NULL', (string) $expression);
-		$this->assertTrue($expression->getParameters()->isEmpty());
+		self::assertSame('deleted_at IS NULL', (string) $expression);
+		self::assertTrue($expression->getParameters()->isEmpty());
 	}
 
 	public function testIsNotNull(): void
 	{
 		$expression = new NullCheckExpression(new Column('published_at'), true, $this->createStrategy());
 
-		$this->assertSame('published_at IS NOT NULL', (string) $expression);
+		self::assertSame('published_at IS NOT NULL', (string) $expression);
 	}
 }

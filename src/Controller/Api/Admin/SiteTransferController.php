@@ -53,11 +53,11 @@ final class SiteTransferController extends AppController
 	{
 		$user = $this->adminUser();
 		$siteId = $request->query->get('siteId');
-		if (null === $user || !is_scalar($siteId) || !$access->canManageSite($user, (string) $siteId)) {
+		if (null === $user || !is_scalar($siteId) || !$access->canManageSite($user, $siteId)) {
 			return $this->forbidden();
 		}
 
-		return $this->json(['types' => $catalog->describe((string) $siteId)]);
+		return $this->json(['types' => $catalog->describe($siteId)]);
 	}
 
 	#[Route('/exports', name: 'export_create', methods: ['POST'])]
@@ -152,7 +152,7 @@ final class SiteTransferController extends AppController
 		if ($asset instanceof ExternalDigitalAsset) {
 			$uri = $asset->getExternalUri();
 			$parts = is_string($uri) ? parse_url($uri) : false;
-			if (!is_array($parts) || 'https' !== strtolower((string) ($parts['scheme'] ?? '')) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+			if (!is_array($parts) || 'https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || '' === $parts['host'] || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
 				return $this->json(['error' => 'External asset URL is invalid.'], Response::HTTP_NOT_FOUND);
 			}
 			$response = $this->redirect($uri, Response::HTTP_FOUND);

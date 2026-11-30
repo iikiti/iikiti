@@ -16,7 +16,7 @@ final class ScheduledTaskProviderRegistry
 	{
 		foreach ($providers as $provider) {
 			$key = $provider->getKey();
-			if (!preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $key) || isset($this->providers[$key])) {
+			if (1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $key) || isset($this->providers[$key])) {
 				throw new \LogicException(sprintf('Invalid or duplicate scheduled task provider key "%s".', $key));
 			}
 			if (!in_array($provider->getScope(), ['site', 'global'], true)) {

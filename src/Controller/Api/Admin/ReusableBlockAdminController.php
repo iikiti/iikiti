@@ -59,7 +59,7 @@ class ReusableBlockAdminController extends AppController
 		);
 		$total = count($allItems);
 		$items = array_slice($allItems, ($page - 1) * $itemsPerPage, $itemsPerPage);
-		$ids = array_values(array_filter(array_map(static fn (ReusableBlock $b): int => (int) ($b->getId() ?? 0), $items)));
+		$ids = array_values(array_filter(array_map(static fn (ReusableBlock $b): int => (int) ($b->getId() ?? 0), $items), static fn (int $id): bool => 0 !== $id));
 		$filterSiteId = $siteAccessPolicy->isGlobalAdmin($user) ? null : $siteId;
 		$counts = $usages->countDistinctContextsByBlockIds($ids, $filterSiteId);
 
@@ -115,7 +115,7 @@ class ReusableBlockAdminController extends AppController
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
@@ -180,7 +180,7 @@ class ReusableBlockAdminController extends AppController
 			return $this->json(['error' => 'Only global administrators can modify global reusable blocks.'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
@@ -242,7 +242,7 @@ class ReusableBlockAdminController extends AppController
 			return $this->json(['error' => 'Only global administrators can delete global reusable blocks.'], Response::HTTP_FORBIDDEN);
 		}
 
-		$detach = '1' === (string) $request->query->get('detach', '0') || '1' === (string) $request->query->get('force', '0');
+		$detach = '1' === $request->query->get('detach', '0') || '1' === $request->query->get('force', '0');
 		$filterSiteId = 0 === (int) $block->getSiteId() ? null : (int) $block->getSiteId();
 		$existing = $usages->findByReusableBlockId($id, $filterSiteId);
 		if ([] !== $existing) {
@@ -324,7 +324,7 @@ class ReusableBlockAdminController extends AppController
 			return $this->json(['error' => 'Reusable block not found'], Response::HTTP_NOT_FOUND);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		$title = is_array($payload) && is_string($payload['title'] ?? null) ? $payload['title'] : null;
 		try {
 			$cloned = $service->cloneBlock($block, $this->currentSiteId(), $user, $title);
@@ -362,7 +362,7 @@ class ReusableBlockAdminController extends AppController
 		if (null !== $publishingManager) {
 			$outcome = $publishingManager->requestPublish('reusable_block', $id, $user);
 			if (!$outcome['ok'] || ($outcome['workflowRequired'] ?? false)) {
-				return $this->json($outcome, (int) ($outcome['status'] ?? Response::HTTP_CONFLICT));
+				return $this->json($outcome, $outcome['status'] ?? Response::HTTP_CONFLICT);
 			}
 		}
 
@@ -461,7 +461,7 @@ class ReusableBlockAdminController extends AppController
 			return $this->json(['error' => 'Only global administrators can modify global reusable blocks.'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 		$targetKind = is_array($payload) && is_string($payload['kind'] ?? null) ? $payload['kind'] : '';
 		$detachFirst = is_array($payload) && (bool) ($payload['detach'] ?? false);
 

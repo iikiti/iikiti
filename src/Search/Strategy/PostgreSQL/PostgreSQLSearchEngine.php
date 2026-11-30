@@ -187,7 +187,7 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 
 			$row = $qb->executeQuery()->fetchAssociative();
 
-			if (!$row) {
+			if (false === $row) {
 				return;
 			}
 
@@ -260,8 +260,8 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 		$startedAt = hrtime(true);
 		$connection = $this->entityManager->getConnection();
 		$tableName = $this->getIndexTableName($config);
-		$limit = max(1, (int) ($params->limit ?? 20));
-		$offset = max(0, (int) ($params->offset ?? 0));
+		$limit = max(1, $params->limit ?? 20);
+		$offset = max(0, $params->offset ?? 0);
 
 		$language = $this->sqlHelper->sanitizeLanguage(
 			$params->language ?? $config->getLanguage(),
@@ -458,7 +458,8 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 		foreach ($config->getFields() as $field) {
 			$fieldExpr = $this->buildFieldExpression($field);
 			$weight = self::WEIGHT_MAP[max(0, min($field->getWeight() - 1, 3))];
-			$fieldLang = $this->sqlHelper->sanitizeLanguage($field->getLanguage() ?: $language, $language);
+			$fieldLanguage = $field->getLanguage();
+			$fieldLang = $this->sqlHelper->sanitizeLanguage(null !== $fieldLanguage && '' !== $fieldLanguage ? $fieldLanguage : $language, $language);
 
 			$parts[] = sprintf(
 				"setweight(to_tsvector('%s', COALESCE((%s)::text, '')), '%s')",

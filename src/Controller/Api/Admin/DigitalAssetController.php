@@ -835,7 +835,7 @@ final class DigitalAssetController extends AppController
 	/** @return array<string,mixed> */
 	private function payload(Request $request): array
 	{
-		$payload = json_decode((string) $request->getContent(), true);
+		$payload = json_decode($request->getContent(), true);
 
 		return is_array($payload) ? $payload : [];
 	}

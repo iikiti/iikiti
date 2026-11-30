@@ -35,14 +35,14 @@ final class TemplateResolverTest extends TestCase
 	 */
 	private function em(array $templates): EntityManagerInterface
 	{
-		$query = $this->createStub(Query::class);
+		$query = self::createStub(Query::class);
 		$query->method('getResult')->willReturn($templates);
 		$query->method('setParameter')->willReturnSelf();
 
-		$repo = $this->createStub(\Doctrine\ORM\EntityRepository::class);
+		$repo = self::createStub(\Doctrine\ORM\EntityRepository::class);
 		$repo->method('findAll')->willReturn($templates);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('createQuery')->willReturn($query);
 		$em->method('getRepository')->willReturn($repo);
 
@@ -51,7 +51,7 @@ final class TemplateResolverTest extends TestCase
 
 	public function testResolvesByObjectTypeRule(): void
 	{
-		$site = $this->createStub(\iikiti\CMS\Entity\Object\Site::class);
+		$site = self::createStub(\iikiti\CMS\Entity\Object\Site::class);
 		$site->method('getId')->willReturn(1);
 
 		$resolver = new TemplateResolver($this->em([
@@ -61,8 +61,8 @@ final class TemplateResolverTest extends TestCase
 
 		$resolved = $resolver->resolve(new TemplateResolutionContext(site: $site, objectType: 'Page'));
 
-		$this->assertNotNull($resolved);
-		$this->assertSame('Page template', $resolved->getTitle());
+		self::assertNotNull($resolved);
+		self::assertSame('Page template', $resolved->getTitle());
 	}
 
 	public function testHighestPriorityAssignmentWins(): void
@@ -72,7 +72,7 @@ final class TemplateResolverTest extends TestCase
 			$this->template('High', [['rule' => 'object_type', 'config' => ['type' => 'Page'], 'priority' => 100]]),
 		]), [new ObjectTypeRule()]);
 
-		$this->assertSame('High', $resolver->resolve(
+		self::assertSame('High', $resolver->resolve(
 			new TemplateResolutionContext(objectType: 'Page')
 		)?->getTitle());
 	}
@@ -83,12 +83,12 @@ final class TemplateResolverTest extends TestCase
 			$this->template('Page only', [['rule' => 'object_type', 'config' => ['type' => 'Page'], 'priority' => 10]]),
 		]), [new ObjectTypeRule()]);
 
-		$this->assertNull($resolver->resolve(new TemplateResolutionContext(objectType: 'Post')));
+		self::assertNull($resolver->resolve(new TemplateResolutionContext(objectType: 'Post')));
 	}
 
 	public function testResolveUsesTemplateRepositoryFindBySiteWithPropertiesWhenProvided(): void
 	{
-		$site = $this->createStub(\iikiti\CMS\Entity\Object\Site::class);
+		$site = self::createStub(\iikiti\CMS\Entity\Object\Site::class);
 		$site->method('getId')->willReturn(7);
 		$expected = $this->template('Cached site template', [['rule' => 'site', 'config' => ['site_id' => 7], 'priority' => 10]]);
 
@@ -104,6 +104,6 @@ final class TemplateResolverTest extends TestCase
 		$resolver = new TemplateResolver($em, [new SiteRule()], $templateRepository);
 		$resolved = $resolver->resolve(new TemplateResolutionContext(site: $site));
 
-		$this->assertSame($expected, $resolved);
+		self::assertSame($expected, $resolved);
 	}
 }

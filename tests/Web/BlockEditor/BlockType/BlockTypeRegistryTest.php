@@ -31,25 +31,25 @@ final class BlockTypeRegistryTest extends TestCase
 
 		$types = array_keys($registry->all());
 
-		$this->assertContains('container', $types);
-		$this->assertContains('dynamic', $types);
-		$this->assertContains('heading', $types);
-		$this->assertContains('text', $types);
-		$this->assertContains('image', $types);
-		$this->assertContains('video_embed', $types);
-		$this->assertContains('social_embed', $types);
-		$this->assertContains('query', $types);
-		$this->assertContains('icon', $types);
-		$this->assertContains('form', $types);
-		$this->assertContains('button', $types);
-		$this->assertContains('input', $types);
-		$this->assertContains('textarea', $types);
-		$this->assertContains('select', $types);
-		$this->assertContains('range', $types);
-		$this->assertContains('checkbox', $types);
-		$this->assertContains('radio', $types);
-		$this->assertContains('legend', $types);
-		$this->assertContains('fieldset', $types);
+		self::assertContains('container', $types);
+		self::assertContains('dynamic', $types);
+		self::assertContains('heading', $types);
+		self::assertContains('text', $types);
+		self::assertContains('image', $types);
+		self::assertContains('video_embed', $types);
+		self::assertContains('social_embed', $types);
+		self::assertContains('query', $types);
+		self::assertContains('icon', $types);
+		self::assertContains('form', $types);
+		self::assertContains('button', $types);
+		self::assertContains('input', $types);
+		self::assertContains('textarea', $types);
+		self::assertContains('select', $types);
+		self::assertContains('range', $types);
+		self::assertContains('checkbox', $types);
+		self::assertContains('radio', $types);
+		self::assertContains('legend', $types);
+		self::assertContains('fieldset', $types);
 	}
 
 	public function testFormBlockSchemasExposeDefaultsAndNativeChildRules(): void
@@ -109,7 +109,7 @@ final class BlockTypeRegistryTest extends TestCase
 	{
 		$registry = $this->registry();
 
-		$this->assertNull($registry->get('nonexistent'));
+		self::assertNull($registry->get('nonexistent'));
 	}
 
 	public function testContainerAcceptsAnyChildrenAndOthersDoNot(): void
@@ -117,14 +117,14 @@ final class BlockTypeRegistryTest extends TestCase
 		$registry = $this->registry();
 
 		$container = $registry->get('container');
-		$this->assertNotNull($container);
-		$this->assertTrue($container->acceptsChildren);
+		self::assertNotNull($container);
+		self::assertTrue($container->acceptsChildren);
 		// Empty array = any child type allowed.
-		$this->assertSame([], $container->childTypes());
+		self::assertSame([], $container->childTypes());
 
 		$image = $registry->get('image');
-		$this->assertNotNull($image);
-		$this->assertFalse($image->acceptsChildren);
+		self::assertNotNull($image);
+		self::assertFalse($image->acceptsChildren);
 	}
 
 	public function testGetAllowedChildrenForContainerReturnsAllTypes(): void
@@ -133,14 +133,14 @@ final class BlockTypeRegistryTest extends TestCase
 
 		$allowed = $registry->getAllowedChildrenFor('container');
 
-		$this->assertCount(21, $allowed);
+		self::assertCount(21, $allowed);
 	}
 
 	public function testGetAllowedChildrenForNonContainerReturnsEmpty(): void
 	{
 		$registry = $this->registry();
 
-		$this->assertSame([], $registry->getAllowedChildrenFor('image'));
+		self::assertSame([], $registry->getAllowedChildrenFor('image'));
 	}
 
 	public function testPluginProvidersAreAggregated(): void
@@ -159,12 +159,12 @@ final class BlockTypeRegistryTest extends TestCase
 
 		$registry = $this->registry($plugin);
 
-		$this->assertNotNull($registry->get('plugin_hero'));
-		$this->assertSame('core', $registry->get('icon')?->source);
-		$this->assertSame('iikiti-embeds', $registry->get('video_embed')?->source);
-		$this->assertSame('iikiti-embeds', $registry->get('social_embed')?->source);
-		$this->assertSame('iikiti-forms', $registry->get('form')?->source);
-		$this->assertCount(22, $registry->all());
+		self::assertNotNull($registry->get('plugin_hero'));
+		self::assertSame('core', $registry->get('icon')?->source);
+		self::assertSame('iikiti-embeds', $registry->get('video_embed')?->source);
+		self::assertSame('iikiti-embeds', $registry->get('social_embed')?->source);
+		self::assertSame('iikiti-forms', $registry->get('form')?->source);
+		self::assertCount(22, $registry->all());
 	}
 
 	public function testProvidersLoadLazilyAndClearOnReset(): void

@@ -16,11 +16,11 @@ final class ShellFromRegionMapperTest extends TestCase
 			['header' => [['type' => 'text', 'id' => 'b1']]],
 		);
 
-		$this->assertCount(1, $shells);
-		$this->assertSame('header', $shells[0]['role']);
-		$this->assertSame('Header', $shells[0]['name']);
-		$this->assertSame(0, $shells[0]['priority']);
-		$this->assertSame([['type' => 'text', 'id' => 'b1']], $shells[0]['blocks']);
+		self::assertCount(1, $shells);
+		self::assertSame('header', $shells[0]['role']);
+		self::assertSame('Header', $shells[0]['name']);
+		self::assertSame(0, $shells[0]['priority']);
+		self::assertSame([['type' => 'text', 'id' => 'b1']], $shells[0]['blocks']);
 	}
 
 	public function testMapsSidebarRoleToAsideAndSkipsMain(): void
@@ -33,8 +33,8 @@ final class ShellFromRegionMapperTest extends TestCase
 			['main' => [['type' => 'text']], 'aside-left' => [['type' => 'text']]],
 		);
 
-		$this->assertCount(1, $shells);
-		$this->assertSame('aside', $shells[0]['role']);
+		self::assertCount(1, $shells);
+		self::assertSame('aside', $shells[0]['role']);
 	}
 
 	public function testEmptyRegionProducesNoShell(): void
@@ -44,7 +44,7 @@ final class ShellFromRegionMapperTest extends TestCase
 			['footer' => []],
 		);
 
-		$this->assertSame([], $shells);
+		self::assertSame([], $shells);
 	}
 
 	public function testPriorityFollowsRegionOrder(): void
@@ -57,6 +57,6 @@ final class ShellFromRegionMapperTest extends TestCase
 			['header' => [['type' => 'text']], 'footer' => [['type' => 'text']]],
 		);
 
-		$this->assertSame([0, 1], array_column($shells, 'priority'));
+		self::assertSame([0, 1], array_column($shells, 'priority'));
 	}
 }

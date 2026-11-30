@@ -14,16 +14,16 @@ final class UnionQueryPartTest extends TestCase
 	{
 		$part = new UnionQueryPart('SELECT 1');
 
-		$this->assertSame('SELECT 1', $part->getQuerySql());
-		$this->assertSame(UnionType::DISTINCT, $part->type);
-		$this->assertTrue($part->getParameters()->isEmpty());
+		self::assertSame('SELECT 1', $part->getQuerySql());
+		self::assertSame(UnionType::DISTINCT, $part->type);
+		self::assertTrue($part->getParameters()->isEmpty());
 	}
 
 	public function testAllType(): void
 	{
 		$part = new UnionQueryPart('SELECT 1', UnionType::ALL);
 
-		$this->assertSame(UnionType::ALL, $part->type);
+		self::assertSame(UnionType::ALL, $part->type);
 	}
 
 	public function testBuilderBackedPartCarriesParameters(): void
@@ -33,7 +33,7 @@ final class UnionQueryPartTest extends TestCase
 
 		$part = new UnionQueryPart($builder);
 
-		$this->assertStringContainsString('SELECT id FROM sites', $part->getQuerySql());
-		$this->assertCount(1, $part->getParameters()->all());
+		self::assertStringContainsString('SELECT id FROM sites', $part->getQuerySql());
+		self::assertCount(1, $part->getParameters()->all());
 	}
 }

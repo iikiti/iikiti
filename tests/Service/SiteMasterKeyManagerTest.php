@@ -21,9 +21,9 @@ final class SiteMasterKeyManagerTest extends TestCase
 		$masterKey = random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_KEYBYTES);
 		$oldWrapped = $oldKeyring->wrap($masterKey, "iikiti-site-master-v1\0global");
 		$siteKey = new SecretSiteKey('global', null, $oldWrapped, 'old');
-		$repository = $this->createStub(EntityRepository::class);
+		$repository = self::createStub(EntityRepository::class);
 		$repository->method('findAll')->willReturn([$siteKey]);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturn($repository);
 		$keyring = new SecretsKeyring(['old' => base64_encode($oldKey), 'new' => base64_encode($newKey)], 'new');
 		$manager = new SiteMasterKeyManager($entityManager, $keyring);
@@ -40,9 +40,9 @@ final class SiteMasterKeyManagerTest extends TestCase
 		$masterKey = random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_KEYBYTES);
 		$wrapped = $keyring->wrap($masterKey, "iikiti-site-master-v1\0global");
 		$siteKey = new SecretSiteKey('global', null, $wrapped, 'active');
-		$repository = $this->createStub(EntityRepository::class);
+		$repository = self::createStub(EntityRepository::class);
 		$repository->method('findAll')->willReturn([$siteKey]);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturn($repository);
 
 		self::assertSame(0, (new SiteMasterKeyManager($entityManager, $keyring))->rewrapAll());
@@ -51,9 +51,9 @@ final class SiteMasterKeyManagerTest extends TestCase
 
 	public function testRotationNeedsNoKeyringWhenNoSiteMasterKeysExist(): void
 	{
-		$repository = $this->createStub(EntityRepository::class);
+		$repository = self::createStub(EntityRepository::class);
 		$repository->method('findAll')->willReturn([]);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturn($repository);
 
 		self::assertSame(0, (new SiteMasterKeyManager($entityManager, new SecretsKeyring([], '')))->rewrapAll());

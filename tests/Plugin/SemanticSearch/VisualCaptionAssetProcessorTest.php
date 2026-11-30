@@ -89,7 +89,7 @@ final class VisualCaptionAssetProcessorTest extends TestCase
 		file_put_contents($storage->pathFor($avifKey), 'avif-bytes');
 		file_put_contents($storage->pathFor($thumbKey), 'thumb-jpeg-bytes');
 
-		$variantRepo = $this->createStub(DigitalAssetVariantRepository::class);
+		$variantRepo = self::createStub(DigitalAssetVariantRepository::class);
 		$variantRepo->method('findByAsset')->willReturn([
 			new DigitalAssetVariant($asset, 'thumb_avif', $avifKey, 'image/avif', 5, 400, 300),
 			new DigitalAssetVariant($asset, 'thumb_jpg', $thumbKey, 'image/jpeg', 16, 400, 300),
@@ -149,7 +149,7 @@ final class VisualCaptionAssetProcessorTest extends TestCase
 		$config->enablePlugin(SemanticSearchConfig::PLUGIN_SLUG);
 		$app->setConfiguration($config);
 
-		$appRepo = $this->createStub(ApplicationRepository::class);
+		$appRepo = self::createStub(ApplicationRepository::class);
 		$appRepo->method('findOneBy')->willReturn($app);
 
 		$registry = new PluginRegistry();
@@ -166,12 +166,12 @@ final class VisualCaptionAssetProcessorTest extends TestCase
 
 		$checker = new PluginActivationChecker(
 			$registry,
-			$this->createStub(SiteRegistry::class),
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(SiteRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 		);
 		$resolver = new SemanticSearchConfigResolver(
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 			null,
 			'openai',
@@ -183,7 +183,7 @@ final class VisualCaptionAssetProcessorTest extends TestCase
 
 		return new VisualCaptionAssetProcessor(
 			$storage ?? new AssetStorage($this->storageDir, $this->filesystem),
-			$this->createStub(EntityManagerInterface::class),
+			self::createStub(EntityManagerInterface::class),
 			$resolver,
 			$checker,
 			[$captioner],

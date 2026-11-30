@@ -24,10 +24,10 @@ final readonly class BatchMessage
 		public int $version = 1,
 	) {
 		$summary = preg_replace('/(token|password|secret|credential)\\s*[:=]\\s*\\S+/i', '$1=[redacted]', $summary) ?? 'Batch message';
-		if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/D', $key)) {
+		if (1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/D', $key)) {
 			throw new \InvalidArgumentException('Batch message keys must be 1-128 safe characters.');
 		}
-		if (!preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $type)) {
+		if (1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $type)) {
 			throw new \InvalidArgumentException('Batch message types must be lowercase keys.');
 		}
 		if ('' === trim($summary) || mb_strlen($summary) > 255) {
@@ -42,7 +42,7 @@ final readonly class BatchMessage
 		}
 		$validatedDependencies = [];
 		foreach ($dependsOn as $dependency) {
-			if (!is_string($dependency) || !preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/D', $dependency)) {
+			if (!is_string($dependency) || 1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/D', $dependency)) {
 				throw new \InvalidArgumentException('Batch message dependencies must be valid item keys.');
 			}
 			if ($dependency === $key) {

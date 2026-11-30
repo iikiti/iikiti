@@ -156,9 +156,9 @@ final readonly class PublicPageApiProxy
 			$baseQuery = [];
 			foreach ($rawQuery as $k => $v) {
 				if (is_bool($v) || is_float($v) || is_int($v) || is_string($v)) {
-					$baseQuery[(string) $k] = $v;
+					$baseQuery[$k] = $v;
 				} elseif (is_array($v)) {
-					$baseQuery[(string) $k] = array_values(array_map(
+					$baseQuery[$k] = array_values(array_map(
 						static fn (mixed $item): int|string => is_int($item) ? $item : (is_scalar($item) ? (string) $item : ''),
 						$v,
 					));

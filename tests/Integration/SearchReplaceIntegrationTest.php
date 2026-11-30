@@ -94,7 +94,7 @@ final class SearchReplaceIntegrationTest extends KernelTestCase
 		$template = $this->createTemplate(1, 'OriginalText');
 		$id = (int) $template->getId();
 
-		$stubConnection = $this->createStub(Connection::class);
+		$stubConnection = self::createStub(Connection::class);
 		$stubConnection->method('quoteSingleIdentifier')->willReturnCallback(static fn (string $n): string => '"'.$n.'"');
 		$stubConnection->method('fetchOne')->willReturn((string) $user->getId());
 
@@ -104,16 +104,16 @@ final class SearchReplaceIntegrationTest extends KernelTestCase
 			$stubConnection,
 			new DatabaseTableNameResolver($stubConnection, self::SCHEMA),
 		);
-		$noopEm = $this->createStub(EntityManagerInterface::class);
+		$noopEm = self::createStub(EntityManagerInterface::class);
 		$noopEm->method('find')->willReturn(null);
 		$batchManager = new BatchManager(
 			$noopEm,
 			new BatchMessageHandlerRegistry([]),
-			$this->createStub(MessageBusInterface::class),
+			self::createStub(MessageBusInterface::class),
 			new EventDispatcher(),
 			new DatabaseTableNameResolver($stubConnection, self::SCHEMA),
 			self::getService(SiteRegistry::class),
-			$this->createStub(TokenStorageInterface::class),
+			self::createStub(TokenStorageInterface::class),
 			self::getService(BatchAccessPolicy::class),
 		);
 		$context = new BatchMessageContext('batch-1', 'item-1', 'key-1', $batchManager);

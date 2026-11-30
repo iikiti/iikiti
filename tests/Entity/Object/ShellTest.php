@@ -23,11 +23,11 @@ final class ShellTest extends TestCase
 	{
 		$shell = $this->shell();
 
-		$this->assertSame('', $shell->getRole());
-		$this->assertSame(0, $shell->getPriority());
-		$this->assertTrue($shell->isEnabled());
-		$this->assertSame([], $shell->getDisplayRules());
-		$this->assertSame([], $shell->getBlocks());
+		self::assertSame('', $shell->getRole());
+		self::assertSame(0, $shell->getPriority());
+		self::assertTrue($shell->isEnabled());
+		self::assertSame([], $shell->getDisplayRules());
+		self::assertSame([], $shell->getBlocks());
 	}
 
 	public function testRoleIsNormalisedAndPersisted(): void
@@ -37,9 +37,9 @@ final class ShellTest extends TestCase
 		$shell->setPriority(5);
 		$shell->setEnabled(false);
 
-		$this->assertSame('header', $shell->getRole());
-		$this->assertSame(5, $shell->getPriority());
-		$this->assertFalse($shell->isEnabled());
+		self::assertSame('header', $shell->getRole());
+		self::assertSame(5, $shell->getPriority());
+		self::assertFalse($shell->isEnabled());
 	}
 
 	public function testRejectsUnknownRole(): void
@@ -55,6 +55,6 @@ final class ShellTest extends TestCase
 		$rules = [['rule' => 'site', 'config' => ['site_id' => 1]]];
 		$shell->setDisplayRules($rules);
 
-		$this->assertSame($rules, $shell->getDisplayRules());
+		self::assertSame($rules, $shell->getDisplayRules());
 	}
 }

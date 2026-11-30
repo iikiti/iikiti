@@ -54,7 +54,7 @@ final class FirewallDosGuard
 		$bytes = 0;
 		foreach ($headers as $name => $values) {
 			$bytes += strlen((string) $name);
-			foreach ((array) $values as $value) {
+			foreach ($values as $value) {
 				$bytes += strlen((string) $value);
 			}
 		}
@@ -97,7 +97,7 @@ final class FirewallDosGuard
 		}
 		$bytes = 0;
 		foreach ($cookies as $name => $value) {
-			$bytes += strlen((string) $name) + strlen(is_scalar($value) ? (string) $value : '');
+			$bytes += strlen($name) + strlen(is_scalar($value) ? (string) $value : '');
 		}
 		if ($bytes > $this->int($dosConfig, 'maxCookieBytes')) {
 			$findings[] = 'dos:cookie-bytes';

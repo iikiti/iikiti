@@ -24,25 +24,25 @@ final class MfaWiringTest extends KernelTestCase
 		self::bootKernel();
 
 		$router = self::getContainer()->get('router');
-		$this->assertInstanceOf(RouterInterface::class, $router);
+		self::assertInstanceOf(RouterInterface::class, $router);
 
 		$routes = $router->getRouteCollection();
 		$mfaRoute = $routes->get('mfa_challenge');
-		$this->assertNotNull($mfaRoute);
-		$this->assertSame('/api/auth/mfa/challenge', $mfaRoute->getPath());
+		self::assertNotNull($mfaRoute);
+		self::assertSame('/api/auth/mfa/challenge', $mfaRoute->getPath());
 		$multiStepRoute = $routes->get('multi_step_form');
 		$multiStepDbRoute = $routes->get('multi_step_form_db');
-		$this->assertNotNull($multiStepRoute);
-		$this->assertNotNull($multiStepDbRoute);
-		$this->assertSame('/api/forms/{workflow}', $multiStepRoute->getPath());
-		$this->assertSame('/api/forms/db/{workflow}', $multiStepDbRoute->getPath());
+		self::assertNotNull($multiStepRoute);
+		self::assertNotNull($multiStepDbRoute);
+		self::assertSame('/api/forms/{workflow}', $multiStepRoute->getPath());
+		self::assertSame('/api/forms/db/{workflow}', $multiStepDbRoute->getPath());
 		$loginRoute = $routes->get('api_auth_login');
-		$this->assertNotNull($loginRoute);
-		$this->assertSame('/api/auth/login', $loginRoute->getPath());
-		$this->assertSame(['POST'], $loginRoute->getMethods());
-		$this->assertSame('/api/auth/logout', $routes->get('html_logout')?->getPath());
-		$this->assertNotNull($routes->get('multi_step_form'));
-		$this->assertNotNull($routes->get('multi_step_form_db'));
+		self::assertNotNull($loginRoute);
+		self::assertSame('/api/auth/login', $loginRoute->getPath());
+		self::assertSame(['POST'], $loginRoute->getMethods());
+		self::assertSame('/api/auth/logout', $routes->get('html_logout')?->getPath());
+		self::assertNotNull($routes->get('multi_step_form'));
+		self::assertNotNull($routes->get('multi_step_form_db'));
 	}
 
 	public function testMfaServicesAreRegistered(): void
@@ -51,14 +51,14 @@ final class MfaWiringTest extends KernelTestCase
 
 		$container = self::getContainer();
 
-		$this->assertInstanceOf(MfaStepProvider::class, $container->get(MfaStepProvider::class));
-		$this->assertInstanceOf(MfaFactorProviderRegistry::class, $container->get(MfaFactorProviderRegistry::class));
-		$this->assertInstanceOf(MfaWorkflowDefinitionResolver::class, $container->get(MfaWorkflowDefinitionResolver::class));
-		$this->assertInstanceOf(WorkflowInteractiveDefinitionResolver::class, $container->get(WorkflowInteractiveDefinitionResolver::class));
-		$this->assertInstanceOf(WorkflowGraphStepFactory::class, $container->get(WorkflowGraphStepFactory::class));
-		$this->assertInstanceOf(AccessHandler::class, $container->get(AccessHandler::class));
-		$this->assertInstanceOf(WorkflowFactoryInterface::class, $container->get(WorkflowFactoryInterface::class));
-		$this->assertInstanceOf(WorkflowGraphFactoryInterface::class, $container->get(WorkflowGraphFactoryInterface::class));
-		$this->assertInstanceOf(MfaCodeMailerInterface::class, $container->get(MfaCodeMailerInterface::class));
+		self::assertInstanceOf(MfaStepProvider::class, $container->get(MfaStepProvider::class));
+		self::assertInstanceOf(MfaFactorProviderRegistry::class, $container->get(MfaFactorProviderRegistry::class));
+		self::assertInstanceOf(MfaWorkflowDefinitionResolver::class, $container->get(MfaWorkflowDefinitionResolver::class));
+		self::assertInstanceOf(WorkflowInteractiveDefinitionResolver::class, $container->get(WorkflowInteractiveDefinitionResolver::class));
+		self::assertInstanceOf(WorkflowGraphStepFactory::class, $container->get(WorkflowGraphStepFactory::class));
+		self::assertInstanceOf(AccessHandler::class, $container->get(AccessHandler::class));
+		self::assertInstanceOf(WorkflowFactoryInterface::class, $container->get(WorkflowFactoryInterface::class));
+		self::assertInstanceOf(WorkflowGraphFactoryInterface::class, $container->get(WorkflowGraphFactoryInterface::class));
+		self::assertInstanceOf(MfaCodeMailerInterface::class, $container->get(MfaCodeMailerInterface::class));
 	}
 }

@@ -33,7 +33,7 @@ final class FirewallIpRuleCommandSupport
 	public static function parseSiteId(InputInterface $input): int
 	{
 		$raw = (string) ($input->getOption('site') ?? '0');
-		if (!preg_match('/^(0|[1-9][0-9]{0,'.(self::MAX_SITE_ID_LENGTH - 1).'})$/D', $raw)) {
+		if (1 !== preg_match('/^(0|[1-9][0-9]{0,'.(self::MAX_SITE_ID_LENGTH - 1).'})$/D', $raw)) {
 			throw new \InvalidArgumentException('The --site option must be a non-negative integer.');
 		}
 

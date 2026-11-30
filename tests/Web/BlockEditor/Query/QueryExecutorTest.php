@@ -41,10 +41,10 @@ final class QueryExecutorTest extends TestCase
 
 		$results = $executor->execute($definition, 42);
 
-		$this->assertTrue($source->called);
-		$this->assertSame(42, $source->siteId);
-		$this->assertSame(5, $source->received?->getLimit());
-		$this->assertSame([['id' => 1], ['id' => 2]], $results);
+		self::assertTrue($source->called);
+		self::assertSame(42, $source->siteId);
+		self::assertSame(5, $source->received?->getLimit());
+		self::assertSame([['id' => 1], ['id' => 2]], $results);
 	}
 
 	public function testReturnsEmptyWhenSourceUnknown(): void
@@ -63,7 +63,7 @@ final class QueryExecutorTest extends TestCase
 
 		$executor = new QueryExecutor([$source]);
 
-		$this->assertSame([], $executor->execute(
+		self::assertSame([], $executor->execute(
 			QueryDefinition::fromArray(['source' => 'unknown']),
 			null
 		));
@@ -84,7 +84,7 @@ final class QueryExecutorTest extends TestCase
 		};
 		$executor = new QueryExecutor([$source]);
 
-		$this->assertTrue($executor->hasSource('objects'));
-		$this->assertFalse($executor->hasSource('other'));
+		self::assertTrue($executor->hasSource('objects'));
+		self::assertFalse($executor->hasSource('other'));
 	}
 }

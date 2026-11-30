@@ -61,10 +61,10 @@ class WorkflowInstanceEvent
 		?array $toMarking = null,
 		array $details = [],
 	) {
-		if (!preg_match('/^[a-z][a-z0-9_.-]{1,31}$/D', $eventType)) {
+		if (1 !== preg_match('/^[a-z][a-z0-9_.-]{1,31}$/D', $eventType)) {
 			throw new \InvalidArgumentException('Invalid workflow instance event type.');
 		}
-		if (null !== $transitionName && !preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $transitionName)) {
+		if (null !== $transitionName && 1 !== preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $transitionName)) {
 			throw new \InvalidArgumentException('Invalid workflow transition name.');
 		}
 

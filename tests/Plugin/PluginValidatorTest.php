@@ -96,7 +96,7 @@ final class PluginValidatorTest extends TestCase
 
 		$target = $this->validator->resolveSymlinkTarget($this->tmp.'/active/plugin', $this->tmp.'/installed');
 
-		$this->assertSame(realpath($this->tmp.'/installed/plugin'), $target);
+		self::assertSame(realpath($this->tmp.'/installed/plugin'), $target);
 	}
 
 	public function testRejectsSymlinkEscapingInstalledDirectory(): void

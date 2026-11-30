@@ -47,7 +47,7 @@ readonly class SiteGroupProvider implements ProviderInterface
 			->setFirstResult($offset);
 
 		$results = $qb->getQuery()->getResult();
-		$total = (int) $this->siteGroupRepository->count([]);
+		$total = $this->siteGroupRepository->count([]);
 
 		$items = array_map(
 			static fn (SiteGroup $group): SiteGroupResource => SiteGroupResource::fromEntity($group),

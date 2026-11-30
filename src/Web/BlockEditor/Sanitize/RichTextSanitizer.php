@@ -199,7 +199,7 @@ final class RichTextSanitizer
 			return $cleaned;
 		}
 
-		$scheme = strtolower(substr($cleaned, 0, (int) $colonPos));
+		$scheme = strtolower(substr($cleaned, 0, $colonPos));
 		if (!in_array($scheme, ['http', 'https', 'mailto'], true)) {
 			return null;
 		}

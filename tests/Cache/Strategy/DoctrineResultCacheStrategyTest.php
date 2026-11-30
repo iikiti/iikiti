@@ -25,26 +25,26 @@ final class DoctrineResultCacheStrategyTest extends TestCase
 	{
 		$strategy = $this->createStrategy();
 
-		$this->assertSame('doctrine_result_cache', $strategy->getName());
-		$this->assertSame('Doctrine ORM Result Cache', $strategy->getLabel());
-		$this->assertNotSame('', $strategy->getDescription());
-		$this->assertContains('query_level', $strategy->getCapabilities());
-		$this->assertContains('ttl', $strategy->getCapabilities());
+		self::assertSame('doctrine_result_cache', $strategy->getName());
+		self::assertSame('Doctrine ORM Result Cache', $strategy->getLabel());
+		self::assertNotSame('', $strategy->getDescription());
+		self::assertContains('query_level', $strategy->getCapabilities());
+		self::assertContains('ttl', $strategy->getCapabilities());
 	}
 
 	public function testIsEnabledWithCacheStateOn(): void
 	{
 		$strategy = $this->createStrategy(true);
-		$this->assertTrue($strategy->isEnabled([]));
-		$this->assertTrue($strategy->isEnabled(['cache' => true]));
-		$this->assertFalse($strategy->isEnabled(['cache' => false]));
+		self::assertTrue($strategy->isEnabled([]));
+		self::assertTrue($strategy->isEnabled(['cache' => true]));
+		self::assertFalse($strategy->isEnabled(['cache' => false]));
 	}
 
 	public function testIsEnabledWithCacheStateOff(): void
 	{
 		$strategy = $this->createStrategy(false);
-		$this->assertFalse($strategy->isEnabled([]));
-		$this->assertFalse($strategy->isEnabled(['cache' => true]));
+		self::assertFalse($strategy->isEnabled([]));
+		self::assertFalse($strategy->isEnabled(['cache' => true]));
 	}
 
 	public function testDecorateQueryEnablesResultCache(): void
@@ -55,7 +55,7 @@ final class DoctrineResultCacheStrategyTest extends TestCase
 		$query = $this->createMock(AbstractQuery::class);
 		$query->expects($this->once())->
 			method('setResultCache')->
-			with($this->isInstanceOf(\Psr\Cache\CacheItemPoolInterface::class));
+			with(self::isInstanceOf(\Psr\Cache\CacheItemPoolInterface::class));
 		$query->expects($this->once())->
 			method('enableResultCache')->
 			with(300, 'db_cache_key');
@@ -81,7 +81,7 @@ final class DoctrineResultCacheStrategyTest extends TestCase
 		$strategy = $this->createStrategy();
 		$result = $strategy->cacheResult('key', fn (): string => 'value', null, []);
 
-		$this->assertSame('value', $result);
+		self::assertSame('value', $result);
 	}
 
 	public function testClearDelegatesToPool(): void
@@ -94,6 +94,6 @@ final class DoctrineResultCacheStrategyTest extends TestCase
 		$strategy = new DoctrineResultCacheStrategy($pool, new CacheState(true), 300);
 		$strategy->clear();
 
-		$this->assertFalse($pool->getItem('some_key')->isHit());
+		self::assertFalse($pool->getItem('some_key')->isHit());
 	}
 }

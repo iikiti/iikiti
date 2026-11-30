@@ -21,7 +21,7 @@ final class ContentRevisionCommandsTest extends TestCase
 {
 	public function testPruneCommandUsesDryRunAndDefaultRetentionGuard(): void
 	{
-		$repo = $this->createStub(ContentRevisionRepository::class);
+		$repo = self::createStub(ContentRevisionRepository::class);
 		$repo->method('pruneAutosaves')->willReturn(4);
 
 		$disabledTester = new CommandTester(new RevisionsPruneCommand($repo, null));

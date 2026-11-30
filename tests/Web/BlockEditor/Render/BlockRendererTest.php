@@ -78,7 +78,7 @@ final class BlockRendererTest extends TestCase
 			]),
 			$twig,
 			new QueryExecutor(null !== $source ? [$source] : []),
-			$queryFields ?? new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			$queryFields ?? new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
 			new CustomCssCompiler(),
 		);
 	}
@@ -151,8 +151,8 @@ final class BlockRendererTest extends TestCase
 		$context = new BlockRenderContext(editorMode: false);
 		$html = $this->renderer->renderRegionTree($this->sampleTree(), $context);
 
-		$this->assertStringContainsString('iikiti-block iikiti-block--text', $html);
-		$this->assertStringNotContainsString('data-block-id', $html);
+		self::assertStringContainsString('iikiti-block iikiti-block--text', $html);
+		self::assertStringNotContainsString('data-block-id', $html);
 		self::assertStringNotContainsString('data-block-type', $html);
 	}
 
@@ -161,10 +161,10 @@ final class BlockRendererTest extends TestCase
 		$context = new BlockRenderContext(editorMode: true);
 		$html = $this->renderer->renderRegionTree($this->sampleTree(), $context);
 
-		$this->assertStringContainsString('data-block-type="text"', $html);
-		$this->assertStringContainsString('data-block-content=', $html);
-		$this->assertStringContainsString('data-block-style=', $html);
-		$this->assertStringContainsString('iikiti-text', $html);
+		self::assertStringContainsString('data-block-type="text"', $html);
+		self::assertStringContainsString('data-block-content=', $html);
+		self::assertStringContainsString('data-block-style=', $html);
+		self::assertStringContainsString('iikiti-text', $html);
 	}
 
 	public function testContainerRecursivelyRendersChildren(): void
@@ -181,9 +181,9 @@ final class BlockRendererTest extends TestCase
 
 		$html = $this->renderer->renderRegionTree($this->inContainer($tree), new BlockRenderContext(editorMode: false));
 
-		$this->assertStringContainsString('iikiti-container', $html);
-		$this->assertStringContainsString('iikiti-heading', $html);
-		$this->assertStringContainsString('<h2', $html);
+		self::assertStringContainsString('iikiti-container', $html);
+		self::assertStringContainsString('iikiti-heading', $html);
+		self::assertStringContainsString('<h2', $html);
 	}
 
 	public function testAsyncWidgetSlotsRenderParentsBeforeMarkedDescendants(): void
@@ -290,7 +290,7 @@ final class BlockRendererTest extends TestCase
 			new BlockTypeRegistry([$provider]),
 			$twig,
 			new QueryExecutor([]),
-			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
+			new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
 			new CustomCssCompiler(),
 		);
 
@@ -308,8 +308,8 @@ final class BlockRendererTest extends TestCase
 	{
 		$html = $this->renderer->renderTree([['type' => 'not_a_block']], new BlockRenderContext(editorMode: false));
 
-		$this->assertStringContainsString('iikiti-block--placeholder', $html);
-		$this->assertStringNotContainsString('data-block-type', $html);
+		self::assertStringContainsString('iikiti-block--placeholder', $html);
+		self::assertStringNotContainsString('data-block-type', $html);
 	}
 
 	public function testEditHintBlockIsHiddenFromPublicButShownToEditors(): void
@@ -572,9 +572,9 @@ final class BlockRendererTest extends TestCase
 		]));
 		$user = new User();
 		$user->setPreferredLocale('es');
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
-		$provider = $this->createStub(ObjectPropertyDefinitionProviderInterface::class);
+		$provider = self::createStub(ObjectPropertyDefinitionProviderInterface::class);
 		$provider->method('getObjectPropertyDefinitions')->willReturn([
 			new ObjectPropertyDefinition(
 				'page',
@@ -588,10 +588,10 @@ final class BlockRendererTest extends TestCase
 		$localized = new LocalizedPropertyResolver(
 			new LocaleResolver(),
 			new ObjectPropertyDefinitionRegistry([$provider]),
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$security,
 		);
-		$fields = new QueryFieldCatalog($this->createStub(EntityManagerInterface::class), [], $localized);
+		$fields = new QueryFieldCatalog(self::createStub(EntityManagerInterface::class), [], $localized);
 		$renderer = $this->makeRenderer($this->makeSource([$page]), $fields);
 		$tree = [[
 			'type' => 'query',

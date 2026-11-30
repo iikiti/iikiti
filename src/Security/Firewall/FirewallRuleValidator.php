@@ -45,7 +45,7 @@ final readonly class FirewallRuleValidator
 			$enabled = $rule['enabled'] ?? true;
 			$priority = $rule['priority'] ?? 0;
 			$tree = $rule['conditions'] ?? null;
-			if (!is_string($id) || !preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/D', $id) || isset($ids[$id]) ||
+			if (!is_string($id) || 1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/D', $id) || isset($ids[$id]) ||
 				!is_string($name) || '' === trim($name) || strlen($name) > 256 ||
 				!is_string($action) || null === FirewallAction::tryFrom($action) ||
 				!is_bool($enabled) || !is_int($priority) || abs($priority) > 100000 || !is_array($tree)

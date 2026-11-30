@@ -16,7 +16,7 @@ trait CreatesOrmQueryBuilders
 
 	private function createEntityManager(): EntityManagerInterface
 	{
-		return $this->createStub(EntityManagerInterface::class);
+		return self::createStub(EntityManagerInterface::class);
 	}
 
 	private function createQueryBuilder(bool $safetyEnabled = true): QueryBuilder

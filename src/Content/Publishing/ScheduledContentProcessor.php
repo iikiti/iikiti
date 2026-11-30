@@ -164,11 +164,14 @@ final readonly class ScheduledContentProcessor
 			}
 
 			$instance = $state->getActiveWorkflowInstance();
-			if ($instance instanceof WorkflowInstance && in_array('unpublish_scheduled', $this->workflowInstances->getEnabledTransitionMetadata($instance, null, $subject) ? array_column($this->workflowInstances->getEnabledTransitionMetadata($instance, null, $subject), 'name') : [], true)) {
-				$connection->commit();
-				$this->workflowInstances->applyTransition($instance, 'unpublish_scheduled', null);
+			if ($instance instanceof WorkflowInstance) {
+				$transitionMetadata = $this->workflowInstances->getEnabledTransitionMetadata($instance, null, $subject);
+				if (in_array('unpublish_scheduled', array_column($transitionMetadata, 'name'), true)) {
+					$connection->commit();
+					$this->workflowInstances->applyTransition($instance, 'unpublish_scheduled', null);
 
-				return true;
+					return true;
+				}
 			}
 
 			// Live unpublish while a new draft/review/scheduled cycle is in-flight:

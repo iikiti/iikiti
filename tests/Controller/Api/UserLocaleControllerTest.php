@@ -16,7 +16,7 @@ final class UserLocaleControllerTest extends TestCase
 	public function testSavesAndReturnsTheCanonicalPreferredLocale(): void
 	{
 		$user = new User();
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->expects(self::once())->method('flush');
@@ -32,7 +32,7 @@ final class UserLocaleControllerTest extends TestCase
 	public function testRejectsMalformedLocaleValues(): void
 	{
 		$user = new User();
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->expects(self::never())->method('flush');
@@ -46,7 +46,7 @@ final class UserLocaleControllerTest extends TestCase
 
 	public function testRequiresAuthentication(): void
 	{
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn(null);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->expects(self::never())->method('flush');

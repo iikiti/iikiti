@@ -33,7 +33,7 @@ final class AuditRequestListenerTest extends TestCase
 			->with('request', self::anything());
 
 		$request = Request::create('/admin/thing', $method);
-		$event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
+		$event = new RequestEvent(self::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
 
 		(new AuditRequestListener($logger))->onRequest($event);
 	}

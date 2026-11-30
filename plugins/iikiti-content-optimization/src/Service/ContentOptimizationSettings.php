@@ -318,12 +318,12 @@ final class ContentOptimizationSettings
 		$registered = null === $this->analyticsConnectors ? [] : (null === $site ? $this->analyticsConnectors->all() : $this->analyticsConnectors->forSite($site));
 		$validated = [];
 		foreach (get_object_vars($input) as $pluginSlug => $connectorMap) {
-			if (!is_string($pluginSlug) || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $pluginSlug) || !$connectorMap instanceof \stdClass) {
+			if (!is_string($pluginSlug) || 1 !== preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $pluginSlug) || !$connectorMap instanceof \stdClass) {
 				throw new \InvalidArgumentException('Analytics connectors must be mapped by plugin slug and connector ID.');
 			}
 			foreach (get_object_vars($connectorMap) as $connectorId => $config) {
 				$key = $pluginSlug.'.'.$connectorId;
-				if (!is_string($connectorId) || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $connectorId) || !array_key_exists($key, $registered)) {
+				if (!is_string($connectorId) || 1 !== preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $connectorId) || !array_key_exists($key, $registered)) {
 					throw new \InvalidArgumentException(sprintf('Analytics connector "%s" is unknown or inactive for this owner.', $key));
 				}
 				if (!$config instanceof \stdClass) {
@@ -575,7 +575,7 @@ final class ContentOptimizationSettings
 		if ('' === $value) {
 			return '';
 		}
-		if (preg_match('/\s/u', $value) || str_contains($value, '\\') || 1 === preg_match('/%(?![A-F0-9]{2})/i', $value)) {
+		if (1 === preg_match('/\s/u', $value) || str_contains($value, '\\') || 1 === preg_match('/%(?![A-F0-9]{2})/i', $value)) {
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be a safe URL.', $field));
 		}
 		try {
@@ -593,7 +593,7 @@ final class ContentOptimizationSettings
 
 			return $value;
 		}
-		if ('https' !== strtolower($parts['scheme'] ?? '') || empty($parts['host']) || false === filter_var($value, FILTER_VALIDATE_URL)) {
+		if ('https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || '' === $parts['host'] || false === filter_var($value, FILTER_VALIDATE_URL)) {
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be HTTPS or root-relative.', $field));
 		}
 

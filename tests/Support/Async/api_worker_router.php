@@ -19,12 +19,17 @@ if ('/_health' === $uriPath) {
 	return;
 }
 
-$lockFragmentId = getenv('IIKITI_TEST_DB_LOCK_FRAGMENT_ID') ?: '';
-$signalFragmentId = getenv('IIKITI_TEST_SIGNAL_FRAGMENT_ID') ?: '';
-$lockKey = (int) (getenv('IIKITI_TEST_DB_LOCK_KEY') ?: '0');
-$lockWaitFile = getenv('IIKITI_TEST_LOCK_WAIT_FILE') ?: '';
-$signalFile = getenv('IIKITI_TEST_SIGNAL_FILE') ?: '';
-$timelineFile = getenv('IIKITI_TEST_TIMELINE_FILE') ?: '';
+$envStr = static function (string $name, string $default = ''): string {
+	$val = getenv($name);
+
+	return false !== $val && '' !== $val ? $val : $default;
+};
+$lockFragmentId = $envStr('IIKITI_TEST_DB_LOCK_FRAGMENT_ID');
+$signalFragmentId = $envStr('IIKITI_TEST_SIGNAL_FRAGMENT_ID');
+$lockKey = (int) $envStr('IIKITI_TEST_DB_LOCK_KEY', '0');
+$lockWaitFile = $envStr('IIKITI_TEST_LOCK_WAIT_FILE');
+$signalFile = $envStr('IIKITI_TEST_SIGNAL_FILE');
+$timelineFile = $envStr('IIKITI_TEST_TIMELINE_FILE');
 $fragmentId = isset($_GET['_iikiti_fragment_id']) && is_string($_GET['_iikiti_fragment_id']) ? $_GET['_iikiti_fragment_id'] : '';
 
 $appendTimeline = static function (string $event) use ($timelineFile): void {

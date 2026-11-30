@@ -45,7 +45,7 @@ class FirewallTrustedAutomationRepository extends ObjectRepository
 	/** @return list<FirewallTrustedAutomation> */
 	public function findForScope(int|string $siteId): array
 	{
-		return $this->sortByPriority(array_values($this->findBy(['site' => $siteId], null, options: ['filterBySite' => false])));
+		return $this->sortByPriority($this->findBy(['site' => $siteId], null, options: ['filterBySite' => false]));
 	}
 
 	public function findOneByHandle(string $handle, int|string $siteId = self::GLOBAL_SITE_ID): ?FirewallTrustedAutomation

@@ -103,7 +103,7 @@ final class BlockRenderer
 		?string $fragmentTargetPath = null,
 	): string
 	{
-		if (empty($tree)) {
+		if (null === $tree || [] === $tree) {
 			return '';
 		}
 
@@ -136,7 +136,7 @@ final class BlockRenderer
 		?string $fragmentTargetPath = null,
 	): string
 	{
-		if (empty($tree)) {
+		if (null === $tree || [] === $tree) {
 			return '';
 		}
 
@@ -163,7 +163,7 @@ final class BlockRenderer
 	{
 		$html = '';
 		foreach ($nodes as $index => $node) {
-			$path = '' === $parentPath ? (string) $index : WidgetFragmentPlan::childPath($parentPath, (int) $index);
+			$path = '' === $parentPath ? (string) $index : WidgetFragmentPlan::childPath($parentPath, $index);
 			$html .= $this->renderNodeWithRules($node, $context, $rules, $fragmentPlan, $path, $fragmentTargetPath);
 		}
 
@@ -444,7 +444,7 @@ final class BlockRenderer
 			$html .= ' data-block-icon="'.htmlspecialchars($content['name'], ENT_QUOTES).'"';
 		}
 
-		if ($blockType?->childrenInWrapper) {
+		if (true === ($blockType?->childrenInWrapper)) {
 			$html .= ' data-block-children';
 		}
 
@@ -476,7 +476,7 @@ final class BlockRenderer
 		$this->collectResponsiveStyles($node, $blockType, $type, $rules['responsive']);
 		$this->collectCustomCss($node, $type, $context, $rules['customCss']);
 
-		if (!$blockType?->childrenInWrapper && null !== ($startTag = $this->singleRootStartTag($inner))) {
+		if (true !== ($blockType?->childrenInWrapper) && null !== ($startTag = $this->singleRootStartTag($inner))) {
 			return $this->decorateRootElement($inner, $startTag, $html);
 		}
 
@@ -624,7 +624,7 @@ final class BlockRenderer
 
 	private function isSafeFormAction(string $action): bool
 	{
-		if (preg_match('/[\x00-\x1F\x7F]/', $action)) {
+		if (1 === preg_match('/[\x00-\x1F\x7F]/', $action)) {
 			return false;
 		}
 		if (1 === preg_match('/^([a-z][a-z0-9+.-]*):/i', $action, $match)) {
@@ -881,7 +881,7 @@ final class BlockRenderer
 
 	private function placeholder(string $type, ?string $error = null): string
 	{
-		$msg = $error ?
+		$msg = null !== $error && '' !== $error ?
 			sprintf('Block of type "%s" failed to render: %s', $type, $error) :
 			sprintf('Block of type "%s" has no renderer.', $type);
 

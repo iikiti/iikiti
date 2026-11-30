@@ -25,7 +25,7 @@ final class LazyQueueRunnerSubscriberTest extends TestCase
 		});
 		$subscriber = new LazyQueueRunnerSubscriber($this->runner($http), false, 'consumer');
 
-		$subscriber(new TerminateEvent($this->createStub(HttpKernelInterface::class), new Request(), new Response()));
+		$subscriber(new TerminateEvent(self::createStub(HttpKernelInterface::class), new Request(), new Response()));
 		self::assertSame(0, $http->getRequestsCount());
 	}
 
@@ -36,7 +36,7 @@ final class LazyQueueRunnerSubscriberTest extends TestCase
 		});
 		$subscriber = new LazyQueueRunnerSubscriber($this->runner($http), true, 'api');
 
-		$subscriber(new TerminateEvent($this->createStub(HttpKernelInterface::class), new Request(), new Response()));
+		$subscriber(new TerminateEvent(self::createStub(HttpKernelInterface::class), new Request(), new Response()));
 		self::assertSame(0, $http->getRequestsCount());
 	}
 
@@ -48,7 +48,7 @@ final class LazyQueueRunnerSubscriberTest extends TestCase
 		$response = new Response('already sent', Response::HTTP_ACCEPTED);
 		$subscriber = new LazyQueueRunnerSubscriber($this->runner($http), true, 'consumer', $logger);
 
-		$subscriber(new TerminateEvent($this->createStub(HttpKernelInterface::class), new Request(), $response));
+		$subscriber(new TerminateEvent(self::createStub(HttpKernelInterface::class), new Request(), $response));
 
 		self::assertSame(Response::HTTP_ACCEPTED, $response->getStatusCode());
 		self::assertSame('already sent', $response->getContent());

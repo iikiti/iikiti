@@ -15,8 +15,8 @@ final class DatabasePlatformRegistryTest extends TestCase
 	{
 		$registry = $this->createRegistry();
 
-		$this->assertTrue($registry->has('postgresql'));
-		$this->assertSame('postgresql', $registry->getDefaultStrategy());
+		self::assertTrue($registry->has('postgresql'));
+		self::assertSame('postgresql', $registry->getDefaultStrategy());
 	}
 
 	public function testRegisterAndUnregister(): void
@@ -25,34 +25,34 @@ final class DatabasePlatformRegistryTest extends TestCase
 		$strategy = new PostgreSQLPlatformStrategy();
 
 		$registry->register('custom', $strategy);
-		$this->assertSame($strategy, $registry->get('custom'));
+		self::assertSame($strategy, $registry->get('custom'));
 
 		$registry->unregister('custom');
-		$this->assertFalse($registry->has('custom'));
-		$this->assertNull($registry->get('custom'));
+		self::assertFalse($registry->has('custom'));
+		self::assertNull($registry->get('custom'));
 	}
 
 	public function testResolveByNameAndFallback(): void
 	{
 		$registry = $this->createRegistry();
 
-		$this->assertSame('postgresql', $registry->resolve()->getName());
-		$this->assertSame('postgresql', $registry->resolve('unknown')->getName());
+		self::assertSame('postgresql', $registry->resolve()->getName());
+		self::assertSame('postgresql', $registry->resolve('unknown')->getName());
 	}
 
 	public function testResolveForConnectionDetectsPlatform(): void
 	{
 		$registry = $this->createRegistry();
 
-		$this->assertSame('postgresql', $registry->resolveForConnection($this->createConnection())->getName());
+		self::assertSame('postgresql', $registry->resolveForConnection($this->createConnection())->getName());
 	}
 
 	public function testAllAndDescribe(): void
 	{
 		$registry = $this->createRegistry();
 
-		$this->assertCount(1, $registry->all());
-		$this->assertSame([['name' => 'postgresql', 'label' => 'PostgreSQL']], $registry->describe());
+		self::assertCount(1, $registry->all());
+		self::assertSame([['name' => 'postgresql', 'label' => 'PostgreSQL']], $registry->describe());
 	}
 
 	private function createRegistry(): DatabasePlatformRegistry

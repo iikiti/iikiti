@@ -110,11 +110,15 @@ final class TextChunker
 			return $paragraphPos;
 		}
 
+		$dotPos = mb_strrpos($window, '. ', 0, 'UTF-8');
+		$questionPos = mb_strrpos($window, '? ', 0, 'UTF-8');
+		$bangPos = mb_strrpos($window, '! ', 0, 'UTF-8');
+		$newlinePos = mb_strrpos($window, "\n", 0, 'UTF-8');
 		$sentencePos = max(
-			(int) (mb_strrpos($window, '. ', 0, 'UTF-8') ?: 0),
-			(int) (mb_strrpos($window, '? ', 0, 'UTF-8') ?: 0),
-			(int) (mb_strrpos($window, '! ', 0, 'UTF-8') ?: 0),
-			(int) (mb_strrpos($window, "\n", 0, 'UTF-8') ?: 0),
+			false !== $dotPos ? $dotPos : 0,
+			false !== $questionPos ? $questionPos : 0,
+			false !== $bangPos ? $bangPos : 0,
+			false !== $newlinePos ? $newlinePos : 0,
 		);
 		if ($sentencePos >= $minPos) {
 			return $sentencePos + 1;

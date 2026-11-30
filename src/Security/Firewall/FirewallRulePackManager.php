@@ -73,7 +73,7 @@ final readonly class FirewallRulePackManager
 				!is_string($signatureText = $envelope['signature'] ?? null) ||
 				!is_string($payloadText = $envelope['payload'] ?? null) ||
 				!FirewallRulePackVersion::isValid($version) ||
-				!preg_match('/^[a-f0-9]{64}$/D', $checksum)
+				1 !== preg_match('/^[a-f0-9]{64}$/D', $checksum)
 			) {
 				throw new \InvalidArgumentException('Firewall rule-pack envelope is malformed.');
 			}

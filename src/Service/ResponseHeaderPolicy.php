@@ -33,18 +33,18 @@ final class ResponseHeaderPolicy
 		}
 		$result = [];
 		foreach ($rules as $rule) {
-			if (!is_array($rule) || array_diff(array_keys($rule), ['name', 'action', 'value', 'priority', 'conditions', 'inheritance'])) {
+			if (!is_array($rule) || [] !== array_diff(array_keys($rule), ['name', 'action', 'value', 'priority', 'conditions', 'inheritance'])) {
 				throw new \InvalidArgumentException('Invalid rule fields.');
 			}
 			$name = $rule['name'] ?? null;
-			if (!is_string($name) || strlen($name) > 128 || !preg_match(self::TOKEN, $name) || in_array(strtolower($name), self::RESERVED, true)) {
+			if (!is_string($name) || strlen($name) > 128 || 1 !== preg_match(self::TOKEN, $name) || in_array(strtolower($name), self::RESERVED, true)) {
 				throw new \InvalidArgumentException('Invalid or reserved response header name.');
 			}
 			$action = $rule['action'] ?? null;
 			if (!in_array($action, ['set', 'remove'], true)) {
 				throw new \InvalidArgumentException('Invalid header action.');
 			}
-			if ('set' === $action && (!isset($rule['value']) || !is_string($rule['value']) || strlen($rule['value']) > 8192 || preg_match('/[\x00-\x1f\x7f]/', $rule['value']))) {
+			if ('set' === $action && (!isset($rule['value']) || !is_string($rule['value']) || strlen($rule['value']) > 8192 || 1 === preg_match('/[\x00-\x1f\x7f]/', $rule['value']))) {
 				throw new \InvalidArgumentException('Invalid header value.');
 			}
 			if ('remove' === $action && array_key_exists('value', $rule)) {
@@ -108,7 +108,7 @@ final class ResponseHeaderPolicy
 				return [$group => $result];
 			}
 		}
-		if (array_diff(array_keys($condition), ['field', 'operator', 'name', 'value'])) {
+		if ([] !== array_diff(array_keys($condition), ['field', 'operator', 'name', 'value'])) {
 			throw new \InvalidArgumentException('Invalid condition fields.');
 		}
 		$field = $condition['field'] ?? null;
@@ -119,7 +119,7 @@ final class ResponseHeaderPolicy
 		$result = ['field' => $field, 'operator' => $operator];
 		if ('header' === $field) {
 			$name = $condition['name'] ?? null;
-			if (!is_string($name) || strlen($name) > 128 || !preg_match(self::TOKEN, $name) || in_array(strtolower($name), self::SENSITIVE, true) || preg_match('/(?:auth|cookie|token|secret|api[-_]?key)/i', $name)) {
+			if (!is_string($name) || strlen($name) > 128 || 1 !== preg_match(self::TOKEN, $name) || in_array(strtolower($name), self::SENSITIVE, true) || 1 === preg_match('/(?:auth|cookie|token|secret|api[-_]?key)/i', $name)) {
 				throw new \InvalidArgumentException('Invalid or sensitive request header.');
 			}
 			$result['name'] = strtolower($name);
@@ -138,7 +138,7 @@ final class ResponseHeaderPolicy
 			throw new \InvalidArgumentException('Invalid condition value.');
 		}
 		if ('regex' === $operator) {
-			if (strlen($value) > 256 || str_contains($value, '~') || str_contains($value, '(?') || str_contains($value, '(*') || preg_match('/\\\\(?:[1-9gk]|\+\d)/', $value) || false === @preg_match($this->pattern($value), '')) {
+			if (strlen($value) > 256 || str_contains($value, '~') || str_contains($value, '(?') || str_contains($value, '(*') || 1 === preg_match('/\\\\(?:[1-9gk]|\+\d)/', $value) || false === @preg_match($this->pattern($value), '')) {
 				throw new \InvalidArgumentException('Invalid or unsafe regular expression.');
 			}
 		}

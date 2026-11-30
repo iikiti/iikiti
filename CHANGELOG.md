@@ -18,6 +18,7 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ### Added
 
+- 2026-11-29: Added `phpstan/phpstan-strict-rules` (v2.1.2) and resolved all strict-rules violations across `src/`, `plugins/`, and `tests/` at PHPStan level 8.
 - 2026-11-29: Added `brianium/paratest` (`composer test:parallel:prepare`, `composer test:parallel`), split `phpunit.xml.dist` into `unit` and `integration` suites, added `tools/test/prepare-paratest-dbs.php` and `tests/Support/TestPartitionManager.php` for per-worker DB/cache/partition isolation, and added `Version20261201070000` (site-scoped `content_type_slug_registry`, missing indexes, and registry backfills).
 - 2026-11-29: Added `phpstan`, `phpstan:tests`, `psalm`, `cs:check`, and `cs:fix` scripts to `composer.json`.
 

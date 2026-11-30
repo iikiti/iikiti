@@ -29,12 +29,15 @@ final class ControllerResponseComposer
 		$sequence = 0;
 		foreach ($results as $key => $fragment) {
 			if (!$fragment instanceof ResponseFragment || $plan->format !== $fragment->format) {
-				throw new \UnexpectedValueException(sprintf('Controller task "%s" returned a fragment with the wrong format.', (string) $key));
+				throw new \UnexpectedValueException(sprintf('Controller task "%s" returned a fragment with the wrong format.', $key));
 			}
 			$fragments[] = ['fragment' => $fragment, 'sequence' => $sequence++];
 		}
-		usort($fragments, static fn (array $left, array $right): int =>
-			$left['fragment']->order <=> $right['fragment']->order ?: $left['sequence'] <=> $right['sequence']);
+		usort($fragments, static function (array $left, array $right): int {
+			$cmp = $left['fragment']->order <=> $right['fragment']->order;
+
+			return 0 !== $cmp ? $cmp : $left['sequence'] <=> $right['sequence'];
+		});
 		$this->profiler?->recordComposition($plan->format, count($fragments));
 
 		return match ($plan->format) {

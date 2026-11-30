@@ -45,7 +45,7 @@ final class PublishingStatusCommand extends Command
 			$user,
 		);
 
-		if ($input->getOption('json')) {
+		if (true === $input->getOption('json')) {
 			$output->writeln(json_encode($status, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
 			return Command::SUCCESS;
@@ -55,11 +55,11 @@ final class PublishingStatusCommand extends Command
 		$io->definitionList(
 			['Target' => $status['objectType'].'#'.$status['objectId']],
 			['Lifecycle State' => (string) $status['lifecycleState']],
-			['Live' => $status['isLive'] ? 'yes' : 'no'],
+			['Live' => true === $status['isLive'] ? 'yes' : 'no'],
 			['Workflow' => (string) ($status['workflow']['key'] ?? 'none')],
 			['Publish At' => (string) ($status['publishAt'] ?? '—')],
 			['Unpublish At' => (string) ($status['unpublishAt'] ?? '—')],
-			['Enabled Transitions' => implode(', ', $status['enabledTransitions'] ?: ['none'])],
+			['Enabled Transitions' => implode(', ', [] !== $status['enabledTransitions'] ? $status['enabledTransitions'] : ['none'])],
 		);
 
 		return Command::SUCCESS;

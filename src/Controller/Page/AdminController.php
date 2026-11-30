@@ -42,7 +42,7 @@ class AdminController extends AppController
 			'time_zone' => '',
 			'locale' => str_replace('_', '-', $request->getLocale()),
 			'current_user' => '',
-			'debug' => $this->getParameter('kernel.debug') ? 'true' : 'false',
+			'debug' => true === (bool) $this->getParameter('kernel.debug') ? 'true' : 'false',
 		]);
 	}
 }

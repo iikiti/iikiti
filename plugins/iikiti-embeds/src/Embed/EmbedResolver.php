@@ -252,11 +252,11 @@ final class EmbedResolver implements EmbedResolverInterface
 					}
 				},
 			]);
-			$body = (string) $response->getContent();
+			$body = $response->getContent();
 			$data = json_decode($body, true);
 
-			if (is_array($data) && !empty($data['html']) && $this->containsAllowedHost($data['html'], $host)) {
-				$html = (string) $data['html'];
+			if (is_array($data) && is_string($data['html'] ?? null) && '' !== $data['html'] && $this->containsAllowedHost($data['html'], $host)) {
+				$html = $data['html'];
 			}
 		} catch (\Throwable) {
 			$html = '';
@@ -276,7 +276,7 @@ final class EmbedResolver implements EmbedResolverInterface
 	private function sanitizeUrl(string $url): string
 	{
 		$url = trim($url);
-		if (!preg_match('#^https://[a-z0-9.-]+#i', $url)) {
+		if (1 !== preg_match('#^https://[a-z0-9.-]+#i', $url)) {
 			return '';
 		}
 

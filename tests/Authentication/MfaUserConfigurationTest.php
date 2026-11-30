@@ -11,10 +11,10 @@ final class MfaUserConfigurationTest extends TestCase
 	{
 		$configuration = new MfaUserConfiguration([]);
 
-		$this->assertFalse($configuration->isEnabled());
-		$this->assertSame([], $configuration->getEnabledMethods());
-		$this->assertNull($configuration->getTotpSecret());
-		$this->assertSame([], $configuration->getBackupCodeHashes());
+		self::assertFalse($configuration->isEnabled());
+		self::assertSame([], $configuration->getEnabledMethods());
+		self::assertNull($configuration->getTotpSecret());
+		self::assertSame([], $configuration->getBackupCodeHashes());
 	}
 
 	public function testEnabledConfigurationExposesValues(): void
@@ -26,12 +26,12 @@ final class MfaUserConfigurationTest extends TestCase
 			MfaUserConfiguration::KEY_BACKUP_CODES => ['hash-one', 'hash-two', ''],
 		]);
 
-		$this->assertTrue($configuration->isEnabled());
-		$this->assertSame(['email', 'totp'], $configuration->getEnabledMethods());
-		$this->assertTrue($configuration->hasMethod('email'));
-		$this->assertFalse($configuration->hasMethod('backup_code'));
-		$this->assertSame('secret-value', $configuration->getTotpSecret());
-		$this->assertSame(['hash-one', 'hash-two'], $configuration->getBackupCodeHashes());
+		self::assertTrue($configuration->isEnabled());
+		self::assertSame(['email', 'totp'], $configuration->getEnabledMethods());
+		self::assertTrue($configuration->hasMethod('email'));
+		self::assertFalse($configuration->hasMethod('backup_code'));
+		self::assertSame('secret-value', $configuration->getTotpSecret());
+		self::assertSame(['hash-one', 'hash-two'], $configuration->getBackupCodeHashes());
 	}
 
 	public function testInvalidMethodAndSecretValuesAreIgnored(): void
@@ -43,9 +43,9 @@ final class MfaUserConfigurationTest extends TestCase
 			MfaUserConfiguration::KEY_BACKUP_CODES => 'not-an-array',
 		]);
 
-		$this->assertFalse($configuration->isEnabled());
-		$this->assertSame([], $configuration->getEnabledMethods());
-		$this->assertNull($configuration->getTotpSecret());
-		$this->assertSame([], $configuration->getBackupCodeHashes());
+		self::assertFalse($configuration->isEnabled());
+		self::assertSame([], $configuration->getEnabledMethods());
+		self::assertNull($configuration->getTotpSecret());
+		self::assertSame([], $configuration->getBackupCodeHashes());
 	}
 }

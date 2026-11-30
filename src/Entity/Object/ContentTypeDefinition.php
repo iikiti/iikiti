@@ -70,7 +70,7 @@ class ContentTypeDefinition extends DbObject
 
 	public function getPluralLabel(): string
 	{
-		return $this->pluralLabel ?? ($this->label ? $this->label.'s' : '');
+		return $this->pluralLabel ?? (null !== $this->label && '' !== $this->label ? $this->label.'s' : '');
 	}
 
 	public function setPluralLabel(string $pluralLabel): void
@@ -80,7 +80,7 @@ class ContentTypeDefinition extends DbObject
 
 	public function hasPublicRoutes(): bool
 	{
-		return (bool) ($this->hasPublicRoutes ?? true);
+		return $this->hasPublicRoutes ?? true;
 	}
 
 	public function setHasPublicRoutes(bool $hasPublicRoutes): void
@@ -100,7 +100,7 @@ class ContentTypeDefinition extends DbObject
 
 	public function isPublishableType(): bool
 	{
-		return (bool) ($this->isPublishable ?? true);
+		return $this->isPublishable ?? true;
 	}
 
 	public function setIsPublishableType(bool $isPublishable): void

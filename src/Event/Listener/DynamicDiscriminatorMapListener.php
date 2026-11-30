@@ -88,15 +88,15 @@ class DynamicDiscriminatorMapListener
 		foreach ($this->subtypeProviders as $provider) {
 			foreach ($provider->getDbObjectSubtypes() as $discriminator => $candidate) {
 				if (!\class_exists($candidate) || !\is_subclass_of($candidate, $baseFqcn) || \is_subclass_of($candidate, UnknownDbObject::class)) {
-					throw new \LogicException(sprintf('DbObject subtype "%s" for discriminator "%s" must be a concrete subclass of DbObject.', $candidate, (string) $discriminator));
+					throw new \LogicException(sprintf('DbObject subtype "%s" for discriminator "%s" must be a concrete subclass of DbObject.', $candidate, $discriminator));
 				}
 
 				$reflection = new \ReflectionClass($candidate);
 				if ($reflection->isAbstract()) {
-					throw new \LogicException(sprintf('DbObject subtype "%s" for discriminator "%s" cannot be abstract.', $candidate, (string) $discriminator));
+					throw new \LogicException(sprintf('DbObject subtype "%s" for discriminator "%s" cannot be abstract.', $candidate, $discriminator));
 				}
 
-				$key = strtolower(trim((string) $discriminator));
+				$key = strtolower(trim($discriminator));
 				if ('' === $key) {
 					throw new \LogicException(sprintf('DbObject discriminator for "%s" cannot be empty.', $candidate));
 				}

@@ -228,7 +228,7 @@ final readonly class TextValueWalker
 			$fields = [];
 			foreach ($blockType->contentFields as $field) {
 				if (is_string($field['key'] ?? null) && in_array($field['type'] ?? '', self::ALLOWED_FIELD_TYPES, true)) {
-					$fields[$field['key']] = (string) $field['type'];
+					$fields[$field['key']] = $field['type'];
 				}
 			}
 

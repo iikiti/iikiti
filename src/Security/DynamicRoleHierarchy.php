@@ -206,7 +206,7 @@ class DynamicRoleHierarchy
 
 		foreach ($patternKeys as $pattern) {
 			foreach ($allGranted as $granted) {
-				if (0 === strcmp((string) $pattern, (string) $granted)) {
+				if (0 === strcmp($pattern, $granted)) {
 					$errors[] = sprintf('Wildcard pattern "%s" appears as a parent value, which could cause infinite recursion.', $pattern);
 				}
 			}

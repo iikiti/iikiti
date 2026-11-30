@@ -21,20 +21,20 @@ final class PostgreSQLPlatformStrategyTest extends TestCase
 
 	public function testMetadata(): void
 	{
-		$this->assertSame('postgresql', $this->strategy->getName());
-		$this->assertSame('PostgreSQL', $this->strategy->getLabel());
+		self::assertSame('postgresql', $this->strategy->getName());
+		self::assertSame('PostgreSQL', $this->strategy->getLabel());
 	}
 
 	public function testSupportsPostgreSqlPlatformOnly(): void
 	{
-		$this->assertTrue($this->strategy->supportsPlatform(new PostgreSQLPlatform()));
-		$this->assertFalse($this->strategy->supportsPlatform(new SQLitePlatform()));
+		self::assertTrue($this->strategy->supportsPlatform(new PostgreSQLPlatform()));
+		self::assertFalse($this->strategy->supportsPlatform(new SQLitePlatform()));
 	}
 
 	#[DataProvider('operatorProvider')]
 	public function testResolvesOperators(Operator $operator, string $expected): void
 	{
-		$this->assertSame($expected, $this->strategy->resolveOperator($operator));
+		self::assertSame($expected, $this->strategy->resolveOperator($operator));
 	}
 
 	/**
@@ -56,9 +56,9 @@ final class PostgreSQLPlatformStrategyTest extends TestCase
 
 	public function testResolvesFunctions(): void
 	{
-		$this->assertSame('COUNT', $this->strategy->resolveFunction('count'));
-		$this->assertSame('DATE_TRUNC', $this->strategy->resolveFunction('dateTrunc'));
-		$this->assertSame('JSONB_BUILD_OBJECT', $this->strategy->resolveFunction('jsonBuildObject'));
+		self::assertSame('COUNT', $this->strategy->resolveFunction('count'));
+		self::assertSame('DATE_TRUNC', $this->strategy->resolveFunction('dateTrunc'));
+		self::assertSame('JSONB_BUILD_OBJECT', $this->strategy->resolveFunction('jsonBuildObject'));
 	}
 
 	public function testUnknownFunctionThrows(): void
@@ -70,21 +70,21 @@ final class PostgreSQLPlatformStrategyTest extends TestCase
 
 	public function testQuotesIdentifiers(): void
 	{
-		$this->assertSame('"objects"', $this->strategy->quoteIdentifier('objects'));
-		$this->assertSame('"we""ird"', $this->strategy->quoteIdentifier('we"ird'));
+		self::assertSame('"objects"', $this->strategy->quoteIdentifier('objects'));
+		self::assertSame('"we""ird"', $this->strategy->quoteIdentifier('we"ird'));
 	}
 
 	public function testRendersCast(): void
 	{
-		$this->assertSame('(created_at)::date', $this->strategy->renderCast('created_at', 'date'));
+		self::assertSame('(created_at)::date', $this->strategy->renderCast('created_at', 'date'));
 	}
 
 	public function testFeatureFlags(): void
 	{
-		$this->assertTrue($this->strategy->supportsCte());
-		$this->assertTrue($this->strategy->supportsCte(true));
-		$this->assertTrue($this->strategy->supportsUnion());
-		$this->assertTrue($this->strategy->supportsReturning());
-		$this->assertTrue($this->strategy->supportsUpsert());
+		self::assertTrue($this->strategy->supportsCte());
+		self::assertTrue($this->strategy->supportsCte(true));
+		self::assertTrue($this->strategy->supportsUnion());
+		self::assertTrue($this->strategy->supportsReturning());
+		self::assertTrue($this->strategy->supportsUpsert());
 	}
 }

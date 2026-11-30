@@ -33,8 +33,8 @@ final readonly class RemoteResponseHeaderResolver
 	public function resolve(Request $request, Response $response): array
 	{
 		$base = parse_url($this->api->getBaseUrl());
-		if (is_array($base) && strtolower((string) ($base['host'] ?? '')) === strtolower($request->getHost()) &&
-			(int) ($base['port'] ?? (($base['scheme'] ?? '') === 'https' ? 443 : 80)) === $request->getPort()) {
+		if (is_array($base) && strtolower($base['host'] ?? '') === strtolower($request->getHost()) &&
+			($base['port'] ?? (($base['scheme'] ?? '') === 'https' ? 443 : 80)) === $request->getPort()) {
 			throw new \RuntimeException('INTERNAL_API_BASE_URL must target a separate API runtime.');
 		}
 		if ('' === trim($this->secret)) {
@@ -42,11 +42,11 @@ final readonly class RemoteResponseHeaderResolver
 		}
 		$headers = [];
 		foreach (self::FORWARDED_HEADERS as $name) {
-			if (!$request->headers->has($name) || preg_match('/auth|cookie|token|secret|api[-_]?key/i', $name)) {
+			if (!$request->headers->has($name) || 1 === preg_match('/auth|cookie|token|secret|api[-_]?key/i', $name)) {
 				continue;
 			}
 			$value = implode(', ', $request->headers->all($name));
-			if (strlen($value) <= 4096 && !preg_match('/[\r\n]/', $value)) {
+			if (strlen($value) <= 4096 && 1 !== preg_match('/[\r\n]/', $value)) {
 				$headers[$name] = $value;
 			}
 		}
@@ -54,7 +54,7 @@ final readonly class RemoteResponseHeaderResolver
 		$json = json_encode($payload, JSON_THROW_ON_ERROR);
 		$result = $this->api->request('POST', self::PATH, body: ['payload' => $payload, 'signature' => hash_hmac('sha256', $json, $this->secret)]);
 		if (!is_array($result['rules'] ?? null) || !is_string($result['siteMode'] ?? null) || !is_array($result['vary'] ?? null) ||
-			!array_is_list($result['vary']) || array_filter($result['vary'], static fn ($name): bool => !is_string($name) || 1 !== preg_match("/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/D", $name))) {
+			!array_is_list($result['vary']) || [] !== array_filter($result['vary'], static fn ($name): bool => !is_string($name) || 1 !== preg_match("/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/D", $name))) {
 			throw new \UnexpectedValueException('Invalid response header resolver result.');
 		}
 

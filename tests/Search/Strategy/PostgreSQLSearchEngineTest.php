@@ -96,14 +96,14 @@ final class PostgreSQLSearchEngineTest extends TestCase
 	public function testCreateIndexUsesSafeTrigramExpression(): void
 	{
 		$statements = [];
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new \Doctrine\DBAL\Platforms\PostgreSQLPlatform());
 		$connection->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$statements): int {
 			$statements[] = $sql;
 
 			return 0;
 		});
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 
 		$engine = new PostgreSQLSearchEngine($em, 'cms');
@@ -135,7 +135,7 @@ final class PostgreSQLSearchEngineTest extends TestCase
 
 	public function testSearchRestrictsAssetsToGrantedSiteAndVisibility(): void
 	{
-		$result = $this->createStub(Result::class);
+		$result = self::createStub(Result::class);
 		$result->method('fetchAllAssociative')->willReturn([]);
 		$connection = $this->createMock(Connection::class);
 		$connection->expects(self::once())->
@@ -153,7 +153,7 @@ final class PostgreSQLSearchEngineTest extends TestCase
 				self::callback(static fn (array $types): bool => ParameterType::BOOLEAN === ($types['include_private_assets'] ?? null)),
 			)->
 			willReturn($result);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getConnection')->willReturn($connection);
 		$engine = new PostgreSQLSearchEngine($entityManager, 'cms_schema');
 
@@ -166,12 +166,12 @@ final class PostgreSQLSearchEngineTest extends TestCase
 
 	public function testBuildReindexQueryOmitsDeletedAtAndCastsTypesSafely(): void
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new \Doctrine\DBAL\Platforms\PostgreSQLPlatform());
 		$connection->method('createQueryBuilder')->willReturnCallback(
 			static fn (): \Doctrine\DBAL\Query\QueryBuilder => new \Doctrine\DBAL\Query\QueryBuilder($connection),
 		);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getConnection')->willReturn($connection);
 
 		$engine = new PostgreSQLSearchEngine($entityManager, 'cms_schema');
@@ -189,7 +189,7 @@ final class PostgreSQLSearchEngineTest extends TestCase
 
 	public function testAutocompleteEscapesLikeWildcards(): void
 	{
-		$result = $this->createStub(Result::class);
+		$result = self::createStub(Result::class);
 		$result->method('fetchAllAssociative')->willReturn([]);
 		$connection = $this->createMock(Connection::class);
 		$connection->expects(self::once())->
@@ -200,7 +200,7 @@ final class PostgreSQLSearchEngineTest extends TestCase
 				self::anything(),
 			)->
 			willReturn($result);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getConnection')->willReturn($connection);
 
 		$engine = new PostgreSQLSearchEngine($entityManager, '');
@@ -209,7 +209,7 @@ final class PostgreSQLSearchEngineTest extends TestCase
 
 	public function testSearchFailsClosedWithoutSiteAndSanitizesLanguageAndFilterKeys(): void
 	{
-		$result = $this->createStub(Result::class);
+		$result = self::createStub(Result::class);
 		$result->method('fetchAllAssociative')->willReturn([
 			[
 				'object_type' => 'Page',
@@ -233,7 +233,7 @@ final class PostgreSQLSearchEngineTest extends TestCase
 			)->
 			willReturn($result);
 
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getConnection')->willReturn($connection);
 		$engine = new PostgreSQLSearchEngine($entityManager, '');
 
@@ -256,14 +256,14 @@ final class PostgreSQLSearchEngineTest extends TestCase
 
 	private function createEngine(string $schema): PostgreSQLSearchEngine
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		// A real platform instance avoids generating a doubled PostgreSQLPlatform
 		// class, which exhausted memory when the suite ran in full.
 		$connection->method('getDatabasePlatform')->willReturn(new \Doctrine\DBAL\Platforms\PostgreSQLPlatform());
 		$connection->method('executeStatement')->willReturn(0);
 		$connection->method('fetchOne')->willReturn(1);
 
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getConnection')->willReturn($connection);
 
 		return new PostgreSQLSearchEngine($entityManager, $schema);

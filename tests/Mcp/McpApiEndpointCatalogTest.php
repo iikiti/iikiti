@@ -204,12 +204,12 @@ final class McpApiEndpointCatalogTest extends TestCase
 	private function createCatalog(array $routes, array $tools = []): McpApiEndpointCatalog
 	{
 		$this->resetSiteRegistry();
-		new SiteRegistry(new RequestStack(), $this->createStub(ManagerRegistry::class), new GuestApiTokenManager('test-secret'), 'api');
+		new SiteRegistry(new RequestStack(), self::createStub(ManagerRegistry::class), new GuestApiTokenManager('test-secret'), 'api');
 		$collection = new RouteCollection();
 		foreach ($routes as $name => $route) {
 			$collection->add($name, $route);
 		}
-		$router = $this->createStub(RouterInterface::class);
+		$router = self::createStub(RouterInterface::class);
 		$router->method('getRouteCollection')->willReturn($collection);
 
 		return new McpApiEndpointCatalog($router, new PluginRegistry(), tools: $tools);
@@ -231,9 +231,9 @@ final class McpApiEndpointCatalogTest extends TestCase
 
 	private function createExecutor(McpApiEndpointCatalog $catalog, bool $isGranted = true): McpApiRequestExecutor
 	{
-		$router = $this->createStub(RouterInterface::class);
-		$kernel = $this->createStub(KernelInterface::class);
-		$authorizationChecker = $this->createStub(AuthorizationCheckerInterface::class);
+		$router = self::createStub(RouterInterface::class);
+		$kernel = self::createStub(KernelInterface::class);
+		$authorizationChecker = self::createStub(AuthorizationCheckerInterface::class);
 		$authorizationChecker->method('isGranted')->willReturn($isGranted);
 
 		return new McpApiRequestExecutor($catalog, $router, $kernel, new RequestStack(), $authorizationChecker, new NullLogger(), 1_048_576, 131_072);

@@ -119,11 +119,11 @@ final class PublicDiscoveryControllerTest extends TestCase
 
 	private function generator(): PublicDiscoveryDocumentGenerator
 	{
-		$sites = $this->createStub(SiteRepository::class);
+		$sites = self::createStub(SiteRepository::class);
 		$sites->method('getApplicationBySite')->willReturn(new Application());
-		$pages = $this->createStub(PageRepository::class);
+		$pages = self::createStub(PageRepository::class);
 		$pages->method('findSitemapBatchForSite')->willReturn([]);
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getRepository')->willReturn($sites);
 		$settings = new ContentOptimizationSettings();
 		$normalizer = new PageSeoSettingsNormalizer();

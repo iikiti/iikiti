@@ -227,7 +227,7 @@ final class AnalyticsConnectorRegistryTest extends TestCase
 			'namespace' => __NAMESPACE__.'\\',
 			'bundle_class' => __NAMESPACE__.'\\TestPluginBundle',
 		]);
-		$pluginRegistry = $this->createStub(PluginRegistry::class);
+		$pluginRegistry = self::createStub(PluginRegistry::class);
 		$pluginRegistry->method('getManifests')->willReturn(['vendor' => $manifest]);
 		$logger = $this->createMock(LoggerInterface::class);
 		$logger->expects(self::atLeast(3))->method('warning');

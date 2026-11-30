@@ -81,7 +81,7 @@ final class DbObjectLocaleNormalizer implements NormalizerInterface, NormalizerA
 			}
 
 			foreach ($rows as $key => &$row) {
-				if (!is_array($row) || (string) ($row['name'] ?? $key) !== (string) $propertyName) {
+				if (!is_array($row) || (string) ($row['name'] ?? $key) !== $propertyName) {
 					continue;
 				}
 				$row['value'] = $resolved->value;

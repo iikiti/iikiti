@@ -323,7 +323,7 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 
 		// Confirm AccessHandler exists and fresh proof passes IS_AUTHENTICATED_RECENTLY gate with 200 OK.
 		self::assertInstanceOf(AccessHandler::class, static::getContainer()->get(AccessHandler::class));
-		$this->assertNotSame($staleToken->getToken(), $freshSecret);
+		self::assertNotSame($staleToken->getToken(), $freshSecret);
 		$this->client->request(
 			'PUT',
 			'/api/admin/applications/'.$resolvedAppId.'/headers',
@@ -347,13 +347,13 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 
 		$job = new BatchJob('import', 'site_transfer_import', 1, $admin->getId(), 3, true);
 		$job->setStatus(BatchJob::STATUS_PAUSED);
-		$emStub = $this->createStub(EntityManagerInterface::class);
+		$emStub = self::createStub(EntityManagerInterface::class);
 		$emStub->method('find')->willReturn($job);
 
 		$contendedLock = $this->createMock(SharedLockInterface::class);
 		$contendedLock->expects(self::exactly(2))->method('acquire')->with(false)->willReturn(false);
 		$contendedLock->expects(self::never())->method('release');
-		$contendedFactory = $this->createStub(LockFactory::class);
+		$contendedFactory = self::createStub(LockFactory::class);
 		$contendedFactory->method('createLock')->willReturn($contendedLock);
 
 		$transferController = self::getService(SiteTransferController::class);

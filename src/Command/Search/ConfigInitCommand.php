@@ -31,7 +31,7 @@ final class ConfigInitCommand extends AbstractSearchCommand
 				$io->warning('Default frontend search index already exists. Use --force to recreate.');
 
 				$admin = $this->findBySlug($indexes, 'admin');
-				if (null !== $admin && !($frontend['systemLocked'] ?? false)
+				if (null !== $admin && true !== ($frontend['systemLocked'] ?? false)
 					&& !$io->confirm('Recreate default indexes?', false)) {
 					return Command::SUCCESS;
 				}

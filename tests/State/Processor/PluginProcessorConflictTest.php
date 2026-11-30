@@ -21,13 +21,13 @@ final class PluginProcessorConflictTest extends TestCase
 	{
 		$manifest = $this->manifest();
 		$conflicts = [['site' => '4', 'plugin' => 'optimizer-b', 'action' => 'content.transform.minify.html']];
-		$manager = $this->createStub(PluginManager::class);
+		$manager = self::createStub(PluginManager::class);
 		$manager->method('getInstalled')->willReturn([
 			$manifest->slug => ['manifest' => $manifest, 'path' => '', 'installInfo' => null],
 		]);
 		$manager->method('getActivationConflicts')->willReturn($conflicts);
 		$manager->method('activateForAllSites')->willThrowException(new PluginActionConflictException('Plugin action conflicts prevent activation.', $conflicts));
-		$processor = $this->processor($manager, $this->createStub(AuditRecorder::class));
+		$processor = $this->processor($manager, self::createStub(AuditRecorder::class));
 
 		try {
 			$processor->process(new PluginOperation(slug: $manifest->slug), new Post(name: 'admin_plugin_enable'));
@@ -72,9 +72,9 @@ final class PluginProcessorConflictTest extends TestCase
 	{
 		return new PluginProcessor(
 			$manager,
-			$this->createStub(PluginDownloader::class),
-			$this->createStub(PluginValidator::class),
-			$this->createStub(PluginLoader::class),
+			self::createStub(PluginDownloader::class),
+			self::createStub(PluginValidator::class),
+			self::createStub(PluginLoader::class),
 			$audit,
 		);
 	}

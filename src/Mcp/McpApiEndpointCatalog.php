@@ -214,10 +214,10 @@ final class McpApiEndpointCatalog
 			$resourceClass = $defaults['_api_resource_class'] ?? null;
 			$controller = $defaults['_controller'] ?? null;
 			$pluginSlug = $this->pluginSlugFor(is_string($resourceClass) ? $resourceClass : null, is_string($controller) ? $controller : null);
-			$this->assertEndpointOwner($resourceClass, $controller, $pluginSlug, (string) $routeName);
+			$this->assertEndpointOwner($resourceClass, $controller, $pluginSlug, $routeName);
 			$operation = $this->resolveOperation($resourceClass, $defaults['_api_operation_name'] ?? null);
 			$path = $route->getPath();
-			$domain = $this->featureDomain($path, is_string($resourceClass) ? $resourceClass : null, (string) $routeName, $operation);
+			$domain = $this->featureDomain($path, is_string($resourceClass) ? $resourceClass : null, $routeName, $operation);
 			$methods = $this->supportedMethods($route);
 			if ([] === $methods) {
 				continue;
@@ -226,7 +226,7 @@ final class McpApiEndpointCatalog
 
 			foreach ($methods as $method) {
 				$accessPrefix = 'GET' === $method ? 'read_' : 'write_';
-				$operationSuffix = $this->operationSuffix((string) $routeName);
+				$operationSuffix = $this->operationSuffix($routeName);
 				$toolName = $accessPrefix.$domain.'.'.strtolower($method).'.'.$operationSuffix;
 				$id = null === $pluginSlug ?
 					'iikiti.core.'.$toolName :
@@ -240,7 +240,7 @@ final class McpApiEndpointCatalog
 					id: $id,
 					title: $title,
 					description: $description,
-					routeName: (string) $routeName,
+					routeName: $routeName,
 					method: $method,
 					path: $path,
 					pluginSlug: $pluginSlug,
@@ -329,7 +329,8 @@ final class McpApiEndpointCatalog
 				if (null === $className || '' === $className) {
 					continue;
 				}
-				$className = strstr($className, '::', true) ?: $className;
+				$beforeSep = strstr($className, '::', true);
+				$className = false !== $beforeSep ? $beforeSep : $className;
 				if (str_starts_with($className, $manifest->namespace.'\\')) {
 					return $manifest->slug;
 				}
@@ -347,7 +348,8 @@ final class McpApiEndpointCatalog
 
 		$ownerClass = is_string($resourceClass) && '' !== $resourceClass ? $resourceClass : $controller;
 		if (is_string($ownerClass)) {
-			$ownerClass = strstr($ownerClass, '::', true) ?: $ownerClass;
+			$beforeSep = strstr($ownerClass, '::', true);
+			$ownerClass = false !== $beforeSep ? $beforeSep : $ownerClass;
 			if (class_exists($ownerClass) && str_contains($ownerClass, '\\') && !str_starts_with($ownerClass, 'iikiti\\CMS\\')) {
 				throw new \LogicException(sprintf('API route "%s" belongs to an unregistered namespace "%s"; register it as an iikiti plugin API.', $routeName, $ownerClass));
 			}
@@ -407,14 +409,16 @@ final class McpApiEndpointCatalog
 		foreach ($domainPatterns as $domain => $patterns) {
 			foreach ($sources as $source) {
 				foreach ($patterns as $pattern) {
-					if (preg_match('~(?:^|[^a-z])'.$pattern.'(?:$|[^a-z])~i', $source)) {
+					if (1 === preg_match('~(?:^|[^a-z])'.$pattern.'(?:$|[^a-z])~i', $source)) {
 						return $domain;
 					}
 				}
 			}
 		}
 
-		return $this->operationSuffix($routeName) ?: 'api';
+		$suffix = $this->operationSuffix($routeName);
+
+		return '' !== $suffix ? $suffix : 'api';
 	}
 
 	private function operationSuffix(string $routeName): string
@@ -429,7 +433,8 @@ final class McpApiEndpointCatalog
 	{
 		$title = ucwords(str_replace(['_', '-', '.'], ' ', $routeName));
 		if ('' === trim($title)) {
-			$title = $operation?->getShortName() ?: 'API operation';
+			$shortName = $operation?->getShortName();
+			$title = null !== $shortName && '' !== $shortName ? $shortName : 'API operation';
 		}
 
 		$description = $operation?->getDescription();
@@ -463,7 +468,8 @@ final class McpApiEndpointCatalog
 			if (false === $comment) {
 				return null;
 			}
-			$lines = preg_split('/\R/', $comment) ?: [];
+			$splitLines = preg_split('/\R/', $comment);
+			$lines = false !== $splitLines ? $splitLines : [];
 			$descriptionLines = [];
 			foreach ($lines as $line) {
 				$line = trim(preg_replace('/^\s*\/?\*+\s?/', '', $line) ?? '');
@@ -568,7 +574,7 @@ final class McpApiEndpointCatalog
 			$parameterSchema['description'] = is_string($parameterDescription) ?
 				$parameterDescription :
 				sprintf('Query parameter "%s" for this API operation.', $parameterName);
-			$properties[$parameterName] = $this->ensureSchemaDescriptions($parameterSchema, $operation->getShortName() ?? 'API');
+			$properties[$parameterName] = $this->ensureSchemaDescriptions($parameterSchema, $operation?->getShortName() ?? 'API');
 		}
 
 		return ['properties' => $properties];

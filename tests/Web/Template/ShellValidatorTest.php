@@ -23,15 +23,15 @@ final class ShellValidatorTest extends TestCase
 			[['rule' => 'site', 'config' => ['site_id' => 1]]],
 		);
 
-		$this->assertSame([], $errors);
+		self::assertSame([], $errors);
 	}
 
 	public function testRejectsNonContainerRootBlock(): void
 	{
 		$errors = $this->validator()->validate('header', [['type' => 'text', 'id' => 't1']], []);
 
-		$this->assertNotEmpty($errors);
-		$this->assertStringContainsString('text', $errors[0]);
+		self::assertNotEmpty($errors);
+		self::assertStringContainsString('text', $errors[0]);
 	}
 
 	public function testRejectsUnregisteredDisplayRule(): void
@@ -42,14 +42,14 @@ final class ShellValidatorTest extends TestCase
 			[['rule' => 'does_not_exist', 'config' => []]],
 		);
 
-		$this->assertNotEmpty($errors);
-		$this->assertStringContainsString('does_not_exist', $errors[0]);
+		self::assertNotEmpty($errors);
+		self::assertStringContainsString('does_not_exist', $errors[0]);
 	}
 
 	public function testRejectsUnknownRole(): void
 	{
 		$errors = $this->validator()->validate('sidebar', [], []);
 
-		$this->assertNotEmpty($errors);
+		self::assertNotEmpty($errors);
 	}
 }

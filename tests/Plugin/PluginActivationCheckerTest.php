@@ -24,7 +24,7 @@ final class PluginActivationCheckerTest extends TestCase
 		$registry->add(new PluginManifest('Def', 'def-plugin', 'Acme\\Def', 'Acme\\Def\\DefBundle', '1.0.0', '^1.0', activationMode: PluginManifest::ACTIVATION_DEFAULT_ON));
 		$registry->add(new PluginManifest('Opt', 'opt-plugin', 'Acme\\Opt', 'Acme\\Opt\\OptBundle', '1.0.0', '^1.0', activationMode: PluginManifest::ACTIVATION_OPT_IN));
 
-		$checker = new PluginActivationChecker($registry, $this->createStub(SiteRegistry::class));
+		$checker = new PluginActivationChecker($registry, self::createStub(SiteRegistry::class));
 
 		$freshSite = new Site();
 		self::assertTrue($checker->isActiveForSite('req-plugin', $freshSite));
@@ -48,7 +48,7 @@ final class PluginActivationCheckerTest extends TestCase
 		$registry = new PluginRegistry();
 		$registry->add(new PluginManifest('AppOpt', 'app-opt', 'Acme\\AppOpt', 'Acme\\AppOpt\\AppOptBundle', '1.0.0', '^1.0', activationMode: PluginManifest::ACTIVATION_OPT_IN, scope: PluginManifest::SCOPE_APPLICATION));
 
-		$checker = new PluginActivationChecker($registry, $this->createStub(SiteRegistry::class), $this->createStub(ApplicationRegistry::class));
+		$checker = new PluginActivationChecker($registry, self::createStub(SiteRegistry::class), self::createStub(ApplicationRegistry::class));
 
 		$app = new Application();
 		self::assertFalse($checker->isActiveForApplication('app-opt', $app));
@@ -69,13 +69,13 @@ final class PluginActivationCheckerTest extends TestCase
 		$config->enablePlugin('app-opt');
 		$app->setConfiguration($config);
 
-		$appRepo = $this->createStub(ApplicationRepository::class);
+		$appRepo = self::createStub(ApplicationRepository::class);
 		$appRepo->method('findOneBy')->willReturn($app);
 
 		$checker = new PluginActivationChecker(
 			$registry,
-			$this->createStub(SiteRegistry::class),
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(SiteRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 		);
 

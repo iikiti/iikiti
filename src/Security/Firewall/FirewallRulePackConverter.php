@@ -66,7 +66,8 @@ final class SecLangRuleConverter
 		if (strlen($source) > 8388608) {
 			throw new \InvalidArgumentException('SecLang pack exceeds the converter size limit.');
 		}
-		$lines = $this->joinContinuations(preg_split('/\r\n|\n|\r/', $source) ?: []);
+		$splitLines = preg_split('/\r\n|\n|\r/', $source);
+		$lines = $this->joinContinuations(false !== $splitLines ? $splitLines : []);
 		$rules = [];
 		$pending = null;
 		foreach ($lines as $lineNumber => $line) {
@@ -167,7 +168,7 @@ final class SecLangRuleConverter
 		$operator = trim($operator);
 		$operatorName = '@rx';
 		if (str_starts_with($operator, '@')) {
-			if (!preg_match('/^@(rx|contains|streq|beginsWith|endsWith|ipMatch)(?:\s+(.*))?$/s', $operator, $matches)) {
+			if (1 !== preg_match('/^@(rx|contains|streq|beginsWith|endsWith|ipMatch)(?:\s+(.*))?$/s', $operator, $matches)) {
 				throw new \InvalidArgumentException('SecLang operator is outside the supported subset.');
 			}
 			$operatorName = match ($matches[1]) {
@@ -199,7 +200,7 @@ final class SecLangRuleConverter
 			$argument = null === $argument ? null : $this->unquote(trim($argument));
 			switch ($name) {
 				case 'id':
-					if (null === $argument || !preg_match('/^[A-Za-z0-9_.-]{1,128}$/D', $argument)) {
+					if (null === $argument || 1 !== preg_match('/^[A-Za-z0-9_.-]{1,128}$/D', $argument)) {
 						throw new \InvalidArgumentException(sprintf('Invalid SecLang rule ID on line %d.', $lineNumber));
 					}
 					$id = $argument;

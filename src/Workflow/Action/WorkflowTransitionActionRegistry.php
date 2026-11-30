@@ -18,7 +18,7 @@ final class WorkflowTransitionActionRegistry
 	) {
 		foreach ($actions as $action) {
 			$key = $action->getKey();
-			if (!preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $key) || isset($this->actions[$key])) {
+			if (1 !== preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $key) || isset($this->actions[$key])) {
 				throw new \LogicException(sprintf('Invalid or duplicate workflow action key "%s".', $key));
 			}
 			$this->actions[$key] = $action;

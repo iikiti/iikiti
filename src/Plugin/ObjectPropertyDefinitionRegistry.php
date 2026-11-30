@@ -51,7 +51,7 @@ final class ObjectPropertyDefinitionRegistry implements ResetInterface
 		$shortNameMatches = [];
 		foreach ($definitions as $candidate) {
 			$parts = explode('\\', $candidate->objectType);
-			if (strtolower((string) end($parts)) === $type && $candidate->propertyName === $propertyName) {
+			if (strtolower(end($parts)) === $type && $candidate->propertyName === $propertyName) {
 				if (null !== $siteId && null !== $candidate->siteId && $candidate->siteId !== $siteId && 0 !== $candidate->siteId) {
 					continue;
 				}

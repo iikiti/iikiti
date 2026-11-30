@@ -42,8 +42,8 @@ final class PublishedObjectFilterTest extends TestCase
 
 	public function testFilterConstraintSkipsNonPublishableAndAppliesInLiveMode(): void
 	{
-		$em = $this->createStub(EntityManagerInterface::class);
-		$connection = $this->createStub(\Doctrine\DBAL\Connection::class);
+		$em = self::createStub(EntityManagerInterface::class);
+		$connection = self::createStub(\Doctrine\DBAL\Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$em->method('getConnection')->willReturn($connection);
 
@@ -60,8 +60,8 @@ final class PublishedObjectFilterTest extends TestCase
 
 	public function testFilterConstraintSupportsAsOfTimeTravelWindow(): void
 	{
-		$em = $this->createStub(EntityManagerInterface::class);
-		$connection = $this->createStub(\Doctrine\DBAL\Connection::class);
+		$em = self::createStub(EntityManagerInterface::class);
+		$connection = self::createStub(\Doctrine\DBAL\Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$em->method('getConnection')->willReturn($connection);
 

@@ -267,7 +267,7 @@ final readonly class RevisionManager
 					$outcome['error'] = $pubOutcome['error'] ?? 'Approval workflow required before publishing.';
 				}
 			}
-			$this->presence->setContentReplaced($type, $id, (int) $outcome['epoch'], (int) $outcome['revisionNumber'], $user->getUsername());
+			$this->presence->setContentReplaced($type, $id, $outcome['epoch'], $outcome['revisionNumber'], $user->getUsername());
 			$this->auditRecorder?->record(
 				summary: sprintf('Restored %s #%d to revision #%d (%s)%s', $type, $id, $revisionNumber, $outcome['scope'], $publish ? ' and published' : ''),
 				action: 'updated',

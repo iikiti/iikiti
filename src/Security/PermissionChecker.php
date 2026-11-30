@@ -48,7 +48,7 @@ class PermissionChecker
 		$siteId = SiteRegistry::hasCurrent() ? (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
 		$siteId = (string) $siteId;
 
-		$roleEnums = $user->getRegistrationRoles((string) $siteId);
+		$roleEnums = $user->getRegistrationRoles($siteId);
 		$roleValues = UserRoleManager::convertEnumsToStrings($roleEnums);
 
 		// Expand roles through the hierarchy (including wildcards) so that

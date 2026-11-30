@@ -231,7 +231,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 		}
 		self::assertCount(2, $cache->getValues());
 
-		$brokenCache = $this->createStub(CacheItemPoolInterface::class);
+		$brokenCache = self::createStub(CacheItemPoolInterface::class);
 		$brokenCache->method('getItem')->willThrowException(new \RuntimeException('cache down'));
 		$fallbackResponse = new Response($html, headers: ['Content-Type' => 'text/html']);
 		$fallbackEvent = $this->responseEvent($this->requestWithOptions(new InlineAssetMinificationOptions(true, true, false)), $fallbackResponse);
@@ -521,6 +521,6 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 	private function responseEvent(Request $request, Response $response, int $requestType = HttpKernelInterface::MAIN_REQUEST): ResponseEvent
 	{
-		return new ResponseEvent($this->createStub(HttpKernelInterface::class), $request, $requestType, $response);
+		return new ResponseEvent(self::createStub(HttpKernelInterface::class), $request, $requestType, $response);
 	}
 }

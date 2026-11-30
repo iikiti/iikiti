@@ -47,7 +47,7 @@ readonly class UserGroupProvider implements ProviderInterface
 			->setFirstResult($offset);
 
 		$results = $qb->getQuery()->getResult();
-		$total = (int) $this->userGroupRepository->count([]);
+		$total = $this->userGroupRepository->count([]);
 
 		$items = array_map(
 			static fn (UserGroup $group): UserGroupResource => UserGroupResource::fromEntity($group),

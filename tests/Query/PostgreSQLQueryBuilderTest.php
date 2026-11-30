@@ -17,7 +17,7 @@ final class PostgreSQLQueryBuilderTest extends TestCase
 		$qb->withRecursiveCte(new Cte('tree', 'SELECT 1 AS id'));
 		$qb->select('t.id')->from('tree', 't');
 
-		$this->assertSame(
+		self::assertSame(
 			'WITH RECURSIVE tree AS (SELECT 1 AS id) SELECT t.id FROM tree t',
 			$qb->getSQL()
 		);
@@ -31,7 +31,7 @@ final class PostgreSQLQueryBuilderTest extends TestCase
 			where($qb->expr()->eq('id', 1))->
 			returning('id', 'active');
 
-		$this->assertSame(
+		self::assertSame(
 			'UPDATE sites SET active = :qp1 WHERE id = :qp2 RETURNING id, active',
 			$qb->getSQL()
 		);

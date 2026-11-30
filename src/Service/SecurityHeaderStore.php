@@ -49,7 +49,7 @@ final class SecurityHeaderStore
 			];
 		}
 
-		return ['version' => (int) $value['version'], 'headers' => $headers];
+		return ['version' => $value['version'], 'headers' => $headers];
 	}
 
 	/**
@@ -60,7 +60,7 @@ final class SecurityHeaderStore
 	public function setPolicy(Site $site, array $headers): int
 	{
 		$policy = $this->getPolicy($site);
-		$version = (int) $policy['version'] + 1;
+		$version = $policy['version'] + 1;
 
 		$site->setProperty(self::PROPERTY, [
 			'version' => $version,

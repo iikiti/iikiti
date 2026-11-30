@@ -18,8 +18,8 @@ final class FunctionExpressionTest extends TestCase
 	{
 		$expression = new FunctionExpression('lower', [new Column('u.name')], $this->createStrategy());
 
-		$this->assertSame('LOWER(u.name)', (string) $expression);
-		$this->assertTrue($expression->getParameters()->isEmpty());
+		self::assertSame('LOWER(u.name)', (string) $expression);
+		self::assertTrue($expression->getParameters()->isEmpty());
 	}
 
 	public function testBindsScalarArguments(): void
@@ -31,8 +31,8 @@ final class FunctionExpressionTest extends TestCase
 			$this->createStrategy()
 		);
 
-		$this->assertSame('COALESCE(u.name, :qp1)', (string) $expression);
-		$this->assertCount(1, $expression->getParameters()->all());
+		self::assertSame('COALESCE(u.name, :qp1)', (string) $expression);
+		self::assertCount(1, $expression->getParameters()->all());
 	}
 
 	public function testUnknownFunctionThrows(): void

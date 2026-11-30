@@ -22,8 +22,8 @@ final class ComparisonTest extends TestCase
 
 		$comparison = new Comparison(new Column('u.id'), Operator::EQ, $parameter, $this->createStrategy());
 
-		$this->assertSame('u.id = :qp1', (string) $comparison);
-		$this->assertSame($parameter, $comparison->getParameters()->get('qp1'));
+		self::assertSame('u.id = :qp1', (string) $comparison);
+		self::assertSame($parameter, $comparison->getParameters()->get('qp1'));
 	}
 
 	public function testRendersAbstractOperators(): void
@@ -50,7 +50,7 @@ final class ComparisonTest extends TestCase
 				$bag->add(new Parameter('v')),
 				$strategy
 			);
-			$this->assertSame(sprintf('c %s :qp%d', $sqlOperator, $index), (string) $comparison);
+			self::assertSame(sprintf('c %s :qp%d', $sqlOperator, $index), (string) $comparison);
 			++$index;
 		}
 	}

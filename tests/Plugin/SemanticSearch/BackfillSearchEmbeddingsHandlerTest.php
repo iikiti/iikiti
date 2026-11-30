@@ -38,7 +38,7 @@ final class BackfillSearchEmbeddingsHandlerTest extends TestCase
 		$capturedParams = [];
 		$capturedTypes = [];
 
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$connection->method('fetchAssociative')->willReturn(['default_version' => '0.8.0', 'installed_version' => '0.8.0']);
 		$connection->method('fetchOne')->willReturn(1);
@@ -77,7 +77,7 @@ final class BackfillSearchEmbeddingsHandlerTest extends TestCase
 
 	public function testStopsAtPartialFinalPageAndIgnoresMissingSearchTable(): void
 	{
-		$partialConnection = $this->createStub(Connection::class);
+		$partialConnection = self::createStub(Connection::class);
 		$partialConnection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$partialConnection->method('fetchAssociative')->willReturn(['default_version' => '0.8.0', 'installed_version' => '0.8.0']);
 		$partialConnection->method('fetchOne')->willReturn(1);
@@ -92,7 +92,7 @@ final class BackfillSearchEmbeddingsHandlerTest extends TestCase
 		self::assertCount(1, $dispatched);
 		self::assertInstanceOf(EmbedSearchObject::class, $dispatched[0]);
 
-		$missingTableConnection = $this->createStub(Connection::class);
+		$missingTableConnection = self::createStub(Connection::class);
 		$missingTableConnection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 		$missingTableConnection->method('fetchAssociative')->willReturn(['default_version' => '0.8.0', 'installed_version' => '0.8.0']);
 		$missingTableConnection->method('fetchOne')->willReturn(1);
@@ -112,7 +112,7 @@ final class BackfillSearchEmbeddingsHandlerTest extends TestCase
 	 */
 	private function createHandler(Connection $connection, array &$dispatched): BackfillSearchEmbeddingsHandler
 	{
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 
 		$tableNames = new DatabaseTableNameResolver($connection, 'cms');
@@ -124,7 +124,7 @@ final class BackfillSearchEmbeddingsHandlerTest extends TestCase
 		$config->enablePlugin(SemanticSearchConfig::PLUGIN_SLUG);
 		$app->setConfiguration($config);
 
-		$appRepo = $this->createStub(ApplicationRepository::class);
+		$appRepo = self::createStub(ApplicationRepository::class);
 		$appRepo->method('findOneBy')->willReturn($app);
 
 		$registry = new PluginRegistry();
@@ -141,12 +141,12 @@ final class BackfillSearchEmbeddingsHandlerTest extends TestCase
 
 		$checker = new PluginActivationChecker(
 			$registry,
-			$this->createStub(SiteRegistry::class),
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(SiteRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 		);
 		$resolver = new SemanticSearchConfigResolver(
-			$this->createStub(ApplicationRegistry::class),
+			self::createStub(ApplicationRegistry::class),
 			$appRepo,
 			null,
 			'openai',
@@ -156,7 +156,7 @@ final class BackfillSearchEmbeddingsHandlerTest extends TestCase
 			'sk-test',
 		);
 
-		$bus = $this->createStub(MessageBusInterface::class);
+		$bus = self::createStub(MessageBusInterface::class);
 		$bus->method('dispatch')->willReturnCallback(static function (object $message) use (&$dispatched): Envelope {
 			$dispatched[] = $message;
 

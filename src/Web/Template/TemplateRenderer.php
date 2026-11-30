@@ -85,7 +85,7 @@ final class TemplateRenderer
 			'iikiti_editor_mode' => $context->editorMode,
 			'iikiti_can_edit' => $context->canEdit,
 			'iikiti_regions' => $regions,
-			'iikiti_settings' => $settings ?: $template->getSettings(),
+			'iikiti_settings' => [] !== $settings ? $settings : $template->getSettings(),
 			'iikiti_site' => $context->site,
 			'_iikiti_fragment_context' => new FragmentContext($context->site, $context->request?->getLocale() ?? 'und'),
 			'_iikiti_fragment_styles' => $context->customCssCollector,
@@ -175,7 +175,7 @@ final class TemplateRenderer
 				'iikiti_editor_mode' => $renderContext->editorMode,
 				'iikiti_can_edit' => $renderContext->canEdit,
 				'iikiti_regions' => $regions,
-				'iikiti_settings' => $settings ?: $template->getSettings(),
+				'iikiti_settings' => [] !== $settings ? $settings : $template->getSettings(),
 				'iikiti_site' => $renderContext->site,
 				'_iikiti_fragment_context' => new FragmentContext($renderContext->site, $renderContext->request?->getLocale() ?? 'und'),
 				'_iikiti_fragment_styles' => $renderContext->customCssCollector,
@@ -698,7 +698,7 @@ final class TemplateRenderer
 			if (!$context->editorMode && !RootContainerRule::isAllowedAtRoot($type)) {
 				continue;
 			}
-			$descriptor = $widgetPlan->descriptorAtPath(WidgetFragmentPlan::childPath($rootPath, (int) $index));
+			$descriptor = $widgetPlan->descriptorAtPath(WidgetFragmentPlan::childPath($rootPath, $index));
 			if (null === $descriptor) {
 				return null;
 			}

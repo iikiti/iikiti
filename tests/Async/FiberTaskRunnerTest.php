@@ -207,7 +207,7 @@ final class FiberTaskRunnerTest extends TestCase
 	{
 		$resolvers = Promise::withResolvers();
 		$response = ControllableResponse::ok('unused', key: 'failing');
-		$http = $this->createStub(HttpClientInterface::class);
+		$http = self::createStub(HttpClientInterface::class);
 		$http->method('request')->willReturn($response);
 		$http->method('stream')->willReturnCallback(static function () use ($resolvers): ResponseStreamInterface {
 			($resolvers->resolve)('settled-before-stream-failure');
@@ -304,7 +304,7 @@ final class FiberTaskRunnerTest extends TestCase
 
 			return new MockResponse($url);
 		});
-		$http = $this->createStub(HttpClientInterface::class);
+		$http = self::createStub(HttpClientInterface::class);
 		$http->method('request')->willReturnCallback(static fn (string $method, string $url, array $options): ResponseInterface =>
 			$transport->request($method, $url, $options));
 		$http->method('stream')->willReturnCallback(static function (ResponseInterface|iterable $responses, ?float $timeout) use ($transport, &$streamSizes): ResponseStreamInterface {

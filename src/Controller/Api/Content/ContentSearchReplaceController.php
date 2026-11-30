@@ -70,7 +70,7 @@ class ContentSearchReplaceController extends AppController
 			if (false === $validatedId) {
 				return $this->json(['error' => 'targetId must be a positive integer when targetType is set'], Response::HTTP_BAD_REQUEST);
 			}
-			$targetId = (int) $validatedId;
+			$targetId = $validatedId;
 		}
 
 		$locales = null;
@@ -181,7 +181,7 @@ class ContentSearchReplaceController extends AppController
 	/** @return array<string,mixed> */
 	private function payload(Request $request): array
 	{
-		$decoded = json_decode((string) $request->getContent(), true);
+		$decoded = json_decode($request->getContent(), true);
 
 		return is_array($decoded) ? $decoded : [];
 	}

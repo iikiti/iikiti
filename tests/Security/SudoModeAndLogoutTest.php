@@ -90,7 +90,7 @@ final class SudoModeAndLogoutTest extends TestCase
 			self::assertSame([AuthenticatedVoter::IS_AUTHENTICATED_RECENTLY], $exception->getAttributes());
 			self::assertSame($decision, $exception->getAccessDecision());
 
-			$router = $this->createStub(RouterInterface::class);
+			$router = self::createStub(RouterInterface::class);
 			$router->method('generate')->willReturnCallback(
 				static fn (string $name): string => 'html_login' === $name ? '/login' : '/',
 			);
@@ -137,7 +137,7 @@ final class SudoModeAndLogoutTest extends TestCase
 		$existing->setExpiresAt((new \DateTimeImmutable())->modify('+30 minutes'));
 		$existing->setAuthenticationProofs([AuthenticationMethod::PASSWORD => 1_700_000_100]);
 
-		$repo = $this->createStub(ApiTokenRepository::class);
+		$repo = self::createStub(ApiTokenRepository::class);
 		$repo->method('findOneBy')->willReturn($existing);
 
 		$em = $this->createMock(EntityManagerInterface::class);
@@ -203,7 +203,7 @@ final class SudoModeAndLogoutTest extends TestCase
 		$user = new InMemoryUser('alice', null, ['ROLE_ADMIN']);
 		$token = new UsernamePasswordToken($user, 'main', ['ROLE_ADMIN']);
 		$event = new LoginSuccessEvent(
-			$this->createStub(\Symfony\Component\Security\Http\Authenticator\AuthenticatorInterface::class),
+			self::createStub(\Symfony\Component\Security\Http\Authenticator\AuthenticatorInterface::class),
 			new \Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport(
 				new \Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge('alice', static fn (): InMemoryUser => $user),
 			),

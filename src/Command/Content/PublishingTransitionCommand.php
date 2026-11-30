@@ -62,7 +62,7 @@ final class PublishingTransitionCommand extends Command
 			$user,
 		);
 
-		if ($input->getOption('json')) {
+		if (true === $input->getOption('json')) {
 			$output->writeln(json_encode($status, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
 			return Command::SUCCESS;
@@ -74,7 +74,7 @@ final class PublishingTransitionCommand extends Command
 			$status['objectType'],
 			$status['objectId'],
 			$status['lifecycleState'],
-			$status['isLive'] ? 'yes' : 'no',
+			true === $status['isLive'] ? 'yes' : 'no',
 		));
 
 		return Command::SUCCESS;

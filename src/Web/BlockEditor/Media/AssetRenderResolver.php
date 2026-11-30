@@ -699,8 +699,8 @@ final class AssetRenderResolver
 		if (!is_array($parts)) {
 			return '';
 		}
-		$scheme = strtolower((string) ($parts['scheme'] ?? ''));
-		if (!in_array($scheme, ['http', 'https'], true) || empty($parts['host'])) {
+		$scheme = strtolower($parts['scheme'] ?? '');
+		if (!in_array($scheme, ['http', 'https'], true) || !isset($parts['host']) || '' === $parts['host']) {
 			return '';
 		}
 

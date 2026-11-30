@@ -133,7 +133,7 @@ class ContentRevisionRepository extends ServiceEntityRepository
 			];
 		}, $rows);
 
-		$nextCursor = $hasMore && [] !== $items ? (int) $items[array_key_last($items)]['revisionNumber'] : null;
+		$nextCursor = $hasMore && [] !== $items ? $items[array_key_last($items)]['revisionNumber'] : null;
 
 		return ['items' => $items, 'nextCursor' => $nextCursor];
 	}

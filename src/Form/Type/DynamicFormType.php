@@ -49,13 +49,13 @@ class DynamicFormType extends AbstractType
 			}
 
 			$name = $field['name'] ?? null;
-			if (!is_string($name) || !preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/D', $name) || '_token' === $name) {
+			if (!is_string($name) || 1 !== preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/D', $name) || '_token' === $name) {
 				continue;
 			}
 
 			$type = $this->resolveType($field['type'] ?? null);
 			$options = $this->resolveOptions($field['options'] ?? null, $type);
-			if ($options['required'] ?? true) {
+			if (true === ($options['required'] ?? true)) {
 				$options['constraints'] = CheckboxType::class === $type ? [new IsTrue()] : [new NotBlank()];
 			}
 			$builder->add($name, $type, $options);

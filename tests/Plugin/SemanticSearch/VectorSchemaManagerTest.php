@@ -17,8 +17,8 @@ final class VectorSchemaManagerTest extends TestCase
 {
 	public function testVectorCastTypeAndFormatVectorLiteralBoundaries(): void
 	{
-		$connection = $this->createStub(Connection::class);
-		$em = $this->createStub(EntityManagerInterface::class);
+		$connection = self::createStub(Connection::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 
 		$manager = new VectorSchemaManager($em, new DatabaseTableNameResolver($connection, 'cms'), new PostgreSQLSearchSqlHelper());
@@ -40,7 +40,7 @@ final class VectorSchemaManagerTest extends TestCase
 	public function testEnsureSchemaCreatesTableLookupIndexesAndPartialHnsw(): void
 	{
 		$statements = [];
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('quote')->willReturnCallback(static fn (mixed $v): string => "'".(string) $v."'");
 		$probeCalls = 0;
 		$connection->method('fetchAssociative')->willReturnCallback(static function () use (&$probeCalls): array {
@@ -57,7 +57,7 @@ final class VectorSchemaManagerTest extends TestCase
 			return 0;
 		});
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);
 
 		$manager = new VectorSchemaManager($em, new DatabaseTableNameResolver($connection, 'cms'), new PostgreSQLSearchSqlHelper());

@@ -17,8 +17,8 @@ final class QueryBuilderFactoryTest extends TestCase
 		$factory = $this->createFactory();
 		$qb = $factory->create();
 
-		$this->assertInstanceOf(PostgreSQLQueryBuilder::class, $qb);
-		$this->assertSame('postgresql', $qb->getPlatformStrategy()->getName());
+		self::assertInstanceOf(PostgreSQLQueryBuilder::class, $qb);
+		self::assertSame('postgresql', $qb->getPlatformStrategy()->getName());
 	}
 
 	public function testCreateWithExplicitStrategy(): void
@@ -26,14 +26,14 @@ final class QueryBuilderFactoryTest extends TestCase
 		$factory = $this->createFactory();
 		$qb = $factory->createForStrategy(new PostgreSQLPlatformStrategy());
 
-		$this->assertInstanceOf(PostgreSQLQueryBuilder::class, $qb);
+		self::assertInstanceOf(PostgreSQLQueryBuilder::class, $qb);
 	}
 
 	public function testSafetyFlagPropagates(): void
 	{
 		$factory = new QueryBuilderFactory($this->createConnection(), $this->createRegistry(), false);
 
-		$this->assertFalse($factory->create()->isSafetyEnabled());
+		self::assertFalse($factory->create()->isSafetyEnabled());
 	}
 
 	public function testExposesConnectionAndRegistry(): void
@@ -41,7 +41,7 @@ final class QueryBuilderFactoryTest extends TestCase
 		$registry = $this->createRegistry();
 		$factory = new QueryBuilderFactory($this->createConnection(), $registry, true);
 
-		$this->assertSame($registry, $factory->getPlatformRegistry());
+		self::assertSame($registry, $factory->getPlatformRegistry());
 	}
 
 	private function createFactory(): QueryBuilderFactory

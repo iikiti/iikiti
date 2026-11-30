@@ -27,7 +27,7 @@ final class WorkflowDefinitionProviderRegistry
 		foreach ($this->providers as $provider) {
 			$ownerKey = $provider->getOwnerKey();
 			$sourceVersion = $provider->getSourceVersion();
-			if (!preg_match('~^[a-z0-9][a-z0-9_.\/-]{0,127}$~D', $ownerKey)) {
+			if (1 !== preg_match('~^[a-z0-9][a-z0-9_.\/-]{0,127}$~D', $ownerKey)) {
 				throw new \LogicException(sprintf('Workflow definition provider has invalid owner key "%s".', $ownerKey));
 			}
 			if ('' === trim($sourceVersion) || mb_strlen($sourceVersion) > 64) {

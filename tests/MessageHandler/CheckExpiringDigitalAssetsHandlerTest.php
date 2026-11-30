@@ -48,7 +48,7 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 		$expiredAlertOnly->setExpiresAt(new \DateTimeImmutable('2026-06-29T00:00:00Z'));
 		$expiredAlertOnly->setExpiryAction('alert');
 
-		$repo = $this->createStub(DigitalAssetRepository::class);
+		$repo = self::createStub(DigitalAssetRepository::class);
 		$repo->method('findExpiringSoon')->willReturn([$expiringAsset]);
 		$repo->method('findExpiredUnhandled')->willReturn([$expiredMakePrivate, $expiredAlertOnly]);
 
@@ -68,7 +68,7 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 			});
 
 		$recipient = new Recipient('admin@example.com');
-		$adminRecipients = $this->createStub(AdminRecipientsProviderInterface::class);
+		$adminRecipients = self::createStub(AdminRecipientsProviderInterface::class);
 		$adminRecipients->method('getAdminRecipients')->willReturn([$recipient]);
 
 		$sentNotifications = [];
@@ -91,7 +91,7 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 		$cache = new RenderedFragmentCache(
 			new TagAwareAdapter(new ArrayAdapter()),
 			$em,
-			$this->createStub(Security::class),
+			self::createStub(Security::class),
 		);
 
 		$audit = $this->createMock(AuditRecorder::class);
@@ -141,7 +141,7 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 
 	public function testCheckDoesNotFlushWhenNothingIsDue(): void
 	{
-		$repo = $this->createStub(DigitalAssetRepository::class);
+		$repo = self::createStub(DigitalAssetRepository::class);
 		$repo->method('findExpiringSoon')->willReturn([]);
 		$repo->method('findExpiredUnhandled')->willReturn([]);
 
@@ -161,12 +161,12 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 		$this->assignId($expiringAsset, 40);
 		$expiringAsset->setExpiresAt(new \DateTimeImmutable('2026-07-05T00:00:00Z'));
 
-		$repo = $this->createStub(DigitalAssetRepository::class);
+		$repo = self::createStub(DigitalAssetRepository::class);
 		$repo->method('findExpiringSoon')->willReturn([$expiringAsset]);
 		$repo->method('findExpiredUnhandled')->willReturn([]);
 
-		$em = $this->createStub(EntityManagerInterface::class);
-		$adminRecipients = $this->createStub(AdminRecipientsProviderInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
+		$adminRecipients = self::createStub(AdminRecipientsProviderInterface::class);
 		$adminRecipients->method('getAdminRecipients')->willReturn([]);
 
 		$notifier = $this->createMock(NotifierInterface::class);
@@ -191,7 +191,7 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 		$expiredAlreadyPrivate->setExpiresAt(new \DateTimeImmutable('2026-06-20T00:00:00Z'));
 		$expiredAlreadyPrivate->setExpiryAction('make_private');
 
-		$repo = $this->createStub(DigitalAssetRepository::class);
+		$repo = self::createStub(DigitalAssetRepository::class);
 		$repo->method('findExpiringSoon')->willReturn([]);
 		$repo->method('findExpiredUnhandled')->willReturn([$expiredAlreadyPrivate]);
 

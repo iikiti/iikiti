@@ -9,11 +9,11 @@ use Scienta\DoctrineJsonFunctions\Query\AST\Functions\Postgresql\JsonbContains a
 
 final class JsonbContains extends BaseJsonbContains
 {
-	/** @param list<string> $arguments */
+	/** @param array<string> $arguments */
 	#[Override]
 	protected function getSqlForArgs(array $arguments): string
 	{
-		[$left, $right] = $arguments;
+		[$left, $right] = array_values($arguments);
 
 		return sprintf('(CAST(%s AS JSONB) @> CAST(%s AS JSONB))', $left, $right);
 	}

@@ -64,7 +64,7 @@ final class RevisionsRestoreCommand extends Command
 			(string) $input->getArgument('number'),
 			$result['revisionNumber'],
 			$result['epoch'],
-			$result['published'] ? ', published' : '',
+			true === $result['published'] ? ', published' : '',
 		));
 
 		return Command::SUCCESS;

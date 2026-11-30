@@ -97,8 +97,8 @@ TXT;
 	public function testPlanVariantsEnforcesNoUpscaleLadderAndGracefulAvifWebpFallback(): void
 	{
 		$storage = new LocalAssetStorage($this->directory, $this->filesystem);
-		$variantsRepo = $this->createStub(DigitalAssetVariantRepository::class);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$variantsRepo = self::createStub(DigitalAssetVariantRepository::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 
 		// Case 1: ImageMagick supports only WebP + JPEG (no AVIF delegate).
 		$processorNoAvif = new ImageThumbnailProcessor(
@@ -154,8 +154,8 @@ TXT;
 		$storage = new LocalAssetStorage($this->directory, $this->filesystem);
 		$processor = new ImageThumbnailProcessor(
 			$storage,
-			$this->createStub(DigitalAssetVariantRepository::class),
-			$this->createStub(EntityManagerInterface::class),
+			self::createStub(DigitalAssetVariantRepository::class),
+			self::createStub(EntityManagerInterface::class),
 			$this->filesystem,
 			formatDetector: static fn (): array => ['avif', 'webp', 'jpeg', 'png'],
 		);
@@ -209,7 +209,7 @@ TXT;
 		$asset->setFocalPoint(0.25, 0.5);
 
 		$persisted = [];
-		$variantsRepo = $this->createStub(DigitalAssetVariantRepository::class);
+		$variantsRepo = self::createStub(DigitalAssetVariantRepository::class);
 		$variantsRepo->method('findByAssetAndKey')->willReturn(null);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->method('persist')->willReturnCallback(static function (object $entity) use (&$persisted): void {
@@ -295,7 +295,7 @@ TXT;
 
 		$existingVariant = new DigitalAssetVariant($asset, 'thumbnail', $oldVariantKey, 'image/png', 17, 100, 100, str_repeat('0', 64), 'png', null, false);
 
-		$variantsRepo = $this->createStub(DigitalAssetVariantRepository::class);
+		$variantsRepo = self::createStub(DigitalAssetVariantRepository::class);
 		$variantsRepo->method('findByAssetAndKey')->willReturn($existingVariant);
 
 		$entityManager = $this->createMock(EntityManagerInterface::class);
@@ -369,12 +369,12 @@ TXT;
 		$posterVariant = new DigitalAssetVariant($asset, 'poster', $posterKey, 'image/jpeg', 12, 640, 480, str_repeat('0', 64));
 		$hlsVariant = new DigitalAssetVariant($asset, 'hls_master', $hlsKey, 'application/vnd.apple.mpegurl', 8, null, null, str_repeat('0', 64));
 
-		$variantsRepo = $this->createStub(DigitalAssetVariantRepository::class);
+		$variantsRepo = self::createStub(DigitalAssetVariantRepository::class);
 		$variantsRepo->method('findByAssetAndKey')->willReturn(null);
 		$variantsRepo->method('findByAsset')->willReturn([$obsoleteVariant, $posterVariant, $hlsVariant]);
 
 		$removed = [];
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('remove')->willReturnCallback(static function (object $entity) use (&$removed): void {
 			$removed[] = $entity;
 		});

@@ -258,8 +258,8 @@ final class AwsSigV4Signer
 			throw new \InvalidArgumentException('Invalid S3 request URL.');
 		}
 
-		$scheme = strtolower((string) ($parts['scheme'] ?? ''));
-		$host = strtolower((string) ($parts['host'] ?? ''));
+		$scheme = strtolower($parts['scheme'] ?? '');
+		$host = strtolower($parts['host'] ?? '');
 		if (!in_array($scheme, ['http', 'https'], true) || '' === $host) {
 			throw new \InvalidArgumentException('S3 request URL must include an HTTP(S) scheme and host.');
 		}
@@ -272,8 +272,8 @@ final class AwsSigV4Signer
 		return [
 			'scheme' => $scheme,
 			'hostHeader' => $hostHeader,
-			'path' => (string) ($parts['path'] ?? '/'),
-			'query' => (string) ($parts['query'] ?? ''),
+			'path' => $parts['path'] ?? '/',
+			'query' => $parts['query'] ?? '',
 		];
 	}
 

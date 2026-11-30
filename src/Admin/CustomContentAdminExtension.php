@@ -28,8 +28,9 @@ final readonly class CustomContentAdminExtension implements AdminExtensionInterf
 			$items = [];
 			$order = 29;
 			foreach ($this->contentTypes->findAvailableForSite($siteId) as $ct) {
+				$plural = $ct->getPluralLabel();
 				$items[] = AdminMenuItem::create(
-					$ct->getPluralLabel() ?: $ct->getLabel(),
+					'' !== $plural ? $plural : $ct->getLabel(),
 					'/content/entries/'.$ct->getSlug(),
 					'database',
 					$order--,
@@ -57,13 +58,15 @@ final readonly class CustomContentAdminExtension implements AdminExtensionInterf
 			$screens = [];
 			foreach ($this->contentTypes->findAvailableForSite($siteId) as $ct) {
 				$slug = $ct->getSlug();
+				$plural = $ct->getPluralLabel();
+				$displayTitle = '' !== $plural ? $plural : $ct->getLabel();
 				$screens[] = new AdminScreen(
 					path: '/content/entries/'.$slug,
-					title: $ct->getPluralLabel() ?: $ct->getLabel(),
+					title: $displayTitle,
 					type: 'custom',
 					apiPath: '/admin/content-entries/'.$slug,
 					component: 'CustomContentEntries',
-					description: sprintf('Manage %s entries', $ct->getPluralLabel() ?: $ct->getLabel()),
+					description: sprintf('Manage %s entries', $displayTitle),
 					config: ['typeSlug' => $slug],
 					permission: 'CustomContentEntry:read',
 				);

@@ -41,7 +41,7 @@ final class SchemaListener
 			return;
 		}
 
-		if ($this->schema && !$metadata->isMappedSuperclass && !isset($metadata->table['schema'])) {
+		if ('' !== $this->schema && !$metadata->isMappedSuperclass && !isset($metadata->table['schema'])) {
 			$metadata->table['schema'] = $this->schema;
 		}
 	}

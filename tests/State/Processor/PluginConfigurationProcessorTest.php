@@ -23,7 +23,7 @@ final class PluginConfigurationProcessorTest extends TestCase
 		$site->method('getConfiguration')->willReturn($configuration);
 		$site->expects(self::once())->method('setConfiguration');
 
-		$manager = $this->createStub(PluginManager::class);
+		$manager = self::createStub(PluginManager::class);
 		$manager->method('getInstalled')->willReturn(['acme-blog' => []]);
 		$manager->method('getSites')->willReturn([$site]);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
@@ -62,7 +62,7 @@ final class PluginConfigurationProcessorTest extends TestCase
 			},
 		));
 
-		$manager = $this->createStub(PluginManager::class);
+		$manager = self::createStub(PluginManager::class);
 		$manager->method('getSites')->willReturn([$site]);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->expects(self::once())->method('flush');

@@ -34,7 +34,7 @@ final readonly class SyncedComponentTreeValidator implements ContextAwareBlockTr
 	): ?BlockTreeViolation {
 		$referenced = [];
 		foreach ($tree as $regionId => $nodes) {
-			$this->collectRefs($nodes, (string) $regionId, $referenced);
+			$this->collectRefs($nodes, $regionId, $referenced);
 		}
 
 		if ([] === $referenced) {

@@ -43,8 +43,8 @@ final readonly class ResponseHeaderResolveController
 			$path = $payload['path'] ?? null;
 			$status = $payload['status'] ?? null;
 			$headers = $payload['headers'] ?? null;
-			if (!is_string($host) || !preg_match('/^(?:[a-z0-9.-]+|\[[a-f0-9:]+\])$/iD', $host) ||
-				!in_array($scheme, ['http', 'https'], true) || !is_string($method) || !preg_match('/^[A-Z]{1,32}$/D', $method) ||
+			if (!is_string($host) || 1 !== preg_match('/^(?:[a-z0-9.-]+|\[[a-f0-9:]+\])$/iD', $host) ||
+				!in_array($scheme, ['http', 'https'], true) || !is_string($method) || 1 !== preg_match('/^[A-Z]{1,32}$/D', $method) ||
 				!is_string($path) || !str_starts_with($path, '/') || str_starts_with($path, '//') || strlen($path) > 8192 ||
 				!is_int($status) || $status < 100 || $status > 599 || !is_array($headers) || count($headers) > 100) {
 				return new JsonResponse(['error' => 'Invalid request'], 400);
@@ -52,8 +52,8 @@ final readonly class ResponseHeaderResolveController
 			$original = Request::create($scheme.'://'.$host.$path, $method);
 			foreach ($headers as $name => $value) {
 				if (!is_string($name) || !is_string($value) || strlen($name) > 128 || strlen($value) > 4096 ||
-					preg_match('/auth|cookie|token|secret|api[-_]?key/i', $name) || preg_match('/[\r\n]/', $value) ||
-					!preg_match("/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/D", $name)) {
+					1 === preg_match('/auth|cookie|token|secret|api[-_]?key/i', $name) || 1 === preg_match('/[\r\n]/', $value) ||
+					1 !== preg_match("/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/D", $name)) {
 					return new JsonResponse(['error' => 'Invalid request'], 400);
 				}
 				$original->headers->set($name, $value);

@@ -362,7 +362,7 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		]);
 		$appCfg->enablePlugin(SemanticSearchConfig::PLUGIN_SLUG);
 		$app->setConfiguration($appCfg);
-		$appRepo = $this->createStub(ApplicationRepository::class);
+		$appRepo = self::createStub(ApplicationRepository::class);
 		$appRepo->method('findOneBy')->willReturn($app);
 
 		$registry = new PluginRegistry();
@@ -376,8 +376,8 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 			activationMode: PluginManifest::ACTIVATION_OPT_IN,
 			scope: PluginManifest::SCOPE_APPLICATION,
 		));
-		$activationChecker = new PluginActivationChecker($registry, $this->createStub(SiteRegistry::class), $this->createStub(ApplicationRegistry::class), $appRepo);
-		$configResolver = new SemanticSearchConfigResolver($this->createStub(ApplicationRegistry::class), $appRepo, null, 'openai', '', 'text-embedding-3-small', 64, 'sk-test');
+		$activationChecker = new PluginActivationChecker($registry, self::createStub(SiteRegistry::class), self::createStub(ApplicationRegistry::class), $appRepo);
+		$configResolver = new SemanticSearchConfigResolver(self::createStub(ApplicationRegistry::class), $appRepo, null, 'openai', '', 'text-embedding-3-small', 64, 'sk-test');
 		$responsePayload = json_encode([
 			'data' => [['index' => 0, 'embedding' => array_fill(0, 64, 0.125)]],
 		], JSON_THROW_ON_ERROR);

@@ -10,16 +10,16 @@ final class CacheStateTest extends TestCase
 	public function testEnabledByDefault(): void
 	{
 		$state = new CacheState();
-		$this->assertTrue($state->isEnabled());
+		self::assertTrue($state->isEnabled());
 	}
 
 	public function testConstructorEnablesState(): void
 	{
 		$state = new CacheState(false);
-		$this->assertFalse($state->isEnabled());
+		self::assertFalse($state->isEnabled());
 
 		$state = new CacheState(true);
-		$this->assertTrue($state->isEnabled());
+		self::assertTrue($state->isEnabled());
 	}
 
 	public function testDisableAndEnable(): void
@@ -27,22 +27,22 @@ final class CacheStateTest extends TestCase
 		$state = new CacheState();
 		$state->disable();
 
-		$this->assertFalse($state->isEnabled());
+		self::assertFalse($state->isEnabled());
 
 		$state->enable();
-		$this->assertTrue($state->isEnabled());
+		self::assertTrue($state->isEnabled());
 	}
 
 	public function testStrategyOverride(): void
 	{
 		$state = new CacheState();
-		$this->assertNull($state->getOverrideStrategy());
+		self::assertNull($state->getOverrideStrategy());
 
 		$state->setOverrideStrategy('none');
-		$this->assertSame('none', $state->getOverrideStrategy());
+		self::assertSame('none', $state->getOverrideStrategy());
 
 		$state->setOverrideStrategy(null);
-		$this->assertNull($state->getOverrideStrategy());
+		self::assertNull($state->getOverrideStrategy());
 	}
 
 	public function testResetRestoresDefaults(): void
@@ -52,7 +52,7 @@ final class CacheStateTest extends TestCase
 
 		$state->reset();
 
-		$this->assertTrue($state->isEnabled());
-		$this->assertNull($state->getOverrideStrategy());
+		self::assertTrue($state->isEnabled());
+		self::assertNull($state->getOverrideStrategy());
 	}
 }

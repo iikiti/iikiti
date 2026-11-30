@@ -96,7 +96,7 @@ final class SecurityHeaderPolicy
 	 */
 	public function normalizeEnvMode(string $envMode): string
 	{
-		$value = strtolower(trim((string) $envMode));
+		$value = strtolower(trim($envMode));
 		if ('' === $value || 'default' === $value || 'true' === $value || '1' === $value) {
 			return self::ENV_MODE_DEFAULT;
 		}
@@ -184,7 +184,8 @@ final class SecurityHeaderPolicy
 			if ('' === $trimmed) {
 				continue;
 			}
-			$parts = preg_split('/\s+/', $trimmed) ?: [];
+			$splitParts = preg_split('/\s+/', $trimmed);
+			$parts = false !== $splitParts ? $splitParts : [];
 			$name = strtolower(array_shift($parts) ?? '');
 			if ('' === $name) {
 				continue;
@@ -195,7 +196,7 @@ final class SecurityHeaderPolicy
 
 		foreach ($this->cspContributors as $contributor) {
 			foreach ($contributor->getDirectives($this->environment) as $directive => $values) {
-				$name = strtolower(trim((string) $directive));
+				$name = strtolower(trim($directive));
 				if (1 !== preg_match('/^[a-z0-9-]+$/D', $name)) {
 					continue;
 				}
@@ -204,7 +205,7 @@ final class SecurityHeaderPolicy
 					$directives[$name] = [];
 				}
 				foreach ($values as $value) {
-					$token = trim((string) $value);
+					$token = trim($value);
 					if ('' === $token || 1 === preg_match('/[;,\r\n]/', $token)) {
 						continue;
 					}

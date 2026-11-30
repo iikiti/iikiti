@@ -48,11 +48,11 @@ final class RenderedFragmentCacheTest extends TestCase
 		$group->setSiteId(11);
 		$this->setId($group, 27);
 		$currentUser = $this->userWithGroups([27]);
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturnCallback(static function () use (&$currentUser) {
 			return $currentUser;
 		});
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('find')->willReturn($group);
 		$service = $this->cacheService($security, $entityManager);
 		$node = ['cacheMode' => 'user_group', 'cacheGroupId' => '27'];
@@ -116,12 +116,12 @@ final class RenderedFragmentCacheTest extends TestCase
 
 	public function testCacheBackendFailureFallsBackToRendering(): void
 	{
-		$cache = $this->createStub(TagAwareCacheInterface::class);
+		$cache = self::createStub(TagAwareCacheInterface::class);
 		$cache->method('get')->willThrowException(new \RuntimeException('cache unavailable'));
 		$service = new RenderedFragmentCache(
 			$cache,
-			$this->createStub(EntityManagerInterface::class),
-			$this->createStub(Security::class),
+			self::createStub(EntityManagerInterface::class),
+			self::createStub(Security::class),
 		);
 		$renderCount = 0;
 		$result = $service->remember(
@@ -180,8 +180,8 @@ final class RenderedFragmentCacheTest extends TestCase
 
 	private function cacheService(?Security $security, ?EntityManagerInterface $entityManager = null): RenderedFragmentCache
 	{
-		$security ??= $this->createStub(Security::class);
-		$entityManager ??= $this->createStub(EntityManagerInterface::class);
+		$security ??= self::createStub(Security::class);
+		$entityManager ??= self::createStub(EntityManagerInterface::class);
 		$cache = new TagAwareAdapter(new ArrayAdapter());
 
 		return new RenderedFragmentCache($cache, $entityManager, $security);

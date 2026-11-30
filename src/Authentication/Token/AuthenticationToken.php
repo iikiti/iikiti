@@ -82,11 +82,15 @@ class AuthenticationToken extends AbstractToken implements TokenInterface
 	}
 
 	/**
-	 * @param array<string,mixed> $attributes
+	 * @param array<mixed> $attributes
 	 */
 	public function setAttributes(array $attributes): void
 	{
-		$this->associatedToken?->setAttributes($attributes);
+		$normalized = [];
+		foreach ($attributes as $key => $value) {
+			$normalized[(string) $key] = $value;
+		}
+		$this->associatedToken?->setAttributes($normalized);
 	}
 
 	public function hasAttribute(string $name): bool
@@ -150,11 +154,11 @@ class AuthenticationToken extends AbstractToken implements TokenInterface
 	}
 
 	/**
-	 * @param array<int,mixed> $data
+	 * @param array<mixed> $data
 	 */
 	public function __unserialize(array $data): void
 	{
-		[$this->associatedToken, $this->authenticated, $parentData] = $data;
-		parent::__unserialize($parentData);
+		[$this->associatedToken, $this->authenticated, $parentData] = array_values($data);
+		parent::__unserialize(is_array($parentData) ? $parentData : []);
 	}
 }

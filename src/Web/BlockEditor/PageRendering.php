@@ -300,9 +300,11 @@ final class PageRendering
 				epoch: (int) (is_numeric($rawEpoch = $editorTargetEpochSource->getProperties()->get(RoomChannel::EPOCH_PROPERTY)?->getValue()) ? $rawEpoch : 0),
 			) :
 			null;
+		$blocksDraft = $template->getBlocksDraft();
+		$blocks = $template->getBlocks();
 		$regionTrees = (null !== $preview && null !== $preview->templateBlocksOverride)
 			? $preview->templateBlocksOverride
-			: ($editorMode && $template->getBlocksDraft() ? $template->getBlocksDraft() : ($template->getBlocks() ?: []));
+			: ($editorMode && null !== $blocksDraft && [] !== $blocksDraft ? $blocksDraft : (null !== $blocks && [] !== $blocks ? $blocks : []));
 		if (null === $preview && $object instanceof Page && null !== $contentLocale) {
 			$localizedTree = $object->getDynamicBlocksForLocale($contentLocale, $editorMode);
 			if (is_array($localizedTree) && [] !== $localizedTree) {
@@ -396,7 +398,7 @@ final class PageRendering
 			'scope_classes' => array_values(array_filter([
 				$this->scopeClass('template', null !== $template->getId() ? (int) $template->getId() : null),
 				$object instanceof Page ? $this->scopeClass('page', null !== $object->getId() ? (int) $object->getId() : null) : null,
-			])),
+			], static fn (?string $class): bool => null !== $class && '' !== $class)),
 		];
 	}
 
@@ -422,7 +424,7 @@ final class PageRendering
 			'doc' => ['title' => $state['template']->getTitle() ?? 'iikiti'],
 			'iikiti_page_locale' => $this->publicLocale($request),
 			'iikiti_page_body' => '',
-			'iikiti_editor_noindex' => $state['editor_mode'] || null !== $previewContext,
+			'iikiti_editor_noindex' => (bool) $state['editor_mode'] || null !== $previewContext,
 			'iikiti_use_fragment_composer' => true,
 			'iikiti_editor_mode' => $state['editor_mode'],
 			'iikiti_can_edit' => $state['can_edit'],

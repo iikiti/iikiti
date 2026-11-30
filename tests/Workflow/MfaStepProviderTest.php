@@ -33,7 +33,7 @@ final class MfaStepProviderTest extends TestCase
 				'metadata' => ['policyKey' => 'core.mfa_proof_gate'],
 			],
 		];
-		$workflow = $this->createStub(WorkflowInterface::class);
+		$workflow = self::createStub(WorkflowInterface::class);
 
 		$steps = $provider->provideSteps($workflow, $context);
 		$graph = $provider->provideGraph($workflow, $context);
@@ -47,7 +47,7 @@ final class MfaStepProviderTest extends TestCase
 	public function testCodeDefaultGraphPreservesPreferenceOrderAndFailsOnNoFactors(): void
 	{
 		$provider = new MfaStepProvider($this->factorRegistry(), new WorkflowGraphCompiler());
-		$workflow = $this->createStub(WorkflowInterface::class);
+		$workflow = self::createStub(WorkflowInterface::class);
 		$graph = $provider->provideGraph($workflow, [MfaStepProvider::CONTEXT_METHODS => ['totp']]);
 
 		self::assertSame(['mfa_totp', 'mfa_complete'], $graph->places);
@@ -60,7 +60,7 @@ final class MfaStepProviderTest extends TestCase
 	public function testAdminGraphDoesNotInstantiateAnUnconfiguredFactor(): void
 	{
 		$provider = new MfaStepProvider($this->factorRegistry(), new WorkflowGraphCompiler());
-		$workflow = $this->createStub(WorkflowInterface::class);
+		$workflow = self::createStub(WorkflowInterface::class);
 		$context = [
 			MfaStepProvider::CONTEXT_METHODS => [],
 			MfaStepProvider::CONTEXT_GRAPH => [

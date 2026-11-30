@@ -50,15 +50,15 @@ final class LocalizedPropertyIndexQueryTest extends TestCase
 	{
 		$site = new Site();
 		$site->setLocaleSettings('en-CA', ['en-CA'], ['en-CA']);
-		$siteRepository = $this->createStub(SiteRepository::class);
+		$siteRepository = self::createStub(SiteRepository::class);
 		$siteRepository->method('find')->willReturn($site);
 		$siteRepository->method('getApplicationBySite')->willReturn(null);
 		$user = new User();
 		$user->setPreferredLocale('en-CA');
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
 
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('quoteSingleIdentifier')->willReturnCallback(static fn (string $name): string => '"'.$name.'"');
 		[$collationName, $indexName] = LocaleCollationManager::names(LocaleTag::fromString('en-CA'));
 		$connection->method('fetchAssociative')->willReturn([
@@ -79,7 +79,7 @@ final class LocalizedPropertyIndexQueryTest extends TestCase
 			return ['42'];
 		});
 
-		$provider = $this->createStub(ObjectPropertyDefinitionProviderInterface::class);
+		$provider = self::createStub(ObjectPropertyDefinitionProviderInterface::class);
 		$provider->method('getObjectPropertyDefinitions')->willReturn([
 			new ObjectPropertyDefinition('*', 'title', allowAnyLocale: true, searchable: true, sortable: true),
 		]);
@@ -99,18 +99,18 @@ final class LocalizedPropertyIndexQueryTest extends TestCase
 	{
 		$site = new Site();
 		$site->setLocaleSettings('fr-CA', ['fr-CA'], ['fr-CA']);
-		$siteRepository = $this->createStub(SiteRepository::class);
+		$siteRepository = self::createStub(SiteRepository::class);
 		$siteRepository->method('find')->willReturn($site);
 		$siteRepository->method('getApplicationBySite')->willReturn(null);
 		$user = new User();
 		$user->setPreferredLocale('fr-CA');
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
-		$provider = $this->createStub(ObjectPropertyDefinitionProviderInterface::class);
+		$provider = self::createStub(ObjectPropertyDefinitionProviderInterface::class);
 		$provider->method('getObjectPropertyDefinitions')->willReturn([
 			new ObjectPropertyDefinition('*', 'content', searchable: true, allowAnyLocale: true),
 		]);
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('quoteSingleIdentifier')->willReturnCallback(static fn (string $name): string => '"'.$name.'"');
 		[$collationName, $indexName] = LocaleCollationManager::names(LocaleTag::fromString('fr-CA'));
 		$connection->method('fetchAssociative')->willReturn([
@@ -145,10 +145,10 @@ final class LocalizedPropertyIndexQueryTest extends TestCase
 		?SiteRepository $siteRepository = null,
 		?Security $security = null,
 	): LocalizedPropertyIndexQuery {
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getConnection')->willReturn($connection);
-		$siteRepository ??= $this->createStub(SiteRepository::class);
-		$security ??= $this->createStub(Security::class);
+		$siteRepository ??= self::createStub(SiteRepository::class);
+		$security ??= self::createStub(Security::class);
 		$tables = new DatabaseTableNameResolver($connection, 'iikiti_iikiti');
 
 		return new LocalizedPropertyIndexQuery(

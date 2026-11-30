@@ -36,17 +36,17 @@ final class SearchIndexProcessorTest extends TestCase
 		$site1 = $this->createSite(1);
 		$site2 = $this->createSite(2);
 
-		$siteAdmin = $this->createStub(User::class);
+		$siteAdmin = self::createStub(User::class);
 		$siteAdmin->method('getGlobalRoles')->willReturn([]);
 		$siteAdmin->method('getRegistrationRoles')->willReturnCallback(
 			static fn (int|string $siteId): array => 1 === (int) $siteId ? [UserRoleEnum::from('ROLE_ADMIN')] : [],
 		);
 
-		$siteRepo = $this->createStub(SiteRepository::class);
+		$siteRepo = self::createStub(SiteRepository::class);
 		$siteRepo->method('findAll')->willReturn([$site1, $site2]);
 
 		$policy = new SiteAccessPolicy($siteRepo, new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]));
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($siteAdmin);
 
 		$globalFrontend = new SearchIndex('frontend', 'Frontend', SearchIndexType::Frontend);
@@ -55,7 +55,7 @@ final class SearchIndexProcessorTest extends TestCase
 		$site1Index = (new SearchIndex('site1_custom', 'Site 1'))->setSiteId(1);
 		$site2Index = (new SearchIndex('site2_custom', 'Site 2'))->setSiteId(2);
 
-		$repo = $this->createStub(SearchIndexRepository::class);
+		$repo = self::createStub(SearchIndexRepository::class);
 		$repo->method('find')->willReturn($globalFrontend);
 		$repo->method('findAll')->willReturn([$globalFrontend, $systemAdmin, $site1Index, $site2Index]);
 
@@ -65,7 +65,7 @@ final class SearchIndexProcessorTest extends TestCase
 		$visibleSlugs = array_map(static fn (SearchIndexResource $r): string => $r->slug, $visible);
 		self::assertSame(['frontend', 'site1_custom'], $visibleSlugs);
 
-		$em = $this->createStub(EntityManagerInterface::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$indexManager = new IndexManager(new SearchEngineRegistry([], 'postgresql'), $repo, true);
 		$processor = new SearchIndexProcessor($repo, $indexManager, $em, $security, $policy);
 
@@ -76,16 +76,16 @@ final class SearchIndexProcessorTest extends TestCase
 
 	public function testRejectsVirtualFieldsUnsafeColumnsAndInvalidFieldNames(): void
 	{
-		$superAdmin = $this->createStub(User::class);
+		$superAdmin = self::createStub(User::class);
 		$superAdmin->method('getGlobalRoles')->willReturn([UserRoleEnum::from('ROLE_SUPER_ADMIN')]);
 
-		$siteRepo = $this->createStub(SiteRepository::class);
+		$siteRepo = self::createStub(SiteRepository::class);
 		$policy = new SiteAccessPolicy($siteRepo, new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]));
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($superAdmin);
 
-		$repo = $this->createStub(SearchIndexRepository::class);
-		$em = $this->createStub(EntityManagerInterface::class);
+		$repo = self::createStub(SearchIndexRepository::class);
+		$em = self::createStub(EntityManagerInterface::class);
 		$processor = new SearchIndexProcessor(
 			$repo,
 			new IndexManager(new SearchEngineRegistry([], 'postgresql'), $repo, true),

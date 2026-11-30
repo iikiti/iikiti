@@ -9,30 +9,30 @@ final class PluginStateTest extends TestCase
 {
 	public function testPublishedIsApproved(): void
 	{
-		$this->assertTrue(PluginState::Published->isApproved());
-		$this->assertFalse(PluginState::Testing->isApproved());
+		self::assertTrue(PluginState::Published->isApproved());
+		self::assertFalse(PluginState::Testing->isApproved());
 	}
 
 	public function testRejectedIsPermanentlyBlocked(): void
 	{
-		$this->assertTrue(PluginState::Rejected->isPermanentlyBlocked());
-		$this->assertFalse(PluginState::Development->isPermanentlyBlocked());
+		self::assertTrue(PluginState::Rejected->isPermanentlyBlocked());
+		self::assertFalse(PluginState::Development->isPermanentlyBlocked());
 	}
 
 	public function testFromStoreDefaultsToPendingReview(): void
 	{
-		$this->assertSame(PluginState::PendingReview, PluginState::fromStore(null));
-		$this->assertSame(PluginState::PendingReview, PluginState::fromStore(''));
+		self::assertSame(PluginState::PendingReview, PluginState::fromStore(null));
+		self::assertSame(PluginState::PendingReview, PluginState::fromStore(''));
 	}
 
 	public function testFromStoreMapsUnknownStateToRejected(): void
 	{
-		$this->assertSame(PluginState::Rejected, PluginState::fromStore('something-new'));
+		self::assertSame(PluginState::Rejected, PluginState::fromStore('something-new'));
 	}
 
 	public function testFromStoreParsesKnownState(): void
 	{
-		$this->assertSame(PluginState::Published, PluginState::fromStore('published'));
-		$this->assertSame(PluginState::Testing, PluginState::fromStore('testing'));
+		self::assertSame(PluginState::Published, PluginState::fromStore('published'));
+		self::assertSame(PluginState::Testing, PluginState::fromStore('testing'));
 	}
 }

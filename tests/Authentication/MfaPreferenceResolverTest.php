@@ -12,7 +12,7 @@ final class MfaPreferenceResolverTest extends TestCase
 {
 	public function testUserPreferencesOverrideLowerLevels(): void
 	{
-		$service = $this->createStub(MfaConfigurationServiceInterface::class);
+		$service = self::createStub(MfaConfigurationServiceInterface::class);
 		$service->method('getMultifactorPreferences')->willReturnCallback(
 			static fn (ConfigurationTypeEnum $type): array => match ($type) {
 				ConfigurationTypeEnum::APPLICATION => ['enabled' => true, 'methods' => ['email']],
@@ -22,16 +22,16 @@ final class MfaPreferenceResolverTest extends TestCase
 		);
 
 		$configuration = (new MfaPreferenceResolver($service))->resolve(
-			$this->createStub(UserInterface::class)
+			self::createStub(UserInterface::class)
 		);
 
-		$this->assertTrue($configuration->isEnabled());
-		$this->assertSame(['backup_code'], $configuration->getEnabledMethods());
+		self::assertTrue($configuration->isEnabled());
+		self::assertSame(['backup_code'], $configuration->getEnabledMethods());
 	}
 
 	public function testLevelsMergeKeysWhenUserDoesNotOverrideThem(): void
 	{
-		$service = $this->createStub(MfaConfigurationServiceInterface::class);
+		$service = self::createStub(MfaConfigurationServiceInterface::class);
 		$service->method('getMultifactorPreferences')->willReturnCallback(
 			static fn (ConfigurationTypeEnum $type): array => match ($type) {
 				ConfigurationTypeEnum::APPLICATION => ['enabled' => true, 'methods' => ['email']],
@@ -41,10 +41,10 @@ final class MfaPreferenceResolverTest extends TestCase
 		);
 
 		$configuration = (new MfaPreferenceResolver($service))->resolve(
-			$this->createStub(UserInterface::class)
+			self::createStub(UserInterface::class)
 		);
 
-		$this->assertTrue($configuration->isEnabled());
-		$this->assertSame(['email'], $configuration->getEnabledMethods());
+		self::assertTrue($configuration->isEnabled());
+		self::assertSame(['email'], $configuration->getEnabledMethods());
 	}
 }

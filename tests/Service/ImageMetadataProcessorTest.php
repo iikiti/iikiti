@@ -34,7 +34,7 @@ final class ImageMetadataProcessorTest extends TestCase
 	public function testKeyAndMimePatternSupport(): void
 	{
 		$storage = new LocalAssetStorage($this->directory, $this->filesystem);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$processor = new ImageMetadataProcessor($storage, $entityManager, new BlurHashEncoder());
 
 		self::assertSame('image_metadata', $processor->getKey());

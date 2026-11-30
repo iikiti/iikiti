@@ -28,7 +28,7 @@ final class AuditActionRegistryTest extends TestCase
 		self::assertFalse($registry->isValid('nonexistent_action'));
 		self::assertContains('custom_plugin_sync', $registry->all());
 
-		$recorder = new AuditRecorder($this->createStub(AuditLogger::class), $registry);
+		$recorder = new AuditRecorder(self::createStub(AuditLogger::class), $registry);
 		self::assertTrue($recorder->isSupportedAction('custom_plugin_sync'));
 		self::assertFalse($recorder->isSupportedAction('unknown'));
 	}

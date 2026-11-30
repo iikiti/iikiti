@@ -172,7 +172,7 @@ final readonly class BusinessApiClient
 			|| isset($parts['host'])
 			|| isset($parts['query'])
 			|| isset($parts['fragment'])
-			|| in_array('..', explode('/', (string) ($parts['path'] ?? '')), true)) {
+			|| in_array('..', explode('/', $parts['path'] ?? ''), true)) {
 			throw new \InvalidArgumentException('Business API paths must be relative /api routes.');
 		}
 
@@ -255,7 +255,7 @@ final readonly class BusinessApiClient
 	/** @param array<string,mixed> $options */
 	private function addProfilerQueryHeaders(array &$options, string $method, string $path, bool $requested): bool
 	{
-		if (!$requested || 'dev' !== $this->environment || !$this->symfonyProfiler?->isEnabled() || null === $this->queryDiagnostics) {
+		if (!$requested || 'dev' !== $this->environment || true !== $this->symfonyProfiler?->isEnabled() || null === $this->queryDiagnostics) {
 			return false;
 		}
 		$headers = $this->queryDiagnostics->requestHeaders($method, $path);
@@ -326,9 +326,11 @@ final readonly class BusinessApiClient
 	private function assertBaseUrl(string $baseUrl): void
 	{
 		$parts = parse_url(trim($baseUrl));
+		$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
 		if (!is_array($parts)
-			|| !in_array(strtolower((string) ($parts['scheme'] ?? '')), ['https', 'http'], true)
-			|| empty($parts['host'])
+			|| !in_array($scheme, ['https', 'http'], true)
+			|| !isset($parts['host'])
+			|| '' === $parts['host']
 			|| isset($parts['user'])
 			|| isset($parts['pass'])
 			|| isset($parts['query'])
@@ -336,7 +338,7 @@ final readonly class BusinessApiClient
 			|| isset($parts['path']) && '' !== trim($parts['path'], '/')) {
 			throw new \InvalidArgumentException('INTERNAL_API_BASE_URL must be an HTTP(S) origin without credentials, path, query, or fragment.');
 		}
-		if ('http' === strtolower((string) ($parts['scheme'] ?? '')) && 'prod' === $this->environment) {
+		if ('http' === $scheme && 'prod' === $this->environment) {
 			throw new \InvalidArgumentException('INTERNAL_API_BASE_URL must use HTTPS in production.');
 		}
 	}

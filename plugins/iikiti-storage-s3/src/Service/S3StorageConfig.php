@@ -133,7 +133,7 @@ final readonly class S3StorageConfig
 
 		$pathStyle = array_key_exists('pathStyle', $stored) && is_bool($stored['pathStyle']) ?
 			$stored['pathStyle'] :
-			(bool) ($envDefaults['pathStyle'] ?? false);
+			($envDefaults['pathStyle'] ?? false);
 
 		$cdnUrl = array_key_exists('cdnUrl', $stored) && is_string($stored['cdnUrl']) ?
 			$stored['cdnUrl'] :
@@ -335,8 +335,8 @@ final readonly class S3StorageConfig
 			throw new \LogicException('Configured object storage endpoint is not a valid URL.');
 		}
 
-		$scheme = strtolower((string) ($parts['scheme'] ?? ''));
-		$host = strtolower((string) ($parts['host'] ?? ''));
+		$scheme = strtolower($parts['scheme'] ?? '');
+		$host = strtolower($parts['host'] ?? '');
 		if (!in_array($scheme, ['http', 'https'], true) || '' === $host) {
 			throw new \LogicException('Configured object storage endpoint must use an HTTP(S) URL with a host.');
 		}
@@ -393,8 +393,8 @@ final readonly class S3StorageConfig
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid HTTP(S) URL without embedded credentials.', $field));
 		}
 
-		$scheme = strtolower((string) ($parts['scheme'] ?? ''));
-		$rawHost = strtolower(rtrim(trim((string) ($parts['host'] ?? '')), '.'));
+		$scheme = strtolower($parts['scheme'] ?? '');
+		$rawHost = strtolower(rtrim(trim($parts['host'] ?? ''), '.'));
 		if (!in_array($scheme, ['http', 'https'], true) || '' === $rawHost) {
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid HTTP(S) URL.', $field));
 		}

@@ -193,7 +193,7 @@ final class ControllableResponse implements ResponseInterface
 			return true;
 		}
 
-		return (bool) ($this->releasePredicate)();
+		return ($this->releasePredicate)();
 	}
 
 	/** @internal */

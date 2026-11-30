@@ -30,10 +30,10 @@ final class WorkflowTaskSynchronizerTest extends TestCase
 		$site = new Site();
 		$instance = $this->createInstance($site);
 		$role = new Role('Site manager', 'ROLE_SITE_MANAGER');
-		$roleRepository = $this->createStub(EntityRepository::class);
+		$roleRepository = self::createStub(EntityRepository::class);
 		$roleRepository->method('findOneBy')->willReturn($role);
 		$createdTasks = [];
-		$taskRepository = $this->createStub(EntityRepository::class);
+		$taskRepository = self::createStub(EntityRepository::class);
 		$taskRepository->method('findBy')->willReturnCallback(static function () use (&$createdTasks): array {
 			return $createdTasks;
 		});
@@ -47,8 +47,8 @@ final class WorkflowTaskSynchronizerTest extends TestCase
 			new WorkflowGraphCompiler(),
 			new WorkflowTaskAssignmentRegistry(),
 			new WorkflowAccessPolicy(
-				new DigitalAssetAccessPolicy($this->createStub(SiteRepository::class), $this->createStub(RoleHierarchyInterface::class)),
-				$this->createStub(RoleHierarchyInterface::class),
+				new DigitalAssetAccessPolicy(self::createStub(SiteRepository::class), self::createStub(RoleHierarchyInterface::class)),
+				self::createStub(RoleHierarchyInterface::class),
 			),
 		);
 

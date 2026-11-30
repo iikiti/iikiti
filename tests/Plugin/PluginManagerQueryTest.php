@@ -37,7 +37,8 @@ final class PluginManagerQueryTest extends TestCase
 	{
 		// Force registryTableName() through its DB_SCHEMA fallback so the
 		// table name is deterministic in the assertions.
-		$this->previousDatabaseSchema = getenv('DB_SCHEMA') ?: null;
+		$envSchema = getenv('DB_SCHEMA');
+		$this->previousDatabaseSchema = false !== $envSchema && '' !== $envSchema ? $envSchema : null;
 		putenv('DB_SCHEMA=');
 	}
 
@@ -59,18 +60,18 @@ final class PluginManagerQueryTest extends TestCase
 
 		// SELECT for the existing row: id lookup, slug bound, site_id NULL.
 		$select = $this->sqlCalls[0];
-		$this->assertSame('SELECT id FROM plugin_registry WHERE (slug = :qp1) AND (site_id IS NULL)', $select['sql']);
-		$this->assertSame('test-plugin', $select['params']['qp1']);
+		self::assertSame('SELECT id FROM plugin_registry WHERE (slug = :qp1) AND (site_id IS NULL)', $select['sql']);
+		self::assertSame('test-plugin', $select['params']['qp1']);
 
 		// INSERT with a parameter per column and no inline literals.
 		$insert = $this->sqlCalls[1];
-		$this->assertStringStartsWith('INSERT INTO plugin_registry (slug, site_id, version, source, state, installed_at) VALUES', $insert['sql']);
-		$this->assertStringNotContainsString('?', $insert['sql']);
-		$this->assertSame('test-plugin', $insert['params']['qp1']);
-		$this->assertNull($insert['params']['qp2']);
-		$this->assertSame('1.0.0', $insert['params']['qp3']);
-		$this->assertSame('iikiti_store', $insert['params']['qp4']);
-		$this->assertSame('published', $insert['params']['qp5']);
+		self::assertStringStartsWith('INSERT INTO plugin_registry (slug, site_id, version, source, state, installed_at) VALUES', $insert['sql']);
+		self::assertStringNotContainsString('?', $insert['sql']);
+		self::assertSame('test-plugin', $insert['params']['qp1']);
+		self::assertNull($insert['params']['qp2']);
+		self::assertSame('1.0.0', $insert['params']['qp3']);
+		self::assertSame('iikiti_store', $insert['params']['qp4']);
+		self::assertSame('published', $insert['params']['qp5']);
 	}
 
 	public function testRecordInstallUpdatesWhenRowExists(): void
@@ -81,13 +82,13 @@ final class PluginManagerQueryTest extends TestCase
 		$this->callRecordInstall($manager, $manifest, $package);
 
 		$update = $this->sqlCalls[1];
-		$this->assertSame(
+		self::assertSame(
 			'UPDATE plugin_registry SET version = :qp1, source = :qp2, state = :qp3, installed_at = :qp4 WHERE id = :qp5',
 			$update['sql']
 		);
-		$this->assertSame('1.0.0', $update['params']['qp1']);
-		$this->assertSame('published', $update['params']['qp3']);
-		$this->assertSame(42, $update['params']['qp5']);
+		self::assertSame('1.0.0', $update['params']['qp1']);
+		self::assertSame('published', $update['params']['qp3']);
+		self::assertSame(42, $update['params']['qp5']);
 	}
 
 	public function testRecordRemoveDeletesBySlug(): void
@@ -98,8 +99,8 @@ final class PluginManagerQueryTest extends TestCase
 		$this->callRecordRemove($manager, $manifest->slug);
 
 		$delete = $this->sqlCalls[0];
-		$this->assertSame('DELETE FROM plugin_registry WHERE slug = :qp1', $delete['sql']);
-		$this->assertSame('test-plugin', $this->sqlCalls[0]['params']['qp1']);
+		self::assertSame('DELETE FROM plugin_registry WHERE slug = :qp1', $delete['sql']);
+		self::assertSame('test-plugin', $this->sqlCalls[0]['params']['qp1']);
 	}
 
 	/**
@@ -107,7 +108,7 @@ final class PluginManagerQueryTest extends TestCase
 	 */
 	private function createManager(Connection $connection): array
 	{
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getConnection')->willReturn($connection);
 		$entityManager->method('getClassMetadata')->willThrowException(new \RuntimeException('not mapped'));
 
@@ -118,12 +119,12 @@ final class PluginManagerQueryTest extends TestCase
 		);
 
 		$manager = new PluginManager(
-			$this->createStub(PluginLoader::class),
-			$this->createStub(PluginValidator::class),
-			$this->createStub(PluginRegistry::class),
+			self::createStub(PluginLoader::class),
+			self::createStub(PluginValidator::class),
+			self::createStub(PluginRegistry::class),
 			new PluginActionMatcher(),
-			$this->createStub(PluginLifecycleHandler::class),
-			$this->createStub(PluginContainerRebuilder::class),
+			self::createStub(PluginLifecycleHandler::class),
+			self::createStub(PluginContainerRebuilder::class),
 			$factory,
 			$entityManager,
 			'test'
@@ -162,13 +163,13 @@ final class PluginManagerQueryTest extends TestCase
 
 	private function createRecordingConnection(?int $existingId = null): Connection
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
 
 		$connection->method('executeQuery')->willReturnCallback(function (string $sql, array $params = [], array $types = [], ...$rest) use ($existingId) {
 			$this->sqlCalls[] = ['sql' => $sql, 'params' => $params];
 
-			$result = $this->createStub(Result::class);
+			$result = self::createStub(Result::class);
 			$result->method('fetchOne')->willReturn($existingId ?? false);
 
 			return $result;

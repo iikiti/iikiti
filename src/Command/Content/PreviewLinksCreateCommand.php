@@ -61,7 +61,7 @@ final class PreviewLinksCreateCommand extends Command
 			null !== $maxViews ? (int) $maxViews : null,
 		);
 
-		if ($input->getOption('json')) {
+		if (true === $input->getOption('json')) {
 			$output->writeln(json_encode($link, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
 			return Command::SUCCESS;

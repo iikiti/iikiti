@@ -74,7 +74,7 @@ final class ProfilerQueryDiagnosticsTest extends TestCase
 		$query->start();
 		$query->stop();
 		$debugData->addQuery('default', $query);
-		$profiler = $this->createStub(Profiler::class);
+		$profiler = self::createStub(Profiler::class);
 		$profiler->method('isEnabled')->willReturn(true);
 		$subscriber = new ProfilerQueryDiagnosticsSubscriber($debugData, $diagnostics, $profiler);
 		$path = '/api/public/render/home/manifest';
@@ -84,7 +84,7 @@ final class ProfilerQueryDiagnosticsTest extends TestCase
 		$response = new JsonResponse(['html' => '<main></main>']);
 
 		$subscriber->onKernelResponse(new ResponseEvent(
-			$this->createStub(HttpKernelInterface::class),
+			self::createStub(HttpKernelInterface::class),
 			$request,
 			HttpKernelInterface::MAIN_REQUEST,
 			$response,
@@ -95,12 +95,12 @@ final class ProfilerQueryDiagnosticsTest extends TestCase
 		self::assertSame('SELECT 1', $body[ProfilerQueryDiagnostics::QUERY_DATA_KEY]['queries'][0]['sql']);
 		self::assertSame('Page "/" | Template "Landing"', $body[ProfilerQueryDiagnostics::QUERY_DATA_KEY]['context']);
 
-		$disabledProfiler = $this->createStub(Profiler::class);
+		$disabledProfiler = self::createStub(Profiler::class);
 		$disabledProfiler->method('isEnabled')->willReturn(false);
 		$disabledSubscriber = new ProfilerQueryDiagnosticsSubscriber($debugData, $diagnostics, $disabledProfiler);
 		$disabled = new JsonResponse(['html' => '<main></main>']);
 		$disabledSubscriber->onKernelResponse(new ResponseEvent(
-			$this->createStub(HttpKernelInterface::class),
+			self::createStub(HttpKernelInterface::class),
 			$request,
 			HttpKernelInterface::MAIN_REQUEST,
 			$disabled,
@@ -109,7 +109,7 @@ final class ProfilerQueryDiagnosticsTest extends TestCase
 
 		$unsigned = new JsonResponse(['html' => '<main></main>']);
 		$subscriber->onKernelResponse(new ResponseEvent(
-			$this->createStub(HttpKernelInterface::class),
+			self::createStub(HttpKernelInterface::class),
 			Request::create('https://api.example.test'.$path),
 			HttpKernelInterface::MAIN_REQUEST,
 			$unsigned,

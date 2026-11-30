@@ -11,7 +11,7 @@ final class EmailTokenStrategyTest extends TestCase
 {
 	public function testGenerateSecretIsSixDigits(): void
 	{
-		$this->assertMatchesRegularExpression('/^\d{6}$/', (new EmailTokenStrategy())->generateSecret());
+		self::assertMatchesRegularExpression('/^\d{6}$/', (new EmailTokenStrategy())->generateSecret());
 	}
 
 	public function testChallengeHashesSecretAndValidatesCorrectCode(): void
@@ -20,9 +20,9 @@ final class EmailTokenStrategyTest extends TestCase
 		$secret = $strategy->generateSecret();
 		$challenge = $strategy->generateChallenge($secret);
 
-		$this->assertInstanceOf(ChallengeInterface::class, $challenge);
-		$this->assertNotSame($secret, $challenge->get());
-		$this->assertCount(0, $strategy->validateChallenge($challenge, $secret));
+		self::assertInstanceOf(ChallengeInterface::class, $challenge);
+		self::assertNotSame($secret, $challenge->get());
+		self::assertCount(0, $strategy->validateChallenge($challenge, $secret));
 	}
 
 	public function testWrongCodeIsRejected(): void
@@ -32,7 +32,7 @@ final class EmailTokenStrategyTest extends TestCase
 		$challenge = $strategy->generateChallenge($secret);
 		$wrong = '000000' === $secret ? '111111' : '000000';
 
-		$this->assertGreaterThan(0, count($strategy->validateChallenge($challenge, $wrong)));
+		self::assertGreaterThan(0, count($strategy->validateChallenge($challenge, $wrong)));
 	}
 
 	public function testEmptySecretIsRejected(): void
@@ -47,6 +47,6 @@ final class EmailTokenStrategyTest extends TestCase
 		$strategy = new EmailTokenStrategy();
 		$challenge = $strategy->generateChallenge($strategy->generateSecret());
 
-		$this->assertGreaterThan(0, count($strategy->validateChallenge($challenge, '')));
+		self::assertGreaterThan(0, count($strategy->validateChallenge($challenge, '')));
 	}
 }

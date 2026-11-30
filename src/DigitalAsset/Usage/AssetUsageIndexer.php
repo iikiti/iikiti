@@ -227,7 +227,7 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 	{
 		$repository = $this->entityManager->getRepository($entityClass);
 		/** @var list<T> $results */
-		$results = array_values($repository->findAll(['filterBySite' => false]));
+		$results = $repository->findAll(['filterBySite' => false]);
 
 		return $results;
 	}

@@ -25,9 +25,9 @@ final class WorkflowManagerTest extends TestCase
 
 		$workflow = $manager->buildWorkflow('demo', ['any' => 'context']);
 
-		$this->assertSame('demo', $workflow->getName());
-		$this->assertCount(2, $workflow->getSteps());
-		$this->assertSame('a', $workflow->getCurrentStep()?->getId());
+		self::assertSame('demo', $workflow->getName());
+		self::assertCount(2, $workflow->getSteps());
+		self::assertSame('a', $workflow->getCurrentStep()?->getId());
 	}
 
 	public function testProviderIsScopedToItsWorkflowName(): void
@@ -38,7 +38,7 @@ final class WorkflowManagerTest extends TestCase
 
 		$workflow = $manager->buildWorkflow('other');
 
-		$this->assertCount(0, $workflow->getSteps());
+		self::assertCount(0, $workflow->getSteps());
 	}
 
 	public function testProviderThatDoesNotSupportContextIsSkipped(): void
@@ -49,7 +49,7 @@ final class WorkflowManagerTest extends TestCase
 
 		$workflow = $manager->buildWorkflow('demo');
 
-		$this->assertCount(0, $workflow->getSteps());
+		self::assertCount(0, $workflow->getSteps());
 	}
 
 	public function testGraphProviderBuildsBranchedSymfonyWorkflow(): void
@@ -90,9 +90,9 @@ final class WorkflowManagerTest extends TestCase
 		$dispatcher->addSubscriber(new StepSubscriber([$provider]));
 		$workflow = (new WorkflowManager($dispatcher))->buildWorkflow('branching');
 
-		$this->assertInstanceOf(RuntimeWorkflowInterface::class, $workflow);
-		$this->assertSame('choose', $workflow->getCurrentStep()?->getId());
-		$this->assertSame(['approve', 'reject'], $workflow->getEnabledTransitionNames());
+		self::assertInstanceOf(RuntimeWorkflowInterface::class, $workflow);
+		self::assertSame('choose', $workflow->getCurrentStep()?->getId());
+		self::assertSame(['approve', 'reject'], $workflow->getEnabledTransitionNames());
 	}
 
 	/**

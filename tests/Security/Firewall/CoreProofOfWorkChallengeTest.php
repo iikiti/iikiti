@@ -50,9 +50,11 @@ final class CoreProofOfWorkChallengeTest extends TestCase
 
 		self::assertSame(Response::HTTP_TOO_MANY_REQUESTS, $response->getStatusCode());
 		self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
-		self::assertStringContainsString('/_firewall/challenge/verify', $response->getContent() ?: '');
-		self::assertStringContainsString('crypto.subtle.digest', $response->getContent() ?: '');
-		self::assertStringContainsString('Automated traffic', $response->getContent() ?: '');
+		$content = $response->getContent();
+		self::assertIsString($content);
+		self::assertStringContainsString('/_firewall/challenge/verify', $content);
+		self::assertStringContainsString('crypto.subtle.digest', $content);
+		self::assertStringContainsString('Automated traffic', $content);
 	}
 
 	public function testChallengeDifficultyIsClampedToSupportedRange(): void

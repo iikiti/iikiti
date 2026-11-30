@@ -57,7 +57,9 @@ final class IpCidrNormalizer
 			return null;
 		}
 
-		return inet_ntop($packed) ?: null;
+		$result = inet_ntop($packed);
+
+		return false !== $result ? $result : null;
 	}
 
 	/**
@@ -92,7 +94,7 @@ final class IpCidrNormalizer
 	private static function sanitizeInput(string $value): string
 	{
 		// Reject control characters before trimming: trim() silently strips NUL bytes.
-		if (preg_match('/[\x00-\x1f\x7f]/', $value)) {
+		if (1 === preg_match('/[\x00-\x1f\x7f]/', $value)) {
 			throw new \InvalidArgumentException('IP or CIDR value contains control characters.');
 		}
 
@@ -130,7 +132,7 @@ final class IpCidrNormalizer
 	private static function parsePrefix(string $prefixPart, int $maxPrefix): int
 	{
 		// Reject signs, whitespace, and leading zeros such as "08" to keep values unambiguous.
-		if (!preg_match('/^(0|[1-9][0-9]{0,2})$/D', $prefixPart)) {
+		if (1 !== preg_match('/^(0|[1-9][0-9]{0,2})$/D', $prefixPart)) {
 			throw new \InvalidArgumentException('CIDR prefix must be an unsigned integer without leading zeros.');
 		}
 

@@ -37,8 +37,8 @@ final class PublicPageControllerSiteIndependentTest extends TestCase
 		$proxy = $this->proxy($proxyRequests);
 		$security = $this->createMock(Security::class);
 		$security->expects(self::never())->method('getUser');
-		$mfaGate = new MfaAuthenticationGate($security, $this->createStub(TokenStorageInterface::class));
-		$container = $this->createStub(ContainerInterface::class);
+		$mfaGate = new MfaAuthenticationGate($security, self::createStub(TokenStorageInterface::class));
+		$container = self::createStub(ContainerInterface::class);
 		$pageRendering = static function (): PageRendering {
 			self::fail('Local PageRendering should not be invoked when publicPageRenderViaApi is enabled.');
 		};
@@ -65,15 +65,15 @@ final class PublicPageControllerSiteIndependentTest extends TestCase
 		$proxy = $this->proxy($proxyRequests);
 		$security = $this->createMock(Security::class);
 		$security->expects(self::never())->method('getUser');
-		$mfaGate = new MfaAuthenticationGate($security, $this->createStub(TokenStorageInterface::class));
-		$container = $this->createStub(ContainerInterface::class);
+		$mfaGate = new MfaAuthenticationGate($security, self::createStub(TokenStorageInterface::class));
+		$container = self::createStub(ContainerInterface::class);
 		$pages = $this->createMock(PageRepository::class);
 		$pages->expects(self::never())->method('findOneByProperty');
 		$routeResolver = new PublicContentRouteResolver(
-			$this->createStub(EntityManagerInterface::class),
+			self::createStub(EntityManagerInterface::class),
 			$pages,
 			new ReservedRoutePrefixRegistry(),
-			new DatabaseTableNameResolver($this->createStub(Connection::class)),
+			new DatabaseTableNameResolver(self::createStub(Connection::class)),
 		);
 		$pageRendering = static function (): PageRendering {
 			self::fail('Local PageRendering should not be invoked when publicPageRenderViaApi is enabled.');
@@ -103,15 +103,15 @@ final class PublicPageControllerSiteIndependentTest extends TestCase
 		$security = $this->createMock(Security::class);
 		$security->expects(self::exactly(2))->method('getUser')->willReturn(new User());
 		$security->expects(self::exactly(2))->method('isGranted')->with('IS_AUTHENTICATED_FULLY')->willReturn(false);
-		$mfaGate = new MfaAuthenticationGate($security, $this->createStub(TokenStorageInterface::class));
-		$container = $this->createStub(ContainerInterface::class);
+		$mfaGate = new MfaAuthenticationGate($security, self::createStub(TokenStorageInterface::class));
+		$container = self::createStub(ContainerInterface::class);
 		$pages = $this->createMock(PageRepository::class);
 		$pages->expects(self::never())->method('findOneByProperty');
 		$routeResolver = new PublicContentRouteResolver(
-			$this->createStub(EntityManagerInterface::class),
+			self::createStub(EntityManagerInterface::class),
 			$pages,
 			new ReservedRoutePrefixRegistry(),
-			new DatabaseTableNameResolver($this->createStub(Connection::class)),
+			new DatabaseTableNameResolver(self::createStub(Connection::class)),
 		);
 		$pageRendering = static function (): PageRendering {
 			self::fail('Local PageRendering should not be invoked while MFA challenge is pending.');

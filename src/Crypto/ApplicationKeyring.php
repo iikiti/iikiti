@@ -14,7 +14,7 @@ abstract readonly class ApplicationKeyring
 	{
 		$keys = [];
 		foreach ($encodedKeys as $keyId => $encodedKey) {
-			if (!is_string($keyId) || !preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/D', $keyId) || !is_string($encodedKey)) {
+			if (!is_string($keyId) || 1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/D', $keyId) || !is_string($encodedKey)) {
 				throw new \InvalidArgumentException('The application keyring configuration is invalid.');
 			}
 			if (44 !== strlen($encodedKey)) {

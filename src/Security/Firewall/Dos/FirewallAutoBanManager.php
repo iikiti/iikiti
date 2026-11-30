@@ -51,7 +51,7 @@ final class FirewallAutoBanManager
 		int|string|null $siteId,
 		int $weight = 1,
 	): ?FirewallIpBan {
-		if (!($dosConfig['autoBanEnabled'] ?? false)) {
+		if (true !== ($dosConfig['autoBanEnabled'] ?? false)) {
 			return null;
 		}
 		// Ban the client's subnet rather than the single address so rotating hosts in one range are covered.
@@ -155,7 +155,7 @@ final class FirewallAutoBanManager
 		$add = max(1, min($weight, self::MAX_WEIGHT));
 		try {
 			$item = $this->cache->getItem($key);
-			$total = ($item->isHit() && is_int($item->get()) ? (int) $item->get() : 0) + $add;
+			$total = ($item->isHit() && is_int($item->get()) ? $item->get() : 0) + $add;
 			$item->set($total);
 			$item->expiresAfter($window);
 			$this->cache->save($item);

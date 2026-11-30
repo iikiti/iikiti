@@ -198,7 +198,8 @@ final class FfmpegMediaProcessor implements DigitalAssetProcessorInterface
 
 		try {
 			$this->runPosterExtraction($ffmpeg, $sourcePath, $offsetSeconds, $jpegTemp);
-			if ((!is_file($jpegTemp) || 0 === (@filesize($jpegTemp) ?: 0)) && $offsetSeconds > 0.0) {
+			$jpegSize = @filesize($jpegTemp);
+			if ((!is_file($jpegTemp) || false === $jpegSize || 0 === $jpegSize) && $offsetSeconds > 0.0) {
 				$this->runPosterExtraction($ffmpeg, $sourcePath, 0.0, $jpegTemp);
 			}
 
@@ -283,7 +284,8 @@ final class FfmpegMediaProcessor implements DigitalAssetProcessorInterface
 		int $width,
 		int $height,
 	): void {
-		$variantSize = filesize($temporaryPath) ?: 0;
+		$rawVariantSize = filesize($temporaryPath);
+		$variantSize = false !== $rawVariantSize ? $rawVariantSize : 0;
 		$variantChecksum = hash_file('sha256', $temporaryPath);
 		$storageKey = $this->storage->storeTemporaryFile($temporaryPath, $mimeType);
 

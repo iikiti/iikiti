@@ -704,7 +704,7 @@ final class WorkflowAdminController extends AppController
 	private function payload(Request $request): array
 	{
 		try {
-			$payload = json_decode((string) $request->getContent(), true, 512, JSON_THROW_ON_ERROR);
+			$payload = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
 		} catch (\JsonException) {
 			return [];
 		}

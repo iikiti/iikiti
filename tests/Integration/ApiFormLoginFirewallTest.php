@@ -18,11 +18,11 @@ final class ApiFormLoginFirewallTest extends WebTestCase
 {
 	public function testLoginFormSubmitsToTheApiOwnedFormLoginEndpoint(): void
 	{
-		$sites = $this->createStub(SiteRepository::class);
+		$sites = self::createStub(SiteRepository::class);
 		$sites->method('findByDomain')->willReturn([]);
-		$applications = $this->createStub(ApplicationRepository::class);
+		$applications = self::createStub(ApplicationRepository::class);
 		$applications->method('findByIdWithProperties')->willReturn(new Application());
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturnCallback(static fn (string $class) => Site::class === $class ? $sites : $applications);
 		$policy = new ResponseHeaderPolicy();
 		$resolver = new ResponseHeaderResolver($entityManager, new ResponseHeaderStore($policy), $policy, 1);

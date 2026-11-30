@@ -18,7 +18,7 @@ final class WorkflowSessionStorageTest extends TestCase
 	protected function setUp(): void
 	{
 		$session = new Session(new MockArraySessionStorage());
-		$requestStack = $this->createStub(RequestStack::class);
+		$requestStack = self::createStub(RequestStack::class);
 		$requestStack->method('getSession')->willReturn($session);
 
 		$this->storage = new WorkflowSessionStorage($requestStack);
@@ -33,22 +33,22 @@ final class WorkflowSessionStorageTest extends TestCase
 			'complete' => false,
 		];
 
-		$this->assertFalse($this->storage->has('checkout'));
+		self::assertFalse($this->storage->has('checkout'));
 
 		$this->storage->save('checkout', $state);
 
-		$this->assertTrue($this->storage->has('checkout'));
-		$this->assertSame($state, $this->storage->load('checkout'));
+		self::assertTrue($this->storage->has('checkout'));
+		self::assertSame($state, $this->storage->load('checkout'));
 
 		$this->storage->remove('checkout');
 
-		$this->assertFalse($this->storage->has('checkout'));
-		$this->assertNull($this->storage->load('checkout'));
+		self::assertFalse($this->storage->has('checkout'));
+		self::assertNull($this->storage->load('checkout'));
 	}
 
 	public function testLoadReturnsNullForMissingKey(): void
 	{
-		$this->assertNull($this->storage->load('unknown'));
+		self::assertNull($this->storage->load('unknown'));
 	}
 
 	public function testExtractStateCapturesWorkflowProgress(): void
@@ -56,7 +56,7 @@ final class WorkflowSessionStorageTest extends TestCase
 		$workflow = new Workflow('checkout', new EventDispatcher(), [new StubWorkflowStep('address')]);
 		$workflow->mergeContext(['shipping' => 'express']);
 
-		$this->assertSame(
+		self::assertSame(
 			[
 				'name' => 'checkout',
 				'context' => ['shipping' => 'express'],

@@ -148,7 +148,7 @@ final readonly class LocaleTag implements \Stringable
 
 		while (count($parts) > 1) {
 			array_pop($parts);
-			if (1 === strlen((string) end($parts))) {
+			if (1 === strlen(end($parts))) {
 				array_pop($parts);
 			}
 			$chain[] = implode('-', $parts);
@@ -164,7 +164,9 @@ final readonly class LocaleTag implements \Stringable
 			return 'und';
 		}
 
-		return \Locale::canonicalize(str_replace('-', '_', $this->tag)) ?: 'und';
+		$canonical = \Locale::canonicalize(str_replace('-', '_', $this->tag));
+
+		return '' !== $canonical ? $canonical : 'und';
 	}
 
 	public function __toString(): string

@@ -18,7 +18,7 @@ final class WorkflowPolicyRegistry
 	) {
 		foreach ($policies as $policy) {
 			$key = $policy->getKey();
-			if (!preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $key)) {
+			if (1 !== preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $key)) {
 				throw new \LogicException(sprintf('Workflow policy has invalid key "%s".', $key));
 			}
 			if (isset($this->policies[$key])) {

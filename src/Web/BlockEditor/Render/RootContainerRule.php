@@ -35,7 +35,7 @@ final class RootContainerRule
 			foreach ($nodes as $index => $node) {
 				$type = is_array($node) ? (string) ($node['type'] ?? '') : '';
 				if (!self::isAllowedAtRoot($type)) {
-					$violations[] = ['region' => (string) $regionId, 'index' => (int) $index, 'type' => $type];
+					$violations[] = ['region' => $regionId, 'index' => (int) $index, 'type' => $type];
 				}
 			}
 		}

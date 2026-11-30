@@ -26,10 +26,10 @@ final class AuditLoggerTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->entityManager = $this->createMock(EntityManagerInterface::class);
-		$this->tokenStorage = $this->createStub(TokenStorageInterface::class);
+		$this->tokenStorage = self::createStub(TokenStorageInterface::class);
 		$this->tokenStorage->method('getToken')->willReturn(null);
 		$this->requestStack = new RequestStack();
-		$this->logger = $this->createStub(\Psr\Log\LoggerInterface::class);
+		$this->logger = self::createStub(\Psr\Log\LoggerInterface::class);
 	}
 
 	public function testLogWithoutFlushDoesNotCallFlush(): void

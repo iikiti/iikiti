@@ -64,7 +64,6 @@ final class SiteHomeRevisionTarget implements RevisionTargetProviderInterface
 			return null;
 		}
 
-		/** @var ObjectRepository<Site> $repository */
 		$repository = $this->entityManager->getRepository(Site::class);
 		$site = $repository->find($id, null, null, ['cache' => false, 'filterBySite' => false]);
 

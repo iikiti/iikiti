@@ -23,10 +23,10 @@ final class ObjectsQuerySourceTest extends TestCase
 	{
 		$capturedConditions = [];
 
-		$query = $this->createStub(\Doctrine\ORM\Query::class);
+		$query = self::createStub(\Doctrine\ORM\Query::class);
 		$query->method('getResult')->willReturn([]);
 
-		$queryBuilder = $this->createStub(\Doctrine\ORM\QueryBuilder::class);
+		$queryBuilder = self::createStub(\Doctrine\ORM\QueryBuilder::class);
 		$queryBuilder->method('select')->willReturnSelf();
 		$queryBuilder->method('from')->willReturnSelf();
 		$queryBuilder->method('leftJoin')->willReturnSelf();
@@ -42,12 +42,12 @@ final class ObjectsQuerySourceTest extends TestCase
 			}
 		);
 
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('createQueryBuilder')->willReturn($queryBuilder);
 
-		$cacheItem = $this->createStub(CacheItemInterface::class);
+		$cacheItem = self::createStub(CacheItemInterface::class);
 		$cacheItem->method('isHit')->willReturn(false);
-		$cache = $this->createStub(CacheItemPoolInterface::class);
+		$cache = self::createStub(CacheItemPoolInterface::class);
 		$cache->method('getItem')->willReturn($cacheItem);
 
 		$source = new ObjectsQuerySource($entityManager, $cache);
@@ -66,9 +66,9 @@ final class ObjectsQuerySourceTest extends TestCase
 	public function testPropertyJoinsExcludeSecretProperties(): void
 	{
 		$joins = [];
-		$query = $this->createStub(\Doctrine\ORM\Query::class);
+		$query = self::createStub(\Doctrine\ORM\Query::class);
 		$query->method('getResult')->willReturn([]);
-		$queryBuilder = $this->createStub(\Doctrine\ORM\QueryBuilder::class);
+		$queryBuilder = self::createStub(\Doctrine\ORM\QueryBuilder::class);
 		$queryBuilder->method('select')->willReturnSelf();
 		$queryBuilder->method('from')->willReturnSelf();
 		$queryBuilder->method('setParameter')->willReturnSelf();
@@ -81,11 +81,11 @@ final class ObjectsQuerySourceTest extends TestCase
 			return $queryBuilder;
 		});
 		$queryBuilder->method('getQuery')->willReturn($query);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('createQueryBuilder')->willReturn($queryBuilder);
-		$cacheItem = $this->createStub(CacheItemInterface::class);
+		$cacheItem = self::createStub(CacheItemInterface::class);
 		$cacheItem->method('isHit')->willReturn(false);
-		$cache = $this->createStub(CacheItemPoolInterface::class);
+		$cache = self::createStub(CacheItemPoolInterface::class);
 		$cache->method('getItem')->willReturn($cacheItem);
 		$definition = QueryDefinition::fromArray([
 			'source' => 'objects',
@@ -101,19 +101,19 @@ final class ObjectsQuerySourceTest extends TestCase
 	public function testObjectAndPropertyWriteGenerationsInvalidateObjectQueryCacheKeys(): void
 	{
 		$cacheKeys = [];
-		$query = $this->createStub(\Doctrine\ORM\Query::class);
+		$query = self::createStub(\Doctrine\ORM\Query::class);
 		$query->method('getResult')->willReturn([]);
-		$queryBuilder = $this->createStub(\Doctrine\ORM\QueryBuilder::class);
+		$queryBuilder = self::createStub(\Doctrine\ORM\QueryBuilder::class);
 		foreach (['select', 'from', 'leftJoin', 'setParameter', 'setMaxResults', 'addOrderBy', 'andWhere'] as $method) {
 			$queryBuilder->method($method)->willReturnSelf();
 		}
 		$queryBuilder->method('getQuery')->willReturn($query);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('createQueryBuilder')->willReturn($queryBuilder);
 
-		$item = $this->createStub(CacheItemInterface::class);
+		$item = self::createStub(CacheItemInterface::class);
 		$item->method('isHit')->willReturn(false);
-		$cache = $this->createStub(CacheItemPoolInterface::class);
+		$cache = self::createStub(CacheItemPoolInterface::class);
 		$cache->method('getItem')->willReturnCallback(static function (string $key) use (&$cacheKeys, $item): CacheItemInterface {
 			$cacheKeys[] = $key;
 
@@ -122,7 +122,7 @@ final class ObjectsQuerySourceTest extends TestCase
 
 		$objectGeneration = 1;
 		$propertyGeneration = 1;
-		$cacheManager = $this->createStub(DatabaseCacheManager::class);
+		$cacheManager = self::createStub(DatabaseCacheManager::class);
 		$cacheManager->method('getGeneration')->willReturnCallback(static function (string $class) use (&$objectGeneration, &$propertyGeneration): int {
 			return DbObject::class === $class ? $objectGeneration : $propertyGeneration;
 		});

@@ -81,17 +81,17 @@ final class RemoteDoctrineDataCollector extends DataCollector
 
 	public function getRequestCount(): int
 	{
-		return (int) $this->currentData()['requests'];
+		return $this->currentData()['requests'];
 	}
 
 	public function getOmittedCount(): int
 	{
-		return (int) $this->currentData()['omitted'];
+		return $this->currentData()['omitted'];
 	}
 
 	public function getUnavailableCount(): int
 	{
-		return (int) $this->currentData()['unavailable'];
+		return $this->currentData()['unavailable'];
 	}
 
 	public function reset(): void

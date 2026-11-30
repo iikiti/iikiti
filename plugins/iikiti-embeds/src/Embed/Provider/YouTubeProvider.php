@@ -37,13 +37,13 @@ final class YouTubeProvider implements EmbedProviderInterface
 
 	private function extractId(string $url): ?string
 	{
-		if (preg_match('~youtu\.be/([A-Za-z0-9_-]{11})~', $url, $m)) {
+		if (1 === preg_match('~youtu\.be/([A-Za-z0-9_-]{11})~', $url, $m)) {
 			return $m[1];
 		}
-		if (preg_match('~(?:youtube\.com/(?:watch\?v=|shorts/|embed/|v/)|youtube\.com/v/)([A-Za-z0-9_-]{11})~', $url, $m)) {
+		if (1 === preg_match('~(?:youtube\.com/(?:watch\?v=|shorts/|embed/|v/)|youtube\.com/v/)([A-Za-z0-9_-]{11})~', $url, $m)) {
 			return $m[1];
 		}
-		if (preg_match('~/embed/([A-Za-z0-9_-]{11})~', $url, $m)) {
+		if (1 === preg_match('~/embed/([A-Za-z0-9_-]{11})~', $url, $m)) {
 			return $m[1];
 		}
 

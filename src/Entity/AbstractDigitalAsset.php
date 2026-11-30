@@ -512,12 +512,13 @@ abstract class AbstractDigitalAsset extends DbObject
 			return $this;
 		}
 		$parts = parse_url($trimmed);
-		$scheme = is_array($parts) ? strtolower((string) ($parts['scheme'] ?? '')) : '';
+		$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
 		if (
 			strlen($trimmed) > 2048
 			|| !is_array($parts)
 			|| !in_array($scheme, ['http', 'https'], true)
-			|| empty($parts['host'])
+			|| !isset($parts['host'])
+			|| '' === $parts['host']
 			|| false === filter_var($trimmed, FILTER_VALIDATE_URL)
 		) {
 			throw new \InvalidArgumentException('License URL must be a valid HTTP or HTTPS URL.');

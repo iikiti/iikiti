@@ -29,66 +29,66 @@ final class FrontendConfigProviderTest extends TestCase
 {
 	public function testBuildReturnsNullWhenNoUser(): void
 	{
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn(null);
 		$provider = $this->provider($security);
 
-		$this->assertNull($provider->build(1, 'template', null));
+		self::assertNull($provider->build(1, 'template', null));
 	}
 
 	public function testBuildReturnsNullWhenUserLacksEditPermission(): void
 	{
-		$security = $this->createStub(Security::class);
-		$security->method('getUser')->willReturn($this->createStub(User::class));
-		$checker = $this->createStub(PermissionChecker::class);
+		$security = self::createStub(Security::class);
+		$security->method('getUser')->willReturn(self::createStub(User::class));
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(false);
 		$provider = $this->provider($security, $checker);
 
-		$this->assertNull($provider->build(1, 'template'));
+		self::assertNull($provider->build(1, 'template'));
 	}
 
 	public function testBuildReturnsConfigWhenAuthorized(): void
 	{
-		$security = $this->createStub(Security::class);
-		$user = $this->createStub(User::class);
+		$security = self::createStub(Security::class);
+		$user = self::createStub(User::class);
 		$security->method('getUser')->willReturn($user);
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
-		$token = $this->createStub(ApiToken::class);
+		$token = self::createStub(ApiToken::class);
 		$token->method('getToken')->willReturn('ephemeral-token');
-		$tokenManager = $this->createStub(ApiTokenManager::class);
+		$tokenManager = self::createStub(ApiTokenManager::class);
 		$tokenManager->method('getOrCreateToken')->willReturn($token);
 		$provider = $this->provider($security, $checker, $tokenManager);
 
 		$config = $provider->build(7, 'template', $user);
 
-		$this->assertNotNull($config);
-		$this->assertTrue($config['canEdit']);
-		$this->assertTrue($config['canPublish']);
-		$this->assertSame('ephemeral-token', $config['apiToken']);
-		$this->assertSame('en', $config['locale']);
-		$this->assertSame('/api', $config['apiBase']);
-		$this->assertSame('room/0:template:7:0', $config['room']);
-		$this->assertSame(['sm' => 640, 'md' => 768, 'lg' => 1024, 'xl' => 1280], $config['breakpoints']);
-		$this->assertSame(10, $config['notifications']['durationSeconds']);
-		$this->assertSame('bottom-right', $config['notifications']['position']);
-		$this->assertSame([], $config['plugins']);
-		$this->assertSame([], $config['cacheGroups']);
+		self::assertNotNull($config);
+		self::assertTrue($config['canEdit']);
+		self::assertTrue($config['canPublish']);
+		self::assertSame('ephemeral-token', $config['apiToken']);
+		self::assertSame('en', $config['locale']);
+		self::assertSame('/api', $config['apiBase']);
+		self::assertSame('room/0:template:7:0', $config['room']);
+		self::assertSame(['sm' => 640, 'md' => 768, 'lg' => 1024, 'xl' => 1280], $config['breakpoints']);
+		self::assertSame(10, $config['notifications']['durationSeconds']);
+		self::assertSame('bottom-right', $config['notifications']['position']);
+		self::assertSame([], $config['plugins']);
+		self::assertSame([], $config['cacheGroups']);
 	}
 
 	public function testBuildProvidesSiteScopedUserGroupOptions(): void
 	{
-		$security = $this->createStub(Security::class);
-		$user = $this->createStub(User::class);
-		$checker = $this->createStub(PermissionChecker::class);
+		$security = self::createStub(Security::class);
+		$user = self::createStub(User::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
-		$token = $this->createStub(ApiToken::class);
+		$token = self::createStub(ApiToken::class);
 		$token->method('getToken')->willReturn('ephemeral-token');
-		$tokenManager = $this->createStub(ApiTokenManager::class);
+		$tokenManager = self::createStub(ApiTokenManager::class);
 		$tokenManager->method('getOrCreateToken')->willReturn($token);
 		$site = new Site();
 		(new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class))->getProperty('id')->setValue($site, 11);
-		new SiteRegistry(new RequestStack(), $this->createStub(ManagerRegistry::class), new GuestApiTokenManager('test-secret'), 'api');
+		new SiteRegistry(new RequestStack(), self::createStub(ManagerRegistry::class), new GuestApiTokenManager('test-secret'), 'api');
 		SiteRegistry::pushSite($site);
 
 		$group = new UserGroup();
@@ -102,7 +102,7 @@ final class FrontendConfigProviderTest extends TestCase
 			$security,
 			$checker,
 			$tokenManager,
-			$this->createStub(PluginRegistry::class),
+			self::createStub(PluginRegistry::class),
 			userGroups: $groups,
 		);
 
@@ -118,14 +118,14 @@ final class FrontendConfigProviderTest extends TestCase
 
 	public function testBuildCarriesAnIndependentSettingsTarget(): void
 	{
-		$security = $this->createStub(Security::class);
-		$user = $this->createStub(User::class);
+		$security = self::createStub(Security::class);
+		$user = self::createStub(User::class);
 		$security->method('getUser')->willReturn($user);
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
-		$token = $this->createStub(ApiToken::class);
+		$token = self::createStub(ApiToken::class);
 		$token->method('getToken')->willReturn('ephemeral-token');
-		$tokenManager = $this->createStub(ApiTokenManager::class);
+		$tokenManager = self::createStub(ApiTokenManager::class);
 		$tokenManager->method('getOrCreateToken')->willReturn($token);
 		$provider = $this->provider($security, $checker, $tokenManager);
 
@@ -138,34 +138,34 @@ final class FrontendConfigProviderTest extends TestCase
 			'hasDraft' => true,
 		]);
 
-		$this->assertNotNull($config);
-		$this->assertSame('template', $config['contextType']);
-		$this->assertSame(7, $config['contextId']);
-		$this->assertSame('page', $config['settingsContextType']);
-		$this->assertSame(42, $config['settingsContextId']);
-		$this->assertSame('Page Settings', $config['settingsLabel']);
-		$this->assertSame(['seoTitle' => 'Home'], $config['settingsValues']);
-		$this->assertSame(3, $config['settingsVersion']);
-		$this->assertTrue($config['settingsHasDraft']);
+		self::assertNotNull($config);
+		self::assertSame('template', $config['contextType']);
+		self::assertSame(7, $config['contextId']);
+		self::assertSame('page', $config['settingsContextType']);
+		self::assertSame(42, $config['settingsContextId']);
+		self::assertSame('Page Settings', $config['settingsLabel']);
+		self::assertSame(['seoTitle' => 'Home'], $config['settingsValues']);
+		self::assertSame(3, $config['settingsVersion']);
+		self::assertTrue($config['settingsHasDraft']);
 	}
 
 	public function testBuildUsesTheConfiguredRemoteApiOrigin(): void
 	{
-		$security = $this->createStub(Security::class);
-		$user = $this->createStub(User::class);
+		$security = self::createStub(Security::class);
+		$user = self::createStub(User::class);
 		$security->method('getUser')->willReturn($user);
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
-		$token = $this->createStub(ApiToken::class);
+		$token = self::createStub(ApiToken::class);
 		$token->method('getToken')->willReturn('ephemeral-token');
-		$tokenManager = $this->createStub(ApiTokenManager::class);
+		$tokenManager = self::createStub(ApiTokenManager::class);
 		$tokenManager->method('getOrCreateToken')->willReturn($token);
 
 		$provider = new FrontendConfigProvider(
 			$security,
 			$checker,
 			$tokenManager,
-			$this->createStub(PluginRegistry::class),
+			self::createStub(PluginRegistry::class),
 			apiBaseUrl: 'https://api.example.test/',
 		);
 
@@ -176,13 +176,13 @@ final class FrontendConfigProviderTest extends TestCase
 
 	public function testBuildCarriesTheOriginalSiteContextForRemoteApiCalls(): void
 	{
-		$security = $this->createStub(Security::class);
-		$user = $this->createStub(User::class);
-		$checker = $this->createStub(PermissionChecker::class);
+		$security = self::createStub(Security::class);
+		$user = self::createStub(User::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
-		$token = $this->createStub(ApiToken::class);
+		$token = self::createStub(ApiToken::class);
 		$token->method('getToken')->willReturn('ephemeral-token');
-		$tokenManager = $this->createStub(ApiTokenManager::class);
+		$tokenManager = self::createStub(ApiTokenManager::class);
 		$tokenManager->method('getOrCreateToken')->willReturn($token);
 		$request = Request::create('https://api.example.test/api/public/render/pages/home');
 		$request->headers->set('X-SITE-HOST', 'www.example.test');
@@ -194,7 +194,7 @@ final class FrontendConfigProviderTest extends TestCase
 			$security,
 			$checker,
 			$tokenManager,
-			$this->createStub(PluginRegistry::class),
+			self::createStub(PluginRegistry::class),
 			requestStack: $requests,
 		);
 
@@ -207,14 +207,14 @@ final class FrontendConfigProviderTest extends TestCase
 
 	public function testBundledEditorUiIsAvailableOnlyWhenEnabledForCurrentSite(): void
 	{
-		$security = $this->createStub(Security::class);
-		$user = $this->createStub(User::class);
+		$security = self::createStub(Security::class);
+		$user = self::createStub(User::class);
 		$security->method('getUser')->willReturn($user);
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
-		$token = $this->createStub(ApiToken::class);
+		$token = self::createStub(ApiToken::class);
 		$token->method('getToken')->willReturn('ephemeral-token');
-		$tokenManager = $this->createStub(ApiTokenManager::class);
+		$tokenManager = self::createStub(ApiTokenManager::class);
 		$tokenManager->method('getOrCreateToken')->willReturn($token);
 
 		$activeManifest = PluginManifest::fromArray([
@@ -259,7 +259,7 @@ final class FrontendConfigProviderTest extends TestCase
 		$configuration = $site->getConfiguration();
 		$configuration->enablePlugin('active-plugin');
 		$site->setConfiguration($configuration);
-		$siteRegistry = new SiteRegistry(new RequestStack(), $this->createStub(ManagerRegistry::class), new GuestApiTokenManager('test-secret'), 'api');
+		$siteRegistry = new SiteRegistry(new RequestStack(), self::createStub(ManagerRegistry::class), new GuestApiTokenManager('test-secret'), 'api');
 		SiteRegistry::pushSite($site);
 		$activationChecker = new PluginActivationChecker($plugins, $siteRegistry);
 
@@ -297,9 +297,9 @@ final class FrontendConfigProviderTest extends TestCase
 	): FrontendConfigProvider {
 		return new FrontendConfigProvider(
 			$security,
-			$checker ?? $this->createStub(PermissionChecker::class),
-			$tokenManager ?? $this->createStub(ApiTokenManager::class),
-			$this->createStub(PluginRegistry::class),
+			$checker ?? self::createStub(PermissionChecker::class),
+			$tokenManager ?? self::createStub(ApiTokenManager::class),
+			self::createStub(PluginRegistry::class),
 		);
 	}
 }

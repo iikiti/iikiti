@@ -31,7 +31,7 @@ final class EditorRoomControllerTest extends TestCase
 	public function testRejectsQueryTokenAndMissingCredentialsWith401(): void
 	{
 		$controller = $this->controller(authenticated: false);
-		$tokens = $this->createStub(ApiTokenRepository::class);
+		$tokens = self::createStub(ApiTokenRepository::class);
 		$tokens->method('findOneBy')->willReturn(null);
 
 		$response = $controller->enter(
@@ -40,7 +40,7 @@ final class EditorRoomControllerTest extends TestCase
 			5,
 			$tokens,
 			$this->presenceStore(),
-			$this->createStub(PermissionChecker::class),
+			self::createStub(PermissionChecker::class),
 			new RevisionTargetRegistry([]),
 			mfaGate: $this->mfaAllowedGate(),
 		);
@@ -56,7 +56,7 @@ final class EditorRoomControllerTest extends TestCase
 			5,
 			$this->tokenRepo($this->validToken($this->userStub())),
 			$this->presenceStore(),
-			$this->createStub(PermissionChecker::class),
+			self::createStub(PermissionChecker::class),
 			new RevisionTargetRegistry([]),
 			mfaGate: $this->mfaAllowedGate(),
 		);
@@ -66,7 +66,7 @@ final class EditorRoomControllerTest extends TestCase
 
 	public function testRejectsUnauthorizedUserWith403(): void
 	{
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(false);
 
 		$response = $this->controller()->enter(
@@ -85,7 +85,7 @@ final class EditorRoomControllerTest extends TestCase
 
 	public function testRejectsTargetUnauthorizedUserWith403(): void
 	{
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
 		$provider = $this->providerFor($this->templateWithEpoch(1), false);
 
@@ -105,9 +105,9 @@ final class EditorRoomControllerTest extends TestCase
 
 	public function testReturns404WhenTargetDoesNotExist(): void
 	{
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
-		$provider = $this->createStub(RevisionTargetProviderInterface::class);
+		$provider = self::createStub(RevisionTargetProviderInterface::class);
 		$provider->method('type')->willReturn('template');
 		$provider->method('supports')->willReturn(true);
 		$provider->method('load')->willReturn(null);
@@ -128,7 +128,7 @@ final class EditorRoomControllerTest extends TestCase
 
 	public function testReturns409OnStaleEpoch(): void
 	{
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
 		$provider = $this->providerFor($this->templateWithEpoch(4));
 		$presence = $this->presenceStore();
@@ -155,11 +155,11 @@ final class EditorRoomControllerTest extends TestCase
 
 	public function testRejectsMfaPendingSessionWith401(): void
 	{
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
-		$sec = $this->createStub(Security::class);
+		$sec = self::createStub(Security::class);
 		$sec->method('isGranted')->willReturn(false);
-		$mfaGate = new MfaAuthenticationGate($sec, $this->createStub(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class));
+		$mfaGate = new MfaAuthenticationGate($sec, self::createStub(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class));
 
 		$response = $this->controller()->enter(
 			$this->postRequest('/api/editor/room/template/5'),
@@ -177,7 +177,7 @@ final class EditorRoomControllerTest extends TestCase
 
 	public function testHeartbeatUpdatesPresenceAndSupportsLocaleAndReusableBlock(): void
 	{
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
 		$provider = $this->providerFor($this->templateWithEpoch(4));
 		$presence = $this->presenceStore();
@@ -214,7 +214,7 @@ final class EditorRoomControllerTest extends TestCase
 
 	public function testReturnsRoomTicketAndWsUrlOnSuccess(): void
 	{
-		$checker = $this->createStub(PermissionChecker::class);
+		$checker = self::createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
 		$template = $this->templateWithEpoch(4);
 		$provider = $this->providerFor($template);
@@ -250,21 +250,21 @@ final class EditorRoomControllerTest extends TestCase
 
 	private function mfaAllowedGate(): MfaAuthenticationGate
 	{
-		$sec = $this->createStub(Security::class);
+		$sec = self::createStub(Security::class);
 		$sec->method('isGranted')->willReturn(true);
 
-		return new MfaAuthenticationGate($sec, $this->createStub(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class));
+		return new MfaAuthenticationGate($sec, self::createStub(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class));
 	}
 
 	private function controller(?string $wsUrl = null, bool $authenticated = true): EditorRoomController
 	{
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($authenticated ? $this->userStub() : null);
-		$container = $this->createStub(ContainerInterface::class);
+		$container = self::createStub(ContainerInterface::class);
 		$container->method('has')->willReturnCallback(static fn (string $id): bool => 'security.token_storage' === $id);
-		$token = $this->createStub(\Symfony\Component\Security\Core\Authentication\Token\TokenInterface::class);
+		$token = self::createStub(\Symfony\Component\Security\Core\Authentication\Token\TokenInterface::class);
 		$token->method('getUser')->willReturn($this->userStub());
-		$tokenStorage = $this->createStub(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class);
+		$tokenStorage = self::createStub(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class);
 		$tokenStorage->method('getToken')->willReturn($authenticated ? $token : null);
 		$container->method('get')->willReturnCallback(static fn (string $id): mixed => 'security.token_storage' === $id ? $tokenStorage : null);
 
@@ -273,7 +273,7 @@ final class EditorRoomControllerTest extends TestCase
 
 	private function userStub(): User
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getId')->willReturn(7);
 		$user->method('getUsername')->willReturn('editor');
 
@@ -282,7 +282,7 @@ final class EditorRoomControllerTest extends TestCase
 
 	private function validToken(User $user): ApiToken
 	{
-		$token = $this->createStub(ApiToken::class);
+		$token = self::createStub(ApiToken::class);
 		$token->method('isExpired')->willReturn(false);
 		$token->method('getUser')->willReturn($user);
 
@@ -291,7 +291,7 @@ final class EditorRoomControllerTest extends TestCase
 
 	private function tokenRepo(?ApiToken $token): ApiTokenRepository
 	{
-		$repo = $this->createStub(ApiTokenRepository::class);
+		$repo = self::createStub(ApiTokenRepository::class);
 		$repo->method('findOneBy')->willReturn($token);
 
 		return $repo;
@@ -309,7 +309,7 @@ final class EditorRoomControllerTest extends TestCase
 
 	private function providerFor(Template $template, bool $authorized = true): RevisionTargetProviderInterface
 	{
-		$provider = $this->createStub(RevisionTargetProviderInterface::class);
+		$provider = self::createStub(RevisionTargetProviderInterface::class);
 		$provider->method('type')->willReturn('template');
 		$provider->method('supports')->willReturnCallback(static fn (string $t): bool => 'template' === $t);
 		$provider->method('load')->willReturn($template);
@@ -321,7 +321,7 @@ final class EditorRoomControllerTest extends TestCase
 	private function presenceStore(): PresenceStore
 	{
 		$values = [];
-		$pool = $this->createStub(CacheItemPoolInterface::class);
+		$pool = self::createStub(CacheItemPoolInterface::class);
 		$pool->method('getItem')->willReturnCallback(function (string $key) use (&$values): CacheItemInterface {
 			return new class($key, $values) implements CacheItemInterface {
 				/** @param array<string,mixed> $values */

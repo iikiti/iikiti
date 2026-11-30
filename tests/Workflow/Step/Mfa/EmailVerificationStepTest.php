@@ -23,11 +23,11 @@ final class EmailVerificationStepTest extends TestCase
 
 		$prepared = $step->prepare([]);
 
-		$this->assertArrayHasKey(EmailVerificationStep::CHALLENGE_KEY, $prepared);
-		$this->assertArrayHasKey(EmailVerificationStep::ISSUED_AT_KEY, $prepared);
-		$this->assertIsString($capturedCode);
+		self::assertArrayHasKey(EmailVerificationStep::CHALLENGE_KEY, $prepared);
+		self::assertArrayHasKey(EmailVerificationStep::ISSUED_AT_KEY, $prepared);
+		self::assertIsString($capturedCode);
 
-		$this->assertSame([], $step->prepare($prepared));
+		self::assertSame([], $step->prepare($prepared));
 	}
 
 	public function testValidateAcceptsCorrectCode(): void
@@ -35,8 +35,8 @@ final class EmailVerificationStepTest extends TestCase
 		$step = new EmailVerificationStep(new EmailTokenStrategy(), $this->createCapturingMailer($capturedCode), 'jane@example.com');
 		$context = $step->prepare([]);
 
-		$this->assertIsString($capturedCode);
-		$this->assertTrue($step->validate($context + ['code' => $capturedCode]));
+		self::assertIsString($capturedCode);
+		self::assertTrue($step->validate($context + ['code' => $capturedCode]));
 	}
 
 	public function testValidateRejectsWrongCode(): void
@@ -44,10 +44,10 @@ final class EmailVerificationStepTest extends TestCase
 		$step = new EmailVerificationStep(new EmailTokenStrategy(), $this->createCapturingMailer($capturedCode), 'jane@example.com');
 		$context = $step->prepare([]);
 
-		$this->assertIsString($capturedCode);
+		self::assertIsString($capturedCode);
 		$wrong = '000000' === $capturedCode ? '111111' : '000000';
 
-		$this->assertFalse($step->validate($context + ['code' => $wrong]));
+		self::assertFalse($step->validate($context + ['code' => $wrong]));
 	}
 
 	public function testValidateRejectsExpiredChallenge(): void
@@ -56,8 +56,8 @@ final class EmailVerificationStepTest extends TestCase
 		$context = $step->prepare([]);
 		$context[EmailVerificationStep::ISSUED_AT_KEY] = time() - 1000;
 
-		$this->assertIsString($capturedCode);
-		$this->assertFalse($step->validate($context + ['code' => $capturedCode]));
+		self::assertIsString($capturedCode);
+		self::assertFalse($step->validate($context + ['code' => $capturedCode]));
 	}
 
 	public function testPrepareReissuesExpiredChallenge(): void
@@ -69,15 +69,15 @@ final class EmailVerificationStepTest extends TestCase
 
 		$reissued = $step->prepare($context);
 
-		$this->assertArrayHasKey(EmailVerificationStep::CHALLENGE_KEY, $reissued);
-		$this->assertNotSame($originalHash, $reissued[EmailVerificationStep::CHALLENGE_KEY]);
+		self::assertArrayHasKey(EmailVerificationStep::CHALLENGE_KEY, $reissued);
+		self::assertNotSame($originalHash, $reissued[EmailVerificationStep::CHALLENGE_KEY]);
 	}
 
 	public function testProcessMarksEmailVerified(): void
 	{
 		$step = new EmailVerificationStep(new EmailTokenStrategy(), $this->createCapturingMailer($capturedCode), 'jane@example.com');
 
-		$this->assertSame(['email_verified' => true], $step->process([], []));
+		self::assertSame(['email_verified' => true], $step->process([], []));
 	}
 
 	/**
@@ -85,7 +85,7 @@ final class EmailVerificationStepTest extends TestCase
 	 */
 	private function createCapturingMailer(?string &$capturedCode): MfaCodeMailerInterface
 	{
-		$mailer = $this->createStub(MfaCodeMailerInterface::class);
+		$mailer = self::createStub(MfaCodeMailerInterface::class);
 		$mailer->method('sendCode')->willReturnCallback(
 			function (string $email, string $code) use (&$capturedCode): void {
 				$capturedCode = $code;

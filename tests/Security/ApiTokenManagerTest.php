@@ -22,7 +22,7 @@ final class ApiTokenManagerTest extends TestCase
 {
 	public function testRotatesLegacyTokenToCurrentVersion(): void
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getId')->willReturn(12);
 		$user->method('getUserIdentifier')->willReturn('editor');
 		$legacy = new ApiToken();
@@ -49,7 +49,7 @@ final class ApiTokenManagerTest extends TestCase
 
 	public function testReusesAnUnexpiredCurrentVersionToken(): void
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$token = new ApiToken();
 		$token->setToken(ApiToken::TOKEN_PREFIX.bin2hex(random_bytes(32)));
 		$token->setUser($user);
@@ -68,7 +68,7 @@ final class ApiTokenManagerTest extends TestCase
 
 	public function testRevokesAllUserTokensWithoutReadingCacheAndLogsCapturedId(): void
 	{
-		$user = $this->createStub(User::class);
+		$user = self::createStub(User::class);
 		$user->method('getId')->willReturn(42);
 		$user->method('getUserIdentifier')->willReturn('alice');
 		$token = new ApiToken();
@@ -95,8 +95,8 @@ final class ApiTokenManagerTest extends TestCase
 
 	public function testLogoutSubscriberClearsSessionCacheAndRevokesDbTokensOutsideConsumerRole(): void
 	{
-		$user = $this->createStub(User::class);
-		$token = $this->createStub(TokenInterface::class);
+		$user = self::createStub(User::class);
+		$token = self::createStub(TokenInterface::class);
 		$token->method('getUser')->willReturn($user);
 		$session = $this->createMock(SessionInterface::class);
 		$session->method('isStarted')->willReturn(true);

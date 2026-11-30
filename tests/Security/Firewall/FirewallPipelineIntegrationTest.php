@@ -138,7 +138,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 	public function testPostAuthRateLimitReturnsTooManyRequestsForAuthenticatedUser(): void
 	{
 		$rule = $this->rateRule('core:test-post', 'post_auth-only', 1, 'user');
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn(new class implements \Symfony\Component\Security\Core\User\UserInterface {
 			public function getRoles(): array { return ['ROLE_USER']; }
 			public function eraseCredentials(): void {}
@@ -155,7 +155,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 			'routeGroup' => 'api',
 			'stage' => [],
 		]);
-		$kernel = $this->createStub(HttpKernelInterface::class);
+		$kernel = self::createStub(HttpKernelInterface::class);
 		$first = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 		$subscriber->onPostAuthRequest($first);
 		self::assertNull($first->getResponse());
@@ -173,7 +173,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 		$response = new Response('ok');
 		$subscriber = $this->feedback();
 
-		$subscriber->onKernelResponse(new ResponseEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $response));
+		$subscriber->onKernelResponse(new ResponseEvent(self::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $response));
 
 		self::assertSame('10', $response->headers->get('X-RateLimit-Limit'));
 		self::assertSame('7', $response->headers->get('X-RateLimit-Remaining'));
@@ -202,8 +202,8 @@ final class FirewallPipelineIntegrationTest extends TestCase
 		]);
 		$response = new Response('nope', Response::HTTP_NOT_FOUND);
 		$feedback = $this->feedback();
-		$feedback->onKernelResponse(new ResponseEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $response));
-		$feedback->onKernelResponse(new ResponseEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $response));
+		$feedback->onKernelResponse(new ResponseEvent(self::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $response));
+		$feedback->onKernelResponse(new ResponseEvent(self::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $response));
 
 		// The storm threshold is exceeded on the second 404; the strike then escalates through the ban manager.
 		self::assertSame(2, $this->cacheCountFor('err', '192.0.2.44'));
@@ -220,7 +220,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 
 		$request = Request::create('/api/search');
 		$request->attributes->set(FirewallRequestSubscriber::CONCURRENCY_SLOT_ATTRIBUTE, $slot->slotKey);
-		$this->feedback()->onKernelTerminate(new TerminateEvent($this->createStub(HttpKernelInterface::class), $request, new Response()));
+		$this->feedback()->onKernelTerminate(new TerminateEvent(self::createStub(HttpKernelInterface::class), $request, new Response()));
 
 		self::assertTrue($anomalies->acquireConcurrencySlot('192.0.2.77', 'search', $config, null)->acquired);
 	}
@@ -290,7 +290,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 	public function testDisabledFeedbackSubscriberSkipsPostAuthRateLimitAndErrorStormStrikes(): void
 	{
 		$this->seedIpMatcher(new FirewallIpMatcher());
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn(new class implements \Symfony\Component\Security\Core\User\UserInterface {
 			public function getRoles(): array { return ['ROLE_USER']; }
 			public function eraseCredentials(): void {}
@@ -323,7 +323,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 			'routeGroup' => 'api',
 			'stage' => [],
 		]);
-		$kernel = $this->createStub(HttpKernelInterface::class);
+		$kernel = self::createStub(HttpKernelInterface::class);
 		$first = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 		$subscriber->onPostAuthRequest($first);
 		$second = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
@@ -392,7 +392,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 			$enabled,
 		);
 
-		$kernel = $this->createStub(HttpKernelInterface::class);
+		$kernel = self::createStub(HttpKernelInterface::class);
 		$event = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 		$subscriber->onKernelRequest($event);
 
@@ -402,7 +402,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 	private function feedback(): FirewallFeedbackSubscriber
 	{
 		return new FirewallFeedbackSubscriber(
-			$this->createStub(Security::class),
+			self::createStub(Security::class),
 			new FirewallRateLimiterManager($this->cache),
 			new FirewallAnomalyDetector($this->cache, new NullLogger()),
 			$this->autoBans(),
@@ -412,13 +412,13 @@ final class FirewallPipelineIntegrationTest extends TestCase
 
 	private function autoBans(): FirewallAutoBanManager
 	{
-		$bans = $this->createStub(FirewallIpBanRepository::class);
+		$bans = self::createStub(FirewallIpBanRepository::class);
 		$bans->method('findActiveOneByCidr')->willReturn(null);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('createQueryBuilder')->willReturnCallback(function () {
 			$this->persistedBanCount = 0;
 
-			return $this->createStub(\Doctrine\ORM\QueryBuilder::class);
+			return self::createStub(\Doctrine\ORM\QueryBuilder::class);
 		});
 		$entityManager->method('persist')->willReturnCallback(function (): void {
 			++$this->persistedBanCount;
@@ -435,7 +435,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 
 	private function botDetector(): FirewallBotDetector
 	{
-		$automations = $this->createStub(FirewallTrustedAutomationRepository::class);
+		$automations = self::createStub(FirewallTrustedAutomationRepository::class);
 		$automations->method('findForSiteAndGlobal')->willReturn([]);
 		$verifier = (new \ReflectionClass(FirewallBotVerifier::class))->newInstanceWithoutConstructor();
 
@@ -444,7 +444,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 
 	private function ipRuleStore(): FirewallIpRuleStore
 	{
-		return new FirewallIpRuleStore($this->createStub(FirewallIpRuleRepository::class), $this->matcherCache, new NullLogger());
+		return new FirewallIpRuleStore(self::createStub(FirewallIpRuleRepository::class), $this->matcherCache, new NullLogger());
 	}
 
 	private function seedIpMatcher(FirewallIpMatcher $matcher): void
@@ -461,7 +461,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 
 	private function fixedResolver(FirewallResolvedPolicy $policy): FirewallProtectionPolicyResolverInterface
 	{
-		$resolver = $this->createStub(FirewallProtectionPolicyResolverInterface::class);
+		$resolver = self::createStub(FirewallProtectionPolicyResolverInterface::class);
 		$resolver->method('resolveFor')->willReturn($policy);
 
 		return $resolver;

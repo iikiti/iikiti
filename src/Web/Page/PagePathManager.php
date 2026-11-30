@@ -31,7 +31,7 @@ final readonly class PagePathManager
 	public function validateSlugSegment(string $slug): string
 	{
 		$clean = strtolower(trim($slug, " \t\n\r\0\x0B/"));
-		if ('' === $clean || !preg_match('/^[a-z0-9][a-z0-9_-]{0,127}$/', $clean)) {
+		if ('' === $clean || 1 !== preg_match('/^[a-z0-9][a-z0-9_-]{0,127}$/', $clean)) {
 			throw new \InvalidArgumentException('Slug must be 1–128 characters (lowercase letters, digits, hyphens, underscores).');
 		}
 
@@ -85,7 +85,7 @@ final readonly class PagePathManager
 
 		$pageDepth = $this->assertValidParent($page, $parent, $siteId);
 
-		$parentPath = $parent instanceof Page ? trim((string) ($parent->getPagePath() ?? $parent->getSlug() ?? ''), '/') : '';
+		$parentPath = $parent instanceof Page ? trim($parent->getPagePath() ?? $parent->getSlug() ?? '', '/') : '';
 		$fullPath = '' !== $parentPath ? $parentPath.'/'.$slug : $slug;
 		if (strlen($fullPath) > 512) {
 			throw new \InvalidArgumentException('Page path cannot exceed 512 characters.');
@@ -118,10 +118,10 @@ final readonly class PagePathManager
 				$byId[(int) $p->getId()] = $p;
 			}
 		}
-		$roots = array_filter($all, static fn (Page $p): bool => null === $p->getParentId() || !isset($byId[(int) $p->getParentId()]));
+		$roots = array_filter($all, static fn (Page $p): bool => null === $p->getParentId() || !isset($byId[$p->getParentId()]));
 		$count = 0;
 		foreach ($roots as $root) {
-			if (null !== $root->getParentId() && !isset($byId[(int) $root->getParentId()])) {
+			if (null !== $root->getParentId() && !isset($byId[$root->getParentId()])) {
 				$root->setParentId(null);
 			}
 			if (null !== $root->getSlug()) {

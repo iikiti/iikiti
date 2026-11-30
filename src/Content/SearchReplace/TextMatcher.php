@@ -55,8 +55,8 @@ final class TextMatcher
 
 		$results = [];
 		foreach ($matches as $index => $match) {
-			$matched = (string) $match[0];
-			$offset = (int) $match[1];
+			$matched = $match[0];
+			$offset = $match[1];
 			$length = strlen($matched);
 			$results[] = [
 				'index' => $index,

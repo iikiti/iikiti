@@ -52,7 +52,6 @@ final readonly class ContentWorkflowSubjectResolver implements WorkflowSubjectRe
 		}
 
 		if ('site_home' === $rawType) {
-			/** @var ObjectRepository<Site> $repo */
 			$repo = $this->entityManager->getRepository(Site::class);
 			$object = $repo->find($id, null, null, ['filterBySite' => false, 'filterByPublished' => false, 'cache' => false]);
 			if (!$object instanceof Site) {
@@ -96,7 +95,7 @@ final readonly class ContentWorkflowSubjectResolver implements WorkflowSubjectRe
 		}
 
 		if ('site_home' === $subject->objectType) {
-			return (int) $subject->objectId === (int) $siteId;
+			return $subject->objectId === (int) $siteId;
 		}
 
 		$objectSiteId = (int) $subject->object->getSiteId();

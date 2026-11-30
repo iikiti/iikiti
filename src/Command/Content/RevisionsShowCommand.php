@@ -47,7 +47,7 @@ final class RevisionsShowCommand extends Command
 			$user,
 		);
 
-		if ($input->getOption('json')) {
+		if (true === $input->getOption('json')) {
 			$output->writeln(json_encode($revision, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
 			return Command::SUCCESS;

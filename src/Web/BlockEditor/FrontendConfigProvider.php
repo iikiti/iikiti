@@ -252,14 +252,17 @@ final class FrontendConfigProvider
 	private function apiSiteHost(): string
 	{
 		$request = $this->requestStack?->getCurrentRequest();
+		$headerHost = $request?->headers->get('X-SITE-HOST');
+		$host = null !== $headerHost && '' !== $headerHost ? $headerHost : ($request?->getHost() ?? '');
 
-		return strtolower((string) ($request?->headers->get('X-SITE-HOST') ?: $request?->getHost() ?: ''));
+		return strtolower($host);
 	}
 
 	private function apiSiteScheme(): string
 	{
 		$request = $this->requestStack?->getCurrentRequest();
-		$scheme = $request?->headers->get('X-SITE-SCHEME') ?: $request?->getScheme() ?: 'https';
+		$headerScheme = $request?->headers->get('X-SITE-SCHEME');
+		$scheme = null !== $headerScheme && '' !== $headerScheme ? $headerScheme : ($request?->getScheme() ?? 'https');
 
 		return in_array($scheme, ['http', 'https'], true) ? $scheme : 'https';
 	}
@@ -294,9 +297,11 @@ final class FrontendConfigProvider
 			if (null === $id) {
 				continue;
 			}
+			$label = $group->getLabel();
+			$name = $group->getName();
 			$groups[] = [
 				'id' => (string) $id,
-				'label' => $group->getLabel() ?: $group->getName() ?: sprintf('Group %s', $id),
+				'label' => null !== $label && '' !== $label ? $label : (null !== $name && '' !== $name ? $name : sprintf('Group %s', $id)),
 			];
 		}
 

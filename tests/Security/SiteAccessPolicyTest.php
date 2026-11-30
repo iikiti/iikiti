@@ -16,13 +16,13 @@ final class SiteAccessPolicyTest extends TestCase
 {
 	public function testGlobalAdminAndSiteRoleChecks(): void
 	{
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getId')->willReturn(7);
 
-		$otherSite = $this->createStub(Site::class);
+		$otherSite = self::createStub(Site::class);
 		$otherSite->method('getId')->willReturn(8);
 
-		$sites = $this->createStub(SiteRepository::class);
+		$sites = self::createStub(SiteRepository::class);
 		$sites->method('findAll')->willReturn([$site, $otherSite]);
 
 		$hierarchy = new RoleHierarchy([
@@ -32,7 +32,7 @@ final class SiteAccessPolicyTest extends TestCase
 
 		$policy = new SiteAccessPolicy($sites, $hierarchy);
 
-		$globalAdmin = $this->createStub(User::class);
+		$globalAdmin = self::createStub(User::class);
 		$globalAdmin->method('getGlobalRoles')->willReturn([new EnumCase('SUPER_ADMIN', 'ROLE_SUPER_ADMIN')]);
 		$globalAdmin->method('getRegistrationRoles')->willReturn([]);
 
@@ -40,7 +40,7 @@ final class SiteAccessPolicyTest extends TestCase
 		self::assertTrue($policy->canManageSite($globalAdmin, $site));
 		self::assertSame([7, 8], $policy->getManageableSiteIds($globalAdmin));
 
-		$siteManager = $this->createStub(User::class);
+		$siteManager = self::createStub(User::class);
 		$siteManager->method('getGlobalRoles')->willReturn([]);
 		$siteManager->method('getRegistrationRoles')->willReturnMap([
 			[7, [new EnumCase('SITE_MANAGER', 'ROLE_SITE_MANAGER')]],

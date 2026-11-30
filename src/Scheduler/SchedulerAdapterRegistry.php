@@ -19,7 +19,7 @@ final class SchedulerAdapterRegistry
 	) {
 		foreach ($adapters as $adapter) {
 			$key = $adapter->getKey();
-			if (!preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $key) || isset($this->adapters[$key])) {
+			if (1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $key) || isset($this->adapters[$key])) {
 				throw new \LogicException(sprintf('Invalid or duplicate scheduler adapter key "%s".', $key));
 			}
 			$this->adapters[$key] = $adapter;

@@ -67,7 +67,7 @@ final readonly class CustomContentEntryValidator
 				throw new \InvalidArgumentException(sprintf('Field #%d must be an object.', (int) $idx));
 			}
 			$name = strtolower(trim((string) ($field['name'] ?? '')));
-			if (!preg_match('/^[a-z][a-z0-9_]{0,63}$/', $name)) {
+			if (1 !== preg_match('/^[a-z][a-z0-9_]{0,63}$/', $name)) {
 				throw new \InvalidArgumentException(sprintf('Field name "%s" must match /^[a-z][a-z0-9_]{0,63}$/.', $name));
 			}
 			if (in_array($name, self::RESERVED_FIELD_NAMES, true)) {
@@ -204,7 +204,7 @@ final readonly class CustomContentEntryValidator
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be a string.', $name));
 		}
 		if ('richtext' === $type) {
-			return $this->richTextSanitizer->sanitize((string) $val);
+			return $this->richTextSanitizer->sanitize($val);
 		}
 		if ('boolean' === $type) {
 			return (bool) $val;
@@ -227,7 +227,7 @@ final readonly class CustomContentEntryValidator
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid email.', $name));
 		}
 		if ('url' === $type && '' !== $val) {
-			$rawUrl = (string) $val;
+			$rawUrl = $val;
 			if (1 === preg_match('/[\x00-\x1F\x7F]/', $rawUrl) || false === filter_var($rawUrl, FILTER_VALIDATE_URL)) {
 				throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid URL.', $name));
 			}

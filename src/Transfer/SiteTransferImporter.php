@@ -227,7 +227,8 @@ final class SiteTransferImporter
 		$existingId = $this->findMapped($sourceInstanceId, $sourceSiteId, $type, $sourceId, $destinationSiteId);
 		$existing = null === $existingId ? null : $this->entityManager->find($type, $existingId);
 		$mimeType = strtolower((string) ($assetInfo['mimeType'] ?? 'application/octet-stream'));
-		$title = trim((string) ($assetInfo['title'] ?? 'Imported asset')) ?: 'Imported asset';
+		$trimmedTitle = trim((string) ($assetInfo['title'] ?? 'Imported asset'));
+		$title = '' !== $trimmedTitle ? $trimmedTitle : 'Imported asset';
 		$externalUri = $assetInfo['externalUri'] ?? null;
 		$isUploaded = is_subclass_of($type, UploadedDigitalAsset::class);
 		if ($isUploaded !== (bool) ($assetInfo['uploaded'] ?? false)) {
@@ -235,7 +236,7 @@ final class SiteTransferImporter
 		}
 		if (!$isUploaded) {
 			$uri = is_string($externalUri) ? parse_url($externalUri) : false;
-			if (!is_array($uri) || 'https' !== strtolower((string) ($uri['scheme'] ?? '')) || empty($uri['host']) || isset($uri['user']) || isset($uri['pass']) || isset($uri['query']) || isset($uri['fragment'])) {
+			if (!is_array($uri) || 'https' !== strtolower($uri['scheme'] ?? '') || !isset($uri['host']) || '' === $uri['host'] || isset($uri['user']) || isset($uri['pass']) || isset($uri['query']) || isset($uri['fragment'])) {
 				throw new BatchMessageSkipped('External asset URL is unavailable or contains credentials.');
 			}
 		}

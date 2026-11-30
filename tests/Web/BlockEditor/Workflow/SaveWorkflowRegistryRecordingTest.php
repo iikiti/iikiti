@@ -49,7 +49,7 @@ final class SaveWorkflowRegistryRecordingTest extends TestCase
 		$inner = $this->workflow('draft');
 		$registry = new SaveWorkflowRegistry([$inner], ...$this->revisionServices());
 
-		$result = $registry->default()->save('unknown-context', 5, [], null, $this->createStub(User::class));
+		$result = $registry->default()->save('unknown-context', 5, [], null, self::createStub(User::class));
 
 		self::assertSame(['ok' => true, 'version' => 99, 'conflict' => false], $result);
 	}
@@ -82,11 +82,11 @@ final class SaveWorkflowRegistryRecordingTest extends TestCase
 	/** @return array{0:ContentTargetLock, 1:RevisionRecorder} */
 	private function revisionServices(): array
 	{
-		$connection = $this->createStub(Connection::class);
+		$connection = self::createStub(Connection::class);
 		$names = new DatabaseTableNameResolver($connection);
-		$entityManager = $this->createStub(EntityManagerInterface::class);
+		$entityManager = self::createStub(EntityManagerInterface::class);
 		$lock = new ContentTargetLock($entityManager, new RevisionTargetRegistry([]), new SitePartitionManager($connection, $names), $names);
-		$recorder = new RevisionRecorder($entityManager, new RevisionNumberAllocator($connection, $names), $this->createStub(ContentRevisionRepository::class), 600);
+		$recorder = new RevisionRecorder($entityManager, new RevisionNumberAllocator($connection, $names), self::createStub(ContentRevisionRepository::class), 600);
 
 		return [$lock, $recorder];
 	}

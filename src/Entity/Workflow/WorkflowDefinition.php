@@ -78,7 +78,7 @@ class WorkflowDefinition
 
 	public function setKey(string $key): static
 	{
-		if (!preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $key)) {
+		if (1 !== preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $key)) {
 			throw new \InvalidArgumentException('Workflow key must be a lowercase namespaced identifier.');
 		}
 		$this->key = $key;

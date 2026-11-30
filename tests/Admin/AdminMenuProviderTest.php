@@ -16,14 +16,14 @@ final class AdminMenuProviderTest extends TestCase
 {
 	public function testSiteManagerOnlySeesMenuItemsWithExplicitSiteManagerPermission(): void
 	{
-		$registry = $this->createStub(AdminMenuRegistry::class);
+		$registry = self::createStub(AdminMenuRegistry::class);
 		$registry->method('getMenu')->willReturn([
 			AdminMenuItem::create('Users', '/users', 'users', 10),
 			AdminMenuItem::create('Workflows', '/workflows', 'workflow', 20, [
 				AdminMenuItem::create('Definitions', '/workflows/definitions', null, 21, [], 'ROLE_SITE_MANAGER'),
 			], 'ROLE_SITE_MANAGER'),
 		]);
-		$security = $this->createStub(Security::class);
+		$security = self::createStub(Security::class);
 		$security->method('isGranted')->willReturnCallback(static fn (string $role): bool => 'ROLE_SITE_MANAGER' === $role);
 		$provider = new AdminMenuProvider($registry, $security);
 

@@ -35,7 +35,7 @@ class AbstractFilter
 		$htmlMime = $request->getMimeType('html') ?? 'text/html';
 		$ctHeader = 'Content-Type';
 
-		return false == $response->headers->has($ctHeader) ||
+		return false === $response->headers->has($ctHeader) ||
 			str_starts_with($response->headers->get($ctHeader) ?? $htmlMime, $htmlMime);
 	}
 
@@ -96,7 +96,7 @@ class AbstractFilter
 		$request->attributes->remove(self::HTML_DOCUMENT_ATTRIBUTE);
 		$html = $document instanceof IndexedHtmlDocument
 			? $document->saveHtml()
-			: $document->saveHTML($document);
+			: $document->saveHtml($document);
 		$event->getResponse()->setContent($html);
 	}
 
@@ -115,7 +115,7 @@ class AbstractFilter
 		if ($isDirty && $document instanceof IndexedHtmlDocument) {
 			$event->getResponse()->setContent($document->saveHtml());
 		} elseif ($isDirty && $document instanceof HTMLDocument) {
-			$event->getResponse()->setContent($document->saveHTML($document));
+			$event->getResponse()->setContent($document->saveHtml($document));
 		}
 	}
 }

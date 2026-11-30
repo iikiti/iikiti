@@ -57,7 +57,7 @@ final class SecurityHardeningTest extends TestCase
 		]));
 		$siteRegistry = new SiteRegistry(
 			new RequestStack(),
-			$this->createStub(ManagerRegistry::class),
+			self::createStub(ManagerRegistry::class),
 			new GuestApiTokenManager('secret'),
 			'api',
 		);
@@ -70,7 +70,7 @@ final class SecurityHardeningTest extends TestCase
 		};
 
 		$event = new ControllerEvent(
-			$this->createStub(HttpKernelInterface::class),
+			self::createStub(HttpKernelInterface::class),
 			[$controllerClass::class, 'handle'],
 			Request::create('/'),
 			HttpKernelInterface::MAIN_REQUEST,
@@ -103,7 +103,7 @@ final class SecurityHardeningTest extends TestCase
 				$savepointsRolledBack[] = $name;
 			});
 
-		$listener = new DynamicDiscriminatorMapListener($this->createStub(ManagerRegistry::class));
+		$listener = new DynamicDiscriminatorMapListener(self::createStub(ManagerRegistry::class));
 		$method = new \ReflectionMethod($listener, 'fetchFirstColumnSafely');
 		$result = $method->invoke($listener, $connection, 'SELECT discriminators FROM plugin_registry');
 

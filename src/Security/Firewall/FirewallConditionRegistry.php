@@ -16,7 +16,7 @@ final class FirewallConditionRegistry
 	{
 		foreach ($conditions as $condition) {
 			$name = $condition->getName();
-			if (!preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $name) || isset($this->conditions[$name])) {
+			if (1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $name) || isset($this->conditions[$name])) {
 				throw new \LogicException(sprintf('Invalid or duplicate firewall condition name "%s".', $name));
 			}
 			$this->conditions[$name] = $condition;

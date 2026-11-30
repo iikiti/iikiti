@@ -43,7 +43,7 @@ final class FragmentApiTest extends TestCase
 	{
 		$provider = $this->provider('sample-plugin.card');
 		$runtime = new FragmentRuntime(new FragmentProviderRegistry([$provider]));
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getEnabledPlugins')->willReturn(['sample-plugin']);
 
 		$result = $runtime->render('sample-plugin.card', new FragmentContext($site, 'en', ['title' => 'Hello']));
@@ -55,7 +55,7 @@ final class FragmentApiTest extends TestCase
 	public function testRuntimeHidesProvidersDisabledForTheCurrentSite(): void
 	{
 		$runtime = new FragmentRuntime(new FragmentProviderRegistry([$this->provider('sample-plugin.card')]));
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getEnabledPlugins')->willReturn([]);
 
 		$this->expectException(NotFoundHttpException::class);

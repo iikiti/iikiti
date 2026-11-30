@@ -721,7 +721,7 @@ final class DigitalAssetOrganizationManager
 			return [$currentSite];
 		}
 
-		$sites = array_values($this->sites->findBy(['id' => $ids], ['id' => 'ASC'], null, null, ['filterBySite' => false]));
+		$sites = $this->sites->findBy(['id' => $ids], ['id' => 'ASC'], null, null, ['filterBySite' => false]);
 		if (count($sites) !== count($ids)) {
 			throw new \InvalidArgumentException('One or more selected sites do not exist.');
 		}

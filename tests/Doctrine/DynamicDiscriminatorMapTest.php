@@ -177,7 +177,7 @@ final class DynamicDiscriminatorMapTest extends TestCase
 
 		$em = new EntityManager($connection, $config);
 
-		$registry = $this->createStub(ManagerRegistry::class);
+		$registry = self::createStub(ManagerRegistry::class);
 		$registry->method('getManager')->willReturn($em);
 
 		$listener = new DynamicDiscriminatorMapListener(

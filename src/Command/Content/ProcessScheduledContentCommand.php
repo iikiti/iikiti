@@ -38,7 +38,7 @@ final class ProcessScheduledContentCommand extends Command
 		$dryRun = (bool) $input->getOption('dry-run');
 		$result = $this->processor->processDue(null, $limit, $dryRun);
 
-		if ($input->getOption('json')) {
+		if (true === $input->getOption('json')) {
 			$output->writeln(json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
 			return Command::SUCCESS;

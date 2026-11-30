@@ -18,7 +18,7 @@ final class AssetSignedUrlServiceTest extends TestCase
 		$token = str_repeat('a', 64);
 		$asset = new UploadedDigitalAsset('Contract', 'application/pdf', $token);
 		$asset->setChecksum('checksum-v1');
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getId')->willReturn(42);
 
 		$now = 1764300000;
@@ -56,7 +56,7 @@ final class AssetSignedUrlServiceTest extends TestCase
 		$oldSigner = new AssetSignedUrlService('old-secret', 'app-secret');
 		$token = str_repeat('b', 64);
 		$asset = new UploadedDigitalAsset('Photo', 'image/png', $token);
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getId')->willReturn(7);
 
 		$now = 1764300000;
@@ -78,7 +78,7 @@ final class AssetSignedUrlServiceTest extends TestCase
 	{
 		$service = new AssetSignedUrlService('secret');
 		$asset = new UploadedDigitalAsset('Photo', 'image/png', str_repeat('c', 64));
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getId')->willReturn(1);
 
 		$this->expectException(\InvalidArgumentException::class);
@@ -89,7 +89,7 @@ final class AssetSignedUrlServiceTest extends TestCase
 	{
 		$service = new AssetSignedUrlService('secret');
 		$asset = new UploadedDigitalAsset('Photo', 'image/png', str_repeat('d', 64));
-		$site = $this->createStub(Site::class);
+		$site = self::createStub(Site::class);
 		$site->method('getId')->willReturn(1);
 
 		$this->expectException(\InvalidArgumentException::class);

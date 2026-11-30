@@ -79,7 +79,7 @@ final readonly class ProfilerQueryDiagnostics
 				$types = $this->normalizeValue(is_array($query['types'] ?? null) ? $query['types'] : []);
 				$duration = $query['executionMS'] ?? null;
 				$record = [
-					'connection' => substr((string) $connection, 0, 128),
+					'connection' => substr($connection, 0, 128),
 					'sql' => $sql,
 					'params' => is_array($params) ? $params : [],
 					'types' => is_array($types) ? $types : [],
@@ -130,7 +130,9 @@ final readonly class ProfilerQueryDiagnostics
 				return '[binary data omitted; bytes='.strlen($value).']';
 			}
 			if (strlen($value) > 4096) {
-				return (iconv_substr($value, 0, 1024, 'UTF-8') ?: '').' [truncated]';
+				$truncated = iconv_substr($value, 0, 1024, 'UTF-8');
+
+				return (false !== $truncated ? $truncated : '').' [truncated]';
 			}
 
 			return $value;
@@ -162,6 +164,8 @@ final readonly class ProfilerQueryDiagnostics
 		$context = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $context) ?? '';
 		$context = str_replace('*/', '* /', $context);
 
-		return iconv_substr($context, 0, 512, 'UTF-8') ?: null;
+		$truncated = iconv_substr($context, 0, 512, 'UTF-8');
+
+		return false !== $truncated && '' !== $truncated ? $truncated : null;
 	}
 }

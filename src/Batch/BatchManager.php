@@ -488,7 +488,7 @@ final class BatchManager
 			}
 		}
 		$connection->executeStatement($this->sql('UPDATE batch_jobs SET terminal_items = terminal_items + 1, updated_at = :now WHERE id = :id'), ['now' => $this->now(), 'id' => $jobId]);
-		$this->publish($jobId, 'item_'.$state, $error ? mb_substr($error, 0, 500) : $item->getSummary(), ['itemKey' => $item->getKey(), 'itemId' => (string) $itemId, 'skippedDependents' => $skippedCount]);
+		$this->publish($jobId, 'item_'.$state, null !== $error && '' !== $error ? mb_substr($error, 0, 500) : $item->getSummary(), ['itemKey' => $item->getKey(), 'itemId' => (string) $itemId, 'skippedDependents' => $skippedCount]);
 
 		if (BatchItem::STATE_SUCCEEDED === $state) {
 			$ready = $connection->fetchFirstColumn(
