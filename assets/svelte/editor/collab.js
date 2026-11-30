@@ -15,6 +15,9 @@ export const collabPeers = writable([]);
 /** @type {import('svelte/store').Writable<'disconnected'|'polling'|'connecting'|'connected'>} */
 export const collabStatus = writable('disconnected');
 
+/** @type {import('svelte/store').Writable<boolean>} */
+export const collabSynced = writable(false);
+
 /** @type {Y.Doc | null} */
 let activeDoc = null;
 /** @type {awarenessProtocol.Awareness | null} */
@@ -46,6 +49,10 @@ export function getYXmlFragment(blockId) {
 let sessionSeq = 0;
 /** @type {AbortController|null} */
 let activeAbort = null;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let reconnectTimer = null;
+let reconnectAttempts = 0;
+const MAX_RECONNECT_ATTEMPTS = 5;
 
 function safeHexColor(raw) {
 	return typeof raw === 'string' && /^#[0-9a-f]{6}$/i.test(raw) ? raw : '#2563eb';
@@ -103,8 +110,26 @@ export async function connectCollab(config, hooks = {}) {
 	const initial = await enterRoom().catch(() => null);
 	if (mySession !== sessionSeq) return;
 
+	const scheduleReconnect = () => {
+		if (mySession !== sessionSeq || reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) return;
+		const delay = Math.min(16_000, 1000 * 2 ** reconnectAttempts);
+		reconnectAttempts += 1;
+		reconnectTimer = setTimeout(async () => {
+			reconnectTimer = null;
+			if (mySession !== sessionSeq) return;
+			const next = await enterRoom().catch(() => null);
+			if (mySession !== sessionSeq) return;
+			if (next?.wsUrl && next?.ticket) {
+				openSocket(next.wsUrl, next.ticket, config, mySession, scheduleReconnect);
+			} else {
+				scheduleReconnect();
+			}
+		}, delay);
+	};
+
 	if (initial?.wsUrl && initial?.ticket) {
-		openSocket(initial.wsUrl, initial.ticket, config);
+		reconnectAttempts = 0;
+		openSocket(initial.wsUrl, initial.ticket, config, mySession, scheduleReconnect);
 	} else {
 		collabStatus.set('polling');
 	}
@@ -151,8 +176,11 @@ export async function connectCollab(config, hooks = {}) {
  * @param {string} wsUrl
  * @param {string} ticket
  * @param {Record<string, unknown>} config
+ * @param {number} mySession
+ * @param {() => void} scheduleReconnect
  */
-function openSocket(wsUrl, ticket, config) {
+function openSocket(wsUrl, ticket, config, mySession, scheduleReconnect) {
+	collabSynced.set(false);
 	collabStatus.set('connecting');
 	activeDoc = new Y.Doc();
 	activeAwareness = new awarenessProtocol.Awareness(activeDoc);
@@ -169,6 +197,7 @@ function openSocket(wsUrl, ticket, config) {
 
 	ws.addEventListener('open', () => {
 		if (activeSocket !== ws || !activeDoc || !activeAwareness) return;
+		reconnectAttempts = 0;
 		collabStatus.set('connected');
 		const enc = encoding.createEncoder();
 		encoding.writeVarUint(enc, MSG_SYNC);
@@ -189,7 +218,10 @@ function openSocket(wsUrl, ticket, config) {
 			if (msgType === MSG_SYNC) {
 				const enc = encoding.createEncoder();
 				encoding.writeVarUint(enc, MSG_SYNC);
-				syncProtocol.readSyncMessage(dec, enc, activeDoc, ws);
+				const syncType = syncProtocol.readSyncMessage(dec, enc, activeDoc, ws);
+				if (syncType === syncProtocol.messageYjsSyncStep2) {
+					collabSynced.set(true);
+				}
 				if (encoding.length(enc) > 1) {
 					ws.send(encoding.toUint8Array(enc));
 				}
@@ -229,16 +261,35 @@ function openSocket(wsUrl, ticket, config) {
 		ws.send(encoding.toUint8Array(enc));
 	});
 
-	ws.addEventListener('close', () => {
+	ws.addEventListener('close', (event) => {
 		if (activeSocket === ws) {
 			activeSocket = null;
+			collabSynced.set(false);
+			if (activeAwareness) {
+				activeAwareness.destroy();
+				activeAwareness = null;
+			}
+			if (activeDoc) {
+				activeDoc.destroy();
+				activeDoc = null;
+			}
 			collabStatus.set('polling');
+			const fatalCodes = new Set([1008, 4001, 4003, 4009]);
+			if (mySession === sessionSeq && !fatalCodes.has(event?.code)) {
+				scheduleReconnect();
+			}
 		}
 	});
 }
 
 export function disconnectCollab() {
 	++sessionSeq;
+	collabSynced.set(false);
+	if (reconnectTimer) {
+		clearTimeout(reconnectTimer);
+		reconnectTimer = null;
+	}
+	reconnectAttempts = 0;
 	if (activeAbort) {
 		activeAbort.abort();
 		activeAbort = null;

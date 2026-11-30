@@ -89,6 +89,12 @@ class ReusableBlockUsageRepository extends ServiceEntityRepository
 		return $counts;
 	}
 
+	public function deleteAll(): void
+	{
+		$connection = $this->getEntityManager()->getConnection();
+		$connection->executeStatement(sprintf('DELETE FROM %s', $this->resolveTableName('reusable_block_usages')));
+	}
+
 	/**
 	 * Returns distinct reusable block IDs referenced by a given source context.
 	 *

@@ -28,7 +28,7 @@ class Taxonomy extends DbObject
 	private ?bool $hierarchical = false;
 
 	/** @var list<string>|null */
-	#[ORM\Column(name: 'taxonomy_object_types', type: Types::JSON, nullable: true)]
+	#[ORM\Column(name: 'taxonomy_object_types', type: Types::JSON, nullable: true, options: ['jsonb' => true])]
 	private ?array $objectTypes = null;
 
 	public function getSlug(): ?string

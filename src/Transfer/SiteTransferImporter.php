@@ -18,8 +18,13 @@ use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Doctrine\SitePartitionManager;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\ContentTypeDefinition;
+use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\ExternalDigitalAsset;
+use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Object\Taxonomy;
+use iikiti\CMS\Entity\Object\TaxonomyTerm;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
 use iikiti\CMS\Entity\Object\User;
@@ -27,6 +32,7 @@ use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Storage\AssetMimeTypeRegistry;
 use iikiti\CMS\Storage\AssetStorageInterface;
 use iikiti\CMS\Storage\CoreAssetMimeTypeProvider;
+use iikiti\CMS\Web\Taxonomy\TaxonomyService;
 
 final class SiteTransferImporter
 {
@@ -45,6 +51,7 @@ final class SiteTransferImporter
 		private readonly ?RevisionRecorder $revisionRecorder = null,
 		private readonly ?SitePartitionManager $sitePartitions = null,
 		private readonly ?RevisionTargetRegistry $revisionTargets = null,
+		private readonly ?TaxonomyService $taxonomyService = null,
 	) {
 		$this->mimeRegistry = $mimeRegistry ?? new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider()]);
 	}
@@ -69,6 +76,25 @@ final class SiteTransferImporter
 		$unresolved = [];
 		$record['fields'] = $this->remapKnownReferences(is_array($record['fields'] ?? null) ? $record['fields'] : [], $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $unresolved);
 		$record['properties'] = $this->remapKnownReferences(is_array($record['properties'] ?? null) ? $record['properties'] : [], $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $unresolved);
+		$rawTermIds = $record['taxonomyTermIds'] ?? null;
+		if (is_array($rawTermIds)) {
+			$remappedTerms = [];
+			foreach ($rawTermIds as $sourceTermId) {
+				if (!is_int($sourceTermId) && !(is_string($sourceTermId) && ctype_digit($sourceTermId))) {
+					continue;
+				}
+				$mappedTermId = $this->connection->fetchOne(
+					$this->sql(' SELECT destination_object_id FROM site_transfer_object_map WHERE source_instance_id = :instance AND source_site_id = :sourceSite AND source_object_id = :sourceId AND destination_site_id = :destinationSite LIMIT 1'),
+					['instance' => $sourceInstanceId, 'sourceSite' => (string) $sourceSiteId, 'sourceId' => (string) $sourceTermId, 'destinationSite' => (string) $targetSiteId],
+				);
+				if (false === $mappedTermId) {
+					$unresolved[] = ['property' => 'taxonomyTermIds', 'sourceId' => (string) $sourceTermId];
+					continue;
+				}
+				$remappedTerms[] = (int) $mappedTermId;
+			}
+			$record['taxonomyTermIds'] = $remappedTerms;
+		}
 		foreach ($unresolved as $reference) {
 			$context->report('A selected object references a source object that was not imported or mapped.', $reference);
 		}
@@ -136,6 +162,7 @@ final class SiteTransferImporter
 			$this->entityManager->persist($object);
 			$this->entityManager->flush();
 			$this->storeMap($sourceInstanceId, $sourceSiteId, $type, $sourceId, $destinationSiteId, $object->getId());
+			$this->syncRegistriesForImportedObject($object, $record);
 			$this->recordImportRevision($object, $creatorId, $importNow);
 			$this->connection->commit();
 		} catch (\Throwable $exception) {
@@ -370,7 +397,7 @@ final class SiteTransferImporter
 	 */
 	private function remapKnownReferences(array $values, string $instanceId, string $sourceSiteId, string $destinationSiteId, array &$unresolved): array
 	{
-		$knownReferenceKeys = ['assetid', 'objectid', 'pageid', 'templateid', 'shellid', 'parentid', 'componentid'];
+		$knownReferenceKeys = ['assetid', 'objectid', 'pageid', 'templateid', 'shellid', 'parentid', 'componentid', 'taxonomyid', 'termid'];
 		foreach ($values as $key => $value) {
 			if (is_array($value)) {
 				$values[$key] = $this->remapKnownReferences($value, $instanceId, $sourceSiteId, $destinationSiteId, $unresolved);
@@ -399,6 +426,71 @@ final class SiteTransferImporter
 		}
 
 		return $values;
+	}
+
+	/** @param array<string,mixed> $record */
+	private function syncRegistriesForImportedObject(DbObject $object, array $record): void
+	{
+		$objectId = (int) ($object->getId() ?? 0);
+		$siteId = (int) $object->getSiteId();
+		if ($objectId <= 0) {
+			return;
+		}
+
+		if ($object instanceof Page) {
+			$this->connection->executeStatement($this->sql('DELETE FROM page_route_paths WHERE page_id = :id'), ['id' => $objectId]);
+			$path = trim($object->getPagePath() ?? '', '/');
+			if ('' !== $path) {
+				$this->connection->executeStatement(
+					$this->sql('INSERT INTO page_route_paths (site_id, page_id, path) VALUES (:siteId, :pageId, :path) ON CONFLICT (site_id, path) DO UPDATE SET page_id = EXCLUDED.page_id'),
+					['siteId' => $siteId, 'pageId' => $objectId, 'path' => $path],
+				);
+			}
+		} elseif ($object instanceof CustomContentEntry) {
+			$this->connection->executeStatement($this->sql('DELETE FROM custom_content_route_paths WHERE entry_id = :id'), ['id' => $objectId]);
+			$path = trim($object->getPath() ?? '', '/');
+			if ('' !== $path) {
+				$this->connection->executeStatement(
+					$this->sql('INSERT INTO custom_content_route_paths (site_id, entry_id, path) VALUES (:siteId, :entryId, :path) ON CONFLICT (site_id, path) DO UPDATE SET entry_id = EXCLUDED.entry_id'),
+					['siteId' => $siteId, 'entryId' => $objectId, 'path' => $path],
+				);
+			}
+		} elseif ($object instanceof Taxonomy) {
+			$slug = $object->getSlug() ?? '';
+			if ('' !== $slug) {
+				$this->connection->executeStatement($this->sql('DELETE FROM taxonomy_slug_registry WHERE taxonomy_id = :id'), ['id' => $objectId]);
+				$this->connection->executeStatement(
+					$this->sql('INSERT INTO taxonomy_slug_registry (site_id, taxonomy_id, slug) VALUES (:siteId, :taxId, :slug) ON CONFLICT (site_id, slug) DO UPDATE SET taxonomy_id = EXCLUDED.taxonomy_id'),
+					['siteId' => $siteId, 'taxId' => $objectId, 'slug' => $slug],
+				);
+			}
+		} elseif ($object instanceof TaxonomyTerm) {
+			$slug = $object->getSlug() ?? '';
+			$taxId = $object->getTaxonomyId();
+			if ('' !== $slug && $taxId > 0) {
+				$this->connection->executeStatement($this->sql('DELETE FROM taxonomy_term_slug_registry WHERE term_id = :id'), ['id' => $objectId]);
+				$this->connection->executeStatement(
+					$this->sql('INSERT INTO taxonomy_term_slug_registry (site_id, taxonomy_id, term_id, slug) VALUES (:siteId, :taxId, :termId, :slug) ON CONFLICT (site_id, taxonomy_id, slug) DO UPDATE SET term_id = EXCLUDED.term_id'),
+					['siteId' => $siteId, 'taxId' => $taxId, 'termId' => $objectId, 'slug' => $slug],
+				);
+			}
+		} elseif ($object instanceof ContentTypeDefinition) {
+			$slug = $object->getSlug();
+			if ('' !== $slug) {
+				$this->connection->executeStatement($this->sql('DELETE FROM content_type_slug_registry WHERE content_type_id = :id'), ['id' => $objectId]);
+				$this->connection->executeStatement(
+					$this->sql('INSERT INTO content_type_slug_registry (content_type_id, site_id, slug) VALUES (:ctId, :siteId, :slug) ON CONFLICT (site_id, slug) DO UPDATE SET content_type_id = EXCLUDED.content_type_id'),
+					['ctId' => $objectId, 'siteId' => $siteId, 'slug' => $slug],
+				);
+			}
+		}
+
+		if (is_array($record['taxonomyTermIds'] ?? null)) {
+			$termIds = array_values(array_unique(array_filter(array_map('intval', $record['taxonomyTermIds']), static fn (int $id): bool => $id > 0)));
+			if (null !== $this->taxonomyService) {
+				$this->taxonomyService->assignTermsToObject($object, $termIds);
+			}
+		}
 	}
 
 	private function sql(string $sql): string

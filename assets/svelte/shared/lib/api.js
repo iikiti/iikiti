@@ -194,11 +194,19 @@ export class ApiClient {
 		return response.body.getReader();
 	}
 
-	parsePaged(data) {
+	parsePaged(data, fallbackPage = 1) {
 		const members = data['hydra:member'] ?? data.members ?? data.member ?? data;
 		const total = data['hydra:totalItems'] ?? data.totalItems ?? members.length;
 		const perPage = data['hydra:itemsPerPage'] ?? data.itemsPerPage ?? 25;
-		const page = data['hydra:view']?.['hydra:page'] ?? 1;
+		let page = data['hydra:view']?.['hydra:page'] ?? data.page ?? fallbackPage;
+		const viewId = data['hydra:view']?.['@id'];
+		if (typeof viewId === 'string' && viewId.includes('?')) {
+			const query = viewId.split('?')[1] ?? '';
+			const parsed = Number(new URLSearchParams(query).get('page'));
+			if (Number.isInteger(parsed) && parsed > 0) {
+				page = parsed;
+			}
+		}
 
 		return {
 			members,

@@ -737,7 +737,13 @@ final class TemplateRenderer
 			}
 			$prefetched = $this->syncedComponentResolver->prefetchForNodes($allRoots, $context)->prefetchedSyncedComponents;
 			foreach ($prefetched as $id => $entry) {
-				$syncedFingerprints[$id] = null === $entry ? null : [$entry['version'], $entry['published']];
+				$syncedFingerprints[$id] = null === $entry
+					? null
+					: [
+						$entry['nodes'],
+						$entry['published'],
+						$context->editorMode ? $entry['title'] : null,
+					];
 			}
 			ksort($syncedFingerprints);
 		}

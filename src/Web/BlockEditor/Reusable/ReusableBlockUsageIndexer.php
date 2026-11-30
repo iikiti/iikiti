@@ -6,6 +6,7 @@ namespace iikiti\CMS\Web\BlockEditor\Reusable;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Shell;
@@ -56,21 +57,49 @@ final class ReusableBlockUsageIndexer
 
 	public function rebuildAll(): int
 	{
-		$count = 0;
-		foreach ([Template::class => 'template', ReusableBlock::class => 'reusable_block', Shell::class => 'shell', Page::class => 'page'] as $class => $type) {
-			/** @var ObjectRepository<DbObject> $repo */
-			$repo = $this->entityManager->getRepository($class);
-			foreach ($repo->findAll(['filterBySite' => false]) as $entity) {
-				$id = $entity->getId();
-				if (null === $id) {
-					continue;
+		return $this->entityManager->getConnection()->transactional(function (): int {
+			$this->usages->deleteAll();
+			$count = 0;
+			$classes = [
+				Template::class => 'template',
+				ReusableBlock::class => 'reusable_block',
+				Shell::class => 'shell',
+				Page::class => 'page',
+				CustomContentEntry::class => 'customcontententry',
+			];
+			foreach ($classes as $class => $type) {
+				$lastId = 0;
+				while (true) {
+					/** @var ObjectRepository<DbObject> $repo */
+					$repo = $this->entityManager->getRepository($class);
+					/** @var list<DbObject> $batch */
+					$batch = $repo->createQueryBuilder('e', null, ['filterBySite' => false, 'filterByPublished' => false])
+						->leftJoin('e.properties', 'props')
+						->addSelect('props')
+						->andWhere('e.id > :lastId')
+						->setParameter('lastId', $lastId)
+						->orderBy('e.id', 'ASC')
+						->setMaxResults(100)
+						->getQuery()
+						->getResult();
+					if ([] === $batch) {
+						break;
+					}
+					foreach ($batch as $entity) {
+						$id = $entity->getId();
+						if (null === $id) {
+							continue;
+						}
+						$lastId = (int) $id;
+						$this->usages->replaceContextUsages($type, $id, $this->extractForEntity($entity, $type));
+						++$count;
+					}
+					$this->entityManager->clear();
 				}
-				$this->usages->replaceContextUsages($type, $id, $this->extractForEntity($entity, $type));
-				++$count;
 			}
-		}
 
-		return $count;
+			return $count;
+		});
 	}
 
 	public static function contextTypeForObject(DbObject $object): ?string
@@ -80,6 +109,7 @@ final class ReusableBlockUsageIndexer
 			$object instanceof ReusableBlock => 'reusable_block',
 			$object instanceof Shell => 'shell',
 			$object instanceof Page => 'page',
+			$object instanceof CustomContentEntry => 'customcontententry',
 			default => null,
 		};
 	}
@@ -178,6 +208,7 @@ final class ReusableBlockUsageIndexer
 			'reusable_block' => ReusableBlock::class,
 			'shell' => Shell::class,
 			'page' => Page::class,
+			'customcontententry' => CustomContentEntry::class,
 			default => DbObject::class,
 		};
 

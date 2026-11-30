@@ -25,7 +25,6 @@ final class TemplateLayoutCatalog
 		private readonly string $layoutsDir,
 		#[AutowireIterator('iikiti.cms.template_rule')]
 		iterable $rules = [],
-		private readonly ?Environment $twig = null,
 	) {
 		$list = [];
 		foreach ($rules as $rule) {
@@ -70,7 +69,7 @@ final class TemplateLayoutCatalog
 			}
 		}
 
-		return null !== $this->twig && $this->twig->getLoader()->exists($layoutId);
+		return false;
 	}
 
 	/**

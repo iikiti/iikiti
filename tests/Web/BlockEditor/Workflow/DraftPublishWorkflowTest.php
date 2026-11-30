@@ -66,8 +66,8 @@ final class DraftPublishWorkflowTest extends TestCase
 
 		$result = $workflow->save('template', 1, $tree, null, $this->user());
 
-		self::assertArrayNotHasKey('ok', $result);
-		self::assertSame('Form, fieldset, and legend blocks must follow the allowed form hierarchy.', $result['error']);
+		self::assertFalse($result['ok']);
+		self::assertSame('Form, fieldset, and legend blocks must follow the allowed form hierarchy.', $result['error'] ?? null);
 		self::assertSame(['region' => 'main', 'index' => 0, 'type' => 'legend'], $result['violations'][0]);
 	}
 

@@ -31,6 +31,8 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 		'blocks_draft',
 		'dynamic_blocks',
 		'dynamic_blocks_draft',
+		'dynamic_blocks_locales',
+		'dynamic_blocks_draft_locales',
 		'settings',
 		'settings_draft',
 		'configuration',
@@ -146,6 +148,15 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 				++$indexedContexts;
 			}
 
+			foreach ($this->findAllWithoutSiteFilter(ReusableBlock::class) as $reusableBlock) {
+				$id = $reusableBlock->getId();
+				if (null === $id) {
+					continue;
+				}
+				$this->usages->replaceContextUsages('reusable_block', $id, $this->extractForEntity($reusableBlock, 'reusable_block'));
+				++$indexedContexts;
+			}
+
 			foreach ($this->findAllWithoutSiteFilter(Site::class) as $site) {
 				$id = $site->getId();
 				if (null === $id) {
@@ -175,7 +186,7 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 
 			foreach (
 				$this->entityManager->getRepository(ObjectProperty::class)->findBy([
-					'name' => ['dynamic_blocks', 'dynamic_blocks_draft', 'settings', 'settings_draft'],
+					'name' => ['dynamic_blocks', 'dynamic_blocks_draft', 'dynamic_blocks_locales', 'dynamic_blocks_draft_locales', 'settings', 'settings_draft'],
 				]) as $property
 			) {
 				$owner = $property->getObject();
@@ -271,10 +282,12 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 				['name' => 'settings_draft', 'isDraft' => true],
 			],
 			default => [
-				['name' => 'dynamic_blocks', 'isDraft' => false],
-				['name' => 'dynamic_blocks_draft', 'isDraft' => true],
-				['name' => 'settings', 'isDraft' => false],
-				['name' => 'settings_draft', 'isDraft' => true],
+				['name' => 'dynamic_blocks', 'isDraft' => false, 'localized' => false],
+				['name' => 'dynamic_blocks_draft', 'isDraft' => true, 'localized' => false],
+				['name' => 'dynamic_blocks_locales', 'isDraft' => false, 'localized' => true],
+				['name' => 'dynamic_blocks_draft_locales', 'isDraft' => true, 'localized' => true],
+				['name' => 'settings', 'isDraft' => false, 'localized' => false],
+				['name' => 'settings_draft', 'isDraft' => true, 'localized' => false],
 			],
 		};
 
@@ -289,6 +302,35 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 			}
 			$value = $prop->getValue();
 			if (null === $value || '' === $value || [] === $value) {
+				continue;
+			}
+
+			if (($spec['localized'] ?? false) && is_array($value)) {
+				foreach ($value as $locale => $localeRegions) {
+					if (!is_array($localeRegions) || [] === $localeRegions) {
+						continue;
+					}
+					foreach ($this->extractors as $extractor) {
+						foreach ($extractor->extractFromValue($localeRegions, $spec['name'].'.'.$locale) as $hit) {
+							$assetId = $this->resolveMatchAssetId($hit);
+							if (null === $assetId) {
+								continue;
+							}
+							$fieldPath = mb_substr(trim($hit['fieldPath']), 0, 255);
+							$dedupeKey = $assetId.'|'.$fieldPath.'|'.($spec['isDraft'] ? '1' : '0');
+							if (isset($seen[$dedupeKey])) {
+								continue;
+							}
+							$seen[$dedupeKey] = true;
+							$rows[] = [
+								'assetId' => $assetId,
+								'fieldPath' => $fieldPath,
+								'isDraft' => $spec['isDraft'],
+								'siteId' => $siteId,
+							];
+						}
+					}
+				}
 				continue;
 			}
 
@@ -348,6 +390,7 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 	{
 		$class = match ($contextType) {
 			'template' => Template::class,
+			'reusable_block' => ReusableBlock::class,
 			'site' => Site::class,
 			'application' => Application::class,
 			'page' => Page::class,
@@ -454,6 +497,7 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 		return match ($contextType) {
 			'page' => sprintf('/admin#/pages/%d', $contextId),
 			'template' => sprintf('/admin#/templates/%d', $contextId),
+			'reusable_block' => sprintf('/_editor/reusable-blocks/%d', $contextId),
 			'site' => sprintf('/admin#/sites/%d', $contextId),
 			'application' => sprintf('/admin#/applications/%d', $contextId),
 			'plugin' => '/admin#/plugins',

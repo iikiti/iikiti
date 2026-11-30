@@ -29,6 +29,23 @@ class PageRepository extends ObjectRepository
 	}
 
 	/**
+	 * @return list<Page>
+	 */
+	public function findBySiteWithProperties(int $siteId): array
+	{
+		/** @var list<Page> */
+		return $this->createQueryBuilder('p', null, ['filterBySite' => false, 'filterByPublished' => false])
+			->leftJoin('p.properties', 'props')
+			->addSelect('props')
+			->where('p.site = :siteId')
+			->setParameter('siteId', $siteId)
+			->orderBy('p.position', 'ASC')
+			->addOrderBy('p.id', 'ASC')
+			->getQuery()
+			->getResult();
+	}
+
+	/**
 	 * Fetch a keyset-paginated batch of page sitemap metadata for a site without
 	 * hydrating ORM entities or expanding Doctrine's UnitOfWork.
 	 *

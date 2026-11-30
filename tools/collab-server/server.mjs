@@ -142,8 +142,14 @@ export function createCollabServer(options = {}) {
 			? allowedOriginsRaw.split(',').map((s) => s.trim()).filter(Boolean)
 			: [];
 	const allowedOrigins = allowedOriginsList.length > 0 ? new Set(allowedOriginsList) : null;
+	if (!allowedOrigins && process.env.NODE_ENV === 'production') {
+		throw new Error('COLLAB_ALLOWED_ORIGINS must be configured in production.');
+	}
+	if (!allowedOrigins && !options.quiet) {
+		console.warn('[collab-server] COLLAB_ALLOWED_ORIGINS is unset; WebSocket Origin header check is disabled.');
+	}
 	const usedJtis = new Map();
-	/** @type {Map<string, { doc: Y.Doc, awareness: awarenessProtocol.Awareness, conns: Set<any>, lastActive: number }>} */
+	/** @type {Map<string, { doc: Y.Doc, awareness: awarenessProtocol.Awareness, conns: Set<any>, clientOwners: Map<number, any>, approxBytes: number, lastActive: number }>} */
 	const rooms = new Map();
 
 	const server = http.createServer((req, res) => {
@@ -168,6 +174,26 @@ export function createCollabServer(options = {}) {
 			return false;
 		},
 	});
+	wss.on('error', () => {});
+
+	function evictOldestIdleRoom() {
+		let oldestName = null;
+		let oldestTime = Infinity;
+		for (const [name, room] of rooms.entries()) {
+			if (room.conns.size === 0 && room.lastActive < oldestTime) {
+				oldestTime = room.lastActive;
+				oldestName = name;
+			}
+		}
+		if (oldestName !== null) {
+			const victim = rooms.get(oldestName);
+			victim?.awareness.destroy();
+			victim?.doc.destroy();
+			rooms.delete(oldestName);
+			return true;
+		}
+		return false;
+	}
 
 	function getOrCreateRoom(roomName) {
 		let room = rooms.get(roomName);
@@ -175,16 +201,17 @@ export function createCollabServer(options = {}) {
 			room.lastActive = Date.now();
 			return room;
 		}
-		if (rooms.size >= MAX_ROOMS) {
+		if (rooms.size >= MAX_ROOMS && !evictOldestIdleRoom()) {
 			return null;
 		}
 		const doc = new Y.Doc();
 		const awareness = new awarenessProtocol.Awareness(doc);
-		room = { doc, awareness, conns: new Set(), lastActive: Date.now() };
+		room = { doc, awareness, conns: new Set(), clientOwners: new Map(), approxBytes: 0, lastActive: Date.now() };
 		rooms.set(roomName, room);
 
 		doc.on('update', (update, origin) => {
 			room.lastActive = Date.now();
+			room.approxBytes += update.byteLength;
 			const enc = encoding.createEncoder();
 			encoding.writeVarUint(enc, MSG_SYNC);
 			syncProtocol.writeUpdate(enc, update);
@@ -225,7 +252,30 @@ export function createCollabServer(options = {}) {
 	}, 60_000);
 	gcTimer.unref?.();
 
+	const heartbeatTimer = setInterval(() => {
+		for (const client of wss.clients) {
+			if (client.isAlive === false) {
+				client.terminate();
+				continue;
+			}
+			client.isAlive = false;
+			try {
+				client.ping();
+			} catch {
+				client.terminate();
+			}
+		}
+	}, 30_000);
+	heartbeatTimer.unref?.();
+
 	server.on('upgrade', (req, socket, head) => {
+		socket.on?.('error', () => {
+			try {
+				socket.destroy();
+			} catch {
+				// ignore
+			}
+		});
 		if (allowedOrigins) {
 			const origin = String(req.headers.origin ?? '');
 			if (!allowedOrigins.has(origin)) {
@@ -258,6 +308,18 @@ export function createCollabServer(options = {}) {
 		}
 
 		wss.handleUpgrade(req, socket, head, (ws) => {
+			ws.isAlive = true;
+			ws.on('error', () => {
+				try {
+					ws.terminate();
+				} catch {
+					// ignore
+				}
+			});
+			ws.on('pong', () => {
+				ws.isAlive = true;
+			});
+
 			room.conns.add(ws);
 			room.lastActive = Date.now();
 			const ownedClientIds = new Set();
@@ -301,9 +363,15 @@ export function createCollabServer(options = {}) {
 					const dec = decoding.createDecoder(new Uint8Array(buf));
 					const msgType = decoding.readVarUint(dec);
 					if (msgType === MSG_SYNC) {
-						if (Y.encodeStateAsUpdate(room.doc).byteLength + buf.byteLength > MAX_DOC_BYTES) {
-							ws.close(1009, 'Room document size limit exceeded');
-							return;
+						const peek = decoding.clone(dec);
+						const syncSubtype = decoding.readVarUint(peek);
+						if (syncSubtype !== 0 && room.approxBytes + buf.byteLength > MAX_DOC_BYTES) {
+							const exactBytes = Y.encodeStateAsUpdate(room.doc).byteLength;
+							room.approxBytes = exactBytes;
+							if (exactBytes + buf.byteLength > MAX_DOC_BYTES) {
+								ws.close(1009, 'Room document size limit exceeded');
+								return;
+							}
 						}
 						const enc = encoding.createEncoder();
 						encoding.writeVarUint(enc, MSG_SYNC);
@@ -313,15 +381,51 @@ export function createCollabServer(options = {}) {
 						}
 					} else if (msgType === MSG_AWARENESS) {
 						const update = decoding.readVarUint8Array(dec);
+						if (update.byteLength > 8192) {
+							ws.close(1009, 'Awareness update too large');
+							return;
+						}
 						const awDec = decoding.createDecoder(update);
 						const len = decoding.readVarUint(awDec);
+						if (len > 2) {
+							ws.close(1008, 'Too many awareness client entries');
+							return;
+						}
+						const sanitizedEnc = encoding.createEncoder();
+						encoding.writeVarUint(sanitizedEnc, len);
 						for (let i = 0; i < len; i++) {
 							const clientId = decoding.readVarUint(awDec);
-							decoding.readVarUint(awDec);
-							decoding.readVarString(awDec);
+							const clock = decoding.readVarUint(awDec);
+							const rawState = decoding.readVarString(awDec);
+							const owner = room.clientOwners.get(clientId);
+							if (owner && owner !== ws) {
+								ws.close(1008, 'Awareness clientId owned by another connection');
+								return;
+							}
+							if (!owner && ownedClientIds.size >= 1) {
+								ws.close(1008, 'Connection awareness clientId limit exceeded');
+								return;
+							}
+							room.clientOwners.set(clientId, ws);
 							ownedClientIds.add(clientId);
+							let parsedState = null;
+							try {
+								parsedState = JSON.parse(rawState);
+							} catch {
+								parsedState = null;
+							}
+							if (parsedState && typeof parsedState === 'object' && !Array.isArray(parsedState)) {
+								parsedState.user = {
+									id: claims.userId ?? 0,
+									name: String(claims.displayName ?? 'Editor'),
+									color: String(claims.color ?? '#2563eb'),
+								};
+							}
+							encoding.writeVarUint(sanitizedEnc, clientId);
+							encoding.writeVarUint(sanitizedEnc, clock);
+							encoding.writeVarString(sanitizedEnc, parsedState ? JSON.stringify(parsedState) : rawState);
 						}
-						awarenessProtocol.applyAwarenessUpdate(room.awareness, update, ws);
+						awarenessProtocol.applyAwarenessUpdate(room.awareness, encoding.toUint8Array(sanitizedEnc), ws);
 					}
 				} catch {
 					ws.close(1003, 'Malformed collaboration frame');
@@ -331,6 +435,11 @@ export function createCollabServer(options = {}) {
 			ws.on('close', () => {
 				room.conns.delete(ws);
 				if (ownedClientIds.size > 0) {
+					for (const clientId of ownedClientIds) {
+						if (room.clientOwners.get(clientId) === ws) {
+							room.clientOwners.delete(clientId);
+						}
+					}
 					awarenessProtocol.removeAwarenessStates(room.awareness, Array.from(ownedClientIds), null);
 					ownedClientIds.clear();
 				}
@@ -346,13 +455,21 @@ export function createCollabServer(options = {}) {
 		usedJtis,
 		close() {
 			clearInterval(gcTimer);
+			clearInterval(heartbeatTimer);
+			for (const client of wss.clients) {
+				try {
+					client.terminate();
+				} catch {
+					// ignore
+				}
+			}
 			for (const room of rooms.values()) {
 				room.awareness.destroy();
 				room.doc.destroy();
 			}
 			rooms.clear();
 			wss.close();
-			server.close();
+			return new Promise((resolve) => server.close(() => resolve()));
 		},
 	};
 }
@@ -365,4 +482,9 @@ if (isMain) {
 	instance.server.listen(port, host, () => {
 		console.log(`[iikiti:collab] Yjs WebSocket relay listening on ws://${host}:${port}`);
 	});
+	for (const sig of ['SIGINT', 'SIGTERM']) {
+		process.on(sig, () => {
+			void instance.close().then(() => process.exit(0));
+		});
+	}
 }

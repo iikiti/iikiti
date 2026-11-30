@@ -367,7 +367,7 @@ final readonly class SearchReplaceService
 	{
 		$targetSite = (int) $target->getSiteId();
 
-		return $targetSite === $siteId || ($target instanceof Template && 0 === $targetSite);
+		return $targetSite === $siteId || (($target instanceof Template || $target instanceof \iikiti\CMS\Entity\Object\ReusableBlock) && 0 === $targetSite);
 	}
 
 	private function targetLabel(DbObject $target, string $type): string

@@ -7,8 +7,11 @@ namespace iikiti\CMS\Web\BlockEditor\Reusable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
+use iikiti\CMS\Content\Revision\BlockContentKeys;
+use iikiti\CMS\Web\BlockEditor\Collaboration\PresenceStore;
 use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Shell;
@@ -32,6 +35,7 @@ final readonly class ReusableBlockService
 		private ?RenderedFragmentCache $renderedFragmentCache = null,
 		private ?ContentPublishingManager $publishingManager = null,
 		private ?BlockTreeSanitizer $treeSanitizer = null,
+		private ?PresenceStore $presence = null,
 	) {
 	}
 
@@ -92,6 +96,8 @@ final readonly class ReusableBlockService
 		$block->setDraftVersion(1);
 		if ($publish && null === $this->publishingManager) {
 			$block->setBlocks($tree);
+			$block->setIsPublished(true);
+			$block->setPublishState('published');
 		}
 
 		$this->entityManager->persist($block);
@@ -135,29 +141,36 @@ final readonly class ReusableBlockService
 	 * templates, pages, shells, and other reusable blocks with detached local
 	 * block copies inside a single transaction.
 	 */
-	public function detachAllUsages(ReusableBlock $block): int
+	public function detachAllUsages(ReusableBlock $block, ?int $siteId = null): int
 	{
 		$blockId = (int) ($block->getId() ?? 0);
 		if ($blockId <= 0) {
 			return 0;
 		}
 
-		$usageRows = $this->usages->findByReusableBlockId($blockId);
+		$usageRows = $this->usages->findByReusableBlockId($blockId, $siteId);
 		if ([] === $usageRows) {
 			return 0;
 		}
 
 		$contexts = [];
 		foreach ($usageRows as $row) {
+			if (null !== $siteId && (int) $row->getSiteId() !== $siteId) {
+				continue;
+			}
 			$key = $row->getContextType().':'.$row->getContextId();
 			$contexts[$key] = [$row->getContextType(), (int) $row->getContextId()];
 		}
 
 		$detachedCount = 0;
-		$this->entityManager->getConnection()->transactional(function () use ($contexts, $block, $blockId, &$detachedCount): void {
+		$replacedNotices = [];
+		$this->entityManager->getConnection()->transactional(function () use ($contexts, $block, $blockId, $siteId, &$detachedCount, &$replacedNotices): void {
 			foreach ($contexts as [$contextType, $contextId]) {
 				$entity = $this->loadContextEntity($contextType, $contextId);
 				if (!$entity instanceof DbObject) {
+					continue;
+				}
+				if (null !== $siteId && (int) $entity->getSiteId() !== $siteId) {
 					continue;
 				}
 
@@ -213,7 +226,15 @@ final readonly class ReusableBlockService
 
 				if ($changed) {
 					$epoch = (int) ($entity->getProperties()->get(RoomChannel::EPOCH_PROPERTY)?->getValue() ?? 0);
-					$entity->setProperty(RoomChannel::EPOCH_PROPERTY, $epoch + 1);
+					$newEpoch = $epoch + 1;
+					$entity->setProperty(RoomChannel::EPOCH_PROPERTY, $newEpoch);
+					if (in_array($contextType, ['template', 'reusable_block', 'page', 'customcontententry', 'object'], true)) {
+						$revType = in_array($contextType, ['template', 'reusable_block'], true) ? $contextType : 'object';
+						$versionKey = BlockContentKeys::forContext($revType)->versionKey;
+						$ver = (int) ($entity->getProperties()->get($versionKey)?->getValue() ?? 0);
+						$entity->setProperty($versionKey, $ver + 1);
+						$replacedNotices[] = [$revType, $contextId, $newEpoch];
+					}
 					$this->entityManager->persist($entity);
 				}
 			}
@@ -221,6 +242,9 @@ final readonly class ReusableBlockService
 			$this->entityManager->flush();
 		});
 
+		foreach ($replacedNotices as [$revType, $contextId, $newEpoch]) {
+			$this->presence?->setContentReplaced($revType, $contextId, $newEpoch, 0, null);
+		}
 		$this->renderedFragmentCache?->invalidateTags(['reusable_block_'.$blockId]);
 
 		return $detachedCount;
@@ -343,6 +367,7 @@ final readonly class ReusableBlockService
 			'reusable_block' => ReusableBlock::class,
 			'shell' => Shell::class,
 			'page' => Page::class,
+			'customcontententry' => CustomContentEntry::class,
 			default => DbObject::class,
 		};
 

@@ -265,7 +265,12 @@ final readonly class ContentPublishingActionHandler
 				$this->revisionRecorder->captureDraft($subject->revisionTarget->type(), $subject->object, $draft, $context->actor, $now, force: true);
 			}
 
-			$subject->revisionTarget->publishChannels($subject->object, RestoreScope::Both);
+			$contentLocale = is_string($ctx['content_locale'] ?? null) && '' !== $ctx['content_locale'] ? $ctx['content_locale'] : null;
+			if ($subject->revisionTarget instanceof \iikiti\CMS\Content\Revision\Target\ObjectBlocksRevisionTarget) {
+				$subject->revisionTarget->publishChannels($subject->object, RestoreScope::Both, $contentLocale);
+			} else {
+				$subject->revisionTarget->publishChannels($subject->object, RestoreScope::Both);
+			}
 			$publishedSnapshot = $subject->revisionTarget->snapshot($subject->object, RevisionState::Published);
 			$recorded = $this->revisionRecorder->record(
 				$subject->revisionTarget->type(),

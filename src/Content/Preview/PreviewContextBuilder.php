@@ -150,6 +150,7 @@ final readonly class PreviewContextBuilder
 		}
 		$revType = match ($objectType) {
 			'template' => 'template',
+			'reusableblock', 'reusable_block' => 'reusable_block',
 			'site_home' => 'site_home',
 			default => 'object',
 		};

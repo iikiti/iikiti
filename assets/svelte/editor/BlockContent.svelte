@@ -225,7 +225,7 @@
 			<span class="iikiti-synced-component-preview__badge">Synced Component #{componentId || '?'}</span>
 			{#if !readonly && componentId > 0}
 				<span class="iikiti-synced-component-preview__actions">
-					<a href="/_editor/reusable-block/{componentId}" target="_blank" rel="noopener noreferrer" onclick={(e) => e.stopPropagation()}>
+					<a href="/_editor/reusable-blocks/{componentId}" target="_blank" rel="noopener noreferrer" onclick={(e) => e.stopPropagation()}>
 						Edit master
 					</a>
 					<button type="button" onclick={(e) => { e.stopPropagation(); void detachSyncedComponent(node.id); }}>

@@ -23,11 +23,9 @@
 	let {
 		rules = [],
 		availableRules = [
-			{ name: 'all', label: 'All pages' },
+			{ name: 'site', label: 'Site' },
 			{ name: 'object_type', label: 'Object type' },
-			{ name: 'url_path', label: 'URL path' },
-			{ name: 'locale', label: 'Locale' },
-			{ name: 'user_role', label: 'User role' },
+			{ name: 'object', label: 'Specific object' },
 			{ name: 'taxonomy_term', label: 'Taxonomy term' },
 		],
 		showPriority = true,
@@ -121,6 +119,9 @@
 					{#each availableRules as meta (meta.name)}
 						<option value={meta.name}>{meta.label}</option>
 					{/each}
+					{#if item.rule && !availableRules.some((meta) => meta.name === item.rule)}
+						<option value={item.rule}>{item.rule}</option>
+					{/if}
 				</select>
 
 				{#if showPriority}

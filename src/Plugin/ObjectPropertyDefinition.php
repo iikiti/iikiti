@@ -26,6 +26,7 @@ final readonly class ObjectPropertyDefinition
 		public bool $searchable = false,
 		public bool $sortable = false,
 		public bool $allowAnyLocale = false,
+		public ?int $siteId = null,
 	) {
 		if ('*' !== $objectType && 1 !== preg_match('/^[A-Za-z][A-Za-z0-9_\\\\]*$/', $objectType)) {
 			throw new \InvalidArgumentException(sprintf('Invalid object type "%s" in property definition.', $objectType));
@@ -63,7 +64,9 @@ final readonly class ObjectPropertyDefinition
 
 	public function key(): string
 	{
-		return $this->objectType.'::'.$this->propertyName;
+		$base = $this->objectType.'::'.$this->propertyName;
+
+		return null !== $this->siteId ? $this->siteId.'::'.$base : $base;
 	}
 
 	public function supportsLocale(string $locale): bool

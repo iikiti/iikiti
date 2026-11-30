@@ -7,6 +7,7 @@ namespace iikiti\CMS\Controller\Api\Editor;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Revision\ContentAccessPolicy;
+use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Site;
@@ -147,11 +148,15 @@ class EditorStateController extends AppController
 		Request $request,
 		SaveWorkflowRegistry $workflows,
 		PermissionChecker $permissionChecker,
+		?RevisionTargetRegistry $targets = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		[$type, $id, $forbidden] = $this->resolveContext($user, $request, $permissionChecker, 'write');
 		if (null !== $forbidden || !$user instanceof User) {
 			return $forbidden ?? $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+		if (null !== $targets && null !== ($targetDenied = $this->authorizeLoadedTarget($user, $permissionChecker, $targets, $type, (int) $id, 'write'))) {
+			return $targetDenied;
 		}
 		$payload = $this->payload($request);
 		$tree = is_array($payload['tree'] ?? null) ? $this->stripCssPreviewData($payload['tree']) : [];
@@ -176,10 +181,17 @@ class EditorStateController extends AppController
 			? $workflow->saveForLocale($type, (int) $id, $tree, $request->headers->get('If-Match'), $user, $contentLocale)
 			: $workflow->save($type, (int) $id, $tree, $request->headers->get('If-Match'), $user);
 		if (true === ($result['ok'] ?? false)) {
-			$this->publishingManager?->onDraftSaved($type, (int) $id, $user);
+			$publishingType = $this->resolvePublishingType($type, (int) $id, $targets);
+			$this->publishingManager?->onDraftSaved($publishingType, (int) $id, $user);
+
+			return $this->json($result, Response::HTTP_OK);
 		}
 
-		return $this->json($result, $result['conflict'] ? Response::HTTP_CONFLICT : Response::HTTP_OK);
+		$statusCode = ($result['conflict'] ?? false)
+			? Response::HTTP_CONFLICT
+			: (is_int($result['status'] ?? null) ? $result['status'] : (isset($result['violations']) ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_BAD_REQUEST));
+
+		return $this->json(['ok' => false] + $result, $statusCode);
 	}
 
 	#[Route('/api/editor/publish', name: 'api_editor_publish', methods: ['POST'])]
@@ -187,11 +199,15 @@ class EditorStateController extends AppController
 		Request $request,
 		SaveWorkflowRegistry $workflows,
 		PermissionChecker $permissionChecker,
+		?RevisionTargetRegistry $targets = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		[$type, $id, $forbidden] = $this->resolveContext($user, $request, $permissionChecker, 'publish');
 		if (null !== $forbidden || !$user instanceof User) {
 			return $forbidden ?? $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+		if (null !== $targets && null !== ($targetDenied = $this->authorizeLoadedTarget($user, $permissionChecker, $targets, $type, (int) $id, 'publish'))) {
+			return $targetDenied;
 		}
 
 		$payload = $this->payload($request);
@@ -213,12 +229,10 @@ class EditorStateController extends AppController
 		$workflow = $workflows->default();
 
 		if (null !== $this->publishingManager) {
-			$outcome = $this->publishingManager->requestPublish($type, (int) $id, $user);
+			$publishingType = $this->resolvePublishingType($type, (int) $id, $targets);
+			$outcome = $this->publishingManager->requestPublish($publishingType, (int) $id, $user, $contentLocale);
 			if (!$outcome['ok']) {
 				return $this->json($outcome, Response::HTTP_CONFLICT);
-			}
-			if (null !== $contentLocale && $workflow instanceof LocaleAwareSaveWorkflowInterface && !($outcome['workflowRequired'] ?? false)) {
-				$workflow->publishForLocale($type, (int) $id, $user, $contentLocale);
 			}
 
 			return $this->json($outcome);
@@ -443,7 +457,37 @@ class EditorStateController extends AppController
 		}
 
 		// Mirrors FrontendConfigProvider::canEdit(); see ContentAccessPolicy.
-		return (new ContentAccessPolicy($pc))->canAccessContext($user, $type, $action);
+		return (new ContentAccessPolicy($pc, $this->siteAccessPolicy))->canAccessContext($user, $type, $action);
+	}
+
+	private function resolvePublishingType(string $type, int $id, ?RevisionTargetRegistry $targets): string
+	{
+		if ('object' !== $type || null === $targets) {
+			return $type;
+		}
+		$target = $targets->get($type)?->load($id);
+
+		return $target instanceof \iikiti\CMS\Entity\Object\CustomContentEntry ? 'customcontententry' : $type;
+	}
+
+	private function authorizeLoadedTarget(
+		User $user,
+		PermissionChecker $pc,
+		RevisionTargetRegistry $targets,
+		string $type,
+		int $id,
+		string $action,
+	): ?JsonResponse {
+		$provider = $targets->get($type);
+		$target = $provider?->load($id);
+		if (null === $target) {
+			return null;
+		}
+		if (!(new ContentAccessPolicy($pc, $this->siteAccessPolicy))->canAccessTarget($user, $type, $action, $target)) {
+			return $this->json(['ok' => false, 'conflict' => false, 'error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+
+		return null;
 	}
 
 	/**

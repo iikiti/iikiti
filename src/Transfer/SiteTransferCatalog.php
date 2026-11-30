@@ -106,13 +106,50 @@ final class SiteTransferCatalog
 				$assetDiscriminators[] = $discriminator;
 			}
 		}
-		$lastId = 0;
-		$orderedBatches = in_array('reusableblock', $discriminators, true) && count($discriminators) > 1
-			? [['reusableblock'], array_values(array_diff($discriminators, ['reusableblock']))]
-			: [$discriminators];
+
+		// Export in parent-first dependency order so foreign/logical references exist before dependents.
+		$priorityOrder = ['reusableblock', 'taxonomy', 'taxonomyterm', 'contenttypedefinition', 'page', 'customcontententry', 'template', 'shell'];
+		$orderedBatches = [];
+		$remaining = $discriminators;
+		foreach ($priorityOrder as $priorityType) {
+			if (in_array($priorityType, $remaining, true)) {
+				$orderedBatches[] = [$priorityType];
+				$remaining = array_values(array_diff($remaining, [$priorityType]));
+			}
+		}
+		if ([] !== $remaining) {
+			$orderedBatches[] = $remaining;
+		}
 
 		foreach ($orderedBatches as $batchDiscriminators) {
-			if ([] === $batchDiscriminators) {
+			$isTermBatch = 1 === count($batchDiscriminators) && 'taxonomyterm' === $batchDiscriminators[0];
+			$isPageBatch = 1 === count($batchDiscriminators) && 'page' === $batchDiscriminators[0];
+			if ($isTermBatch || $isPageBatch) {
+				$parentCol = $isTermBatch ? 'term_parent_id' : 'page_parent_id';
+				$typeName = $batchDiscriminators[0];
+				$rows = $connection->executeQuery(
+					$this->sql(sprintf(
+						'WITH RECURSIVE tree AS ('.
+						' SELECT id, 0 AS depth, ARRAY[id] AS path FROM objects WHERE type = ? AND site_id = ? AND (%1$s IS NULL OR %1$s = 0)'.
+						' UNION ALL'.
+						' SELECT c.id, tree.depth + 1, tree.path || c.id FROM objects c INNER JOIN tree ON c.%1$s = tree.id WHERE c.type = ? AND c.site_id = ? AND NOT (c.id = ANY(tree.path))'.
+						') SELECT object.* FROM objects object LEFT JOIN tree ON tree.id = object.id WHERE object.type = ? AND object.site_id = ? ORDER BY COALESCE(tree.depth, 999999) ASC, object.id ASC',
+						$parentCol,
+					)),
+					[$typeName, $siteId, $typeName, $siteId, $typeName, $siteId],
+					[\Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
+				)->fetchAllAssociative();
+				$objectIds = array_map(static fn (array $row): int => (int) $row['id'], $rows);
+				$propertiesByObject = $this->loadProperties($objectIds);
+				$termsByObject = $this->loadTaxonomyTermIds($objectIds);
+				foreach ($rows as $row) {
+					$discriminator = (string) $row['type'];
+					$class = $classesByDiscriminator[$discriminator] ?? null;
+					if (null === $class) {
+						continue;
+					}
+					yield $this->serializeRecord($row, $class, $siteId, $propertySelection, $propertiesByObject, $termsByObject);
+				}
 				continue;
 			}
 			$lastId = 0;
@@ -136,6 +173,7 @@ final class SiteTransferCatalog
 				$lastId = (int) end($rows)['id'];
 				$objectIds = array_map(static fn (array $row): int => (int) $row['id'], $rows);
 				$propertiesByObject = $this->loadProperties($objectIds);
+				$termsByObject = $this->loadTaxonomyTermIds($objectIds);
 
 				foreach ($rows as $row) {
 					$discriminator = (string) $row['type'];
@@ -143,7 +181,7 @@ final class SiteTransferCatalog
 					if (null === $class) {
 						continue;
 					}
-					yield $this->serializeRecord($row, $class, $siteId, $propertySelection, $propertiesByObject);
+					yield $this->serializeRecord($row, $class, $siteId, $propertySelection, $propertiesByObject, $termsByObject);
 				}
 			} while (count($rows) === 100);
 		}
@@ -201,18 +239,37 @@ final class SiteTransferCatalog
 		return $properties;
 	}
 
-	/** @param array<string,mixed> $row
-	 *  @param array<string,list<string>> $propertySelection
-	 *  @param array<string,array<string,mixed>> $propertiesByObject
-	 *  @return array<string,mixed>
+	/**
+	 * @param list<int> $objectIds
+	 *
+	 * @return array<string, list<string>>
 	 */
+	private function loadTaxonomyTermIds(array $objectIds): array
+	{
+		if ([] === $objectIds) {
+			return [];
+		}
+		$rows = $this->entityManager->getConnection()->executeQuery(
+			$this->sql('SELECT object_id, term_id FROM object_taxonomy_terms WHERE object_id IN (?) ORDER BY object_id, term_id'),
+			[$objectIds],
+			[ArrayParameterType::INTEGER],
+		)->fetchAllAssociative();
+		$terms = [];
+		foreach ($rows as $row) {
+			$terms[(string) $row['object_id']][] = (string) $row['term_id'];
+		}
+
+		return $terms;
+	}
+
 	/** @param class-string<DbObject> $class
 	 *  @param array<string,mixed> $row
 	 *  @param array<string,list<string>> $propertySelection
 	 *  @param array<string,array<string,mixed>> $propertiesByObject
+	 *  @param array<string,list<string>> $termsByObject
 	 *  @return array<string,mixed>
 	 */
-	private function serializeRecord(array $row, string $class, int|string $siteId, array $propertySelection, array $propertiesByObject): array
+	private function serializeRecord(array $row, string $class, int|string $siteId, array $propertySelection, array $propertiesByObject, array $termsByObject = []): array
 	{
 		$metadata = $this->entityManager->getClassMetadata($class);
 		$fields = [];
@@ -233,6 +290,10 @@ final class SiteTransferCatalog
 			$properties = array_intersect_key($properties, array_fill_keys($propertySelection[$class], true));
 		}
 		$record = ['sourceId' => (string) $row['id'], 'type' => $class, 'siteId' => (string) $siteId, 'fields' => $fields, 'properties' => $properties];
+		$termIds = $termsByObject[(string) $row['id']] ?? [];
+		if ([] !== $termIds) {
+			$record['taxonomyTermIds'] = $termIds;
+		}
 		if (is_subclass_of($class, AbstractDigitalAsset::class)) {
 			$record['asset'] = [
 				'id' => (string) $row['id'],

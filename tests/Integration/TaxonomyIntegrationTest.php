@@ -34,6 +34,7 @@ final class TaxonomyIntegrationTest extends KernelTestCase
 		$this->connection = $this->entityManager->getConnection();
 		$this->tables = self::getContainer()->get(DatabaseTableNameResolver::class);
 		self::getContainer()->get(PublishedContentContext::class)->reset();
+		$this->connection->beginTransaction();
 	}
 
 	protected function tearDown(): void
@@ -108,5 +109,38 @@ final class TaxonomyIntegrationTest extends KernelTestCase
 		]), 1);
 		$resultIds = array_map(static fn ($o): int => (int) $o->getId(), $results);
 		self::assertContains((int) $page->getId(), $resultIds);
+
+		// Negated taxonomy filter (`not_in`) excludes tagged page and preserves untagged pages
+		$otherPage = new Page();
+		$otherPage->setSiteId(1);
+		$otherPage->setCreatorId(0);
+		$otherPage->setCreatedDate(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+		$otherPage->setProperties(new ArrayCollection());
+		$otherPage->setProperty('title', 'Untagged Page');
+		$otherPage->setProperty('slug', 'untagged-'.bin2hex(random_bytes(3)));
+		$this->entityManager->persist($otherPage);
+		$this->entityManager->flush();
+		$this->createdIds[] = (int) $otherPage->getId();
+
+		$negResults = $querySource->execute(QueryDefinition::fromArray([
+			'source' => 'objects',
+			'objectType' => 'page',
+			'filters' => [
+				['field' => 'taxonomy:'.$taxSlug, 'op' => 'not_in', 'value' => ['tech']],
+			],
+			'limit' => 50,
+		]), 1);
+		$negIds = array_map(static fn ($o): int => (int) $o->getId(), $negResults);
+		self::assertNotContains((int) $page->getId(), $negIds);
+		self::assertContains((int) $otherPage->getId(), $negIds);
+
+		// Enforces Taxonomy::$objectTypes restriction
+		$restrictedTax = $service->createTaxonomy(1, 'Custom Only', 'cust-'.bin2hex(random_bytes(3)), false, ['ct_article'], $user);
+		$this->createdIds[] = (int) $restrictedTax->getId();
+		$restrictedTerm = $service->createTerm($restrictedTax, 'OnlyArticle', 'only-art', null, 0, $user);
+		$this->createdIds[] = (int) $restrictedTerm->getId();
+
+		$this->expectException(\InvalidArgumentException::class);
+		$service->assignTermsToObject($page, [(int) $restrictedTerm->getId()]);
 	}
 }

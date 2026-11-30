@@ -23,19 +23,38 @@ final class ObjectPropertyDefinitionRegistry implements ResetInterface
 	) {
 	}
 
-	public function get(string $objectType, string $propertyName): ?ObjectPropertyDefinition
+	public function get(string $objectType, string $propertyName, ?int $siteId = null): ?ObjectPropertyDefinition
 	{
 		$definitions = $this->ensureLoaded();
 		$type = strtolower($objectType);
+		if (null !== $siteId) {
+			$siteScoped = $definitions[$siteId.'::'.$type.'::'.$propertyName] ?? null;
+			if (null !== $siteScoped) {
+				return $siteScoped;
+			}
+			$globalScoped = $definitions['0::'.$type.'::'.$propertyName] ?? null;
+			if (null !== $globalScoped) {
+				return $globalScoped;
+			}
+		}
 		$definition = $definitions[$type.'::'.$propertyName] ?? null;
 		if (null !== $definition) {
 			return $definition;
+		}
+		if (null === $siteId) {
+			$globalScoped = $definitions['0::'.$type.'::'.$propertyName] ?? null;
+			if (null !== $globalScoped) {
+				return $globalScoped;
+			}
 		}
 
 		$shortNameMatches = [];
 		foreach ($definitions as $candidate) {
 			$parts = explode('\\', $candidate->objectType);
 			if (strtolower((string) end($parts)) === $type && $candidate->propertyName === $propertyName) {
+				if (null !== $siteId && null !== $candidate->siteId && $candidate->siteId !== $siteId && 0 !== $candidate->siteId) {
+					continue;
+				}
 				$shortNameMatches[] = $candidate;
 			}
 		}

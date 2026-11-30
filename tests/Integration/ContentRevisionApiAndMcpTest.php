@@ -17,6 +17,7 @@ use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Doctrine\SitePartitionManager;
 use iikiti\CMS\Mcp\McpApiEndpointCatalog;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Tests\Support\TestPartitionManager;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -34,10 +35,13 @@ final class ContentRevisionApiAndMcpTest extends WebTestCase
 	private Connection $connection;
 	/** @var list<int> */
 	private array $createdIds = [];
+	/** @var list<int> */
+	private array $createdSiteIds = [];
 
 	protected function setUp(): void
 	{
 		$this->client = static::createClient();
+		$this->client->disableReboot();
 		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
 	}
@@ -47,10 +51,17 @@ final class ContentRevisionApiAndMcpTest extends WebTestCase
 		if ($this->connection->isTransactionActive()) {
 			$this->connection->rollBack();
 		}
-		foreach (array_reverse($this->createdIds) as $id) {
-			$this->connection->executeStatement(sprintf('DELETE FROM %s.audit_log_entries WHERE user_id = :id OR object_id = :id', self::SCHEMA), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s.object_properties WHERE object_id = :id', self::SCHEMA), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s.object_lookup WHERE id = :id', self::SCHEMA), ['id' => $id]);
+		if ([] !== $this->createdIds) {
+			$idList = implode(',', array_map('intval', $this->createdIds));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.content_revision_heads WHERE target_id IN (%s)', self::SCHEMA, $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.audit_log_entries WHERE user_id IN (%s) OR object_id IN (%s)', self::SCHEMA, $idList, $idList));
+			foreach (array_reverse($this->createdIds) as $id) {
+				$this->connection->executeStatement(sprintf('DELETE FROM %s.object_properties WHERE object_id = :id', self::SCHEMA), ['id' => $id]);
+				$this->connection->executeStatement(sprintf('DELETE FROM %s.object_lookup WHERE id = :id', self::SCHEMA), ['id' => $id]);
+			}
+		}
+		if ([] !== $this->createdSiteIds) {
+			TestPartitionManager::dropSitePartitions($this->connection, new DatabaseTableNameResolver($this->connection, self::SCHEMA), $this->createdSiteIds);
 		}
 		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
 		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
@@ -107,6 +118,8 @@ final class ContentRevisionApiAndMcpTest extends WebTestCase
 		$this->entityManager->flush();
 		$siteId = (int) $site->getId();
 		$this->createdIds[] = $siteId;
+		$this->createdSiteIds[] = $siteId;
+		$this->createdSiteIds[] = $siteId + 999;
 
 		$partitions = new SitePartitionManager($this->connection, new DatabaseTableNameResolver($this->connection, self::SCHEMA));
 		$partitions->ensurePartition('objects', $siteId, $now);

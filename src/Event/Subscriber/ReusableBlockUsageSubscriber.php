@@ -54,6 +54,9 @@ final class ReusableBlockUsageSubscriber implements ResetInterface
 			return;
 		}
 
+		$this->pendingReindexEntities = [];
+		$this->pendingDeletes = [];
+
 		$uow = $args->getObjectManager()->getUnitOfWork();
 
 		foreach ($uow->getScheduledEntityInsertions() as $entity) {
@@ -65,7 +68,9 @@ final class ReusableBlockUsageSubscriber implements ResetInterface
 		}
 
 		foreach ($uow->getScheduledEntityUpdates() as $entity) {
-			if ($entity instanceof ObjectProperty && $this->isTrackedProperty($entity)) {
+			if ($entity instanceof DbObject && null !== ReusableBlockUsageIndexer::contextTypeForObject($entity)) {
+				$this->pendingReindexEntities[spl_object_id($entity)] = $entity;
+			} elseif ($entity instanceof ObjectProperty && $this->isTrackedProperty($entity)) {
 				$this->queueOwner($entity->getObject());
 			}
 		}

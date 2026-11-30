@@ -11,28 +11,38 @@ namespace iikiti\CMS\Content\Revision;
 final readonly class RevisionSnapshot
 {
 	/**
-	 * @param array<string,mixed>|null $blocks
-	 * @param array<string,mixed>      $settings
+	 * @param array<string,mixed>|null               $blocks
+	 * @param array<string,mixed>                    $settings
+	 * @param array<string,array<string,mixed>>|null $localizedBlocks
 	 */
 	public function __construct(
 		public ?array $blocks,
 		public array $settings,
+		public ?array $localizedBlocks = null,
 	) {
 	}
 
-	/** @param array{blocks?:array<string,mixed>|null, settings?:array<string,mixed>} $data */
+	/** @param array{blocks?:array<string,mixed>|null, settings?:array<string,mixed>, localizedBlocks?:array<string,array<string,mixed>>|null} $data */
 	public static function fromArray(array $data): self
 	{
+		$rawLocalized = $data['localizedBlocks'] ?? null;
+
 		return new self(
 			is_array($data['blocks'] ?? null) ? $data['blocks'] : null,
 			is_array($data['settings'] ?? null) ? $data['settings'] : [],
+			is_array($rawLocalized) ? $rawLocalized : null,
 		);
 	}
 
-	/** @return array{blocks:array<string,mixed>|null, settings:array<string,mixed>} */
+	/** @return array{blocks:array<string,mixed>|null, settings:array<string,mixed>, localizedBlocks?:array<string,array<string,mixed>>} */
 	public function toArray(): array
 	{
-		return ['blocks' => $this->blocks, 'settings' => $this->settings];
+		$out = ['blocks' => $this->blocks, 'settings' => $this->settings];
+		if (null !== $this->localizedBlocks) {
+			$out['localizedBlocks'] = $this->localizedBlocks;
+		}
+
+		return $out;
 	}
 
 	public function hash(): string

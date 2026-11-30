@@ -24,8 +24,20 @@
 	let error = $state('');
 	let notice = $state('');
 	let editing = $state<ShellItem | null>(null);
+	let availableRules = $state<{ name: string; label: string }[] | undefined>(undefined);
 
 	const filtered = $derived(roleFilter ? items.filter((s) => s.role === roleFilter) : items);
+
+	async function loadMeta() {
+		try {
+			const meta = await api.get<{ rules?: { name: string; label?: string }[] }>('/admin/templates/meta');
+			if (Array.isArray(meta?.rules) && meta.rules.length > 0) {
+				availableRules = meta.rules.map((r) => ({ name: r.name, label: r.label ?? r.name }));
+			}
+		} catch {
+			// Keep RuleBuilder defaults when metadata endpoint is unavailable.
+		}
+	}
 
 	async function load() {
 		loading = true;
@@ -111,6 +123,7 @@
 
 	onMount(() => {
 		void load();
+		void loadMeta();
 	});
 </script>
 
@@ -169,6 +182,7 @@
 				{#key editing.id ?? 'new'}
 					<RuleBuilder
 						rules={editing.displayRules}
+						{availableRules}
 						showPriority={false}
 						onchange={(next) => { if (editing) editing.displayRules = next; }}
 						onvaliditychange={(valid) => (rulesValid = valid)}

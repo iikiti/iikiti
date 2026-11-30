@@ -22,7 +22,7 @@ The block editor supports multi-user editing on the same live page:
 
 ## Rich Text Sanitization
 
-- `RichTextEditor.svelte` lazy-loads Tiptap (`@tiptap/core`, `@tiptap/starter-kit`, `@tiptap/extension-link`, `@tiptap/extension-underline`, `@tiptap/extension-placeholder`, and `@tiptap/extension-collaboration` + `@tiptap/extension-collaboration-cursor` when connected) and sanitizes HTML client-side via `DOMPurify` (`sanitizeHtml.js`).
+- `RichTextEditor.svelte` lazy-loads Tiptap (`@tiptap/core`, `@tiptap/starter-kit`, `@tiptap/extension-placeholder`, and `@tiptap/extension-collaboration` + `@tiptap/y-tiptap` `yCursorPlugin` when connected and synced) and sanitizes HTML client-side via `DOMPurify` (`sanitizeHtml.js`).
 - `RichTextSanitizer` and `BlockTreeSanitizer` enforce the matching strict HTML5 allowlist on every server-side draft save, reusable-block save, live fragment preview, and Twig render (`|iikiti_sanitize_richtext`).
 
 ## Persistence

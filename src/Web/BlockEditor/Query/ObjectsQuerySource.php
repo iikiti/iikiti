@@ -128,6 +128,14 @@ final class ObjectsQuerySource implements QuerySourceInterface
 		foreach ($definition->getFilters() as $filter) {
 			if (str_starts_with($filter['field'], 'taxonomy:')) {
 				$taxIds = $this->resolveTaxonomyMatchingObjectIds($filter, $siteId);
+				$isNegated = in_array($filter['op'], ['ne', 'not_in'], true);
+				if ($isNegated) {
+					if ([] !== $taxIds) {
+						$placeholder = 'taxIds'.$param++;
+						$qb->andWhere('o.id NOT IN (:'.$placeholder.')')->setParameter($placeholder, $taxIds);
+					}
+					continue;
+				}
 				if ([] === $taxIds) {
 					return [];
 				}
@@ -215,21 +223,32 @@ final class ObjectsQuerySource implements QuerySourceInterface
 		$joinTable = $this->tableNames->resolve('object_taxonomy_terms');
 		$effectiveSiteId = $siteId ?? 0;
 
+		$winningTaxId = $conn->fetchOne(
+			sprintf(
+				'SELECT id FROM %s WHERE type = \'taxonomy\' AND taxonomy_slug = :taxSlug AND (site_id = :siteId OR site_id = 0) ORDER BY CASE WHEN site_id = :siteId THEN 0 ELSE 1 END LIMIT 1',
+				$objTable,
+			),
+			['taxSlug' => $taxonomySlug, 'siteId' => $effectiveSiteId],
+		);
+		if (false === $winningTaxId) {
+			return [];
+		}
+		$taxonomyId = (int) $winningTaxId;
+
 		if ('descendants_of' === $filter['op']) {
 			$termPaths = $conn->fetchFirstColumn(
 				sprintf(
-					'SELECT t.term_path FROM %s t INNER JOIN %s tax ON tax.id = t.term_taxonomy_id WHERE tax.taxonomy_slug = :taxSlug AND (tax.site_id = :siteId OR tax.site_id = 0) AND t.term_slug IN (:slugs) AND (t.site_id = :siteId OR t.site_id = 0)',
-					$objTable,
+					'SELECT t.term_path FROM %s t WHERE t.term_taxonomy_id = :taxId AND t.term_slug IN (:slugs) AND (t.site_id = :siteId OR t.site_id = 0)',
 					$objTable,
 				),
-				['taxSlug' => $taxonomySlug, 'slugs' => $slugs, 'siteId' => $effectiveSiteId],
+				['taxId' => $taxonomyId, 'slugs' => $slugs, 'siteId' => $effectiveSiteId],
 				['slugs' => ArrayParameterType::STRING],
 			);
 			if ([] === $termPaths) {
 				return [];
 			}
 			$orClauses = [];
-			$params = ['taxSlug' => $taxonomySlug, 'siteId' => $effectiveSiteId];
+			$params = ['taxId' => $taxonomyId, 'siteId' => $effectiveSiteId];
 			foreach ($termPaths as $idx => $path) {
 				$p = (string) $path;
 				$orClauses[] = sprintf('(t.term_path = :exact%d OR t.term_path LIKE :prefix%d)', $idx, $idx);
@@ -238,9 +257,8 @@ final class ObjectsQuerySource implements QuerySourceInterface
 			}
 			$rows = $conn->fetchFirstColumn(
 				sprintf(
-					'SELECT DISTINCT ott.object_id FROM %s ott INNER JOIN %s t ON t.id = ott.term_id INNER JOIN %s tax ON tax.id = ott.taxonomy_id WHERE tax.taxonomy_slug = :taxSlug AND (tax.site_id = :siteId OR tax.site_id = 0) AND (ott.site_id = :siteId OR ott.site_id = 0) AND (%s)',
+					'SELECT DISTINCT ott.object_id FROM %s ott INNER JOIN %s t ON t.id = ott.term_id WHERE ott.taxonomy_id = :taxId AND (ott.site_id = :siteId OR ott.site_id = 0) AND (%s)',
 					$joinTable,
-					$objTable,
 					$objTable,
 					implode(' OR ', $orClauses),
 				),
@@ -252,12 +270,11 @@ final class ObjectsQuerySource implements QuerySourceInterface
 
 		$rows = $conn->fetchFirstColumn(
 			sprintf(
-				'SELECT DISTINCT ott.object_id FROM %s ott INNER JOIN %s t ON t.id = ott.term_id INNER JOIN %s tax ON tax.id = ott.taxonomy_id WHERE tax.taxonomy_slug = :taxSlug AND (tax.site_id = :siteId OR tax.site_id = 0) AND t.term_slug IN (:slugs) AND (ott.site_id = :siteId OR ott.site_id = 0)',
+				'SELECT DISTINCT ott.object_id FROM %s ott INNER JOIN %s t ON t.id = ott.term_id WHERE ott.taxonomy_id = :taxId AND t.term_slug IN (:slugs) AND (ott.site_id = :siteId OR ott.site_id = 0)',
 				$joinTable,
 				$objTable,
-				$objTable,
 			),
-			['taxSlug' => $taxonomySlug, 'slugs' => $slugs, 'siteId' => $effectiveSiteId],
+			['taxId' => $taxonomyId, 'slugs' => $slugs, 'siteId' => $effectiveSiteId],
 			['slugs' => ArrayParameterType::STRING],
 		);
 

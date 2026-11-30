@@ -1,7 +1,7 @@
 <script lang="ts">
 	import RichTextEditor from '../../shared/RichTextEditor.svelte';
 	import { selected, editorConfig } from '../state.js';
-	import { getAwareness, getYXmlFragment, collabStatus } from '../collab.js';
+	import { getAwareness, getYXmlFragment, collabStatus, collabSynced } from '../collab.js';
 
 	interface Props {
 		field: Record<string, unknown>;
@@ -10,7 +10,9 @@
 	}
 
 	let { field, value, onChange }: Props = $props();
-	const yFragment = $derived($collabStatus === 'connected' && $selected ? getYXmlFragment($selected) : null);
+	const controlId = $derived(typeof field.controlId === 'string' && field.controlId ? field.controlId : (typeof field.key === 'string' ? field.key : undefined));
+	const fragKey = $derived($selected ? `${$selected}:${typeof field.key === 'string' && field.key ? field.key : 'content'}` : '');
+	const yFragment = $derived($collabStatus === 'connected' && fragKey ? getYXmlFragment(fragKey) : null);
 	const awareness = $derived($collabStatus === 'connected' ? getAwareness() : null);
 	const collabUser = $derived.by(() => {
 		const raw = ($editorConfig as Record<string, any>)?.user;
@@ -24,11 +26,12 @@
 
 {#key `${$selected ?? ''}:${$collabStatus === 'connected' ? 'collab' : 'local'}`}
 	<RichTextEditor
-		id={typeof field.key === 'string' ? field.key : undefined}
-		ariaLabelledBy={typeof field.key === 'string' ? `${field.key}-label` : undefined}
+		id={controlId}
+		ariaLabelledBy={controlId ? `${controlId}-label` : undefined}
 		value={typeof value === 'string' ? value : ''}
 		placeholder={String(field.placeholder ?? 'Write content…')}
 		yXmlFragment={yFragment}
+		collabSynced={$collabSynced}
 		{awareness}
 		user={collabUser}
 		onchange={(html) => onChange(html)}

@@ -101,7 +101,7 @@ final readonly class LocalizedPropertyIndexQuery
 		$params = ['site_id' => $siteId];
 
 		foreach ($propertyFields as $propertyName => $requirements) {
-			$propertyDefinition = $this->definitions->get($objectType, $propertyName);
+			$propertyDefinition = $this->definitions->get($objectType, $propertyName, $siteId);
 			if (null === $propertyDefinition ||
 				(isset($requirements['filter']) && !$propertyDefinition->searchable) ||
 				(isset($requirements['sort']) && !$propertyDefinition->sortable)
@@ -125,14 +125,21 @@ final readonly class LocalizedPropertyIndexQuery
 			if (isset($requirements['sort'])) {
 				$condition[] = $alias.'.is_sortable = TRUE';
 			}
+			$isCustomType = str_starts_with($objectType, 'ct_');
+			$typeJoinSql = $isCustomType
+				? $alias.'.object_type = :logical_object_type'
+				: $alias.'.object_type = object.type';
+			if ($isCustomType) {
+				$params['logical_object_type'] = $objectType;
+			}
 			$joins[] = sprintf(
-				' INNER JOIN %s %s ON %s.object_id = object.id AND %s.site_id = :%s AND %s.object_type = object.type AND %s.property_name = :%s AND %s.query_locale = :%s AND %s',
+				' INNER JOIN %s %s ON %s.object_id = object.id AND %s.site_id = :%s AND %s AND %s.property_name = :%s AND %s.query_locale = :%s AND %s',
 				$indexTable,
 				$alias,
 				$alias,
 				$alias,
 				$siteParameter,
-				$alias,
+				$typeJoinSql,
 				$alias,
 				$propertyParameter,
 				$alias,
@@ -144,8 +151,14 @@ final readonly class LocalizedPropertyIndexQuery
 
 		$sql = 'SELECT object.id FROM '.$this->tableNames->resolve('object_lookup').' object'.implode('', $joins).' WHERE object.site_id = :site_id';
 		if ('' !== $objectType) {
-			$sql .= ' AND object.type = :object_type';
-			$params['object_type'] = $objectType;
+			if (str_starts_with($objectType, 'ct_')) {
+				$sql .= ' AND object.type = :object_type AND object.cce_content_type_slug = :ct_slug';
+				$params['object_type'] = 'customcontententry';
+				$params['ct_slug'] = substr($objectType, 3);
+			} else {
+				$sql .= ' AND object.type = :object_type';
+				$params['object_type'] = $objectType;
+			}
 		}
 		if (null !== $this->publishedContext && !$this->publishedContext->isUnfiltered()) {
 			if ($this->publishedContext->isAsOf() && null !== ($asOf = $this->publishedContext->getAsOf())) {
@@ -159,6 +172,16 @@ final readonly class LocalizedPropertyIndexQuery
 		$parameterNumber = 0;
 		foreach ($definition->getFilters() as $filter) {
 			$field = $filter['field'];
+			if (str_starts_with($field, 'taxonomy:')) {
+				$taxFilterSql = $this->buildTaxonomyFilterSql($filter, $siteId, $parameterNumber, $params);
+				if (null === $taxFilterSql) {
+					return [];
+				}
+				if ('' !== $taxFilterSql) {
+					$sql .= ' AND '.$taxFilterSql;
+				}
+				continue;
+			}
 			$propertyName = $this->propertyName($field);
 			if (null !== $propertyName && isset($aliases[$propertyName])) {
 				$alias = $aliases[$propertyName]['alias'];
@@ -310,5 +333,95 @@ final readonly class LocalizedPropertyIndexQuery
 	private function escapeLike(string $value): string
 	{
 		return addcslashes($value, '%\\_');
+	}
+
+	/**
+	 * Builds a SQL EXISTS / NOT EXISTS predicate for `taxonomy:<slug>` filters
+	 * with site-over-global taxonomy precedence.
+	 *
+	 * @param array{field:string, op:string, value:mixed} $filter
+	 * @param array<string, mixed>                        $params
+	 *
+	 * @return string|null SQL predicate, '' for no-op (negated empty match), or null if query must return empty
+	 */
+	private function buildTaxonomyFilterSql(array $filter, int $siteId, int &$parameterNumber, array &$params): ?string
+	{
+		$taxonomySlug = substr($filter['field'], 9);
+		$values = is_array($filter['value']) ? array_values($filter['value']) : [$filter['value']];
+		$slugs = array_values(array_filter(array_map('strval', $values), static fn (string $s): bool => '' !== $s));
+		$isNegated = in_array($filter['op'], ['ne', 'not_in'], true);
+
+		if ('' === $taxonomySlug || [] === $slugs) {
+			return $isNegated ? '' : null;
+		}
+
+		$conn = $this->entityManager->getConnection();
+		$objTable = $this->tableNames->resolve('object_lookup');
+		$joinTable = $this->tableNames->resolve('object_taxonomy_terms');
+		$winningTaxId = $conn->fetchOne(
+			sprintf(
+				'SELECT id FROM %s WHERE type = \'taxonomy\' AND taxonomy_slug = :taxSlug AND (site_id = :siteId OR site_id = 0) ORDER BY CASE WHEN site_id = :siteId THEN 0 ELSE 1 END LIMIT 1',
+				$objTable,
+			),
+			['taxSlug' => $taxonomySlug, 'siteId' => $siteId],
+		);
+		if (false === $winningTaxId) {
+			return $isNegated ? '' : null;
+		}
+
+		$taxParam = 'tax_id_'.$parameterNumber++;
+		$taxSiteParam = 'tax_site_'.$parameterNumber++;
+		$params[$taxParam] = (int) $winningTaxId;
+		$params[$taxSiteParam] = $siteId;
+
+		if ('descendants_of' === $filter['op']) {
+			$termPaths = $conn->fetchFirstColumn(
+				sprintf(
+					'SELECT t.term_path FROM %s t WHERE t.term_taxonomy_id = :taxId AND t.term_slug IN (:slugs) AND (t.site_id = :siteId OR t.site_id = 0)',
+					$objTable,
+				),
+				['taxId' => (int) $winningTaxId, 'slugs' => $slugs, 'siteId' => $siteId],
+				['slugs' => \Doctrine\DBAL\ArrayParameterType::STRING],
+			);
+			if ([] === $termPaths) {
+				return null;
+			}
+			$orClauses = [];
+			foreach ($termPaths as $path) {
+				$exactParam = 'tax_exact_'.$parameterNumber;
+				$prefixParam = 'tax_prefix_'.$parameterNumber;
+				++$parameterNumber;
+				$p = (string) $path;
+				$orClauses[] = sprintf('(t.term_path = :%s OR t.term_path LIKE :%s)', $exactParam, $prefixParam);
+				$params[$exactParam] = $p;
+				$params[$prefixParam] = $this->escapeLike($p).'/%';
+			}
+
+			return sprintf(
+				'EXISTS (SELECT 1 FROM %s ott INNER JOIN %s t ON t.id = ott.term_id WHERE ott.object_id = object.id AND ott.taxonomy_id = :%s AND (ott.site_id = :%s OR ott.site_id = 0) AND (%s))',
+				$joinTable,
+				$objTable,
+				$taxParam,
+				$taxSiteParam,
+				implode(' OR ', $orClauses),
+			);
+		}
+
+		$slugClauses = [];
+		foreach ($slugs as $slug) {
+			$slugParam = 'tax_slug_'.$parameterNumber++;
+			$slugClauses[] = ':'.$slugParam;
+			$params[$slugParam] = $slug;
+		}
+		$existsSql = sprintf(
+			'EXISTS (SELECT 1 FROM %s ott INNER JOIN %s t ON t.id = ott.term_id WHERE ott.object_id = object.id AND ott.taxonomy_id = :%s AND (ott.site_id = :%s OR ott.site_id = 0) AND t.term_slug IN (%s))',
+			$joinTable,
+			$objTable,
+			$taxParam,
+			$taxSiteParam,
+			implode(', ', $slugClauses),
+		);
+
+		return $isNegated ? 'NOT '.$existsSql : $existsSql;
 	}
 }

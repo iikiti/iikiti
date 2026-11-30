@@ -34,6 +34,7 @@ final class PageTreeAndLocaleIntegrationTest extends KernelTestCase
 		$this->connection = $this->entityManager->getConnection();
 		$this->tables = self::getContainer()->get(DatabaseTableNameResolver::class);
 		self::getContainer()->get(PublishedContentContext::class)->reset();
+		$this->connection->beginTransaction();
 	}
 
 	protected function tearDown(): void

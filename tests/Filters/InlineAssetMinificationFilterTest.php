@@ -470,6 +470,21 @@ final class InlineAssetMinificationFilterTest extends TestCase
 		self::assertCount(1, $cache->getValues());
 	}
 
+	public function testOutputParserSkipsExceptionResponsesWithDebugExceptionHeaders(): void
+	{
+		$parser = new OutputParser();
+		$request = new Request();
+		$response = new Response('<html><body>Error</body></html>', 500, [
+			'Content-Type' => 'text/html',
+			'X-Debug-Exception' => 'RuntimeException',
+		]);
+
+		$parser->onKernelResponse($this->responseEvent($request, $response));
+
+		self::assertFalse($request->attributes->has(\iikiti\CMS\Filters\AbstractFilter::DEFER_HTML_SAVE_ATTRIBUTE));
+		self::assertSame('<html><body>Error</body></html>', $response->getContent());
+	}
+
 	private function cssFilter(): InlineCssFilter
 	{
 		return new InlineCssFilter(new InlineAssetMinificationOptionsResolver(new EventDispatcher(), true, true, false));

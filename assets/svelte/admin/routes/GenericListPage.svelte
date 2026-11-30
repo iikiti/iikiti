@@ -38,7 +38,7 @@
 			const sep = screen.apiPath.includes('?') ? '&' : '?';
 			const res = await api.request(`${screen.apiPath}${sep}page=${page}`);
 			if (seq !== loadSeq) return;
-			data = res && !res.members ? api.parsePaged(res) : res;
+			data = res && !res.members ? api.parsePaged(res, page) : res;
 		} catch (e: any) {
 			if (seq !== loadSeq) return;
 			error = e.message ?? 'Failed to load data';
@@ -81,7 +81,7 @@
 			}}
 		/>
 		<Pagination
-			currentPage={data.currentPage}
+			currentPage={currentPage}
 			totalPages={data.itemsPerPage > 0 ? Math.max(1, Math.ceil(data.totalItems / data.itemsPerPage)) : 1}
 			totalItems={data.totalItems}
 			itemsPerPage={data.itemsPerPage}

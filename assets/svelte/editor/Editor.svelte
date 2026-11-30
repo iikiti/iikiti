@@ -150,10 +150,18 @@
 		});
 
 		const token = config['apiToken'] as string | undefined;
-		const res = await fetch(`${config['apiBase'] ?? '/api'}/editor/context`, {
-			credentials: 'include',
-			headers: authHeader(token),
-		});
+		let res: Response;
+		try {
+			res = await fetch(`${config['apiBase'] ?? '/api'}/editor/context`, {
+				credentials: 'include',
+				headers: authHeader(token),
+			});
+		} catch {
+			if (!destroyed) {
+				notifications.notify({ message: 'Network error while loading editor context.', type: 'error' });
+			}
+			return;
+		}
 		if (destroyed) return;
 		if (!res.ok) {
 			notifications.notify({ message: `Failed to load editor context (${res.status}).`, type: 'error' });

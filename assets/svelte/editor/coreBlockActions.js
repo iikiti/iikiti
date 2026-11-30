@@ -74,7 +74,7 @@ export function registerCoreBlockActions() {
 		run: (ctx) => {
 			const componentId = Number(ctx.node?.content?.componentId ?? 0);
 			if (componentId > 0 && typeof window !== 'undefined') {
-				window.open(`/_editor/reusable-block/${componentId}`, '_blank', 'noopener');
+				window.open(`/_editor/reusable-blocks/${componentId}`, '_blank', 'noopener');
 			}
 		},
 	});

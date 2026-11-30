@@ -34,7 +34,7 @@ class EditorReusableBlockController extends AppController
 		ReusableBlockRepository $repository,
 	): JsonResponse {
 		$user = $this->getUser();
-		if (!$user instanceof User || !$this->canEdit($user, $permissionChecker)) {
+		if (!$user instanceof User || !$this->canRead($user, $permissionChecker)) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
@@ -132,7 +132,7 @@ class EditorReusableBlockController extends AppController
 		ReusableBlockService $service,
 	): JsonResponse {
 		$user = $this->getUser();
-		if (!$user instanceof User || !$this->canEdit($user, $permissionChecker)) {
+		if (!$user instanceof User || !$this->canRead($user, $permissionChecker)) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
@@ -155,13 +155,21 @@ class EditorReusableBlockController extends AppController
 		]);
 	}
 
+	private function canRead(User $user, PermissionChecker $permissionChecker): bool
+	{
+		$policy = new ContentAccessPolicy($permissionChecker);
+
+		return $policy->canAccessContext($user, 'reusable_block', 'read')
+			|| $policy->canAccessContext($user, 'template', 'write')
+			|| $policy->canAccessContext($user, 'page', 'write');
+	}
+
 	private function canEdit(User $user, PermissionChecker $permissionChecker): bool
 	{
 		$policy = new ContentAccessPolicy($permissionChecker);
 
 		return $policy->canAccessContext($user, 'reusable_block', 'write')
-			|| $policy->canAccessContext($user, 'template', 'write')
-			|| $policy->canAccessContext($user, 'page', 'write');
+			|| $policy->canAccessContext($user, 'template', 'write');
 	}
 
 	private function currentSiteId(): int

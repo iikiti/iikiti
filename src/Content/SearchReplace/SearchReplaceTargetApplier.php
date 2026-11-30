@@ -65,7 +65,7 @@ final readonly class SearchReplaceTargetApplier
 
 		$outcome = $this->lock->run($type, $id, function (RevisionTargetProviderInterface $provider, DbObject $target, \DateTimeImmutable $now) use ($siteId, $user, $basisHash, $search, $replacement, $regex, $caseSensitive, $wholeWord, $locales, $selected, $note, $publish, $runId, $deadline): array {
 			$targetSite = (int) $target->getSiteId();
-			if ($targetSite !== $siteId && !($target instanceof Template && 0 === $targetSite)) {
+			if ($targetSite !== $siteId && !(($target instanceof Template || $target instanceof \iikiti\CMS\Entity\Object\ReusableBlock) && 0 === $targetSite)) {
 				return ['targetType' => $provider->type(), 'targetId' => (int) $target->getId(), 'status' => 'not_found', 'replacedCount' => 0];
 			}
 			if (!$provider->authorize($user, $target, 'write') || ($publish && !$provider->authorize($user, $target, 'publish'))) {
@@ -155,7 +155,12 @@ final readonly class SearchReplaceTargetApplier
 			$this->auditRecorder?->record(
 				summary: sprintf('Replaced %d occurrence(s) in %s #%d', $outcome['replacedCount'], $type, $id),
 				action: 'updated',
-				objectType: 'template' === $type ? 'Template' : ('site_home' === $type ? 'Site' : 'Page'),
+				objectType: match ($type) {
+					'template' => 'Template',
+					'reusable_block' => 'ReusableBlock',
+					'site_home' => 'Site',
+					default => 'Page',
+				},
 				objectId: $id,
 				details: ['runId' => $runId, 'revisionNumber' => $outcome['revisionNumber'], 'publish' => $publish],
 			);

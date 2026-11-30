@@ -10,11 +10,13 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\LogicalObjectTypeInterface;
 use iikiti\CMS\Entity\Object\Taxonomy;
 use iikiti\CMS\Entity\Object\TaxonomyTerm;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Repository\Object\TaxonomyTermRepository;
 use iikiti\CMS\Service\DatabaseCacheManager;
+use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
 
 /**
  * Manages {@see Taxonomy} and {@see TaxonomyTerm} lifecycle, uniqueness
@@ -30,6 +32,7 @@ final readonly class TaxonomyService
 		private TaxonomyTermRepository $terms,
 		private DatabaseTableNameResolver $tableNames,
 		private ?DatabaseCacheManager $cacheManager = null,
+		private ?RenderedFragmentCache $renderedFragmentCache = null,
 	) {
 	}
 
@@ -116,18 +119,28 @@ final readonly class TaxonomyService
 					$this->tableNames->qualifySql('INSERT INTO taxonomy_term_slug_registry (site_id, taxonomy_id, term_id, slug) VALUES (:siteId, :taxId, :termId, :slug)'),
 					['siteId' => $siteId, 'taxId' => $taxId, 'termId' => (int) $term->getId(), 'slug' => $cleanSlug],
 				);
+				$this->syncTermPaths($term);
 			});
 		} catch (UniqueConstraintViolationException $e) {
 			throw new \DomainException(sprintf('Term slug "%s" already exists in this taxonomy.', $cleanSlug), 409, $e);
 		}
 
-		$this->syncTermPaths($term);
-
 		return $term;
 	}
 
-	public function syncTermPaths(TaxonomyTerm $term): void
+	/**
+	 * @param array<int, true> $visited
+	 */
+	public function syncTermPaths(TaxonomyTerm $term, array &$visited = [], bool $flush = true): void
 	{
+		$termId = (int) ($term->getId() ?? 0);
+		if ($termId > 0) {
+			if (isset($visited[$termId])) {
+				throw new \InvalidArgumentException('Cycle detected in term hierarchy.');
+			}
+			$visited[$termId] = true;
+		}
+
 		$parentPath = '';
 		if (null !== $term->getParentId()) {
 			$parent = $this->terms->find($term->getParentId(), null, null, ['filterBySite' => false, 'filterByPublished' => false]);
@@ -137,11 +150,25 @@ final readonly class TaxonomyService
 		}
 		$slug = (string) ($term->getSlug() ?? '');
 		$path = '' !== $parentPath ? $parentPath.'/'.$slug : $slug;
+		if (strlen($path) > 512) {
+			throw new \InvalidArgumentException('Taxonomy term path exceeds 512 characters.');
+		}
 		$term->setTermPath($path);
-		$this->entityManager->flush();
 
-		foreach ($this->terms->findBy(['parentId' => (int) $term->getId(), 'taxonomyId' => $term->getTaxonomyId()], ['position' => 'ASC', 'id' => 'ASC'], null, null, ['filterBySite' => false, 'filterByPublished' => false]) as $child) {
-			$this->syncTermPaths($child);
+		if ($termId > 0) {
+			foreach ($this->terms->findBy(
+				['parentId' => $termId, 'taxonomyId' => $term->getTaxonomyId(), 'site' => $term->getSiteId()],
+				['position' => 'ASC', 'id' => 'ASC'],
+				null,
+				null,
+				['filterBySite' => false, 'filterByPublished' => false],
+			) as $child) {
+				$this->syncTermPaths($child, $visited, false);
+			}
+		}
+
+		if ($flush) {
+			$this->entityManager->flush();
 		}
 	}
 
@@ -158,24 +185,37 @@ final readonly class TaxonomyService
 			return;
 		}
 
+		$logicalType = $object instanceof LogicalObjectTypeInterface
+			? $object->getLogicalObjectType()
+			: strtolower((string) ($this->entityManager->getClassMetadata($object::class)->discriminatorValue ?? ''));
+
 		$cleanIds = array_values(array_unique(array_filter(array_map('intval', $termIds), static fn (int $id): bool => $id > 0)));
 		$conn = $this->entityManager->getConnection();
 		$joinTable = $this->tableNames->resolve('object_taxonomy_terms');
+		$objTable = $this->tableNames->resolve('object_lookup');
 
-		$conn->transactional(function () use ($conn, $joinTable, $objectId, $siteId, $cleanIds): void {
+		$conn->transactional(function () use ($conn, $joinTable, $objTable, $objectId, $siteId, $cleanIds, $logicalType): void {
 			$conn->executeStatement(sprintf('DELETE FROM %s WHERE object_id = :objId', $joinTable), ['objId' => $objectId]);
 			if ([] === $cleanIds) {
 				return;
 			}
 			$rows = $conn->fetchAllAssociative(
 				sprintf(
-					'SELECT id, term_taxonomy_id FROM %s WHERE id IN (:ids) AND type = \'taxonomyterm\' AND (site_id = :siteId OR site_id = 0)',
-					$this->tableNames->resolve('object_lookup'),
+					'SELECT t.id, t.term_taxonomy_id, tax.taxonomy_object_types FROM %s t INNER JOIN %s tax ON tax.id = t.term_taxonomy_id WHERE t.id IN (:ids) AND t.type = \'taxonomyterm\' AND (t.site_id = :siteId OR t.site_id = 0)',
+					$objTable,
+					$objTable,
 				),
 				['ids' => $cleanIds, 'siteId' => $siteId],
 				['ids' => ArrayParameterType::INTEGER],
 			);
 			foreach ($rows as $row) {
+				$allowedTypesRaw = $row['taxonomy_object_types'] ?? null;
+				if (is_string($allowedTypesRaw) && '' !== $allowedTypesRaw) {
+					$allowedTypes = json_decode($allowedTypesRaw, true);
+					if (is_array($allowedTypes) && [] !== $allowedTypes && '' !== $logicalType && !in_array($logicalType, $allowedTypes, true)) {
+						throw new \InvalidArgumentException(sprintf('Taxonomy does not allow object type "%s".', $logicalType));
+					}
+				}
 				$conn->executeStatement(
 					sprintf('INSERT INTO %s (object_id, term_id, taxonomy_id, site_id) VALUES (:objId, :termId, :taxId, :siteId) ON CONFLICT DO NOTHING', $joinTable),
 					[
@@ -189,6 +229,7 @@ final readonly class TaxonomyService
 		});
 
 		$this->cacheManager?->bumpGeneration(DbObject::class);
+		$this->renderedFragmentCache?->invalidateCmsDependencies();
 	}
 
 	/** @return list<int> */

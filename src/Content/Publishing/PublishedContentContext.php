@@ -150,7 +150,7 @@ final class PublishedContentContext implements ResetInterface
 		$this->asOf = null;
 		$this->userScoped = false;
 		$this->accessScope = 'public';
-		$this->syncCallback = null;
+		$this->notifySync();
 	}
 
 	/**

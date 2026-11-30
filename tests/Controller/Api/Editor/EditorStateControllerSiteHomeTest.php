@@ -215,6 +215,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 	{
 		$this->currentSite();
 		$page = new Page();
+		$page->setSiteId(42);
 		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($page, 77);
 		$page->setProperty('settings_draft', [
 			'customCss' => '.hero { color: blue; }',
@@ -245,6 +246,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 
 		// Invalid legacy draft fails with 400
 		$badPage = new Page();
+		$badPage->setSiteId(42);
 		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($badPage, 78);
 		$badPage->setProperty('settings_draft', [
 			'iikiti_content_optimization_canonical_url' => 'javascript:alert(1)',

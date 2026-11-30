@@ -16,6 +16,7 @@ use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
+use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Web\Fragment\PageFragmentResult;
 use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
@@ -255,7 +256,15 @@ final class PageRendering
 		$canEdit = null === $preview && $user instanceof User && $this->configProvider->canEdit($user);
 		$editorMode = null === $preview && $canEdit && $request->query->has('edit');
 		$rawContentLocale = $editorMode ? $request->query->get('contentLocale') : $request->getLocale();
-		$contentLocale = is_string($rawContentLocale) && '' !== trim($rawContentLocale) ? trim($rawContentLocale) : null;
+		$contentLocale = null;
+		if (is_string($rawContentLocale) && '' !== trim($rawContentLocale)) {
+			try {
+				$parsedLocale = LocaleTag::tryFromString(trim($rawContentLocale));
+			} catch (\InvalidArgumentException) {
+				$parsedLocale = null;
+			}
+			$contentLocale = $parsedLocale?->getTag();
+		}
 		$settingsContext = null === $preview && !$forFragment && $canEdit
 			? $this->settingsContext($object, $template, $user, $home, $site, $request)
 			: null;
@@ -266,21 +275,45 @@ final class PageRendering
 				$site instanceof Site ? ($site->getSupportedContentLocales() ?? []) : [],
 			);
 		}
+		$isLocalizedPageEdit = $editorMode && $object instanceof Page && null !== $contentLocale;
+		$editorTargetContextType = $isLocalizedPageEdit ? 'object' : 'template';
+		$editorTargetContextId = $isLocalizedPageEdit ? (int) ($object->getId() ?? 0) : (int) ($template->getId() ?? 0);
+		$editorTargetVersion = $isLocalizedPageEdit ? $object->getDynamicVersion() : $template->getDraftVersion();
+		$editorTargetEpochSource = $isLocalizedPageEdit ? $object : $template;
 		$config = null === $preview && !$forFragment && $canEdit ?
 			$this->configProvider->build(
-				contextId: (int) ($template->getId() ?? 0),
-				contextType: 'template',
+				contextId: $editorTargetContextId,
+				contextType: $editorTargetContextType,
 				user: $user,
 				// The current draft version — the editor echoes it back as
 				// `If-Match` on save; a missing version would 409 every save.
-				version: $template->getDraftVersion(),
+				version: $editorTargetVersion,
 				settingsContext: $settingsContext ?? [],
-				epoch: (int) (is_numeric($rawEpoch = $template->getProperties()->get(RoomChannel::EPOCH_PROPERTY)?->getValue()) ? $rawEpoch : 0),
+				epoch: (int) (is_numeric($rawEpoch = $editorTargetEpochSource->getProperties()->get(RoomChannel::EPOCH_PROPERTY)?->getValue()) ? $rawEpoch : 0),
 			) :
 			null;
 		$regionTrees = (null !== $preview && null !== $preview->templateBlocksOverride)
 			? $preview->templateBlocksOverride
 			: ($editorMode && $template->getBlocksDraft() ? $template->getBlocksDraft() : ($template->getBlocks() ?: []));
+		if (null === $preview && $object instanceof Page && null !== $contentLocale) {
+			$localizedTree = $object->getDynamicBlocksForLocale($contentLocale, $editorMode);
+			if (is_array($localizedTree) && [] !== $localizedTree) {
+				$regionIds = [];
+				foreach ($template->getRegions() as $region) {
+					if (is_string($region['id'] ?? null) && '' !== $region['id']) {
+						$regionIds[$region['id']] = true;
+					}
+				}
+				if ([] === $regionIds) {
+					$regionIds['main'] = true;
+				}
+				foreach ($localizedTree as $regionKey => $regionNodes) {
+					if (isset($regionIds[$regionKey])) {
+						$regionTrees[$regionKey] = $regionNodes;
+					}
+				}
+			}
+		}
 		$customCss = new CustomCssCollector();
 		$pageSettings = null !== $preview && $object instanceof Page
 			? ($preview->objectSettingsOverride ?? $this->settingsManager->publishedSettings($object))

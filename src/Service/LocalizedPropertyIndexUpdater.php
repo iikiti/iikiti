@@ -61,7 +61,9 @@ final readonly class LocalizedPropertyIndexUpdater
 			return;
 		}
 
-		$objectType = $object->getType() ?? strtolower((new \ReflectionClass($object))->getShortName());
+		$objectType = $object instanceof \iikiti\CMS\Entity\LogicalObjectTypeInterface
+			? $object->getLogicalObjectType()
+			: ($object->getType() ?? strtolower((new \ReflectionClass($object))->getShortName()));
 		$objectLocale = $object->getDefaultLocale() ?? $definition->defaultLocale;
 		$objectLocales = $object->getSupportedContentLocales();
 		$objectSiteId = ObjectPartitionManager::normalizeSiteId($object->getSiteId());
@@ -175,9 +177,16 @@ final readonly class LocalizedPropertyIndexUpdater
 
 	private function definition(DbObject $object, string $name): ?ObjectPropertyDefinition
 	{
+		$siteId = (int) $object->getSiteId();
+		if ($object instanceof \iikiti\CMS\Entity\LogicalObjectTypeInterface) {
+			$logical = $this->definitions->get($object->getLogicalObjectType(), $name, $siteId);
+			if (null !== $logical) {
+				return $logical;
+			}
+		}
 		$type = $object->getType() ?? strtolower((new \ReflectionClass($object))->getShortName());
 
-		return $this->definitions->get($type, $name) ?? $this->definitions->get($object::class, $name);
+		return $this->definitions->get($type, $name, $siteId) ?? $this->definitions->get($object::class, $name, $siteId);
 	}
 
 	/** @return list<array{siteId:string,site:?Site,application:?Application}> */

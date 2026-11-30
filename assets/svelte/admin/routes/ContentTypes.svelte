@@ -12,6 +12,8 @@
 		searchable: boolean;
 		filterable: boolean;
 		sortable: boolean;
+		options?: string[];
+		optionsText?: string;
 	}
 
 	interface ContentTypeItem {
@@ -90,7 +92,29 @@
 		error = '';
 		notice = '';
 		try {
-			await api.post('/admin/content-types', creating);
+			const payload = {
+				...$state.snapshot(creating),
+				fields: creating.fields.map((f) => {
+					const out: Record<string, unknown> = {
+						name: f.name,
+						label: f.label,
+						type: f.type,
+						required: f.required,
+						localized: f.localized,
+						searchable: f.localized ? f.searchable : false,
+						filterable: f.filterable,
+						sortable: f.localized ? f.sortable : false,
+					};
+					if (f.type === 'select' || f.type === 'multiselect') {
+						out.options = (f.optionsText ?? '')
+							.split(',')
+							.map((s) => s.trim())
+							.filter(Boolean);
+					}
+					return out;
+				}),
+			};
+			await api.post('/admin/content-types', payload);
 			notice = 'Content type created.';
 			creating = null;
 			notifyScreensChanged();
@@ -174,7 +198,28 @@
 							{/each}
 						</select>
 						<label><input type="checkbox" bind:checked={field.required} /> Req</label>
-						<label><input type="checkbox" bind:checked={field.localized} /> Loc</label>
+						<label>
+							<input
+								type="checkbox"
+								bind:checked={field.localized}
+								onchange={() => {
+									if (!field.localized) {
+										field.searchable = false;
+										field.sortable = false;
+									}
+								}}
+							/> Loc
+						</label>
+						<label><input type="checkbox" bind:checked={field.searchable} disabled={!field.localized} /> Search</label>
+						<label><input type="checkbox" bind:checked={field.sortable} disabled={!field.localized} /> Sort</label>
+						{#if field.type === 'select' || field.type === 'multiselect'}
+							<input
+								type="text"
+								aria-label={`Field ${idx + 1} options`}
+								placeholder="opt1, opt2, opt3"
+								bind:value={field.optionsText}
+							/>
+						{/if}
 						<button type="button" aria-label={`Remove field ${idx + 1}`} class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => { if (creating) creating.fields = creating.fields.filter((_, i) => i !== idx); }}>×</button>
 					</div>
 				{/each}

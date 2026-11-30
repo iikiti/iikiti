@@ -14,6 +14,7 @@ use iikiti\CMS\Repository\Object\UserGroupRepository;
 use iikiti\CMS\Response\Composition\JsonObjectComposer;
 use iikiti\CMS\Security\ApiTokenManager;
 use iikiti\CMS\Security\PermissionChecker;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -48,6 +49,7 @@ final class FrontendConfigProvider
 		private readonly ?PluginActivationChecker $activationChecker = null,
 		#[Autowire('%env(default::string:COLLAB_WS_URL)%')]
 		private readonly ?string $collabWsUrl = null,
+		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
@@ -73,15 +75,36 @@ final class FrontendConfigProvider
 			return null;
 		}
 
-		if (!$this->canEdit($user)) {
+		if (!$this->canEdit($user, $contextType)) {
 			return null;
+		}
+
+		$canPublish = match ($contextType) {
+			'reusable_block' => $this->permissionChecker->canAccess($user, 'ReusableBlock', 'publish') ||
+				$this->permissionChecker->canAccess($user, 'Template', 'publish'),
+			'object' => $this->permissionChecker->canAccess($user, 'Page', 'publish') ||
+				$this->permissionChecker->canAccess($user, 'CustomContentEntry', 'publish'),
+			default => $this->permissionChecker->canAccess($user, 'Page', 'publish') ||
+				$this->permissionChecker->canAccess($user, 'Template', 'publish'),
+		};
+		$isGlobalAdmin = null !== $this->siteAccessPolicy && $this->siteAccessPolicy->isGlobalAdmin($user);
+		$username = $user->getUsername() ?? '';
+		$displayName = trim((string) ($user->getProperties()->get('displayName')?->getValue() ?? $username));
+		if ('' === $displayName) {
+			$displayName = $username;
 		}
 
 		$composer = new JsonObjectComposer();
 		$composer->add([
 			'canEdit' => true,
-			'canPublish' => $this->permissionChecker->canAccess($user, 'Page', 'publish') ||
-				$this->permissionChecker->canAccess($user, 'Template', 'publish'),
+			'canPublish' => $canPublish,
+			'isGlobalAdmin' => $isGlobalAdmin,
+			'user' => [
+				'id' => (int) ($user->getId() ?? 0),
+				'username' => $username,
+				'name' => $displayName,
+				'color' => sprintf('#%06x', (abs(crc32($username)) & 0x7F7F7F) | 0x204060),
+			],
 			'apiBase' => '' === trim($this->apiBaseUrl) ? '/api' : rtrim($this->apiBaseUrl, '/').'/api',
 			'apiSiteHost' => $this->apiSiteHost(),
 			'apiSiteScheme' => $this->apiSiteScheme(),
@@ -135,12 +158,21 @@ final class FrontendConfigProvider
 	 * editor-only placeholder content (e.g. the "Edit this page with ?edit" hint)
 	 * regardless of whether `?edit` is in the URL.
 	 */
-	public function canEdit(?UserInterface $user = null): bool
+	public function canEdit(?UserInterface $user = null, ?string $contextType = null): bool
 	{
 		$user ??= $this->security->getUser();
 
 		if (!$user instanceof User) {
 			return false;
+		}
+
+		if ('reusable_block' === $contextType) {
+			return $this->permissionChecker->canAccess($user, 'ReusableBlock', 'write') ||
+				$this->permissionChecker->canAccess($user, 'Template', 'write');
+		}
+		if ('object' === $contextType) {
+			return $this->permissionChecker->canAccess($user, 'Page', 'write') ||
+				$this->permissionChecker->canAccess($user, 'CustomContentEntry', 'write');
 		}
 
 		return $this->permissionChecker->canAccess($user, 'Page', 'write') ||

@@ -19,6 +19,11 @@ final class SearchExpressionBuilder
 {
 	private const WEIGHT_MAP = ['A', 'B', 'C', 'D'];
 
+	/** @var list<string> */
+	private const HEADLINE_OPTIONS = [
+		'StartSel', 'StopSel', 'MaxWords', 'MinWords', 'ShortWord', 'HighlightAll', 'MaxFragments', 'FragmentDelimiter',
+	];
+
 	public function __construct(
 		private readonly ExpressionBuilder $expr,
 		private readonly DatabasePlatformStrategyInterface $platform,
@@ -33,23 +38,24 @@ final class SearchExpressionBuilder
 	 */
 	public function toTsVector(array $fieldWeights, string $config = 'english'): RawExpression
 	{
+		$safeConfig = $this->assertSafeConfig($config);
 		$parts = [];
 		$bag = new ParameterBag();
 
 		foreach ($fieldWeights as $item) {
 			$weight = self::WEIGHT_MAP[max(0, min($item['weight'], 4) - 1)];
 			$column = $item['column'];
-			$columnSql = $column instanceof ExpressionInterface ? (string) $column : $column;
+			$columnSql = $column instanceof ExpressionInterface ? (string) $column : $this->assertSafeColumn($column);
 
 			$parts[] = sprintf(
 				"setweight(to_tsvector('%s', COALESCE(%s::text, '')), '%s')",
-				$config,
+				$safeConfig,
 				$columnSql,
 				$weight
 			);
 		}
 
-		$sql = [] === $parts ? sprintf("to_tsvector('%s', '')", $config) : implode(' || ', $parts);
+		$sql = [] === $parts ? sprintf("to_tsvector('%s', '')", $safeConfig) : implode(' || ', $parts);
 
 		return $this->expr->raw($sql, $bag);
 	}
@@ -61,7 +67,7 @@ final class SearchExpressionBuilder
 	{
 		$func = $this->platform->resolveFunction('ts_rank');
 
-		return sprintf('%s(%s, %s)', $func, $vectorColumn, $tsQueryExpr);
+		return sprintf('%s(%s, %s)', $func, $this->assertSafeColumn($vectorColumn), $tsQueryExpr);
 	}
 
 	/**
@@ -72,16 +78,48 @@ final class SearchExpressionBuilder
 	public function tsHeadline(string $column, string $tsQueryExpr, string $config = 'english', array $options = []): string
 	{
 		$func = $this->platform->resolveFunction('ts_headline');
+		$safeColumn = $this->assertSafeColumn($column);
+		$safeConfig = $this->assertSafeConfig($config);
 
-		$opts = sprintf("Config='%s'", $config);
+		$opts = sprintf('Config=%s', $safeConfig);
 		foreach ($options as $key => $value) {
-			if (is_string($value)) {
-				$value = "'$value'";
+			if (!in_array($key, self::HEADLINE_OPTIONS, true)) {
+				throw new \InvalidArgumentException(sprintf('Unsupported ts_headline option "%s".', $key));
 			}
-			$opts .= sprintf(', %s=%s', $key, $value);
+			if (is_bool($value)) {
+				$formatted = $value ? 'true' : 'false';
+			} elseif (is_int($value) || is_float($value)) {
+				$formatted = (string) $value;
+			} elseif (is_string($value)) {
+				$escaped = str_replace(["\\", "'", ','], ['\\\\', "\\'", ''], $value);
+				$formatted = $escaped;
+			} else {
+				throw new \InvalidArgumentException(sprintf('Invalid ts_headline option value for "%s".', $key));
+			}
+			$opts .= sprintf(', %s=%s', $key, $formatted);
 		}
 
-		return sprintf("%s(%s, %s, '%s')", $func, $column, $tsQueryExpr, $opts);
+		$sqlLiteral = str_replace("'", "''", $opts);
+
+		return sprintf("%s(%s, %s, '%s')", $func, $safeColumn, $tsQueryExpr, $sqlLiteral);
+	}
+
+	private function assertSafeConfig(string $config): string
+	{
+		if (1 !== preg_match('/^[a-z][a-z0-9_]{0,31}$/', $config)) {
+			throw new \InvalidArgumentException(sprintf('Invalid PostgreSQL text search config "%s".', $config));
+		}
+
+		return $config;
+	}
+
+	private function assertSafeColumn(string $column): string
+	{
+		if (1 !== preg_match('/^[a-zA-Z_][a-zA-Z0-9_.]*(?:::[a-z_][a-z0-9_]*)?$/', $column)) {
+			throw new \InvalidArgumentException(sprintf('Invalid SQL column identifier "%s".', $column));
+		}
+
+		return $column;
 	}
 
 	/**

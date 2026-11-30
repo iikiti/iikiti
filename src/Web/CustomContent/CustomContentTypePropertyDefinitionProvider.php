@@ -24,25 +24,27 @@ final readonly class CustomContentTypePropertyDefinitionProvider implements Obje
 	public function getObjectPropertyDefinitions(): iterable
 	{
 		try {
-			/** @var list<ContentTypeDefinition> $all */
-			$all = $this->definitions->findAll(['filterBySite' => false]);
+			$all = $this->definitions->findAllWithProperties();
 		} catch (\Throwable) {
 			return;
 		}
 
 		foreach ($all as $ct) {
 			$logicalType = $ct->getLogicalObjectType();
+			$siteId = (int) $ct->getSiteId();
 			foreach ($ct->getFieldSchema() as $field) {
 				$name = (string) ($field['name'] ?? '');
 				if ('' === $name) {
 					continue;
 				}
+				$localized = (bool) ($field['localized'] ?? false);
 				yield new ObjectPropertyDefinition(
 					objectType: $logicalType,
 					propertyName: $name,
-					searchable: (bool) ($field['searchable'] ?? false),
-					sortable: (bool) ($field['sortable'] ?? false),
-					allowAnyLocale: (bool) ($field['localized'] ?? false),
+					searchable: $localized && (bool) ($field['searchable'] ?? false),
+					sortable: $localized && (bool) ($field['sortable'] ?? false),
+					allowAnyLocale: $localized,
+					siteId: $siteId,
 				);
 			}
 		}

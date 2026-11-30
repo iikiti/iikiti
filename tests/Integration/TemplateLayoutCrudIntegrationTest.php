@@ -8,7 +8,9 @@ use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\TemplateResource;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
+use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\State\Processor\TemplateProcessor;
 use iikiti\CMS\State\Provider\TemplateStateProvider;
 use iikiti\CMS\Web\Template\TemplateLayoutCatalog;
@@ -41,6 +43,9 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id = :id', $this->tables->resolve('object_properties')), ['id' => $id]);
 			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE id = :id', $this->tables->resolve('object_lookup')), ['id' => $id]);
 		}
+		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
+		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
 		parent::tearDown();
 	}
 
@@ -59,6 +64,11 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 
 	public function testTemplateProcessorCreatePreservesAssociativeBlockKeys(): void
 	{
+		self::getContainer()->get(SiteRegistry::class)->ensureInitialized();
+		$site = new Site();
+		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($site, 1);
+		SiteRegistry::pushSite($site);
+
 		$processor = self::getContainer()->get(TemplateProcessor::class);
 		$operation = new \ApiPlatform\Metadata\Post(name: 'admin_template_create');
 
@@ -90,6 +100,11 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 
 	public function testTemplateProcessorRejectsInvalidLayout(): void
 	{
+		self::getContainer()->get(SiteRegistry::class)->ensureInitialized();
+		$site = new Site();
+		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($site, 1);
+		SiteRegistry::pushSite($site);
+
 		$processor = self::getContainer()->get(TemplateProcessor::class);
 		$operation = new \ApiPlatform\Metadata\Post(name: 'admin_template_create');
 

@@ -66,10 +66,11 @@ final readonly class PublicContentRouteResolver
 		}
 
 		if (!str_contains($path, '/')) {
-			$candidates = $this->pages->findByProperty('slug', $path, ['limit' => 1]);
-			$legacy = $candidates[0] ?? null;
-			if ($legacy instanceof Page && null === $legacy->getParentId() && null === $legacy->getPagePath()) {
-				return $legacy;
+			$candidates = $this->pages->findByProperty('slug', $path);
+			foreach ($candidates as $legacy) {
+				if (null === $legacy->getParentId() && null === $legacy->getPagePath()) {
+					return $legacy;
+				}
 			}
 		}
 

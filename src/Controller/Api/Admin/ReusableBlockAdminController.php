@@ -48,13 +48,17 @@ class ReusableBlockAdminController extends AppController
 		$kind = $request->query->get('kind');
 		$category = $request->query->get('category');
 		$search = $request->query->get('q');
+		$page = max(1, $request->query->getInt('page', 1));
+		$itemsPerPage = min(100, max(1, $request->query->getInt('itemsPerPage', 50)));
 
-		$items = $repository->findAvailableForSite(
+		$allItems = $repository->findAvailableForSite(
 			$siteId,
 			is_string($kind) ? $kind : null,
 			is_string($category) ? $category : null,
 			is_string($search) ? $search : null,
 		);
+		$total = count($allItems);
+		$items = array_slice($allItems, ($page - 1) * $itemsPerPage, $itemsPerPage);
 		$ids = array_values(array_filter(array_map(static fn (ReusableBlock $b): int => (int) ($b->getId() ?? 0), $items)));
 		$filterSiteId = $siteAccessPolicy->isGlobalAdmin($user) ? null : $siteId;
 		$counts = $usages->countDistinctContextsByBlockIds($ids, $filterSiteId);
@@ -65,7 +69,13 @@ class ReusableBlockAdminController extends AppController
 			$out[] = $this->serialize($item, $counts[$id] ?? 0);
 		}
 
-		return $this->json(['items' => $out, 'total' => count($out)]);
+		return $this->json([
+			'items' => $out,
+			'total' => $total,
+			'totalItems' => $total,
+			'page' => $page,
+			'itemsPerPage' => $itemsPerPage,
+		]);
 	}
 
 	#[Route('/api/admin/reusable-blocks/{id}', name: 'api_admin_reusable_blocks_get', requirements: ['id' => '\d+'], methods: ['GET'])]
@@ -232,8 +242,9 @@ class ReusableBlockAdminController extends AppController
 			return $this->json(['error' => 'Only global administrators can delete global reusable blocks.'], Response::HTTP_FORBIDDEN);
 		}
 
-		$detach = '1' === (string) $request->query->get('detach', '0');
-		$existing = $usages->findByReusableBlockId($id);
+		$detach = '1' === (string) $request->query->get('detach', '0') || '1' === (string) $request->query->get('force', '0');
+		$filterSiteId = 0 === (int) $block->getSiteId() ? null : (int) $block->getSiteId();
+		$existing = $usages->findByReusableBlockId($id, $filterSiteId);
 		if ([] !== $existing) {
 			if (!$detach) {
 				return $this->json([
@@ -246,7 +257,7 @@ class ReusableBlockAdminController extends AppController
 					], $existing),
 				], Response::HTTP_CONFLICT);
 			}
-			$service->detachAllUsages($block);
+			$service->detachAllUsages($block, $filterSiteId);
 		}
 
 		$entityManager->remove($block);

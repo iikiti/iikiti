@@ -36,6 +36,7 @@
 	let saving = $state(false);
 	let error = $state('');
 	let rulesValid = $state(true);
+	let availableRules = $state<{ name: string; label: string }[] | undefined>(undefined);
 
 	/** The shell currently being edited; null when only the list is shown. */
 	let editing = $state<Shell | null>(null);
@@ -62,10 +63,19 @@
 		loading = true;
 		error = '';
 		try {
-			const res = await fetch(`${$apiBase}${SHELLS_URL}`, { credentials: 'include', headers: headers() });
+			const [res, metaRes] = await Promise.all([
+				fetch(`${$apiBase}${SHELLS_URL}`, { credentials: 'include', headers: headers() }),
+				fetch(`${$apiBase}/admin/templates/meta`, { credentials: 'include', headers: headers() }).catch(() => null),
+			]);
 			if (!res.ok) throw new Error(`Load failed (${res.status})`);
 			const data = await res.json();
 			shells = (data['hydra:member'] ?? data.member ?? data.shells ?? []) as Shell[];
+			if (metaRes && metaRes.ok) {
+				const meta = await metaRes.json().catch(() => null);
+				if (Array.isArray(meta?.rules) && meta.rules.length > 0) {
+					availableRules = meta.rules.map((r: { name: string; label?: string }) => ({ name: r.name, label: r.label ?? r.name }));
+				}
+			}
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Load failed';
 		} finally {
@@ -189,6 +199,7 @@
 					{#key editing.id ?? 'new'}
 						<RuleBuilder
 							rules={editing.displayRules}
+							{availableRules}
 							showPriority={false}
 							onchange={(next) => {
 								if (editing) {

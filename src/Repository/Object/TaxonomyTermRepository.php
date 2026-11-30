@@ -27,15 +27,22 @@ class TaxonomyTermRepository extends ObjectRepository
 	/**
 	 * @return list<TaxonomyTerm>
 	 */
-	public function findByTaxonomy(int $taxonomyId): array
+	public function findByTaxonomy(int $taxonomyId, ?int $siteId = null): array
 	{
-		/** @var list<TaxonomyTerm> */
-		return $this->createQueryBuilder('tt', null, ['filterBySite' => false, 'filterByPublished' => false])
+		$qb = $this->createQueryBuilder('tt', null, ['filterBySite' => false, 'filterByPublished' => false])
 			->leftJoin('tt.properties', 'props')
 			->addSelect('props')
 			->where('tt.taxonomyId = :taxId')
-			->setParameter('taxId', $taxonomyId)
-			->orderBy('tt.position', 'ASC')
+			->setParameter('taxId', $taxonomyId);
+
+		if (null !== $siteId) {
+			$qb->andWhere('tt.site = :siteId OR tt.site = :globalSiteId')
+				->setParameter('siteId', $siteId)
+				->setParameter('globalSiteId', 0);
+		}
+
+		/** @var list<TaxonomyTerm> */
+		return $qb->orderBy('tt.position', 'ASC')
 			->addOrderBy('tt.id', 'ASC')
 			->getQuery()
 			->getResult();

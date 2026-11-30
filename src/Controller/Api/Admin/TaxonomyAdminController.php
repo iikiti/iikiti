@@ -106,7 +106,7 @@ class TaxonomyAdminController extends AppController
 		}
 
 		$entityManager->getConnection()->transactional(static function () use ($entityManager, $terms, $tax, $id): void {
-			foreach ($terms->findByTaxonomy($id) as $term) {
+			foreach ($terms->findByTaxonomy($id, (int) $tax->getSiteId()) as $term) {
 				$entityManager->remove($term);
 			}
 			$entityManager->remove($tax);
@@ -134,7 +134,7 @@ class TaxonomyAdminController extends AppController
 
 		return $this->json([
 			'taxonomy' => $this->serializeTaxonomy($tax),
-			'items' => array_map(fn (TaxonomyTerm $tt): array => $this->serializeTerm($tt), $terms->findByTaxonomy($id)),
+			'items' => array_map(fn (TaxonomyTerm $tt): array => $this->serializeTerm($tt), $terms->findByTaxonomy($id, (int) $tax->getSiteId())),
 		]);
 	}
 

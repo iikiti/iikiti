@@ -35,6 +35,7 @@ final class CustomContentTypeIntegrationTest extends KernelTestCase
 		$this->connection = $this->entityManager->getConnection();
 		$this->tables = self::getContainer()->get(DatabaseTableNameResolver::class);
 		self::getContainer()->get(PublishedContentContext::class)->reset();
+		$this->connection->beginTransaction();
 	}
 
 	protected function tearDown(): void
@@ -119,8 +120,8 @@ final class CustomContentTypeIntegrationTest extends KernelTestCase
 		$this->createdIds[] = (int) $ct->getId();
 
 		$this->connection->executeStatement(
-			$tableNames->qualifySql('INSERT INTO content_type_slug_registry (content_type_id, slug) VALUES (:ctId, :slug)'),
-			['ctId' => (int) $ct->getId(), 'slug' => $ctSlug],
+			$tableNames->qualifySql('INSERT INTO content_type_slug_registry (content_type_id, site_id, slug) VALUES (:ctId, :siteId, :slug)'),
+			['ctId' => (int) $ct->getId(), 'siteId' => 1, 'slug' => $ctSlug],
 		);
 
 		$registry->reset();
@@ -160,5 +161,51 @@ final class CustomContentTypeIntegrationTest extends KernelTestCase
 		$resolved = $routeResolver->resolve($ctSlug.'/acme');
 		self::assertInstanceOf(CustomContentEntry::class, $resolved);
 		self::assertSame((int) $entry->getId(), (int) $resolved->getId());
+
+		// Validate all 15 supported field types in CustomContentEntryValidator
+		/** @var \iikiti\CMS\Web\CustomContent\CustomContentEntryValidator $validator */
+		$validator = self::getContainer()->get(\iikiti\CMS\Web\CustomContent\CustomContentEntryValidator::class);
+		$allFieldsCt = new ContentTypeDefinition();
+		$allFieldsCt->setProperties(new ArrayCollection());
+		$allFieldsCt->setSiteId(1);
+		$allFieldsCt->setCreatorId(0);
+		$allFieldsCt->setCreatedDate(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+		$allFieldsCt->setSlug('all_'.bin2hex(random_bytes(3)));
+		$allFieldsCt->setLabel('All Fields');
+		$allFieldsCt->setPluralLabel('All Fields');
+		$allFieldsCt->setFieldSchema([
+			['name' => 'f_text', 'label' => 'Text', 'type' => 'text'],
+			['name' => 'f_textarea', 'label' => 'Textarea', 'type' => 'textarea'],
+			['name' => 'f_richtext', 'label' => 'RichText', 'type' => 'richtext'],
+			['name' => 'f_number', 'label' => 'Number', 'type' => 'number'],
+			['name' => 'f_boolean', 'label' => 'Boolean', 'type' => 'boolean'],
+			['name' => 'f_date', 'label' => 'Date', 'type' => 'date'],
+			['name' => 'f_datetime', 'label' => 'Datetime', 'type' => 'datetime'],
+			['name' => 'f_email', 'label' => 'Email', 'type' => 'email'],
+			['name' => 'f_url', 'label' => 'URL', 'type' => 'url'],
+			['name' => 'f_select', 'label' => 'Select', 'type' => 'select', 'options' => ['a', 'b']],
+			['name' => 'f_multiselect', 'label' => 'Multiselect', 'type' => 'multiselect', 'options' => ['x', 'y']],
+			['name' => 'f_relation', 'label' => 'Relation', 'type' => 'relation'],
+			['name' => 'f_json', 'label' => 'JSON', 'type' => 'json'],
+		]);
+		$cleaned = $validator->validateAndSanitizeEntryValues($allFieldsCt, [
+			'f_text' => 'hello',
+			'f_textarea' => 'world',
+			'f_richtext' => '<p>hi</p><script>alert(1)</script>',
+			'f_number' => 42.5,
+			'f_boolean' => true,
+			'f_date' => '2026-11-29',
+			'f_datetime' => '2026-11-29T12:00:00Z',
+			'f_email' => 'dev@example.com',
+			'f_url' => 'https://example.com/docs',
+			'f_select' => 'a',
+			'f_multiselect' => ['x', 'y'],
+			'f_relation' => [(int) $entry->getId()],
+			'f_json' => ['k' => 'v'],
+		], 1);
+		self::assertStringNotContainsString('<script', (string) $cleaned['f_richtext']);
+		self::assertSame(['x', 'y'], $cleaned['f_multiselect']);
+		self::assertSame([(int) $entry->getId()], $cleaned['f_relation']);
+		self::assertSame(['k' => 'v'], $cleaned['f_json']);
 	}
 }

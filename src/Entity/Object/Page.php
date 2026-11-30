@@ -82,6 +82,13 @@ class Page extends DbObject
 		return is_string($raw) && '' !== trim($raw) ? trim($raw) : null;
 	}
 
+	public function getDynamicVersion(): int
+	{
+		$raw = $this->getProperties()->get('dynamic_version')?->getValue();
+
+		return is_numeric($raw) ? (int) $raw : 0;
+	}
+
 	/**
 	 * @return list<string>
 	 */
@@ -113,7 +120,16 @@ class Page extends DbObject
 					}
 				}
 			}
-			if (!$draft) {
+			if ($draft) {
+				$liveMap = $this->getProperties()->get('dynamic_blocks_locales')?->getValue();
+				if (is_array($liveMap)) {
+					foreach ($this->localeLookupCandidates($locale) as $candidate) {
+						if (is_array($liveMap[$candidate] ?? null)) {
+							return $liveMap[$candidate];
+						}
+					}
+				}
+			} else {
 				$fallbackLive = $this->getProperties()->get('dynamic_blocks')?->getValue();
 				if (is_array($fallbackLive)) {
 					return $fallbackLive;

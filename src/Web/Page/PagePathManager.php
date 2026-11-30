@@ -38,10 +38,10 @@ final readonly class PagePathManager
 		return $clean;
 	}
 
-	public function assertValidParent(?Page $page, ?Page $parent, int $siteId): void
+	public function assertValidParent(?Page $page, ?Page $parent, int $siteId): int
 	{
 		if (null === $parent) {
-			return;
+			return 1;
 		}
 		if ((int) $parent->getSiteId() !== $siteId) {
 			throw new \InvalidArgumentException('Parent page belongs to a different site.');
@@ -67,6 +67,8 @@ final readonly class PagePathManager
 			$pid = $cursor->getParentId();
 			$cursor = null !== $pid ? $this->pages->find($pid, null, null, ['filterBySite' => false, 'filterByPublished' => false]) : null;
 		}
+
+		return $depth;
 	}
 
 	public function syncPageAndDescendants(Page $page): void
@@ -81,7 +83,7 @@ final readonly class PagePathManager
 			throw new \InvalidArgumentException(sprintf('Parent page #%d not found.', $parentId));
 		}
 
-		$this->assertValidParent($page, $parent, $siteId);
+		$pageDepth = $this->assertValidParent($page, $parent, $siteId);
 
 		$parentPath = $parent instanceof Page ? trim((string) ($parent->getPagePath() ?? $parent->getSlug() ?? ''), '/') : '';
 		$fullPath = '' !== $parentPath ? $parentPath.'/'.$slug : $slug;
@@ -93,14 +95,15 @@ final readonly class PagePathManager
 			throw new \InvalidArgumentException(sprintf('Path "%s" uses a reserved route prefix.', $fullPath));
 		}
 
-		$this->entityManager->getConnection()->transactional(function () use ($page, $slug, $fullPath, $siteId): void {
+		$this->entityManager->getConnection()->transactional(function () use ($page, $slug, $fullPath, $siteId, $pageDepth): void {
 			$page->setProperty('slug', $slug);
 			$page->setPagePath($fullPath);
 			$this->entityManager->persist($page);
 			$this->entityManager->flush();
 
 			$this->upsertRoutePath($siteId, (int) $page->getId(), $fullPath);
-			$this->syncChildren((int) $page->getId(), $fullPath, $siteId, 1);
+			$this->syncChildren((int) $page->getId(), $fullPath, $siteId, $pageDepth + 1);
+			$this->entityManager->flush();
 		});
 	}
 
@@ -109,9 +112,18 @@ final readonly class PagePathManager
 		$criteria = null !== $siteId ? ['site' => $siteId] : [];
 		/** @var list<Page> $all */
 		$all = $this->pages->findBy($criteria, ['id' => 'ASC'], null, null, ['filterBySite' => false, 'filterByPublished' => false]);
-		$roots = array_filter($all, static fn (Page $p): bool => null === $p->getParentId());
+		$byId = [];
+		foreach ($all as $p) {
+			if (null !== $p->getId()) {
+				$byId[(int) $p->getId()] = $p;
+			}
+		}
+		$roots = array_filter($all, static fn (Page $p): bool => null === $p->getParentId() || !isset($byId[(int) $p->getParentId()]));
 		$count = 0;
 		foreach ($roots as $root) {
+			if (null !== $root->getParentId() && !isset($byId[(int) $root->getParentId()])) {
+				$root->setParentId(null);
+			}
 			if (null !== $root->getSlug()) {
 				$this->syncPageAndDescendants($root);
 				++$count;
@@ -143,7 +155,6 @@ final readonly class PagePathManager
 			}
 			$child->setPagePath($childPath);
 			$this->entityManager->persist($child);
-			$this->entityManager->flush();
 			$this->upsertRoutePath($siteId, (int) $child->getId(), $childPath);
 			$this->syncChildren((int) $child->getId(), $childPath, $siteId, $depth + 1);
 		}
@@ -152,6 +163,13 @@ final readonly class PagePathManager
 	private function upsertRoutePath(int $siteId, int $pageId, string $path): void
 	{
 		$conn = $this->entityManager->getConnection();
+		$customCollision = $conn->fetchOne(
+			$this->tableNames->qualifySql('SELECT 1 FROM custom_content_route_paths WHERE site_id = :siteId AND path = :path LIMIT 1'),
+			['siteId' => $siteId, 'path' => $path],
+		);
+		if (false !== $customCollision) {
+			throw new \DomainException(sprintf('Path "%s" conflicts with an existing custom content entry.', $path), 409);
+		}
 		try {
 			$conn->executeStatement(
 				$this->tableNames->qualifySql('INSERT INTO page_route_paths (site_id, page_id, path) VALUES (:siteId, :pageId, :path) '.

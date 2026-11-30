@@ -33,6 +33,7 @@ final readonly class TemplateValidator
 		}
 
 		$seenRegions = [];
+		$hasMain = false;
 		foreach ($regions as $idx => $region) {
 			if (!is_array($region)) {
 				$errors[] = sprintf('Region #%d must be an object.', (int) $idx);
@@ -47,6 +48,12 @@ final readonly class TemplateValidator
 				$errors[] = sprintf('Duplicate region id "%s".', $id);
 			}
 			$seenRegions[$id] = true;
+			if ('main' === ($region['role'] ?? null)) {
+				$hasMain = true;
+			}
+		}
+		if ([] !== $regions && !$hasMain) {
+			$errors[] = 'Template regions must include at least one region with role "main".';
 		}
 
 		$knownRules = $this->catalog->ruleNames();

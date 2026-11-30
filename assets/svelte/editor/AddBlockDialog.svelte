@@ -170,14 +170,30 @@
 		onClose={closeAddBlockDialog}
 	>
 		<div class="iikiti-add-block" data-tour="editor.add-block">
-			<div class="iikiti-add-block__tabs" role="tablist" aria-label="Insert type">
-				<button type="button" role="tab" aria-selected={activeTab === 'blocks'} class:active={activeTab === 'blocks'} onclick={() => (activeTab = 'blocks')}>
+			<div
+				class="iikiti-add-block__tabs"
+				role="tablist"
+				aria-label="Insert type"
+				tabindex="0"
+				onkeydown={(e) => {
+					const order: Array<'blocks' | 'synced' | 'pattern'> = ['blocks', 'synced', 'pattern'];
+					const cur = order.indexOf(activeTab);
+					if (e.key === 'ArrowRight') {
+						e.preventDefault();
+						activeTab = order[(cur + 1) % order.length];
+					} else if (e.key === 'ArrowLeft') {
+						e.preventDefault();
+						activeTab = order[(cur - 1 + order.length) % order.length];
+					}
+				}}
+			>
+				<button id="iikiti-add-tab-blocks" type="button" role="tab" aria-selected={activeTab === 'blocks'} aria-controls="iikiti-add-block-panel" class:active={activeTab === 'blocks'} onclick={() => (activeTab = 'blocks')}>
 					Blocks
 				</button>
-				<button type="button" role="tab" aria-selected={activeTab === 'synced'} class:active={activeTab === 'synced'} onclick={() => (activeTab = 'synced')}>
+				<button id="iikiti-add-tab-synced" type="button" role="tab" aria-selected={activeTab === 'synced'} aria-controls="iikiti-add-block-panel" class:active={activeTab === 'synced'} onclick={() => (activeTab = 'synced')}>
 					Synced
 				</button>
-				<button type="button" role="tab" aria-selected={activeTab === 'pattern'} class:active={activeTab === 'pattern'} onclick={() => (activeTab = 'pattern')}>
+				<button id="iikiti-add-tab-pattern" type="button" role="tab" aria-selected={activeTab === 'pattern'} aria-controls="iikiti-add-block-panel" class:active={activeTab === 'pattern'} onclick={() => (activeTab = 'pattern')}>
 					Patterns
 				</button>
 			</div>
@@ -188,7 +204,12 @@
 				aria-label="Search blocks"
 				bind:value={search}
 			/>
-			<div class="iikiti-add-block__list" aria-label="Block types">
+			<div
+				id="iikiti-add-block-panel"
+				class="iikiti-add-block__list"
+				role="tabpanel"
+				aria-labelledby={activeTab === 'blocks' ? 'iikiti-add-tab-blocks' : activeTab === 'synced' ? 'iikiti-add-tab-synced' : 'iikiti-add-tab-pattern'}
+			>
 				{#if activeTab === 'blocks'}
 					{#if grouped.length === 0}
 						<p class="iikiti-add-block__empty">No matching block types.</p>

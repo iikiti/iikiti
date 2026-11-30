@@ -208,14 +208,6 @@ class EditorRoomController extends AppController
 
 	private function resolveSiteId(int|string|null $targetSiteId): int
 	{
-		$id = (int) ($targetSiteId ?? 0);
-		if ($id > 0) {
-			return $id;
-		}
-		try {
-			return SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
-		} catch (\Throwable) {
-			return 0;
-		}
+		return max(0, (int) ($targetSiteId ?? 0));
 	}
 }

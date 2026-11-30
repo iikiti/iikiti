@@ -795,12 +795,26 @@ export function duplicateBlockIds() {
 	return duplicateUserIds(get(tree));
 }
 
+/** @type {{ nodeId: string|null, at: number }} */
+let lastNodeUpdate = { nodeId: null, at: 0 };
+
 /**
  * @param {string} id
  * @param {Partial<BlockNode>} patch
  */
 export function updateNode(id, patch) {
-	state.update((s) => ({ ...s, tree: updateRecursive(s.tree, id, patch), dirty: true }));
+	const now = Date.now();
+	const coalesce = lastNodeUpdate.nodeId === id && now - lastNodeUpdate.at < 400;
+	lastNodeUpdate = { nodeId: id, at: now };
+	state.update((s) => {
+		const nextTree = updateRecursive(s.tree, id, patch);
+		if (coalesce && s.history.length > 0 && s.historyPos === s.history.length - 1) {
+			const nextHistory = s.history.slice();
+			nextHistory[s.historyPos] = nextTree;
+			return { ...s, tree: nextTree, dirty: true, history: nextHistory };
+		}
+		return pushHistory(s, nextTree);
+	});
 }
 
 /**
@@ -900,11 +914,16 @@ async function runSaveDraft() {
 					message: 'Another save or revision restore updated this draft. Reload the latest draft before saving.',
 				});
 			}
-			notifications.notify({ message: data.conflict ? 'Block draft conflict – reload and retry.' : 'Block draft save failed', type: 'error' });
+			notifications.notify({
+				message: data.conflict
+					? 'Block draft conflict – reload and retry.'
+					: (data.error ? String(data.error) : 'Block draft save failed'),
+				type: 'error',
+			});
 			return data;
 		}
 		blockSaved = true;
-		state.update((st) => ({ ...st, dirty: false, version: Number(data.version || st.version) }));
+		state.update((st) => ({ ...st, dirty: st.tree !== current.tree, version: Number(data.version || st.version) }));
 	}
 
 	current = get(state);
@@ -936,7 +955,7 @@ export async function publish() {
 	publishInFlight = true;
 	try {
 		let current = get(state);
-		if (current.dirty) {
+		while (current.dirty) {
 			const saved = await saveDraft();
 			if (!saved.ok || saved.conflict) return false;
 			current = get(state);
@@ -1021,17 +1040,22 @@ export async function publish() {
 }
 
 async function saveSettingsDraft(current) {
-	const res = await fetch(`${get(apiBase)}/editor/settings/save`, {
-		method: 'POST',
-		credentials: 'same-origin',
-		headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
-		body: JSON.stringify({
-			targetType: current.config['settingsContextType'],
-			targetId: current.config['settingsContextId'],
-			settings: current.settingsValues,
-			version: current.settingsVersion,
-		}),
-	});
+	let res;
+	try {
+		res = await fetch(`${get(apiBase)}/editor/settings/save`, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
+			body: JSON.stringify({
+				targetType: current.config['settingsContextType'],
+				targetId: current.config['settingsContextId'],
+				settings: current.settingsValues,
+				version: current.settingsVersion,
+			}),
+		});
+	} catch {
+		return { ok: false, error: 'Network error while saving settings draft.' };
+	}
 	const data = await res.json().catch(() => ({ ok: false }));
 	if (!res.ok || data.conflict) return data;
 	state.update((st) => ({
@@ -1166,16 +1190,21 @@ export async function reopenArchivedPublishing() {
 }
 
 async function publishSettings(current) {
-	const res = await fetch(`${get(apiBase)}/editor/settings/publish`, {
-		method: 'POST',
-		credentials: 'same-origin',
-		headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
-		body: JSON.stringify({
-			targetType: current.config['settingsContextType'],
-			targetId: current.config['settingsContextId'],
-			version: current.settingsVersion,
-		}),
-	});
+	let res;
+	try {
+		res = await fetch(`${get(apiBase)}/editor/settings/publish`, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
+			body: JSON.stringify({
+				targetType: current.config['settingsContextType'],
+				targetId: current.config['settingsContextId'],
+				version: current.settingsVersion,
+			}),
+		});
+	} catch {
+		return { ok: false, error: 'Network error while publishing settings.' };
+	}
 	const data = await res.json().catch(() => ({ ok: false }));
 	if (!res.ok || data.conflict) return data;
 	state.update((st) => ({
@@ -1279,6 +1308,9 @@ export async function fetchReusableBlocks(kind = null, q = '') {
 			return data.items;
 		}
 		return [];
+	} catch {
+		notifications.notify({ message: 'Failed to load reusable blocks.', type: 'error' });
+		return [];
 	} finally {
 		reusableBlocksLoading.set(false);
 	}
@@ -1314,19 +1346,26 @@ export async function saveReusableBlock(payload) {
 	if (normalizedKind === 'synced' && data.id) {
 		const pathInfo = pathToNode(payload.nodeId);
 		const isAtRegionRoot = Boolean(pathInfo && pathInfo.path.length === 1);
-		const syncedId = makeBlockId();
-		/** @type {BlockNode} */
-		const syncedNode = {
-			id: syncedId,
-			type: 'synced_component',
-			content: { componentId: Number(data.id) },
-			element: {},
-		};
-		const replacement = isAtRegionRoot
-			? [{ id: makeBlockId(), type: 'container', content: {}, element: {}, children: [syncedNode] }]
-			: [syncedNode];
-		state.update((s) => pushHistory(s, replaceNodeInTree(s.tree, payload.nodeId, replacement)));
-		select(syncedId);
+		const parentNode = pathInfo && pathInfo.path.length >= 2 ? pathInfo.path[pathInfo.path.length - 2] : null;
+		const canReplace = isAtRegionRoot || !parentNode
+			|| canPlaceBlock({ tree: get(state).tree, blockTypes: get(state).blockTypes, type: 'synced_component', parentId: parentNode.id, position: 0 });
+		if (!canReplace) {
+			notifications.notify({ type: 'warning', message: `Saved Synced Component "${data.title}", but left the original block in place because synced components are not allowed inside "${parentNode.type}".` });
+		} else {
+			const syncedId = makeBlockId();
+			/** @type {BlockNode} */
+			const syncedNode = {
+				id: syncedId,
+				type: 'synced_component',
+				content: { componentId: Number(data.id) },
+				element: {},
+			};
+			const replacement = isAtRegionRoot
+				? [{ id: makeBlockId(), type: 'container', content: {}, element: {}, children: [syncedNode] }]
+				: [syncedNode];
+			state.update((s) => pushHistory(s, replaceNodeInTree(s.tree, payload.nodeId, replacement)));
+			select(syncedId);
+		}
 	}
 
 	await fetchReusableBlocks();
@@ -1411,33 +1450,47 @@ export async function expandReusableBlock(componentId) {
 	return data.nodes;
 }
 
+/** @type {Set<string>} */
+const detachingNodes = new Set();
+
 /**
  * @param {string} nodeId
  */
 export async function detachSyncedComponent(nodeId) {
+	if (detachingNodes.has(nodeId)) return false;
 	const node = searchNode(nodeId);
 	if (!node || node.type !== 'synced_component') return false;
 	const componentId = Number(node.content?.componentId ?? 0);
 	if (!componentId) return false;
+	detachingNodes.add(nodeId);
 	let expanded;
 	try {
 		expanded = await expandReusableBlock(componentId);
 	} catch (err) {
+		detachingNodes.delete(nodeId);
 		notifications.notify({ type: 'error', message: err instanceof Error ? err.message : 'Failed to detach synced component.' });
 		return false;
 	}
-	if (expanded.length === 0) {
-		deleteBlock(nodeId);
+	try {
+		const currentNode = searchNode(nodeId);
+		if (!currentNode || currentNode.type !== 'synced_component') {
+			return false;
+		}
+		if (expanded.length === 0) {
+			deleteBlock(nodeId);
+			return true;
+		}
+		const pathInfo = pathToNode(nodeId);
+		const isAtRegionRoot = Boolean(pathInfo && pathInfo.path.length === 1);
+		const cloned = expanded.map((n) => cloneForPaste(n, makeBlockId));
+		const replacement = isAtRegionRoot
+			? cloned.map((n) => (n.type === 'container' ? n : { id: makeBlockId(), type: 'container', content: {}, element: {}, children: [n] }))
+			: cloned;
+		state.update((s) => pushHistory(s, replaceNodeInTree(s.tree, nodeId, replacement)));
+		if (replacement[0]?.id) select(replacement[0].id);
+		notifications.notify({ type: 'info', message: 'Detached Synced Component into local blocks.' });
 		return true;
+	} finally {
+		detachingNodes.delete(nodeId);
 	}
-	const pathInfo = pathToNode(nodeId);
-	const isAtRegionRoot = Boolean(pathInfo && pathInfo.path.length === 1);
-	const cloned = expanded.map((n) => cloneForPaste(n, makeBlockId));
-	const replacement = isAtRegionRoot
-		? cloned.map((n) => (n.type === 'container' ? n : { id: makeBlockId(), type: 'container', content: {}, element: {}, children: [n] }))
-		: cloned;
-	state.update((s) => pushHistory(s, replaceNodeInTree(s.tree, nodeId, replacement)));
-	if (replacement[0]?.id) select(replacement[0].id);
-	notifications.notify({ type: 'info', message: 'Detached Synced Component into local blocks.' });
-	return true;
 }

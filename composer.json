@@ -71,6 +71,7 @@
         "twig/twig": "^3.24"
     },
     "require-dev": {
+        "brianium/paratest": "^7.30",
         "doctrine/doctrine-fixtures-bundle": "*",
         "doctrine/persistence": "*",
         "friendsofphp/php-cs-fixer": "^3.95",
@@ -80,7 +81,6 @@
         "phpstan/phpstan-doctrine": "^2.0",
         "phpstan/phpstan-symfony": "^2.0",
         "phpunit/phpunit": "^13.1",
-        "psalm/attributes": "*",
         "roave/security-advisories": "dev-latest",
         "symfony/browser-kit": "^8.2",
         "symfony/css-selector": "^8.2",
@@ -89,9 +89,7 @@
         "symfony/phpunit-bridge": "^8.2",
         "symfony/stopwatch": "^8.2",
         "symfony/var-dumper": "^8.2",
-        "symfony/web-profiler-bundle": "^8.2",
-        "vimeo/psalm": "^6.16",
-        "weirdan/doctrine-psalm-plugin": "^2.10"
+        "symfony/web-profiler-bundle": "^8.2"
     },
     "config": {
         "optimize-autoloader": true,
@@ -149,7 +147,30 @@
             "@auto-scripts"
         ],
 		"test": [
-            "XDEBUG_MODE=develop,coverage,profile,trace phpunit"
+			"Composer\\Config::disableProcessTimeout",
+			"XDEBUG_MODE=off php -d opcache.enable_cli=1 vendor/bin/phpunit"
+		],
+		"test:unit": [
+			"XDEBUG_MODE=off php -d opcache.enable_cli=1 vendor/bin/phpunit --testsuite=unit"
+		],
+		"test:integration": [
+			"Composer\\Config::disableProcessTimeout",
+			"XDEBUG_MODE=off php -d opcache.enable_cli=1 vendor/bin/phpunit --testsuite=integration"
+		],
+		"test:parallel:prepare": [
+			"php tools/test/prepare-paratest-dbs.php"
+		],
+		"test:parallel": [
+			"Composer\\Config::disableProcessTimeout",
+			"XDEBUG_MODE=off php -d opcache.enable_cli=1 vendor/bin/paratest --processes=16"
+		],
+		"test:coverage": [
+			"Composer\\Config::disableProcessTimeout",
+			"XDEBUG_MODE=coverage php vendor/bin/phpunit"
+		],
+		"test:profile": [
+			"Composer\\Config::disableProcessTimeout",
+			"XDEBUG_MODE=profile php vendor/bin/phpunit"
 		],
 		"lint:container": [
 			"php bin/console lint:container"
@@ -165,9 +186,6 @@
 		],
 		"phpstan:tests": [
 			"phpstan analyse tests --memory-limit=1G"
-		],
-		"psalm": [
-			"psalm --memory-limit=2G"
 		],
 		"cs:check": [
 			"php-cs-fixer fix --dry-run --diff"

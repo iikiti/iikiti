@@ -1,0 +1,5 @@
+security:
+    password_hashers:
+        iikiti\CMS\Entity\Object\User:
+            algorithm: bcrypt
+            cost: 4

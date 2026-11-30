@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace iikiti\CMS\Content\Revision;
 
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\CustomContentEntry;
+use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\PermissionChecker;
@@ -32,12 +34,21 @@ final readonly class ContentAccessPolicy
 				$this->permissionChecker->canAccess($user, 'Page', $action);
 		}
 		if ('reusable_block' === $contextType) {
+			if ('read' === $action) {
+				return $this->permissionChecker->canAccess($user, 'ReusableBlock', 'read') ||
+					$this->permissionChecker->canAccess($user, 'Template', 'read') ||
+					$this->permissionChecker->canAccess($user, 'Page', 'read');
+			}
+
 			return $this->permissionChecker->canAccess($user, 'ReusableBlock', $action) ||
-				$this->permissionChecker->canAccess($user, 'Template', $action) ||
-				$this->permissionChecker->canAccess($user, 'Page', $action);
+				$this->permissionChecker->canAccess($user, 'Template', $action);
 		}
-		if (in_array($contextType, ['page', 'object'], true)) {
+		if ('page' === $contextType) {
 			return $this->permissionChecker->canAccess($user, 'Page', $action);
+		}
+		if ('object' === $contextType) {
+			return $this->permissionChecker->canAccess($user, 'Page', $action) ||
+				$this->permissionChecker->canAccess($user, 'CustomContentEntry', $action);
 		}
 
 		return false;
@@ -54,7 +65,7 @@ final readonly class ContentAccessPolicy
 			}
 		}
 
-		if ('read' !== $action && 0 === $targetSiteId && in_array($contextType, ['template', 'reusable_block'], true)) {
+		if ('read' !== $action && 0 === $targetSiteId) {
 			if (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
 				return false;
 			}
@@ -65,12 +76,27 @@ final readonly class ContentAccessPolicy
 				$this->permissionChecker->canAccess($user, 'Page', $action, $target);
 		}
 		if ('reusable_block' === $contextType) {
+			if ('read' === $action) {
+				return $this->permissionChecker->canAccess($user, 'ReusableBlock', 'read', $target) ||
+					$this->permissionChecker->canAccess($user, 'Template', 'read', $target) ||
+					$this->permissionChecker->canAccess($user, 'Page', 'read', $target);
+			}
+
 			return $this->permissionChecker->canAccess($user, 'ReusableBlock', $action, $target) ||
-				$this->permissionChecker->canAccess($user, 'Template', $action, $target) ||
-				$this->permissionChecker->canAccess($user, 'Page', $action, $target);
+				$this->permissionChecker->canAccess($user, 'Template', $action, $target);
 		}
-		if (in_array($contextType, ['page', 'object'], true)) {
-			return $this->permissionChecker->canAccess($user, 'Page', $action, $target);
+		if ('page' === $contextType) {
+			return $target instanceof Page && $this->permissionChecker->canAccess($user, 'Page', $action, $target);
+		}
+		if ('object' === $contextType) {
+			if ($target instanceof CustomContentEntry) {
+				return $this->permissionChecker->canAccess($user, 'CustomContentEntry', $action, $target);
+			}
+			if ($target instanceof Page) {
+				return $this->permissionChecker->canAccess($user, 'Page', $action, $target);
+			}
+
+			return false;
 		}
 
 		return false;

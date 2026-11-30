@@ -25,7 +25,52 @@
 	let error = $state('');
 	let notice = $state('');
 	let editing = $state<{ id?: number; title: string; slug: string; values: Record<string, unknown> } | null>(null);
+	let jsonDrafts = $state<Record<string, string>>({});
 	let loadSeq = 0;
+
+	function isPlainObject(val: unknown): val is Record<string, unknown> {
+		return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+	}
+
+	function readLocalizedOrScalar(val: unknown): string {
+		if (val === null || val === undefined) return '';
+		if (isPlainObject(val)) {
+			const keys = Object.keys(val);
+			if (keys.length === 0) return '';
+			const first = val[keys[0]];
+			return typeof first === 'string' || typeof first === 'number' ? String(first) : JSON.stringify(val);
+		}
+		return String(val);
+	}
+
+	function writeLocalizedOrScalar(field: Record<string, any>, nextVal: string) {
+		if (!editing) return;
+		const prev = editing.values[field.name];
+		if (field.localized && isPlainObject(prev)) {
+			const keys = Object.keys(prev);
+			const localeKey = keys[0] ?? 'en';
+			editing.values[field.name] = { ...prev, [localeKey]: nextVal };
+		} else {
+			editing.values[field.name] = nextVal;
+		}
+	}
+
+	function formatIdList(val: unknown): string {
+		if (Array.isArray(val)) return val.join(', ');
+		if (typeof val === 'number' || typeof val === 'string') return String(val);
+		return '';
+	}
+
+	function parseIdList(raw: string): number[] | number | null {
+		const parts = raw
+			.split(',')
+			.map((s) => s.trim())
+			.filter(Boolean)
+			.map((s) => Number(s))
+			.filter((n) => Number.isInteger(n) && n > 0);
+		if (parts.length === 0) return null;
+		return parts.length === 1 ? parts[0] : parts;
+	}
 
 	async function load() {
 		if (!typeSlug) {
@@ -51,37 +96,68 @@
 	}
 
 	function startNew() {
+		jsonDrafts = {};
 		editing = { title: '', slug: '', values: {} };
 	}
 
 	function startEdit(item: EntryItem) {
 		const snapValues = $state.snapshot(item.values);
+		const values = snapValues && typeof snapValues === 'object' ? structuredClone(snapValues) : {};
+		const drafts: Record<string, string> = {};
+		for (const field of contentType?.fields ?? []) {
+			if (field.type === 'json') {
+				drafts[field.name] = values[field.name] !== undefined && values[field.name] !== null
+					? JSON.stringify(values[field.name], null, 2)
+					: '';
+			}
+		}
+		jsonDrafts = drafts;
 		editing = {
 			id: item.id,
 			title: item.title ?? '',
 			slug: item.slug ?? '',
-			values: snapValues && typeof snapValues === 'object' ? structuredClone(snapValues) : {},
+			values,
 		};
 	}
 
 	async function saveEntry(event: SubmitEvent) {
 		event.preventDefault();
 		if (!editing || !typeSlug || saving) return;
-		saving = true;
 		error = '';
 		notice = '';
+		const payloadValues: Record<string, unknown> = { ...editing.values };
+		for (const field of contentType?.fields ?? []) {
+			if (field.type === 'json') {
+				const raw = (jsonDrafts[field.name] ?? '').trim();
+				if (raw === '') {
+					payloadValues[field.name] = null;
+				} else {
+					try {
+						payloadValues[field.name] = JSON.parse(raw);
+					} catch {
+						error = `Field "${field.label || field.name}" must contain valid JSON.`;
+						return;
+					}
+				}
+			}
+		}
+		saving = true;
 		try {
 			if (editing.id) {
 				await api.put(`/admin/content-entries/${encodeURIComponent(typeSlug)}/${editing.id}`, {
 					title: editing.title,
-					values: editing.values,
+					values: payloadValues,
 				});
 				notice = 'Entry updated.';
 			} else {
-				await api.post(`/admin/content-entries/${encodeURIComponent(typeSlug)}`, editing);
+				await api.post(`/admin/content-entries/${encodeURIComponent(typeSlug)}`, {
+					...editing,
+					values: payloadValues,
+				});
 				notice = 'Entry created.';
 			}
 			editing = null;
+			jsonDrafts = {};
 			await load();
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to save entry';
@@ -162,11 +238,50 @@
 						<RichTextEditor
 							id="cce-{field.name}"
 							ariaLabelledBy="cce-{field.name}-label"
-							value={String(editing.values[field.name] ?? '')}
-							onchange={(html: string) => { if (editing) editing.values[field.name] = html; }}
+							value={readLocalizedOrScalar(editing.values[field.name])}
+							onchange={(html: string) => writeLocalizedOrScalar(field, html)}
 						/>
 					{:else if field.type === 'textarea'}
-						<textarea id="cce-{field.name}" rows="3" required={Boolean(field.required)} value={String(editing.values[field.name] ?? '')} oninput={(e) => { if (editing) editing.values[field.name] = (e.currentTarget as HTMLTextAreaElement).value; }}></textarea>
+						<textarea id="cce-{field.name}" rows="3" required={Boolean(field.required)} value={readLocalizedOrScalar(editing.values[field.name])} oninput={(e) => writeLocalizedOrScalar(field, (e.currentTarget as HTMLTextAreaElement).value)}></textarea>
+					{:else if field.type === 'json'}
+						<textarea
+							id="cce-{field.name}"
+							rows="4"
+							style="font-family:monospace;"
+							placeholder={'{"key":"value"}'}
+							value={jsonDrafts[field.name] ?? ''}
+							oninput={(e) => { jsonDrafts[field.name] = (e.currentTarget as HTMLTextAreaElement).value; }}
+						></textarea>
+					{:else if field.type === 'multiselect'}
+						{@const selectedList = Array.isArray(editing.values[field.name]) ? (editing.values[field.name] as unknown[]).map(String) : []}
+						<div id="cce-{field.name}" style="display:flex;gap:10px;flex-wrap:wrap;">
+							{#each field.options ?? [] as opt}
+								{@const optStr = String(opt)}
+								<label style="display:flex;align-items:center;gap:4px;">
+									<input
+										type="checkbox"
+										checked={selectedList.includes(optStr)}
+										onchange={(e) => {
+											if (!editing) return;
+											const checked = (e.currentTarget as HTMLInputElement).checked;
+											const next = checked
+												? [...new Set([...selectedList, optStr])]
+												: selectedList.filter((v) => v !== optStr);
+											editing.values[field.name] = next;
+										}}
+									/>
+									<span>{optStr}</span>
+								</label>
+							{/each}
+						</div>
+					{:else if field.type === 'media' || field.type === 'relation' || field.type === 'taxonomy'}
+						<input
+							id="cce-{field.name}"
+							type="text"
+							placeholder="Comma-separated IDs (e.g. 12, 15)"
+							value={formatIdList(editing.values[field.name])}
+							oninput={(e) => { if (editing) editing.values[field.name] = parseIdList((e.currentTarget as HTMLInputElement).value); }}
+						/>
 					{:else if field.type === 'select'}
 						<select id="cce-{field.name}" required={Boolean(field.required)} value={String(editing.values[field.name] ?? '')} onchange={(e) => { if (editing) editing.values[field.name] = (e.currentTarget as HTMLSelectElement).value; }}>
 							<option value="">— Select —</option>
@@ -192,8 +307,8 @@
 							id="cce-{field.name}"
 							type={field.type === 'email' ? 'email' : field.type === 'url' ? 'url' : field.type === 'date' ? 'date' : field.type === 'datetime' ? 'datetime-local' : 'text'}
 							required={Boolean(field.required)}
-							value={String(editing.values[field.name] ?? '')}
-							oninput={(e) => { if (editing) editing.values[field.name] = (e.currentTarget as HTMLInputElement).value; }}
+							value={readLocalizedOrScalar(editing.values[field.name])}
+							oninput={(e) => writeLocalizedOrScalar(field, (e.currentTarget as HTMLInputElement).value)}
 						/>
 					{/if}
 				</div>

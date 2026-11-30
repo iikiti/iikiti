@@ -103,6 +103,8 @@ final class DraftPublishWorkflow implements LocaleAwareSaveWorkflowInterface
 			$violation = $validator->validate($tree);
 			if (null !== $violation) {
 				return [
+					'ok' => false,
+					'status' => 422,
 					'conflict' => false,
 					'error' => $violation->message,
 					'violations' => [$violation->toArray()],
@@ -132,16 +134,22 @@ final class DraftPublishWorkflow implements LocaleAwareSaveWorkflowInterface
 		if ($objectSiteId > 0 && $currentSiteId > 0 && $objectSiteId !== $currentSiteId && (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user))) {
 			return ['ok' => false, 'version' => 0, 'conflict' => false, 'error' => 'Cross-site modification is forbidden.'];
 		}
-		if (0 === $objectSiteId && in_array($contextType, ['template', 'reusable_block'], true)) {
+		if (0 === $objectSiteId) {
 			if (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
 				return ['ok' => false, 'version' => 0, 'conflict' => false, 'error' => 'Global objects can only be modified by a global administrator.'];
 			}
+		}
+
+		if (null !== $contentLocale && '' !== $contentLocale && !$object instanceof Page) {
+			return ['ok' => false, 'version' => 0, 'conflict' => false, 'error' => 'Localized block editing is only supported on Page objects.'];
 		}
 
 		foreach ($this->contextValidators as $validator) {
 			$violation = $validator->validateForContext($tree, $contextType, $contextId, $objectSiteId);
 			if (null !== $violation) {
 				return [
+					'ok' => false,
+					'status' => 422,
 					'conflict' => false,
 					'error' => $violation->message,
 					'violations' => [$violation->toArray()],
@@ -159,7 +167,7 @@ final class DraftPublishWorkflow implements LocaleAwareSaveWorkflowInterface
 		}
 
 		[$draftKey, $publishedKey] = $this->propertyKeys($contextType);
-		if (null !== $contentLocale && '' !== $contentLocale && $object instanceof Page) {
+		if (null !== $contentLocale && '' !== $contentLocale) {
 			$localesMap = $object->getProperties()->get('dynamic_blocks_draft_locales')?->getValue();
 			$localesMap = is_array($localesMap) ? $localesMap : [];
 			$localesMap[$contentLocale] = $tree;
@@ -208,14 +216,18 @@ final class DraftPublishWorkflow implements LocaleAwareSaveWorkflowInterface
 		if ($objectSiteId > 0 && $currentSiteId > 0 && $objectSiteId !== $currentSiteId && (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user))) {
 			return ['ok' => false, 'error' => 'Cross-site publication is forbidden.'];
 		}
-		if (0 === $objectSiteId && in_array($contextType, ['template', 'reusable_block'], true)) {
+		if (0 === $objectSiteId) {
 			if (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
 				return ['ok' => false, 'error' => 'Global objects can only be published by a global administrator.'];
 			}
 		}
 
+		if (null !== $contentLocale && '' !== $contentLocale && !$object instanceof Page) {
+			return ['ok' => false, 'error' => 'Localized block publishing is only supported on Page objects.'];
+		}
+
 		[$draftKey, $publishedKey] = $this->propertyKeys($contextType);
-		if (null !== $contentLocale && '' !== $contentLocale && $object instanceof Page) {
+		if (null !== $contentLocale && '' !== $contentLocale) {
 			$draftLocales = $object->getProperties()->get('dynamic_blocks_draft_locales')?->getValue();
 			$liveLocales = $object->getProperties()->get('dynamic_blocks_locales')?->getValue();
 			$liveLocales = is_array($liveLocales) ? $liveLocales : [];

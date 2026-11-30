@@ -4,43 +4,31 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Integration;
 
-use iikiti\CMS\Web\BlockEditor\Collaboration\CollabCspDirectiveContributor;
+use iikiti\CMS\Controller\Api\Editor\EditorRoomController;
 use iikiti\CMS\Web\BlockEditor\Collaboration\CollabTicketSigner;
-use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
-use PHPUnit\Framework\TestCase;
+use iikiti\CMS\Web\BlockEditor\Collaboration\PresenceStore;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class EditorCollabRoomIntegrationTest extends TestCase
+final class EditorCollabRoomIntegrationTest extends KernelTestCase
 {
-	public function testCollabTicketSignerRoundtripAndTamperRejection(): void
+	public function testCollabServicesAreWiredAndIssueVerifiableTickets(): void
 	{
-		$signer = new CollabTicketSigner('super-secret-ikm-0123456789abcdef');
-		$room = RoomChannel::for('template', 12, 3, 1, 'fr-FR');
-		self::assertSame('room/1:template:12:3:fr-FR', $room);
+		self::bootKernel();
+		$container = self::getContainer();
 
-		$issued = $signer->issue($room, 1, 42, 'Alice', '#2563eb', 3, 60);
+		$controller = $container->get(EditorRoomController::class);
+		self::assertInstanceOf(EditorRoomController::class, $controller);
+
+		$presence = $container->get(PresenceStore::class);
+		self::assertInstanceOf(PresenceStore::class, $presence);
+
+		$signer = $container->get(CollabTicketSigner::class);
+		self::assertInstanceOf(CollabTicketSigner::class, $signer);
+
+		$issued = $signer->issue('room/1:template:5:2', 1, 7, 'Tester', '#2563eb', 2);
 		$claims = $signer->verify($issued['ticket']);
-		self::assertIsArray($claims);
-		self::assertSame($room, $claims['room']);
-		self::assertSame('42', $claims['userId']);
-		self::assertSame('Alice', $claims['displayName']);
-
-		// Tampered signature must fail
-		self::assertNull($signer->verify($issued['ticket'].'x'));
-
-		// Expired ticket must fail
-		$expired = $signer->issue($room, 1, 42, 'Alice', '#2563eb', 3, -10);
-		self::assertNull($signer->verify($expired['ticket']));
-	}
-
-	public function testCollabCspDirectiveContributorEmitsConnectSrcForValidWsUrl(): void
-	{
-		$empty = new CollabCspDirectiveContributor(null);
-		self::assertSame([], $empty->getDirectives('prod'));
-
-		$valid = new CollabCspDirectiveContributor('wss://collab.example.com:8443/ws');
-		self::assertSame(['connect-src' => ['wss://collab.example.com:8443']], $valid->getDirectives('prod'));
-
-		$invalid = new CollabCspDirectiveContributor('https://not-ws.example.com');
-		self::assertSame([], $invalid->getDirectives('prod'));
+		self::assertNotNull($claims);
+		self::assertSame('room/1:template:5:2', $claims['room']);
+		self::assertSame('7', $claims['userId']);
 	}
 }

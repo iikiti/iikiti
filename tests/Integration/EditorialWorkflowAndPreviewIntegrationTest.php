@@ -20,6 +20,7 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Mcp\McpApiEndpointCatalog;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\PageRepository;
+use iikiti\CMS\Tests\Support\TestPartitionManager;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -43,6 +44,7 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 	protected function setUp(): void
 	{
 		$this->client = static::createClient();
+		$this->client->disableReboot();
 		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
 	}
@@ -52,17 +54,24 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 		if ($this->connection->isTransactionActive()) {
 			$this->connection->rollBack();
 		}
-		foreach ($this->createdSiteIds as $siteId) {
-			$this->connection->executeStatement(sprintf('DELETE FROM %s.content_preview_links WHERE site_id = :sid', self::SCHEMA), ['sid' => $siteId]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s.content_publishing_states WHERE site_id = :sid', self::SCHEMA), ['sid' => $siteId]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s.workflow_definition_sites WHERE site_id = :sid', self::SCHEMA), ['sid' => $siteId]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s.workflow_instances WHERE site_id = :sid', self::SCHEMA), ['sid' => $siteId]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s.content_workflow_policies WHERE site_id = :sid', self::SCHEMA), ['sid' => $siteId]);
+		if ([] !== $this->createdSiteIds) {
+			$siteList = implode(',', array_map('intval', $this->createdSiteIds));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.content_preview_links WHERE site_id IN (%s)', self::SCHEMA, $siteList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.content_publishing_states WHERE site_id IN (%s)', self::SCHEMA, $siteList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.workflow_definition_sites WHERE site_id IN (%s)', self::SCHEMA, $siteList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.workflow_instances WHERE site_id IN (%s)', self::SCHEMA, $siteList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.content_workflow_policies WHERE site_id IN (%s)', self::SCHEMA, $siteList));
 		}
-		foreach (array_reverse($this->createdIds) as $id) {
-			$this->connection->executeStatement(sprintf('DELETE FROM %s.audit_log_entries WHERE user_id = :id OR object_id = :id', self::SCHEMA), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s.object_properties WHERE object_id = :id', self::SCHEMA), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s.object_lookup WHERE id = :id', self::SCHEMA), ['id' => $id]);
+		if ([] !== $this->createdIds) {
+			$idList = implode(',', array_map('intval', $this->createdIds));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s.audit_log_entries WHERE user_id IN (%s) OR object_id IN (%s)', self::SCHEMA, $idList, $idList));
+			foreach (array_reverse($this->createdIds) as $id) {
+				$this->connection->executeStatement(sprintf('DELETE FROM %s.object_properties WHERE object_id = :id', self::SCHEMA), ['id' => $id]);
+				$this->connection->executeStatement(sprintf('DELETE FROM %s.object_lookup WHERE id = :id', self::SCHEMA), ['id' => $id]);
+			}
+		}
+		if ([] !== $this->createdSiteIds) {
+			TestPartitionManager::dropSitePartitions($this->connection, new DatabaseTableNameResolver($this->connection, self::SCHEMA), $this->createdSiteIds);
 		}
 		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
 		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
@@ -268,7 +277,7 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 		$user->setProperties(new ArrayCollection());
 		$user->setProperty('username', $prefix.'-'.bin2hex(random_bytes(4)));
 		$user->setProperty('email', $prefix.'-'.bin2hex(random_bytes(4)).'@example.test');
-		$user->setProperty('password', password_hash('Secret123!', PASSWORD_BCRYPT));
+		$user->setProperty('password', password_hash('Secret123!', PASSWORD_BCRYPT, ['cost' => 4]));
 		$user->setProperty('roles', $siteId > 0 ? [$siteId => $roles] : [0 => $roles]);
 		$this->entityManager->persist($user);
 		$this->entityManager->flush();

@@ -25,6 +25,18 @@ class ContentTypeDefinitionRepository extends ObjectRepository
 	}
 
 	/** @return list<ContentTypeDefinition> */
+	public function findAllWithProperties(): array
+	{
+		/** @var list<ContentTypeDefinition> */
+		return $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])
+			->leftJoin('ct.properties', 'props')
+			->addSelect('props')
+			->orderBy('ct.id', 'ASC')
+			->getQuery()
+			->getResult();
+	}
+
+	/** @return list<ContentTypeDefinition> */
 	public function findAvailableForSite(int $siteId): array
 	{
 		/** @var list<ContentTypeDefinition> */

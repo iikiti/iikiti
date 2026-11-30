@@ -407,5 +407,33 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		self::assertSame(SearchParams::MODE_SEMANTIC, $semanticResult->mode);
 		self::assertCount(1, $semanticResult->hits);
 		self::assertSame($page->getId(), $semanticResult->hits[0]->id);
+
+		// Unpublished & expired pages must be excluded/evicted from search results.
+		$draftPage = new Page();
+		$draftPage->setSite($site);
+		$draftPage->setCreatorId(0);
+		$draftPage->setCreatedDate($now);
+		$draftPage->setIsPublished(false);
+		$draftPage->setProperties(new ArrayCollection());
+		$draftPage->setProperty('title', 'Unpublished Retreat secret');
+		$this->entityManager->persist($draftPage);
+
+		$expiredPage = new Page();
+		$expiredPage->setSite($site);
+		$expiredPage->setCreatorId(0);
+		$expiredPage->setCreatedDate($now);
+		$expiredPage->setIsPublished(true);
+		$expiredPage->setUnpublishAt($now->modify('-1 hour'));
+		$expiredPage->setProperties(new ArrayCollection());
+		$expiredPage->setProperty('title', 'Expired Retreat notice');
+		$this->entityManager->persist($expiredPage);
+		$this->entityManager->flush();
+
+		$lexicalParams = (new SearchParams())->withAssetAccess($site->getId(), false, false, ['page']);
+		$afterHits = $lexical->search($index, $lexicalParams, 'Retreat');
+		$hitIds = array_map(static fn ($h): string => (string) $h->id, $afterHits->hits);
+		self::assertContains((string) $page->getId(), $hitIds);
+		self::assertNotContains((string) $draftPage->getId(), $hitIds);
+		self::assertNotContains((string) $expiredPage->getId(), $hitIds);
 	}
 }

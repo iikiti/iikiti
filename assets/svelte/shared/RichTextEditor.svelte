@@ -8,6 +8,7 @@
 		placeholder?: string;
 		readonly?: boolean;
 		yXmlFragment?: any;
+		collabSynced?: boolean;
 		awareness?: any;
 		user?: { name: string; color: string } | null;
 		onchange?: (html: string) => void;
@@ -20,6 +21,7 @@
 		placeholder = 'Write content…',
 		readonly = false,
 		yXmlFragment = null,
+		collabSynced = true,
 		awareness = null,
 		user = null,
 		onchange,
@@ -28,6 +30,7 @@
 	let mountEl = $state<HTMLDivElement | null>(null);
 	let editor = $state<any>(null);
 	let activeFormats = $state<Record<string, boolean>>({});
+	let linkError = $state('');
 	let lastEmittedHtml = '';
 
 	function safeHexColor(raw: unknown): string {
@@ -64,11 +67,13 @@
 		const url = window.prompt('Link URL (https://, mailto:, /path):', prev);
 		if (url === null) return;
 		const trimmed = url.trim();
+		linkError = '';
 		if (trimmed === '') {
 			editor.chain().focus().extendMarkRange('link').unsetLink().run();
 			return;
 		}
 		if (!isAllowedLinkUrl(trimmed)) {
+			linkError = 'Unsafe or unsupported link URL. Use https://, http://, mailto:, or a relative /path.';
 			return;
 		}
 		editor.chain().focus().extendMarkRange('link').setLink({ href: trimmed }).run();
@@ -153,9 +158,12 @@
 
 			const initialClean = sanitizeRichText(value);
 			lastEmittedHtml = initialClean;
-			const shouldSeedFrag = Boolean(frag && frag.length === 0 && initialClean !== '');
+			const shouldSeedFrag = Boolean(frag && collabSynced && frag.length === 0 && initialClean !== '');
 
-			const attrs: Record<string, string> = {};
+			const attrs: Record<string, string> = {
+				role: 'textbox',
+				'aria-multiline': 'true',
+			};
 			if (elId) attrs.id = elId;
 			if (labelledBy) attrs['aria-labelledby'] = labelledBy;
 
@@ -163,7 +171,7 @@
 				element: targetEl,
 				editable: !isReadonly,
 				extensions,
-				editorProps: Object.keys(attrs).length > 0 ? { attributes: attrs } : undefined,
+				editorProps: { attributes: attrs },
 				content: frag ? (shouldSeedFrag ? initialClean : undefined) : initialClean,
 				onUpdate: ({ editor: inst }) => {
 					const clean = sanitizeRichText(inst.getHTML());
@@ -195,6 +203,17 @@
 	});
 
 	$effect(() => {
+		if (!editor || !yXmlFragment || !collabSynced) return;
+		if (yXmlFragment.length === 0 && editor.isEmpty) {
+			const next = sanitizeRichText(value);
+			if (next !== '') {
+				lastEmittedHtml = next;
+				editor.commands.setContent(next, { emitUpdate: false });
+			}
+		}
+	});
+
+	$effect(() => {
 		if (!editor || yXmlFragment) return;
 		const next = sanitizeRichText(value);
 		if (next !== lastEmittedHtml && next !== sanitizeRichText(editor.getHTML())) {
@@ -222,6 +241,9 @@
 		</div>
 	{/if}
 	<div class="iikiti-richtext__surface" bind:this={mountEl}></div>
+	{#if linkError}
+		<p class="iikiti-richtext__error" role="alert" style="margin:0;padding:4px 8px;color:#b42318;font-size:0.8rem;">{linkError}</p>
+	{/if}
 </div>
 
 <style>

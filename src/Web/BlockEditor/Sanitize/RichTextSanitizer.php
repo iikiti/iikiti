@@ -175,7 +175,11 @@ final class RichTextSanitizer
 			return null;
 		}
 
-		if (str_starts_with($cleaned, '//') || str_starts_with($cleaned, '/\\')) {
+		if (
+			str_starts_with($cleaned, '//')
+			|| str_starts_with($cleaned, '/\\')
+			|| str_starts_with($cleaned, '\\')
+		) {
 			return null;
 		}
 		if (str_starts_with($cleaned, '/') || str_starts_with($cleaned, '#')) {

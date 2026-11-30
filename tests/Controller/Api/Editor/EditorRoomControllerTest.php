@@ -131,13 +131,15 @@ final class EditorRoomControllerTest extends TestCase
 		$checker = $this->createStub(PermissionChecker::class);
 		$checker->method('canAccess')->willReturn(true);
 		$provider = $this->providerFor($this->templateWithEpoch(4));
+		$presence = $this->presenceStore();
+		$presence->setContentReplaced('template', 5, 4, 2, 'editor');
 
 		$response = $this->controller()->enter(
 			$this->postRequest('/api/editor/room/template/5', ['epoch' => 2]),
 			'template',
 			5,
 			$this->tokenRepo($this->validToken($this->userStub())),
-			$this->presenceStore(),
+			$presence,
 			$checker,
 			new RevisionTargetRegistry([$provider]),
 			mfaGate: $this->mfaAllowedGate(),
@@ -147,6 +149,67 @@ final class EditorRoomControllerTest extends TestCase
 		$payload = json_decode((string) $response->getContent(), true);
 		self::assertSame('stale_epoch', $payload['error']);
 		self::assertSame(4, $payload['epoch']);
+		self::assertIsArray($payload['contentReplaced'] ?? null);
+		self::assertSame('editor', $payload['contentReplaced']['authorLabel'] ?? null);
+	}
+
+	public function testRejectsMfaPendingSessionWith401(): void
+	{
+		$checker = $this->createStub(PermissionChecker::class);
+		$checker->method('canAccess')->willReturn(true);
+		$sec = $this->createStub(Security::class);
+		$sec->method('isGranted')->willReturn(false);
+		$mfaGate = new MfaAuthenticationGate($sec, $this->createStub(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class));
+
+		$response = $this->controller()->enter(
+			$this->postRequest('/api/editor/room/template/5'),
+			'template',
+			5,
+			$this->tokenRepo($this->validToken($this->userStub())),
+			$this->presenceStore(),
+			$checker,
+			new RevisionTargetRegistry([$this->providerFor($this->templateWithEpoch(1))]),
+			mfaGate: $mfaGate,
+		);
+
+		self::assertSame(Response::HTTP_UNAUTHORIZED, $response->getStatusCode());
+	}
+
+	public function testHeartbeatUpdatesPresenceAndSupportsLocaleAndReusableBlock(): void
+	{
+		$checker = $this->createStub(PermissionChecker::class);
+		$checker->method('canAccess')->willReturn(true);
+		$provider = $this->providerFor($this->templateWithEpoch(4));
+		$presence = $this->presenceStore();
+
+		$response = $this->controller()->heartbeat(
+			$this->postRequest('/api/editor/room/template/5/heartbeat', ['epoch' => 4, 'blockId' => 'blk_1', 'locale' => 'fr-FR']),
+			'template',
+			5,
+			$this->tokenRepo($this->validToken($this->userStub())),
+			$presence,
+			$checker,
+			new RevisionTargetRegistry([$provider]),
+			mfaGate: $this->mfaAllowedGate(),
+		);
+
+		self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+		$payload = json_decode((string) $response->getContent(), true);
+		self::assertSame('room/0:template:5:4:fr-FR', $payload['room']);
+		self::assertSame(4, $payload['epoch']);
+		self::assertCount(1, $payload['presence'] ?? []);
+
+		$stale = $this->controller()->heartbeat(
+			$this->postRequest('/api/editor/room/template/5/heartbeat', ['epoch' => 1]),
+			'template',
+			5,
+			$this->tokenRepo($this->validToken($this->userStub())),
+			$presence,
+			$checker,
+			new RevisionTargetRegistry([$provider]),
+			mfaGate: $this->mfaAllowedGate(),
+		);
+		self::assertSame(Response::HTTP_CONFLICT, $stale->getStatusCode());
 	}
 
 	public function testReturnsRoomTicketAndWsUrlOnSuccess(): void

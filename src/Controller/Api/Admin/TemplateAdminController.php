@@ -13,6 +13,7 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\TemplateRepository;
 use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\CMS\Service\DatabaseCacheManager;
 use iikiti\CMS\Web\Template\TemplateLayoutCatalog;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -99,6 +100,7 @@ class TemplateAdminController extends AppController
 		SiteAccessPolicy $siteAccessPolicy,
 		\iikiti\CMS\Doctrine\DatabaseTableNameResolver $tableNames,
 		?AuditRecorder $auditRecorder = null,
+		?DatabaseCacheManager $cacheManager = null,
 	): JsonResponse {
 		$template = $this->loadReadable($templates, $id);
 		if (!$template instanceof Template) {
@@ -122,26 +124,25 @@ class TemplateAdminController extends AppController
 		if ($templateSiteId > 0) {
 			$params['siteId'] = $templateSiteId;
 		}
-		$refCount = (int) $conn->fetchOne(
-			sprintf(
-				"SELECT COUNT(*) FROM %s p INNER JOIN %s o ON o.id = p.object_id WHERE p.name = 'template_id' AND TRIM(BOTH '\"' FROM p.value::text) = :tplId%s",
-				$propsTable,
-				$objectsTable,
-				$scopeSql,
-			),
-			$params,
-		);
-
 		$force = $request->query->getBoolean('force');
-		if ($refCount > 0 && !$force) {
-			return $this->json([
-				'error' => sprintf('Template is explicitly assigned to %d page(s). Pass ?force=1 to detach and delete.', $refCount),
-				'referencingCount' => $refCount,
-			], Response::HTTP_CONFLICT);
-		}
 
-		$conn->transactional(static function () use ($conn, $entityManager, $template, $refCount, $propsTable, $objectsTable, $scopeSql, $params): void {
-			if ($refCount > 0) {
+		$conflictCount = $conn->transactional(static function () use ($conn, $entityManager, $template, $force, $propsTable, $objectsTable, $scopeSql, $params): int {
+			if (!$force) {
+				$refCount = (int) $conn->fetchOne(
+					sprintf(
+						"SELECT COUNT(*) FROM %s p INNER JOIN %s o ON o.id = p.object_id WHERE p.name = 'template_id' AND TRIM(BOTH '\"' FROM p.value::text) = :tplId%s",
+						$propsTable,
+						$objectsTable,
+						$scopeSql,
+					),
+					$params,
+				);
+				if ($refCount > 0) {
+					return $refCount;
+				}
+			}
+
+			if ($force) {
 				$conn->executeStatement(
 					sprintf(
 						"DELETE FROM %s p USING %s o WHERE o.id = p.object_id AND p.name = 'template_id' AND TRIM(BOTH '\"' FROM p.value::text) = :tplId%s",
@@ -155,7 +156,19 @@ class TemplateAdminController extends AppController
 
 			$entityManager->remove($template);
 			$entityManager->flush();
+
+			return 0;
 		});
+
+		if ($conflictCount > 0) {
+			return $this->json([
+				'error' => sprintf('Template is explicitly assigned to %d page(s). Pass ?force=1 to detach and delete.', $conflictCount),
+				'referencingCount' => $conflictCount,
+			], Response::HTTP_CONFLICT);
+		}
+
+		$cacheManager?->bumpGeneration(\iikiti\CMS\Entity\ObjectProperty::class);
+		$cacheManager?->bumpGeneration(\iikiti\CMS\Entity\Object\Page::class);
 
 		$auditRecorder?->record(
 			summary: sprintf('Deleted template #%d (%s)', $id, $template->getTitle() ?? ''),

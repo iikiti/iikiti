@@ -20,6 +20,7 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\CustomContentEntryRepository;
 use iikiti\CMS\Repository\Object\PageRepository;
+use iikiti\CMS\Tests\Support\TestPartitionManager;
 use iikiti\CMS\Web\BlockEditor\Reusable\ReusableBlockUsageIndexer;
 use iikiti\CMS\Web\Page\PagePathManager;
 use iikiti\CMS\Web\Routing\PublicContentRouteResolver;
@@ -40,6 +41,7 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 	protected function setUp(): void
 	{
 		$this->client = static::createClient();
+		$this->client->disableReboot();
 		$this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
 		$this->tables = self::getContainer()->get(DatabaseTableNameResolver::class);
@@ -52,24 +54,32 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		if ($this->connection->isTransactionActive()) {
 			$this->connection->rollBack();
 		}
-		foreach ($this->createdSiteIds as $siteId) {
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE site_id = :sid', $this->tables->resolve('content_publishing_states')), ['sid' => $siteId]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE site_id = :sid', $this->tables->resolve('workflow_instances')), ['sid' => $siteId]);
+		if ([] !== $this->createdSiteIds) {
+			$siteList = implode(',', array_map('intval', $this->createdSiteIds));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE site_id IN (%s)', $this->tables->resolve('content_publishing_states'), $siteList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE site_id IN (%s)', $this->tables->resolve('workflow_instances'), $siteList));
 		}
-		foreach (array_reverse($this->createdIds) as $id) {
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE target_id = :id', $this->tables->resolve('content_revision_heads')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id = :id OR term_id = :id OR taxonomy_id = :id', $this->tables->resolve('object_taxonomy_terms')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE term_id = :id OR taxonomy_id = :id', $this->tables->resolve('taxonomy_term_slug_registry')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE taxonomy_id = :id', $this->tables->resolve('taxonomy_slug_registry')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE entry_id = :id', $this->tables->resolve('custom_content_route_paths')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE content_type_id = :id', $this->tables->resolve('content_type_slug_registry')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE page_id = :id', $this->tables->resolve('page_route_paths')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE reusable_block_id = :id OR context_id = :id', $this->tables->resolve('reusable_block_usages')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE subject_id = :sid', $this->tables->resolve('workflow_instances')), ['sid' => (string) $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id = :id', $this->tables->resolve('content_publishing_states')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE user_id = :id OR object_id = :id', $this->tables->resolve('audit_log_entries')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id = :id', $this->tables->resolve('object_properties')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE id = :id', $this->tables->resolve('object_lookup')), ['id' => $id]);
+		if ([] !== $this->createdIds) {
+			$idList = implode(',', array_map('intval', $this->createdIds));
+			$strIdList = implode(',', array_map(static fn (int $id): string => "'".$id."'", $this->createdIds));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE target_id IN (%s)', $this->tables->resolve('content_revision_heads'), $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id IN (%s) OR term_id IN (%s) OR taxonomy_id IN (%s)', $this->tables->resolve('object_taxonomy_terms'), $idList, $idList, $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE term_id IN (%s) OR taxonomy_id IN (%s)', $this->tables->resolve('taxonomy_term_slug_registry'), $idList, $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE taxonomy_id IN (%s)', $this->tables->resolve('taxonomy_slug_registry'), $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE entry_id IN (%s)', $this->tables->resolve('custom_content_route_paths'), $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE content_type_id IN (%s)', $this->tables->resolve('content_type_slug_registry'), $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE page_id IN (%s)', $this->tables->resolve('page_route_paths'), $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE reusable_block_id IN (%s) OR context_id IN (%s)', $this->tables->resolve('reusable_block_usages'), $idList, $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE subject_id IN (%s)', $this->tables->resolve('workflow_instances'), $strIdList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id IN (%s)', $this->tables->resolve('content_publishing_states'), $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE user_id IN (%s) OR object_id IN (%s)', $this->tables->resolve('audit_log_entries'), $idList, $idList));
+			foreach (array_reverse($this->createdIds) as $id) {
+				$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id = :id', $this->tables->resolve('object_properties')), ['id' => $id]);
+				$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE id = :id', $this->tables->resolve('object_lookup')), ['id' => $id]);
+			}
+		}
+		if ([] !== $this->createdSiteIds) {
+			TestPartitionManager::dropSitePartitions($this->connection, $this->tables, $this->createdSiteIds);
 		}
 		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
 		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
@@ -177,9 +187,10 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 			'contextId' => (int) $pageB->getId(),
 			'tree' => ['main' => [['id' => 'blk_1', 'type' => 'container', 'children' => []]]],
 		]);
+		self::assertSame(403, $this->client->getResponse()->getStatusCode());
 		$crossSiteSave = $this->decodeJson();
 		self::assertFalse($crossSiteSave['ok'] ?? true);
-		self::assertStringContainsString('Cross-site', (string) ($crossSiteSave['error'] ?? ''));
+		self::assertStringContainsString('Forbidden', (string) ($crossSiteSave['error'] ?? ''));
 
 		// Site A admin receives 404 for Site B's room in EditorRoomController, and 400 on invalid locale
 		$this->jsonRequest('POST', '/api/editor/room/object/'.$pageB->getId(), $hostA, $siteAAdminToken, []);
@@ -200,6 +211,10 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		// ReusableBlock usages endpoint filters out Site B usages for non-global Site A admin
 		$globalBlock = $this->createGlobalReusableBlock();
 		$blockId = (int) $globalBlock->getId();
+		$pageA = $this->entityManager->find(Page::class, (int) $pageA->getId());
+		$pageB = $this->entityManager->find(Page::class, (int) $pageB->getId());
+		self::assertInstanceOf(Page::class, $pageA);
+		self::assertInstanceOf(Page::class, $pageB);
 		$pageA->setProperty('dynamic_blocks', ['main' => [['id' => 'blk_c1', 'type' => 'container', 'children' => [['id' => 'blk_s1', 'type' => 'synced_component', 'content' => ['componentId' => $blockId]]]]]]);
 		$pageB->setProperty('dynamic_blocks', ['main' => [['id' => 'blk_c2', 'type' => 'container', 'children' => [['id' => 'blk_s2', 'type' => 'synced_component', 'content' => ['componentId' => $blockId]]]]]]);
 		$this->entityManager->flush();
@@ -217,7 +232,7 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		$this->jsonRequest('POST', '/api/admin/reusable-blocks', $hostA, $siteAAdminToken, [
 			'title' => 'Hero CTA',
 			'kind' => ReusableBlock::KIND_SYNCED,
-			'nodeOrNodes' => ['id' => 'blk_h', 'type' => 'container', 'children' => []],
+			'nodes' => [['id' => 'blk_h', 'type' => 'container', 'children' => []]],
 		]);
 		self::assertSame(201, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
 		$siteBlockId = (int) ($this->decodeJson()['id'] ?? 0);
@@ -269,6 +284,7 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
 
 		$this->entityManager->clear();
+		self::getContainer()->get('security.token_storage')->setToken(null);
 		$reloadedPageA = self::getContainer()->get(PageRepository::class)->find((int) $pageA->getId(), null, null, ['filterBySite' => false, 'filterByPublished' => false]);
 		self::assertNotNull($reloadedPageA);
 		self::assertSame('blk_fr', $reloadedPageA->getDynamicBlocksForLocale('fr-CA')['main'][0]['id'] ?? null);
@@ -285,6 +301,7 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
 
 		$this->entityManager->clear();
+		self::getContainer()->get('security.token_storage')->setToken(null);
 		$clearedPage = self::getContainer()->get(PageRepository::class)->find((int) $pageWithTpl->getId(), null, null, ['filterBySite' => false, 'filterByPublished' => false]);
 		self::assertNull($clearedPage?->getProperties()->get('template_id')?->getValue());
 
@@ -323,8 +340,8 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		self::assertNotNull($siteAEntity);
 		SiteRegistry::pushSite($siteAEntity);
 		try {
-			self::assertNull($resolver->resolve($childSlug, $siteAEntity));
-			self::assertNotNull($resolver->resolve($parentSlug.'/'.$childSlug, $siteAEntity));
+			self::assertNull($resolver->resolve($childSlug));
+			self::assertNotNull($resolver->resolve($parentSlug.'/'.$childSlug));
 		} finally {
 			SiteRegistry::popSite();
 		}
@@ -341,6 +358,28 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		self::assertNotNull($reparentedChild);
 		self::assertNull($reparentedChild->getParentId());
 		self::assertSame($childSlug, $reparentedChild->getPagePath());
+
+		// 6. C2: ContentType rejects searchable on non-localized field, and allows identical slug on Site B
+		self::getContainer()->get('security.token_storage')->setToken(null);
+		[$siteBAdmin, $siteBAdminToken] = $this->createUserWithToken('sec-admin-b', ['ROLE_ADMIN'], $siteBId);
+		$this->jsonRequest('POST', '/api/admin/content-types', $hostA, $siteAAdminToken, [
+			'label' => 'Invalid Searchable',
+			'slug' => 'inv_'.bin2hex(random_bytes(3)),
+			'fields' => [
+				['name' => 'note', 'label' => 'Note', 'type' => 'text', 'localized' => false, 'searchable' => true],
+			],
+		]);
+		self::assertSame(400, $this->client->getResponse()->getStatusCode());
+
+		$this->jsonRequest('POST', '/api/admin/content-types', $hostB, $siteBAdminToken, [
+			'label' => 'Article Site B',
+			'slug' => $typeSlug,
+			'fields' => [
+				['name' => 'body', 'label' => 'Body', 'type' => 'text', 'localized' => true],
+			],
+		]);
+		self::assertSame(201, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+		$this->createdIds[] = (int) ($this->decodeJson()['id'] ?? 0);
 	}
 
 	private function em(): EntityManagerInterface
@@ -351,6 +390,11 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 	/** @param array<string, mixed>|null $body */
 	private function jsonRequest(string $method, string $uri, string $host, string $token, ?array $body = null): void
 	{
+		self::getContainer()->get('security.token_storage')->setToken(null);
+		self::getContainer()->get(PublishedContentContext::class)->reset();
+		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
+		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
 		$this->client->request(
 			$method,
 			$uri,
@@ -422,7 +466,7 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		$user->setProperties(new ArrayCollection());
 		$user->setProperty('username', $prefix.'-'.bin2hex(random_bytes(4)));
 		$user->setProperty('email', $prefix.'-'.bin2hex(random_bytes(4)).'@example.test');
-		$user->setProperty('password', password_hash('Secret123!', PASSWORD_BCRYPT));
+		$user->setProperty('password', password_hash('Secret123!', PASSWORD_BCRYPT, ['cost' => 4]));
 		$user->setProperty('roles', [$siteId => $roles]);
 		$this->entityManager->persist($user);
 		$this->entityManager->flush();

@@ -1,4 +1,4 @@
-import DOMPurify from 'dompurify';
+import createDOMPurify from 'dompurify';
 
 const ALLOWED_TAGS = [
 	'p',
@@ -27,9 +27,49 @@ const ALLOWED_TAGS = [
 ];
 
 const ALLOWED_ATTR = ['href', 'title', 'target', 'rel', 'lang'];
-const ALLOWED_URI_REGEXP = /^(?:(?:https?|mailto):|\/(?:$|[^/\\])|#)/i;
+const ALLOWED_URI_REGEXP = /^(?:(?:https?|mailto):|\/(?:$|[^/\\])|#|(?![a-z][a-z0-9+.-]*:|\/\/|\/\\|\\))/i;
 
-let hooksRegistered = false;
+let cachedInstance = null;
+
+function getPurifier() {
+	if (typeof window === 'undefined') {
+		return null;
+	}
+	if (cachedInstance) {
+		return cachedInstance;
+	}
+	const instance = typeof createDOMPurify === 'function' ? createDOMPurify(window) : createDOMPurify;
+	if (!instance || typeof instance.sanitize !== 'function') {
+		return null;
+	}
+	if (typeof instance.addHook === 'function') {
+		instance.addHook('afterSanitizeAttributes', (node) => {
+			const tag = node.tagName ? node.tagName.toUpperCase() : '';
+			if (tag !== 'A') {
+				node.removeAttribute('href');
+				node.removeAttribute('target');
+				node.removeAttribute('rel');
+				node.removeAttribute('title');
+			} else {
+				const target = node.getAttribute('target');
+				if (target !== '_blank' && target !== '_self') {
+					node.removeAttribute('target');
+				}
+				if (node.getAttribute('target') === '_blank') {
+					node.setAttribute('rel', 'noopener noreferrer');
+				} else {
+					node.removeAttribute('rel');
+				}
+			}
+			if (tag !== 'SPAN') {
+				node.removeAttribute('lang');
+			}
+		});
+	}
+	cachedInstance = instance;
+
+	return cachedInstance;
+}
 
 /**
  * Client-side HTML5 rich-text sanitizer mirroring `RichTextSanitizer.php`.
@@ -42,7 +82,8 @@ export function sanitizeRichText(html) {
 		return '';
 	}
 
-	if (typeof window === 'undefined' || typeof DOMPurify?.sanitize !== 'function') {
+	const purifier = getPurifier();
+	if (!purifier) {
 		return html
 			.replace(/<[^>]*>/g, '')
 			.replace(/&/g, '&amp;')
@@ -51,17 +92,8 @@ export function sanitizeRichText(html) {
 			.replace(/"/g, '&quot;');
 	}
 
-	if (!hooksRegistered && typeof DOMPurify.addHook === 'function') {
-		hooksRegistered = true;
-		DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-			if (node.tagName === 'A' && node.getAttribute('target') === '_blank') {
-				node.setAttribute('rel', 'noopener noreferrer');
-			}
-		});
-	}
-
 	return String(
-		DOMPurify.sanitize(html, {
+		purifier.sanitize(html, {
 			ALLOWED_TAGS,
 			ALLOWED_ATTR,
 			ALLOWED_URI_REGEXP,

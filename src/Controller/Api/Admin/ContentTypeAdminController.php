@@ -82,12 +82,17 @@ class ContentTypeAdminController extends AppController
 		$rawPrefix = is_string($payload['routePrefix'] ?? null) ? trim($payload['routePrefix'], " \t\n\r\0\x0B/") : '';
 		$routePrefix = strtolower('' !== $rawPrefix ? $rawPrefix : str_replace('_', '-', $slug));
 		if ($hasPublicRoutes) {
-			if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,63}(?:\/[a-z0-9][a-z0-9_-]{0,63}){0,3}$/', $routePrefix)) {
-				return $this->json(['error' => 'Invalid routePrefix format.'], Response::HTTP_BAD_REQUEST);
+			if (strlen($routePrefix) > 128 || !preg_match('/^[a-z0-9][a-z0-9_-]{0,63}(?:\/[a-z0-9][a-z0-9_-]{0,63}){0,3}$/', $routePrefix)) {
+				return $this->json(['error' => 'Invalid routePrefix format (max 128 chars).'], Response::HTTP_BAD_REQUEST);
 			}
 			if ($reservedPrefixes->isReserved($routePrefix)) {
 				return $this->json(['error' => sprintf('Route prefix "%s" is reserved.', $routePrefix)], Response::HTTP_BAD_REQUEST);
 			}
+		}
+
+		$pluralLabel = trim((string) ($payload['pluralLabel'] ?? $label.'s'));
+		if ('' === $pluralLabel || mb_strlen($pluralLabel) > 128) {
+			return $this->json(['error' => 'Plural label must be 1–128 characters.'], Response::HTTP_BAD_REQUEST);
 		}
 
 		try {
@@ -103,7 +108,7 @@ class ContentTypeAdminController extends AppController
 		$ct->setCreatedDate(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
 		$ct->setSlug($slug);
 		$ct->setLabel($label);
-		$ct->setPluralLabel(trim((string) ($payload['pluralLabel'] ?? $label.'s')));
+		$ct->setPluralLabel($pluralLabel);
 		$ct->setHasPublicRoutes($hasPublicRoutes);
 		$ct->setRoutePrefix($hasPublicRoutes ? $routePrefix : null);
 		$ct->setIsPublishableType((bool) ($payload['isPublishable'] ?? true));
@@ -111,12 +116,12 @@ class ContentTypeAdminController extends AppController
 		$ct->setFieldSchema($fields);
 
 		try {
-			$entityManager->getConnection()->transactional(static function () use ($entityManager, $tableNames, $ct, $slug): void {
+			$entityManager->getConnection()->transactional(static function () use ($entityManager, $tableNames, $ct, $slug, $siteId): void {
 				$entityManager->persist($ct);
 				$entityManager->flush();
 				$entityManager->getConnection()->executeStatement(
-					$tableNames->qualifySql('INSERT INTO content_type_slug_registry (content_type_id, slug) VALUES (:ctId, :slug)'),
-					['ctId' => (int) $ct->getId(), 'slug' => $slug],
+					$tableNames->qualifySql('INSERT INTO content_type_slug_registry (content_type_id, site_id, slug) VALUES (:ctId, :siteId, :slug)'),
+					['ctId' => (int) $ct->getId(), 'siteId' => $siteId, 'slug' => $slug],
 				);
 			});
 		} catch (UniqueConstraintViolationException) {
@@ -156,10 +161,18 @@ class ContentTypeAdminController extends AppController
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
 		if (is_string($payload['label'] ?? null) && '' !== trim($payload['label'])) {
-			$ct->setLabel(trim($payload['label']));
+			$nextLabel = trim($payload['label']);
+			if (mb_strlen($nextLabel) > 128) {
+				return $this->json(['error' => 'Label must be at most 128 characters.'], Response::HTTP_BAD_REQUEST);
+			}
+			$ct->setLabel($nextLabel);
 		}
 		if (is_string($payload['pluralLabel'] ?? null) && '' !== trim($payload['pluralLabel'])) {
-			$ct->setPluralLabel(trim($payload['pluralLabel']));
+			$nextPlural = trim($payload['pluralLabel']);
+			if (mb_strlen($nextPlural) > 128) {
+				return $this->json(['error' => 'Plural label must be at most 128 characters.'], Response::HTTP_BAD_REQUEST);
+			}
+			$ct->setPluralLabel($nextPlural);
 		}
 		if (is_array($payload['fields'] ?? null)) {
 			try {
@@ -199,9 +212,15 @@ class ContentTypeAdminController extends AppController
 			return $this->json(['error' => 'Only global administrators can delete global content types.'], Response::HTTP_FORBIDDEN);
 		}
 
+		$ctSiteId = (int) $ct->getSiteId();
+		$siteSql = $ctSiteId > 0 ? ' AND site_id = :siteId' : '';
+		$countParams = ['slug' => $ct->getSlug()];
+		if ($ctSiteId > 0) {
+			$countParams['siteId'] = $ctSiteId;
+		}
 		$entryCount = (int) $entityManager->getConnection()->fetchOne(
-			$tableNames->qualifySql('SELECT COUNT(*) FROM object_lookup WHERE type = \'customcontententry\' AND cce_content_type_slug = :slug'),
-			['slug' => $ct->getSlug()],
+			$tableNames->qualifySql('SELECT COUNT(*) FROM object_lookup WHERE type = \'customcontententry\' AND cce_content_type_slug = :slug'.$siteSql),
+			$countParams,
 		);
 		if ($entryCount > 0 && !$request->query->getBoolean('force')) {
 			return $this->json([
@@ -210,18 +229,23 @@ class ContentTypeAdminController extends AppController
 			], Response::HTTP_CONFLICT);
 		}
 
-		$entityManager->getConnection()->transactional(static function () use ($entityManager, $ct, $entryCount): void {
+		$entityManager->getConnection()->transactional(static function () use ($entityManager, $ct, $entryCount, $ctSiteId): void {
 			if ($entryCount > 0) {
-				/** @psalm-suppress TooManyArguments */
-				$entries = $entityManager->getRepository(\iikiti\CMS\Entity\Object\CustomContentEntry::class)->findBy(
-					['contentTypeSlug' => $ct->getSlug()],
-					null,
-					null,
-					null,
-					['filterBySite' => false, 'filterByPublished' => false],
-				);
-				foreach ($entries as $entry) {
-					$entityManager->remove($entry);
+				$criteria = ['contentTypeSlug' => $ct->getSlug()];
+				if ($ctSiteId > 0) {
+					$criteria['site'] = $ctSiteId;
+				}
+				$repo = $entityManager->getRepository(\iikiti\CMS\Entity\Object\CustomContentEntry::class);
+				while (true) {
+					/** @psalm-suppress TooManyArguments */
+					$batch = $repo->findBy($criteria, ['id' => 'ASC'], 100, 0, ['filterBySite' => false, 'filterByPublished' => false]);
+					if ([] === $batch) {
+						break;
+					}
+					foreach ($batch as $entry) {
+						$entityManager->remove($entry);
+					}
+					$entityManager->flush();
 				}
 			}
 			$entityManager->remove($ct);

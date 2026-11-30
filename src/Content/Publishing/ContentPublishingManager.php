@@ -9,6 +9,8 @@ use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Content\Revision\RevisionState;
 use iikiti\CMS\Entity\Content\ContentPublishingState;
 use iikiti\CMS\Entity\ContentRevision;
+use iikiti\CMS\Entity\Object\ContentTypeDefinition;
+use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
@@ -18,6 +20,7 @@ use iikiti\CMS\Entity\Workflow\WorkflowInstanceEvent;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Content\ContentPublishingStateRepository;
 use iikiti\CMS\Repository\ContentRevisionRepository;
+use iikiti\CMS\Repository\Object\ContentTypeDefinitionRepository;
 use iikiti\CMS\Workflow\Policy\WorkflowAccessPolicy;
 use iikiti\CMS\Workflow\Runtime\WorkflowFormValidator;
 use iikiti\CMS\Workflow\Runtime\WorkflowInstanceManager;
@@ -221,16 +224,28 @@ final readonly class ContentPublishingManager
 	 *
 	 * @return array{ok:bool, workflowRequired?:bool, error?:string, status?:int, publishingState:array<string,mixed>}
 	 */
-	public function requestPublish(string $type, int $id, User $actor): array
+	public function requestPublish(string $type, int $id, User $actor, ?string $contentLocale = null): array
 	{
-		$subject = $this->resolveAndAuthorize($type, $id, $actor, 'publish');
+		$subject = $this->resolveAndAuthorize($type, $id, $actor, 'write');
+		if (!$this->isPublishableCustomEntry($subject)) {
+			return [
+				'ok' => false,
+				'status' => 400,
+				'error' => 'This content type does not support publishing.',
+				'publishingState' => [],
+			];
+		}
+		if (!$this->subjectResolver->authorizeActor($actor, $subject, 'publish')) {
+			throw new AccessDeniedHttpException('You do not have permission to perform this publishing action.');
+		}
 		$state = $this->synchronizer->getOrCreateState($subject);
 		$this->entityManager->flush();
 
 		$instance = $this->ensureActiveInstance($subject, $state, $actor);
 		$enabled = array_column($this->workflowInstances->getEnabledTransitionMetadata($instance, $actor, $subject), 'name');
 		if (in_array('publish_now', $enabled, true)) {
-			$this->workflowInstances->applyTransition($instance, 'publish_now', $actor);
+			$context = null !== $contentLocale && '' !== $contentLocale ? ['content_locale' => $contentLocale] : [];
+			$this->workflowInstances->applyTransition($instance, 'publish_now', $actor, $context);
 			$fresh = $this->states->findByObjectId($subject->objectId) ?? $state;
 
 			return [
@@ -386,8 +401,27 @@ final readonly class ContentPublishingManager
 		if (!$this->subjectResolver->authorizeActor($actor, $subject, $action)) {
 			throw new AccessDeniedHttpException('You do not have permission to perform this publishing action.');
 		}
+		if ('publish' === $action && !$this->isPublishableCustomEntry($subject)) {
+			throw new BadRequestHttpException('This content type does not support publishing.');
+		}
 
 		return $subject;
+	}
+
+	private function isPublishableCustomEntry(ContentWorkflowSubject $subject): bool
+	{
+		if (!$subject->object instanceof CustomContentEntry) {
+			return true;
+		}
+		/** @var ContentTypeDefinitionRepository $repo */
+		$repo = $this->entityManager->getRepository(ContentTypeDefinition::class);
+		$slug = $subject->object->getContentTypeSlug();
+		if ('' === $slug) {
+			return false;
+		}
+		$ct = $repo->findBySlugForSite($slug, (int) $subject->object->getSiteId());
+
+		return $ct instanceof ContentTypeDefinition && $ct->isPublishableType();
 	}
 
 	/** @return array<string,mixed> */

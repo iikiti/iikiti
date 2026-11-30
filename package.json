@@ -6,6 +6,8 @@
         "@symfony/webpack-encore": "^7.2.1",
         "@tailwindcss/postcss": "^4.3.5",
         "copy-webpack-plugin": "^14.0.0",
+        "happy-dom": "^21.0.4",
+        "jsdom": "^31.0.1",
         "postcss": "^8.5.34",
         "postcss-import": "^17.0.1",
         "postcss-loader": "^8.2.2",

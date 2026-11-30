@@ -47,14 +47,7 @@ class PageAdminController extends AppController
 		$siteId = $site ? (int) ($site->getId() ?? 0) : 0;
 		$search = strtolower(trim((string) $request->query->get('q', '')));
 
-		/** @var list<Page> $all */
-		$all = $pages->findBy(
-			['site' => $siteId],
-			['position' => 'ASC', 'id' => 'ASC'],
-			null,
-			null,
-			['filterBySite' => false, 'filterByPublished' => false],
-		);
+		$all = $pages->findBySiteWithProperties($siteId);
 
 		$nodes = [];
 		foreach ($all as $page) {
@@ -283,7 +276,8 @@ class PageAdminController extends AppController
 		$copy->setParentId($source->getParentId());
 		$copy->setPosition($source->getPosition() + 1);
 		$copy->setProperty('title', $source->getTitle().' (Copy)');
-		$copy->setProperty('slug', ($source->getSlug() ?? 'page').'-copy-'.substr(bin2hex(random_bytes(3)), 0, 4));
+		$baseSlug = substr($source->getSlug() ?? 'page', 0, 118);
+		$copy->setProperty('slug', $baseSlug.'-copy-'.substr(bin2hex(random_bytes(3)), 0, 4));
 		foreach (['dynamic_blocks', 'dynamic_blocks_draft', 'dynamic_blocks_locales', 'dynamic_blocks_draft_locales', 'settings', 'template_id'] as $propName) {
 			$val = $source->getProperties()->get($propName)?->getValue();
 			if (null !== $val) {
@@ -291,9 +285,17 @@ class PageAdminController extends AppController
 			}
 		}
 
-		$entityManager->persist($copy);
-		$entityManager->flush();
-		$pathManager->syncPageAndDescendants($copy);
+		try {
+			$entityManager->getConnection()->transactional(static function () use ($entityManager, $pathManager, $copy): void {
+				$entityManager->persist($copy);
+				$entityManager->flush();
+				$pathManager->syncPageAndDescendants($copy);
+			});
+		} catch (\InvalidArgumentException $e) {
+			return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+		} catch (\DomainException $e) {
+			return $this->json(['error' => $e->getMessage()], Response::HTTP_CONFLICT);
+		}
 
 		return $this->json($this->serializePage($copy), Response::HTTP_CREATED);
 	}
@@ -317,10 +319,16 @@ class PageAdminController extends AppController
 		}
 
 		$payload = json_decode((string) $request->getContent(), true);
-		$locale = is_string($payload['locale'] ?? null) ? trim($payload['locale']) : '';
-		if ('' === $locale || !preg_match('/^[a-zA-Z]{2,3}(?:[-_][a-zA-Z0-9]{2,8})*$/', $locale)) {
+		$rawLocale = is_string($payload['locale'] ?? null) ? trim($payload['locale']) : '';
+		try {
+			$parsedLocale = '' !== $rawLocale ? \iikiti\CMS\Value\LocaleTag::tryFromString($rawLocale) : null;
+		} catch (\InvalidArgumentException) {
+			$parsedLocale = null;
+		}
+		if (null === $parsedLocale) {
 			return $this->json(['error' => 'Valid BCP 47 locale is required.'], Response::HTTP_BAD_REQUEST);
 		}
+		$locale = $parsedLocale->getTag();
 
 		$draftLocales = $page->getProperties()->get('dynamic_blocks_draft_locales')?->getValue();
 		$draftLocales = is_array($draftLocales) ? $draftLocales : [];

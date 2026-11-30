@@ -52,7 +52,11 @@ final class PresenceStore
 		foreach ($ids as $userId) {
 			$item = $this->cache->getItem($this->key($room, $userId));
 			if ($item->isHit()) {
-				$presence[] = is_array($item->get()) ? $item->get() : [];
+				$data = $item->get();
+				if (is_array($data) && isset($data['userId'], $data['displayName'])) {
+					/** @var array{userId:int|string, displayName:string, color?:string, blockId?:string|null} $data */
+					$presence[] = $data;
+				}
 			}
 		}
 

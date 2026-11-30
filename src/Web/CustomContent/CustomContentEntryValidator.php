@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Web\CustomContent;
 
+use Doctrine\DBAL\Connection;
+use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
 use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
@@ -46,6 +48,8 @@ final readonly class CustomContentEntryValidator
 
 	public function __construct(
 		private RichTextSanitizer $richTextSanitizer,
+		private ?Connection $connection = null,
+		private ?DatabaseTableNameResolver $tableNames = null,
 	) {
 	}
 
@@ -84,15 +88,22 @@ final readonly class CustomContentEntryValidator
 				$this->assertSafeRegex($pattern);
 			}
 
+			$localized = (bool) ($field['localized'] ?? false);
+			$searchable = (bool) ($field['searchable'] ?? false);
+			$sortable = (bool) ($field['sortable'] ?? false);
+			if (($searchable || $sortable) && !$localized) {
+				throw new \InvalidArgumentException(sprintf('Field "%s" cannot be searchable or sortable when localized is false.', $name));
+			}
+
 			$normalized[] = [
 				'name' => $name,
 				'label' => trim((string) ($field['label'] ?? ucfirst($name))),
 				'type' => $type,
 				'required' => (bool) ($field['required'] ?? false),
-				'localized' => (bool) ($field['localized'] ?? false),
-				'searchable' => (bool) ($field['searchable'] ?? false),
+				'localized' => $localized,
+				'searchable' => $searchable,
 				'filterable' => (bool) ($field['filterable'] ?? false),
-				'sortable' => (bool) ($field['sortable'] ?? false),
+				'sortable' => $sortable,
 				'options' => is_array($field['options'] ?? null) ? array_values($field['options']) : [],
 				'pattern' => $pattern,
 				'min' => is_numeric($field['min'] ?? null) ? (float) $field['min'] : null,
@@ -108,7 +119,7 @@ final readonly class CustomContentEntryValidator
 	 *
 	 * @return array<string, mixed>
 	 */
-	public function validateAndSanitizeEntryValues(ContentTypeDefinition $definition, array $values): array
+	public function validateAndSanitizeEntryValues(ContentTypeDefinition $definition, array $values, ?int $siteId = null): array
 	{
 		$encoded = json_encode($values, JSON_THROW_ON_ERROR);
 		if (strlen($encoded) > self::MAX_PAYLOAD_BYTES) {
@@ -120,16 +131,20 @@ final readonly class CustomContentEntryValidator
 			$name = (string) ($field['name'] ?? '');
 			$type = (string) ($field['type'] ?? 'text');
 			$required = (bool) ($field['required'] ?? false);
+			$hasKey = array_key_exists($name, $values);
 			$val = $values[$name] ?? null;
 
 			if ($required && (null === $val || '' === $val || [] === $val)) {
 				throw new \InvalidArgumentException(sprintf('Field "%s" is required.', $name));
 			}
-			if (null === $val || (!$required && '' === $val && in_array($type, ['number', 'email', 'url', 'date', 'datetime'], true))) {
+			if (null === $val || (!$required && '' === $val && in_array($type, ['number', 'email', 'url', 'date', 'datetime', 'select'], true))) {
+				if ($hasKey) {
+					$clean[$name] = null;
+				}
 				continue;
 			}
 
-			$clean[$name] = $this->coerceAndValidateField($field, $type, $val);
+			$clean[$name] = $this->coerceAndValidateField($field, $type, $val, $required, $siteId);
 		}
 
 		return $clean;
@@ -154,7 +169,7 @@ final readonly class CustomContentEntryValidator
 	/**
 	 * @param array<string, mixed> $field
 	 */
-	private function coerceAndValidateField(array $field, string $type, mixed $val): mixed
+	private function coerceAndValidateField(array $field, string $type, mixed $val, bool $required = false, ?int $siteId = null): mixed
 	{
 		$name = (string) ($field['name'] ?? '');
 		if ((bool) ($field['localized'] ?? false) && is_array($val)) {
@@ -167,19 +182,22 @@ final readonly class CustomContentEntryValidator
 				if (null === $localeVal || '' === $localeVal) {
 					continue;
 				}
-				$localizedOut[$tag->getTag()] = $this->coerceScalarField($field, $type, $localeVal);
+				$localizedOut[$tag->getTag()] = $this->coerceScalarField($field, $type, $localeVal, $siteId);
+			}
+			if ($required && [] === $localizedOut) {
+				throw new \InvalidArgumentException(sprintf('Field "%s" is required.', $name));
 			}
 
 			return $localizedOut;
 		}
 
-		return $this->coerceScalarField($field, $type, $val);
+		return $this->coerceScalarField($field, $type, $val, $siteId);
 	}
 
 	/**
 	 * @param array<string, mixed> $field
 	 */
-	private function coerceScalarField(array $field, string $type, mixed $val): mixed
+	private function coerceScalarField(array $field, string $type, mixed $val, ?int $siteId = null): mixed
 	{
 		$name = (string) ($field['name'] ?? '');
 		if (in_array($type, ['text', 'textarea', 'richtext', 'email', 'url', 'date', 'datetime', 'select'], true) && !is_string($val)) {
@@ -209,10 +227,73 @@ final readonly class CustomContentEntryValidator
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid email.', $name));
 		}
 		if ('url' === $type && '' !== $val) {
-			$scheme = strtolower((string) parse_url((string) $val, PHP_URL_SCHEME));
+			$rawUrl = (string) $val;
+			if (1 === preg_match('/[\x00-\x1F\x7F]/', $rawUrl) || false === filter_var($rawUrl, FILTER_VALIDATE_URL)) {
+				throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid URL.', $name));
+			}
+			$scheme = strtolower((string) parse_url($rawUrl, PHP_URL_SCHEME));
 			if (!in_array($scheme, ['http', 'https'], true)) {
 				throw new \InvalidArgumentException(sprintf('Field "%s" must be an http/https URL.', $name));
 			}
+		}
+		if ('date' === $type && '' !== $val) {
+			$dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $val);
+			if (false === $dt || $dt->format('Y-m-d') !== $val) {
+				throw new \InvalidArgumentException(sprintf('Field "%s" must be a YYYY-MM-DD date.', $name));
+			}
+		}
+		if ('datetime' === $type && '' !== $val) {
+			try {
+				new \DateTimeImmutable($val);
+			} catch (\Throwable) {
+				throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid ISO-8601 datetime.', $name));
+			}
+		}
+		if ('select' === $type && '' !== $val) {
+			$options = is_array($field['options'] ?? null) ? array_map('strval', $field['options']) : [];
+			if ([] !== $options && !in_array($val, $options, true)) {
+				throw new \InvalidArgumentException(sprintf('Field "%s" contains an invalid option.', $name));
+			}
+		}
+		if ('multiselect' === $type) {
+			if (!is_array($val) || !array_is_list($val)) {
+				throw new \InvalidArgumentException(sprintf('Field "%s" must be a list.', $name));
+			}
+			$options = is_array($field['options'] ?? null) ? array_map('strval', $field['options']) : [];
+			$out = [];
+			foreach ($val as $item) {
+				if (!is_string($item)) {
+					throw new \InvalidArgumentException(sprintf('Field "%s" must contain string options.', $name));
+				}
+				if ([] !== $options && !in_array($item, $options, true)) {
+					throw new \InvalidArgumentException(sprintf('Field "%s" contains an invalid option.', $name));
+				}
+				$out[] = $item;
+			}
+
+			return $out;
+		}
+		if (in_array($type, ['media', 'relation', 'taxonomy'], true)) {
+			$ids = is_array($val) ? $val : [$val];
+			$cleanIds = [];
+			foreach ($ids as $idItem) {
+				if (is_int($idItem) || (is_string($idItem) && 1 === preg_match('/^\d+$/', $idItem))) {
+					$intId = (int) $idItem;
+					if ($intId > 0) {
+						$cleanIds[] = $intId;
+						continue;
+					}
+				}
+				throw new \InvalidArgumentException(sprintf('Field "%s" must contain positive integer ID(s).', $name));
+			}
+			if (null !== $siteId && null !== $this->connection && null !== $this->tableNames && [] !== $cleanIds) {
+				$this->assertIdsInSite($name, $type, $cleanIds, $siteId);
+			}
+
+			return is_array($val) ? $cleanIds : ($cleanIds[0] ?? null);
+		}
+		if ('json' === $type && !is_array($val)) {
+			throw new \InvalidArgumentException(sprintf('Field "%s" must be a JSON object or array.', $name));
 		}
 		if (is_string($val) && is_string($field['pattern'] ?? null) && '' !== $field['pattern']) {
 			$escapedPattern = preg_replace('/(?<!\\\\)(?:\\\\\\\\)*\K~/', '\\~', $field['pattern']) ?? $field['pattern'];
@@ -233,5 +314,30 @@ final readonly class CustomContentEntryValidator
 		}
 
 		return $val;
+	}
+
+	/** @param list<int> $ids */
+	private function assertIdsInSite(string $fieldName, string $type, array $ids, int $siteId): void
+	{
+		if (null === $this->connection || null === $this->tableNames) {
+			return;
+		}
+		$unique = array_values(array_unique($ids));
+		$placeholders = implode(',', array_fill(0, count($unique), '?'));
+		$table = $this->tableNames->resolve('object_lookup');
+		$typeClause = match ($type) {
+			'taxonomy' => " AND LOWER(type) = 'taxonomyterm'",
+			'media' => " AND LOWER(type) IN ('uploadeddigitalasset', 'externaldigitalasset')",
+			default => '',
+		};
+		$params = $unique;
+		$params[] = $siteId;
+		$found = (int) $this->connection->fetchOne(
+			sprintf('SELECT COUNT(DISTINCT id) FROM %s WHERE id IN (%s) AND (site_id = ? OR site_id = 0)%s', $table, $placeholders, $typeClause),
+			$params,
+		);
+		if ($found !== count($unique)) {
+			throw new \InvalidArgumentException(sprintf('Field "%s" references an unknown or cross-site %s ID.', $fieldName, $type));
+		}
 	}
 }

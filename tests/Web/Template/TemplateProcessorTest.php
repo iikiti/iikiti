@@ -8,10 +8,15 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\TemplateResource;
 use iikiti\CMS\Entity\Object\Template;
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Repository\Object\TemplateRepository;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\State\Processor\TemplateProcessor;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
 
 final class TemplateProcessorTest extends TestCase
 {
@@ -33,6 +38,23 @@ final class TemplateProcessorTest extends TestCase
 		return $t;
 	}
 
+	private function globalAdminProcessor(TemplateRepository $repo, EntityManagerInterface $em): TemplateProcessor
+	{
+		$user = new User();
+		$properties = (new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class))->getProperty('properties');
+		$properties->setValue($user, new ArrayCollection());
+		$user->setProperty('roles', [0 => ['ROLE_SUPER_ADMIN']]);
+
+		$security = $this->createStub(Security::class);
+		$security->method('getUser')->willReturn($user);
+
+		$roleHierarchy = $this->createStub(RoleHierarchyInterface::class);
+		$roleHierarchy->method('getReachableRoleNames')->willReturn(['ROLE_SUPER_ADMIN']);
+		$siteAccessPolicy = new SiteAccessPolicy($this->createStub(SiteRepository::class), $roleHierarchy);
+
+		return new TemplateProcessor($repo, $em, $security, siteAccessPolicy: $siteAccessPolicy);
+	}
+
 	public function testCreatePersistsAndMapsFields(): void
 	{
 		$em = $this->createMock(EntityManagerInterface::class);
@@ -40,7 +62,7 @@ final class TemplateProcessorTest extends TestCase
 		$em->expects(self::once())->method('flush');
 
 		$repo = $this->createStub(TemplateRepository::class);
-		$processor = new TemplateProcessor($repo, $em);
+		$processor = $this->globalAdminProcessor($repo, $em);
 
 		$resource = new TemplateResource(
 			title: 'Home',
@@ -66,7 +88,7 @@ final class TemplateProcessorTest extends TestCase
 		$em = $this->createMock(EntityManagerInterface::class);
 		$em->expects(self::once())->method('flush');
 
-		$processor = new TemplateProcessor($repo, $em);
+		$processor = $this->globalAdminProcessor($repo, $em);
 
 		$resource = new TemplateResource(
 			title: 'Default',

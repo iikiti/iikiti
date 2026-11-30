@@ -74,7 +74,7 @@ readonly class ShellProcessor implements ProcessorInterface
 		}
 		if (0 === $shellSiteId) {
 			$user = $this->security->getUser();
-			if (!$user instanceof User || (null !== $this->siteAccessPolicy && !$this->siteAccessPolicy->isGlobalAdmin($user))) {
+			if (!$user instanceof User || null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
 				throw new AccessDeniedHttpException('Only global administrators can modify global shells.');
 			}
 		}

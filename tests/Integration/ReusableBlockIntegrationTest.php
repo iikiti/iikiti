@@ -20,6 +20,7 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\ReusableBlockRepository;
 use iikiti\CMS\Repository\ReusableBlockUsageRepository;
+use iikiti\CMS\Tests\Support\TestPartitionManager;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderer;
 use iikiti\CMS\Web\BlockEditor\Reusable\ReusableBlockService;
@@ -36,6 +37,8 @@ final class ReusableBlockIntegrationTest extends KernelTestCase
 	private DatabaseTableNameResolver $tables;
 	/** @var list<int> */
 	private array $createdIds = [];
+	/** @var list<int> */
+	private array $createdSiteIds = [];
 
 	protected function setUp(): void
 	{
@@ -55,12 +58,20 @@ final class ReusableBlockIntegrationTest extends KernelTestCase
 		if ($this->connection->isTransactionActive()) {
 			$this->connection->rollBack();
 		}
-		foreach (array_reverse($this->createdIds) as $id) {
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE reusable_block_id = :id OR context_id = :id', $this->tables->resolve('reusable_block_usages')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE subject_id = :sid OR site_id = :id', $this->tables->resolve('workflow_instances')), ['sid' => (string) $id, 'id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id = :id', $this->tables->resolve('content_publishing_states')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id = :id', $this->tables->resolve('object_properties')), ['id' => $id]);
-			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE id = :id', $this->tables->resolve('object_lookup')), ['id' => $id]);
+		if ([] !== $this->createdIds) {
+			$idList = implode(',', array_map('intval', $this->createdIds));
+			$strIdList = implode(',', array_map(static fn (int $id): string => "'".$id."'", $this->createdIds));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE target_id IN (%s)', $this->tables->resolve('content_revision_heads'), $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE reusable_block_id IN (%s) OR context_id IN (%s)', $this->tables->resolve('reusable_block_usages'), $idList, $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE subject_id IN (%s) OR site_id IN (%s)', $this->tables->resolve('workflow_instances'), $strIdList, $idList));
+			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id IN (%s)', $this->tables->resolve('content_publishing_states'), $idList));
+			foreach (array_reverse($this->createdIds) as $id) {
+				$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id = :id', $this->tables->resolve('object_properties')), ['id' => $id]);
+				$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE id = :id', $this->tables->resolve('object_lookup')), ['id' => $id]);
+			}
+		}
+		if ([] !== $this->createdSiteIds) {
+			TestPartitionManager::dropSitePartitions($this->connection, $this->tables, $this->createdSiteIds);
 		}
 		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
 		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
@@ -273,6 +284,7 @@ final class ReusableBlockIntegrationTest extends KernelTestCase
 		$this->entityManager->flush();
 		$siteId = (int) $site->getId();
 		$this->createdIds[] = $siteId;
+		$this->createdSiteIds[] = $siteId;
 
 		return $siteId;
 	}

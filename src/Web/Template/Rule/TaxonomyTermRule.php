@@ -37,23 +37,46 @@ final readonly class TaxonomyTermRule implements TemplateRuleInterface
 		}
 		$termId = isset($config['term_id']) && is_numeric($config['term_id']) ? (int) $config['term_id'] : 0;
 		$termSlug = is_string($config['term_slug'] ?? null) ? trim($config['term_slug']) : '';
+		$taxonomySlug = is_string($config['taxonomy_slug'] ?? null) ? trim($config['taxonomy_slug']) : '';
 		if ($termId <= 0 && '' === $termSlug) {
 			return false;
 		}
 
 		$conn = $this->entityManager->getConnection();
-		$sql = $termId > 0
-			? sprintf('SELECT 1 FROM %s WHERE object_id = :objId AND term_id = :termId LIMIT 1', $this->tableNames->resolve('object_taxonomy_terms'))
-			: sprintf(
-				'SELECT 1 FROM %s ott INNER JOIN %s t ON t.id = ott.term_id WHERE ott.object_id = :objId AND t.term_slug = :termSlug LIMIT 1',
-				$this->tableNames->resolve('object_taxonomy_terms'),
-				$this->tableNames->resolve('object_lookup'),
-			);
-		$params = ['objId' => (int) $context->object->getId()];
+		$ottTable = $this->tableNames->resolve('object_taxonomy_terms');
+		$objTable = $this->tableNames->resolve('object_lookup');
+		$siteId = null !== $context->site && null !== $context->site->getId()
+			? (int) $context->site->getId()
+			: (int) $context->object->getSiteId();
+		$params = [
+			'objId' => (int) $context->object->getId(),
+			'siteId' => $siteId,
+		];
+
 		if ($termId > 0) {
+			$sql = sprintf('SELECT 1 FROM %s ott', $ottTable);
+			if ('' !== $taxonomySlug) {
+				$sql .= sprintf(' INNER JOIN %s tax ON tax.id = ott.taxonomy_id', $objTable);
+			}
+			$sql .= ' WHERE ott.object_id = :objId AND ott.term_id = :termId';
 			$params['termId'] = $termId;
+			if ('' !== $taxonomySlug) {
+				$sql .= ' AND tax.taxonomy_slug = :taxSlug AND (tax.site_id = :siteId OR tax.site_id = 0)';
+				$params['taxSlug'] = $taxonomySlug;
+			}
+			$sql .= ' AND (ott.site_id = :siteId OR ott.site_id = 0) LIMIT 1';
 		} else {
+			$sql = sprintf('SELECT 1 FROM %s ott INNER JOIN %s t ON t.id = ott.term_id', $ottTable, $objTable);
+			if ('' !== $taxonomySlug) {
+				$sql .= sprintf(' INNER JOIN %s tax ON tax.id = ott.taxonomy_id', $objTable);
+			}
+			$sql .= ' WHERE ott.object_id = :objId AND t.term_slug = :termSlug';
 			$params['termSlug'] = $termSlug;
+			if ('' !== $taxonomySlug) {
+				$sql .= ' AND tax.taxonomy_slug = :taxSlug AND (tax.site_id = :siteId OR tax.site_id = 0)';
+				$params['taxSlug'] = $taxonomySlug;
+			}
+			$sql .= ' AND (ott.site_id = :siteId OR ott.site_id = 0) LIMIT 1';
 		}
 
 		return false !== $conn->fetchOne($sql, $params);
