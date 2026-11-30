@@ -42,6 +42,7 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ### Fixed
 
+- 2026-11-29: Fixed strict-type PHPStan and PHPUnit errors: added `bool` to `ObjectProperty::$value`, added `@phpstan-param` and `@return $this` annotations on widened `iikiti\CMS\Query\QueryBuilder` overrides, and extracted `User::getRoleEnums()` so `User::getRoles()` satisfies `UserInterface::getRoles()` covariance.
 - 2026-11-29: Guarded `InlineCssFilter::minifySource()` against PHP warnings from `jimbo2150/php-css-typed-om` on `:where()`/`:is()` complex selectors (failing closed to preserve unminified CSS) and removed deprecated `ReflectionProperty::setAccessible(true)` calls in `PageRendering` and `ReusableBlockEditorController`.
 - 2026-11-29: Resolved all 538 PHPStan level 8 errors across `src/`, `plugins/`, and `tests/` without weakening `phpstan.neon` or adding a baseline: tightened entity/repository contracts (`ObjectProperty::getName()`/`getId()`, `ObjectRepository`), added explicit null/type/shape guards across plugins, API resources, state processors/providers, search, controllers, block rendering, workflows, profiler collectors, and services, and added `tests/Support/ContainerServiceTrait.php` for typed container lookups in integration tests.
 - 2026-11-29: Bound inline literal parameters in `TemplateRepository::findBySiteWithProperties()`, `ObjectRepository::_applyPublishedQueryBuilderOptions()`, `PublishableObjectAccessExtension`, and `ConsentRecordRepository` to prevent `InlineValueException` 500 errors under `iikiti\CMS\ORM\QueryBuilder`.

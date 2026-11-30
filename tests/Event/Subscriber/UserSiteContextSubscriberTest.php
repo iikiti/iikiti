@@ -31,8 +31,8 @@ final class UserSiteContextSubscriberTest extends TestCase
 		]);
 
 		self::assertSame(['ROLE_USER', 'ROLE_ADMIN'], $user->getRoles());
-		self::assertArrayHasKey('User', $user->getRoles(true));
-		self::assertArrayHasKey('Admin', $user->getRoles(true));
+		self::assertArrayHasKey('User', $user->getRoleEnums());
+		self::assertArrayHasKey('Admin', $user->getRoleEnums());
 		self::assertNotContains('ROLE_SITE_MANAGER', $user->getRoles());
 	}
 

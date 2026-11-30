@@ -114,6 +114,11 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this->parameterBag->add($parameter)->getPlaceholder();
 	}
 
+	/**
+	 * @phpstan-param string|Column|ExpressionInterface ...$expressions
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function select(string|Column|ExpressionInterface ...$expressions): self
 	{
@@ -124,6 +129,12 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|Column|ExpressionInterface $expression
+	 * @phpstan-param string|Column|ExpressionInterface ...$expressions
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function addSelect(string|Column|ExpressionInterface $expression, string|Column|ExpressionInterface ...$expressions): self
 	{
@@ -181,6 +192,12 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|Table $table
+	 * @phpstan-param string|Alias|null $alias
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function from(string|Table $table, string|Alias|null $alias = null): self
 	{
@@ -189,6 +206,11 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|Table $table
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function update(string|Table $table): self
 	{
@@ -199,6 +221,11 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|Table $table
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function delete(string|Table $table): self
 	{
@@ -209,6 +236,11 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|Table $table
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function insert(string|Table $table): self
 	{
@@ -217,6 +249,12 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|Column $key
+	 * @phpstan-param string|ExpressionInterface $value
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function set(string|Column $key, string|ExpressionInterface $value): self
 	{
@@ -233,6 +271,14 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|Alias $fromAlias
+	 * @phpstan-param string|Table $join
+	 * @phpstan-param string|Alias $alias
+	 * @phpstan-param string|ExpressionInterface|null $condition
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function innerJoin(
 		string|Alias $fromAlias,
@@ -250,6 +296,14 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|Alias $fromAlias
+	 * @phpstan-param string|Table $join
+	 * @phpstan-param string|Alias $alias
+	 * @phpstan-param string|ExpressionInterface|null $condition
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function join(
 		string|Alias $fromAlias,
@@ -260,6 +314,14 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this->innerJoin($fromAlias, $join, $alias, $condition);
 	}
 
+	/**
+	 * @phpstan-param string|Alias $fromAlias
+	 * @phpstan-param string|Table $join
+	 * @phpstan-param string|Alias $alias
+	 * @phpstan-param string|ExpressionInterface|null $condition
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function leftJoin(
 		string|Alias $fromAlias,
@@ -277,6 +339,14 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|Alias $fromAlias
+	 * @phpstan-param string|Table $join
+	 * @phpstan-param string|Alias $alias
+	 * @phpstan-param string|ExpressionInterface|null $condition
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function rightJoin(
 		string|Alias $fromAlias,
@@ -294,6 +364,12 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface $predicate
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface ...$predicates
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function where(
 		string|DbalCompositeExpression|ExpressionInterface $predicate,
@@ -304,6 +380,12 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface $predicate
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface ...$predicates
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function andWhere(
 		string|DbalCompositeExpression|ExpressionInterface $predicate,
@@ -314,6 +396,12 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface $predicate
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface ...$predicates
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function orWhere(
 		string|DbalCompositeExpression|ExpressionInterface $predicate,
@@ -324,6 +412,12 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface $predicate
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface ...$predicates
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function having(
 		string|DbalCompositeExpression|ExpressionInterface $predicate,
@@ -334,6 +428,12 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface $predicate
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface ...$predicates
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function andHaving(
 		string|DbalCompositeExpression|ExpressionInterface $predicate,
@@ -344,6 +444,12 @@ class QueryBuilder extends DbalQueryBuilder
 		return $this;
 	}
 
+	/**
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface $predicate
+	 * @phpstan-param string|DbalCompositeExpression|ExpressionInterface ...$predicates
+	 *
+	 * @return $this
+	 */
 	#[\Override]
 	public function orHaving(
 		string|DbalCompositeExpression|ExpressionInterface $predicate,

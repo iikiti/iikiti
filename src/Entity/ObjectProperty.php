@@ -38,10 +38,10 @@ class ObjectProperty
 	private string $name;
 
 	/**
-	 * @var int|float|string|array<int|string,mixed>|null
+	 * @var bool|int|float|string|array<int|string,mixed>|null
 	 */
 	#[ORM\Column(type: Types::JSON)]
-	private int|float|string|array|null $value;
+	private bool|int|float|string|array|null $value;
 
 	#[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
 	private bool $secret = false;

@@ -118,29 +118,30 @@ class User extends DbObject implements
 		return $this->getUserIdentifier();
 	}
 
+	/**
+	 * @return list<string>
+	 */
 	#[\Override]
-	public function getRoles(bool $asEnum = false): array
+	public function getRoles(): array
+	{
+		return array_values(UserRoleManager::convertEnumsToStrings($this->getRoleEnums()));
+	}
+
+	/**
+	 * @return array<string, EnumCase>
+	 */
+	public function getRoleEnums(): array
 	{
 		$defaultRoles = UserRoleManager::getDefaultRoles();
 		if (null === $this->currentSite) {
-			$roles = array_merge($defaultRoles, $this->getGlobalRoles());
-
-			return $asEnum ? $roles : array_values(
-				UserRoleManager::convertEnumsToStrings($roles)
-			);
+			return array_merge($defaultRoles, $this->getGlobalRoles());
 		}
 		$siteId = $this->currentSite->getId();
 		if (null === $siteId) {
 			throw new \LogicException('Site ID cannot be null when getting roles.');
 		}
-		$roles = array_merge(
-			$defaultRoles,
-			$this->getRegistrationRoles($siteId)
-		);
 
-		return $asEnum ? $roles : array_values(
-			UserRoleManager::convertEnumsToStrings($roles)
-		);
+		return array_merge($defaultRoles, $this->getRegistrationRoles($siteId));
 	}
 
 	#[\Override()]
