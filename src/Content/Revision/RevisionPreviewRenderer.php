@@ -68,12 +68,12 @@ final readonly class RevisionPreviewRenderer
 
 	private function wrapDocument(string $body): string
 	{
-		return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-			.'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: https: http:;">'
-			.'<style>body{margin:0;padding:16px;font-family:system-ui,-apple-system,sans-serif;line-height:1.5;color:#1e293b;background:#fff}'
-			.'.iikiti-rev-preview-region{border:1px dashed #cbd5e1;border-radius:6px;padding:12px;margin-bottom:12px}'
-			.'.iikiti-rev-preview-region__label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:8px}'
-			.'.iikiti-rev-preview-empty{color:#64748b;font-style:italic}.iikiti-rev-preview-settings{font-size:12px;background:#f8fafc;padding:12px;border-radius:6px;overflow:auto}</style>'
-			.'</head><body>'.$body.'</body></html>';
+		return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'.
+			'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: https: http:;">'.
+			'<style>body{margin:0;padding:16px;font-family:system-ui,-apple-system,sans-serif;line-height:1.5;color:#1e293b;background:#fff}'.
+			'.iikiti-rev-preview-region{border:1px dashed #cbd5e1;border-radius:6px;padding:12px;margin-bottom:12px}'.
+			'.iikiti-rev-preview-region__label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:8px}'.
+			'.iikiti-rev-preview-empty{color:#64748b;font-style:italic}.iikiti-rev-preview-settings{font-size:12px;background:#f8fafc;padding:12px;border-radius:6px;overflow:auto}</style>'.
+			'</head><body>'.$body.'</body></html>';
 	}
 }

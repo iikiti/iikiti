@@ -31,13 +31,12 @@ final class FiberTaskRunnerTest extends TestCase
 			return new MockResponse($url);
 		});
 		$mockHttpClient = $this->createMock(HttpClientInterface::class);
-		$mockHttpClient->expects(self::exactly(2))
-			->method('request')
-			->willReturnCallback(static fn (string $method, string $url, array $options): ResponseInterface =>
-				$transport->request($method, $url, $options));
-		$mockHttpClient->expects(self::once())
-			->method('stream')
-			->willReturnCallback(static function (ResponseInterface|iterable $responses, ?float $timeout) use ($transport): ResponseStreamInterface {
+		$mockHttpClient->expects(self::exactly(2))->
+			method('request')->
+			willReturnCallback(static fn (string $method, string $url, array $options): ResponseInterface => $transport->request($method, $url, $options));
+		$mockHttpClient->expects(self::once())->
+			method('stream')->
+			willReturnCallback(static function (ResponseInterface|iterable $responses, ?float $timeout) use ($transport): ResponseStreamInterface {
 				self::assertIsIterable($responses);
 				self::assertCount(2, $responses);
 
@@ -81,8 +80,8 @@ final class FiberTaskRunnerTest extends TestCase
 		$localRendered = false;
 		$client = new ControllableHttpClient();
 		$client->whenUrlContains('/header', static function () use (&$localRendered): ControllableResponse {
-			return ControllableResponse::ok('remote fragment', key: 'header')
-				->holdUntil(static function () use (&$localRendered): bool {
+			return ControllableResponse::ok('remote fragment', key: 'header')->
+				holdUntil(static function () use (&$localRendered): bool {
 					return $localRendered;
 				});
 		});
@@ -107,8 +106,8 @@ final class FiberTaskRunnerTest extends TestCase
 		$fastRendered = false;
 		$client = new ControllableHttpClient();
 		$client->whenUrlContains('/slow', static function () use (&$fastRendered): ControllableResponse {
-			return ControllableResponse::ok('slow-body', key: 'slow')
-				->holdUntil(static function () use (&$fastRendered): bool {
+			return ControllableResponse::ok('slow-body', key: 'slow')->
+				holdUntil(static function () use (&$fastRendered): bool {
 					return $fastRendered;
 				});
 		});
@@ -183,9 +182,9 @@ final class FiberTaskRunnerTest extends TestCase
 		$slowCanceled = false;
 		$client = new ControllableHttpClient();
 		$client->whenUrlContains('/slow', static function () use (&$slowCanceled): ControllableResponse {
-			return ControllableResponse::ok('never-arrives', key: 'slow')
-				->holdUntil(static fn (): bool => false)
-				->onCancel(static function () use (&$slowCanceled): void {
+			return ControllableResponse::ok('never-arrives', key: 'slow')->
+				holdUntil(static fn (): bool => false)->
+				onCancel(static function () use (&$slowCanceled): void {
 					$slowCanceled = true;
 				});
 		});
@@ -305,8 +304,7 @@ final class FiberTaskRunnerTest extends TestCase
 			return new MockResponse($url);
 		});
 		$http = self::createStub(HttpClientInterface::class);
-		$http->method('request')->willReturnCallback(static fn (string $method, string $url, array $options): ResponseInterface =>
-			$transport->request($method, $url, $options));
+		$http->method('request')->willReturnCallback(static fn (string $method, string $url, array $options): ResponseInterface => $transport->request($method, $url, $options));
 		$http->method('stream')->willReturnCallback(static function (ResponseInterface|iterable $responses, ?float $timeout) use ($transport, &$streamSizes): ResponseStreamInterface {
 			self::assertIsArray($responses);
 			$streamSizes[] = count($responses);
@@ -381,7 +379,7 @@ final class FiberTaskRunnerTest extends TestCase
 			self::fail('Expected deadline TimeoutException.');
 		} catch (FiberTaskException $exception) {
 			self::assertSame('reawait', $exception->taskKey);
-			self::assertInstanceOf(\Symfony\Component\HttpClient\Exception\TimeoutException::class, $exception->getPrevious());
+			self::assertInstanceOf(TimeoutException::class, $exception->getPrevious());
 		}
 	}
 

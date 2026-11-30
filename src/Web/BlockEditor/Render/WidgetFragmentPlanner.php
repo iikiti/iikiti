@@ -68,9 +68,9 @@ final class WidgetFragmentPlanner
 		array &$entriesById,
 		array &$descriptorsByPath,
 	): void {
-		$eligibleTopLevelCount = 0 === $widgetDepth
-			? $this->countEligibleTopLevelNodes($nodes, $context)
-			: 0;
+		$eligibleTopLevelCount = 0 === $widgetDepth ?
+			$this->countEligibleTopLevelNodes($nodes, $context) :
+			0;
 
 		foreach ($nodes as $index => $node) {
 			$type = (string) ($node['type'] ?? '');
@@ -92,9 +92,9 @@ final class WidgetFragmentPlanner
 			$usesCache = in_array($cacheMode, ['global', 'user_group'], true);
 			$eligible = null !== $blockType->renderTemplate && (
 				'always' === $mode || (
-					'default' === $mode
-					&& 0 === $widgetDepth
-					&& ($eligibleTopLevelCount >= 2 || $usesCache)
+					'default' === $mode &&
+					0 === $widgetDepth &&
+					($eligibleTopLevelCount >= 2 || $usesCache)
 				)
 			);
 

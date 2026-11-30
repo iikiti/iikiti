@@ -30,13 +30,13 @@ class TaxonomyRepository extends ObjectRepository
 	public function findAvailableForSite(int $siteId): array
 	{
 		/** @var list<Taxonomy> */
-		return $this->createQueryBuilder('t', null, ['filterBySite' => false, 'filterByPublished' => false])
-			->leftJoin('t.properties', 'props')
-			->addSelect('props')
-			->where('t.site IN (:siteIds)')
-			->setParameter('siteIds', [$siteId, 0])
-			->orderBy('t.id', 'ASC')
-			->getQuery()
-			->getResult();
+		return $this->createQueryBuilder('t', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('t.properties', 'props')->
+			addSelect('props')->
+			where('t.site IN (:siteIds)')->
+			setParameter('siteIds', [$siteId, 0])->
+			orderBy('t.id', 'ASC')->
+			getQuery()->
+			getResult();
 	}
 }

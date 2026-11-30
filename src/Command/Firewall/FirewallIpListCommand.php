@@ -34,9 +34,9 @@ final class FirewallIpListCommand extends Command
 		$siteOption = $input->getOption('site');
 
 		try {
-			$rules = null === $siteOption
-				? $this->rules->findBy([], null, options: ['filterBySite' => false])
-				: $this->rules->findForScope(FirewallIpRuleCommandSupport::parseSiteId($input));
+			$rules = null === $siteOption ?
+				$this->rules->findBy([], null, options: ['filterBySite' => false]) :
+				$this->rules->findForScope(FirewallIpRuleCommandSupport::parseSiteId($input));
 		} catch (\InvalidArgumentException $exception) {
 			$io->error($exception->getMessage());
 

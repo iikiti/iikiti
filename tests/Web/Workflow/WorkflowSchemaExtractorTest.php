@@ -7,7 +7,7 @@ namespace iikiti\CMS\Tests\Web\Workflow;
 use iikiti\CMS\Web\Workflow\WorkflowSchemaExtractor;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type as Type;
+use Symfony\Component\Form\Extension\Core\Type;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\Forms;
@@ -18,9 +18,9 @@ final class WorkflowSchemaExtractorTest extends TestCase
 
 	protected function setUp(): void
 	{
-		$this->factory = Forms::createFormFactoryBuilder()
-			->addType(new StubWorkflowType())
-			->getFormFactory();
+		$this->factory = Forms::createFormFactoryBuilder()->
+			addType(new StubWorkflowType())->
+			getFormFactory();
 	}
 
 	public function testExtractProducesFieldSchema(): void
@@ -63,12 +63,12 @@ class StubWorkflowType extends AbstractType
 	#[\Override]
 	public function buildForm(FormBuilderInterface $builder, array $options): void
 	{
-		$builder
-			->add('name', Type\TextType::class, ['label' => 'Name', 'required' => true])
-			->add('role', Type\ChoiceType::class, [
+		$builder->
+			add('name', Type\TextType::class, ['label' => 'Name', 'required' => true])->
+			add('role', Type\ChoiceType::class, [
 				'choices' => ['Admin' => 'admin', 'Editor' => 'editor'],
 				'multiple' => false,
-			])
-			->add('subscribe', Type\CheckboxType::class, ['label' => 'Subscribe']);
+			])->
+			add('subscribe', Type\CheckboxType::class, ['label' => 'Subscribe']);
 	}
 }

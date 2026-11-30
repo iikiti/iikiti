@@ -57,9 +57,9 @@ class AbstractFilter
 		}
 
 		$response = $event->getResponse();
-		$document = $response instanceof DomHtmlResponse && $response->isDocumentCurrent()
-			? $response->indexedDocument()
-			: IndexedHtmlDocument::createFromString((string) $response->getContent(), LIBXML_COMPACT | LIBXML_NOERROR, lazyIndex: true);
+		$document = $response instanceof DomHtmlResponse && $response->isDocumentCurrent() ?
+			$response->indexedDocument() :
+			IndexedHtmlDocument::createFromString((string) $response->getContent(), LIBXML_COMPACT | LIBXML_NOERROR, lazyIndex: true);
 		if ($isDeferred) {
 			$request->attributes->set(self::HTML_DOCUMENT_ATTRIBUTE, $document);
 		}
@@ -94,9 +94,9 @@ class AbstractFilter
 
 		$request->attributes->remove(self::HTML_DOCUMENT_DIRTY_ATTRIBUTE);
 		$request->attributes->remove(self::HTML_DOCUMENT_ATTRIBUTE);
-		$html = $document instanceof IndexedHtmlDocument
-			? $document->saveHtml()
-			: $document->saveHtml($document);
+		$html = $document instanceof IndexedHtmlDocument ?
+			$document->saveHtml() :
+			$document->saveHtml($document);
 		$event->getResponse()->setContent($html);
 	}
 

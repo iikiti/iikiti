@@ -48,36 +48,20 @@ abstract class AbstractHttpEmbeddingProvider implements EmbeddingProviderInterfa
 			$status = $response->getStatusCode();
 			$rawBody = $response->getContent(false);
 		} catch (TransportExceptionInterface $exception) {
-			throw new EmbeddingProviderException(
-				sprintf('%s embedding request failed: %s', $this->getLabel(), $exception->getMessage()),
-				retryable: true,
-				previous: $exception,
-			);
+			throw new EmbeddingProviderException(sprintf('%s embedding request failed: %s', $this->getLabel(), $exception->getMessage()), retryable: true, previous: $exception);
 		} catch (\Throwable $exception) {
-			throw new EmbeddingProviderException(
-				sprintf('%s embedding request error: %s', $this->getLabel(), $exception->getMessage()),
-				retryable: false,
-				previous: $exception,
-			);
+			throw new EmbeddingProviderException(sprintf('%s embedding request error: %s', $this->getLabel(), $exception->getMessage()), retryable: false, previous: $exception);
 		}
 
 		if ($status >= 400) {
 			$retryable = 429 === $status || $status >= 500;
-			throw new EmbeddingProviderException(
-				sprintf('%s embedding API returned HTTP %d.', $this->getLabel(), $status),
-				retryable: $retryable,
-				code: $status,
-			);
+			throw new EmbeddingProviderException(sprintf('%s embedding API returned HTTP %d.', $this->getLabel(), $status), retryable: $retryable, code: $status);
 		}
 
 		try {
 			$decoded = json_decode($rawBody, true, 64, JSON_THROW_ON_ERROR);
 		} catch (\JsonException $exception) {
-			throw new EmbeddingProviderException(
-				sprintf('%s returned invalid JSON response.', $this->getLabel()),
-				retryable: false,
-				previous: $exception,
-			);
+			throw new EmbeddingProviderException(sprintf('%s returned invalid JSON response.', $this->getLabel()), retryable: false, previous: $exception);
 		}
 
 		if (!is_array($decoded)) {
@@ -96,12 +80,7 @@ abstract class AbstractHttpEmbeddingProvider implements EmbeddingProviderInterfa
 	{
 		if (!is_array($rawVector) || count($rawVector) !== $expectedDimensions) {
 			$actual = is_array($rawVector) ? count($rawVector) : 0;
-			throw new EmbeddingProviderException(sprintf(
-				'%s returned %d embedding dimensions, expected %d.',
-				$this->getLabel(),
-				$actual,
-				$expectedDimensions,
-			));
+			throw new EmbeddingProviderException(sprintf('%s returned %d embedding dimensions, expected %d.', $this->getLabel(), $actual, $expectedDimensions));
 		}
 
 		$vector = [];

@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Async;
 
-use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use Fiber;
-use LogicException;
-use Closure;
-use Throwable;
+use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use Symfony\Component\HttpClient\Exception\TimeoutException;
-use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /** Runs request-local Fibers and multiplexes their suspended HTTP responses. */
 final class FiberTaskRunner
@@ -23,12 +20,11 @@ final class FiberTaskRunner
 	public function __construct(
 		private readonly HttpClientInterface $httpClient,
 		private readonly ?AsyncResponseDataCollector $profiler = null,
-	)
-	{
+	) {
 	}
 
 	/** @param array<array-key,\Closure(FiberHttpClient):mixed> $operations
-	 *  @return array<string,mixed> Results in input order
+	 * @return array<string,mixed> Results in input order
 	 */
 	public function run(array $operations, float $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS): array
 	{
@@ -52,6 +48,7 @@ final class FiberTaskRunner
 
 	/**
 	 * @param array<array-key,mixed> $promises
+	 *
 	 * @return array<string,mixed> Results in input order
 	 */
 	public function runPromises(array $promises, float $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS): array
@@ -71,11 +68,12 @@ final class FiberTaskRunner
 	}
 
 	/**
-	 * @param array<array-key,mixed> $promises
-	 * @param Closure(array<string,mixed>,array<string,Throwable>):bool $stopWhen
+	 * @param array<array-key,mixed>                                      $promises
+	 * @param \Closure(array<string,mixed>,array<string,\Throwable>):bool $stopWhen
+	 *
 	 * @return array<string,mixed> Results completed before the stop condition
 	 */
-	public function runPromisesUntil(array $promises, Closure $stopWhen, float $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS): array
+	public function runPromisesUntil(array $promises, \Closure $stopWhen, float $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS): array
 	{
 		$operations = [];
 		foreach ($promises as $key => $promise) {
@@ -98,9 +96,10 @@ final class FiberTaskRunner
 	 * process until they return.
 	 *
 	 * @param array<array-key,\Closure(FiberHttpClient):mixed> $operations
+	 *
 	 * @return array{tasks:array<string,mixed>,work:mixed}
 	 */
-	public function runDuring(array $operations, Closure $work, float $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS): array
+	public function runDuring(array $operations, \Closure $work, float $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS): array
 	{
 		return $this->executeGroup($operations, $work, $timeoutSeconds, null);
 	}
@@ -109,22 +108,24 @@ final class FiberTaskRunner
 	 * Runs operations until the completion predicate is true, cancelling remaining
 	 * HTTP responses. Used for Promise.race() and Promise.any().
 	 *
-	 * @param array<array-key,\Closure(FiberHttpClient):mixed> $operations
-	 * @param Closure(array<string,mixed>,array<string,Throwable>):bool $stopWhen
+	 * @param array<array-key,\Closure(FiberHttpClient):mixed>            $operations
+	 * @param \Closure(array<string,mixed>,array<string,\Throwable>):bool $stopWhen
+	 *
 	 * @return array<string,mixed> Results completed before the stop condition
 	 */
-	public function runUntil(array $operations, Closure $stopWhen, float $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS): array
+	public function runUntil(array $operations, \Closure $stopWhen, float $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS): array
 	{
 		return $this->executeGroup($operations, null, $timeoutSeconds, $stopWhen)['tasks'];
 	}
 
 	/**
-	 * @param array<array-key,\Closure(FiberHttpClient):mixed> $operations
-	 * @param Closure():mixed|null $work
-	 * @param Closure(array<string,mixed>,array<string,Throwable>):bool|null $stopWhen
+	 * @param array<array-key,\Closure(FiberHttpClient):mixed>                 $operations
+	 * @param \Closure():mixed|null                                            $work
+	 * @param \Closure(array<string,mixed>,array<string,\Throwable>):bool|null $stopWhen
+	 *
 	 * @return array{tasks:array<string,mixed>,work:mixed}
 	 */
-	private function executeGroup(array $operations, ?Closure $work, float $timeoutSeconds, ?Closure $stopWhen): array
+	private function executeGroup(array $operations, ?\Closure $work, float $timeoutSeconds, ?\Closure $stopWhen): array
 	{
 		if ([] === $operations) {
 			return ['tasks' => [], 'work' => null !== $work ? $work() : null];
@@ -155,12 +156,12 @@ final class FiberTaskRunner
 		$pendingPromises = [];
 		/** @var array<string,mixed> $results */
 		$results = [];
-		/** @var array<string,Throwable> $errors */
+		/** @var array<string,\Throwable> $errors */
 		$errors = [];
 		$streamState = new \stdClass();
 		$streamState->pendingAdded = false;
 
-		$advance = function (string $key, ?Throwable $failure = null) use (&$fibers, &$pending, &$pendingByObjectId, &$pendingPromises, &$results, &$errors, $streamState): void {
+		$advance = function (string $key, ?\Throwable $failure = null) use (&$fibers, &$pending, &$pendingByObjectId, &$pendingPromises, &$results, &$errors, $streamState): void {
 			$fiber = $fibers[$key];
 			try {
 				if (!$fiber->isStarted()) {
@@ -170,7 +171,7 @@ final class FiberTaskRunner
 				} else {
 					$suspended = $fiber->resume();
 				}
-			} catch (Throwable $exception) {
+			} catch (\Throwable $exception) {
 				if (isset($pending[$key])) {
 					unset($pendingByObjectId[spl_object_id($pending[$key])]);
 				}
@@ -197,10 +198,10 @@ final class FiberTaskRunner
 					return;
 				}
 
-				$exception = new LogicException('A managed Fiber may only suspend on a FiberHttpClient response or pending Promise.');
+				$exception = new \LogicException('A managed Fiber may only suspend on a FiberHttpClient response or pending Promise.');
 				try {
 					$fiber->throw($exception);
-				} catch (Throwable $taskException) {
+				} catch (\Throwable $taskException) {
 					$exception = $taskException;
 				}
 				unset($pendingPromises[$key]);
@@ -227,7 +228,7 @@ final class FiberTaskRunner
 		};
 
 		foreach ($tasks as $key => $operation) {
-			$fibers[$key] = new Fiber(static fn (): mixed => $operation($client));
+			$fibers[$key] = new \Fiber(static fn (): mixed => $operation($client));
 		}
 		foreach (array_keys($fibers) as $key) {
 			$advance($key);
@@ -262,7 +263,7 @@ final class FiberTaskRunner
 		if (null !== $work && !$stopped) {
 			try {
 				$workResult = $work();
-			} catch (Throwable $exception) {
+			} catch (\Throwable $exception) {
 				$workException = $exception;
 			}
 			$resumeSettledPromises();
@@ -285,7 +286,7 @@ final class FiberTaskRunner
 				$resumeSettledPromises();
 				foreach (array_keys($pendingPromises) as $key) {
 					unset($pendingPromises[$key]);
-					$advance($key, new LogicException('A Promise awaited by this task group has no active resolver.'));
+					$advance($key, new \LogicException('A Promise awaited by this task group has no active resolver.'));
 				}
 				$resumeSettledPromises();
 				if (null !== $stopWhen && $stopWhen($results, $errors)) {
@@ -320,7 +321,7 @@ final class FiberTaskRunner
 						unset($pending[$key], $pendingByObjectId[$responseId]);
 						$advance($key);
 						$resumeSettledPromises();
-					} catch (Throwable $exception) {
+					} catch (\Throwable $exception) {
 						unset($pending[$key], $pendingByObjectId[$responseId]);
 						$advance($key, $exception);
 						$resumeSettledPromises();
@@ -334,7 +335,7 @@ final class FiberTaskRunner
 						break;
 					}
 				}
-			} catch (Throwable $exception) {
+			} catch (\Throwable $exception) {
 				$this->failPending($pending, $pendingByObjectId, $advance, $exception);
 				$resumeSettledPromises();
 				if (null !== $stopWhen && $stopWhen($results, $errors)) {
@@ -351,7 +352,7 @@ final class FiberTaskRunner
 				unset($pendingByObjectId[spl_object_id($pending[$key])], $pending[$key]);
 				try {
 					$fibers[$key]->throw($cancelled);
-				} catch (Throwable) {
+				} catch (\Throwable) {
 					// Cancellation is expected once the stop predicate is satisfied.
 				}
 			}
@@ -359,7 +360,7 @@ final class FiberTaskRunner
 				unset($pendingPromises[$key]);
 				try {
 					$fibers[$key]->throw($cancelled);
-				} catch (Throwable) {
+				} catch (\Throwable) {
 					// Cancellation is expected once the stop predicate is satisfied.
 				}
 			}
@@ -393,14 +394,14 @@ final class FiberTaskRunner
 	 * Performs one brief non-blocking poll before local work so lazy CurlHttpClient
 	 * handles are flushed over the socket while local rendering executes.
 	 *
-	 * @param array<string,ResponseInterface> $pending
-	 * @param array<int,string> $pendingByObjectId
-	 * @param array<string,Promise> $pendingPromises
-	 * @param array<string,mixed> $results
-	 * @param array<string,Throwable> $errors
-	 * @param callable(string,?Throwable=):void $advance
-	 * @param callable():void $resumeSettledPromises
-	 * @param Closure(array<string,mixed>,array<string,Throwable>):bool|null $stopWhen
+	 * @param array<string,ResponseInterface>                                  $pending
+	 * @param array<int,string>                                                $pendingByObjectId
+	 * @param array<string,Promise>                                            $pendingPromises
+	 * @param array<string,mixed>                                              $results
+	 * @param array<string,\Throwable>                                         $errors
+	 * @param callable(string,?\Throwable=):void                               $advance
+	 * @param callable():void                                                  $resumeSettledPromises
+	 * @param \Closure(array<string,mixed>,array<string,\Throwable>):bool|null $stopWhen
 	 */
 	private function primePending(
 		array &$pending,
@@ -410,7 +411,7 @@ final class FiberTaskRunner
 		array &$errors,
 		callable $advance,
 		callable $resumeSettledPromises,
-		?Closure $stopWhen,
+		?\Closure $stopWhen,
 		\stdClass $streamState,
 		float $timeoutSeconds,
 	): bool {
@@ -443,7 +444,7 @@ final class FiberTaskRunner
 					unset($pending[$key], $pendingByObjectId[$responseId]);
 					$advance($key);
 					$resumeSettledPromises();
-				} catch (Throwable $exception) {
+				} catch (\Throwable $exception) {
 					unset($pending[$key], $pendingByObjectId[$responseId]);
 					$advance($key, $exception);
 					$resumeSettledPromises();
@@ -456,7 +457,7 @@ final class FiberTaskRunner
 					break;
 				}
 			}
-		} catch (Throwable $exception) {
+		} catch (\Throwable $exception) {
 			$this->failPending($pending, $pendingByObjectId, $advance, $exception);
 			$resumeSettledPromises();
 			if (null !== $stopWhen && $stopWhen($results, $errors)) {
@@ -476,11 +477,11 @@ final class FiberTaskRunner
 	}
 
 	/**
-	 * @param array<string,ResponseInterface> $pending
-	 * @param array<int,string> $pendingByObjectId
-	 * @param callable(string,?Throwable):void $advance
+	 * @param array<string,ResponseInterface>   $pending
+	 * @param array<int,string>                 $pendingByObjectId
+	 * @param callable(string,?\Throwable):void $advance
 	 */
-	private function failPending(array &$pending, array &$pendingByObjectId, callable $advance, Throwable $exception): void
+	private function failPending(array &$pending, array &$pendingByObjectId, callable $advance, \Throwable $exception): void
 	{
 		foreach ($pending as $key => $response) {
 			unset($pending[$key], $pendingByObjectId[spl_object_id($response)]);

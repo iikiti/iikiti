@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Security\Firewall\Admin;
 
+use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Security\Firewall\Bot\FirewallBotDetector;
 use iikiti\CMS\Security\Firewall\Bot\FirewallBotEvaluationResult;
 use iikiti\CMS\Security\Firewall\Dos\FirewallDosGuard;
@@ -13,13 +14,12 @@ use iikiti\CMS\Security\Firewall\FirewallRequestContextFactory;
 use iikiti\CMS\Security\Firewall\FirewallRuleEvaluator;
 use iikiti\CMS\Security\Firewall\FirewallRuleSetResolver;
 use iikiti\CMS\Security\Firewall\Ip\FirewallIpRuleStore;
+use iikiti\CMS\Security\Firewall\Policy\FirewallProtectionPolicyResolverInterface;
 use iikiti\CMS\Security\Firewall\Policy\FirewallResolvedPolicy;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitContext;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitDecision;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimiterManager;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRouteClassifier;
-use iikiti\CMS\Entity\Object\Site;
-use iikiti\CMS\Security\Firewall\Policy\FirewallProtectionPolicyResolverInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -101,9 +101,9 @@ final readonly class FirewallSimulator
 	/** @return list<FirewallFinding> */
 	private function wafFindings(Request $request, int|string|null $siteId, ?Site $site): array
 	{
-		$rules = null === $site
-			? $this->ruleSets->getGlobalRules()
-			: $this->ruleSets->getRulesForSite($site, true);
+		$rules = null === $site ?
+			$this->ruleSets->getGlobalRules() :
+			$this->ruleSets->getRulesForSite($site, true);
 
 		return $this->evaluator->evaluate($rules, $this->contexts->create($request, $siteId))->findings;
 	}

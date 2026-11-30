@@ -6,12 +6,12 @@ namespace iikiti\CMS\Tests\Controller\Api;
 
 use iikiti\CMS\Batch\BatchManager;
 use iikiti\CMS\Batch\BatchScheduleManager;
+use iikiti\CMS\Controller\Api\Internal\BackgroundQueueController;
 use iikiti\CMS\Controller\Api\Internal\BatchWorkerController;
 use iikiti\CMS\Controller\Api\Internal\DigitalAssetWorkerController;
-use iikiti\CMS\Controller\Api\Internal\BackgroundQueueController;
+use iikiti\CMS\Controller\Api\Internal\SchedulerController;
 use iikiti\CMS\Maintenance\BackgroundQueueRunner;
 use iikiti\CMS\Service\DigitalAssetWorkflowManager;
-use iikiti\CMS\Controller\Api\Internal\SchedulerController;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 

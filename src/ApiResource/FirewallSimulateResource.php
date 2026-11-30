@@ -18,19 +18,19 @@ use iikiti\CMS\State\Processor\FirewallSimulateProcessor;
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	output: FirewallSimulateOutput::class,
 	operations: [
-	new Post(
-		uriTemplate: '/admin/security/firewall/simulate',
-		name: 'admin_firewall_simulate',
-		processor: FirewallSimulateProcessor::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-	new Post(
-		uriTemplate: '/site/{siteId}/security/firewall/simulate',
-		name: 'site_firewall_simulate',
-		processor: FirewallSimulateProcessor::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-])]
+		new Post(
+			uriTemplate: '/admin/security/firewall/simulate',
+			name: 'admin_firewall_simulate',
+			processor: FirewallSimulateProcessor::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+		new Post(
+			uriTemplate: '/site/{siteId}/security/firewall/simulate',
+			name: 'site_firewall_simulate',
+			processor: FirewallSimulateProcessor::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+	])]
 final class FirewallSimulateResource
 {
 	/** @param array<string,string> $headers */

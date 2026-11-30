@@ -114,23 +114,23 @@ final class SemanticSearchAdminController extends AbstractController
 		}
 
 		$targetProvider = $validated['settings']['provider'];
-		$targetEndpoint = '' !== $validated['settings']['endpoint']
-			? $validated['settings']['endpoint']
-			: SemanticSearchConfig::DEFAULT_ENDPOINTS[$targetProvider];
+		$targetEndpoint = '' !== $validated['settings']['endpoint'] ?
+			$validated['settings']['endpoint'] :
+			SemanticSearchConfig::DEFAULT_ENDPOINTS[$targetProvider];
 		$endpointOrProviderChanged = $targetProvider !== $existing->provider || $targetEndpoint !== $existing->resolvedEndpoint();
-		if ('secret' === $existing->apiKeySource
-			&& $endpointOrProviderChanged
-			&& null === $validated['apiKey']
-			&& !$validated['clearApiKey']
+		if ('secret' === $existing->apiKeySource &&
+			$endpointOrProviderChanged &&
+			null === $validated['apiKey'] &&
+			!$validated['clearApiKey']
 		) {
 			return new JsonResponse([
 				'error' => 'Changing the provider or endpoint while an encrypted API key is stored requires re-entering the API key or clearing it (clearApiKey: true).',
 			], JsonResponse::HTTP_BAD_REQUEST);
 		}
-		if ('env' === $existing->apiKeySource
-			&& $endpointOrProviderChanged
-			&& null === $validated['apiKey']
-			&& SemanticSearchConfig::PROVIDER_OLLAMA !== $targetProvider
+		if ('env' === $existing->apiKeySource &&
+			$endpointOrProviderChanged &&
+			null === $validated['apiKey'] &&
+			SemanticSearchConfig::PROVIDER_OLLAMA !== $targetProvider
 		) {
 			return new JsonResponse([
 				'error' => 'Changing the provider or endpoint while an environment API key is active requires entering a new API key (or switching to a keyless provider such as Ollama).',
@@ -265,8 +265,8 @@ final class SemanticSearchAdminController extends AbstractController
 					if (1 !== preg_match('/^[a-z0-9_-]{1,128}$/', $slug)) {
 						throw new \InvalidArgumentException('Field "indexSlug" must be a valid search index slug.');
 					}
-					$matchingIndex = $this->indexRepository->findBySlug($slug)
-						?? $this->indexRepository->findOneBy(['slug' => $slug, 'isEnabled' => true]);
+					$matchingIndex = $this->indexRepository->findBySlug($slug) ??
+						$this->indexRepository->findOneBy(['slug' => $slug, 'isEnabled' => true]);
 					if (null === $matchingIndex || !$matchingIndex->isEnabled()) {
 						return new JsonResponse([
 							'ok' => false,
@@ -353,9 +353,9 @@ final class SemanticSearchAdminController extends AbstractController
 				'name' => $index->getName(),
 				'engine' => $index->getEngine(),
 				'systemLocked' => $index->isSystemLocked(),
-				'hybridEnabled' => 'postgresql_hybrid' === $index->getEngine()
-					|| true === $index->getOption('hybrid_enabled', false)
-					|| in_array(strtolower($slug), $config->hybridIndexSlugs, true),
+				'hybridEnabled' => 'postgresql_hybrid' === $index->getEngine() ||
+					true === $index->getOption('hybrid_enabled', false) ||
+					in_array(strtolower($slug), $config->hybridIndexSlugs, true),
 				'coverage' => $this->schemaManager->getIndexCoverage($slug, $config),
 			];
 		}
@@ -377,9 +377,9 @@ final class SemanticSearchAdminController extends AbstractController
 		$slugs = [];
 		foreach ($this->indexRepository->findBy(['isEnabled' => true]) as $index) {
 			$slug = $index->getSlug();
-			if ('postgresql_hybrid' === $index->getEngine()
-				|| true === $index->getOption('hybrid_enabled', false)
-				|| in_array(strtolower($slug), $config->hybridIndexSlugs, true)
+			if ('postgresql_hybrid' === $index->getEngine() ||
+				true === $index->getOption('hybrid_enabled', false) ||
+				in_array(strtolower($slug), $config->hybridIndexSlugs, true)
 			) {
 				$slugs[] = $slug;
 			}
@@ -486,51 +486,51 @@ final class SemanticSearchAdminController extends AbstractController
 			}
 		}
 
-		$endpoint = array_key_exists('endpoint', $payload)
-			? $this->urlField($payload['endpoint'], 'endpoint')
-			: $existing->endpoint;
+		$endpoint = array_key_exists('endpoint', $payload) ?
+			$this->urlField($payload['endpoint'], 'endpoint') :
+			$existing->endpoint;
 		if ('' === $endpoint && SemanticSearchConfig::PROVIDER_OLLAMA === $provider) {
 			SemanticSearchConfig::assertSafeEndpointUrl(SemanticSearchConfig::DEFAULT_ENDPOINTS[SemanticSearchConfig::PROVIDER_OLLAMA], 'endpoint', resolveDns: true);
 		}
 
-		$model = array_key_exists('model', $payload)
-			? $this->stringField($payload['model'], 'model', 128)
-			: $existing->model;
+		$model = array_key_exists('model', $payload) ?
+			$this->stringField($payload['model'], 'model', 128) :
+			$existing->model;
 		if ('' === $model) {
 			$model = SemanticSearchConfig::DEFAULT_MODELS[$provider];
 		}
 		$model = SemanticSearchConfig::validateModelIdentifier($model, 'model');
 
-		$dimensions = array_key_exists('dimensions', $payload)
-			? $this->intField($payload['dimensions'], 'dimensions', 64, 4000)
-			: $existing->dimensions;
-		$rrfK = array_key_exists('rrfK', $payload)
-			? $this->intField($payload['rrfK'], 'rrfK', 1, 200)
-			: $existing->rrfK;
-		$lexicalWeight = array_key_exists('lexicalWeight', $payload)
-			? $this->floatField($payload['lexicalWeight'], 'lexicalWeight', 0.0, 10.0)
-			: $existing->lexicalWeight;
-		$semanticWeight = array_key_exists('semanticWeight', $payload)
-			? $this->floatField($payload['semanticWeight'], 'semanticWeight', 0.0, 10.0)
-			: $existing->semanticWeight;
-		$minSimilarity = array_key_exists('minSimilarity', $payload)
-			? $this->floatField($payload['minSimilarity'], 'minSimilarity', 0.0, 1.0)
-			: $existing->minSimilarity;
-		$candidateMultiplier = array_key_exists('candidateMultiplier', $payload)
-			? $this->intField($payload['candidateMultiplier'], 'candidateMultiplier', 2, 10)
-			: $existing->candidateMultiplier;
-		$chunkMaxChars = array_key_exists('chunkMaxChars', $payload)
-			? $this->intField($payload['chunkMaxChars'], 'chunkMaxChars', 300, 4000)
-			: $existing->chunkMaxChars;
-		$chunkOverlapChars = array_key_exists('chunkOverlapChars', $payload)
-			? $this->intField($payload['chunkOverlapChars'], 'chunkOverlapChars', 0, min(500, $chunkMaxChars - 1))
-			: min($existing->chunkOverlapChars, $chunkMaxChars - 1);
-		$maxChunksPerObject = array_key_exists('maxChunksPerObject', $payload)
-			? $this->intField($payload['maxChunksPerObject'], 'maxChunksPerObject', 1, 64)
-			: $existing->maxChunksPerObject;
-		$queryTimeoutMs = array_key_exists('queryTimeoutMs', $payload)
-			? $this->intField($payload['queryTimeoutMs'], 'queryTimeoutMs', 500, 10000)
-			: $existing->queryTimeoutMs;
+		$dimensions = array_key_exists('dimensions', $payload) ?
+			$this->intField($payload['dimensions'], 'dimensions', 64, 4000) :
+			$existing->dimensions;
+		$rrfK = array_key_exists('rrfK', $payload) ?
+			$this->intField($payload['rrfK'], 'rrfK', 1, 200) :
+			$existing->rrfK;
+		$lexicalWeight = array_key_exists('lexicalWeight', $payload) ?
+			$this->floatField($payload['lexicalWeight'], 'lexicalWeight', 0.0, 10.0) :
+			$existing->lexicalWeight;
+		$semanticWeight = array_key_exists('semanticWeight', $payload) ?
+			$this->floatField($payload['semanticWeight'], 'semanticWeight', 0.0, 10.0) :
+			$existing->semanticWeight;
+		$minSimilarity = array_key_exists('minSimilarity', $payload) ?
+			$this->floatField($payload['minSimilarity'], 'minSimilarity', 0.0, 1.0) :
+			$existing->minSimilarity;
+		$candidateMultiplier = array_key_exists('candidateMultiplier', $payload) ?
+			$this->intField($payload['candidateMultiplier'], 'candidateMultiplier', 2, 10) :
+			$existing->candidateMultiplier;
+		$chunkMaxChars = array_key_exists('chunkMaxChars', $payload) ?
+			$this->intField($payload['chunkMaxChars'], 'chunkMaxChars', 300, 4000) :
+			$existing->chunkMaxChars;
+		$chunkOverlapChars = array_key_exists('chunkOverlapChars', $payload) ?
+			$this->intField($payload['chunkOverlapChars'], 'chunkOverlapChars', 0, min(500, $chunkMaxChars - 1)) :
+			min($existing->chunkOverlapChars, $chunkMaxChars - 1);
+		$maxChunksPerObject = array_key_exists('maxChunksPerObject', $payload) ?
+			$this->intField($payload['maxChunksPerObject'], 'maxChunksPerObject', 1, 64) :
+			$existing->maxChunksPerObject;
+		$queryTimeoutMs = array_key_exists('queryTimeoutMs', $payload) ?
+			$this->intField($payload['queryTimeoutMs'], 'queryTimeoutMs', 500, 10000) :
+			$existing->queryTimeoutMs;
 
 		$hybridIndexSlugs = $existing->hybridIndexSlugs;
 		if (array_key_exists('hybridIndexSlugs', $payload)) {
@@ -550,25 +550,25 @@ final class SemanticSearchAdminController extends AbstractController
 			$hybridIndexSlugs = array_values(array_unique($slugs));
 		}
 
-		$visionCaptioningEnabled = array_key_exists('visionCaptioningEnabled', $payload)
-			? $this->boolField($payload['visionCaptioningEnabled'], 'visionCaptioningEnabled')
-			: $existing->visionCaptioningEnabled;
-		$visionModel = array_key_exists('visionModel', $payload)
-			? $this->stringField($payload['visionModel'], 'visionModel', 128)
-			: $existing->visionModel;
+		$visionCaptioningEnabled = array_key_exists('visionCaptioningEnabled', $payload) ?
+			$this->boolField($payload['visionCaptioningEnabled'], 'visionCaptioningEnabled') :
+			$existing->visionCaptioningEnabled;
+		$visionModel = array_key_exists('visionModel', $payload) ?
+			$this->stringField($payload['visionModel'], 'visionModel', 128) :
+			$existing->visionModel;
 		if ('' !== $visionModel) {
 			$visionModel = SemanticSearchConfig::validateModelIdentifier($visionModel, 'visionModel');
 		}
-		$captionPrivateAssets = array_key_exists('captionPrivateAssets', $payload)
-			? $this->boolField($payload['captionPrivateAssets'], 'captionPrivateAssets')
-			: $existing->captionPrivateAssets;
-		$embedPrivateAssets = array_key_exists('embedPrivateAssets', $payload)
-			? $this->boolField($payload['embedPrivateAssets'], 'embedPrivateAssets')
-			: $existing->embedPrivateAssets;
+		$captionPrivateAssets = array_key_exists('captionPrivateAssets', $payload) ?
+			$this->boolField($payload['captionPrivateAssets'], 'captionPrivateAssets') :
+			$existing->captionPrivateAssets;
+		$embedPrivateAssets = array_key_exists('embedPrivateAssets', $payload) ?
+			$this->boolField($payload['embedPrivateAssets'], 'embedPrivateAssets') :
+			$existing->embedPrivateAssets;
 
-		$clearApiKey = array_key_exists('clearApiKey', $payload)
-			? $this->boolField($payload['clearApiKey'], 'clearApiKey')
-			: false;
+		$clearApiKey = array_key_exists('clearApiKey', $payload) ?
+			$this->boolField($payload['clearApiKey'], 'clearApiKey') :
+			false;
 
 		$apiKey = null;
 		if (array_key_exists('apiKey', $payload) && null !== $payload['apiKey']) {

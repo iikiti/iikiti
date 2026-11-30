@@ -12,10 +12,10 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\ApiTokenRepository;
 use iikiti\CMS\Security\ApiTokenAuthenticator;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class ApiTokenDbObjectIntegrationTest extends KernelTestCase
 {

@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Content\Preview;
 
-use iikiti\CMS\Content\Publishing\ContentPublishingTypeRegistry;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubject;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubjectResolver;
 use iikiti\CMS\Content\Revision\RevisionSnapshot;
 use iikiti\CMS\Content\Revision\RevisionState;
-use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\Entity\Content\ContentPreviewLink;
 use iikiti\CMS\Entity\Content\ContentPublishingState;
 use iikiti\CMS\Entity\ContentRevision;

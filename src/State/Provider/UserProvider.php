@@ -3,14 +3,13 @@
 namespace iikiti\CMS\State\Provider;
 
 use ApiPlatform\Metadata\Operation;
-use ApiPlatform\State\ProviderInterface;
 use ApiPlatform\State\Pagination\TraversablePaginator;
+use ApiPlatform\State\ProviderInterface;
 use iikiti\CMS\ApiResource\UserResource;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Repository\Object\UserRepository;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
  * Provides user data for the admin UI.
@@ -43,9 +42,9 @@ readonly class UserProvider implements ProviderInterface
 		$offset = ($page - 1) * $itemsPerPage;
 
 		$qb = $this->userRepository->createQueryBuilder('u');
-		$qb->orderBy('u.id', 'ASC')
-			->setMaxResults($itemsPerPage)
-			->setFirstResult($offset);
+		$qb->orderBy('u.id', 'ASC')->
+			setMaxResults($itemsPerPage)->
+			setFirstResult($offset);
 
 		$results = $qb->getQuery()->getResult();
 		$total = $this->userRepository->count([]);

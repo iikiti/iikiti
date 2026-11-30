@@ -74,10 +74,10 @@ final class ApiTokenManagerTest extends TestCase
 		$token = new ApiToken();
 		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($token, 99);
 		$repository = $this->createMock(ApiTokenRepository::class);
-		$repository->expects(self::once())
-			->method('findBy')
-			->with(['user' => $user], null, null, null, ['cache' => false])
-			->willReturn([$token]);
+		$repository->expects(self::once())->
+			method('findBy')->
+			with(['user' => $user], null, null, null, ['cache' => false])->
+			willReturn([$token]);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->expects(self::once())->method('getRepository')->with(ApiToken::class)->willReturn($repository);
 		$entityManager->expects(self::once())->method('remove')->with($token);
@@ -86,9 +86,9 @@ final class ApiTokenManagerTest extends TestCase
 			(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($token, null);
 		});
 		$recorder = $this->createMock(AuditRecorder::class);
-		$recorder->expects(self::once())
-			->method('record')
-			->with(self::anything(), 'deleted_api_token', 'ApiToken', 99, null, null, ['userId' => 42]);
+		$recorder->expects(self::once())->
+			method('record')->
+			with(self::anything(), 'deleted_api_token', 'ApiToken', 99, null, null, ['userId' => 42]);
 
 		(new ApiTokenManager($entityManager, $recorder))->revokeForUser($user);
 	}

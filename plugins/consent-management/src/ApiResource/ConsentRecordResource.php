@@ -33,9 +33,9 @@ use iikiti\Extension\ConsentManagement\State\Provider\ConsentRecordProvider;
 class ConsentRecordResource
 {
 	/**
-	 * @param array<string,bool>   $categories
+	 * @param array<string,bool>       $categories
 	 * @param array<string,mixed>|null $signals
-	 * @param array<string,mixed>  $context
+	 * @param array<string,mixed>      $context
 	 */
 	public function __construct(
 		public ?int $id = null,
@@ -52,14 +52,15 @@ class ConsentRecordResource
 		public ?string $userAgent = null,
 		public ?\DateTimeInterface $createdAt = null,
 		public array $context = [],
-	) {}
+	) {
+	}
 
 	public static function fromEntity(\iikiti\Extension\ConsentManagement\Entity\ConsentRecord $record): self
 	{
 		return new self(
-			id: $record->getId() === null ? null : (int) $record->getId(),
+			id: null === $record->getId() ? null : (int) $record->getId(),
 			siteId: (int) $record->getSiteId(),
-			userId: $record->getUserId() === null ? null : (int) $record->getUserId(),
+			userId: null === $record->getUserId() ? null : (int) $record->getUserId(),
 			sessionId: $record->getSessionId(),
 			categories: $record->getCategories(),
 			legalFramework: $record->getLegalFramework(),

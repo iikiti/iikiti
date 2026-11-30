@@ -187,8 +187,8 @@ final readonly class RevisionManager
 
 			$versions = $provider->versions($target);
 			if (
-				($effectiveScope->includesBlocks() && isset($ifMatch['blocks']) && (string) ($versions['blocks'] ?? 0) !== (string) $ifMatch['blocks'])
-				|| ($effectiveScope->includesSettings() && isset($ifMatch['settings']) && (string) ($versions['settings'] ?? 0) !== (string) $ifMatch['settings'])
+				($effectiveScope->includesBlocks() && isset($ifMatch['blocks']) && (string) ($versions['blocks'] ?? 0) !== (string) $ifMatch['blocks']) ||
+				($effectiveScope->includesSettings() && isset($ifMatch['settings']) && (string) ($versions['settings'] ?? 0) !== (string) $ifMatch['settings'])
 			) {
 				return ['ok' => false, 'conflict' => true, 'versions' => $versions];
 			}
@@ -287,7 +287,7 @@ final readonly class RevisionManager
 	}
 
 	/**
-	/**
+	 * /**
 	 * @param 'read'|'write'|'publish' $action
 	 *
 	 * @return array{0:RevisionTargetProviderInterface, 1:DbObject}

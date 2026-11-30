@@ -42,9 +42,9 @@ final class BlockTreeDiffer
 
 			$fromEntry = $fromIndex[$id];
 			if (
-				$fromEntry['region'] !== $toEntry['region']
-				|| $fromEntry['parentId'] !== $toEntry['parentId']
-				|| $fromEntry['index'] !== $toEntry['index']
+				$fromEntry['region'] !== $toEntry['region'] ||
+				$fromEntry['parentId'] !== $toEntry['parentId'] ||
+				$fromEntry['index'] !== $toEntry['index']
 			) {
 				$this->push($blockChanges, $count, $truncated, [
 					'kind' => 'moved',

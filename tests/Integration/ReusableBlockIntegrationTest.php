@@ -9,17 +9,17 @@ use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
-use iikiti\CMS\Content\Revision\RevisionManager;
 use iikiti\CMS\Content\Revision\RestoreScope;
+use iikiti\CMS\Content\Revision\RevisionManager;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Site;
-use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\ReusableBlockRepository;
 use iikiti\CMS\Repository\ReusableBlockUsageRepository;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Tests\Support\TestPartitionManager;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderer;
@@ -29,7 +29,6 @@ use iikiti\CMS\Web\BlockEditor\Reusable\SyncedComponentResolver;
 use iikiti\CMS\Web\BlockEditor\Reusable\SyncedComponentTreeValidator;
 use iikiti\CMS\Web\BlockEditor\Workflow\DraftPublishWorkflow;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class ReusableBlockIntegrationTest extends KernelTestCase
 {

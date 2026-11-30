@@ -15,8 +15,14 @@ final class BatchMessageHandlerRegistryTest extends TestCase
 	public function testResolvesHandlersByStableTypeKey(): void
 	{
 		$handler = new class implements BatchMessageHandlerInterface {
-			public function getType(): string { return 'text'; }
-			public function handle(BatchMessage $message, BatchMessageContext $context): void {}
+			public function getType(): string
+			{
+				return 'text';
+			}
+
+			public function handle(BatchMessage $message, BatchMessageContext $context): void
+			{
+			}
 		};
 		$registry = new BatchMessageHandlerRegistry([$handler]);
 
@@ -27,8 +33,14 @@ final class BatchMessageHandlerRegistryTest extends TestCase
 	public function testRejectsDuplicateHandlerTypes(): void
 	{
 		$createHandler = static fn (): BatchMessageHandlerInterface => new class implements BatchMessageHandlerInterface {
-			public function getType(): string { return 'image'; }
-			public function handle(BatchMessage $message, BatchMessageContext $context): void {}
+			public function getType(): string
+			{
+				return 'image';
+			}
+
+			public function handle(BatchMessage $message, BatchMessageContext $context): void
+			{
+			}
 		};
 
 		$this->expectException(\LogicException::class);

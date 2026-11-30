@@ -14,7 +14,7 @@ class Authentication
 
 		#[Assert\NotBlank(message: 'Password cannot be blank')]
 		#[Groups(['authentication:write'])]
-		public string $password = ''
+		public string $password = '',
 	) {
 	}
 

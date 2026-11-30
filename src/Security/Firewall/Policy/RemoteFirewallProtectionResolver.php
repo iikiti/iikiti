@@ -55,9 +55,9 @@ final readonly class RemoteFirewallProtectionResolver implements FirewallProtect
 		}
 
 		$rateLimits = array_values(array_filter($result['rateLimits'], 'is_array'));
-		$ipMatch = is_array($result['ipMatch'] ?? null) && is_string($result['ipMatch']['action'] ?? null)
-			? ['action' => $result['ipMatch']['action']]
-			: null;
+		$ipMatch = is_array($result['ipMatch'] ?? null) && is_string($result['ipMatch']['action'] ?? null) ?
+			['action' => $result['ipMatch']['action']] :
+			null;
 
 		return new FirewallResolvedPolicy(
 			$rateLimits,

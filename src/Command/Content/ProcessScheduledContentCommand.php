@@ -26,10 +26,10 @@ final class ProcessScheduledContentCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addOption('limit', null, InputOption::VALUE_REQUIRED, 'Maximum items per pass (1-500)', '50')
-			->addOption('dry-run', null, InputOption::VALUE_NONE, 'Report due counts without mutating state')
-			->addOption('json', null, InputOption::VALUE_NONE, 'Output raw JSON');
+		$this->
+			addOption('limit', null, InputOption::VALUE_REQUIRED, 'Maximum items per pass (1-500)', '50')->
+			addOption('dry-run', null, InputOption::VALUE_NONE, 'Report due counts without mutating state')->
+			addOption('json', null, InputOption::VALUE_NONE, 'Output raw JSON');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

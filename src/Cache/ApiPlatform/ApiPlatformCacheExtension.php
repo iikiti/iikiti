@@ -26,7 +26,7 @@ abstract class ApiPlatformCacheExtension
 
 	/**
 	 * @param AbstractQuery<mixed,mixed> $query
-	 * @param array<string,mixed>    $context
+	 * @param array<string,mixed>        $context
 	 */
 	protected function decorate(
 		QueryBuilder $queryBuilder,

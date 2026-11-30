@@ -159,17 +159,17 @@ class EditorReusableBlockController extends AppController
 	{
 		$policy = new ContentAccessPolicy($permissionChecker);
 
-		return $policy->canAccessContext($user, 'reusable_block', 'read')
-			|| $policy->canAccessContext($user, 'template', 'write')
-			|| $policy->canAccessContext($user, 'page', 'write');
+		return $policy->canAccessContext($user, 'reusable_block', 'read') ||
+			$policy->canAccessContext($user, 'template', 'write') ||
+			$policy->canAccessContext($user, 'page', 'write');
 	}
 
 	private function canEdit(User $user, PermissionChecker $permissionChecker): bool
 	{
 		$policy = new ContentAccessPolicy($permissionChecker);
 
-		return $policy->canAccessContext($user, 'reusable_block', 'write')
-			|| $policy->canAccessContext($user, 'template', 'write');
+		return $policy->canAccessContext($user, 'reusable_block', 'write') ||
+			$policy->canAccessContext($user, 'template', 'write');
 	}
 
 	private function currentSiteId(): int

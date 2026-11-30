@@ -28,9 +28,9 @@ final readonly class FirewallSimulateProcessor implements ProcessorInterface
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): FirewallSimulateOutput
 	{
 		// Site scope is the request-host site; global simulation (no siteId) evaluates the no-site policy.
-		$site = array_key_exists('siteId', $uriVariables)
-			? FirewallSiteScope::assertCurrent($uriVariables)
-			: null;
+		$site = array_key_exists('siteId', $uriVariables) ?
+			FirewallSiteScope::assertCurrent($uriVariables) :
+			null;
 
 		$ip = IpCidrNormalizer::normalizeIp($data->ip);
 		if (null === $ip) {

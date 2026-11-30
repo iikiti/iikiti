@@ -56,9 +56,9 @@ final class ObjectBlocksRevisionTarget extends AbstractBlockRevisionTarget
 		}
 
 		$publishedLocales = self::arrayProperty($target, 'dynamic_blocks_locales') ?? [];
-		$localized = RevisionState::Published === $state
-			? $publishedLocales
-			: (self::arrayProperty($target, 'dynamic_blocks_draft_locales') ?? $publishedLocales);
+		$localized = RevisionState::Published === $state ?
+			$publishedLocales :
+			(self::arrayProperty($target, 'dynamic_blocks_draft_locales') ?? $publishedLocales);
 
 		return new RevisionSnapshot(
 			$base->blocks,

@@ -14,9 +14,9 @@ final class ApiWorkerServer
 	/** @var list<resource> */
 	private array $workerProcesses = [];
 	/** @var resource|null */
-	private $proxyProcess = null;
+	private $proxyProcess;
 	/** @var resource|null */
-	private $lockerProcess = null;
+	private $lockerProcess;
 	private int $port = 0;
 	private string $lockWaitFile = '';
 	private string $signalFile = '';

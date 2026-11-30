@@ -62,9 +62,9 @@ final class PageSeoSettingsNormalizer
 			}
 
 			if (!is_string($value)) {
-				$message = ($rule['media'] ?? false) === true
-					? sprintf('Setting "%s" must be a string or media object.', $key)
-					: sprintf('Setting "%s" must be a string.', $key);
+				$message = ($rule['media'] ?? false) === true ?
+					sprintf('Setting "%s" must be a string or media object.', $key) :
+					sprintf('Setting "%s" must be a string.', $key);
 				throw new \InvalidArgumentException($message);
 			}
 
@@ -217,11 +217,11 @@ final class PageSeoSettingsNormalizer
 	private function normalizeFocalPoint(string $key, mixed $value): array
 	{
 		if (
-			!is_array($value)
-			|| !array_key_exists('x', $value)
-			|| !array_key_exists('y', $value)
-			|| (!is_int($value['x']) && !is_float($value['x']))
-			|| (!is_int($value['y']) && !is_float($value['y']))
+			!is_array($value) ||
+			!array_key_exists('x', $value) ||
+			!array_key_exists('y', $value) ||
+			(!is_int($value['x']) && !is_float($value['x'])) ||
+			(!is_int($value['y']) && !is_float($value['y']))
 		) {
 			throw new \InvalidArgumentException(sprintf('Setting "%s" focalPoint must provide numeric x and y coordinates between 0.0 and 1.0.', $key));
 		}

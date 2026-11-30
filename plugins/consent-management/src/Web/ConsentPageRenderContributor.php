@@ -32,10 +32,10 @@ final class ConsentPageRenderContributor implements PageRenderContributorInterfa
 		array $state,
 	): ?PageRenderContribution {
 		if (
-			$editorMode
-			|| !$site instanceof Site
-			|| null === $this->fragmentRuntime
-			|| !$this->fragmentRuntime->isAvailable('consent-management.banner', $site)
+			$editorMode ||
+			!$site instanceof Site ||
+			null === $this->fragmentRuntime ||
+			!$this->fragmentRuntime->isAvailable('consent-management.banner', $site)
 		) {
 			return null;
 		}

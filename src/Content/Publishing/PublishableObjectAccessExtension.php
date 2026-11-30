@@ -62,10 +62,10 @@ final readonly class PublishableObjectAccessExtension implements QueryCollection
 		$this->publishedContext->setUserScoped(true, 'user:'.(string) ($user->getId() ?? '0'));
 		$creatorId = $user->getId();
 		if (null !== $creatorId) {
-			$queryBuilder->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_apiPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_apiNow)) OR %1$s.creator_id = :_apiCreator)', $alias))
-				->setParameter('_apiPublished', true)
-				->setParameter('_apiNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')))
-				->setParameter('_apiCreator', $creatorId);
+			$queryBuilder->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_apiPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_apiNow)) OR %1$s.creator_id = :_apiCreator)', $alias))->
+				setParameter('_apiPublished', true)->
+				setParameter('_apiNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->
+				setParameter('_apiCreator', $creatorId);
 		} else {
 			$this->applyLiveSql($queryBuilder, $alias);
 		}
@@ -101,9 +101,9 @@ final readonly class PublishableObjectAccessExtension implements QueryCollection
 
 	private function applyLiveSql(QueryBuilder $qb, string $alias): void
 	{
-		$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_apiPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_apiNow)))', $alias))
-			->setParameter('_apiPublished', true)
-			->setParameter('_apiNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+		$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_apiPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_apiNow)))', $alias))->
+			setParameter('_apiPublished', true)->
+			setParameter('_apiNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
 	}
 
 	private function isPublishableClass(string $resourceClass): bool

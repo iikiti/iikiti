@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace iikiti\Extension\ConsentManagement\State\Provider;
 
 use ApiPlatform\Metadata\Operation;
-use ApiPlatform\State\ProviderInterface;
 use ApiPlatform\State\Pagination\TraversablePaginator;
+use ApiPlatform\State\ProviderInterface;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\Extension\ConsentManagement\ApiResource\ConsentRecordResource;

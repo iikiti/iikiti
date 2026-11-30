@@ -327,9 +327,9 @@ final class DigitalAssetBulkActionService
 		}
 
 		if (isset($params['tagNames']) && is_array($params['tagNames']) && [] !== $params['tagNames']) {
-			$namespace = isset($params['namespace']) && is_string($params['namespace'])
-				? $params['namespace']
-				: DigitalAssetTag::DEFAULT_NAMESPACE;
+			$namespace = isset($params['namespace']) && is_string($params['namespace']) ?
+				$params['namespace'] :
+				DigitalAssetTag::DEFAULT_NAMESPACE;
 			foreach ($params['tagNames'] as $rawName) {
 				if (!is_string($rawName) || '' === trim($rawName)) {
 					throw new \InvalidArgumentException('tagNames must contain non-empty strings.');

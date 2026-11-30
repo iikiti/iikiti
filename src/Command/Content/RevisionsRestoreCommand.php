@@ -30,14 +30,14 @@ final class RevisionsRestoreCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addArgument('type', InputArgument::REQUIRED, 'Target type')
-			->addArgument('id', InputArgument::REQUIRED, 'Target ID')
-			->addArgument('number', InputArgument::REQUIRED, 'Revision number to restore')
-			->addOption('as-user', null, InputOption::VALUE_REQUIRED, 'Acting user ID (required)')
-			->addOption('scope', null, InputOption::VALUE_REQUIRED, 'Restore scope: both|blocks|settings', 'both')
-			->addOption('note', null, InputOption::VALUE_REQUIRED, 'Optional change note')
-			->addOption('publish', null, InputOption::VALUE_NONE, 'Also publish after restoring');
+		$this->
+			addArgument('type', InputArgument::REQUIRED, 'Target type')->
+			addArgument('id', InputArgument::REQUIRED, 'Target ID')->
+			addArgument('number', InputArgument::REQUIRED, 'Revision number to restore')->
+			addOption('as-user', null, InputOption::VALUE_REQUIRED, 'Acting user ID (required)')->
+			addOption('scope', null, InputOption::VALUE_REQUIRED, 'Restore scope: both|blocks|settings', 'both')->
+			addOption('note', null, InputOption::VALUE_REQUIRED, 'Optional change note')->
+			addOption('publish', null, InputOption::VALUE_NONE, 'Also publish after restoring');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

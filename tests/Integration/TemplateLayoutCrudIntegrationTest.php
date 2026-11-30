@@ -12,12 +12,11 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\State\Processor\TemplateProcessor;
-use iikiti\CMS\State\Provider\TemplateStateProvider;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Web\Template\TemplateLayoutCatalog;
 use iikiti\CMS\Web\Template\TemplateValidator;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 {

@@ -63,9 +63,9 @@ class TaxonomyAdminController extends AppController
 		}
 
 		try {
-			$rawSlug = is_string($payload['slug'] ?? null) && '' !== trim($payload['slug'])
-				? $payload['slug']
-				: (string) ($payload['label'] ?? '');
+			$rawSlug = is_string($payload['slug'] ?? null) && '' !== trim($payload['slug']) ?
+				$payload['slug'] :
+				(string) ($payload['label'] ?? '');
 			$tax = $service->createTaxonomy(
 				$siteId,
 				(string) ($payload['label'] ?? ''),

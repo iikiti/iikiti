@@ -141,15 +141,15 @@ final class PostgreSQLSearchEngineTest extends TestCase
 		$connection->expects(self::once())->
 			method('executeQuery')->
 			with(
-				self::callback(static fn (string $sql): bool => str_contains($sql, 'digital_asset_site_grants')
-					&& str_contains($sql, "asset_object.asset_visibility = 'public'")
-					&& str_contains($sql, "asset_object.asset_expiry_action = 'make_private'")
-					&& str_contains($sql, 'site_object.site_id = :asset_site_id')
-					&& strrpos($sql, 'ORDER BY') > strrpos($sql, 'AND indexed.data')),
-				self::callback(static fn (array $parameters): bool => 42 === $parameters['asset_site_id']
-					&& false === $parameters['include_private_assets']
-					&& 'category' === $parameters['fkey_0']
-					&& 'pdf' === $parameters['fval_0']),
+				self::callback(static fn (string $sql): bool => str_contains($sql, 'digital_asset_site_grants') &&
+					str_contains($sql, "asset_object.asset_visibility = 'public'") &&
+					str_contains($sql, "asset_object.asset_expiry_action = 'make_private'") &&
+					str_contains($sql, 'site_object.site_id = :asset_site_id') &&
+					strrpos($sql, 'ORDER BY') > strrpos($sql, 'AND indexed.data')),
+				self::callback(static fn (array $parameters): bool => 42 === $parameters['asset_site_id'] &&
+					false === $parameters['include_private_assets'] &&
+					'category' === $parameters['fkey_0'] &&
+					'pdf' === $parameters['fval_0']),
 				self::callback(static fn (array $types): bool => ParameterType::BOOLEAN === ($types['include_private_assets'] ?? null)),
 			)->
 			willReturn($result);
@@ -224,11 +224,11 @@ final class PostgreSQLSearchEngineTest extends TestCase
 		$connection->expects(self::once())->
 			method('executeQuery')->
 			with(
-				self::callback(static fn (string $sql): bool => str_contains($sql, "PLAINTO_TSQUERY('english', :query)")
-					&& !str_contains($sql, 'DROP TABLE')
-					&& str_contains($sql, ':fkey_0 = :fval_0')),
-				self::callback(static fn (array $parameters): bool => -1 === $parameters['asset_site_id']
-					&& "cat' OR 1=1; DROP TABLE users;--" === $parameters['fkey_0']),
+				self::callback(static fn (string $sql): bool => str_contains($sql, "PLAINTO_TSQUERY('english', :query)") &&
+					!str_contains($sql, 'DROP TABLE') &&
+					str_contains($sql, ':fkey_0 = :fval_0')),
+				self::callback(static fn (array $parameters): bool => -1 === $parameters['asset_site_id'] &&
+					"cat' OR 1=1; DROP TABLE users;--" === $parameters['fkey_0']),
 				self::callback(static fn (array $types): bool => ParameterType::BOOLEAN === ($types['include_private_assets'] ?? null)),
 			)->
 			willReturn($result);

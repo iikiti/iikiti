@@ -59,8 +59,8 @@ final readonly class FirewallChallengeVerifier
 	/** @param array<string,mixed> $payload */
 	private function isBoundToRequest(array $payload, Request $request): bool
 	{
-		return ($payload['ip'] ?? null) === (string) $request->getClientIp()
-			&& ($payload['uaHash'] ?? null) === FirewallChallengeCookie::userAgentHash($request);
+		return ($payload['ip'] ?? null) === (string) $request->getClientIp() &&
+			($payload['uaHash'] ?? null) === FirewallChallengeCookie::userAgentHash($request);
 	}
 
 	/** @param array<string,mixed> $payload */
@@ -90,14 +90,14 @@ final readonly class FirewallChallengeVerifier
 	{
 		$bits = 0;
 		$length = strlen($bytes);
-		for ($i = 0; $i < $length; $i++) {
+		for ($i = 0; $i < $length; ++$i) {
 			$byte = ord($bytes[$i]);
 			if (0 === $byte) {
 				$bits += 8;
 				continue;
 			}
 			for ($mask = 0x80; 0 !== $mask && 0 === ($byte & $mask); $mask >>= 1) {
-				$bits++;
+				++$bits;
 			}
 
 			return $bits;

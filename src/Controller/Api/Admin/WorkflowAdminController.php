@@ -10,7 +10,6 @@ use iikiti\CMS\Authentication\Mfa\MfaFactorProviderRegistry;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubject;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubjectResolver;
 use iikiti\CMS\Controller\AppController;
-use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
@@ -672,9 +671,9 @@ final class WorkflowAdminController extends AppController
 		$title = method_exists($object, 'getTitle') ? $object->getTitle() : (method_exists($object, 'getName') ? $object->getName() : null);
 		$publishState = $object->getPublishState();
 		$siteId = $object->getSiteId();
-		$editorUrl = in_array($subject->objectType, ['page', 'template', 'shell', 'site_home'], true)
-			? ('site_home' === $subject->objectType ? '/editor/home' : sprintf('/editor/%s/%d', $subject->objectType, $subject->objectId))
-			: null;
+		$editorUrl = in_array($subject->objectType, ['page', 'template', 'shell', 'site_home'], true) ?
+			('site_home' === $subject->objectType ? '/editor/home' : sprintf('/editor/%s/%d', $subject->objectType, $subject->objectId)) :
+			null;
 
 		return [
 			'objectType' => $subject->objectType,

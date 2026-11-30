@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Doctrine;
 
-use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Driver\PDO\SQLite\Driver;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
@@ -138,8 +136,8 @@ final class DynamicDiscriminatorMapTest extends TestCase
 	}
 
 	/**
-	 * @param list<string>                                $paths
-	 * @param list<DbObjectSubtypeProviderInterface>      $providers
+	 * @param list<string>                           $paths
+	 * @param list<DbObjectSubtypeProviderInterface> $providers
 	 */
 	private function createSqliteEntityManager(
 		array $paths,

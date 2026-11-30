@@ -9,7 +9,7 @@ $kernel = new Kernel($_SERVER['APP_ENV'], (bool) $_SERVER['APP_DEBUG']);
 $kernel->boot();
 
 $doctrine = $kernel->getContainer()->get('doctrine');
-assert($doctrine instanceof \Doctrine\Persistence\ManagerRegistry);
+assert($doctrine instanceof Doctrine\Persistence\ManagerRegistry);
 $objectManager = $doctrine->getManager();
 assert($objectManager instanceof EntityManagerInterface);
 

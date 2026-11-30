@@ -178,9 +178,9 @@ final readonly class SemanticSearchConfig
 		$this->visionModel = $normalizedVisionModel;
 		$this->captionPrivateAssets = $captionPrivateAssets;
 		$this->embedPrivateAssets = $embedPrivateAssets;
-		$this->apiKeySource = '' !== $this->apiKey && in_array($apiKeySource, ['secret', 'env'], true)
-			? $apiKeySource
-			: ('' !== $this->apiKey ? 'env' : 'none');
+		$this->apiKeySource = '' !== $this->apiKey && in_array($apiKeySource, ['secret', 'env'], true) ?
+			$apiKeySource :
+			('' !== $this->apiKey ? 'env' : 'none');
 	}
 
 	/**
@@ -198,36 +198,36 @@ final readonly class SemanticSearchConfig
 		?SecretsApi $secretsApi,
 		array $envDefaults = [],
 	): self {
-		$stored = null !== $application
-			? (array) $application->getConfiguration()->getPluginConfiguration(self::PLUGIN_SLUG)
-			: [];
+		$stored = null !== $application ?
+			(array) $application->getConfiguration()->getPluginConfiguration(self::PLUGIN_SLUG) :
+			[];
 
 		$rawEnvProvider = strtolower(self::nonEmptyString($envDefaults['provider'] ?? null) ?? self::PROVIDER_OPENAI);
 		$envProvider = in_array($rawEnvProvider, self::ALLOWED_PROVIDERS, true) ? $rawEnvProvider : self::PROVIDER_OPENAI;
 		$rawEnvEndpoint = rtrim(trim($envDefaults['endpoint'] ?? ''), '/');
 		$envResolvedEndpoint = '' !== $rawEnvEndpoint ? $rawEnvEndpoint : self::DEFAULT_ENDPOINTS[$envProvider];
 
-		$provider = self::nonEmptyString($stored['provider'] ?? null)
-			?? self::nonEmptyString($envDefaults['provider'] ?? null)
-			?? self::PROVIDER_OPENAI;
+		$provider = self::nonEmptyString($stored['provider'] ?? null) ??
+			self::nonEmptyString($envDefaults['provider'] ?? null) ??
+			self::PROVIDER_OPENAI;
 		if (!in_array(strtolower($provider), self::ALLOWED_PROVIDERS, true)) {
 			$provider = self::PROVIDER_OPENAI;
 		}
 		$provider = strtolower($provider);
 
-		$endpoint = array_key_exists('endpoint', $stored) && is_string($stored['endpoint'])
-			? $stored['endpoint']
-			: ($envDefaults['endpoint'] ?? '');
+		$endpoint = array_key_exists('endpoint', $stored) && is_string($stored['endpoint']) ?
+			$stored['endpoint'] :
+			($envDefaults['endpoint'] ?? '');
 		$normalizedEndpoint = rtrim(trim($endpoint), '/');
 		$effectiveResolvedEndpoint = '' !== $normalizedEndpoint ? $normalizedEndpoint : self::DEFAULT_ENDPOINTS[$provider];
 
-		$model = self::nonEmptyString($stored['model'] ?? null)
-			?? self::nonEmptyString($envDefaults['model'] ?? null)
-			?? self::DEFAULT_MODELS[$provider];
+		$model = self::nonEmptyString($stored['model'] ?? null) ??
+			self::nonEmptyString($envDefaults['model'] ?? null) ??
+			self::DEFAULT_MODELS[$provider];
 
-		$dimensions = isset($stored['dimensions']) && is_numeric($stored['dimensions'])
-			? (int) $stored['dimensions']
-			: ($envDefaults['dimensions'] ?? 0);
+		$dimensions = isset($stored['dimensions']) && is_numeric($stored['dimensions']) ?
+			(int) $stored['dimensions'] :
+			($envDefaults['dimensions'] ?? 0);
 		if ($dimensions <= 0) {
 			$dimensions = self::DEFAULT_DIMENSIONS[$provider];
 		}
@@ -272,9 +272,9 @@ final readonly class SemanticSearchConfig
 			chunkMaxChars: isset($stored['chunkMaxChars']) && is_numeric($stored['chunkMaxChars']) ? (int) $stored['chunkMaxChars'] : 1500,
 			chunkOverlapChars: isset($stored['chunkOverlapChars']) && is_numeric($stored['chunkOverlapChars']) ? (int) $stored['chunkOverlapChars'] : 200,
 			maxChunksPerObject: isset($stored['maxChunksPerObject']) && is_numeric($stored['maxChunksPerObject']) ? (int) $stored['maxChunksPerObject'] : 32,
-			queryTimeoutMs: isset($stored['queryTimeoutMs']) && is_numeric($stored['queryTimeoutMs'])
-				? (int) $stored['queryTimeoutMs']
-				: ($envDefaults['queryTimeoutMs'] ?? 2500),
+			queryTimeoutMs: isset($stored['queryTimeoutMs']) && is_numeric($stored['queryTimeoutMs']) ?
+				(int) $stored['queryTimeoutMs'] :
+				($envDefaults['queryTimeoutMs'] ?? 2500),
 			hybridIndexSlugs: $hybridIndexSlugs,
 			visionCaptioningEnabled: (bool) ($stored['visionCaptioningEnabled'] ?? false),
 			visionModel: is_string($stored['visionModel'] ?? null) ? $stored['visionModel'] : '',
@@ -361,11 +361,11 @@ final readonly class SemanticSearchConfig
 	public static function validateModelIdentifier(string $model, string $field = 'model'): string
 	{
 		$trimmed = trim($model);
-		if ('' === $trimmed
-			|| strlen($trimmed) > 128
-			|| 1 !== preg_match('/^[A-Za-z0-9._:\/-]+$/', $trimmed)
-			|| str_contains($trimmed, '..')
-			|| str_starts_with($trimmed, '/')
+		if ('' === $trimmed ||
+			strlen($trimmed) > 128 ||
+			1 !== preg_match('/^[A-Za-z0-9._:\/-]+$/', $trimmed) ||
+			str_contains($trimmed, '..') ||
+			str_starts_with($trimmed, '/')
 		) {
 			throw new \InvalidArgumentException(sprintf('Field "%s" contains an invalid model identifier.', $field));
 		}
@@ -375,9 +375,9 @@ final readonly class SemanticSearchConfig
 
 	public static function allowsPrivateEndpoints(): bool
 	{
-		$raw = $_ENV[self::ALLOW_PRIVATE_ENDPOINTS_ENV]
-			?? $_SERVER[self::ALLOW_PRIVATE_ENDPOINTS_ENV]
-			?? getenv(self::ALLOW_PRIVATE_ENDPOINTS_ENV);
+		$raw = $_ENV[self::ALLOW_PRIVATE_ENDPOINTS_ENV] ??
+			$_SERVER[self::ALLOW_PRIVATE_ENDPOINTS_ENV] ??
+			getenv(self::ALLOW_PRIVATE_ENDPOINTS_ENV);
 
 		if (is_bool($raw)) {
 			return $raw;
@@ -435,9 +435,9 @@ final readonly class SemanticSearchConfig
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid HTTP(S) URL.', $field));
 		}
 
-		$host = str_starts_with($rawHost, '[') && str_ends_with($rawHost, ']')
-			? substr($rawHost, 1, -1)
-			: $rawHost;
+		$host = str_starts_with($rawHost, '[') && str_ends_with($rawHost, ']') ?
+			substr($rawHost, 1, -1) :
+			$rawHost;
 
 		$allowPrivate = $allowPrivateEndpoints ?? self::allowsPrivateEndpoints();
 		if ($allowPrivate) {
@@ -449,35 +449,23 @@ final readonly class SemanticSearchConfig
 		}
 
 		if ('https' !== $scheme) {
-			throw new \InvalidArgumentException(sprintf(
-				'Field "%s" must use HTTPS unless %s=true is set.',
-				$field,
-				self::ALLOW_PRIVATE_ENDPOINTS_ENV,
-			));
+			throw new \InvalidArgumentException(sprintf('Field "%s" must use HTTPS unless %s=true is set.', $field, self::ALLOW_PRIVATE_ENDPOINTS_ENV));
 		}
 
 		if (
-			'localhost' === $host
-			|| str_ends_with($host, '.localhost')
-			|| str_ends_with($host, '.local')
-			|| str_ends_with($host, '.internal')
-			|| str_ends_with($host, '.localdomain')
-			|| str_ends_with($host, '.home.arpa')
+			'localhost' === $host ||
+			str_ends_with($host, '.localhost') ||
+			str_ends_with($host, '.local') ||
+			str_ends_with($host, '.internal') ||
+			str_ends_with($host, '.localdomain') ||
+			str_ends_with($host, '.home.arpa')
 		) {
-			throw new \InvalidArgumentException(sprintf(
-				'Field "%s" cannot target localhost or internal hostnames unless %s=true is set.',
-				$field,
-				self::ALLOW_PRIVATE_ENDPOINTS_ENV,
-			));
+			throw new \InvalidArgumentException(sprintf('Field "%s" cannot target localhost or internal hostnames unless %s=true is set.', $field, self::ALLOW_PRIVATE_ENDPOINTS_ENV));
 		}
 
 		if (false !== filter_var($host, FILTER_VALIDATE_IP)) {
 			if (!self::isPublicIp($host)) {
-				throw new \InvalidArgumentException(sprintf(
-					'Field "%s" cannot target private, loopback, link-local, or reserved IP addresses unless %s=true is set.',
-					$field,
-					self::ALLOW_PRIVATE_ENDPOINTS_ENV,
-				));
+				throw new \InvalidArgumentException(sprintf('Field "%s" cannot target private, loopback, link-local, or reserved IP addresses unless %s=true is set.', $field, self::ALLOW_PRIVATE_ENDPOINTS_ENV));
 			}
 
 			return [
@@ -508,17 +496,11 @@ final readonly class SemanticSearchConfig
 				}
 			}
 			if ([] === $resolvedIps) {
-				throw new \InvalidArgumentException(sprintf(
-					'Field "%s" could not be resolved to a public IP address.',
-					$field,
-				));
+				throw new \InvalidArgumentException(sprintf('Field "%s" could not be resolved to a public IP address.', $field));
 			}
 			foreach ($resolvedIps as $ip) {
 				if (!self::isPublicIp($ip)) {
-					throw new \InvalidArgumentException(sprintf(
-						'Field "%s" resolves to a private, loopback, link-local, or reserved IP address.',
-						$field,
-					));
+					throw new \InvalidArgumentException(sprintf('Field "%s" resolves to a private, loopback, link-local, or reserved IP address.', $field));
 				}
 				if (null === $pinnedIp) {
 					$pinnedIp = $ip;
@@ -550,18 +532,18 @@ final readonly class SemanticSearchConfig
 			// 64:ff9b::/96 (NAT64 well-known), 64:ff9b:1::/48 (NAT64 local),
 			// 2002::/16 (6to4), 100::/64 (discard-only).
 			if (
-				"\x00\x64\xff\x9b\x00\x00\x00\x00\x00\x00\x00\x00" === substr($packed, 0, 12)
-				|| "\x00\x64\xff\x9b\x00\x01" === substr($packed, 0, 6)
-				|| "\x20\x02" === substr($packed, 0, 2)
-				|| "\x01\x00\x00\x00\x00\x00\x00\x00" === substr($packed, 0, 8)
+				"\x00\x64\xff\x9b\x00\x00\x00\x00\x00\x00\x00\x00" === substr($packed, 0, 12) ||
+				"\x00\x64\xff\x9b\x00\x01" === substr($packed, 0, 6) ||
+				"\x20\x02" === substr($packed, 0, 2) ||
+				"\x01\x00\x00\x00\x00\x00\x00\x00" === substr($packed, 0, 8)
 			) {
 				return false;
 			}
 
 			// Extract embedded IPv4 from ::ffff:0:0/96 (mapped) or ::ffff:0:0:0/96 (translated).
 			if (
-				"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff" === substr($packed, 0, 12)
-				|| "\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\x00\x00" === substr($packed, 0, 12)
+				"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff" === substr($packed, 0, 12) ||
+				"\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\x00\x00" === substr($packed, 0, 12)
 			) {
 				$ipv4Bytes = substr($packed, 12, 4);
 				$ipv4 = inet_ntop($ipv4Bytes);

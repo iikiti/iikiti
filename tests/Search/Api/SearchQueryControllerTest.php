@@ -22,13 +22,13 @@ use iikiti\CMS\Search\Strategy\SearchEngineInterface;
 use iikiti\CMS\Search\Strategy\SearchEngineRegistry;
 use iikiti\CMS\Search\Strategy\SearchFilterRegistry;
 use iikiti\CMS\Security\SiteAccessPolicy;
+use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Role\RoleHierarchy;
-use PHPUnit\Framework\TestCase;
 
 final class SearchQueryControllerTest extends TestCase
 {
@@ -51,9 +51,9 @@ final class SearchQueryControllerTest extends TestCase
 		$engine->method('getName')->willReturn('postgresql');
 		$engine->expects(self::once())->method('search')->with(
 			$index,
-			self::callback(static fn (SearchParams $p): bool => ['category' => 'policy'] === $p->filters
-				&& SearchParams::MODE_HYBRID === $p->mode
-				&& false === $p->includeScoreDetails),
+			self::callback(static fn (SearchParams $p): bool => ['category' => 'policy'] === $p->filters &&
+				SearchParams::MODE_HYBRID === $p->mode &&
+				false === $p->includeScoreDetails),
 			'refund policy',
 		)->willReturn(new SearchResult(
 			hits: [new SearchHit(12, 'Page', 0.88, ['title' => 'Refunds', '_scores' => ['rrf' => 0.03]], ['snippet' => '<b>Refund</b>'])],

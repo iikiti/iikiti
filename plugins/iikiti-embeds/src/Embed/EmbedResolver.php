@@ -6,7 +6,6 @@ namespace iikiti\Extension\Embeds\Embed;
 
 use iikiti\CMS\Async\FiberHttpClient;
 use iikiti\CMS\Async\FiberTaskRunner;
-use Closure;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Web\BlockEditor\Embed\EmbedProviderInterface;
 use iikiti\CMS\Web\BlockEditor\Embed\EmbedResolverInterface;
@@ -88,6 +87,7 @@ final class EmbedResolver implements EmbedResolverInterface
 	 * are rejected before output.
 	 *
 	 * @param list<string> $urls
+	 *
 	 * @return array<string,string> HTML keyed by the original URL
 	 */
 	public function prefetchOembeds(array $urls, FiberTaskRunner $tasks): array
@@ -104,11 +104,12 @@ final class EmbedResolver implements EmbedResolverInterface
 	 * Starts known oEmbed requests, runs local fragment rendering while they are
 	 * outstanding, and returns DOM placeholder tokens mapped to their final HTML.
 	 *
-	 * @param list<string> $urls
-	 * @param Closure(array<string,string>):mixed $render
+	 * @param list<string>                         $urls
+	 * @param \Closure(array<string,string>):mixed $render
+	 *
 	 * @return array<string,string> data-iikiti-async-embed token => HTML
 	 */
-	public function renderWhilePrefetchingOembeds(array $urls, FiberTaskRunner $tasks, Closure $render): array
+	public function renderWhilePrefetchingOembeds(array $urls, FiberTaskRunner $tasks, \Closure $render): array
 	{
 		$prefetch = $this->prepareOembeds($urls);
 		$embedValues = $prefetch['resolved'];
@@ -134,10 +135,11 @@ final class EmbedResolver implements EmbedResolverInterface
 
 	/**
 	 * @param list<string> $urls
+	 *
 	 * @return array{
 	 *   resolved:array<string,string>,
 	 *   pending:array<string,array{item:CacheItemInterface,host:string}>,
-	 *   operations:array<string,Closure(FiberHttpClient):?string>
+	 *   operations:array<string,\Closure(FiberHttpClient):?string>
 	 * }
 	 */
 	private function prepareOembeds(array $urls): array
@@ -201,9 +203,10 @@ final class EmbedResolver implements EmbedResolverInterface
 	 * @param array{
 	 *   resolved:array<string,string>,
 	 *   pending:array<string,array{item:CacheItemInterface,host:string}>,
-	 *   operations:array<string,Closure(FiberHttpClient):?string>
+	 *   operations:array<string,\Closure(FiberHttpClient):?string>
 	 * } $prefetch
 	 * @param array<string,mixed> $bodies
+	 *
 	 * @return array<string,string>
 	 */
 	private function completeOembeds(array $prefetch, array $bodies): array
@@ -213,9 +216,9 @@ final class EmbedResolver implements EmbedResolverInterface
 			$body = $bodies[$url] ?? null;
 			$data = is_string($body) ? json_decode($body, true) : null;
 			$html = is_array($data) && is_string($data['html'] ?? null) &&
-				$this->containsAllowedHost($data['html'], $entry['host'])
-				? $data['html']
-				: '';
+				$this->containsAllowedHost($data['html'], $entry['host']) ?
+				$data['html'] :
+				'';
 
 			if ('' !== $html) {
 				$entry['item']->set($html);

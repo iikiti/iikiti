@@ -9,7 +9,6 @@ use iikiti\CMS\Batch\BatchAccessPolicy;
 use iikiti\CMS\Batch\BatchManager;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
-use iikiti\CMS\Entity\Batch\BatchEvent;
 use iikiti\CMS\Entity\Batch\BatchItem;
 use iikiti\CMS\Entity\Batch\BatchJob;
 use iikiti\CMS\Entity\Object\User;
@@ -69,10 +68,10 @@ final class BatchAdminController extends AppController
 		}
 		$after = max(0, $request->query->getInt('after', 0));
 		$limit = min(200, max(1, $request->query->getInt('limit', 50)));
-		$items = $entityManager->getRepository(BatchItem::class)->createQueryBuilder('item')
-			->andWhere('item.job = :job')->andWhere('item.id > :after')
-			->setParameter('job', $job)->setParameter('after', $after)
-			->orderBy('item.id', 'ASC')->setMaxResults($limit)->getQuery()->getResult();
+		$items = $entityManager->getRepository(BatchItem::class)->createQueryBuilder('item')->
+			andWhere('item.job = :job')->andWhere('item.id > :after')->
+			setParameter('job', $job)->setParameter('after', $after)->
+			orderBy('item.id', 'ASC')->setMaxResults($limit)->getQuery()->getResult();
 
 		return $this->json(['items' => array_map(static fn (BatchItem $item): array => [
 			'id' => (string) $item->getId(),

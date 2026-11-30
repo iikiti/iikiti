@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Web\BlockEditor\Query;
 
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Mapping\ClassMetadata;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Service\LocalizedPropertyResolver;
 use iikiti\CMS\Value\ResolvedPropertyValue;
-use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Mapping\ClassMetadata;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
@@ -192,9 +192,9 @@ final class QueryFieldCatalog
 		if (str_starts_with($spec, 'properties.')) {
 			$name = substr($spec, strlen('properties.'));
 
-			return '' !== $name
-				? $this->stringify($item->getProperties()->get($name)?->getValue())
-				: null;
+			return '' !== $name ?
+				$this->stringify($item->getProperties()->get($name)?->getValue()) :
+				null;
 		}
 
 		if ('type' === $spec) {
@@ -214,6 +214,7 @@ final class QueryFieldCatalog
 		// Dotted relation field: `<relation>.<field>` → via `get<Relation>()`.
 		if (str_contains($spec, '.')) {
 			[$relation, $field] = explode('.', $spec, 2);
+
 			return $this->relatedValue($item, $relation, $field);
 		}
 
@@ -348,9 +349,9 @@ final class QueryFieldCatalog
 		try {
 			foreach ($this->em->getMetadataFactory()->getAllMetadata() as $metadata) {
 				$class = $metadata->getName();
-				if (is_a($class, DbObject::class, true)
-					&& !is_subclass_of($class, \iikiti\CMS\Entity\UnknownDbObject::class)
-					&& (string) $metadata->discriminatorValue === $objectType
+				if (is_a($class, DbObject::class, true) &&
+					!is_subclass_of($class, \iikiti\CMS\Entity\UnknownDbObject::class) &&
+					(string) $metadata->discriminatorValue === $objectType
 				) {
 					return $class;
 				}
@@ -372,6 +373,7 @@ final class QueryFieldCatalog
 	 * types are text-castable (scalar or date, null allowed). Cached per class.
 	 *
 	 * @param class-string $class
+	 *
 	 * @return array<string, string> key => human label
 	 */
 	private function scalarsOf(string $class): array
@@ -434,6 +436,7 @@ final class QueryFieldCatalog
 	 * target class). One level deep only.
 	 *
 	 * @param class-string $class
+	 *
 	 * @return array<string, class-string>
 	 */
 	private function relationsOf(string $class): array

@@ -48,15 +48,39 @@ class BatchEvent
 		$this->createdAt = new \DateTimeImmutable();
 	}
 
-	public function getId(): int|string|null { return $this->id; }
-	public function getJob(): BatchJob { return $this->job; }
-	public function getType(): string { return $this->type; }
-	public function getSummary(): string { return $this->summary; }
-	/** @return array<string,scalar|null> */ public function getDetails(): array { return $this->details; }
-	public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
+	public function getId(): int|string|null
+	{
+		return $this->id;
+	}
+
+	public function getJob(): BatchJob
+	{
+		return $this->job;
+	}
+
+	public function getType(): string
+	{
+		return $this->type;
+	}
+
+	public function getSummary(): string
+	{
+		return $this->summary;
+	}
+
+	/** @return array<string,scalar|null> */
+	public function getDetails(): array
+	{
+		return $this->details;
+	}
+
+	public function getCreatedAt(): \DateTimeImmutable
+	{
+		return $this->createdAt;
+	}
 
 	/** @param array<string,scalar|null> $details
-	 *  @return array<string,scalar|null>
+	 * @return array<string,scalar|null>
 	 */
 	private static function sanitizeDetails(array $details): array
 	{

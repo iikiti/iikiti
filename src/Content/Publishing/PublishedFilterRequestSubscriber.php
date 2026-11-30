@@ -111,9 +111,9 @@ final readonly class PublishedFilterRequestSubscriber implements EventSubscriber
 			return;
 		}
 
-		$filter = $filters->isEnabled(PublishedObjectFilter::FILTER_NAME)
-			? $filters->getFilter(PublishedObjectFilter::FILTER_NAME)
-			: $filters->enable(PublishedObjectFilter::FILTER_NAME);
+		$filter = $filters->isEnabled(PublishedObjectFilter::FILTER_NAME) ?
+			$filters->getFilter(PublishedObjectFilter::FILTER_NAME) :
+			$filters->enable(PublishedObjectFilter::FILTER_NAME);
 
 		if ($context->isAsOf() && null !== ($asOf = $context->getAsOf())) {
 			$filter->setParameter('published_at', $asOf->format('Y-m-d H:i:sP'));

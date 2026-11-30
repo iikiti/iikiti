@@ -285,8 +285,7 @@ final class ContentOptimizationSettingsControllerTest extends TestCase
 		?ResponseHeaderStore $responseHeaders = null,
 		?AuditRecorder $auditRecorder = null,
 		?PluginLifecycleHandler $lifecycle = null,
-	): ContentOptimizationSettingsController
-	{
+	): ContentOptimizationSettingsController {
 		$user = $this->createMock(User::class);
 		$user->method('getGlobalRoles')->willReturn(UserRoleManager::convertStringsToEnums([] !== $globalRoles ? array_combine($globalRoles, $globalRoles) : []));
 		$user->method('getRegistrationRoles')->willReturn(UserRoleManager::convertStringsToEnums([] !== $siteRoles ? array_combine($siteRoles, $siteRoles) : []));

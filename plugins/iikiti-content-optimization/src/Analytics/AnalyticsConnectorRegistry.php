@@ -43,8 +43,8 @@ final class AnalyticsConnectorRegistry
 		private readonly ?PluginActivationChecker $activationChecker = null,
 	) {
 		foreach ($connectors as $connector) {
-			$isBuiltIn = $connector instanceof BuiltInAnalyticsConnectorInterface
-				&& str_starts_with($connector::class, self::BUILT_IN_NAMESPACE_PREFIX);
+			$isBuiltIn = $connector instanceof BuiltInAnalyticsConnectorInterface &&
+				str_starts_with($connector::class, self::BUILT_IN_NAMESPACE_PREFIX);
 			try {
 				$this->registerConnector($connector, $plugins);
 			} catch (\InvalidArgumentException $exception) {
@@ -126,9 +126,9 @@ final class AnalyticsConnectorRegistry
 		$connectors = [];
 		foreach ($this->connectors as $key => $connector) {
 			[$pluginSlug] = explode('.', $key, 2);
-			$isActive = null !== $this->activationChecker
-				? $this->activationChecker->isActiveForSite($pluginSlug, $site)
-				: in_array($pluginSlug, $enabledPlugins, true);
+			$isActive = null !== $this->activationChecker ?
+				$this->activationChecker->isActiveForSite($pluginSlug, $site) :
+				in_array($pluginSlug, $enabledPlugins, true);
 			if ($isActive) {
 				$connectors[$key] = $connector;
 			}
@@ -395,10 +395,10 @@ final class AnalyticsConnectorRegistry
 			$host = substr($host, 2);
 		}
 		if (
-			str_contains($host, '*')
-			|| false !== filter_var($host, FILTER_VALIDATE_IP)
-			|| false === filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)
-			|| ($wildcardHost && count(explode('.', $host)) < 2)
+			str_contains($host, '*') ||
+			false !== filter_var($host, FILTER_VALIDATE_IP) ||
+			false === filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) ||
+			($wildcardHost && count(explode('.', $host)) < 2)
 		) {
 			throw new \InvalidArgumentException(sprintf('Analytics %s must declare a valid HTTPS host.', $description));
 		}

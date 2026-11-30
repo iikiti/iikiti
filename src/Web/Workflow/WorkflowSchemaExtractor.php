@@ -32,7 +32,7 @@ final class WorkflowSchemaExtractor
 
 	/**
 	 * @param FormInterface<mixed> $form
-	 * @param array<string,mixed> $data
+	 * @param array<string,mixed>  $data
 	 */
 	public function populate(FormInterface $form, array $data): bool
 	{
@@ -67,12 +67,12 @@ final class WorkflowSchemaExtractor
 		];
 
 		$placeholder = $config->getOption('placeholder');
-		if (is_string($placeholder) && $placeholder !== '') {
+		if (is_string($placeholder) && '' !== $placeholder) {
 			$out['placeholder'] = $placeholder;
 		}
 
 		$choices = $this->resolveChoices($field);
-		if ($choices !== null) {
+		if (null !== $choices) {
 			$out['options'] = $choices;
 			$out['type'] = 'select';
 		}
@@ -86,7 +86,7 @@ final class WorkflowSchemaExtractor
 	private function label(FormConfigInterface $config): string
 	{
 		$label = $config->getOption('label');
-		if (is_string($label) && $label !== '') {
+		if (is_string($label) && '' !== $label) {
 			return $label;
 		}
 		$name = $config->getName();

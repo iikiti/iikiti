@@ -44,9 +44,9 @@ final readonly class SyncedComponentTreeValidator implements ContextAwareBlockTr
 		$ids = array_values(array_unique(array_column($referenced, 'componentId')));
 		$loaded = $this->reusableBlocks->findByIdsForSite($ids, $siteId);
 
-		$ancestors = 'reusable_block' === $contextType && $contextId > 0
-			? $this->collectAncestors($contextId)
-			: [];
+		$ancestors = 'reusable_block' === $contextType && $contextId > 0 ?
+			$this->collectAncestors($contextId) :
+			[];
 
 		foreach ($referenced as $ref) {
 			$componentId = $ref['componentId'];
@@ -85,8 +85,8 @@ final readonly class SyncedComponentTreeValidator implements ContextAwareBlockTr
 	}
 
 	/**
-	 * @param array<mixed>                                               $nodes
-	 * @param list<array{componentId:int, region:string, index:int}>     $out
+	 * @param array<mixed>                                           $nodes
+	 * @param list<array{componentId:int, region:string, index:int}> $out
 	 */
 	private function collectRefs(array $nodes, string $regionId, array &$out): void
 	{

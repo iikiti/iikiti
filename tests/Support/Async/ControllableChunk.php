@@ -108,9 +108,7 @@ final class ControllableChunk implements ChunkInterface
 	{
 		if (!$this->didThrow && (null !== $this->error || $this->timeout)) {
 			$this->didThrow = true;
-			throw null !== $this->error
-				? $this->toTransportException($this->error)
-				: new TimeoutException('Idle timeout reached.');
+			throw null !== $this->error ? $this->toTransportException($this->error) : new TimeoutException('Idle timeout reached.');
 		}
 	}
 
@@ -128,8 +126,8 @@ final class ControllableChunk implements ChunkInterface
 
 	private function toTransportException(\Throwable $error): \Throwable
 	{
-		return $error instanceof TimeoutException || $error instanceof TransportException
-			? $error
-			: new TransportException($error->getMessage(), 0, $error);
+		return $error instanceof TimeoutException || $error instanceof TransportException ?
+			$error :
+			new TransportException($error->getMessage(), 0, $error);
 	}
 }

@@ -26,7 +26,7 @@ final class SiteTransferExportService
 	}
 
 	/** @param list<string> $selectedTypes
-	 *  @param array<string,list<string>> $propertySelection
+	 * @param array<string,list<string>> $propertySelection
 	 */
 	public function create(int|string $siteId, array $selectedTypes, array $propertySelection, int|string $userId): BatchJob
 	{
@@ -42,8 +42,9 @@ final class SiteTransferExportService
 	}
 
 	/** @param list<mixed> $selectedTypes
-	 *  @param array<string,mixed> $propertySelection
-	 *  @return array{siteId:int|string,types:list<string>,properties:array<string,list<string>>,header:array<string,mixed>}
+	 * @param array<string,mixed> $propertySelection
+	 *
+	 * @return array{siteId:int|string,types:list<string>,properties:array<string,list<string>>,header:array<string,mixed>}
 	 */
 	public function buildPlan(int|string $siteId, array $selectedTypes, array $propertySelection): array
 	{
@@ -69,7 +70,7 @@ final class SiteTransferExportService
 	}
 
 	/** @param array{siteId:int|string,types:list<string>,properties:array<string,list<string>>,header:array<string,mixed>} $plan
-	 *  @return iterable<BatchMessage>
+	 * @return iterable<BatchMessage>
 	 */
 	public function createMessages(array $plan): iterable
 	{
@@ -81,6 +82,7 @@ final class SiteTransferExportService
 		$propertySelection = $plan['properties'];
 		$header = $plan['header'];
 		$catalog = $this->catalog;
+
 		return (static function () use ($siteId, $selectedTypes, $propertySelection, $header, $catalog): \Generator {
 			foreach ($catalog->records($siteId, $selectedTypes, $propertySelection) as $record) {
 				$itemKey = 'record_'.substr(hash('sha256', $record['type'].'|'.$record['sourceId']), 0, 48);
@@ -113,8 +115,9 @@ final class SiteTransferExportService
 	}
 
 	/** @param list<string> $types
-	 *  @param array<string,list<string>> $propertySelection
-	 *  @return array<string,mixed>
+	 * @param array<string,list<string>> $propertySelection
+	 *
+	 * @return array<string,mixed>
 	 */
 	private function createHeader(int|string $siteId, array $types, array $propertySelection): array
 	{
@@ -146,8 +149,9 @@ final class SiteTransferExportService
 	}
 
 	/** @param list<string> $types
-	 *  @param array<string,mixed> $selection
-	 *  @return array<string,list<string>>
+	 * @param array<string,mixed> $selection
+	 *
+	 * @return array<string,list<string>>
 	 */
 	private function validateProperties(int|string $siteId, array $types, array $selection): array
 	{

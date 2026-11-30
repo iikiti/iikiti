@@ -37,9 +37,9 @@ final readonly class SearchReplaceBatchHandler implements BatchMessageHandlerInt
 			sprintf('SELECT created_by_user_id FROM %s WHERE id = :id', $this->tableNames->resolve('batch_jobs')),
 			['id' => $context->batchId],
 		);
-		$user = is_scalar($creatorId) && '' !== (string) $creatorId
-			? $this->entityManager->find(User::class, $creatorId)
-			: null;
+		$user = is_scalar($creatorId) && '' !== (string) $creatorId ?
+			$this->entityManager->find(User::class, $creatorId) :
+			null;
 		if (!$user instanceof User) {
 			throw new PermanentBatchMessageFailure('Batch creator user no longer exists.');
 		}

@@ -117,9 +117,9 @@ final readonly class ContentPublishingManager
 	 */
 	public function applyTransition(string $type, int $id, string $transitionName, array $payload, User $actor): array
 	{
-		$requiredAction = in_array($transitionName, ['approve', 'publish_now', 'schedule', 'unpublish', 'archive', 'archive_draft'], true)
-			? 'publish'
-			: 'write';
+		$requiredAction = in_array($transitionName, ['approve', 'publish_now', 'schedule', 'unpublish', 'archive', 'archive_draft'], true) ?
+			'publish' :
+			'write';
 		$subject = $this->resolveAndAuthorize($type, $id, $actor, $requiredAction);
 		$state = $this->synchronizer->getOrCreateState($subject);
 		$this->entityManager->flush();
@@ -288,10 +288,10 @@ final readonly class ContentPublishingManager
 	/** @return list<array<string,mixed>> */
 	public function listScheduled(User $actor, ?int $siteId = null, ?string $objectType = null, ?string $status = null, int $limit = 100): array
 	{
-		$qb = $this->states->createQueryBuilder('s')
-			->orderBy('s.publishAt', 'ASC')
-			->addOrderBy('s.updatedAt', 'DESC')
-			->setMaxResults(max(1, min(500, $limit)));
+		$qb = $this->states->createQueryBuilder('s')->
+			orderBy('s.publishAt', 'ASC')->
+			addOrderBy('s.updatedAt', 'DESC')->
+			setMaxResults(max(1, min(500, $limit)));
 
 		if (null !== $siteId) {
 			$site = $this->entityManager->find(Site::class, $siteId);
@@ -314,8 +314,8 @@ final readonly class ContentPublishingManager
 		if (null !== $status && '' !== trim($status)) {
 			$qb->andWhere('s.lifecycleState = :status')->setParameter('status', trim($status));
 		} else {
-			$qb->andWhere('(s.publishAt IS NOT NULL OR s.unpublishAt IS NOT NULL OR s.lifecycleState IN (:activeStates))')
-				->setParameter('activeStates', ['in_review', 'approved', 'scheduled']);
+			$qb->andWhere('(s.publishAt IS NOT NULL OR s.unpublishAt IS NOT NULL OR s.lifecycleState IN (:activeStates))')->
+				setParameter('activeStates', ['in_review', 'approved', 'scheduled']);
 		}
 
 		$items = [];
@@ -430,9 +430,9 @@ final readonly class ContentPublishingManager
 	{
 		$resolved = $this->policyResolver->resolve($subject->getEffectiveSiteId(), $subject->objectType, $state);
 		$instance = $state->getActiveWorkflowInstance();
-		$enabledTransitions = ($instance instanceof WorkflowInstance && 'active' === $instance->getExecutionState())
-			? $this->workflowInstances->getEnabledTransitionMetadata($instance, $actor, $subject)
-			: [];
+		$enabledTransitions = ($instance instanceof WorkflowInstance && 'active' === $instance->getExecutionState()) ?
+			$this->workflowInstances->getEnabledTransitionMetadata($instance, $actor, $subject) :
+			[];
 
 		$draftDiverged = false;
 		if (null !== $state->getReviewRevisionNumber() && null !== $subject->revisionTarget && null !== $this->revisions) {

@@ -46,14 +46,14 @@ readonly class ShellStateProvider implements ProviderInterface
 		}
 
 		/** @var list<Shell> $shells */
-		$shells = $this->shellRepository->createQueryBuilder('s', null, ['filterBySite' => false, 'filterByPublished' => false])
-			->leftJoin('s.properties', 'props')
-			->addSelect('props')
-			->where('s.site IN (:siteIds)')
-			->setParameter('siteIds', [$siteId, 0])
-			->orderBy('s.id', 'ASC')
-			->getQuery()
-			->getResult();
+		$shells = $this->shellRepository->createQueryBuilder('s', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('s.properties', 'props')->
+			addSelect('props')->
+			where('s.site IN (:siteIds)')->
+			setParameter('siteIds', [$siteId, 0])->
+			orderBy('s.id', 'ASC')->
+			getQuery()->
+			getResult();
 
 		usort($shells, static fn (Shell $a, Shell $b): int => $a->getPriority() <=> $b->getPriority());
 

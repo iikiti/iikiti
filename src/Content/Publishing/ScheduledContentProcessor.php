@@ -223,9 +223,9 @@ final readonly class ScheduledContentProcessor
 			$recipients = $this->adminRecipients?->getAdminRecipients() ?? [];
 			if ([] !== $recipients) {
 				try {
-					$notification = (new Notification(sprintf('Scheduled publishing halted for %s #%d', $state->getObjectType(), $objectId), ['email']))
-						->content($exception->getMessage())
-						->importance(Notification::IMPORTANCE_HIGH);
+					$notification = (new Notification(sprintf('Scheduled publishing halted for %s #%d', $state->getObjectType(), $objectId), ['email']))->
+						content($exception->getMessage())->
+						importance(Notification::IMPORTANCE_HIGH);
 					$this->notifier->send($notification, ...$recipients);
 				} catch (\Throwable) {
 				}

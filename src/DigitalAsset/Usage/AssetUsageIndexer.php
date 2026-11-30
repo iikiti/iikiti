@@ -16,7 +16,6 @@ use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\DigitalAssetUsageRepository;
-use iikiti\CMS\Repository\ObjectRepository;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
@@ -265,9 +264,9 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 	 */
 	public function extractForEntity(DbObject $entity, string $contextType): array
 	{
-		$siteId = $entity instanceof Site
-			? (int) ($entity->getId() ?? 0)
-			: (int) $entity->getSiteId();
+		$siteId = $entity instanceof Site ?
+			(int) ($entity->getId() ?? 0) :
+			(int) $entity->getSiteId();
 
 		$propertySpecs = match ($contextType) {
 			'template', 'reusable_block' => [
@@ -378,9 +377,9 @@ final class AssetUsageIndexer implements AssetUsageIndexInterface
 		}
 
 		$asset = $this->assets->findByPublicToken($token);
-		$resolvedId = $asset instanceof AbstractDigitalAsset && null !== $asset->getId()
-			? (int) $asset->getId()
-			: null;
+		$resolvedId = $asset instanceof AbstractDigitalAsset && null !== $asset->getId() ?
+			(int) $asset->getId() :
+			null;
 		$this->tokenCache[$token] = $resolvedId;
 
 		return $resolvedId;

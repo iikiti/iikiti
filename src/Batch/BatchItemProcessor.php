@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace iikiti\CMS\Batch;
 
 use iikiti\CMS\Api\BusinessApiClient;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /** Calls the database-owning batch worker API from a headless Messenger worker. */
 final readonly class BatchItemProcessor

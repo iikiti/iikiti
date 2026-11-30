@@ -87,20 +87,76 @@ class BatchJob
 		$this->updatedAt = $this->createdAt;
 	}
 
-	public function getId(): int|string|null { return $this->id; }
-	public function getName(): string { return $this->name; }
-	public function getTaskKey(): ?string { return $this->taskKey; }
-	public function getStatus(): string { return $this->status; }
-	public function getSiteId(): int|string|null { return $this->siteId; }
-	public function getCreatedByUserId(): int|string|null { return $this->createdByUserId; }
-	public function getMaxAttempts(): int { return $this->maxAttempts; }
-	public function getTotalItems(): int { return $this->totalItems; }
-	public function getTerminalItems(): int { return $this->terminalItems; }
-	public function isTotalKnown(): bool { return $this->totalKnown; }
-	/** @return array<string,mixed> */ public function getConfiguration(): array { return $this->configuration; }
-	public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
-	public function getUpdatedAt(): \DateTimeImmutable { return $this->updatedAt; }
-	public function getCompletedAt(): ?\DateTimeImmutable { return $this->completedAt; }
+	public function getId(): int|string|null
+	{
+		return $this->id;
+	}
+
+	public function getName(): string
+	{
+		return $this->name;
+	}
+
+	public function getTaskKey(): ?string
+	{
+		return $this->taskKey;
+	}
+
+	public function getStatus(): string
+	{
+		return $this->status;
+	}
+
+	public function getSiteId(): int|string|null
+	{
+		return $this->siteId;
+	}
+
+	public function getCreatedByUserId(): int|string|null
+	{
+		return $this->createdByUserId;
+	}
+
+	public function getMaxAttempts(): int
+	{
+		return $this->maxAttempts;
+	}
+
+	public function getTotalItems(): int
+	{
+		return $this->totalItems;
+	}
+
+	public function getTerminalItems(): int
+	{
+		return $this->terminalItems;
+	}
+
+	public function isTotalKnown(): bool
+	{
+		return $this->totalKnown;
+	}
+
+	/** @return array<string,mixed> */
+	public function getConfiguration(): array
+	{
+		return $this->configuration;
+	}
+
+	public function getCreatedAt(): \DateTimeImmutable
+	{
+		return $this->createdAt;
+	}
+
+	public function getUpdatedAt(): \DateTimeImmutable
+	{
+		return $this->updatedAt;
+	}
+
+	public function getCompletedAt(): ?\DateTimeImmutable
+	{
+		return $this->completedAt;
+	}
 
 	public function setCounts(int $totalItems, int $terminalItems, bool $totalKnown = true): void
 	{
@@ -132,5 +188,8 @@ class BatchJob
 		return min(100, (int) floor(100 * $this->terminalItems / $this->totalItems));
 	}
 
-	private function touch(): void { $this->updatedAt = new \DateTimeImmutable(); }
+	private function touch(): void
+	{
+		$this->updatedAt = new \DateTimeImmutable();
+	}
 }

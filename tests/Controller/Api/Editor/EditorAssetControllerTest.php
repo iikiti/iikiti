@@ -69,23 +69,23 @@ final class EditorAssetControllerTest extends TestCase
 		$asset = $this->makeAsset(55, 'Banner', 'image/jpeg', $site);
 
 		$assets = $this->createMock(DigitalAssetRepository::class);
-		$assets->expects(self::once())
-			->method('findAccessibleToSiteByCriteria')
-			->with(
+		$assets->expects(self::once())->
+			method('findAccessibleToSiteByCriteria')->
+			with(
 				$site,
-				self::callback(static fn ($criteria): bool => 'banner' === $criteria->query
-					&& 'image' === $criteria->mimeCategory
-					&& 'image/jpeg' === $criteria->mimeType
-					&& null === $criteria->siteId),
-			)
-			->willReturn([$asset]);
-		$assets->expects(self::once())
-			->method('countAccessibleToSiteByCriteria')
-			->with(
+				self::callback(static fn ($criteria): bool => 'banner' === $criteria->query &&
+					'image' === $criteria->mimeCategory &&
+					'image/jpeg' === $criteria->mimeType &&
+					null === $criteria->siteId),
+			)->
+			willReturn([$asset]);
+		$assets->expects(self::once())->
+			method('countAccessibleToSiteByCriteria')->
+			with(
 				$site,
 				self::callback(static fn ($criteria): bool => null === $criteria->siteId),
-			)
-			->willReturn(1);
+			)->
+			willReturn(1);
 
 		$checker = $this->permissionChecker(static fn (string $type, string $action): bool => 'Page' === $type && 'write' === $action);
 		$response = $this->controller(new User())->index(
@@ -112,10 +112,10 @@ final class EditorAssetControllerTest extends TestCase
 	{
 		$site = $this->pushCurrentSite(10);
 		$assets = $this->createMock(DigitalAssetRepository::class);
-		$assets->expects(self::once())
-			->method('findAccessibleToSite')
-			->with(999, $site)
-			->willReturn(null);
+		$assets->expects(self::once())->
+			method('findAccessibleToSite')->
+			with(999, $site)->
+			willReturn(null);
 
 		$checker = $this->permissionChecker(static fn (string $type, string $action): bool => 'Template' === $type && 'write' === $action);
 		$response = $this->controller(new User())->show(
@@ -153,15 +153,15 @@ final class EditorAssetControllerTest extends TestCase
 			$em->expects(self::atLeastOnce())->method('flush');
 
 			$storage = $this->createMock(AssetStorageInterface::class);
-			$storage->expects(self::once())
-				->method('storeUploadedFile')
-				->with($file, 'image/png')
-				->willReturn('ab/'.str_repeat('1', 64).'.png');
+			$storage->expects(self::once())->
+				method('storeUploadedFile')->
+				with($file, 'image/png')->
+				willReturn('ab/'.str_repeat('1', 64).'.png');
 
 			$bus = $this->createMock(MessageBusInterface::class);
-			$bus->expects(self::once())
-				->method('dispatch')
-				->willReturnCallback(static fn (object $m): Envelope => new Envelope($m));
+			$bus->expects(self::once())->
+				method('dispatch')->
+				willReturnCallback(static fn (object $m): Envelope => new Envelope($m));
 
 			$tag3 = new DigitalAssetTag('Tag 3');
 			(new \ReflectionProperty(DbObject::class, 'id'))->setValue($tag3, 3);

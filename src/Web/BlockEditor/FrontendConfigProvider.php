@@ -30,7 +30,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
 final class FrontendConfigProvider
 {
 	/**
-	 * @param array<string,mixed>                         $notificationDefaults
+	 * @param array<string,mixed>                          $notificationDefaults
 	 * @param iterable<FrontendConfigContributorInterface> $configContributors
 	 */
 	public function __construct(
@@ -55,9 +55,9 @@ final class FrontendConfigProvider
 
 	/**
 	 * @param 'template'|'object'|'reusable_block' $contextType
-	 * @param int                 $version         Current draft version the editor must echo back as
-	 *                                             `If-Match` on save (omit to keep the legacy 0 default)
-	 * @param array<string,mixed> $settingsContext
+	 * @param int                                  $version         Current draft version the editor must echo back as
+	 *                                                              `If-Match` on save (omit to keep the legacy 0 default)
+	 * @param array<string,mixed>                  $settingsContext
 	 *
 	 * @return array<string,mixed>|null
 	 */
@@ -220,18 +220,18 @@ final class FrontendConfigProvider
 	private function pluginEditorUis(): array
 	{
 		$uis = [];
-		$site = SiteRegistry::isInitialized() && SiteRegistry::hasCurrent()
-			? SiteRegistry::getCurrent()
-			: null;
+		$site = SiteRegistry::isInitialized() && SiteRegistry::hasCurrent() ?
+			SiteRegistry::getCurrent() :
+			null;
 		if (null === $site) {
 			return [];
 		}
 
 		$enabledPlugins = null === $this->activationChecker ? $site->getEnabledPlugins() : [];
 		foreach ($this->plugins->getManifests() as $manifest) {
-			$isActive = null !== $this->activationChecker
-				? $this->activationChecker->isActiveForSite($manifest->slug, $site)
-				: in_array($manifest->slug, $enabledPlugins, true);
+			$isActive = null !== $this->activationChecker ?
+				$this->activationChecker->isActiveForSite($manifest->slug, $site) :
+				in_array($manifest->slug, $enabledPlugins, true);
 			if (!$isActive) {
 				continue;
 			}

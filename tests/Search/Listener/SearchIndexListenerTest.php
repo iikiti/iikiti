@@ -85,29 +85,77 @@ final class SearchIndexListenerTest extends TestCase
 
 		/** @var \ArrayObject<int,array{slug:string,type:string,id:int|string}> $removed */
 		$removed = new \ArrayObject();
-		$engine = new class ($removed) implements SearchEngineInterface {
+		$engine = new class($removed) implements SearchEngineInterface {
 			/** @param \ArrayObject<int,array{slug:string,type:string,id:int|string}> $removed */
-			public function __construct(private readonly \ArrayObject $removed) {}
-			public function getName(): string { return 'postgresql'; }
-			public function getLabel(): string { return 'PG'; }
-			public function supportsPlatform(\Doctrine\DBAL\Platforms\AbstractPlatform $platform): bool { return true; }
-			public function getDefaultLanguage(): string { return 'english'; }
-			public function getIndexTableName(SearchIndex $config): string { return 'search_'.$config->getSlug(); }
-			public function createIndex(SearchIndex $config): void {}
-			public function dropIndex(SearchIndex $config): void {}
-			public function rebuildIndex(SearchIndex $config): void {}
-			public function reindexObject(SearchIndex $config, DbObject $object): void {}
-			public function removeFromIndex(SearchIndex $config, DbObject $object): void {}
+			public function __construct(private readonly \ArrayObject $removed)
+			{
+			}
+
+			public function getName(): string
+			{
+				return 'postgresql';
+			}
+
+			public function getLabel(): string
+			{
+				return 'PG';
+			}
+
+			public function supportsPlatform(\Doctrine\DBAL\Platforms\AbstractPlatform $platform): bool
+			{
+				return true;
+			}
+
+			public function getDefaultLanguage(): string
+			{
+				return 'english';
+			}
+
+			public function getIndexTableName(SearchIndex $config): string
+			{
+				return 'search_'.$config->getSlug();
+			}
+
+			public function createIndex(SearchIndex $config): void
+			{
+			}
+
+			public function dropIndex(SearchIndex $config): void
+			{
+			}
+
+			public function rebuildIndex(SearchIndex $config): void
+			{
+			}
+
+			public function reindexObject(SearchIndex $config, DbObject $object): void
+			{
+			}
+
+			public function removeFromIndex(SearchIndex $config, DbObject $object): void
+			{
+			}
+
 			public function removeFromIndexByIdentity(SearchIndex $config, string $objectType, int|string $objectId): void
 			{
 				$this->removed->append(['slug' => $config->getSlug(), 'type' => $objectType, 'id' => $objectId]);
 			}
+
 			public function search(SearchIndex $config, \iikiti\CMS\Search\Service\SearchParams $params, string $query): \iikiti\CMS\Search\Service\SearchResult
 			{
 				return new \iikiti\CMS\Search\Service\SearchResult([], 0, 10, 0, [], 0.0);
 			}
-			public function autocomplete(SearchIndex $config, string $query, int $limit): array { return []; }
-			public function buildIndexColumns(SearchIndex $config): array { return []; }
+
+			public function autocomplete(SearchIndex $config, string $query, int $limit): array
+			{
+				return [];
+			}
+
+			public function buildIndexColumns(SearchIndex $config): array
+			{
+				return [];
+			}
+
 			public function buildReindexQuery(SearchIndex $config): \Doctrine\DBAL\Query\QueryBuilder
 			{
 				throw new \BadMethodCallException();

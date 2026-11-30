@@ -10,7 +10,6 @@ use Doctrine\ORM\Event\PreUpdateEventArgs;
 use Doctrine\ORM\Events;
 use iikiti\CMS\Doctrine\SitePartitionedInterface;
 use iikiti\CMS\Doctrine\SitePartitionManager;
-use iikiti\CMS\Entity\DbObject;
 
 /**
  * Ensures the site/quarter partition exists before a partitioned row is

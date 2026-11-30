@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Filters;
 
-use Jimbo2150\PhpCssTypedOm\CSSOM\CSSRenderMode;
-use Jimbo2150\PhpCssTypedOm\CSSOM\CSSRenderer;
-use Jimbo2150\PhpCssTypedOm\CSSOM\CSSRenderOptions;
-use Jimbo2150\PhpCssTypedOm\CSSOM\CSSStyleRule;
-use Jimbo2150\PhpCssTypedOm\CSSOM\CSSStyleSheet;
 use iikiti\CMS\Event\Subscriber\OutputParser;
 use iikiti\CMS\Filters\InlineAssetMinificationOptions;
 use iikiti\CMS\Filters\InlineAssetMinificationOptionsResolver;
@@ -18,6 +13,11 @@ use iikiti\CMS\Filters\ResponseFilterInterface;
 use iikiti\CMS\Filters\TerserUglifier;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
+use Jimbo2150\PhpCssTypedOm\CSSOM\CSSRenderer;
+use Jimbo2150\PhpCssTypedOm\CSSOM\CSSRenderMode;
+use Jimbo2150\PhpCssTypedOm\CSSOM\CSSRenderOptions;
+use Jimbo2150\PhpCssTypedOm\CSSOM\CSSStyleRule;
+use Jimbo2150\PhpCssTypedOm\CSSOM\CSSStyleSheet;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -43,7 +43,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 	public function testCssWithNewlinesIsNotTreatedAsAlreadyMinified(): void
 	{
-		$html = '<!doctype html><html><head><style>' . "\n" . '.card { color: red; }' . "\n" . '</style></head><body></body></html>';
+		$html = '<!doctype html><html><head><style>'."\n".'.card { color: red; }'."\n".'</style></head><body></body></html>';
 		$response = new Response($html, headers: ['Content-Type' => 'text/html']);
 
 		$this->cssFilter()->filter($this->responseEvent(
@@ -56,12 +56,12 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 	public function testCssRendererMinifiesGroupingRulesAndRetainsOpaqueRules(): void
 	{
-		$html = '<!doctype html><html><head><style>' . "\n"
-			.'@media (min-width: 40rem) {' . "\n"
-			.'  .card { color: red; }' . "\n"
-			.'}' . "\n"
-			.'@custom-unknown foo { bar:   baz; }'
-			.'</style></head><body></body></html>';
+		$html = '<!doctype html><html><head><style>'."\n".
+			'@media (min-width: 40rem) {'."\n".
+			'  .card { color: red; }'."\n".
+			'}'."\n".
+			'@custom-unknown foo { bar:   baz; }'.
+			'</style></head><body></body></html>';
 		$response = new Response($html, headers: ['Content-Type' => 'text/html']);
 
 		$this->cssFilter()->filter($this->responseEvent(
@@ -77,7 +77,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 	public function testCssWithParseDiagnosticsRemainsUnchanged(): void
 	{
-		$html = '<!doctype html><html><head><style>' . "\n" . '.card { color: ; }' . "\n" . '</style></head><body></body></html>';
+		$html = '<!doctype html><html><head><style>'."\n".'.card { color: ; }'."\n".'</style></head><body></body></html>';
 		$response = new Response($html, headers: ['Content-Type' => 'text/html']);
 
 		$this->cssFilter()->filter($this->responseEvent(
@@ -131,7 +131,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 	public function testCssFilterMinifiesOpaqueRulesByStrippingNewlines(): void
 	{
-		$html = '<!doctype html><html><head><style>@custom-unknown foo {' . "\n" . '  bar: baz;' . "\n" . '}</style></head><body></body></html>';
+		$html = '<!doctype html><html><head><style>@custom-unknown foo {'."\n".'  bar: baz;'."\n".'}</style></head><body></body></html>';
 		$response = new Response($html, headers: ['Content-Type' => 'text/html']);
 
 		$this->cssFilter()->filter($this->responseEvent(
@@ -146,11 +146,11 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 	public function testJavaScriptFilterMinifiesOnlyInlineJavaScript(): void
 	{
-		$html = '<!doctype html><html><head><script>/* inline */' . "\n" . 'function addNumbers(firstValue, secondValue) { return firstValue + secondValue; }</script>'
-			.'<script src="/app.js">/* external */' . "\n" . 'function externalSource() { return false; }</script>'
-			.'<script type="module">' . "\n" . 'export const moduleValue = await Promise.resolve(1);' . "\n" . '</script>'
-			.'<script type="application/ld+json">{' . "\n" . '  "title": "formatted"' . "\n" . '}</script>'
-			.'<script type="importmap">{ "imports": { "app": "/app.js" } }</script></head><body></body></html>';
+		$html = '<!doctype html><html><head><script>/* inline */'."\n".'function addNumbers(firstValue, secondValue) { return firstValue + secondValue; }</script>'.
+			'<script src="/app.js">/* external */'."\n".'function externalSource() { return false; }</script>'.
+			'<script type="module">'."\n".'export const moduleValue = await Promise.resolve(1);'."\n".'</script>'.
+			'<script type="application/ld+json">{'."\n".'  "title": "formatted"'."\n".'}</script>'.
+			'<script type="importmap">{ "imports": { "app": "/app.js" } }</script></head><body></body></html>';
 		$response = new Response($html, headers: ['Content-Type' => 'text/html']);
 
 		$this->javascriptFilter()->filter($this->responseEvent(
@@ -169,7 +169,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 	public function testOptionalUglificationManglesLocalIdentifiers(): void
 	{
-		$response = new Response('<!doctype html><html><head><script>' . "\n" . 'function addNumbers(firstValue, secondValue) { return firstValue + secondValue; }' . "\n" . '</script></head><body></body></html>', headers: ['Content-Type' => 'text/html']);
+		$response = new Response('<!doctype html><html><head><script>'."\n".'function addNumbers(firstValue, secondValue) { return firstValue + secondValue; }'."\n".'</script></head><body></body></html>', headers: ['Content-Type' => 'text/html']);
 
 		$this->javascriptFilter()->filter($this->responseEvent(
 			$this->requestWithOptions(new InlineAssetMinificationOptions(false, true, true)),
@@ -184,7 +184,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 	public function testMalformedJavaScriptRemainsUnchanged(): void
 	{
-		$html = '<!doctype html><html><head><script>' . "\n" . 'function ( {' . "\n" . '</script></head><body></body></html>';
+		$html = '<!doctype html><html><head><script>'."\n".'function ( {'."\n".'</script></head><body></body></html>';
 		$response = new Response($html, headers: ['Content-Type' => 'text/html']);
 
 		$this->javascriptFilter()->filter($this->responseEvent(
@@ -197,7 +197,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 	public function testFiltersSkipSubrequestsAndWhenDisabled(): void
 	{
-		$html = '<!doctype html><html><head><style>/* comment */' . "\n" . '.card { color: red; }</style></head><body></body></html>';
+		$html = '<!doctype html><html><head><style>/* comment */'."\n".'.card { color: red; }</style></head><body></body></html>';
 		$response = new Response($html, headers: ['Content-Type' => 'text/html']);
 		$filter = $this->cssFilter();
 		$filter->filter($this->responseEvent(
@@ -220,7 +220,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 		$cssFilter = new InlineCssFilter($resolver, $cache);
 		$jsFilter = new InlineJavaScriptFilter($resolver, new TerserUglifier(dirname(__DIR__, 2)), $cache);
 
-		$html = '<!doctype html><html><head><style>.card { color: red; }</style><script>' . "\n" . 'function sum(a, b) { return a + b; }' . "\n" . '</script></head><body></body></html>';
+		$html = '<!doctype html><html><head><style>.card { color: red; }</style><script>'."\n".'function sum(a, b) { return a + b; }'."\n".'</script></head><body></body></html>';
 		foreach ([1, 2] as $_pass) {
 			$response = new Response($html, headers: ['Content-Type' => 'text/html']);
 			$event = $this->responseEvent($this->requestWithOptions(new InlineAssetMinificationOptions(true, true, false)), $response);
@@ -251,7 +251,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 			new InlineJavaScriptFilter($resolver, new TerserUglifier(dirname(__DIR__, 2)), $cache),
 		);
 		$composer = new HtmlFragmentComposer(
-			'<!doctype html><html><head><style>.hero { color: green; }</style><script>' . "\n" . 'var x = 1 + 2;' . "\n" . '</script></head><body><!-- remove me --><p>Hello    world</p><pre>keep   spaces</pre></body></html>',
+			'<!doctype html><html><head><style>.hero { color: green; }</style><script>'."\n".'var x = 1 + 2;'."\n".'</script></head><body><!-- remove me --><p>Hello    world</p><pre>keep   spaces</pre></body></html>',
 		);
 		$response = new DomHtmlResponse($composer->document());
 		$request = $this->requestWithOptions(new InlineAssetMinificationOptions(true, true, false));
@@ -453,10 +453,10 @@ final class InlineAssetMinificationFilterTest extends TestCase
 		self::assertGreaterThan(131_072, strlen($oversizedScript));
 		$smallScript = "\nfunction greet(name) { return name; }\n";
 
-		$html = '<!doctype html><html><head>'
-			.'<script>'.$oversizedScript.'</script>'
-			.'<script>'.$smallScript.'</script>'
-			.'</head><body></body></html>';
+		$html = '<!doctype html><html><head>'.
+			'<script>'.$oversizedScript.'</script>'.
+			'<script>'.$smallScript.'</script>'.
+			'</head><body></body></html>';
 
 		$response = new Response($html, headers: ['Content-Type' => 'text/html']);
 		$filter->filter($this->responseEvent(

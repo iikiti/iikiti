@@ -32,12 +32,12 @@ final class FirewallSecurityAuditSubscriberTest extends TestCase
 			null,
 			null,
 			self::callback(static function (array $details): bool {
-				return 'deny' === $details['action']
-					&& 'core:ip-block' === $details['findings'][0]['ruleId']
-					&& self::IP === $details['ipAddress']
-					&& !array_key_exists('headers', $details)
-					&& !array_key_exists('cookies', $details)
-					&& !array_key_exists('body', $details);
+				return 'deny' === $details['action'] &&
+					'core:ip-block' === $details['findings'][0]['ruleId'] &&
+					self::IP === $details['ipAddress'] &&
+					!array_key_exists('headers', $details) &&
+					!array_key_exists('cookies', $details) &&
+					!array_key_exists('body', $details);
 			}),
 		);
 

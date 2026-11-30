@@ -81,9 +81,9 @@ final readonly class FirewallResolveController
 		$policy = $this->policyResolver->resolveFor($site, $includeSiteRules);
 
 		$siteScope = $site?->getId();
-		$ipMatch = null === $clientIp || null === IpCidrNormalizer::normalizeIp($clientIp)
-			? null
-			: $this->ipRules->getMatcher($siteScope)->match($clientIp);
+		$ipMatch = null === $clientIp || null === IpCidrNormalizer::normalizeIp($clientIp) ?
+			null :
+			$this->ipRules->getMatcher($siteScope)->match($clientIp);
 
 		return new JsonResponse(
 			[...$policy->toArray(), 'ipMatch' => null === $ipMatch ? null : ['action' => $ipMatch->action]],

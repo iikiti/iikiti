@@ -34,9 +34,9 @@ final readonly class SiteWorkflowAutoAssignmentListener
 
 		$connection->executeStatement(
 			sprintf(
-				"INSERT INTO %s (definition_id, site_id) ".
+				'INSERT INTO %s (definition_id, site_id) '.
 				"SELECT id, :siteId FROM %s WHERE owner_type = 'core' AND owner_key = 'core' AND workflow_key IN ('content_publishing', 'content_publishing_direct') ".
-				"ON CONFLICT (definition_id, site_id) DO NOTHING",
+				'ON CONFLICT (definition_id, site_id) DO NOTHING',
 				$assignments,
 				$definitions,
 			),

@@ -185,9 +185,9 @@ final readonly class TaxonomyService
 			return;
 		}
 
-		$logicalType = $object instanceof LogicalObjectTypeInterface
-			? $object->getLogicalObjectType()
-			: strtolower((string) ($this->entityManager->getClassMetadata($object::class)->discriminatorValue ?? ''));
+		$logicalType = $object instanceof LogicalObjectTypeInterface ?
+			$object->getLogicalObjectType() :
+			strtolower((string) ($this->entityManager->getClassMetadata($object::class)->discriminatorValue ?? ''));
 
 		$cleanIds = array_values(array_unique(array_filter(array_map('intval', $termIds), static fn (int $id): bool => $id > 0)));
 		$conn = $this->entityManager->getConnection();

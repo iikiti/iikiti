@@ -25,6 +25,7 @@ use iikiti\CMS\Search\Service\SearchParams;
 use iikiti\CMS\Search\Strategy\PostgreSQL\PostgreSQLSearchEngine;
 use iikiti\CMS\Search\Strategy\PostgreSQL\PostgreSQLSearchSqlHelper;
 use iikiti\CMS\Service\Configuration;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\Extension\SemanticSearch\Embedding\EmbeddingProviderRegistry;
 use iikiti\Extension\SemanticSearch\Embedding\OpenAiCompatibleEmbeddingProvider;
 use iikiti\Extension\SemanticSearch\Embedding\QueryEmbeddingCache;
@@ -36,7 +37,6 @@ use iikiti\Extension\SemanticSearch\Service\VectorSchemaManager;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class HybridSearchIntegrationTest extends KernelTestCase
 {
@@ -134,8 +134,8 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 
 		$engine->rebuildIndex($frontendIndex);
 
-		$params = (new SearchParams(mode: SearchParams::MODE_HYBRID))
-			->withAssetAccess($siteA->getId(), false, false, ['page', 'uploadeddigitalasset']);
+		$params = (new SearchParams(mode: SearchParams::MODE_HYBRID))->
+			withAssetAccess($siteA->getId(), false, false, ['page', 'uploadeddigitalasset']);
 
 		// Hybrid executor runs against local PostgreSQL 18.7; degrades cleanly when pgvector is absent.
 		$result = $hybridExecutor->search($frontendIndex, $params, 'refund');
@@ -399,16 +399,16 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 			new PostgreSQLSearchSqlHelper(),
 		);
 
-		$hybridParams = (new SearchParams(mode: SearchParams::MODE_HYBRID, includeScoreDetails: true))
-			->withAssetAccess($site->getId(), false, false, ['page']);
+		$hybridParams = (new SearchParams(mode: SearchParams::MODE_HYBRID, includeScoreDetails: true))->
+			withAssetAccess($site->getId(), false, false, ['page']);
 		$hybridResult = $executor->search($index, $hybridParams, 'outdoor retreat');
 		self::assertFalse($hybridResult->degraded, 'Hybrid search degraded: '.($hybridResult->degradedReason ?? 'unknown'));
 		self::assertSame(SearchParams::MODE_HYBRID, $hybridResult->mode);
 		self::assertCount(1, $hybridResult->hits);
 		self::assertSame($page->getId(), $hybridResult->hits[0]->id);
 
-		$semanticParams = (new SearchParams(mode: SearchParams::MODE_SEMANTIC, highlight: false))
-			->withAssetAccess($site->getId(), false, false, ['page']);
+		$semanticParams = (new SearchParams(mode: SearchParams::MODE_SEMANTIC, highlight: false))->
+			withAssetAccess($site->getId(), false, false, ['page']);
 		$semanticResult = $executor->search($index, $semanticParams, 'outdoor retreat');
 		self::assertFalse($semanticResult->degraded, 'Semantic search degraded: '.($semanticResult->degradedReason ?? 'unknown'));
 		self::assertSame(SearchParams::MODE_SEMANTIC, $semanticResult->mode);

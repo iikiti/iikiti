@@ -31,13 +31,13 @@ final class RevisionsListCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addArgument('type', InputArgument::REQUIRED, 'Target type (template, object, site_home)')
-			->addArgument('id', InputArgument::REQUIRED, 'Target ID')
-			->addOption('kind', null, InputOption::VALUE_REQUIRED, 'Filter by kind')
-			->addOption('state', null, InputOption::VALUE_REQUIRED, 'Filter by state (draft|published)')
-			->addOption('limit', null, InputOption::VALUE_REQUIRED, 'Maximum rows', '20')
-			->addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks');
+		$this->
+			addArgument('type', InputArgument::REQUIRED, 'Target type (template, object, site_home)')->
+			addArgument('id', InputArgument::REQUIRED, 'Target ID')->
+			addOption('kind', null, InputOption::VALUE_REQUIRED, 'Filter by kind')->
+			addOption('state', null, InputOption::VALUE_REQUIRED, 'Filter by state (draft|published)')->
+			addOption('limit', null, InputOption::VALUE_REQUIRED, 'Maximum rows', '20')->
+			addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

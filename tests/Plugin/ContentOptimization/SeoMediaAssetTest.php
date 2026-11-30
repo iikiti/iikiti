@@ -110,16 +110,16 @@ final class SeoMediaAssetTest extends TestCase
 		$jpegPreview = new DigitalAssetVariant($asset, 'preview', 'k2', 'image/jpeg', 95000, 1200, 630, '22222222aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'jpg', 82, false);
 
 		$assetRepo = $this->createMock(DigitalAssetRepository::class);
-		$assetRepo->expects(self::once())
-			->method('findAccessibleToSite')
-			->with(88, $site)
-			->willReturn($asset);
+		$assetRepo->expects(self::once())->
+			method('findAccessibleToSite')->
+			with(88, $site)->
+			willReturn($asset);
 
 		$variantRepo = $this->createMock(DigitalAssetVariantRepository::class);
-		$variantRepo->expects(self::once())
-			->method('findByAsset')
-			->with($asset)
-			->willReturn([$avifVariant, $jpegPreview]);
+		$variantRepo->expects(self::once())->
+			method('findByAsset')->
+			with($asset)->
+			willReturn([$avifVariant, $jpegPreview]);
 
 		$settings = new ContentOptimizationSettings();
 		$resolver = new SeoMetadataResolver($settings, new PageSeoSettingsNormalizer(), $assetRepo, $variantRepo);
@@ -182,9 +182,9 @@ final class SeoMediaAssetTest extends TestCase
 
 		$expiredAsset = new UploadedDigitalAsset('Expired', 'image/jpeg', str_repeat('7', 64));
 		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($expiredAsset, 100);
-		$expiredAsset->setVisibility('public')
-			->setExpiresAt(new \DateTimeImmutable('-1 hour'))
-			->setExpiryAction('make_private');
+		$expiredAsset->setVisibility('public')->
+			setExpiresAt(new \DateTimeImmutable('-1 hour'))->
+			setExpiryAction('make_private');
 
 		$assetRepo = $this->createMock(DigitalAssetRepository::class);
 		$assetRepo->method('findAccessibleToSite')->willReturn($expiredAsset);

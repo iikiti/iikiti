@@ -86,9 +86,9 @@ final class AuditLoggerTest extends TestCase
 
 	public function testLogWithoutFlushStillPersistsEntry(): void
 	{
-		$this->entityManager->expects(self::once())->method('persist')
-			->with(self::callback(function (object $entry): bool {
-				return $entry::class === \iikiti\CMS\Entity\AuditLogEntry::class;
+		$this->entityManager->expects(self::once())->method('persist')->
+			with(self::callback(function (object $entry): bool {
+				return \iikiti\CMS\Entity\AuditLogEntry::class === $entry::class;
 			}));
 		$this->entityManager->expects(self::never())->method('flush');
 

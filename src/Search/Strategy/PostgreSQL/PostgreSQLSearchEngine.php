@@ -277,9 +277,9 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 		];
 		$securityAndFilter = $this->sqlHelper->buildSecurityAndFilterClause($params, 'indexed', $this->schema, $boundParams);
 
-		$headlineSelect = $params->highlight
-			? ', '.$this->sqlHelper->buildHeadlineExpression($config, $language, $tsQueryExpr, 'indexed').' AS headline'
-			: '';
+		$headlineSelect = $params->highlight ?
+			', '.$this->sqlHelper->buildHeadlineExpression($config, $language, $tsQueryExpr, 'indexed').' AS headline' :
+			'';
 
 		$sql = sprintf(
 			'SELECT indexed.object_type, indexed.object_id, indexed.data, ts_rank(indexed.search_vector, %s) AS rank, COUNT(*) OVER() AS total_count%s '.
@@ -430,8 +430,8 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 			'o.type AS object_type, o.id AS object_id, %s AS search_vector, %s AS data',
 			$tsVectorExpr,
 			$dataExpr
-		))->from($fromTable, 'o')
-			->where("lower(o.type) <> 'apitoken'");
+		))->from($fromTable, 'o')->
+			where("lower(o.type) <> 'apitoken'");
 
 		if (SearchIndexType::Admin !== $config->getType()) {
 			$qb->andWhere('(o.is_published IS NULL OR (o.is_published = true AND (o.unpublish_at IS NULL OR o.unpublish_at > CURRENT_TIMESTAMP)))');

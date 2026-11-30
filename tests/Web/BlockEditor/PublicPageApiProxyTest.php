@@ -128,7 +128,7 @@ final class PublicPageApiProxyTest extends TestCase
 			}
 
 			self::assertSame('GET', $method);
-			self::assertTrue(self::header($options['headers'], 'X-AUTH-TOKEN') === 'session-user-token');
+			self::assertTrue('session-user-token' === self::header($options['headers'], 'X-AUTH-TOKEN'));
 			if (2 === $requests) {
 				self::assertSame('/api/public/render/pages/about/manifest', parse_url($url, PHP_URL_PATH));
 
@@ -150,9 +150,9 @@ final class PublicPageApiProxyTest extends TestCase
 		$request = Request::create('https://www.example.test/about');
 		$session = $this->createMock(SessionInterface::class);
 		$session->method('getName')->willReturn('APPSESSID');
-		$session->expects(self::atLeastOnce())
-			->method('save')
-			->willReturnCallback(function (): void {
+		$session->expects(self::atLeastOnce())->
+			method('save')->
+			willReturnCallback(function (): void {
 				$this->sessionSaved = true;
 			});
 		$request->setSession($session);
@@ -270,8 +270,8 @@ final class PublicPageApiProxyTest extends TestCase
 			}
 
 			return new MockResponse(self::fragment(
-				'<img alt="a > b" src="/assets/'.$token.'/preview">'
-				.'<video><source src="/assets/'.$token.'/clip"></video>',
+				'<img alt="a > b" src="/assets/'.$token.'/preview">'.
+				'<video><source src="/assets/'.$token.'/clip"></video>',
 			));
 		});
 		$api = new BusinessApiClient($client, 'https://api.example.test', 'test');
@@ -362,10 +362,10 @@ final class PublicPageApiProxyTest extends TestCase
 		$slotA = str_repeat('a', 32);
 		$slotB = str_repeat('b', 32);
 		$manifestJson = json_encode([
-			'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body><main>'
-				.'<template data-iikiti-widget-slot="'.$slotA.'"></template>'
-				.'<template data-iikiti-widget-slot="'.$slotB.'"></template>'
-				.'</main></body></html>',
+			'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body><main>'.
+				'<template data-iikiti-widget-slot="'.$slotA.'"></template>'.
+				'<template data-iikiti-widget-slot="'.$slotB.'"></template>'.
+				'</main></body></html>',
 			'styles' => [],
 			'editor_mode' => false,
 			'revision' => str_repeat('a', 64),
@@ -517,6 +517,7 @@ final class PublicPageApiProxyTest extends TestCase
 			}
 
 			$id = self::query($url)['_iikiti_fragment_id'] ?? null;
+
 			return new MockResponse(self::fragment('@main' === $id ? '<p>Main region</p>' : '<header>Site header</header>', [], '@main' === $id ? 'main' : (string) $id));
 		});
 		$profiler = new AsyncResponseDataCollector();
@@ -598,6 +599,7 @@ final class PublicPageApiProxyTest extends TestCase
 			}
 
 			self::assertSame($childId, $id);
+
 			return new MockResponse(self::fragment('<p>Nested child</p>', [], $childId));
 		});
 		$api = new BusinessApiClient($client, 'https://api.example.test', 'test');
@@ -659,14 +661,14 @@ final class PublicPageApiProxyTest extends TestCase
 		$mainDone = false;
 		$client1 = new ControllableHttpClient();
 		$client1->whenUrlContains('/manifest', static function () use (&$mainDone): ControllableResponse {
-			return ControllableResponse::ok(self::manifest(), key: 'manifest')
-				->holdUntil(static function () use (&$mainDone): bool {
+			return ControllableResponse::ok(self::manifest(), key: 'manifest')->
+				holdUntil(static function () use (&$mainDone): bool {
 					return $mainDone;
 				});
 		});
 		$client1->whenUrlContains('/fragments/region', static function () use (&$mainDone): ControllableResponse {
-			return ControllableResponse::ok(self::fragment('<p>Main First</p>'), key: 'main')
-				->onComplete(static function () use (&$mainDone): void {
+			return ControllableResponse::ok(self::fragment('<p>Main First</p>'), key: 'main')->
+				onComplete(static function () use (&$mainDone): void {
 					$mainDone = true;
 				});
 		});
@@ -685,14 +687,14 @@ final class PublicPageApiProxyTest extends TestCase
 		$manifestDone = false;
 		$client2 = new ControllableHttpClient();
 		$client2->whenUrlContains('/manifest', static function () use (&$manifestDone): ControllableResponse {
-			return ControllableResponse::ok(self::manifest(), key: 'manifest')
-				->onComplete(static function () use (&$manifestDone): void {
+			return ControllableResponse::ok(self::manifest(), key: 'manifest')->
+				onComplete(static function () use (&$manifestDone): void {
 					$manifestDone = true;
 				});
 		});
 		$client2->whenUrlContains('/fragments/region', static function () use (&$manifestDone): ControllableResponse {
-			return ControllableResponse::ok(self::fragment('<p>Main Second</p>'), key: 'main')
-				->holdUntil(static function () use (&$manifestDone): bool {
+			return ControllableResponse::ok(self::fragment('<p>Main Second</p>'), key: 'main')->
+				holdUntil(static function () use (&$manifestDone): bool {
 					return $manifestDone;
 				});
 		});
@@ -717,10 +719,10 @@ final class PublicPageApiProxyTest extends TestCase
 		$slotShell = str_repeat('c', 32);
 		$slotProvider = str_repeat('d', 32);
 		$manifestJson = json_encode([
-			'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body>'
-				.'<header><template data-iikiti-shell-slot="'.$slotShell.'"></template></header>'
-				.'<main><template data-iikiti-widget-slot="'.$slotA.'"></template><template data-iikiti-widget-slot="'.$slotB.'"></template>'
-				.'<template data-iikiti-provider-slot="'.$slotProvider.'"></template></main></body></html>',
+			'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body>'.
+				'<header><template data-iikiti-shell-slot="'.$slotShell.'"></template></header>'.
+				'<main><template data-iikiti-widget-slot="'.$slotA.'"></template><template data-iikiti-widget-slot="'.$slotB.'"></template>'.
+				'<template data-iikiti-provider-slot="'.$slotProvider.'"></template></main></body></html>',
 			'styles' => [],
 			'editor_mode' => false,
 			'revision' => str_repeat('a', 64),
@@ -740,8 +742,8 @@ final class PublicPageApiProxyTest extends TestCase
 				return ControllableResponse::ok($manifestJson, key: 'manifest');
 			}
 			if (str_contains($path, '/providers/sample.card')) {
-				return ControllableResponse::ok(json_encode(['html' => '<aside>Provider Card</aside>', 'styles' => []], JSON_THROW_ON_ERROR), key: 'provider')
-					->onComplete(static function () use (&$completedSiblings): void {
+				return ControllableResponse::ok(json_encode(['html' => '<aside>Provider Card</aside>', 'styles' => []], JSON_THROW_ON_ERROR), key: 'provider')->
+					onComplete(static function () use (&$completedSiblings): void {
 						++$completedSiblings;
 					});
 			}
@@ -750,20 +752,20 @@ final class PublicPageApiProxyTest extends TestCase
 				return ControllableResponse::ok(self::fragment(''), key: 'speculative-main');
 			}
 			if ($widgetA === $id) {
-				return ControllableResponse::ok(self::fragment('<section>Slow Widget A</section>', [], $widgetA), key: 'widget-a')
-					->holdUntil(static function () use (&$completedSiblings): bool {
+				return ControllableResponse::ok(self::fragment('<section>Slow Widget A</section>', [], $widgetA), key: 'widget-a')->
+					holdUntil(static function () use (&$completedSiblings): bool {
 						return $completedSiblings >= 3;
 					});
 			}
 			if ($widgetB === $id) {
-				return ControllableResponse::ok(self::fragment('<section>Fast Widget B</section>', [], $widgetB), key: 'widget-b')
-					->onComplete(static function () use (&$completedSiblings): void {
+				return ControllableResponse::ok(self::fragment('<section>Fast Widget B</section>', [], $widgetB), key: 'widget-b')->
+					onComplete(static function () use (&$completedSiblings): void {
 						++$completedSiblings;
 					});
 			}
 
-			return ControllableResponse::ok(self::fragment('<nav>Header Shell</nav>', [], '17'), key: 'shell-17')
-				->onComplete(static function () use (&$completedSiblings): void {
+			return ControllableResponse::ok(self::fragment('<nav>Header Shell</nav>', [], '17'), key: 'shell-17')->
+				onComplete(static function () use (&$completedSiblings): void {
 					++$completedSiblings;
 				});
 		});
@@ -811,8 +813,9 @@ final class PublicPageApiProxyTest extends TestCase
 					return $childDone;
 				});
 			}
-			return ControllableResponse::ok(self::fragment('<p class="child">Child Ready Early</p>', [], $childId), key: 'child')
-				->onComplete(static function () use (&$childDone): void {
+
+			return ControllableResponse::ok(self::fragment('<p class="child">Child Ready Early</p>', [], $childId), key: 'child')->
+				onComplete(static function () use (&$childDone): void {
 					$childDone = true;
 				});
 		});
@@ -839,11 +842,11 @@ final class PublicPageApiProxyTest extends TestCase
 		$slotA = str_repeat('b', 32);
 		$slotB = str_repeat('c', 32);
 		$manifestJson = json_encode([
-			'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body><main>'
-				.'<template data-iikiti-widget-slot="'.$slotWidget.'"></template>'
-				.'<template data-iikiti-provider-slot="'.$slotA.'"></template>'
-				.'<template data-iikiti-provider-slot="'.$slotB.'"></template>'
-				.'</main></body></html>',
+			'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body><main>'.
+				'<template data-iikiti-widget-slot="'.$slotWidget.'"></template>'.
+				'<template data-iikiti-provider-slot="'.$slotA.'"></template>'.
+				'<template data-iikiti-provider-slot="'.$slotB.'"></template>'.
+				'</main></body></html>',
 			'styles' => [],
 			'editor_mode' => false,
 			'revision' => str_repeat('a', 64),
@@ -865,8 +868,8 @@ final class PublicPageApiProxyTest extends TestCase
 				return ControllableResponse::ok(json_encode(['html' => '<p>First</p>', 'styles' => []], JSON_THROW_ON_ERROR), key: 'provider-first');
 			}
 			if (str_ends_with($path, '/providers/sample.second')) {
-				return ControllableResponse::ok(json_encode(['html' => '<p>Second</p>', 'styles' => []], JSON_THROW_ON_ERROR), key: 'provider-second')
-					->onComplete(static function () use (&$providerBDone): void {
+				return ControllableResponse::ok(json_encode(['html' => '<p>Second</p>', 'styles' => []], JSON_THROW_ON_ERROR), key: 'provider-second')->
+					onComplete(static function () use (&$providerBDone): void {
 						$providerBDone = true;
 					});
 			}
@@ -876,8 +879,8 @@ final class PublicPageApiProxyTest extends TestCase
 			}
 			self::assertSame($slowWidgetId, $id);
 
-			return ControllableResponse::ok(self::fragment('<p>Slow Widget</p>', [], $slowWidgetId), key: 'slow-widget')
-				->holdUntil(static function () use (&$providerBDone): bool {
+			return ControllableResponse::ok(self::fragment('<p>Slow Widget</p>', [], $slowWidgetId), key: 'slow-widget')->
+				holdUntil(static function () use (&$providerBDone): bool {
 					return $providerBDone;
 				});
 		});
@@ -927,14 +930,14 @@ final class PublicPageApiProxyTest extends TestCase
 			}
 			$idx = $idToIndex[$id];
 			if (1 === $idx) {
-				return ControllableResponse::ok(self::fragment('<p>W1</p>', [], $id), key: 'w1')
-					->holdUntil(static function () use (&$w34Done): bool {
+				return ControllableResponse::ok(self::fragment('<p>W1</p>', [], $id), key: 'w1')->
+					holdUntil(static function () use (&$w34Done): bool {
 						return $w34Done;
 					});
 			}
 			if (34 === $idx) {
-				return ControllableResponse::ok(self::fragment('<p>W34</p>', [], $id), key: 'w34')
-					->onComplete(static function () use (&$w34Done): void {
+				return ControllableResponse::ok(self::fragment('<p>W34</p>', [], $id), key: 'w34')->
+					onComplete(static function () use (&$w34Done): void {
 						$w34Done = true;
 					});
 			}
@@ -963,10 +966,10 @@ final class PublicPageApiProxyTest extends TestCase
 			$slotA = str_repeat('a', 32);
 			$slotB = str_repeat('b', 32);
 			$manifestJson = json_encode([
-				'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body><main>'
-					.'<template data-iikiti-widget-slot="'.$slotA.'"></template>'
-					.'<template data-iikiti-widget-slot="'.$slotB.'"></template>'
-					.'</main></body></html>',
+				'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body><main>'.
+					'<template data-iikiti-widget-slot="'.$slotA.'"></template>'.
+					'<template data-iikiti-widget-slot="'.$slotB.'"></template>'.
+					'</main></body></html>',
 				'styles' => [],
 				'editor_mode' => false,
 				'revision' => str_repeat('a', 64),
@@ -988,9 +991,9 @@ final class PublicPageApiProxyTest extends TestCase
 					return ControllableResponse::ok(self::fragment(''), key: 'speculative-main');
 				}
 				if ($widgetA === $id) {
-					return ControllableResponse::ok(self::fragment('<p>Never</p>', [], $widgetA), key: 'widget-a')
-						->holdUntil(static fn (): bool => false)
-						->onCancel(static function () use (&$widgetACanceled): void {
+					return ControllableResponse::ok(self::fragment('<p>Never</p>', [], $widgetA), key: 'widget-a')->
+						holdUntil(static fn (): bool => false)->
+						onCancel(static function () use (&$widgetACanceled): void {
 							$widgetACanceled = true;
 						});
 				}
@@ -1018,7 +1021,7 @@ final class PublicPageApiProxyTest extends TestCase
 	}
 
 	/** @param list<array{kind:string,id:string,role:string,slot:string,depth?:int}> $fragments
-	 *  @param list<array{id:?string,css:string}> $styles
+	 * @param list<array{id:?string,css:string}> $styles
 	 */
 	private static function manifest(array $fragments = [], array $styles = [], bool $editorMode = false): string
 	{
@@ -1093,5 +1096,4 @@ final class PublicPageApiProxyTest extends TestCase
 
 		return new HttpErrorPageRenderer($twig);
 	}
-
 }

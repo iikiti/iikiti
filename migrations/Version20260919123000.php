@@ -69,7 +69,7 @@ final class Version20260919123000 extends AbstractMigration
 				"INSERT INTO %ssearch_index_fields (search_index_id, name, source_type, source, data_type, weight, position) VALUES (%d, '%s', '%s', '%s', 'text', %d, %d)",
 				$prefix, $frontendId, $name, $sourceType, $source, $weight, $position
 			));
-			$position++;
+			++$position;
 		}
 
 		// --- Admin search index (system-locked, non-deletable) ---
@@ -100,7 +100,7 @@ final class Version20260919123000 extends AbstractMigration
 				"INSERT INTO %ssearch_index_fields (search_index_id, name, source_type, source, data_type, weight, position) VALUES (%d, '%s', '%s', '%s', 'text', %d, %d)",
 				$prefix, $adminId, $name, $sourceType, $source, $weight, $position
 			));
-			$position++;
+			++$position;
 		}
 
 		// Admin filter: a default role-restricted filter for searching by type

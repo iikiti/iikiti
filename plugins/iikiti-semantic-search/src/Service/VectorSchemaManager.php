@@ -46,9 +46,9 @@ final class VectorSchemaManager
 			);
 			if (is_array($avail)) {
 				$availableVersion = isset($avail['default_version']) ? (string) $avail['default_version'] : null;
-				$installedVersion = isset($avail['installed_version']) && '' !== (string) $avail['installed_version']
-					? (string) $avail['installed_version']
-					: null;
+				$installedVersion = isset($avail['installed_version']) && '' !== (string) $avail['installed_version'] ?
+					(string) $avail['installed_version'] :
+					null;
 			}
 
 			if (null === $installedVersion) {

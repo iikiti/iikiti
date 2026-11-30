@@ -44,15 +44,15 @@ readonly class SearchActionProcessor implements ProcessorInterface
 		}
 
 		return match ($operation->getName()) {
-			'admin_search_index_create_table' => null !== $index
-				? $this->createIndex($index)
-				: throw new NotFoundHttpException('Search index id is required.'),
-			'admin_search_index_drop_table' => null !== $index
-				? $this->dropIndex($index)
-				: throw new NotFoundHttpException('Search index id is required.'),
-			'admin_search_index_rebuild_table' => null !== $index
-				? $this->rebuildIndex($index)
-				: throw new NotFoundHttpException('Search index id is required.'),
+			'admin_search_index_create_table' => null !== $index ?
+				$this->createIndex($index) :
+				throw new NotFoundHttpException('Search index id is required.'),
+			'admin_search_index_drop_table' => null !== $index ?
+				$this->dropIndex($index) :
+				throw new NotFoundHttpException('Search index id is required.'),
+			'admin_search_index_rebuild_table' => null !== $index ?
+				$this->rebuildIndex($index) :
+				throw new NotFoundHttpException('Search index id is required.'),
 			'admin_search_rebuild_all' => $this->rebuildAll($data),
 			'admin_search_config_init' => $this->initializeDefaults(),
 			default => $data,

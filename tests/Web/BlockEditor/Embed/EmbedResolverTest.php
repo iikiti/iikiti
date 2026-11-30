@@ -10,9 +10,9 @@ use iikiti\Extension\Embeds\Embed\Provider\GenericVideoProvider;
 use iikiti\Extension\Embeds\Embed\Provider\VimeoProvider;
 use iikiti\Extension\Embeds\Embed\Provider\YouTubeProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
 
 final class EmbedResolverTest extends TestCase
 {
@@ -90,9 +90,9 @@ final class EmbedResolverTest extends TestCase
 		$requested = [];
 		$http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requested): MockResponse {
 			$requested[] = [$url, $options['max_redirects'] ?? null];
-			$html = str_contains($url, 'publish.twitter.com')
-				? '<blockquote cite="https://twitter.com/example/status/1">tweet</blockquote>'
-				: '<blockquote cite="https://bsky.app/profile/example/post/2">post</blockquote>';
+			$html = str_contains($url, 'publish.twitter.com') ?
+				'<blockquote cite="https://twitter.com/example/status/1">tweet</blockquote>' :
+				'<blockquote cite="https://bsky.app/profile/example/post/2">post</blockquote>';
 
 			return new MockResponse(json_encode(['html' => $html], JSON_THROW_ON_ERROR));
 		});

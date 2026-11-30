@@ -61,6 +61,7 @@ class ConsentRecord extends DbObject
 	public function getVersion(): int
 	{
 		$value = $this->getProperties()->get(self::PROP_VERSION)?->getValue();
+
 		return is_int($value) ? $value : 0;
 	}
 
@@ -93,6 +94,7 @@ class ConsentRecord extends DbObject
 	public function getSignals(): ?array
 	{
 		$value = $this->getProperties()->get(self::PROP_SIGNALS)?->getValue();
+
 		return is_array($value) ? $value : null;
 	}
 

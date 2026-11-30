@@ -31,9 +31,9 @@ final readonly class FirewallTrustedAutomationDeleteProcessor implements Process
 	{
 		$this->sudoMode?->requireRecentAuthentication();
 
-		$siteId = array_key_exists('siteId', $uriVariables)
-			? FirewallSiteScope::assertCurrent($uriVariables)->getId()
-			: 0;
+		$siteId = array_key_exists('siteId', $uriVariables) ?
+			FirewallSiteScope::assertCurrent($uriVariables)->getId() :
+			0;
 
 		$automation = $this->automations->find($uriVariables['id'] ?? '');
 		if (!$automation instanceof FirewallTrustedAutomation || (string) $automation->getSiteId() !== (string) $siteId) {

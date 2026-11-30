@@ -24,7 +24,6 @@ use iikiti\CMS\Service\LocaleResolver;
 use iikiti\CMS\Service\LocalizedPropertyResolver;
 use iikiti\CMS\Value\LocalizedValue;
 use iikiti\CMS\Web\BlockEditor\BlockType\BlockTypeRegistry;
-use iikiti\Extension\CustomCss\Css\CustomCssCompiler;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsManager;
 use iikiti\CMS\Web\BlockEditor\FrontendConfigProvider;
 use iikiti\CMS\Web\BlockEditor\PageRendering;
@@ -50,6 +49,7 @@ use iikiti\Extension\ContentOptimization\Service\PageSeoSettingsNormalizer;
 use iikiti\Extension\ContentOptimization\Service\SeoMetadataResolver;
 use iikiti\Extension\ContentOptimization\Web\ContentOptimizationPageRenderContributor;
 use iikiti\Extension\ContentOptimization\Web\ContentOptimizationSettingsContributor;
+use iikiti\Extension\CustomCss\Css\CustomCssCompiler;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;
@@ -420,9 +420,9 @@ final class PageRenderingSeoMetadataTest extends TestCase
 		?FragmentRuntime $fragmentRuntime = null,
 		bool $analytics = false,
 	): void {
-		$registry = $analytics
-			? new AnalyticsConnectorRegistry([new GoogleAnalytics4Connector(), new ClarityAnalyticsConnector()])
-			: new AnalyticsConnectorRegistry([]);
+		$registry = $analytics ?
+			new AnalyticsConnectorRegistry([new GoogleAnalytics4Connector(), new ClarityAnalyticsConnector()]) :
+			new AnalyticsConnectorRegistry([]);
 		$settings = new ContentOptimizationSettings($registry);
 		$localizedPropertyResolver = new LocalizedPropertyResolver(
 			new LocaleResolver(),

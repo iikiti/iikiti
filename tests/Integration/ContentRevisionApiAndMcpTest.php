@@ -7,20 +7,19 @@ namespace iikiti\CMS\Tests\Integration;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Doctrine\SitePartitionManager;
 use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
-use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
-use iikiti\CMS\Doctrine\SitePartitionManager;
 use iikiti\CMS\Mcp\McpApiEndpointCatalog;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Tests\Support\TestPartitionManager;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 /**
  * Verifies MCP catalog discovery and HTTP behavior (401/403/404/409/200,

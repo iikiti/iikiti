@@ -11,7 +11,6 @@ use iikiti\CMS\Content\Revision\ContentAccessPolicy;
 use iikiti\CMS\Content\Revision\ContentTargetLock;
 use iikiti\CMS\Content\Revision\Diff\BlockTreeDiffer;
 use iikiti\CMS\Content\Revision\RestoreScope;
-use iikiti\CMS\Content\Revision\RevisionKind;
 use iikiti\CMS\Content\Revision\RevisionManager;
 use iikiti\CMS\Content\Revision\RevisionNumberAllocator;
 use iikiti\CMS\Content\Revision\RevisionPreviewRenderer;
@@ -226,13 +225,41 @@ final class RevisionManagerTest extends TestCase
 		$pool->method('getItem')->willReturnCallback(function (string $k) use (&$poolValues): CacheItemInterface {
 			return new class($k, $poolValues) implements CacheItemInterface {
 				/** @param array<string,mixed> $v */
-				public function __construct(private readonly string $k, private array &$v) {}
-				public function getKey(): string { return $this->k; }
-				public function get(): mixed { return $this->v[$this->k] ?? null; }
-				public function isHit(): bool { return array_key_exists($this->k, $this->v); }
-				public function set(mixed $val): static { $this->v[$this->k] = $val; return $this; }
-				public function expiresAt(?\DateTimeInterface $e): static { return $this; }
-				public function expiresAfter(\DateInterval|int|null $t): static { return $this; }
+				public function __construct(private readonly string $k, private array &$v)
+				{
+				}
+
+				public function getKey(): string
+				{
+					return $this->k;
+				}
+
+				public function get(): mixed
+				{
+					return $this->v[$this->k] ?? null;
+				}
+
+				public function isHit(): bool
+				{
+					return array_key_exists($this->k, $this->v);
+				}
+
+				public function set(mixed $val): static
+				{
+					$this->v[$this->k] = $val;
+
+					return $this;
+				}
+
+				public function expiresAt(?\DateTimeInterface $e): static
+				{
+					return $this;
+				}
+
+				public function expiresAfter(\DateInterval|int|null $t): static
+				{
+					return $this;
+				}
 			};
 		});
 		$pool->method('save')->willReturn(true);

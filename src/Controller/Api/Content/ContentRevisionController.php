@@ -241,9 +241,9 @@ class ContentRevisionController extends AppController
 
 	private function currentSiteId(): ?int
 	{
-		return SiteRegistry::isInitialized() && SiteRegistry::hasCurrent()
-			? (int) SiteRegistry::getCurrent()->getId()
-			: null;
+		return SiteRegistry::isInitialized() && SiteRegistry::hasCurrent() ?
+			(int) SiteRegistry::getCurrent()->getId() :
+			null;
 	}
 
 	/** @return array<string,mixed> */

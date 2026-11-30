@@ -70,6 +70,7 @@ final class EmbedTemplateRenderPrefetcher implements TemplateRenderPrefetchInter
 	/**
 	 * @param array<string,list<array<string,mixed>>> $regionTrees
 	 * @param array<string,list<array<string,mixed>>> $shells
+	 *
 	 * @return list<string>
 	 */
 	private function embedUrls(array $regionTrees, BlockRenderContext $context, array $shells): array
@@ -85,6 +86,7 @@ final class EmbedTemplateRenderPrefetcher implements TemplateRenderPrefetchInter
 	/**
 	 * @param array<string,mixed>|list<mixed> $node
 	 * @param list<string>                    $urls
+	 *
 	 * @param-out list<string>                $urls
 	 */
 	private function collectEmbedUrls(array $node, array &$urls): void

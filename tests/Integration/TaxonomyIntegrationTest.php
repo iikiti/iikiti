@@ -11,6 +11,7 @@ use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Web\BlockEditor\Query\ObjectsQuerySource;
 use iikiti\CMS\Web\BlockEditor\Query\QueryDefinition;
 use iikiti\CMS\Web\BlockEditor\Query\TaxonomyQueryFieldFunction;
@@ -18,7 +19,6 @@ use iikiti\CMS\Web\Taxonomy\TaxonomyService;
 use iikiti\CMS\Web\Template\Rule\TaxonomyTermRule;
 use iikiti\CMS\Web\Template\TemplateResolutionContext;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class TaxonomyIntegrationTest extends KernelTestCase
 {

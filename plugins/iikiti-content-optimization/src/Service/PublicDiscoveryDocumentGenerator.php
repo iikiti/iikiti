@@ -187,9 +187,9 @@ final class PublicDiscoveryDocumentGenerator
 	}
 
 	/**
-	 * @param list<string>                                                                                   $urls
-	 * @param array<string, mixed>                                                                           $pageSettings
-	 * @param array{mode:string,appRules:list<array<string,mixed>>,siteRules:list<array<string,mixed>>}     $robotsHeaderState
+	 * @param list<string>                                                                              $urls
+	 * @param array<string, mixed>                                                                      $pageSettings
+	 * @param array{mode:string,appRules:list<array<string,mixed>>,siteRules:list<array<string,mixed>>} $robotsHeaderState
 	 */
 	private function appendUrl(
 		array &$urls,
@@ -333,9 +333,9 @@ final class PublicDiscoveryDocumentGenerator
 	private function siteAndApplication(): array
 	{
 		$site = SiteRegistry::getCurrent();
-		$isActive = null !== $this->activationChecker
-			? $this->activationChecker->isActiveForSite(ContentOptimizationSettings::PLUGIN_SLUG, $site)
-			: in_array(ContentOptimizationSettings::PLUGIN_SLUG, $site->getEnabledPlugins(), true);
+		$isActive = null !== $this->activationChecker ?
+			$this->activationChecker->isActiveForSite(ContentOptimizationSettings::PLUGIN_SLUG, $site) :
+			in_array(ContentOptimizationSettings::PLUGIN_SLUG, $site->getEnabledPlugins(), true);
 		if (!$isActive) {
 			throw new NotFoundHttpException('Content Optimization is not active for this site.');
 		}
@@ -359,8 +359,8 @@ final class PublicDiscoveryDocumentGenerator
 		$domainUrl = is_string($domain) ? 'https://'.$domain : '';
 		$parsedDomain = '' !== $domainUrl ? parse_url($domainUrl) : false;
 		$domainMatches = [];
-		$validDomainSyntax = is_string($domain)
-			&& 1 === preg_match('/^(?:\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::([0-9]{1,5}))?$/iD', $domain, $domainMatches);
+		$validDomainSyntax = is_string($domain) &&
+			1 === preg_match('/^(?:\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::([0-9]{1,5}))?$/iD', $domain, $domainMatches);
 		$validPort = !isset($domainMatches[1]) || false !== filter_var($domainMatches[1], FILTER_VALIDATE_INT, [
 			'options' => ['min_range' => 1, 'max_range' => 65_535],
 		]);

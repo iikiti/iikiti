@@ -24,76 +24,76 @@ use iikiti\CMS\State\Provider\FirewallTrustedAutomationProvider;
 #[ApiResource(
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
-	new GetCollection(
-		uriTemplate: '/admin/security/firewall/automations',
-		name: 'admin_firewall_automations_get',
-		provider: FirewallTrustedAutomationProvider::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-	new Post(
-		uriTemplate: '/admin/security/firewall/automations',
-		name: 'admin_firewall_automations_post',
-		processor: FirewallTrustedAutomationProcessor::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-	new Get(
-		uriTemplate: '/admin/security/firewall/automations/{id}',
-		name: 'admin_firewall_automation_get',
-		provider: FirewallTrustedAutomationProvider::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-	new Put(
-		uriTemplate: '/admin/security/firewall/automations/{id}',
-		name: 'admin_firewall_automation_put',
-		provider: FirewallTrustedAutomationProvider::class,
-		processor: FirewallTrustedAutomationProcessor::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-	new Delete(
-		uriTemplate: '/admin/security/firewall/automations/{id}',
-		name: 'admin_firewall_automation_delete',
-		provider: FirewallTrustedAutomationProvider::class,
-		processor: FirewallTrustedAutomationDeleteProcessor::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-	new GetCollection(
-		uriTemplate: '/site/{siteId}/security/firewall/automations',
-		name: 'site_firewall_automations_get',
-		provider: FirewallTrustedAutomationProvider::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-	new Post(
-		uriTemplate: '/site/{siteId}/security/firewall/automations',
-		name: 'site_firewall_automations_post',
-		processor: FirewallTrustedAutomationProcessor::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-	new Get(
-		uriTemplate: '/site/{siteId}/security/firewall/automations/{id}',
-		name: 'site_firewall_automation_get',
-		provider: FirewallTrustedAutomationProvider::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-	new Put(
-		uriTemplate: '/site/{siteId}/security/firewall/automations/{id}',
-		name: 'site_firewall_automation_put',
-		provider: FirewallTrustedAutomationProvider::class,
-		processor: FirewallTrustedAutomationProcessor::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-	new Delete(
-		uriTemplate: '/site/{siteId}/security/firewall/automations/{id}',
-		name: 'site_firewall_automation_delete',
-		provider: FirewallTrustedAutomationProvider::class,
-		processor: FirewallTrustedAutomationDeleteProcessor::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-])]
+		new GetCollection(
+			uriTemplate: '/admin/security/firewall/automations',
+			name: 'admin_firewall_automations_get',
+			provider: FirewallTrustedAutomationProvider::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+		new Post(
+			uriTemplate: '/admin/security/firewall/automations',
+			name: 'admin_firewall_automations_post',
+			processor: FirewallTrustedAutomationProcessor::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+		new Get(
+			uriTemplate: '/admin/security/firewall/automations/{id}',
+			name: 'admin_firewall_automation_get',
+			provider: FirewallTrustedAutomationProvider::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+		new Put(
+			uriTemplate: '/admin/security/firewall/automations/{id}',
+			name: 'admin_firewall_automation_put',
+			provider: FirewallTrustedAutomationProvider::class,
+			processor: FirewallTrustedAutomationProcessor::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+		new Delete(
+			uriTemplate: '/admin/security/firewall/automations/{id}',
+			name: 'admin_firewall_automation_delete',
+			provider: FirewallTrustedAutomationProvider::class,
+			processor: FirewallTrustedAutomationDeleteProcessor::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+		new GetCollection(
+			uriTemplate: '/site/{siteId}/security/firewall/automations',
+			name: 'site_firewall_automations_get',
+			provider: FirewallTrustedAutomationProvider::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+		new Post(
+			uriTemplate: '/site/{siteId}/security/firewall/automations',
+			name: 'site_firewall_automations_post',
+			processor: FirewallTrustedAutomationProcessor::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+		new Get(
+			uriTemplate: '/site/{siteId}/security/firewall/automations/{id}',
+			name: 'site_firewall_automation_get',
+			provider: FirewallTrustedAutomationProvider::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+		new Put(
+			uriTemplate: '/site/{siteId}/security/firewall/automations/{id}',
+			name: 'site_firewall_automation_put',
+			provider: FirewallTrustedAutomationProvider::class,
+			processor: FirewallTrustedAutomationProcessor::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+		new Delete(
+			uriTemplate: '/site/{siteId}/security/firewall/automations/{id}',
+			name: 'site_firewall_automation_delete',
+			provider: FirewallTrustedAutomationProvider::class,
+			processor: FirewallTrustedAutomationDeleteProcessor::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+	])]
 final class FirewallTrustedAutomationResource
 {
 	/**
-	 * @param list<string> $cidrs
-	 * @param list<string> $allowedPaths
+	 * @param list<string>                       $cidrs
+	 * @param list<string>                       $allowedPaths
 	 * @param array{limit:int,interval:int}|null $rateLimitOverride
 	 */
 	public function __construct(

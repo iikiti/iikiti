@@ -7,32 +7,30 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
 class AuthenticationApi
 {
-    public function __construct(private readonly AuthenticationUtils $authenticationUtils)
-    {
-    }
+	public function __construct(private readonly AuthenticationUtils $authenticationUtils)
+	{
+	}
 
-    public function getLastAuthenticationError(): ?\Exception
-    {
-        return $this->authenticationUtils->getLastAuthenticationError();
-    }
+	public function getLastAuthenticationError(): ?\Exception
+	{
+		return $this->authenticationUtils->getLastAuthenticationError();
+	}
 
-    public function getLastUsername(): string
-    {
-        return $this->authenticationUtils->getLastUsername();
-    }
+	public function getLastUsername(): string
+	{
+		return $this->authenticationUtils->getLastUsername();
+	}
 
-    /**
-     * Gets authentication information from the API
-     *
-     * @return Authentication
-     */
-    public function getAuthenticationInfo(): Authentication
-    {
-        // TODO: Implement through API
-        $auth = new Authentication();
-        $auth->error = $this->getLastAuthenticationError()?->getMessage();
-        $auth->username = $this->getLastUsername();
+	/**
+	 * Gets authentication information from the API.
+	 */
+	public function getAuthenticationInfo(): Authentication
+	{
+		// TODO: Implement through API
+		$auth = new Authentication();
+		$auth->error = $this->getLastAuthenticationError()?->getMessage();
+		$auth->username = $this->getLastUsername();
 
-        return $auth;
-    }
+		return $auth;
+	}
 }

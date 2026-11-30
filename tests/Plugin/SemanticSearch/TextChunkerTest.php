@@ -51,7 +51,7 @@ final class TextChunkerTest extends TestCase
 	public function testHandlesMultibyteUtf8ScrubbingAndLargeOverlapWithoutOneCharStalling(): void
 	{
 		$chunker = new TextChunker();
-		$text = "Résumé 日本語テスト 🚀 ".str_repeat('Policy update paragraph with UTF-8 content. ', 20)."\xFF\xFE";
+		$text = 'Résumé 日本語テスト 🚀 '.str_repeat('Policy update paragraph with UTF-8 content. ', 20)."\xFF\xFE";
 
 		$chunks = $chunker->chunk($text, maxChars: 300, overlapChars: 250, maxChunks: 20);
 

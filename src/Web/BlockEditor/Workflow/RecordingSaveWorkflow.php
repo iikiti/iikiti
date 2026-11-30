@@ -50,9 +50,9 @@ final class RecordingSaveWorkflow implements LocaleAwareSaveWorkflowInterface
 		User $user,
 		?string $contentLocale = null,
 	): array {
-		$dispatch = fn (): array => null !== $contentLocale && $this->inner instanceof LocaleAwareSaveWorkflowInterface
-			? $this->inner->saveForLocale($contextType, $contextId, $tree, $ifMatchVersion, $user, $contentLocale)
-			: $this->inner->save($contextType, $contextId, $tree, $ifMatchVersion, $user);
+		$dispatch = fn (): array => null !== $contentLocale && $this->inner instanceof LocaleAwareSaveWorkflowInterface ?
+			$this->inner->saveForLocale($contextType, $contextId, $tree, $ifMatchVersion, $user, $contentLocale) :
+			$this->inner->save($contextType, $contextId, $tree, $ifMatchVersion, $user);
 
 		if (!in_array($contextType, self::TARGET_TYPES, true)) {
 			return $dispatch();
@@ -86,9 +86,9 @@ final class RecordingSaveWorkflow implements LocaleAwareSaveWorkflowInterface
 		User $user,
 		?string $contentLocale = null,
 	): array {
-		$dispatch = fn (): array => null !== $contentLocale && $this->inner instanceof LocaleAwareSaveWorkflowInterface
-			? $this->inner->publishForLocale($contextType, $contextId, $user, $contentLocale)
-			: $this->inner->publish($contextType, $contextId, $user);
+		$dispatch = fn (): array => null !== $contentLocale && $this->inner instanceof LocaleAwareSaveWorkflowInterface ?
+			$this->inner->publishForLocale($contextType, $contextId, $user, $contentLocale) :
+			$this->inner->publish($contextType, $contextId, $user);
 
 		if (!in_array($contextType, self::TARGET_TYPES, true)) {
 			return $dispatch();

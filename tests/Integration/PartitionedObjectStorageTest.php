@@ -91,9 +91,8 @@ class PartitionedObjectStorageTestSiteRepository extends SiteRepository
 	}
 
 	/**
-	 * @param mixed                           $id
 	 * @param \Doctrine\DBAL\LockMode|int|null $lockMode
-	 * @param array<string,mixed>             $options
+	 * @param array<string,mixed>              $options
 	 */
 	public function find($id, $lockMode = null, $lockVersion = null, array $options = []): ?object
 	{

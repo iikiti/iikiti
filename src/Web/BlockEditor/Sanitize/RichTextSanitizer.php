@@ -176,9 +176,9 @@ final class RichTextSanitizer
 		}
 
 		if (
-			str_starts_with($cleaned, '//')
-			|| str_starts_with($cleaned, '/\\')
-			|| str_starts_with($cleaned, '\\')
+			str_starts_with($cleaned, '//') ||
+			str_starts_with($cleaned, '/\\') ||
+			str_starts_with($cleaned, '\\')
 		) {
 			return null;
 		}
@@ -190,10 +190,10 @@ final class RichTextSanitizer
 		$slashPos = strpos($cleaned, '/');
 		$queryPos = strpos($cleaned, '?');
 		$hashPos = strpos($cleaned, '#');
-		$hasScheme = false !== $colonPos
-			&& (false === $slashPos || $colonPos < $slashPos)
-			&& (false === $queryPos || $colonPos < $queryPos)
-			&& (false === $hashPos || $colonPos < $hashPos);
+		$hasScheme = false !== $colonPos &&
+			(false === $slashPos || $colonPos < $slashPos) &&
+			(false === $queryPos || $colonPos < $queryPos) &&
+			(false === $hashPos || $colonPos < $hashPos);
 
 		if (!$hasScheme) {
 			return $cleaned;

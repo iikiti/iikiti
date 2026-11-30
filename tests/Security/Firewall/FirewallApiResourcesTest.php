@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Security\Firewall;
 
 use iikiti\CMS\Entity\Object\FirewallTrustedAutomation;
-use iikiti\CMS\Security\Firewall\Bot\FirewallAutomationKeyring;
-use iikiti\CMS\Security\Firewall\Bot\FirewallAutomationSecretCipher;
-use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
+use iikiti\CMS\Security\Firewall\Bot\FirewallAutomationKeyring;
+use iikiti\CMS\Security\Firewall\Bot\FirewallAutomationSecretCipher;
 use iikiti\CMS\State\Mapper\FirewallTrustedAutomationMapper;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;

@@ -39,11 +39,11 @@ class ReusableBlockRepository extends ObjectRepository
 		?string $category = null,
 		?string $search = null,
 	): array {
-		$qb = $this->createQueryBuilder('o', null, ['filterBySite' => false])
-			->leftJoin('o.properties', 'all_props')
-			->addSelect('all_props')
-			->andWhere('o.site IN (:siteIds)')
-			->setParameter('siteIds', $siteId > 0 ? [0, $siteId] : [0]);
+		$qb = $this->createQueryBuilder('o', null, ['filterBySite' => false])->
+			leftJoin('o.properties', 'all_props')->
+			addSelect('all_props')->
+			andWhere('o.site IN (:siteIds)')->
+			setParameter('siteIds', $siteId > 0 ? [0, $siteId] : [0]);
 
 		if (null !== $kind && '' !== trim($kind)) {
 			$qb->andWhere('o.kind = :kind')->setParameter('kind', strtolower(trim($kind)));
@@ -92,13 +92,13 @@ class ReusableBlockRepository extends ObjectRepository
 			return [];
 		}
 
-		$qb = $this->createQueryBuilder('o', null, ['filterBySite' => false])
-			->leftJoin('o.properties', 'all_props')
-			->addSelect('all_props')
-			->andWhere('o.id IN (:ids)')
-			->andWhere('o.site IN (:siteIds)')
-			->setParameter('ids', $ids)
-			->setParameter('siteIds', $siteId > 0 ? [0, $siteId] : [0]);
+		$qb = $this->createQueryBuilder('o', null, ['filterBySite' => false])->
+			leftJoin('o.properties', 'all_props')->
+			addSelect('all_props')->
+			andWhere('o.id IN (:ids)')->
+			andWhere('o.site IN (:siteIds)')->
+			setParameter('ids', $ids)->
+			setParameter('siteIds', $siteId > 0 ? [0, $siteId] : [0]);
 
 		/** @var list<ReusableBlock> $rows */
 		$rows = $this->_executeAndCache($qb, [

@@ -180,11 +180,11 @@ final class BlurHashEncoder
 		$imgWidth = $dimensions[0];
 		$imgHeight = $dimensions[1];
 		if (
-			$imgWidth < 1
-			|| $imgHeight < 1
-			|| $imgWidth > self::MAX_DIMENSION
-			|| $imgHeight > self::MAX_DIMENSION
-			|| ($imgWidth * $imgHeight) > self::MAX_PIXELS
+			$imgWidth < 1 ||
+			$imgHeight < 1 ||
+			$imgWidth > self::MAX_DIMENSION ||
+			$imgHeight > self::MAX_DIMENSION ||
+			($imgWidth * $imgHeight) > self::MAX_PIXELS
 		) {
 			return null;
 		}
@@ -277,10 +277,10 @@ final class BlurHashEncoder
 
 		// Detect flat list of [r, g, b] tuples vs 2D [$y][$x] = [r, g, b] grid.
 		$first = $pixels[0] ?? null;
-		$isFlatTuples = is_array($first)
-			&& isset($first[0], $first[1], $first[2])
-			&& !is_array($first[0])
-			&& count($pixels) === $width * $height;
+		$isFlatTuples = is_array($first) &&
+			isset($first[0], $first[1], $first[2]) &&
+			!is_array($first[0]) &&
+			count($pixels) === $width * $height;
 
 		$grid = [];
 		if ($isFlatTuples) {

@@ -29,13 +29,13 @@ final readonly class FirewallChallengeCookie
 			'exp' => time() + max(60, $ttl),
 		];
 
-		return Cookie::create(self::NAME)
-			->withValue($this->tokens->sign($payload, self::PURPOSE))
-			->withExpires(time() + max(60, $ttl))
-			->withPath('/')
-			->withHttpOnly(true)
-			->withSameSite(Cookie::SAMESITE_LAX)
-			->withSecure($request->isSecure());
+		return Cookie::create(self::NAME)->
+			withValue($this->tokens->sign($payload, self::PURPOSE))->
+			withExpires(time() + max(60, $ttl))->
+			withPath('/')->
+			withHttpOnly(true)->
+			withSameSite(Cookie::SAMESITE_LAX)->
+			withSecure($request->isSecure());
 	}
 
 	public function isValid(Request $request): bool
@@ -50,10 +50,10 @@ final readonly class FirewallChallengeCookie
 			return false;
 		}
 
-		return ($payload['ip'] ?? null) === (string) $request->getClientIp()
-			&& ($payload['uaHash'] ?? null) === self::userAgentHash($request)
-			&& is_int($payload['exp'] ?? null)
-			&& $payload['exp'] > time();
+		return ($payload['ip'] ?? null) === (string) $request->getClientIp() &&
+			($payload['uaHash'] ?? null) === self::userAgentHash($request) &&
+			is_int($payload['exp'] ?? null) &&
+			$payload['exp'] > time();
 	}
 
 	public static function userAgentHash(Request $request): string

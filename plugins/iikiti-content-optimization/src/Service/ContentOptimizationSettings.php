@@ -532,11 +532,11 @@ final class ContentOptimizationSettings
 			if (property_exists($raw, 'focalPoint') && null !== $raw->focalPoint) {
 				$focal = $raw->focalPoint;
 				if (
-					!$focal instanceof \stdClass
-					|| !property_exists($focal, 'x')
-					|| !property_exists($focal, 'y')
-					|| (!is_int($focal->x) && !is_float($focal->x))
-					|| (!is_int($focal->y) && !is_float($focal->y))
+					!$focal instanceof \stdClass ||
+					!property_exists($focal, 'x') ||
+					!property_exists($focal, 'y') ||
+					(!is_int($focal->x) && !is_float($focal->x)) ||
+					(!is_int($focal->y) && !is_float($focal->y))
 				) {
 					throw new \InvalidArgumentException(sprintf('Field "%s" focalPoint must provide numeric x and y coordinates.', $field));
 				}

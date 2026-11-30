@@ -33,12 +33,12 @@ readonly class SiteGroupProcessor implements ProcessorInterface
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
 	{
 		return match ($operation->getName()) {
-			'admin_site_group_create' => $data instanceof SiteGroupResource
-				? $this->create($data)
-				: throw new BadRequestHttpException('Invalid site group payload.'),
-			'admin_site_group_update' => $data instanceof SiteGroupResource
-				? $this->update($data, $uriVariables['id'] ?? null)
-				: throw new BadRequestHttpException('Invalid site group payload.'),
+			'admin_site_group_create' => $data instanceof SiteGroupResource ?
+				$this->create($data) :
+				throw new BadRequestHttpException('Invalid site group payload.'),
+			'admin_site_group_update' => $data instanceof SiteGroupResource ?
+				$this->update($data, $uriVariables['id'] ?? null) :
+				throw new BadRequestHttpException('Invalid site group payload.'),
 			'admin_site_group_delete' => $this->delete($uriVariables['id'] ?? null),
 			default => $data,
 		};

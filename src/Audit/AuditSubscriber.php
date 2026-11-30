@@ -59,9 +59,6 @@ class AuditSubscriber
 		$unitOfWork->computeChangeSets();
 	}
 
-	/**
-	 * @param UnitOfWork $unitOfWork
-	 */
 	private function logInsertions(UnitOfWork $unitOfWork): void
 	{
 		foreach ($unitOfWork->getScheduledEntityInsertions() as $entity) {
@@ -151,9 +148,9 @@ class AuditSubscriber
 
 		$id = $entity instanceof DbObject ? $entity->getId() : null;
 
-		return null === $id
-			? sprintf('Deleted %s', $type)
-			: sprintf('Deleted %s %s', $type, $id);
+		return null === $id ?
+			sprintf('Deleted %s', $type) :
+			sprintf('Deleted %s %s', $type, $id);
 	}
 
 	private function isIgnored(object $entity): bool

@@ -11,8 +11,8 @@ use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Entity\UnknownDbObject;
-use Psr\Cache\CacheItemPoolInterface;
 use iikiti\CMS\Service\DatabaseCacheManager;
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -84,9 +84,9 @@ final class ObjectsQuerySource implements QuerySourceInterface
 
 		$qb = $this->em->createQueryBuilder()->select('o');
 		if (str_starts_with($definition->getObjectType(), 'ct_')) {
-			$qb->from(\iikiti\CMS\Entity\Object\CustomContentEntry::class, 'o')
-				->andWhere('o.contentTypeSlug = :ctSlug')
-				->setParameter('ctSlug', substr($definition->getObjectType(), 3));
+			$qb->from(\iikiti\CMS\Entity\Object\CustomContentEntry::class, 'o')->
+				andWhere('o.contentTypeSlug = :ctSlug')->
+				setParameter('ctSlug', substr($definition->getObjectType(), 3));
 		} else {
 			$qb->from(DbObject::class, 'o');
 		}

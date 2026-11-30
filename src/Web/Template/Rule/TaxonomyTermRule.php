@@ -45,9 +45,9 @@ final readonly class TaxonomyTermRule implements TemplateRuleInterface
 		$conn = $this->entityManager->getConnection();
 		$ottTable = $this->tableNames->resolve('object_taxonomy_terms');
 		$objTable = $this->tableNames->resolve('object_lookup');
-		$siteId = null !== $context->site && null !== $context->site->getId()
-			? (int) $context->site->getId()
-			: (int) $context->object->getSiteId();
+		$siteId = null !== $context->site && null !== $context->site->getId() ?
+			(int) $context->site->getId() :
+			(int) $context->object->getSiteId();
 		$params = [
 			'objId' => (int) $context->object->getId(),
 			'siteId' => $siteId,

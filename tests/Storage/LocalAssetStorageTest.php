@@ -70,7 +70,7 @@ final class LocalAssetStorageTest extends TestCase
 
 	public function testStoreTemporaryFileSupportsMimeTypesAndCustomPluginExtensions(): void
 	{
-		$customProvider = new class () implements AssetMimeTypeProviderInterface {
+		$customProvider = new class implements AssetMimeTypeProviderInterface {
 			public function getDefinitions(): array
 			{
 				return [

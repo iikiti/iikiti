@@ -25,9 +25,9 @@ final readonly class FirewallIpBanProvider implements ProviderInterface
 	/** @return FirewallIpBanResource|list<FirewallIpBanResource> */
 	public function provide(Operation $operation, array $uriVariables = [], array $context = []): FirewallIpBanResource|array
 	{
-		$siteId = array_key_exists('siteId', $uriVariables)
-			? FirewallSiteScope::assertCurrent($uriVariables)->getId()
-			: null;
+		$siteId = array_key_exists('siteId', $uriVariables) ?
+			FirewallSiteScope::assertCurrent($uriVariables)->getId() :
+			null;
 
 		if (!$operation instanceof GetCollection) {
 			$ban = $this->bans->find($uriVariables['id'] ?? '');

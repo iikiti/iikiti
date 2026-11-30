@@ -8,8 +8,8 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\DriverException;
-use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Events;
 use iikiti\CMS\Content\Revision\ContentTargetLock;
 use iikiti\CMS\Content\Revision\RevisionState;
@@ -22,12 +22,12 @@ use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsManager;
 use iikiti\CMS\Web\BlockEditor\Workflow\RecordingSaveWorkflow;
 use iikiti\CMS\Web\BlockEditor\Workflow\SaveWorkflowRegistry;
 use iikiti\Extension\ContentOptimization\Web\ContentOptimizationEditorSettingsHandler;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 /**
  * End-to-end recording through the real save workflow registry, settings

@@ -229,10 +229,10 @@ XML;
 	}
 
 	/**
-	 * @param int<1, max>                   $width
-	 * @param int<1, max>                   $height
+	 * @param int<1, max>                                           $width
+	 * @param int<1, max>                                           $height
 	 * @param array{0: int<0, 255>, 1: int<0, 255>, 2: int<0, 255>} $rgb
-	 * @param list<string>                  $segments
+	 * @param list<string>                                          $segments
 	 */
 	private function createJpegWithAppSegments(int $width, int $height, array $rgb, array $segments): string
 	{
@@ -263,7 +263,7 @@ XML;
 	private function buildExifApp1Segment(int $orientation, bool $includeGps): string
 	{
 		// TIFF header: "II" + 42 + offset 8 to IFD0
-		$tiff = "II".pack('vV', 42, 8);
+		$tiff = 'II'.pack('vV', 42, 8);
 		$entries = [];
 		// Tag 0x0112 (Orientation), type SHORT (3), count 1, value $orientation
 		$entries[] = pack('vvVV', 0x0112, 3, 1, $orientation);

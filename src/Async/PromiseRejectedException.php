@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Async;
 
-use RuntimeException;
-
-final class PromiseRejectedException extends RuntimeException
+final class PromiseRejectedException extends \RuntimeException
 {
 	public function __construct(public readonly mixed $reason)
 	{

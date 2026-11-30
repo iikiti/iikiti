@@ -2,8 +2,8 @@
 
 namespace iikiti\CMS\Service;
 
-use Symfony\Contracts\Service\ResetInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Per-request state controlling whether database query caching is active.

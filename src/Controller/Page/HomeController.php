@@ -10,12 +10,11 @@ use iikiti\CMS\Security\MfaAuthenticationGate;
 use iikiti\CMS\Web\BlockEditor\PageRendering;
 use iikiti\CMS\Web\BlockEditor\PublicPageApiProxy;
 use Psr\Container\ContainerInterface;
-use Closure;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
@@ -26,12 +25,12 @@ use Symfony\Component\Routing\Attribute\Route;
 #[AsController]
 class HomeController extends AppController
 {
-	/** @param Closure():PageRendering $pageRendering */
+	/** @param \Closure():PageRendering $pageRendering */
 	public function __construct(
 		Security $security,
 		ContainerInterface $container,
 		#[AutowireServiceClosure(PageRendering::class)]
-		private readonly Closure $pageRendering,
+		private readonly \Closure $pageRendering,
 		private readonly PublicPageApiProxy $apiProxy,
 		private readonly MfaAuthenticationGate $mfaGate,
 		#[Autowire('%application_role%')]

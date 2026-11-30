@@ -6,7 +6,6 @@ namespace iikiti\CMS\Controller\Page;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use iikiti\CMS\Content\Revision\ContentAccessPolicy;
-use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\ReusableBlock;
@@ -18,7 +17,7 @@ use iikiti\CMS\Repository\ReusableBlockUsageRepository;
 use iikiti\CMS\Security\MfaAuthenticationGate;
 use iikiti\CMS\Security\PermissionChecker;
 use iikiti\CMS\Security\SiteAccessPolicy;
-use iikiti\CMS\Web\BlockEditor\Collaboration\PresenceStore;
+use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsManager;
 use iikiti\CMS\Web\BlockEditor\FrontendConfigProvider;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;

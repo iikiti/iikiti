@@ -9,7 +9,6 @@ use iikiti\CMS\Plugin\PluginManifest;
 use iikiti\CMS\Plugin\PluginRegistry;
 use iikiti\Extension\ContentOptimization\Analytics\AnalyticsConnectorInterface;
 use iikiti\Extension\ContentOptimization\Analytics\AnalyticsConnectorRegistry;
-use iikiti\Extension\ContentOptimization\Analytics\BuiltInAnalyticsConnectorInterface;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -250,8 +249,8 @@ final class AnalyticsConnectorRegistryTest extends TestCase
 final class TestAnalyticsConnector implements AnalyticsConnectorInterface
 {
 	/**
-	 * @param array{adapter: string, scriptUrl: string, parameters: array<string, bool|float|int|string>}|null $descriptor
-	 * @param list<string>|null                                                                               $scriptSrc
+	 * @param array{adapter: string, scriptUrl: string, parameters: array<string, bool|float|int|string>}|null                                                                                                     $descriptor
+	 * @param list<string>|null                                                                                                                                                                                    $scriptSrc
 	 * @param array<string, array{type: 'boolean'|'enum'|'string', label: non-empty-string, required?: bool, maxLength?: int<1, max>, pattern?: non-empty-string, options?: array<string, non-empty-string>}>|null $schema
 	 */
 	public function __construct(

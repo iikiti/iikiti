@@ -12,7 +12,6 @@ use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Shell;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\ObjectProperty;
-use iikiti\CMS\Repository\ObjectRepository;
 use iikiti\CMS\Repository\ReusableBlockUsageRepository;
 
 /**
@@ -72,15 +71,15 @@ final class ReusableBlockUsageIndexer
 				while (true) {
 					$repo = $this->entityManager->getRepository($class);
 					/** @var list<DbObject> $batch */
-					$batch = $repo->createQueryBuilder('e', null, ['filterBySite' => false, 'filterByPublished' => false])
-						->leftJoin('e.properties', 'props')
-						->addSelect('props')
-						->andWhere('e.id > :lastId')
-						->setParameter('lastId', $lastId)
-						->orderBy('e.id', 'ASC')
-						->setMaxResults(100)
-						->getQuery()
-						->getResult();
+					$batch = $repo->createQueryBuilder('e', null, ['filterBySite' => false, 'filterByPublished' => false])->
+						leftJoin('e.properties', 'props')->
+						addSelect('props')->
+						andWhere('e.id > :lastId')->
+						setParameter('lastId', $lastId)->
+						orderBy('e.id', 'ASC')->
+						setMaxResults(100)->
+						getQuery()->
+						getResult();
 					if ([] === $batch) {
 						break;
 					}
@@ -173,7 +172,7 @@ final class ReusableBlockUsageIndexer
 	}
 
 	/**
-	 * @param array<mixed>                                                                    $nodes
+	 * @param array<mixed>                                                                     $nodes
 	 * @param list<array{reusableBlockId: int, siteId: int, isDraft: bool, blockPath: string}> $rows
 	 */
 	private function walkNodes(array $nodes, string $prefix, int $siteId, bool $isDraft, array &$rows): void

@@ -60,8 +60,8 @@ final readonly class PublicAssetApiProxy
 	public function hls(Request $request, string $publicToken, string $segment): Response
 	{
 		if (
-			1 !== preg_match('/^[a-f0-9]{64}$/', $publicToken)
-			|| 1 !== preg_match('/^[a-z0-9][a-z0-9_-]{0,55}\.(?:m3u8|ts)$/', $segment)
+			1 !== preg_match('/^[a-f0-9]{64}$/', $publicToken) ||
+			1 !== preg_match('/^[a-z0-9][a-z0-9_-]{0,55}\.(?:m3u8|ts)$/', $segment)
 		) {
 			return new Response('', Response::HTTP_NOT_FOUND);
 		}

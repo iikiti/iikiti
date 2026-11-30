@@ -188,9 +188,9 @@ final class DigitalAssetVersionManagerTest extends TestCase
 		$em = $this->createMock(EntityManagerInterface::class);
 		$em->method('getRepository')->willReturn($workflowRepo);
 		$em->expects(self::once())->method('persist')->with(self::callback(
-			static fn (object $entity): bool => $entity instanceof DigitalAssetVersion
-				&& 3 === $entity->getVersionNumber()
-				&& 'key/v1.png' === $entity->getStorageKey(),
+			static fn (object $entity): bool => $entity instanceof DigitalAssetVersion &&
+				3 === $entity->getVersionNumber() &&
+				'key/v1.png' === $entity->getStorageKey(),
 		));
 		$em->expects(self::once())->method('flush');
 

@@ -204,7 +204,7 @@ final class CoreProofOfWorkChallengeTest extends TestCase
 	/** Brute-forces the smallest counter satisfying the proof-of-work, mirroring the browser solver. */
 	private function solve(string $challenge, int $difficulty): string
 	{
-		for ($counter = 0; $counter < 10_000_000; $counter++) {
+		for ($counter = 0; $counter < 10_000_000; ++$counter) {
 			$digest = hash('sha256', $challenge.':'.$counter, true);
 			if ($this->leadingZeroBits($digest) >= $difficulty) {
 				return (string) $counter;
@@ -224,7 +224,7 @@ final class CoreProofOfWorkChallengeTest extends TestCase
 				continue;
 			}
 			for ($mask = 0x80; 0 !== $mask && 0 === ($byte & $mask); $mask >>= 1) {
-				$bits++;
+				++$bits;
 			}
 
 			return $bits;

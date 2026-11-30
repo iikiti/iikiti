@@ -2,8 +2,8 @@
 
 namespace iikiti\CMS\Tests\Workflow;
 
-use iikiti\Extension\MfaEmail\Form\EmailVerificationFormType;
 use iikiti\CMS\Workflow\Step\AbstractFormWorkflowStep;
+use iikiti\Extension\MfaEmail\Form\EmailVerificationFormType;
 use PHPUnit\Framework\TestCase;
 
 final class AbstractFormWorkflowStepTest extends TestCase

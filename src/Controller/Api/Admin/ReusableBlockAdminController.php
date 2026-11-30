@@ -496,8 +496,8 @@ class ReusableBlockAdminController extends AppController
 
 	private function can(User $user, PermissionChecker $permissionChecker, string $action): bool
 	{
-		return $permissionChecker->canAccess($user, 'ReusableBlock', $action)
-			|| $permissionChecker->canAccess($user, 'Template', $action);
+		return $permissionChecker->canAccess($user, 'ReusableBlock', $action) ||
+			$permissionChecker->canAccess($user, 'Template', $action);
 	}
 
 	private function currentSiteId(): int

@@ -29,8 +29,8 @@ final readonly class FfmpegAudioProcessor implements DigitalAssetProcessorInterf
 	{
 		$normalized = strtolower(trim($mimePattern));
 
-		return ('audio/*' === $normalized || str_starts_with($normalized, 'audio/'))
-			&& $this->mediaProcessor->supportsMimePattern($normalized);
+		return ('audio/*' === $normalized || str_starts_with($normalized, 'audio/')) &&
+			$this->mediaProcessor->supportsMimePattern($normalized);
 	}
 
 	public function process(AbstractDigitalAsset $asset, AssetWorkflowDefinition $workflow): void

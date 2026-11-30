@@ -17,10 +17,10 @@ final readonly class PreviewRenderContext
 {
 	/**
 	 * @param array<string,list<array<string,mixed>>>|null $templateBlocksOverride
-	 * @param array<string,mixed>|null                    $templateSettingsOverride
+	 * @param array<string,mixed>|null                     $templateSettingsOverride
 	 * @param array<string,list<array<string,mixed>>>|null $objectBlocksOverride
-	 * @param array<string,mixed>|null                    $objectSettingsOverride
-	 * @param array<string,mixed>|null                    $homeSettingsOverride
+	 * @param array<string,mixed>|null                     $objectSettingsOverride
+	 * @param array<string,mixed>|null                     $homeSettingsOverride
 	 */
 	public function __construct(
 		public ContentPreviewLink $link,

@@ -7,8 +7,8 @@ namespace iikiti\CMS\Controller\Api\Admin;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
-use iikiti\CMS\Content\Revision\ContentAccessPolicy;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
+use iikiti\CMS\Content\Revision\ContentAccessPolicy;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\User;
@@ -333,9 +333,9 @@ class PageAdminController extends AppController
 		$draftLocales = $page->getProperties()->get('dynamic_blocks_draft_locales')?->getValue();
 		$draftLocales = is_array($draftLocales) ? $draftLocales : [];
 		if (!isset($draftLocales[$locale])) {
-			$base = $page->getProperties()->get('dynamic_blocks_draft')?->getValue()
-				?? $page->getProperties()->get('dynamic_blocks')?->getValue()
-				?? [];
+			$base = $page->getProperties()->get('dynamic_blocks_draft')?->getValue() ??
+				$page->getProperties()->get('dynamic_blocks')?->getValue() ??
+				[];
 			$draftLocales[$locale] = is_array($base) ? $base : [];
 			$page->setProperty('dynamic_blocks_draft_locales', $draftLocales);
 			$entityManager->flush();
@@ -387,17 +387,17 @@ class PageAdminController extends AppController
 		}
 
 		/** @var list<Page> $children */
-		$children = $pages->createQueryBuilder('p', null, ['filterBySite' => false, 'filterByPublished' => false])
-			->leftJoin('p.properties', 'props')
-			->addSelect('props')
-			->where('p.parentId = :pid')
-			->andWhere('p.site = :siteId')
-			->setParameter('pid', $id)
-			->setParameter('siteId', (int) $page->getSiteId())
-			->orderBy('p.position', 'ASC')
-			->addOrderBy('p.id', 'ASC')
-			->getQuery()
-			->getResult();
+		$children = $pages->createQueryBuilder('p', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('p.properties', 'props')->
+			addSelect('props')->
+			where('p.parentId = :pid')->
+			andWhere('p.site = :siteId')->
+			setParameter('pid', $id)->
+			setParameter('siteId', (int) $page->getSiteId())->
+			orderBy('p.position', 'ASC')->
+			addOrderBy('p.id', 'ASC')->
+			getQuery()->
+			getResult();
 
 		$force = $request->query->getBoolean('force');
 		if ([] !== $children && !$force) {

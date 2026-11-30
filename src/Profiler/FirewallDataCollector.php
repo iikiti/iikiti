@@ -52,9 +52,9 @@ final class FirewallDataCollector extends DataCollector implements EventSubscrib
 			'request' => [
 				'method' => $this->boundedString($event->requestSummary['method'], 32),
 				'path' => $this->boundedString($event->requestSummary['path'], 2048),
-				'site_id' => is_string($event->requestSummary['siteId'])
-					? $this->boundedString($event->requestSummary['siteId'], 128)
-					: $event->requestSummary['siteId'],
+				'site_id' => is_string($event->requestSummary['siteId']) ?
+					$this->boundedString($event->requestSummary['siteId'], 128) :
+					$event->requestSummary['siteId'],
 				'client_ip' => $this->boundedString($event->requestSummary['clientIp'], 128),
 			],
 			'action' => $event->action->value,

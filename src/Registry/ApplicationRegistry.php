@@ -18,7 +18,7 @@ class ApplicationRegistry
 {
 	public function __construct(
 		private EntityManagerInterface $em,
-		private SiteRegistry $siteRegistry
+		private SiteRegistry $siteRegistry,
 	) {
 	}
 

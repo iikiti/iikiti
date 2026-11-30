@@ -16,16 +16,16 @@ final class BlockRenderContext
 	/**
 	 * @param array<string,list<array<string,mixed>>> $dynamicBlocks Per-object
 	 *                                                               dynamic-block children keyed by dynamic-block id (for `dynamic` blocks)
-	 * @param bool $canEdit Whether the current user is logged in and authorised to
-	 *                      edit the current page/template (independent of `?edit`),
-	 *                      used to gate editor-only placeholder content.
-	 * @param mixed $item The query result row currently being rendered (per-result
-	 *                    template rendering of `query` block children); null when
-	 *                    no per-item context is active.
-	 * @param int $queryDepth How many `query` per-result loops we are inside —
-	 *                        guards against nested `query` blocks multiplying
-	 *                        per-row execution and rendering (query-in-query
-	 *                        falls back to the block's legacy rendering).
+	 * @param bool                                    $canEdit       whether the current user is logged in and authorised to
+	 *                                                               edit the current page/template (independent of `?edit`),
+	 *                                                               used to gate editor-only placeholder content
+	 * @param mixed                                   $item          the query result row currently being rendered (per-result
+	 *                                                               template rendering of `query` block children); null when
+	 *                                                               no per-item context is active
+	 * @param int                                     $queryDepth    how many `query` per-result loops we are inside —
+	 *                                                               guards against nested `query` blocks multiplying
+	 *                                                               per-row execution and rendering (query-in-query
+	 *                                                               falls back to the block's legacy rendering)
 	 */
 	public function __construct(
 		public readonly bool $editorMode,

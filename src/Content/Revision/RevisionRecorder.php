@@ -130,9 +130,9 @@ final class RevisionRecorder
 	/** Remembers who last wrote the draft and when, so a later capture records both. */
 	public function noteDraftSaved(DbObject $target, ?User $author, ?\DateTimeImmutable $now = null): void
 	{
-		$savedAt = ($now ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC')))
-			->setTimezone(new \DateTimeZone('UTC'))
-			->format(\DateTimeInterface::ATOM);
+		$savedAt = ($now ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->
+			setTimezone(new \DateTimeZone('UTC'))->
+			format(\DateTimeInterface::ATOM);
 		$target->setProperty(self::PROPERTY_LAST_AUTHOR, null === $author?->getId() ? null : (string) $author->getId());
 		$target->setProperty(self::PROPERTY_LAST_SAVED_AT, $savedAt);
 	}

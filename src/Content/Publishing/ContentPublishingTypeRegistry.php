@@ -27,7 +27,7 @@ final class ContentPublishingTypeRegistry
 
 	/**
 	 * @param iterable<ContentPublishingTypeProviderInterface> $providers
-	 * @param iterable<DbObjectSubtypeProviderInterface>      $subtypeProviders
+	 * @param iterable<DbObjectSubtypeProviderInterface>       $subtypeProviders
 	 */
 	public function __construct(
 		#[AutowireIterator('iikiti.cms.content_publishing_type')]

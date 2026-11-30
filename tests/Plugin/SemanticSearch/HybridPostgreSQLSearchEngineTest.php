@@ -84,10 +84,10 @@ final class HybridPostgreSQLSearchEngineTest extends TestCase
 
 		$bus = $this->createMock(MessageBusInterface::class);
 		$bus->expects(self::once())->method('dispatch')->with(
-			self::callback(static fn (object $msg): bool => $msg instanceof EmbedSearchObject
-				&& 'frontend' === $msg->indexSlug
-				&& 'page' === $msg->objectType
-				&& 10 === $msg->objectId),
+			self::callback(static fn (object $msg): bool => $msg instanceof EmbedSearchObject &&
+				'frontend' === $msg->indexSlug &&
+				'page' === $msg->objectType &&
+				10 === $msg->objectId),
 		)->willReturn(new Envelope(new \stdClass()));
 
 		$engine = $this->createEngine($em, $connection, $bus, active: true);

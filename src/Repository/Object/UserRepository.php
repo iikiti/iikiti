@@ -20,7 +20,7 @@ class UserRepository extends ObjectRepository implements UserLoaderInterface
 		ManagerRegistry $registry,
 		SiteRegistry $siteRegistry,
 		DatabaseCacheManager $cacheManager,
-		string $entityClass = User::class
+		string $entityClass = User::class,
 	) {
 		parent::__construct($registry, $siteRegistry, $cacheManager, $entityClass);
 	}

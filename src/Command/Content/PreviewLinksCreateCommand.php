@@ -29,17 +29,17 @@ final class PreviewLinksCreateCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addArgument('type', InputArgument::REQUIRED, 'Publishable object type')
-			->addArgument('id', InputArgument::REQUIRED, 'Object ID')
-			->addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks')
-			->addOption('mode', null, InputOption::VALUE_REQUIRED, 'Preview mode: draft, revision, or scheduled', 'draft')
-			->addOption('revision', null, InputOption::VALUE_REQUIRED, 'Revision number (when mode=revision)')
-			->addOption('at', null, InputOption::VALUE_REQUIRED, 'ISO-8601 target timestamp (when mode=scheduled)')
-			->addOption('ttl', null, InputOption::VALUE_REQUIRED, 'Lifetime in seconds')
-			->addOption('label', null, InputOption::VALUE_REQUIRED, 'Optional reviewer label', '')
-			->addOption('max-views', null, InputOption::VALUE_REQUIRED, 'Optional maximum view count')
-			->addOption('json', null, InputOption::VALUE_NONE, 'Output raw JSON');
+		$this->
+			addArgument('type', InputArgument::REQUIRED, 'Publishable object type')->
+			addArgument('id', InputArgument::REQUIRED, 'Object ID')->
+			addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks')->
+			addOption('mode', null, InputOption::VALUE_REQUIRED, 'Preview mode: draft, revision, or scheduled', 'draft')->
+			addOption('revision', null, InputOption::VALUE_REQUIRED, 'Revision number (when mode=revision)')->
+			addOption('at', null, InputOption::VALUE_REQUIRED, 'ISO-8601 target timestamp (when mode=scheduled)')->
+			addOption('ttl', null, InputOption::VALUE_REQUIRED, 'Lifetime in seconds')->
+			addOption('label', null, InputOption::VALUE_REQUIRED, 'Optional reviewer label', '')->
+			addOption('max-views', null, InputOption::VALUE_REQUIRED, 'Optional maximum view count')->
+			addOption('json', null, InputOption::VALUE_NONE, 'Output raw JSON');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

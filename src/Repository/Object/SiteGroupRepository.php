@@ -46,9 +46,9 @@ class SiteGroupRepository extends ObjectRepository
 		}
 
 		/** @var array<Site> $sites */
-		$sites = $this->getEntityManager()
-			->getRepository(Site::class)
-			->findBy(['id' => $ids]);
+		$sites = $this->getEntityManager()->
+			getRepository(Site::class)->
+			findBy(['id' => $ids]);
 
 		return $sites;
 	}

@@ -37,12 +37,12 @@ class FirewallIpBanRepository extends ServiceEntityRepository
 			$scopes[] = $siteId;
 		}
 
-		$qb = $this->createQueryBuilder('b')
-			->andWhere('b.siteId IN (:scopes)')
-			->andWhere('b.expiresAt IS NULL OR b.expiresAt > :now')
-			->setParameter('scopes', array_map('strval', $scopes))
-			->setParameter('now', $now)
-			->orderBy('b.id', 'ASC');
+		$qb = $this->createQueryBuilder('b')->
+			andWhere('b.siteId IN (:scopes)')->
+			andWhere('b.expiresAt IS NULL OR b.expiresAt > :now')->
+			setParameter('scopes', array_map('strval', $scopes))->
+			setParameter('now', $now)->
+			orderBy('b.id', 'ASC');
 
 		return $qb->getQuery()->getResult();
 	}
@@ -53,16 +53,16 @@ class FirewallIpBanRepository extends ServiceEntityRepository
 		$now ??= new \DateTimeImmutable();
 		$normalized = IpCidrNormalizer::normalize($cidr)['cidr'];
 
-		return $this->createQueryBuilder('b')
-			->andWhere('b.siteId = :siteId')
-			->andWhere('b.cidr = :cidr')
-			->andWhere('b.expiresAt IS NULL OR b.expiresAt > :now')
-			->setParameter('siteId', (string) $siteId)
-			->setParameter('cidr', $normalized)
-			->setParameter('now', $now)
-			->setMaxResults(1)
-			->getQuery()
-			->getOneOrNullResult();
+		return $this->createQueryBuilder('b')->
+			andWhere('b.siteId = :siteId')->
+			andWhere('b.cidr = :cidr')->
+			andWhere('b.expiresAt IS NULL OR b.expiresAt > :now')->
+			setParameter('siteId', (string) $siteId)->
+			setParameter('cidr', $normalized)->
+			setParameter('now', $now)->
+			setMaxResults(1)->
+			getQuery()->
+			getOneOrNullResult();
 	}
 
 	/** Deletes bans whose expiry has passed and returns the number removed. */
@@ -70,13 +70,13 @@ class FirewallIpBanRepository extends ServiceEntityRepository
 	{
 		$now ??= new \DateTimeImmutable();
 
-		return $this->createQueryBuilder('b')
-			->delete()
-			->andWhere('b.expiresAt IS NOT NULL')
-			->andWhere('b.expiresAt <= :now')
-			->setParameter('now', $now)
-			->getQuery()
-			->execute();
+		return $this->createQueryBuilder('b')->
+			delete()->
+			andWhere('b.expiresAt IS NOT NULL')->
+			andWhere('b.expiresAt <= :now')->
+			setParameter('now', $now)->
+			getQuery()->
+			execute();
 	}
 
 	/**
@@ -87,10 +87,10 @@ class FirewallIpBanRepository extends ServiceEntityRepository
 		$safeLimit = min(max(1, $limit), self::MAX_PAGE_LIMIT);
 		$offset = (max(1, $page) - 1) * $safeLimit;
 
-		$qb = $this->createQueryBuilder('b')
-			->orderBy('b.id', 'DESC')
-			->setFirstResult($offset)
-			->setMaxResults($safeLimit);
+		$qb = $this->createQueryBuilder('b')->
+			orderBy('b.id', 'DESC')->
+			setFirstResult($offset)->
+			setMaxResults($safeLimit);
 		if (null !== $siteId) {
 			$qb->andWhere('b.siteId = :siteId')->setParameter('siteId', (string) $siteId);
 		}

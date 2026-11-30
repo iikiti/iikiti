@@ -47,7 +47,7 @@ final class FirewallProtectionPolicyStore
 	/**
 	 * @param array<string,mixed> $policy
 	 *
-	 * @return int The new policy version.
+	 * @return int the new policy version
 	 */
 	public function setApplicationPolicy(Application $application, array $policy): int
 	{

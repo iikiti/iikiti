@@ -8,7 +8,6 @@ declare(strict_types=1);
  * Usage: php tests/Support/Async/barrier_server.php
  * Prints "READY <port>\n" on stdout once listening on 127.0.0.1.
  */
-
 if (\PHP_SAPI !== 'cli') {
 	exit(1);
 }
@@ -48,12 +47,12 @@ $sendResponse = static function ($stream, int $status, string $contentType, stri
 		504 => 'Gateway Timeout',
 		default => 'Response',
 	};
-	$payload = "HTTP/1.1 {$status} {$reason}\r\n"
-		."Content-Type: {$contentType}\r\n"
-		.'Content-Length: '.strlen($body)."\r\n"
-		."Connection: close\r\n"
-		."\r\n"
-		.$body;
+	$payload = "HTTP/1.1 {$status} {$reason}\r\n".
+		"Content-Type: {$contentType}\r\n".
+		'Content-Length: '.strlen($body)."\r\n".
+		"Connection: close\r\n".
+		"\r\n".
+		$body;
 	$written = 0;
 	$len = strlen($payload);
 	while ($written < $len) {

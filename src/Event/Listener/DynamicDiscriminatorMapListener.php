@@ -145,12 +145,7 @@ class DynamicDiscriminatorMapListener
 	private function registerMappingEntry(array &$map, string $discriminator, string $class): void
 	{
 		if (isset($map[$discriminator]) && $map[$discriminator] !== $class) {
-			throw new \LogicException(sprintf(
-				'Duplicate DbObject discriminator "%s": claimed by both "%s" and "%s".',
-				$discriminator,
-				$map[$discriminator],
-				$class,
-			));
+			throw new \LogicException(sprintf('Duplicate DbObject discriminator "%s": claimed by both "%s" and "%s".', $discriminator, $map[$discriminator], $class));
 		}
 
 		$map[$discriminator] = $class;

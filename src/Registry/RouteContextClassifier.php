@@ -169,10 +169,10 @@ final class RouteContextClassifier
 		string $applicationRole,
 		bool $publicPageRenderViaApi,
 	): bool {
-		return (null !== $route && in_array($route, $this->siteIndependentRoutes, true))
-			|| $this->matchesApplicationAdminSettingsPath($path)
-			|| ('consumer' === $applicationRole && $this->matchesConsumerProxyRoute($route))
-			|| ($publicPageRenderViaApi && in_array($route, ['home', 'page'], true));
+		return (null !== $route && in_array($route, $this->siteIndependentRoutes, true)) ||
+			$this->matchesApplicationAdminSettingsPath($path) ||
+			('consumer' === $applicationRole && $this->matchesConsumerProxyRoute($route)) ||
+			($publicPageRenderViaApi && in_array($route, ['home', 'page'], true));
 	}
 
 	public function matchesSiteAccessCheckExempt(
@@ -184,17 +184,17 @@ final class RouteContextClassifier
 		$routeName = is_string($route) ? $route : null;
 		$path = $request->getPathInfo();
 
-		return 'consumer' === $applicationRole
-			|| $this->matchesSiteIndependentRoute($routeName, $path, $applicationRole, $publicPageRenderViaApi)
-			|| $this->matchesInternalWorkerRoute($routeName)
-			|| $this->matchesSiteScopedSettingsPath($path);
+		return 'consumer' === $applicationRole ||
+			$this->matchesSiteIndependentRoute($routeName, $path, $applicationRole, $publicPageRenderViaApi) ||
+			$this->matchesInternalWorkerRoute($routeName) ||
+			$this->matchesSiteScopedSettingsPath($path);
 	}
 
 	public function matchesPublicRenderOrAssetRoute(?string $route): bool
 	{
 		return null !== $route && (
-			str_starts_with($route, 'api_public_render_')
-			|| str_starts_with($route, 'api_public_asset_')
+			str_starts_with($route, 'api_public_render_') ||
+			str_starts_with($route, 'api_public_asset_')
 		);
 	}
 
@@ -210,13 +210,13 @@ final class RouteContextClassifier
 
 	public function matchesStatelessForwardedHostRoute(?string $route, string $path): bool
 	{
-		return $this->matchesPublicRenderOrAssetRoute($route)
-			|| '/api/mcp' === $path
-			|| '/api/search' === $path
-			|| str_starts_with($path, '/api/search/')
-			|| str_starts_with($path, '/api/admin/')
-			|| $this->matchesSiteScopedSettingsPath($path)
-			|| str_starts_with($path, '/api/editor/');
+		return $this->matchesPublicRenderOrAssetRoute($route) ||
+			'/api/mcp' === $path ||
+			'/api/search' === $path ||
+			str_starts_with($path, '/api/search/') ||
+			str_starts_with($path, '/api/admin/') ||
+			$this->matchesSiteScopedSettingsPath($path) ||
+			str_starts_with($path, '/api/editor/');
 	}
 
 	public function isGuestTokenAllowedPath(string $path): bool
@@ -242,11 +242,11 @@ final class RouteContextClassifier
 			}
 		}
 
-		return str_starts_with($routeName, 'api_internal_')
-			|| str_starts_with($routeName, 'api_auth_')
-			|| str_starts_with($routeName, 'api_public_render_')
-			|| '_api_errors' === $routeName
-			|| str_starts_with($routeName, '_api_validation_errors_');
+		return str_starts_with($routeName, 'api_internal_') ||
+			str_starts_with($routeName, 'api_auth_') ||
+			str_starts_with($routeName, 'api_public_render_') ||
+			'_api_errors' === $routeName ||
+			str_starts_with($routeName, '_api_validation_errors_');
 	}
 
 	public function isSessionFormPath(string $path): bool

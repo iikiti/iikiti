@@ -22,7 +22,6 @@ use iikiti\Extension\ContentOptimization\Controller\Page\PublicDiscoveryApiContr
 use iikiti\Extension\ContentOptimization\Service\ContentOptimizationSettings;
 use iikiti\Extension\ContentOptimization\Service\PageSeoSettingsNormalizer;
 use iikiti\Extension\ContentOptimization\Service\PublicDiscoveryDocumentGenerator;
-use iikiti\Extension\ContentOptimization\Service\SeoMetadataResolver;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;

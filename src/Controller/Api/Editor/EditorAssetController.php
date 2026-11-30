@@ -137,9 +137,9 @@ final class EditorAssetController extends AppController
 		}
 
 		$payload = json_decode($request->getContent(), true);
-		$checksum = is_array($payload) && isset($payload['checksum']) && is_string($payload['checksum'])
-			? strtolower(trim($payload['checksum']))
-			: '';
+		$checksum = is_array($payload) && isset($payload['checksum']) && is_string($payload['checksum']) ?
+			strtolower(trim($payload['checksum'])) :
+			'';
 		if (1 !== preg_match('/^[a-f0-9]{64}$/', $checksum)) {
 			return $this->json(['error' => 'checksum must be a valid 64-character SHA-256 hex digest.'], Response::HTTP_UNPROCESSABLE_ENTITY);
 		}
@@ -255,8 +255,8 @@ final class EditorAssetController extends AppController
 		}
 
 		if (
-			!$permissionChecker->canAccess($user, 'Page', 'write')
-			&& !$permissionChecker->canAccess($user, 'Template', 'write')
+			!$permissionChecker->canAccess($user, 'Page', 'write') &&
+			!$permissionChecker->canAccess($user, 'Template', 'write')
 		) {
 			return null;
 		}

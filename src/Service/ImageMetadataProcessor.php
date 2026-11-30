@@ -67,13 +67,13 @@ final class ImageMetadataProcessor implements DigitalAssetProcessorInterface
 
 			$extractedW = $extracted['width'];
 			$extractedH = $extracted['height'];
-			$withinBlurHashCap = null !== $extractedW
-				&& null !== $extractedH
-				&& $extractedW > 0
-				&& $extractedH > 0
-				&& $extractedW <= BlurHashEncoder::MAX_DIMENSION
-				&& $extractedH <= BlurHashEncoder::MAX_DIMENSION
-				&& ($extractedW * $extractedH) <= BlurHashEncoder::MAX_PIXELS;
+			$withinBlurHashCap = null !== $extractedW &&
+				null !== $extractedH &&
+				$extractedW > 0 &&
+				$extractedH > 0 &&
+				$extractedW <= BlurHashEncoder::MAX_DIMENSION &&
+				$extractedH <= BlurHashEncoder::MAX_DIMENSION &&
+				($extractedW * $extractedH) <= BlurHashEncoder::MAX_PIXELS;
 
 			if ($withinBlurHashCap) {
 				$visual = $this->blurHashEncoder->encodeFromImageFile($source);

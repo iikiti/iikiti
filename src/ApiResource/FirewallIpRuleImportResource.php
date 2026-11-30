@@ -17,13 +17,13 @@ use iikiti\CMS\State\Processor\FirewallIpRuleImportProcessor;
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	output: FirewallIpRuleImportOutput::class,
 	operations: [
-	new Post(
-		uriTemplate: '/admin/security/firewall/ip-rules/import',
-		name: 'admin_firewall_ip_rules_import',
-		processor: FirewallIpRuleImportProcessor::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-])]
+		new Post(
+			uriTemplate: '/admin/security/firewall/ip-rules/import',
+			name: 'admin_firewall_ip_rules_import',
+			processor: FirewallIpRuleImportProcessor::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+	])]
 final class FirewallIpRuleImportResource
 {
 	/** @param list<array<string,mixed>> $items */

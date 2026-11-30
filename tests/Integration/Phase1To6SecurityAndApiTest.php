@@ -20,13 +20,12 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\CustomContentEntryRepository;
 use iikiti\CMS\Repository\Object\PageRepository;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Tests\Support\TestPartitionManager;
 use iikiti\CMS\Web\BlockEditor\Reusable\ReusableBlockUsageIndexer;
-use iikiti\CMS\Web\Page\PagePathManager;
 use iikiti\CMS\Web\Routing\PublicContentRouteResolver;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class Phase1To6SecurityAndApiTest extends WebTestCase
 {
@@ -465,6 +464,7 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 
 	/**
 	 * @param list<string> $roles
+	 *
 	 * @return array{0: User, 1: string}
 	 */
 	private function createUserWithToken(string $prefix, array $roles, int $siteId): array

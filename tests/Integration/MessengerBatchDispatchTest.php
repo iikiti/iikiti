@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Integration;
 
 use iikiti\CMS\Message\ProcessBatchItem;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Test\MessengerAssertionsTrait;
 use Symfony\Component\Messenger\BatchDispatcher;
 use Symfony\Component\Messenger\MessageBusInterface;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class MessengerBatchDispatchTest extends KernelTestCase
 {

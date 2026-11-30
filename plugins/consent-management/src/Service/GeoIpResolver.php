@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Request;
 interface GeoIpResolver
 {
 	/**
-	 * @return string|null ISO 3166-1 alpha-2 country code, or null when unknown.
+	 * @return string|null ISO 3166-1 alpha-2 country code, or null when unknown
 	 */
 	public function resolveCountry(Request $request): ?string;
 }

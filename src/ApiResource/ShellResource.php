@@ -71,7 +71,7 @@ final class ShellResource
 	public static function fromEntity(Shell $shell): self
 	{
 		return new self(
-			id: $shell->getId() === null ? null : (int) $shell->getId(),
+			id: null === $shell->getId() ? null : (int) $shell->getId(),
 			name: $shell->getName(),
 			role: $shell->getRole(),
 			priority: $shell->getPriority(),

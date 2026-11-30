@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Entity\Object;
 
-use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Repository\Object\FirewallIpRuleRepository;

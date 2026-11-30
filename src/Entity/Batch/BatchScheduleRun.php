@@ -49,12 +49,35 @@ class BatchScheduleRun
 		$this->startedAt = new \DateTimeImmutable();
 	}
 
-	public function getId(): int|string|null { return $this->id; }
-	public function getSchedule(): BatchSchedule { return $this->schedule; }
-	public function getOccurrenceKey(): string { return $this->occurrenceKey; }
-	public function getStatus(): string { return $this->status; }
-	public function getBatchJobId(): int|string|null { return $this->batchJobId; }
-	public function getSummary(): string { return $this->summary; }
+	public function getId(): int|string|null
+	{
+		return $this->id;
+	}
+
+	public function getSchedule(): BatchSchedule
+	{
+		return $this->schedule;
+	}
+
+	public function getOccurrenceKey(): string
+	{
+		return $this->occurrenceKey;
+	}
+
+	public function getStatus(): string
+	{
+		return $this->status;
+	}
+
+	public function getBatchJobId(): int|string|null
+	{
+		return $this->batchJobId;
+	}
+
+	public function getSummary(): string
+	{
+		return $this->summary;
+	}
 
 	public function complete(string $status, string $summary, int|string|null $batchJobId = null): void
 	{

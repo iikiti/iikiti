@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Integration;
 
+use Doctrine\Persistence\ManagerRegistry;
 use iikiti\CMS\Mcp\ApiTools;
 use iikiti\CMS\Mcp\McpApiEndpoint;
 use iikiti\CMS\Mcp\McpApiEndpointCatalog;
@@ -11,13 +12,12 @@ use iikiti\CMS\Mcp\McpRuntimeGuardSubscriber;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\GuestApiTokenManager;
 use iikiti\CMS\Tests\Support\ContainerServiceTrait;
-use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
-use Symfony\Component\HttpFoundation\RequestStack;
 
 final class McpApiRegistryWiringTest extends KernelTestCase
 {

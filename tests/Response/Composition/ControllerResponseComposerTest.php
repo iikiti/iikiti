@@ -126,14 +126,14 @@ final class ControllerResponseComposerTest extends TestCase
 		$secondCompleted = false;
 		$http = new ControllableHttpClient();
 		$http->whenUrlContains('/slow-first', static function () use (&$secondCompleted): ControllableResponse {
-			return ControllableResponse::ok('First', key: 'slow-first')
-				->holdUntil(static function () use (&$secondCompleted): bool {
+			return ControllableResponse::ok('First', key: 'slow-first')->
+				holdUntil(static function () use (&$secondCompleted): bool {
 					return $secondCompleted;
 				});
 		});
 		$http->whenUrlContains('/fast-second', static function () use (&$secondCompleted): ControllableResponse {
-			return ControllableResponse::ok('Second', key: 'fast-second')
-				->onComplete(static function () use (&$secondCompleted): void {
+			return ControllableResponse::ok('Second', key: 'fast-second')->
+				onComplete(static function () use (&$secondCompleted): void {
 					$secondCompleted = true;
 				});
 		});
@@ -168,14 +168,14 @@ final class ControllerResponseComposerTest extends TestCase
 		$fastDone = false;
 		$http = new ControllableHttpClient();
 		$http->whenUrlContains('/slow', static function () use (&$fastDone): ControllableResponse {
-			return ControllableResponse::ok('slow', key: 'slow')
-				->holdUntil(static function () use (&$fastDone): bool {
+			return ControllableResponse::ok('slow', key: 'slow')->
+				holdUntil(static function () use (&$fastDone): bool {
 					return $fastDone;
 				});
 		});
 		$http->whenUrlContains('/fast', static function () use (&$fastDone): ControllableResponse {
-			return ControllableResponse::ok('fast', key: 'fast')
-				->onComplete(static function () use (&$fastDone): void {
+			return ControllableResponse::ok('fast', key: 'fast')->
+				onComplete(static function () use (&$fastDone): void {
 					$fastDone = true;
 				});
 		});

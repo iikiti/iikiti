@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Admin;
 
 use Doctrine\Persistence\ManagerRegistry;
-use iikiti\CMS\Admin\AdminExtensionInterface;
 use iikiti\CMS\Admin\AdminExtensionTrait;
 use iikiti\CMS\Admin\AdminMenuRegistry;
 use iikiti\CMS\Admin\CoreAdminExtension;
@@ -155,19 +154,49 @@ final class AdminMenuRegistryTest extends TestCase
 			$inactiveExt = new class implements PluginOwnedAdminExtensionInterface {
 				use AdminExtensionTrait;
 
-				public function getPluginSlug(): string { return 'inactive-plugin'; }
-				public function getMenuItems(): array { return [AdminMenuItem::create('Inactive', '/inactive')]; }
-				public function getResources(): array { return []; }
-				public function getAdminScreens(): array { return [new AdminScreen('/inactive', 'Inactive')]; }
+				public function getPluginSlug(): string
+				{
+					return 'inactive-plugin';
+				}
+
+				public function getMenuItems(): array
+				{
+					return [AdminMenuItem::create('Inactive', '/inactive')];
+				}
+
+				public function getResources(): array
+				{
+					return [];
+				}
+
+				public function getAdminScreens(): array
+				{
+					return [new AdminScreen('/inactive', 'Inactive')];
+				}
 			};
 
 			$activeExt = new class implements PluginOwnedAdminExtensionInterface {
 				use AdminExtensionTrait;
 
-				public function getPluginSlug(): string { return 'active-plugin'; }
-				public function getMenuItems(): array { return [AdminMenuItem::create('Active', '/active')]; }
-				public function getResources(): array { return []; }
-				public function getAdminScreens(): array { return [new AdminScreen('/active', 'Active')]; }
+				public function getPluginSlug(): string
+				{
+					return 'active-plugin';
+				}
+
+				public function getMenuItems(): array
+				{
+					return [AdminMenuItem::create('Active', '/active')];
+				}
+
+				public function getResources(): array
+				{
+					return [];
+				}
+
+				public function getAdminScreens(): array
+				{
+					return [new AdminScreen('/active', 'Active')];
+				}
 			};
 
 			$menuRegistry = new AdminMenuRegistry([$inactiveExt, $activeExt], $checker);

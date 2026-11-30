@@ -71,7 +71,7 @@ class SearchActionResource
 {
 	/**
 	 * @param array<string,mixed>|null $result
-	 * @param list<int|string>|null $siteIds
+	 * @param list<int|string>|null    $siteIds
 	 */
 	public function __construct(
 		public ?string $action = null,

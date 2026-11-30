@@ -101,7 +101,7 @@ class ObjectProperty
 	}
 
 	/**
-	 * @return mixed A legacy property value, selected translation, or mixed-language segments.
+	 * @return mixed a legacy property value, selected translation, or mixed-language segments
 	 */
 	public function getValueForLocale(
 		LocaleResolver $resolver,

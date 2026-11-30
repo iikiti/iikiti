@@ -49,8 +49,8 @@ final class ImageThumbnailProcessor implements DigitalAssetProcessorInterface
 	private ?array $supportedFormats = null;
 
 	/**
-	 * @param (\Closure(): list<string>)|null      $formatDetector
-	 * @param (\Closure(list<string>): void)|null  $commandRunner
+	 * @param (\Closure(): list<string>)|null     $formatDetector
+	 * @param (\Closure(list<string>): void)|null $commandRunner
 	 */
 	public function __construct(
 		private readonly AssetStorageInterface $storage,
@@ -306,10 +306,10 @@ final class ImageThumbnailProcessor implements DigitalAssetProcessorInterface
 			foreach ($this->variants->findByAsset($asset) as $existingVariant) {
 				$existingKey = $existingVariant->getKey();
 				if (
-					isset($generatedVariantKeys[$existingKey])
-					|| str_starts_with($existingKey, 'hls_')
-					|| 'poster' === $existingKey
-					|| str_starts_with($existingKey, 'poster_')
+					isset($generatedVariantKeys[$existingKey]) ||
+					str_starts_with($existingKey, 'hls_') ||
+					'poster' === $existingKey ||
+					str_starts_with($existingKey, 'poster_')
 				) {
 					continue;
 				}
@@ -374,9 +374,9 @@ final class ImageThumbnailProcessor implements DigitalAssetProcessorInterface
 			$name = (string) ($variant['name'] ?? '');
 			$width = filter_var($variant['width'] ?? null, FILTER_VALIDATE_INT);
 			$aspectRatio = $this->parseAspectRatio($variant['aspect_ratio'] ?? null);
-			$height = array_key_exists('height', $variant) && null !== $variant['height']
-				? filter_var($variant['height'], FILTER_VALIDATE_INT)
-				: (null !== $aspectRatio && false !== $width ? max(1, (int) round($width / $aspectRatio)) : false);
+			$height = array_key_exists('height', $variant) && null !== $variant['height'] ?
+				filter_var($variant['height'], FILTER_VALIDATE_INT) :
+				(null !== $aspectRatio && false !== $width ? max(1, (int) round($width / $aspectRatio)) : false);
 
 			if (1 !== preg_match('/^[a-z][a-z0-9_-]{0,63}$/', $name) || false === $width || false === $height || $width < 1 || $height < 1 || $width > 4096 || $height > 4096) {
 				throw new \InvalidArgumentException('Image variant name or dimensions are invalid.');
@@ -389,9 +389,9 @@ final class ImageThumbnailProcessor implements DigitalAssetProcessorInterface
 			}
 
 			$focalCrop = true === ($variant['crop'] ?? false) || null !== $aspectRatio;
-			$cropGeometry = $focalCrop
-				? self::computeFocalCropGeometry($srcW, $srcH, $width, $height, $focalX, $focalY)
-				: null;
+			$cropGeometry = $focalCrop ?
+				self::computeFocalCropGeometry($srcW, $srcH, $width, $height, $focalX, $focalY) :
+				null;
 
 			$quality = $this->resolveQuality($resolvedFormat, $variant['quality'] ?? $qualityOverrides[$resolvedFormat] ?? null);
 
@@ -408,14 +408,14 @@ final class ImageThumbnailProcessor implements DigitalAssetProcessorInterface
 			];
 		}
 
-		$responsiveWidths = array_key_exists('responsive_widths', $options)
-			? $options['responsive_widths']
-			: self::DEFAULT_RESPONSIVE_WIDTHS;
+		$responsiveWidths = array_key_exists('responsive_widths', $options) ?
+			$options['responsive_widths'] :
+			self::DEFAULT_RESPONSIVE_WIDTHS;
 
 		if (is_array($responsiveWidths) && [] !== $responsiveWidths) {
-			$rawFormats = array_key_exists('formats', $options) && is_array($options['formats'])
-				? $options['formats']
-				: self::DEFAULT_FORMATS;
+			$rawFormats = array_key_exists('formats', $options) && is_array($options['formats']) ?
+				$options['formats'] :
+				self::DEFAULT_FORMATS;
 
 			$resolvedFormats = [];
 			foreach ($rawFormats as $rawFormat) {
@@ -502,9 +502,9 @@ final class ImageThumbnailProcessor implements DigitalAssetProcessorInterface
 			$args[] = '+repage';
 		}
 
-		$resizeSpec = null !== $job['height']
-			? sprintf('%dx%d>', $job['width'], $job['height'])
-			: sprintf('%dx>', $job['width']);
+		$resizeSpec = null !== $job['height'] ?
+			sprintf('%dx%d>', $job['width'], $job['height']) :
+			sprintf('%dx>', $job['width']);
 		$args[] = '-resize';
 		$args[] = $resizeSpec;
 

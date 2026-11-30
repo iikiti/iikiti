@@ -24,8 +24,8 @@ final class BlockTreeAssetUsageExtractor implements AssetUsageExtractorInterface
 
 		$lowerBase = strtolower(trim($basePath));
 		if (
-			str_starts_with($lowerBase, 'settings')
-			|| str_starts_with($lowerBase, 'configuration')
+			str_starts_with($lowerBase, 'settings') ||
+			str_starts_with($lowerBase, 'configuration')
 		) {
 			return [];
 		}
@@ -53,9 +53,9 @@ final class BlockTreeAssetUsageExtractor implements AssetUsageExtractorInterface
 	}
 
 	/**
-	 * @param list<mixed>                                                          $nodes
-	 * @param list<array{assetId?: int, publicToken?: string, fieldPath: string}>  $collected
-	 * @param array<string, true>                                                  $seen
+	 * @param list<mixed>                                                         $nodes
+	 * @param list<array{assetId?: int, publicToken?: string, fieldPath: string}> $collected
+	 * @param array<string, true>                                                 $seen
 	 */
 	private function walkNodeList(array $nodes, string $prefix, array &$collected, array &$seen): void
 	{

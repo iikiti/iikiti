@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Controller\Page;
 
-use Closure;
 use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\DbObject;
@@ -31,12 +30,12 @@ use Symfony\Component\Routing\Attribute\Route;
 #[AsController]
 class ObjectController extends AppController
 {
-	/** @param Closure():PageRendering $pageRendering */
+	/** @param \Closure():PageRendering $pageRendering */
 	public function __construct(
 		Security $security,
 		ContainerInterface $container,
 		#[AutowireServiceClosure(PageRendering::class)]
-		private readonly Closure $pageRendering,
+		private readonly \Closure $pageRendering,
 		private readonly PublicContentRouteResolver $routeResolver,
 		private readonly PublicPageApiProxy $apiProxy,
 		private readonly MfaAuthenticationGate $mfaGate,

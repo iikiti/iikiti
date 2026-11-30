@@ -28,15 +28,15 @@ class CustomContentEntryRepository extends ObjectRepository
 	public function findByContentTypeSlug(string $slug, int $siteId): array
 	{
 		/** @var list<CustomContentEntry> */
-		return $this->createQueryBuilder('e', null, ['filterBySite' => false, 'filterByPublished' => false])
-			->leftJoin('e.properties', 'props')
-			->addSelect('props')
-			->where('e.contentTypeSlug = :slug')
-			->andWhere('e.site = :siteId')
-			->setParameter('slug', $slug)
-			->setParameter('siteId', $siteId)
-			->orderBy('e.id', 'DESC')
-			->getQuery()
-			->getResult();
+		return $this->createQueryBuilder('e', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('e.properties', 'props')->
+			addSelect('props')->
+			where('e.contentTypeSlug = :slug')->
+			andWhere('e.site = :siteId')->
+			setParameter('slug', $slug)->
+			setParameter('siteId', $siteId)->
+			orderBy('e.id', 'DESC')->
+			getQuery()->
+			getResult();
 	}
 }

@@ -19,8 +19,8 @@ final class SettingsAssetUsageExtractor implements AssetUsageExtractorInterface
 	{
 		$lowerBase = strtolower(trim($basePath));
 		if (
-			str_starts_with($lowerBase, 'blocks')
-			|| str_starts_with($lowerBase, 'dynamic_blocks')
+			str_starts_with($lowerBase, 'blocks') ||
+			str_starts_with($lowerBase, 'dynamic_blocks')
 		) {
 			return [];
 		}

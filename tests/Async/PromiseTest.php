@@ -9,8 +9,6 @@ use iikiti\CMS\Async\FiberTaskRunner;
 use iikiti\CMS\Async\Promise;
 use iikiti\CMS\Async\PromiseAggregateError;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
-use Throwable;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -22,7 +20,7 @@ final class PromiseTest extends TestCase
 		$promise = new Promise(static function (callable $resolve, callable $reject) use (&$executorRan): void {
 			$executorRan = true;
 			$resolve('first');
-			$reject(new RuntimeException('ignored after settlement'));
+			$reject(new \RuntimeException('ignored after settlement'));
 		});
 
 		self::assertTrue($executorRan);
@@ -47,9 +45,8 @@ final class PromiseTest extends TestCase
 	public function testCustomPromiseIsLazyAndCanChainAHttpOperation(): void
 	{
 		$http = new MockHttpClient(static fn (string $method, string $url): MockResponse => new MockResponse('payload'));
-		$promise = Promise::async(static fn (FiberHttpClient $client): string =>
-			$client->request('GET', 'https://example.test/value')->getContent())
-			->then(static fn (string $value): string => strtoupper($value));
+		$promise = Promise::async(static fn (FiberHttpClient $client): string => $client->request('GET', 'https://example.test/value')->getContent())->
+			then(static fn (string $value): string => strtoupper($value));
 
 		self::assertTrue($promise->isPending());
 		self::assertSame('PAYLOAD', $promise->await(new FiberTaskRunner($http)));
@@ -61,10 +58,9 @@ final class PromiseTest extends TestCase
 	{
 		$http = new MockHttpClient(static fn (): MockResponse => new MockResponse('unavailable', ['http_code' => 503]));
 		$finallyRan = false;
-		$promise = Promise::async(static fn (FiberHttpClient $client): string =>
-			$client->request('GET', 'https://example.test/unavailable')->getContent())
-			->catch(static fn (\Throwable $exception): string => 'fallback')
-			->finally(static function () use (&$finallyRan): void {
+		$promise = Promise::async(static fn (FiberHttpClient $client): string => $client->request('GET', 'https://example.test/unavailable')->getContent())->
+			catch(static fn (\Throwable $exception): string => 'fallback')->
+			finally(static function () use (&$finallyRan): void {
 				$finallyRan = true;
 			});
 
@@ -75,7 +71,7 @@ final class PromiseTest extends TestCase
 
 	public function testRejectedPromisePreservesItsReasonUntilCaught(): void
 	{
-		$reason = new RuntimeException('custom task failed');
+		$reason = new \RuntimeException('custom task failed');
 		$promise = Promise::rejected($reason);
 		$recovered = $promise->catch(static fn (\Throwable $exception): string => $exception->getMessage());
 
@@ -95,10 +91,8 @@ final class PromiseTest extends TestCase
 		$runner = new FiberTaskRunner($http);
 
 		$results = $runner->runPromises([
-			'footer' => Promise::async(static fn (FiberHttpClient $client): string =>
-				$client->request('GET', 'https://example.test/footer')->getContent()),
-			'header' => Promise::async(static fn (FiberHttpClient $client): string =>
-				$client->request('GET', 'https://example.test/header')->getContent()),
+			'footer' => Promise::async(static fn (FiberHttpClient $client): string => $client->request('GET', 'https://example.test/footer')->getContent()),
+			'header' => Promise::async(static fn (FiberHttpClient $client): string => $client->request('GET', 'https://example.test/header')->getContent()),
 		]);
 
 		self::assertSame(['footer', 'header'], array_keys($results));
@@ -150,9 +144,9 @@ final class PromiseTest extends TestCase
 		self::assertTrue($tryCalled);
 		self::assertSame(42, $tryPromise->await($runner));
 		$failure = Promise::try(static function (): never {
-			throw new RuntimeException('sync failure');
+			throw new \RuntimeException('sync failure');
 		});
-		self::assertSame('sync failure', $failure->catch(static fn (Throwable $exception): string => $exception->getMessage())->await($runner));
+		self::assertSame('sync failure', $failure->catch(static fn (\Throwable $exception): string => $exception->getMessage())->await($runner));
 	}
 
 	public function testWithResolversSettlesAPromiseBeforeAwait(): void
@@ -169,8 +163,7 @@ final class PromiseTest extends TestCase
 		$resolvers = Promise::withResolvers();
 		$runner = new FiberTaskRunner(new MockHttpClient());
 		$results = $runner->runPromises([
-			'consumer' => Promise::async(static fn (FiberHttpClient $http): mixed =>
-				$resolvers->promise->then(static fn (string $value): string => $value.'!')->execute($http)),
+			'consumer' => Promise::async(static fn (FiberHttpClient $http): mixed => $resolvers->promise->then(static fn (string $value): string => $value.'!')->execute($http)),
 			'producer' => Promise::async(static function (FiberHttpClient $http) use ($resolvers): string {
 				$resolvers->resolve('settled');
 

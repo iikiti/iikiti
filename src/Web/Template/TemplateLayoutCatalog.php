@@ -7,7 +7,6 @@ namespace iikiti\CMS\Web\Template;
 use iikiti\CMS\Entity\Object\Template;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
-use Twig\Environment;
 
 /**
  * Discovers available Twig page layouts and registered template/shell assignment rules.

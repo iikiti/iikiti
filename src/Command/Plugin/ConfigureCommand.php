@@ -18,10 +18,10 @@ class ConfigureCommand extends AbstractPluginCommand
 	protected function configure(): void
 	{
 		$this->
-			addArgument('slug', InputArgument::REQUIRED, 'The plugin slug to configure.')
-			->addOption('site', null, InputOption::VALUE_REQUIRED, 'The site id to configure (required when setting values).')
-			->addOption('set', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Set a value as key=value. Repeatable.')
-			->addOption('unset', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Remove a configuration key. Repeatable.');
+			addArgument('slug', InputArgument::REQUIRED, 'The plugin slug to configure.')->
+			addOption('site', null, InputOption::VALUE_REQUIRED, 'The site id to configure (required when setting values).')->
+			addOption('set', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Set a value as key=value. Repeatable.')->
+			addOption('unset', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Remove a configuration key. Repeatable.');
 		$this->configureSiteHostOption();
 	}
 

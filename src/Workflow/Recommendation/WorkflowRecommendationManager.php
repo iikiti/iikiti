@@ -46,9 +46,9 @@ final readonly class WorkflowRecommendationManager
 		}
 
 		$siteId = (int) ($site?->getId() ?? 0);
-		$defs = null !== $site
-			? $this->entityManager->getRepository(WorkflowDefinition::class)->findAssignedToSite($site)
-			: $this->entityManager->getRepository(WorkflowDefinition::class)->findBy([], ['name' => 'ASC']);
+		$defs = null !== $site ?
+			$this->entityManager->getRepository(WorkflowDefinition::class)->findAssignedToSite($site) :
+			$this->entityManager->getRepository(WorkflowDefinition::class)->findBy([], ['name' => 'ASC']);
 
 		$context = new WorkflowRecommendationContext($site, $defs);
 		$results = [];
@@ -72,9 +72,9 @@ final readonly class WorkflowRecommendationManager
 				$diff = [];
 				if (null !== $rec->targetDefinitionId && [] !== $rec->operations) {
 					$def = $this->entityManager->find(WorkflowDefinition::class, $rec->targetDefinitionId);
-					$ver = $def instanceof WorkflowDefinition
-						? $this->entityManager->getRepository(WorkflowDefinitionVersion::class)->findOneBy(['definition' => $def, 'version' => $def->getCurrentVersion()])
-						: null;
+					$ver = $def instanceof WorkflowDefinition ?
+						$this->entityManager->getRepository(WorkflowDefinitionVersion::class)->findOneBy(['definition' => $def, 'version' => $def->getCurrentVersion()]) :
+						null;
 					if ($ver instanceof WorkflowDefinitionVersion) {
 						try {
 							$diff = $this->patcher->previewPatch($ver->getGraph(), $rec->operations)['diff'];

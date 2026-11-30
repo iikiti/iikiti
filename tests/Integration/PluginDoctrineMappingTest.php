@@ -6,9 +6,9 @@ namespace iikiti\CMS\Tests\Integration;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\Extension\ConsentManagement\Entity\ConsentRecord;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 /**
  * Verifies PluginBundle::prependExtension() auto-registers plugin Doctrine

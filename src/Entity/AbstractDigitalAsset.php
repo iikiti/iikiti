@@ -514,12 +514,12 @@ abstract class AbstractDigitalAsset extends DbObject
 		$parts = parse_url($trimmed);
 		$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
 		if (
-			strlen($trimmed) > 2048
-			|| !is_array($parts)
-			|| !in_array($scheme, ['http', 'https'], true)
-			|| !isset($parts['host'])
-			|| '' === $parts['host']
-			|| false === filter_var($trimmed, FILTER_VALIDATE_URL)
+			strlen($trimmed) > 2048 ||
+			!is_array($parts) ||
+			!in_array($scheme, ['http', 'https'], true) ||
+			!isset($parts['host']) ||
+			'' === $parts['host'] ||
+			false === filter_var($trimmed, FILTER_VALIDATE_URL)
 		) {
 			throw new \InvalidArgumentException('License URL must be a valid HTTP or HTTPS URL.');
 		}
@@ -610,11 +610,11 @@ abstract class AbstractDigitalAsset extends DbObject
 
 	public function hasLicenseInfo(): bool
 	{
-		return null !== $this->licenseType
-			|| null !== $this->licenseHolder
-			|| null !== $this->licenseUrl
-			|| null !== $this->licenseNotes
-			|| null !== $this->expiresAt;
+		return null !== $this->licenseType ||
+			null !== $this->licenseHolder ||
+			null !== $this->licenseUrl ||
+			null !== $this->licenseNotes ||
+			null !== $this->expiresAt;
 	}
 
 	public function isExpired(?\DateTimeImmutable $now = null): bool

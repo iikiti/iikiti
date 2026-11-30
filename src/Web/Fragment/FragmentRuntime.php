@@ -47,7 +47,7 @@ final readonly class FragmentRuntime
 		return in_array($pluginSlug, $site->getEnabledPlugins(), true);
 	}
 
-	public function isInlineable(string $name, ?\iikiti\CMS\Entity\Object\Site $site): bool
+	public function isInlineable(string $name, ?Site $site): bool
 	{
 		if (!$this->isAvailable($name, $site)) {
 			return false;

@@ -29,22 +29,22 @@ class TaxonomyTermRepository extends ObjectRepository
 	 */
 	public function findByTaxonomy(int $taxonomyId, ?int $siteId = null): array
 	{
-		$qb = $this->createQueryBuilder('tt', null, ['filterBySite' => false, 'filterByPublished' => false])
-			->leftJoin('tt.properties', 'props')
-			->addSelect('props')
-			->where('tt.taxonomyId = :taxId')
-			->setParameter('taxId', $taxonomyId);
+		$qb = $this->createQueryBuilder('tt', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('tt.properties', 'props')->
+			addSelect('props')->
+			where('tt.taxonomyId = :taxId')->
+			setParameter('taxId', $taxonomyId);
 
 		if (null !== $siteId) {
-			$qb->andWhere('tt.site = :siteId OR tt.site = :globalSiteId')
-				->setParameter('siteId', $siteId)
-				->setParameter('globalSiteId', 0);
+			$qb->andWhere('tt.site = :siteId OR tt.site = :globalSiteId')->
+				setParameter('siteId', $siteId)->
+				setParameter('globalSiteId', 0);
 		}
 
 		/** @var list<TaxonomyTerm> */
-		return $qb->orderBy('tt.position', 'ASC')
-			->addOrderBy('tt.id', 'ASC')
-			->getQuery()
-			->getResult();
+		return $qb->orderBy('tt.position', 'ASC')->
+			addOrderBy('tt.id', 'ASC')->
+			getQuery()->
+			getResult();
 	}
 }

@@ -4,8 +4,17 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Security\Firewall;
 
+use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\FirewallIpBanRepository;
 use iikiti\CMS\Repository\Object\FirewallIpRuleRepository;
+use iikiti\CMS\Repository\Object\FirewallTrustedAutomationRepository;
+use iikiti\CMS\Security\Firewall\Bot\FirewallBotCatalog;
+use iikiti\CMS\Security\Firewall\Bot\FirewallBotDetector;
+use iikiti\CMS\Security\Firewall\Bot\FirewallBotVerifier;
 use iikiti\CMS\Security\Firewall\Challenge\FirewallChallengeManager;
+use iikiti\CMS\Security\Firewall\Condition\RequestMatchCondition;
 use iikiti\CMS\Security\Firewall\CoreFirewallRules;
 use iikiti\CMS\Security\Firewall\Dos\FirewallAnomalyDetector;
 use iikiti\CMS\Security\Firewall\Dos\FirewallAutoBanManager;
@@ -26,20 +35,11 @@ use iikiti\CMS\Security\Firewall\FirewallStageOneServices;
 use iikiti\CMS\Security\Firewall\Ip\FirewallIpMatcher;
 use iikiti\CMS\Security\Firewall\Ip\FirewallIpRuleSpec;
 use iikiti\CMS\Security\Firewall\Ip\FirewallIpRuleStore;
+use iikiti\CMS\Security\Firewall\Policy\CoreProtectionPolicyDefaults;
 use iikiti\CMS\Security\Firewall\Policy\FirewallProtectionPolicyResolverInterface;
 use iikiti\CMS\Security\Firewall\Policy\FirewallResolvedPolicy;
-use iikiti\CMS\Security\Firewall\Policy\CoreProtectionPolicyDefaults;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimiterManager;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRouteClassifier;
-use iikiti\CMS\Security\Firewall\Condition\RequestMatchCondition;
-use iikiti\CMS\Entity\Object\Site;
-use iikiti\CMS\Registry\SiteRegistry;
-use iikiti\CMS\Repository\Object\FirewallTrustedAutomationRepository;
-use iikiti\CMS\Repository\FirewallIpBanRepository;
-use iikiti\CMS\Security\Firewall\Bot\FirewallBotDetector;
-use iikiti\CMS\Security\Firewall\Bot\FirewallBotCatalog;
-use iikiti\CMS\Security\Firewall\Bot\FirewallBotVerifier;
-use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -140,9 +140,19 @@ final class FirewallPipelineIntegrationTest extends TestCase
 		$rule = $this->rateRule('core:test-post', 'post_auth-only', 1, 'user');
 		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn(new class implements \Symfony\Component\Security\Core\User\UserInterface {
-			public function getRoles(): array { return ['ROLE_USER']; }
-			public function eraseCredentials(): void {}
-			public function getUserIdentifier(): string { return 'jim@example.test'; }
+			public function getRoles(): array
+			{
+				return ['ROLE_USER'];
+			}
+
+			public function eraseCredentials(): void
+			{
+			}
+
+			public function getUserIdentifier(): string
+			{
+				return 'jim@example.test';
+			}
 		});
 		$manager = new FirewallRateLimiterManager($this->cache);
 		$subscriber = new FirewallFeedbackSubscriber($security, $manager, new FirewallAnomalyDetector($this->cache, new NullLogger()), $this->autoBans(), new NullLogger());
@@ -240,8 +250,8 @@ final class FirewallPipelineIntegrationTest extends TestCase
 		$site = $this->site(17);
 		SiteRegistry::pushSite($site);
 		$resolver = $this->createMock(FirewallProtectionPolicyResolverInterface::class);
-		$resolver->expects(self::once())->method('resolveFor')->with(self::identicalTo($site), true)
-			->willReturn($this->policy());
+		$resolver->expects(self::once())->method('resolveFor')->with(self::identicalTo($site), true)->
+			willReturn($this->policy());
 
 		$this->runPipeline($this->apiRequest(), null, $resolver, $site);
 	}
@@ -292,9 +302,19 @@ final class FirewallPipelineIntegrationTest extends TestCase
 		$this->seedIpMatcher(new FirewallIpMatcher());
 		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn(new class implements \Symfony\Component\Security\Core\User\UserInterface {
-			public function getRoles(): array { return ['ROLE_USER']; }
-			public function eraseCredentials(): void {}
-			public function getUserIdentifier(): string { return 'jim@example.test'; }
+			public function getRoles(): array
+			{
+				return ['ROLE_USER'];
+			}
+
+			public function eraseCredentials(): void
+			{
+			}
+
+			public function getUserIdentifier(): string
+			{
+				return 'jim@example.test';
+			}
 		});
 		$rule = $this->rateRule('core:test-post-disabled', 'post_auth-disabled', 1, 'user');
 		$dos = $this->dosDefaults([

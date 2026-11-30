@@ -53,9 +53,9 @@ final class ContentOptimizationSettingsContributor implements EditorSettingsCont
 			return $context;
 		}
 
-		$isContentOptimizationActive = null !== $this->activationChecker
-			? $this->activationChecker->isActiveForSite(HomepageSeoAccessPolicy::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $site)
-			: in_array(HomepageSeoAccessPolicy::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $site->getEnabledPlugins(), true);
+		$isContentOptimizationActive = null !== $this->activationChecker ?
+			$this->activationChecker->isActiveForSite(HomepageSeoAccessPolicy::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $site) :
+			in_array(HomepageSeoAccessPolicy::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $site->getEnabledPlugins(), true);
 
 		$targetType = (string) ($context['type'] ?? 'template');
 		$canEditSiteHome = false;
@@ -64,9 +64,9 @@ final class ContentOptimizationSettingsContributor implements EditorSettingsCont
 			if (null !== $this->homepageSeoAccessPolicy) {
 				$canEditSiteHome = $this->homepageSeoAccessPolicy->canEdit($user, $site, $persistedTemplate);
 			} elseif (null !== $this->workflowAccessPolicy) {
-				$canEditSiteHome = $isContentOptimizationActive
-					&& $this->workflowAccessPolicy->canManageSite($user, $site)
-					&& $this->configProvider->canAccess($user, 'Template', 'publish', $persistedTemplate);
+				$canEditSiteHome = $isContentOptimizationActive &&
+					$this->workflowAccessPolicy->canManageSite($user, $site) &&
+					$this->configProvider->canAccess($user, 'Template', 'publish', $persistedTemplate);
 			}
 		}
 
@@ -108,20 +108,20 @@ final class ContentOptimizationSettingsContributor implements EditorSettingsCont
 		}
 
 		if (
-			$isContentOptimizationActive
-			&& in_array($targetType, ['page', 'site_home'], true)
+			$isContentOptimizationActive &&
+			in_array($targetType, ['page', 'site_home'], true)
 		) {
-			$defaults = $this->applications->hasCurrentApplication()
-				? $this->optimizationSettings->applicationDefaults($this->applications->getCurrent())
-				: $this->optimizationSettings->defaults();
+			$defaults = $this->applications->hasCurrentApplication() ?
+				$this->optimizationSettings->applicationDefaults($this->applications->getCurrent()) :
+				$this->optimizationSettings->defaults();
 			$overrides = $this->optimizationSettings->siteOverrides($site);
 			$effective = $this->optimizationSettings->resolve($defaults, $overrides)['effective'];
 			$seo = is_array($effective['seo'] ?? null) ? $effective['seo'] : [];
 			$siteName = $this->siteName($site, $request);
 			$baseTitle = $this->localizedProperty($template, 'title', $request) ?? $siteName;
-			$pageTitle = $object instanceof Page
-				? ($this->localizedProperty($object, 'title', $request) ?? $baseTitle)
-				: $baseTitle;
+			$pageTitle = $object instanceof Page ?
+				($this->localizedProperty($object, 'title', $request) ?? $baseTitle) :
+				$baseTitle;
 			$context['seoPreviewDefaults'] = [
 				'pageTitle' => $pageTitle,
 				'siteName' => $siteName,

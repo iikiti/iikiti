@@ -36,9 +36,10 @@ final readonly class BusinessApiClient
 	}
 
 	/**
-	 * @param array<string,mixed>|null $body
+	 * @param array<string,mixed>|null                                  $body
 	 * @param array<string,string|int|float|bool|list<string|int>|null> $query
-	 * @param array<string,string> $headers
+	 * @param array<string,string>                                      $headers
+	 *
 	 * @return array<mixed>
 	 */
 	public function request(
@@ -75,9 +76,10 @@ final readonly class BusinessApiClient
 	}
 
 	/**
-	 * @param array<string,mixed>|null $body
+	 * @param array<string,mixed>|null                                  $body
 	 * @param array<string,string|int|float|bool|list<string|int>|null> $query
-	 * @param array<string,string> $headers
+	 * @param array<string,string>                                      $headers
+	 *
 	 * @return array<mixed>
 	 */
 	public function requestAsync(
@@ -123,7 +125,8 @@ final readonly class BusinessApiClient
 
 	/**
 	 * @param array<string,string|int|float|bool|list<string|int>|null> $query
-	 * @param array<string,string> $headers
+	 * @param array<string,string>                                      $headers
+	 *
 	 * @return array{status:int,headers:array<string,list<string>>,body:string}
 	 */
 	public function requestRawAsync(
@@ -166,13 +169,13 @@ final readonly class BusinessApiClient
 	private function url(string $path): string
 	{
 		$parts = parse_url($path);
-		if (!is_array($parts)
-			|| !str_starts_with($path, '/api/')
-			|| isset($parts['scheme'])
-			|| isset($parts['host'])
-			|| isset($parts['query'])
-			|| isset($parts['fragment'])
-			|| in_array('..', explode('/', $parts['path'] ?? ''), true)) {
+		if (!is_array($parts) ||
+			!str_starts_with($path, '/api/') ||
+			isset($parts['scheme']) ||
+			isset($parts['host']) ||
+			isset($parts['query']) ||
+			isset($parts['fragment']) ||
+			in_array('..', explode('/', $parts['path'] ?? ''), true)) {
 			throw new \InvalidArgumentException('Business API paths must be relative /api routes.');
 		}
 
@@ -180,9 +183,10 @@ final readonly class BusinessApiClient
 	}
 
 	/**
-	 * @param array<string,mixed>|null $body
+	 * @param array<string,mixed>|null                                  $body
 	 * @param array<string,string|int|float|bool|list<string|int>|null> $query
-	 * @param array<string,string> $extraHeaders
+	 * @param array<string,string>                                      $extraHeaders
+	 *
 	 * @return array<string,mixed>
 	 */
 	private function options(?string $token, ?array $body, array $query, array $extraHeaders, float $timeout): array
@@ -198,10 +202,10 @@ final readonly class BusinessApiClient
 			$headers['X-AUTH-TOKEN'] = $token;
 		}
 		foreach ($extraHeaders as $name => $value) {
-			if (!in_array(strtolower($name), ['x-site-host', 'x-site-scheme', 'x-forwarded-proto', 'x-site-locale', 'x-schedule-trigger', 'x-batch-trigger', 'x-asset-process-trigger', 'x-background-queue-trigger', 'cookie', 'if-none-match', 'if-modified-since', 'range'], true)
-				|| strlen($value) > 8192
-				|| str_contains($value, "\r")
-				|| str_contains($value, "\n")) {
+			if (!in_array(strtolower($name), ['x-site-host', 'x-site-scheme', 'x-forwarded-proto', 'x-site-locale', 'x-schedule-trigger', 'x-batch-trigger', 'x-asset-process-trigger', 'x-background-queue-trigger', 'cookie', 'if-none-match', 'if-modified-since', 'range'], true) ||
+				strlen($value) > 8192 ||
+				str_contains($value, "\r") ||
+				str_contains($value, "\n")) {
 				throw new \InvalidArgumentException('Unsupported Business API request header.');
 			}
 			$headers[$name] = $value;
@@ -283,6 +287,7 @@ final readonly class BusinessApiClient
 		try {
 			$data = $response->toArray(false);
 			$this->extractProfilerQueries($data, $path, true);
+
 			return;
 		} catch (\Throwable) {
 			// Invalid error payloads cannot carry profiler data; keep the API failure authoritative.
@@ -327,15 +332,15 @@ final readonly class BusinessApiClient
 	{
 		$parts = parse_url(trim($baseUrl));
 		$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
-		if (!is_array($parts)
-			|| !in_array($scheme, ['https', 'http'], true)
-			|| !isset($parts['host'])
-			|| '' === $parts['host']
-			|| isset($parts['user'])
-			|| isset($parts['pass'])
-			|| isset($parts['query'])
-			|| isset($parts['fragment'])
-			|| isset($parts['path']) && '' !== trim($parts['path'], '/')) {
+		if (!is_array($parts) ||
+			!in_array($scheme, ['https', 'http'], true) ||
+			!isset($parts['host']) ||
+			'' === $parts['host'] ||
+			isset($parts['user']) ||
+			isset($parts['pass']) ||
+			isset($parts['query']) ||
+			isset($parts['fragment']) ||
+			isset($parts['path']) && '' !== trim($parts['path'], '/')) {
 			throw new \InvalidArgumentException('INTERNAL_API_BASE_URL must be an HTTP(S) origin without credentials, path, query, or fragment.');
 		}
 		if ('http' === $scheme && 'prod' === $this->environment) {

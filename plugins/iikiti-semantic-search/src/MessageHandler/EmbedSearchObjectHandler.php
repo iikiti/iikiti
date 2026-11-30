@@ -65,8 +65,8 @@ final class EmbedSearchObjectHandler
 			return 'skipped';
 		}
 
-		$index = $this->indexRepository->findBySlug($message->indexSlug)
-			?? $this->indexRepository->findOneBy(['slug' => $message->indexSlug, 'isEnabled' => true]);
+		$index = $this->indexRepository->findBySlug($message->indexSlug) ??
+			$this->indexRepository->findOneBy(['slug' => $message->indexSlug, 'isEnabled' => true]);
 		if (!$index instanceof SearchIndex || !$index->isEnabled()) {
 			return 'skipped';
 		}
@@ -113,9 +113,9 @@ final class EmbedSearchObjectHandler
 				],
 			);
 
-			if (is_array($existing)
-				&& ($existing['content_hash'] ?? '') === $contentHash
-				&& (int) ($existing['cnt'] ?? 0) === count($chunks)
+			if (is_array($existing) &&
+				($existing['content_hash'] ?? '') === $contentHash &&
+				(int) ($existing['cnt'] ?? 0) === count($chunks)
 			) {
 				return 'unchanged';
 			}

@@ -20,10 +20,10 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Mcp\McpApiEndpointCatalog;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\PageRepository;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Tests\Support\TestPartitionManager;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 /**
  * End-to-end integration test for universal DbObject editorial publishing
@@ -270,6 +270,7 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 
 	/**
 	 * @param list<string> $roles
+	 *
 	 * @return array{0: User, 1: string}
 	 */
 	private function createUserWithToken(string $prefix, array $roles, int $siteId = 0): array

@@ -18,14 +18,13 @@ use iikiti\CMS\Web\BlockEditor\Render\BlockRenderer;
 use iikiti\CMS\Web\BlockEditor\Render\RenderCacheTagCollector;
 use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
 use iikiti\CMS\Web\BlockEditor\Render\RootContainerRule;
-use iikiti\CMS\Web\BlockEditor\RenderFragmentLimits;
 use iikiti\CMS\Web\BlockEditor\Render\WidgetFragmentPlan;
+use iikiti\CMS\Web\BlockEditor\RenderFragmentLimits;
 use iikiti\CMS\Web\BlockEditor\Reusable\SyncedComponentResolver;
 use iikiti\CMS\Web\Fragment\FragmentContext;
 use iikiti\CMS\Web\Fragment\FragmentPlanCollector;
 use iikiti\CMS\Web\Fragment\FragmentResult;
 use iikiti\CMS\Web\Fragment\PageFragmentResult;
-use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Twig\Environment;
 use Twig\Error\LoaderError;
@@ -65,7 +64,7 @@ final class TemplateRenderer
 	 * Renders the template's layout with the given trees (published by default;
 	 * pass draft trees when editing).
 	 *
-	 * @param array<string,list<array<string,mixed>>> $regionTrees per-region block trees
+	 * @param array<string,list<array<string,mixed>>> $regionTrees       per-region block trees
 	 * @param array<string,mixed>                     $settings
 	 * @param TemplateResolutionContext|null          $resolutionContext needed to pick shells for this request
 	 */
@@ -126,7 +125,7 @@ final class TemplateRenderer
 	 * while eligible outbound HTTP requests are outstanding.
 	 *
 	 * @param array<string,list<array<string,mixed>>> $regionTrees
-	 * @param array<string,mixed> $settings
+	 * @param array<string,mixed>                     $settings
 	 */
 	public function renderIntoDocument(
 		Template $template,
@@ -158,8 +157,7 @@ final class TemplateRenderer
 		): void {
 			$orderedRegions = $regions;
 			$regionPriority = ['main' => 0, 'header' => 2];
-			usort($orderedRegions, static fn (array $left, array $right): int =>
-				($regionPriority[$left['role'] ?? ''] ?? 1) <=> ($regionPriority[$right['role'] ?? ''] ?? 1));
+			usort($orderedRegions, static fn (array $left, array $right): int => ($regionPriority[$left['role'] ?? ''] ?? 1) <=> ($regionPriority[$right['role'] ?? ''] ?? 1));
 			/** @var array<string,DocumentFragment> $renderedRegions */
 			$renderedRegions = [];
 			foreach ($orderedRegions as $region) {
@@ -248,9 +246,9 @@ final class TemplateRenderer
 		};
 		if (null !== $this->fiberTaskRunner) {
 			$runner = $this->fiberTaskRunner;
-			$prefetchers = is_array($this->renderPrefetchers)
-				? $this->renderPrefetchers
-				: iterator_to_array($this->renderPrefetchers, false);
+			$prefetchers = is_array($this->renderPrefetchers) ?
+				$this->renderPrefetchers :
+				iterator_to_array($this->renderPrefetchers, false);
 			foreach (array_reverse($prefetchers) as $prefetcher) {
 				$next = $pipeline;
 				$pipeline = static fn (BlockRenderContext $ctx): BlockRenderContext => $prefetcher->prefetchDuringRender(
@@ -270,6 +268,7 @@ final class TemplateRenderer
 	 * Renders a server-authored layout skeleton and describes its fixed fragments.
 	 *
 	 * @param array<string,list<array<string,mixed>>> $regionTrees
+	 *
 	 * @return array{html:string,revision:string,fragments:list<array<string,mixed>>}
 	 */
 	public function renderManifest(
@@ -292,8 +291,7 @@ final class TemplateRenderer
 		$inlinedRootSlots = [];
 		$orderedRegions = $regions;
 		$regionPriority = ['main' => 0, 'header' => 2];
-		usort($orderedRegions, static fn (array $left, array $right): int =>
-			($regionPriority[$left['role'] ?? ''] ?? 1) <=> ($regionPriority[$right['role'] ?? ''] ?? 1));
+		usort($orderedRegions, static fn (array $left, array $right): int => ($regionPriority[$left['role'] ?? ''] ?? 1) <=> ($regionPriority[$right['role'] ?? ''] ?? 1));
 		foreach ($orderedRegions as $region) {
 			$regionId = (string) ($region['id'] ?? '');
 			if ('' === $regionId) {
@@ -406,7 +404,6 @@ final class TemplateRenderer
 	 * Renders exactly one API-authorized region, shell, or planned widget fragment.
 	 *
 	 * @param array<string,list<array<string,mixed>>> $regionTrees
-	 * @return PageFragmentResult|null
 	 */
 	public function renderFragment(
 		Template $template,
@@ -486,15 +483,15 @@ final class TemplateRenderer
 					'styles' => $fragmentContext->customCssCollector?->fragments($fragmentContext->editorMode) ?? [],
 				];
 			};
-			$rendered = null !== $this->renderedFragmentCache
-				? $this->renderedFragmentCache->remember($widgetEntry['node'], $context, $revision, $id, $renderWidget)
-				: $renderWidget(new RenderCacheTagCollector());
+			$rendered = null !== $this->renderedFragmentCache ?
+				$this->renderedFragmentCache->remember($widgetEntry['node'], $context, $revision, $id, $renderWidget) :
+				$renderWidget(new RenderCacheTagCollector());
 			$html = $rendered['html'];
 			$styles = $rendered['styles'];
 		} else {
 			$normalizedTree = is_array($tree) ? array_values(array_filter($tree, 'is_array')) : [];
-			if (null !== $this->fiberTaskRunner
-				&& null === $this->inlinedWidgetSlots($kind, $resolvedId, $normalizedTree, $context, $widgetPlan)) {
+			if (null !== $this->fiberTaskRunner &&
+				null === $this->inlinedWidgetSlots($kind, $resolvedId, $normalizedTree, $context, $widgetPlan)) {
 				$fragmentTrees = 'region' === $kind ? [$resolvedId => $normalizedTree] : ['shell' => $normalizedTree];
 				$noopRender = static function (BlockRenderContext $ctx): void {};
 				foreach ($this->renderPrefetchers as $prefetcher) {
@@ -510,7 +507,7 @@ final class TemplateRenderer
 	}
 
 	/**
-	 * @param array<string,list<array<string,mixed>>> $shells
+	 * @param array<string,list<array<string,mixed>>>                                          $shells
 	 * @param array{node:array<string,mixed>,path:string,root_kind:string,root_id:string}|null $widgetEntry
 	 */
 	private function fragmentProfilerLabel(Template $template, string $kind, string $id, array $shells, ?array $widgetEntry): string
@@ -580,6 +577,7 @@ final class TemplateRenderer
 	/**
 	 * @param array<string,list<array<string,mixed>>> $regionTrees
 	 * @param array<string,list<array<string,mixed>>> $shells
+	 *
 	 * @return list<array{kind:string,id:string,role:string,tree:list<array<string,mixed>>}>
 	 */
 	private function widgetRoots(Template $template, array $regionTrees, array $shells): array
@@ -587,8 +585,7 @@ final class TemplateRenderer
 		$roots = [];
 		$regions = $template->getRegions();
 		$regionPriority = ['main' => 0, 'header' => 2];
-		usort($regions, static fn (array $left, array $right): int =>
-			($regionPriority[$left['role'] ?? ''] ?? 1) <=> ($regionPriority[$right['role'] ?? ''] ?? 1));
+		usort($regions, static fn (array $left, array $right): int => ($regionPriority[$left['role'] ?? ''] ?? 1) <=> ($regionPriority[$right['role'] ?? ''] ?? 1));
 		foreach ($regions as $region) {
 			$id = (string) ($region['id'] ?? '');
 			if ('' === $id) {
@@ -649,6 +646,7 @@ final class TemplateRenderer
 
 	/**
 	 * @param array<string,list<array<string,mixed>>> $shells
+	 *
 	 * @return array<string,list<string>>
 	 */
 	private function renderShells(BlockRenderContext $context, array $shells): array
@@ -678,6 +676,7 @@ final class TemplateRenderer
 	 * extra empty region/shell fragment request.
 	 *
 	 * @param list<array<string,mixed>> $tree
+	 *
 	 * @return list<string>|null
 	 */
 	private function inlinedWidgetSlots(
@@ -744,9 +743,9 @@ final class TemplateRenderer
 			}
 			$prefetched = $this->syncedComponentResolver->prefetchForNodes($allRoots, $context)->prefetchedSyncedComponents;
 			foreach ($prefetched as $id => $entry) {
-				$syncedFingerprints[$id] = null === $entry
-					? null
-					: [
+				$syncedFingerprints[$id] = null === $entry ?
+					null :
+					[
 						$entry['nodes'],
 						$entry['published'],
 						$context->editorMode ? $entry['title'] : null,
@@ -773,6 +772,7 @@ final class TemplateRenderer
 			'editor_mode' => $context->editorMode,
 			'can_edit' => $context->canEdit,
 		];
+
 		return hash('sha256', serialize($snapshot));
 	}
 

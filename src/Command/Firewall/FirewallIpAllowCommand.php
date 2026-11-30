@@ -26,12 +26,12 @@ final class FirewallIpAllowCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addArgument('cidr', InputArgument::REQUIRED, 'IPv4/IPv6 address or CIDR range.')
-			->addOption('site', null, InputOption::VALUE_REQUIRED, 'Site ID for a site-scoped rule; 0 for global.', '0')
-			->addOption('reason', null, InputOption::VALUE_REQUIRED, 'Operator-facing reason stored with the rule.', '')
-			->addOption('priority', null, InputOption::VALUE_REQUIRED, 'Lower values are evaluated first.', '0')
-			->addOption('required', null, InputOption::VALUE_NONE, 'Make the rule required so sites cannot override it.');
+		$this->
+			addArgument('cidr', InputArgument::REQUIRED, 'IPv4/IPv6 address or CIDR range.')->
+			addOption('site', null, InputOption::VALUE_REQUIRED, 'Site ID for a site-scoped rule; 0 for global.', '0')->
+			addOption('reason', null, InputOption::VALUE_REQUIRED, 'Operator-facing reason stored with the rule.', '')->
+			addOption('priority', null, InputOption::VALUE_REQUIRED, 'Lower values are evaluated first.', '0')->
+			addOption('required', null, InputOption::VALUE_NONE, 'Make the rule required so sites cannot override it.');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

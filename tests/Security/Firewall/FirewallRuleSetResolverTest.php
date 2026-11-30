@@ -6,6 +6,7 @@ namespace iikiti\CMS\Tests\Security\Firewall;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Security\Firewall\Condition\RequestMatchCondition;
 use iikiti\CMS\Security\Firewall\CoreFirewallRules;
 use iikiti\CMS\Security\Firewall\FirewallConditionRegistry;
 use iikiti\CMS\Security\Firewall\FirewallRulePackSourceInterface;
@@ -15,7 +16,6 @@ use iikiti\CMS\Security\Firewall\FirewallRuleSetCache;
 use iikiti\CMS\Security\Firewall\FirewallRuleSetResolver;
 use iikiti\CMS\Security\Firewall\FirewallRuleValidator;
 use iikiti\CMS\Security\Firewall\FirewallSitePolicyStore;
-use iikiti\CMS\Security\Firewall\Condition\RequestMatchCondition;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -29,7 +29,7 @@ final class FirewallRuleSetResolverTest extends TestCase
 		$validator = new FirewallRuleValidator($conditionRegistry);
 		$cache = new FirewallRuleSetCache(new ArrayAdapter(), new NullLogger());
 		$keyPair = sodium_crypto_sign_keypair();
-		$source = new class (base64_encode(sodium_crypto_sign_publickey($keyPair))) implements FirewallRulePackSourceInterface {
+		$source = new class(base64_encode(sodium_crypto_sign_publickey($keyPair))) implements FirewallRulePackSourceInterface {
 			public function __construct(private readonly string $publicKey)
 			{
 			}

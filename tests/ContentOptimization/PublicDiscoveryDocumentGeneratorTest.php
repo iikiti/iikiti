@@ -7,7 +7,6 @@ namespace iikiti\CMS\Tests\ContentOptimization;
 use Doctrine\Persistence\ManagerRegistry;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Application;
-use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\PageRepository;
@@ -21,7 +20,6 @@ use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
 use iikiti\Extension\ContentOptimization\Service\ContentOptimizationSettings;
 use iikiti\Extension\ContentOptimization\Service\PageSeoSettingsNormalizer;
 use iikiti\Extension\ContentOptimization\Service\PublicDiscoveryDocumentGenerator;
-use iikiti\Extension\ContentOptimization\Service\SeoMetadataResolver;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
@@ -208,6 +206,7 @@ final class PublicDiscoveryDocumentGeneratorTest extends TestCase
 		$pages->expects(self::exactly(2))->method('findSitemapBatchForSite')->willReturnCallback(
 			static function (int $siteId, int $afterId, int $limit) use ($batch1, &$calls): array {
 				$calls[] = [$siteId, $afterId, $limit];
+
 				return 0 === $afterId ? $batch1 : [['id' => 1001, 'slug' => 'page-1001', 'settings' => []]];
 			},
 		);

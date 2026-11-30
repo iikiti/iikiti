@@ -69,9 +69,9 @@ final class FfmpegMediaProcessor implements DigitalAssetProcessorInterface
 	{
 		$normalized = strtolower(trim($mimePattern));
 
-		return 'video/*' === $normalized
-			|| 'audio/*' === $normalized
-			|| isset(self::EXTENSION_MAP[$normalized]);
+		return 'video/*' === $normalized ||
+			'audio/*' === $normalized ||
+			isset(self::EXTENSION_MAP[$normalized]);
 	}
 
 	public function process(AbstractDigitalAsset $asset, AssetWorkflowDefinition $workflow): void
@@ -143,9 +143,9 @@ final class FfmpegMediaProcessor implements DigitalAssetProcessorInterface
 			return 0.0;
 		}
 
-		$percent = is_int($rawPercent) || is_float($rawPercent) || (is_string($rawPercent) && is_numeric($rawPercent))
-			? (float) $rawPercent
-			: 10.0;
+		$percent = is_int($rawPercent) || is_float($rawPercent) || (is_string($rawPercent) && is_numeric($rawPercent)) ?
+			(float) $rawPercent :
+			10.0;
 		if (!is_finite($percent)) {
 			$percent = 10.0;
 		}

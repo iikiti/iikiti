@@ -111,11 +111,7 @@ final class DigitalAssetVersionManager
 		$mimeType = strtolower(trim($mimeType));
 
 		if (!$allowMimeChange && self::mimeFamily($asset->getMimeType()) !== self::mimeFamily($mimeType)) {
-			throw new \InvalidArgumentException(sprintf(
-				'Replacement MIME type "%s" does not match existing asset MIME family "%s". Set allowMimeChange=true to override.',
-				$mimeType,
-				self::mimeFamily($asset->getMimeType()),
-			));
+			throw new \InvalidArgumentException(sprintf('Replacement MIME type "%s" does not match existing asset MIME family "%s". Set allowMimeChange=true to override.', $mimeType, self::mimeFamily($asset->getMimeType())));
 		}
 
 		$size = $file->getSize();
@@ -248,9 +244,9 @@ final class DigitalAssetVersionManager
 		$previousVersion = $asset->getCurrentVersion();
 		$maxVersion = $this->versions->findMaxVersionNumber($asset);
 		$nextVersion = max($previousVersion, $maxVersion) + 1;
-		$resolvedNote = null !== $changeNote && '' !== trim($changeNote)
-			? trim($changeNote)
-			: sprintf('Rolled back to v%d', $versionNumber);
+		$resolvedNote = null !== $changeNote && '' !== trim($changeNote) ?
+			trim($changeNote) :
+			sprintf('Rolled back to v%d', $versionNumber);
 
 		$newVersion = new DigitalAssetVersion(
 			asset: $asset,
@@ -346,9 +342,9 @@ final class DigitalAssetVersionManager
 		?string $createdByLabel = null,
 	): array {
 		$assetId = $asset->getId();
-		$downloadUrl = null !== $assetId
-			? sprintf('/api/admin/assets/%s/versions/%d/download', (string) $assetId, $version->getVersionNumber())
-			: null;
+		$downloadUrl = null !== $assetId ?
+			sprintf('/api/admin/assets/%s/versions/%d/download', (string) $assetId, $version->getVersionNumber()) :
+			null;
 
 		return [
 			'versionNumber' => $version->getVersionNumber(),
@@ -457,9 +453,9 @@ final class DigitalAssetVersionManager
 				durationMs: $asset->getDurationMs(),
 				changeNote: null,
 				createdById: DigitalAssetVersion::normalizeCreatedById($asset->getCreatorId()),
-				createdAt: $asset->getCreatedDate() instanceof \DateTimeImmutable
-					? $asset->getCreatedDate()
-					: new \DateTimeImmutable(),
+				createdAt: $asset->getCreatedDate() instanceof \DateTimeImmutable ?
+					$asset->getCreatedDate() :
+					new \DateTimeImmutable(),
 			);
 			$this->entityManager->persist($baseline);
 
@@ -517,9 +513,9 @@ final class DigitalAssetVersionManager
 				continue;
 			}
 			$props = $user->getProperties();
-			$name = $props->get('name')?->getValue()
-				?? $props->get('username')?->getValue()
-				?? ($user->getEmails()[0] ?? null);
+			$name = $props->get('name')?->getValue() ??
+				$props->get('username')?->getValue() ??
+				($user->getEmails()[0] ?? null);
 			if (is_string($name) && '' !== trim($name)) {
 				$labels[$key] = trim($name);
 			}

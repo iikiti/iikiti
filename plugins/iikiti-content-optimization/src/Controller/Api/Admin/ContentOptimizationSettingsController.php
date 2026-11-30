@@ -166,9 +166,9 @@ final class ContentOptimizationSettingsController
 
 	private function isPluginEnabledOnSite(Site $site): bool
 	{
-		return null !== $this->activationChecker
-			? $this->activationChecker->isActiveForSite(ContentOptimizationSettings::PLUGIN_SLUG, $site)
-			: in_array(ContentOptimizationSettings::PLUGIN_SLUG, $site->getEnabledPlugins(), true);
+		return null !== $this->activationChecker ?
+			$this->activationChecker->isActiveForSite(ContentOptimizationSettings::PLUGIN_SLUG, $site) :
+			in_array(ContentOptimizationSettings::PLUGIN_SLUG, $site->getEnabledPlugins(), true);
 	}
 
 	private function recordActivationTransition(Site $site, bool $enabled): void

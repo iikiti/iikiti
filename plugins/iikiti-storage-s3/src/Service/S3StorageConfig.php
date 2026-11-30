@@ -358,9 +358,9 @@ final readonly class S3StorageConfig
 
 	public static function allowsPrivateEndpoints(): bool
 	{
-		$raw = $_ENV[self::ALLOW_PRIVATE_ENDPOINTS_ENV]
-			?? $_SERVER[self::ALLOW_PRIVATE_ENDPOINTS_ENV]
-			?? getenv(self::ALLOW_PRIVATE_ENDPOINTS_ENV);
+		$raw = $_ENV[self::ALLOW_PRIVATE_ENDPOINTS_ENV] ??
+			$_SERVER[self::ALLOW_PRIVATE_ENDPOINTS_ENV] ??
+			getenv(self::ALLOW_PRIVATE_ENDPOINTS_ENV);
 
 		if (is_bool($raw)) {
 			return $raw;
@@ -404,32 +404,24 @@ final readonly class S3StorageConfig
 			return $trimmed;
 		}
 
-		$host = str_starts_with($rawHost, '[') && str_ends_with($rawHost, ']')
-			? substr($rawHost, 1, -1)
-			: $rawHost;
+		$host = str_starts_with($rawHost, '[') && str_ends_with($rawHost, ']') ?
+			substr($rawHost, 1, -1) :
+			$rawHost;
 
 		if (
-			'localhost' === $host
-			|| str_ends_with($host, '.localhost')
-			|| str_ends_with($host, '.local')
-			|| str_ends_with($host, '.internal')
-			|| str_ends_with($host, '.localdomain')
-			|| str_ends_with($host, '.home.arpa')
+			'localhost' === $host ||
+			str_ends_with($host, '.localhost') ||
+			str_ends_with($host, '.local') ||
+			str_ends_with($host, '.internal') ||
+			str_ends_with($host, '.localdomain') ||
+			str_ends_with($host, '.home.arpa')
 		) {
-			throw new \InvalidArgumentException(sprintf(
-				'Field "%s" cannot target localhost or internal hostnames unless %s=true is set.',
-				$field,
-				self::ALLOW_PRIVATE_ENDPOINTS_ENV,
-			));
+			throw new \InvalidArgumentException(sprintf('Field "%s" cannot target localhost or internal hostnames unless %s=true is set.', $field, self::ALLOW_PRIVATE_ENDPOINTS_ENV));
 		}
 
 		if (false !== filter_var($host, FILTER_VALIDATE_IP)) {
 			if (!self::isPublicIp($host)) {
-				throw new \InvalidArgumentException(sprintf(
-					'Field "%s" cannot target private, loopback, link-local, or reserved IP addresses unless %s=true is set.',
-					$field,
-					self::ALLOW_PRIVATE_ENDPOINTS_ENV,
-				));
+				throw new \InvalidArgumentException(sprintf('Field "%s" cannot target private, loopback, link-local, or reserved IP addresses unless %s=true is set.', $field, self::ALLOW_PRIVATE_ENDPOINTS_ENV));
 			}
 
 			return $trimmed;
@@ -456,10 +448,7 @@ final readonly class S3StorageConfig
 			}
 			foreach ($resolvedIps as $ip) {
 				if (!self::isPublicIp($ip)) {
-					throw new \InvalidArgumentException(sprintf(
-						'Field "%s" resolves to a private, loopback, link-local, or reserved IP address.',
-						$field,
-					));
+					throw new \InvalidArgumentException(sprintf('Field "%s" resolves to a private, loopback, link-local, or reserved IP address.', $field));
 				}
 			}
 		}

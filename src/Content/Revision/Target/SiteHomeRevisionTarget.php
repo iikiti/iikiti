@@ -12,7 +12,6 @@ use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
-use iikiti\CMS\Repository\ObjectRepository;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsHandlerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 

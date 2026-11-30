@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Web\BlockEditor\Render;
 
-use iikiti\Extension\Embeds\Embed\EmbedResolver;
+use iikiti\CMS\Tests\Support\IconResolverFactory;
 use iikiti\CMS\Web\BlockEditor\Query\QueryExecutor;
 use iikiti\CMS\Web\BlockEditor\Twig\BlockTwigExtension;
 use iikiti\CMS\Web\Icon\IconFontAssets;
-use iikiti\CMS\Tests\Support\IconResolverFactory;
+use iikiti\Extension\Embeds\Embed\EmbedResolver;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;

@@ -34,10 +34,6 @@ final class UnknownDbObjectGuardListener
 			return;
 		}
 
-		throw new \LogicException(sprintf(
-			'Cannot %s UnknownDbObject of original type "%s" because its owning plugin subtype is not loaded.',
-			$operation,
-			$entity->getOriginalType(),
-		));
+		throw new \LogicException(sprintf('Cannot %s UnknownDbObject of original type "%s" because its owning plugin subtype is not loaded.', $operation, $entity->getOriginalType()));
 	}
 }

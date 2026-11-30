@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Web\BlockEditor;
 
-use InvalidArgumentException;
 use iikiti\CMS\Web\BlockEditor\DelegatingCustomCssCompiler;
 use iikiti\CMS\Web\BlockEditor\PlainCssCompiler;
 use iikiti\Extension\CustomCss\Css\CustomCssCompiler;
@@ -37,11 +36,11 @@ final class CustomCssCompilerTest extends TestCase
 		try {
 			$compiler->validate('color red;');
 			self::fail('Invalid CSS should throw.');
-		} catch (InvalidArgumentException $error) {
+		} catch (\InvalidArgumentException $error) {
 			self::assertNotSame('', $error->getMessage());
 		}
 
-		$this->expectException(InvalidArgumentException::class);
+		$this->expectException(\InvalidArgumentException::class);
 		$compiler->validate(str_repeat('a', 100_001));
 	}
 
@@ -53,7 +52,7 @@ final class CustomCssCompilerTest extends TestCase
 		self::assertSame('@media(min-width: 768px){.box{margin: 0;}}', $compiler->compileScoped('margin: 0;', '.box', 768));
 		self::assertSame('.box{content: "}"; /* { */}', $compiler->compileScoped('content: "}"; /* { */', '.box'));
 
-		$this->expectException(InvalidArgumentException::class);
+		$this->expectException(\InvalidArgumentException::class);
 		$compiler->validate('body { color: red;');
 	}
 
@@ -68,7 +67,7 @@ final class CustomCssCompilerTest extends TestCase
 		$fallbackOnly = new DelegatingCustomCssCompiler(new PlainCssCompiler(), []);
 		self::assertSame('body.iikiti-page-id--7{color: red;}', $fallbackOnly->compileScoped('color: red;', 'body.iikiti-page-id--7'));
 
-		$this->expectException(InvalidArgumentException::class);
+		$this->expectException(\InvalidArgumentException::class);
 		$pluginBacked->compileScoped('color: red;', '.card', -1);
 	}
 }

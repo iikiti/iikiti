@@ -29,11 +29,11 @@ final class PreviewLinksRevokeCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addArgument('target', InputArgument::REQUIRED, 'Token ID (or object type when --all is set)')
-			->addArgument('id', InputArgument::OPTIONAL, 'Object ID (required when --all is set)')
-			->addOption('all', null, InputOption::VALUE_NONE, 'Revoke all active preview links for <type> <id>')
-			->addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks');
+		$this->
+			addArgument('target', InputArgument::REQUIRED, 'Token ID (or object type when --all is set)')->
+			addArgument('id', InputArgument::OPTIONAL, 'Object ID (required when --all is set)')->
+			addOption('all', null, InputOption::VALUE_NONE, 'Revoke all active preview links for <type> <id>')->
+			addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

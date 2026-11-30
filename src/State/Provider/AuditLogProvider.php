@@ -3,8 +3,8 @@
 namespace iikiti\CMS\State\Provider;
 
 use ApiPlatform\Metadata\Operation;
-use ApiPlatform\State\ProviderInterface;
 use ApiPlatform\State\Pagination\TraversablePaginator;
+use ApiPlatform\State\ProviderInterface;
 use iikiti\CMS\ApiResource\AuditLogResource;
 use iikiti\CMS\Entity\AuditLogEntry;
 use iikiti\CMS\Repository\AuditLogEntryRepository;
@@ -36,30 +36,30 @@ readonly class AuditLogProvider implements ProviderInterface
 		$offset = ($page - 1) * $itemsPerPage;
 
 		// Only top-level events are listed; their sub-events are attached per row.
-		$qb = $this->auditLogRepository->createQueryBuilder('l')
-			->andWhere('l.parent IS NULL')
-			->orderBy('l.createdAt', 'DESC')
-			->setMaxResults($itemsPerPage)
-			->setFirstResult($offset);
+		$qb = $this->auditLogRepository->createQueryBuilder('l')->
+			andWhere('l.parent IS NULL')->
+			orderBy('l.createdAt', 'DESC')->
+			setMaxResults($itemsPerPage)->
+			setFirstResult($offset);
 
 		if (isset($filters['actorType'])) {
-			$qb->andWhere('l.actorType = :actorType')
-				->setParameter('actorType', $filters['actorType']);
+			$qb->andWhere('l.actorType = :actorType')->
+				setParameter('actorType', $filters['actorType']);
 		}
 
 		if (isset($filters['action'])) {
-			$qb->andWhere('l.action = :action')
-				->setParameter('action', $filters['action']);
+			$qb->andWhere('l.action = :action')->
+				setParameter('action', $filters['action']);
 		}
 
 		if (isset($filters['objectType'])) {
-			$qb->andWhere('l.objectType = :objectType')
-				->setParameter('objectType', $filters['objectType']);
+			$qb->andWhere('l.objectType = :objectType')->
+				setParameter('objectType', $filters['objectType']);
 		}
 
 		if (isset($filters['actorId'])) {
-			$qb->andWhere('l.userId = :userId')
-				->setParameter('userId', $filters['actorId']);
+			$qb->andWhere('l.userId = :userId')->
+				setParameter('userId', $filters['actorId']);
 		}
 
 		$results = $qb->getQuery()->getResult();

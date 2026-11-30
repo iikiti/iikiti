@@ -59,9 +59,9 @@ final class FragmentTwigExtension
 					throw new \InvalidArgumentException(sprintf('Inline fragment "%s" cannot depend on a non-inline or undeclared fragment.', $key));
 				}
 				$collector->declare($provider, $params, ['delivery' => 'inline', 'key' => $key, 'dependsOn' => $dependsOn]);
-			} elseif ('server' === $delivery
-				&& $fragments->isInlineable($provider, $baseContext->site)
-				&& $collector->canInline($dependsOn)) {
+			} elseif ('server' === $delivery &&
+				$fragments->isInlineable($provider, $baseContext->site) &&
+				$collector->canInline($dependsOn)) {
 				$collector->declare($provider, $params, ['delivery' => 'inline', 'key' => $key, 'dependsOn' => $dependsOn]);
 			} else {
 				return $collector->declare($provider, $params, $options + ['key' => $key]);

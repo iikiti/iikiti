@@ -6,8 +6,8 @@ namespace iikiti\CMS\Tests\Controller\Api\Editor;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
-use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Controller\Api\Editor\EditorStateController;
+use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
@@ -17,7 +17,6 @@ use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Security\PermissionChecker;
 use iikiti\CMS\Service\DigitalAssetAccessPolicy;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsManager;
-use iikiti\CMS\Web\Template\TemplateResolver;
 use iikiti\CMS\Workflow\Policy\WorkflowAccessPolicy;
 use iikiti\Extension\ContentOptimization\Security\HomepageSeoAccessPolicy;
 use iikiti\Extension\ContentOptimization\Service\ContentOptimizationSettings;
@@ -66,8 +65,10 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 			static function (User $u, string $type, string $action, ?DbObject $obj = null) use (&$observedObject): bool {
 				if ('Template' === $type && 'publish' === $action) {
 					$observedObject = $obj;
+
 					return true;
 				}
+
 				return false;
 			},
 		);

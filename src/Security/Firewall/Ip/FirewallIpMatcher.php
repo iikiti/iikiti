@@ -62,7 +62,7 @@ final class FirewallIpMatcher
 			}
 		}
 
-		return new FirewallIpMatchResult($findings !== [] ? 'report' : 'none', null, $findings);
+		return new FirewallIpMatchResult([] !== $findings ? 'report' : 'none', null, $findings);
 	}
 
 	/**

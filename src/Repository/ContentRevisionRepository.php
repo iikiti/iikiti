@@ -67,8 +67,8 @@ class ContentRevisionRepository extends ServiceEntityRepository
 		int $limit = 50,
 	): array {
 		$limit = max(1, min(100, $limit));
-		$qb = $this->createQueryBuilder('r')
-			->select(
+		$qb = $this->createQueryBuilder('r')->
+			select(
 				'r.id',
 				'r.siteId',
 				'r.targetType',
@@ -83,15 +83,15 @@ class ContentRevisionRepository extends ServiceEntityRepository
 				'r.changeNote',
 				'r.metadata',
 				'r.createdDate',
-			)
-			->where('r.siteId = :siteId')
-			->andWhere('r.targetType = :targetType')
-			->andWhere('r.targetId = :targetId')
-			->setParameter('siteId', $siteId)
-			->setParameter('targetType', $targetType)
-			->setParameter('targetId', $targetId)
-			->orderBy('r.revisionNumber', 'DESC')
-			->setMaxResults($limit + 1);
+			)->
+			where('r.siteId = :siteId')->
+			andWhere('r.targetType = :targetType')->
+			andWhere('r.targetId = :targetId')->
+			setParameter('siteId', $siteId)->
+			setParameter('targetType', $targetType)->
+			setParameter('targetId', $targetId)->
+			orderBy('r.revisionNumber', 'DESC')->
+			setMaxResults($limit + 1);
 
 		if (null !== $kind) {
 			$qb->andWhere('r.kind = :kind')->setParameter('kind', $kind->value);
@@ -127,9 +127,9 @@ class ContentRevisionRepository extends ServiceEntityRepository
 				'authorLabel' => null === $row['authorLabel'] ? null : (string) $row['authorLabel'],
 				'changeNote' => null === $row['changeNote'] ? null : (string) $row['changeNote'],
 				'metadata' => is_array($row['metadata'] ?? null) ? $row['metadata'] : null,
-				'createdDate' => $created instanceof \DateTimeInterface
-					? $created->format(\DateTimeInterface::ATOM)
-					: (string) $created,
+				'createdDate' => $created instanceof \DateTimeInterface ?
+					$created->format(\DateTimeInterface::ATOM) :
+					(string) $created,
 			];
 		}, $rows);
 

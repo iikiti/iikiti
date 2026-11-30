@@ -104,9 +104,9 @@ final readonly class FirewallAutomationSecretCipher
 
 	private function associatedData(string $keyId, string $context = ''): string
 	{
-		return '' === $context
-			? self::ASSOCIATED_DATA.':'.$keyId
-			: self::ASSOCIATED_DATA.':'.$keyId.':'.$context;
+		return '' === $context ?
+			self::ASSOCIATED_DATA.':'.$keyId :
+			self::ASSOCIATED_DATA.':'.$keyId.':'.$context;
 	}
 
 	private function legacyKey(): string

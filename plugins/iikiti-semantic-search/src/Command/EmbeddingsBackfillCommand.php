@@ -47,11 +47,11 @@ final class EmbeddingsBackfillCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addArgument('slug', InputArgument::OPTIONAL, 'Specific search index slug to backfill (defaults to all hybrid-enabled indexes).')
-			->addOption('sync', null, InputOption::VALUE_NONE, 'Process embeddings synchronously in this CLI process instead of queueing async jobs.')
-			->addOption('batch-size', null, InputOption::VALUE_REQUIRED, 'Batch size per page.', '25')
-			->addOption('force', null, InputOption::VALUE_NONE, 'Re-embed even if content_hash is unchanged.');
+		$this->
+			addArgument('slug', InputArgument::OPTIONAL, 'Specific search index slug to backfill (defaults to all hybrid-enabled indexes).')->
+			addOption('sync', null, InputOption::VALUE_NONE, 'Process embeddings synchronously in this CLI process instead of queueing async jobs.')->
+			addOption('batch-size', null, InputOption::VALUE_REQUIRED, 'Batch size per page.', '25')->
+			addOption('force', null, InputOption::VALUE_NONE, 'Re-embed even if content_hash is unchanged.');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int
@@ -96,8 +96,8 @@ final class EmbeddingsBackfillCommand extends Command
 
 		if (is_string($slugArg) && '' !== trim($slugArg)) {
 			$requestedSlug = strtolower(trim($slugArg));
-			$matchingIndex = $this->indexRepository->findBySlug($requestedSlug)
-				?? $this->indexRepository->findOneBy(['slug' => $requestedSlug, 'isEnabled' => true]);
+			$matchingIndex = $this->indexRepository->findBySlug($requestedSlug) ??
+				$this->indexRepository->findOneBy(['slug' => $requestedSlug, 'isEnabled' => true]);
 			if (null === $matchingIndex || !$matchingIndex->isEnabled()) {
 				$io->error(sprintf('Search index "%s" does not exist or is disabled.', $requestedSlug));
 
@@ -181,9 +181,9 @@ final class EmbeddingsBackfillCommand extends Command
 		$slugs = [];
 		foreach ($this->indexRepository->findBy(['isEnabled' => true]) as $index) {
 			$slug = $index->getSlug();
-			if ('postgresql_hybrid' === $index->getEngine()
-				|| true === $index->getOption('hybrid_enabled', false)
-				|| in_array(strtolower($slug), $config->hybridIndexSlugs, true)
+			if ('postgresql_hybrid' === $index->getEngine() ||
+				true === $index->getOption('hybrid_enabled', false) ||
+				in_array(strtolower($slug), $config->hybridIndexSlugs, true)
 			) {
 				$slugs[] = $slug;
 			}

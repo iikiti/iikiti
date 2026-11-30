@@ -6,8 +6,8 @@ namespace iikiti\CMS\Controller\Api\Admin;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Batch\CredentialRefreshRequired;
 use iikiti\CMS\Batch\BatchAccessPolicy;
+use iikiti\CMS\Batch\CredentialRefreshRequired;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Batch\BatchJob;
@@ -44,6 +44,7 @@ final class SiteTransferController extends AppController
 
 		return $this->json(['sites' => array_map(static function (Site $site): array {
 			$properties = $site->getProperties();
+
 			return ['id' => (string) $site->getId(), 'name' => $properties->get('name')?->getValue() ?? $properties->get(Site::DOMAIN_PROPERTY_KEY)?->getValue() ?? 'Site', 'domain' => $properties->get(Site::DOMAIN_PROPERTY_KEY)?->getValue() ?? ''];
 		}, $sites), 'canCreateSite' => $this->isGranted('ROLE_SUPER_ADMIN') || $this->isGranted('ROLE_SYSTEM')]);
 	}
@@ -218,6 +219,7 @@ final class SiteTransferController extends AppController
 		}
 		try {
 			$data = $request->toArray();
+
 			return $this->json(['manifest' => $imports->preview((string) ($data['sourceUrl'] ?? ''), (string) ($data['exportId'] ?? ''), (string) ($data['sourceToken'] ?? ''))]);
 		} catch (\InvalidArgumentException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -279,12 +281,14 @@ final class SiteTransferController extends AppController
 			$types = is_array($data['types'] ?? null) ? array_values($data['types']) : [];
 			$properties = is_array($data['properties'] ?? null) ? $data['properties'] : [];
 			$job = $imports->create($sourceUrl, $exportId, $sourceToken, $header, $types, $properties, $site, $user->getId() ?? throw new \LogicException('Admin user has no ID.'), (int) ($data['maxAttempts'] ?? 3));
+
 			return $this->json(['jobId' => (string) $job->getId(), 'status' => $job->getStatus(), 'total' => $job->getTotalItems(), 'destinationSiteId' => (string) $site->getId()], Response::HTTP_ACCEPTED);
 		} catch (\InvalidArgumentException $exception) {
 			if ($newSite && $site instanceof Site) {
 				$entityManager->remove($site);
 				$entityManager->flush();
 			}
+
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (CredentialRefreshRequired) {
 			if ($newSite && $site instanceof Site) {
@@ -294,6 +298,7 @@ final class SiteTransferController extends AppController
 					$entityManager->flush();
 				}
 			}
+
 			return $this->json(['error' => 'Source API token is expired or invalid.'], Response::HTTP_UNAUTHORIZED);
 		} catch (\Throwable) {
 			if ($newSite && $site instanceof Site) {
@@ -303,6 +308,7 @@ final class SiteTransferController extends AppController
 					$entityManager->flush();
 				}
 			}
+
 			return $this->json(['error' => 'Unable to create the site import job.'], Response::HTTP_BAD_GATEWAY);
 		} finally {
 			if ($lockAcquired && null !== $lock) {
@@ -332,6 +338,7 @@ final class SiteTransferController extends AppController
 			if (!$imports->refreshCredentials($id, $token)) {
 				return $this->json(['error' => 'Import job cannot be resumed.'], Response::HTTP_CONFLICT);
 			}
+
 			return $this->json(['resumed' => true]);
 		} catch (\Throwable) {
 			return $this->json(['error' => 'Source credentials were rejected.'], Response::HTTP_UNAUTHORIZED);
@@ -377,6 +384,13 @@ final class SiteTransferController extends AppController
 		return $user instanceof User && $this->isGranted('ROLE_ADMIN') ? $user : null;
 	}
 
-	private function forbidden(): JsonResponse { return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN); }
-	private function notFound(): JsonResponse { return $this->json(['error' => 'Not found'], Response::HTTP_NOT_FOUND); }
+	private function forbidden(): JsonResponse
+	{
+		return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+	}
+
+	private function notFound(): JsonResponse
+	{
+		return $this->json(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+	}
 }

@@ -32,9 +32,9 @@ final readonly class FirewallIpBanDeleteProcessor implements ProcessorInterface
 		$this->sudoMode?->requireRecentAuthentication();
 
 		// Site routes may only remove bans in the request-host site's scope, never another site's.
-		$siteScope = array_key_exists('siteId', $uriVariables)
-			? (string) FirewallSiteScope::assertCurrent($uriVariables)->getId()
-			: '0';
+		$siteScope = array_key_exists('siteId', $uriVariables) ?
+			(string) FirewallSiteScope::assertCurrent($uriVariables)->getId() :
+			'0';
 
 		$ban = $this->bans->find($uriVariables['id'] ?? '');
 		if (!$ban instanceof FirewallIpBan || (string) $ban->getSiteId() !== $siteScope) {

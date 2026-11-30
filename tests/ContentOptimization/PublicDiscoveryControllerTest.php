@@ -24,7 +24,6 @@ use iikiti\Extension\ContentOptimization\Controller\Page\PublicDiscoveryControll
 use iikiti\Extension\ContentOptimization\Service\ContentOptimizationSettings;
 use iikiti\Extension\ContentOptimization\Service\PageSeoSettingsNormalizer;
 use iikiti\Extension\ContentOptimization\Service\PublicDiscoveryDocumentGenerator;
-use iikiti\Extension\ContentOptimization\Service\SeoMetadataResolver;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -61,6 +60,7 @@ final class PublicDiscoveryControllerTest extends TestCase
 		$proxyCalls = 0;
 		$client = new MockHttpClient(static function () use (&$proxyCalls): MockResponse {
 			++$proxyCalls;
+
 			return new MockResponse('{}');
 		});
 		$controller = new PublicDiscoveryController($this->proxy($client), $this->generator(), 'full');

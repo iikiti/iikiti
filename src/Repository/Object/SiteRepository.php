@@ -84,17 +84,17 @@ class SiteRepository extends ObjectRepository
 		// Filter on alias `p` while eager-fetching the full property collection
 		// via a distinct alias `all_props` so Site::$properties is never truncated
 		// to only the `domain` property.
-		$qb = $this->createQueryBuilder('o')
-			->join(
+		$qb = $this->createQueryBuilder('o')->
+			join(
 				'o.properties',
 				'p',
 				Join::WITH,
 				'p.name = :name AND JSONB_CONTAINS(p.value, :value) = true',
-			)
-			->leftJoin('o.properties', 'all_props')
-			->addSelect('all_props')
-			->setParameter('name', Site::DOMAIN_PROPERTY_KEY)
-			->setParameter('value', json_encode($domain));
+			)->
+			leftJoin('o.properties', 'all_props')->
+			addSelect('all_props')->
+			setParameter('name', Site::DOMAIN_PROPERTY_KEY)->
+			setParameter('value', json_encode($domain));
 
 		return $this->_executeAndCache($qb, [
 			'operation' => 'findByDomain',

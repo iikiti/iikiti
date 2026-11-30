@@ -30,8 +30,8 @@ final class EmbeddingProviderRegistry
 
 	public function resolve(string $name): EmbeddingProviderInterface
 	{
-		return $this->providers[$name]
-			?? throw new EmbeddingProviderException(sprintf('Unknown embedding provider "%s".', $name));
+		return $this->providers[$name] ??
+			throw new EmbeddingProviderException(sprintf('Unknown embedding provider "%s".', $name));
 	}
 
 	/**

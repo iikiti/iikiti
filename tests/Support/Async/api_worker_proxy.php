@@ -158,8 +158,8 @@ while (microtime(true) < $hardDeadline) {
 			}
 		}
 
-		$finished = ($pair['backendEof'] && '' === $pair['toClient'])
-			|| ($pair['clientEof'] && '' === $pair['toClient']);
+		$finished = ($pair['backendEof'] && '' === $pair['toClient']) ||
+			($pair['clientEof'] && '' === $pair['toClient']);
 		if ($finished) {
 			@fclose($client);
 			@fclose($backend);

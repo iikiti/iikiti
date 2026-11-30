@@ -81,11 +81,11 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 		$container->setParameter('iikiti.plugins.errors', $this->pluginErrors);
 
 		if ($container->hasDefinition('error_handler.error_renderer.html') && $container->hasDefinition(CspNonceProvider::class)) {
-			$nonceClosure = (new Definition(\Closure::class))
-				->setFactory([CspNonceProvider::class, 'createResolver'])
-				->setArguments([new Reference(CspNonceProvider::class)]);
-			$container->getDefinition('error_handler.error_renderer.html')
-				->addMethodCall('setNonce', [$nonceClosure]);
+			$nonceClosure = (new Definition(\Closure::class))->
+				setFactory([CspNonceProvider::class, 'createResolver'])->
+				setArguments([new Reference(CspNonceProvider::class)]);
+			$container->getDefinition('error_handler.error_renderer.html')->
+				addMethodCall('setNonce', [$nonceClosure]);
 		}
 	}
 

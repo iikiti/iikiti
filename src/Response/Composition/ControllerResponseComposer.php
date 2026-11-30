@@ -8,7 +8,6 @@ use Dom\DocumentFragment;
 use iikiti\CMS\Async\FiberTaskRunner;
 use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use Jimbo2150\CssIndexedDom\IndexedDocumentFragment;
-use RuntimeException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -18,8 +17,7 @@ final class ControllerResponseComposer
 	public function __construct(
 		private readonly FiberTaskRunner $fiberTaskRunner,
 		private readonly ?AsyncResponseDataCollector $profiler = null,
-	)
-	{
+	) {
 	}
 
 	public function compose(ControllerResponsePlan $plan): Response
@@ -100,7 +98,7 @@ final class ControllerResponseComposer
 	{
 		$buffer = fopen('php://temp/maxmemory:2097152', 'w+b');
 		if (false === $buffer) {
-			throw new RuntimeException('Unable to allocate a text response buffer.');
+			throw new \RuntimeException('Unable to allocate a text response buffer.');
 		}
 
 		try {
@@ -113,7 +111,7 @@ final class ControllerResponseComposer
 				while ($offset < $contentLength) {
 					$written = fwrite($buffer, substr($entry['fragment']->value, $offset));
 					if (false === $written || 0 === $written) {
-						throw new RuntimeException('Unable to write a text response fragment.');
+						throw new \RuntimeException('Unable to write a text response fragment.');
 					}
 					$offset += $written;
 				}

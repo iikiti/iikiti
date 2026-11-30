@@ -39,9 +39,9 @@ final class BatchAccessPolicy
 
 	public function canAccessSchedule(User $user, BatchSchedule $schedule): bool
 	{
-		return 'global' === $schedule->getScope()
-			? $this->isGlobalAdmin($user)
-			: $this->canManageSite($user, $schedule->getSiteId());
+		return 'global' === $schedule->getScope() ?
+			$this->isGlobalAdmin($user) :
+			$this->canManageSite($user, $schedule->getSiteId());
 	}
 
 	public function canManageScope(User $user, string $scope, int|string|null $siteId): bool

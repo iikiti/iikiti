@@ -297,7 +297,7 @@ final class S3AssetStorageTest extends TestCase
 
 	public function testFlysystemBridgeStorageDelegatesOperationsSafely(): void
 	{
-		$adapter = new class () implements FlysystemAdapterInterface {
+		$adapter = new class implements FlysystemAdapterInterface {
 			/** @var array<string,string> */
 			private array $store = [];
 

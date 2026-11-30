@@ -212,7 +212,7 @@ final class AssetStreamResponseFactoryTest extends TestCase
 	 */
 	private function createInMemoryRemoteStorage(array $objects, bool $supportsTemporaryUrls = false): AssetStorageInterface
 	{
-		return new class ($objects, $supportsTemporaryUrls) implements AssetStorageInterface {
+		return new class($objects, $supportsTemporaryUrls) implements AssetStorageInterface {
 			/** @param array<string,string> $objects */
 			public function __construct(
 				private array $objects,

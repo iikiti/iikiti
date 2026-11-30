@@ -47,9 +47,9 @@ final readonly class FirewallTrustedAutomationProcessor implements ProcessorInte
 	{
 		$this->sudoMode?->requireRecentAuthentication();
 
-		$siteId = array_key_exists('siteId', $uriVariables)
-			? (FirewallSiteScope::assertCurrent($uriVariables)->getId() ?? self::GLOBAL_SITE_ID)
-			: self::GLOBAL_SITE_ID;
+		$siteId = array_key_exists('siteId', $uriVariables) ?
+			(FirewallSiteScope::assertCurrent($uriVariables)->getId() ?? self::GLOBAL_SITE_ID) :
+			self::GLOBAL_SITE_ID;
 
 		$isUpdate = isset($uriVariables['id']);
 		$automation = $isUpdate ? $this->findScoped($uriVariables['id'], $siteId) : new FirewallTrustedAutomation();

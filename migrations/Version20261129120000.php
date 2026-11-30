@@ -204,16 +204,16 @@ final class Version20261129120000 extends AbstractMigration
 		$directHash = hash('sha256', $directGraphJson);
 
 		$this->addSql(sprintf(
-			"INSERT INTO %s (workflow_key, name, owner_type, owner_key, current_version, is_enabled, is_archived, lock_version, created_at, updated_at) ".
+			'INSERT INTO %s (workflow_key, name, owner_type, owner_key, current_version, is_enabled, is_archived, lock_version, created_at, updated_at) '.
 			"VALUES ('content_publishing', 'Content Publishing', 'core', 'core', 1, true, false, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ".
-			"ON CONFLICT (owner_type, owner_key, workflow_key) DO NOTHING",
+			'ON CONFLICT (owner_type, owner_key, workflow_key) DO NOTHING',
 			$definitions,
 		));
 		$this->addSql(sprintf(
-			"INSERT INTO %s (definition_id, version, graph, policy_key, source_hash, created_at) ".
+			'INSERT INTO %s (definition_id, version, graph, policy_key, source_hash, created_at) '.
 			"SELECT d.id, 1, %s::jsonb, 'core.content_publishing', %s, CURRENT_TIMESTAMP FROM %s d ".
 			"WHERE d.owner_type = 'core' AND d.owner_key = 'core' AND d.workflow_key = 'content_publishing' ".
-			"ON CONFLICT (definition_id, version) DO NOTHING",
+			'ON CONFLICT (definition_id, version) DO NOTHING',
 			$versions,
 			$this->connection->quote($editorialGraphJson),
 			$this->connection->quote($editorialHash),
@@ -221,16 +221,16 @@ final class Version20261129120000 extends AbstractMigration
 		));
 
 		$this->addSql(sprintf(
-			"INSERT INTO %s (workflow_key, name, owner_type, owner_key, current_version, is_enabled, is_archived, lock_version, created_at, updated_at) ".
+			'INSERT INTO %s (workflow_key, name, owner_type, owner_key, current_version, is_enabled, is_archived, lock_version, created_at, updated_at) '.
 			"VALUES ('content_publishing_direct', 'Direct Publish (No Review)', 'core', 'core', 1, true, false, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ".
-			"ON CONFLICT (owner_type, owner_key, workflow_key) DO NOTHING",
+			'ON CONFLICT (owner_type, owner_key, workflow_key) DO NOTHING',
 			$definitions,
 		));
 		$this->addSql(sprintf(
-			"INSERT INTO %s (definition_id, version, graph, policy_key, source_hash, created_at) ".
+			'INSERT INTO %s (definition_id, version, graph, policy_key, source_hash, created_at) '.
 			"SELECT d.id, 1, %s::jsonb, 'core.content_publishing', %s, CURRENT_TIMESTAMP FROM %s d ".
 			"WHERE d.owner_type = 'core' AND d.owner_key = 'core' AND d.workflow_key = 'content_publishing_direct' ".
-			"ON CONFLICT (definition_id, version) DO NOTHING",
+			'ON CONFLICT (definition_id, version) DO NOTHING',
 			$versions,
 			$this->connection->quote($directGraphJson),
 			$this->connection->quote($directHash),
@@ -239,11 +239,11 @@ final class Version20261129120000 extends AbstractMigration
 
 		// Assign content_publishing to all existing sites.
 		$this->addSql(sprintf(
-			"INSERT INTO %s (definition_id, site_id) ".
-			"SELECT d.id, o.id FROM %s d CROSS JOIN %s o ".
+			'INSERT INTO %s (definition_id, site_id) '.
+			'SELECT d.id, o.id FROM %s d CROSS JOIN %s o '.
 			"WHERE d.owner_type = 'core' AND d.owner_key = 'core' AND d.workflow_key = 'content_publishing' ".
 			"AND lower(o.type) = 'site' ".
-			"ON CONFLICT (definition_id, site_id) DO NOTHING",
+			'ON CONFLICT (definition_id, site_id) DO NOTHING',
 			$assignments,
 			$definitions,
 			$objects,
@@ -251,10 +251,10 @@ final class Version20261129120000 extends AbstractMigration
 
 		// Global default policy (site_id = 0, object_type = '*') -> content_publishing.
 		$this->addSql(sprintf(
-			"INSERT INTO %s (site_id, object_type, default_workflow_definition_id, allowed_workflow_definition_ids, allow_editor_selection, lock_version, created_at, updated_at) ".
+			'INSERT INTO %s (site_id, object_type, default_workflow_definition_id, allowed_workflow_definition_ids, allow_editor_selection, lock_version, created_at, updated_at) '.
 			"SELECT 0, '*', d.id, jsonb_build_array(d.id), true, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM %s d ".
 			"WHERE d.owner_type = 'core' AND d.owner_key = 'core' AND d.workflow_key = 'content_publishing' ".
-			"ON CONFLICT (site_id, object_type) DO NOTHING",
+			'ON CONFLICT (site_id, object_type) DO NOTHING',
 			$policies,
 			$definitions,
 		));
@@ -266,10 +266,10 @@ final class Version20261129120000 extends AbstractMigration
 			$objects,
 		));
 		$this->addSql(sprintf(
-			"INSERT INTO %s (object_id, object_type, site_id, lifecycle_state, is_live, published_at, lock_version, created_at, updated_at) ".
+			'INSERT INTO %s (object_id, object_type, site_id, lifecycle_state, is_live, published_at, lock_version, created_at, updated_at) '.
 			"SELECT o.id, lower(o.type), o.site_id, 'published', true, o.created_date, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP ".
 			"FROM %s o WHERE lower(o.type) IN ('page', 'template', 'shell', 'lexeme') ".
-			"ON CONFLICT (object_id) DO NOTHING",
+			'ON CONFLICT (object_id) DO NOTHING',
 			$states,
 			$objects,
 		));

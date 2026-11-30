@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\SemanticSearch\Search;
 
 use Doctrine\DBAL\Exception\TableNotFoundException;
+use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Search\Entity\SearchIndex;
@@ -17,7 +18,6 @@ use iikiti\Extension\SemanticSearch\Embedding\QueryEmbeddingCache;
 use iikiti\Extension\SemanticSearch\Service\SemanticSearchConfig;
 use iikiti\Extension\SemanticSearch\Service\SemanticSearchConfigResolver;
 use iikiti\Extension\SemanticSearch\Service\VectorSchemaManager;
-use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
@@ -89,8 +89,8 @@ final class HybridSearchExecutor
 		$efSearch = max(100, min(1000, $chunkCandidateLimit));
 		$maxDistance = max(0.0, min(2.0, 1.0 - $config->minSimilarity));
 
-		$castType = $this->schemaManager->vectorCastType($config->dimensions, $capability)
-			?? sprintf('vector(%d)', $config->dimensions);
+		$castType = $this->schemaManager->vectorCastType($config->dimensions, $capability) ??
+			sprintf('vector(%d)', $config->dimensions);
 		$connection = $this->entityManager->getConnection();
 
 		// Literal provider/model/dimensions predicates match the partial HNSW index definition.
@@ -116,9 +116,9 @@ final class HybridSearchExecutor
 		);
 		$func = 'websearch_to_tsquery' === $params->queryType ? 'WEBSEARCH_TO_TSQUERY' : 'PLAINTO_TSQUERY';
 		$tsQueryExpr = sprintf("%s('%s', :query)", $func, $language);
-		$headlineSelect = $params->highlight
-			? ', '.$this->sqlHelper->buildHeadlineExpression($index, $language, $tsQueryExpr, 'indexed').' AS headline'
-			: '';
+		$headlineSelect = $params->highlight ?
+			', '.$this->sqlHelper->buildHeadlineExpression($index, $language, $tsQueryExpr, 'indexed').' AS headline' :
+			'';
 
 		$semanticCte = sprintf(
 			'semantic_chunks AS ('.

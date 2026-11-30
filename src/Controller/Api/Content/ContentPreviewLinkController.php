@@ -73,9 +73,9 @@ class ContentPreviewLinkController extends AppController
 			}
 			$revisionNumber = (int) $payload['revisionNumber'];
 		}
-		$previewAt = isset($payload['previewAt']) && is_string($payload['previewAt']) && '' !== trim($payload['previewAt'])
-			? trim($payload['previewAt'])
-			: null;
+		$previewAt = isset($payload['previewAt']) && is_string($payload['previewAt']) && '' !== trim($payload['previewAt']) ?
+			trim($payload['previewAt']) :
+			null;
 		$ttlSeconds = null;
 		if (isset($payload['ttlSeconds'])) {
 			if (!is_scalar($payload['ttlSeconds']) || !ctype_digit((string) $payload['ttlSeconds'])) {

@@ -52,9 +52,9 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 		if (!$site instanceof Site) {
 			return null;
 		}
-		$active = null !== $this->activationChecker
-			? $this->activationChecker->isActiveForSite(self::PLUGIN_SLUG, $site)
-			: in_array(self::PLUGIN_SLUG, $site->getEnabledPlugins(), true);
+		$active = null !== $this->activationChecker ?
+			$this->activationChecker->isActiveForSite(self::PLUGIN_SLUG, $site) :
+			in_array(self::PLUGIN_SLUG, $site->getEnabledPlugins(), true);
 		if (!$active) {
 			return null;
 		}
@@ -64,21 +64,21 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 		$pageTitle = $object instanceof Page ? $this->pageTitle($object, $request, $baseTitle) : $baseTitle;
 		$pageUrl = $this->pageUrl($request, $site);
 
-		$resolved = is_array($state['resolved_optimization'] ?? null)
-			? $state['resolved_optimization']
-			: $this->resolveOptimizationSettings($site, $editorMode);
+		$resolved = is_array($state['resolved_optimization'] ?? null) ?
+			$state['resolved_optimization'] :
+			$this->resolveOptimizationSettings($site, $editorMode);
 
 		$publishedPageSettings = is_array($state['published_page_settings'] ?? null) ? $state['published_page_settings'] : [];
-		$publishedHomeSettings = is_array($state['published_home_settings'] ?? null)
-			? $state['published_home_settings']
-			: ((true === ($state['home'] ?? false) && null === $object)
-				? $this->seoPageSettings($this->settingsManager->publishedSettings($site))
-				: []);
+		$publishedHomeSettings = is_array($state['published_home_settings'] ?? null) ?
+			$state['published_home_settings'] :
+			((true === ($state['home'] ?? false) && null === $object) ?
+				$this->seoPageSettings($this->settingsManager->publishedSettings($site)) :
+				[]);
 
 		$pageSettings = $editorMode ? [] : (
-			$object instanceof Page
-				? $publishedPageSettings
-				: (true === ($state['home'] ?? false) ? $publishedHomeSettings : [])
+			$object instanceof Page ?
+				$publishedPageSettings :
+				(true === ($state['home'] ?? false) ? $publishedHomeSettings : [])
 		);
 
 		$metadata = $this->seoMetadataResolver->resolve(
@@ -152,9 +152,9 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 		}
 
 		$jsonBlocks = [];
-		$consentActive = true === ($state['iikiti_consent_enabled'] ?? false)
-			|| (null !== $this->fragmentRuntime && $this->fragmentRuntime->isAvailable('consent-management.banner', $site))
-			|| (null !== $this->activationChecker && $this->activationChecker->isActiveForSite('consent-management', $site));
+		$consentActive = true === ($state['iikiti_consent_enabled'] ?? false) ||
+			(null !== $this->fragmentRuntime && $this->fragmentRuntime->isAvailable('consent-management.banner', $site)) ||
+			(null !== $this->activationChecker && $this->activationChecker->isActiveForSite('consent-management', $site));
 		if (null !== $this->analyticsDescriptorResolver) {
 			$analyticsConfig = $this->analyticsDescriptorResolver->resolve(
 				$site,
@@ -188,9 +188,9 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 		}
 
 		$application = $this->applications->hasCurrentApplication() ? $this->applications->getCurrent() : null;
-		$defaults = null === $application
-			? $this->settings->defaults()
-			: $this->settings->applicationDefaults($application);
+		$defaults = null === $application ?
+			$this->settings->defaults() :
+			$this->settings->applicationDefaults($application);
 		$overrides = $this->settings->siteOverrides($site);
 		$effective = $this->settings->resolve($defaults, $overrides)['effective'];
 
@@ -285,10 +285,10 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 		$domainUrl = is_string($domain) ? 'https://'.$domain : '';
 		$parsedDomain = '' !== $domainUrl ? parse_url($domainUrl) : false;
 		if (
-			!is_string($domain)
-			|| 1 !== preg_match('/^(?:\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::[0-9]{1,5})?$/iD', $domain)
-			|| false === $parsedDomain
-			|| false === filter_var($domainUrl, FILTER_VALIDATE_URL)
+			!is_string($domain) ||
+			1 !== preg_match('/^(?:\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::[0-9]{1,5})?$/iD', $domain) ||
+			false === $parsedDomain ||
+			false === filter_var($domainUrl, FILTER_VALIDATE_URL)
 		) {
 			return '';
 		}

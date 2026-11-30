@@ -46,9 +46,9 @@ final class VectorSchemaManagerTest extends TestCase
 		$connection->method('fetchAssociative')->willReturnCallback(static function () use (&$probeCalls): array {
 			++$probeCalls;
 
-			return 1 === $probeCalls
-				? ['default_version' => '0.8.0', 'installed_version' => null]
-				: ['default_version' => '0.8.0', 'installed_version' => '0.8.0'];
+			return 1 === $probeCalls ?
+				['default_version' => '0.8.0', 'installed_version' => null] :
+				['default_version' => '0.8.0', 'installed_version' => '0.8.0'];
 		});
 		$connection->method('fetchOne')->willReturnOnConsecutiveCalls(false, 1);
 		$connection->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$statements): int {

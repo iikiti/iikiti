@@ -17,10 +17,10 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
 use iikiti\CMS\Value\LocaleTag;
-use iikiti\CMS\Web\Fragment\PageFragmentResult;
 use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
 use iikiti\CMS\Web\BlockEditor\Render\CustomCssCollector;
+use iikiti\CMS\Web\Fragment\PageFragmentResult;
 use iikiti\CMS\Web\Template\TemplateRenderer;
 use iikiti\CMS\Web\Template\TemplateResolutionContext;
 use iikiti\CMS\Web\Template\TemplateResolver;
@@ -42,7 +42,7 @@ use Twig\Environment;
 final class PageRendering
 {
 	/**
-	 * @param iterable<PageRenderContributorInterface>          $renderContributors
+	 * @param iterable<PageRenderContributorInterface>            $renderContributors
 	 * @param iterable<EditorSettingsContextContributorInterface> $settingsContributors
 	 */
 	public function __construct(
@@ -79,12 +79,12 @@ final class PageRendering
 			resolutionContext: $state['resolution_context'],
 		);
 
-		$fontPaths = $this->iconFontAssets->shouldLink($state['can_edit'])
-			? $this->iconFontAssets->getStylesheetPaths()
-			: [];
-		$iconFont = [] !== $fontPaths
-			? $this->twig->render('base/_icon_font_link.twig', ['iikiti_icon_font_paths' => $fontPaths])
-			: '';
+		$fontPaths = $this->iconFontAssets->shouldLink($state['can_edit']) ?
+			$this->iconFontAssets->getStylesheetPaths() :
+			[];
+		$iconFont = [] !== $fontPaths ?
+			$this->twig->render('base/_icon_font_link.twig', ['iikiti_icon_font_paths' => $fontPaths]) :
+			'';
 		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="icon-font"]', $iconFont);
 
 		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="custom-css"]', $this->customCssHtml($customCss, $state['editor_mode']));
@@ -175,9 +175,9 @@ final class PageRendering
 			$state['region_trees'],
 			$state['resolution_context'],
 		);
-		$fontPaths = $this->iconFontAssets->shouldLink($state['can_edit'])
-			? $this->iconFontAssets->getStylesheetPaths()
-			: [];
+		$fontPaths = $this->iconFontAssets->shouldLink($state['can_edit']) ?
+			$this->iconFontAssets->getStylesheetPaths() :
+			[];
 		// Render the layout skeleton directly with Twig instead of parsing and
 		// re-serializing a temporary HTMLDocument on the API side.
 		$html = $this->baseLayout($request, $state, [
@@ -251,9 +251,9 @@ final class PageRendering
 			objectType: null === $object ? null : $object::class,
 			home: $home,
 		);
-		$template = ('template' === $preview?->objectType && $preview->targetObject instanceof Template)
-			? $preview->targetObject
-			: ($this->resolver->resolve($resolutionContext) ?? $this->defaultTemplate());
+		$template = ('template' === $preview?->objectType && $preview->targetObject instanceof Template) ?
+			$preview->targetObject :
+			($this->resolver->resolve($resolutionContext) ?? $this->defaultTemplate());
 		if (true === $request->attributes->get(ProfilerQueryDiagnostics::RENDER_CONTEXT_ENABLED_ATTRIBUTE)) {
 			$request->attributes->set(
 				ProfilerQueryDiagnostics::RENDER_CONTEXT_ATTRIBUTE,
@@ -273,13 +273,13 @@ final class PageRendering
 			}
 			$contentLocale = $parsedLocale?->getTag();
 		}
-		$settingsContext = null === $preview && !$forFragment && $canEdit
-			? $this->settingsContext($object, $template, $user, $home, $site, $request)
-			: null;
+		$settingsContext = null === $preview && !$forFragment && $canEdit ?
+			$this->settingsContext($object, $template, $user, $home, $site, $request) :
+			null;
 		if (is_array($settingsContext)) {
 			$settingsContext['contentLocale'] = $editorMode ? $contentLocale : null;
 			$settingsContext['supportedLocales'] = array_map(
-				static fn (\iikiti\CMS\Value\LocaleTag $t): string => (string) $t,
+				static fn (LocaleTag $t): string => (string) $t,
 				$site instanceof Site ? ($site->getSupportedContentLocales() ?? []) : [],
 			);
 		}
@@ -302,9 +302,9 @@ final class PageRendering
 			null;
 		$blocksDraft = $template->getBlocksDraft();
 		$blocks = $template->getBlocks();
-		$regionTrees = (null !== $preview && null !== $preview->templateBlocksOverride)
-			? $preview->templateBlocksOverride
-			: ($editorMode && null !== $blocksDraft && [] !== $blocksDraft ? $blocksDraft : (null !== $blocks && [] !== $blocks ? $blocks : []));
+		$regionTrees = (null !== $preview && null !== $preview->templateBlocksOverride) ?
+			$preview->templateBlocksOverride :
+			($editorMode && null !== $blocksDraft && [] !== $blocksDraft ? $blocksDraft : (null !== $blocks && [] !== $blocks ? $blocks : []));
 		if (null === $preview && $object instanceof Page && null !== $contentLocale) {
 			$localizedTree = $object->getDynamicBlocksForLocale($contentLocale, $editorMode);
 			if (is_array($localizedTree) && [] !== $localizedTree) {
@@ -325,23 +325,23 @@ final class PageRendering
 			}
 		}
 		$customCss = new CustomCssCollector();
-		$pageSettings = null !== $preview && $object instanceof Page
-			? ($preview->objectSettingsOverride ?? $this->settingsManager->publishedSettings($object))
-			: (!$forFragment && $object instanceof Page ?
+		$pageSettings = null !== $preview && $object instanceof Page ?
+			($preview->objectSettingsOverride ?? $this->settingsManager->publishedSettings($object)) :
+			(!$forFragment && $object instanceof Page ?
 				($editorMode && 'page' === ($settingsContext['type'] ?? null) ?
 					$settingsContext['values'] :
 					$this->settingsManager->publishedSettings($object)) :
 				[]);
 		$publishedPageSettings = !$forFragment && $object instanceof Page && !$editorMode ? $pageSettings : [];
-		$publishedHomeSettings = null !== $preview && $home && null === $object && null !== $site
-			? ($preview->homeSettingsOverride ?? $this->settingsManager->publishedSettings($site))
-			: (!$forFragment && $home && null === $object && null !== $site && !$editorMode ?
+		$publishedHomeSettings = null !== $preview && $home && null === $object && null !== $site ?
+			($preview->homeSettingsOverride ?? $this->settingsManager->publishedSettings($site)) :
+			(!$forFragment && $home && null === $object && null !== $site && !$editorMode ?
 				$this->settingsManager->publishedSettings($site) :
 				[]);
 		if ($includePageStyles) {
-			$templateSettings = (null !== $preview && null !== $preview->templateSettingsOverride)
-				? $preview->templateSettingsOverride
-				: ($editorMode && 'template' === ($settingsContext['type'] ?? null) ?
+			$templateSettings = (null !== $preview && null !== $preview->templateSettingsOverride) ?
+				$preview->templateSettingsOverride :
+				($editorMode && 'template' === ($settingsContext['type'] ?? null) ?
 					$settingsContext['values'] :
 					$this->settingsManager->publishedSettings($template));
 			$templateId = null !== $template->getId() ? (int) $template->getId() : null;
@@ -368,9 +368,9 @@ final class PageRendering
 			site: $site,
 			object: $object,
 			request: $request,
-			dynamicBlocks: (null !== $preview && null !== $preview->objectBlocksOverride)
-				? $preview->objectBlocksOverride
-				: $this->dynamicBlocksFor($object, $editorMode, $contentLocale),
+			dynamicBlocks: (null !== $preview && null !== $preview->objectBlocksOverride) ?
+				$preview->objectBlocksOverride :
+				$this->dynamicBlocksFor($object, $editorMode, $contentLocale),
 			customCssCollector: $customCss,
 			previewMode: null !== $preview,
 			previewAt: $preview?->previewAt,
@@ -497,7 +497,7 @@ final class PageRendering
 	private function publicLocale(Request $request): string
 	{
 		try {
-			return \iikiti\CMS\Value\LocaleTag::tryFromString(str_replace('_', '-', $request->getLocale()))?->getTag() ?? 'en';
+			return LocaleTag::tryFromString(str_replace('_', '-', $request->getLocale()))?->getTag() ?? 'en';
 		} catch (\InvalidArgumentException) {
 			return 'en';
 		}
@@ -636,10 +636,10 @@ final class PageRendering
 		$expires = htmlspecialchars($link->getExpiresAt()->format('Y-m-d H:i T'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 		return sprintf(
-			'<aside role="region" aria-label="Content preview banner" class="iikiti-preview-banner" style="position:sticky;top:0;z-index:2147483640;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 16px;background:#0f172a;color:#f8fafc;font:500 13px/1.4 system-ui,-apple-system,sans-serif;border-bottom:1px solid #334155">'
-			.'<span><strong>%s</strong> (%s #%d)%s%s</span>'
-			.'<span style="color:#cbd5e1;font-size:12px">Expires %s</span>'
-			.'</aside><style>@media print{.iikiti-preview-banner{display:none!important}}</style>',
+			'<aside role="region" aria-label="Content preview banner" class="iikiti-preview-banner" style="position:sticky;top:0;z-index:2147483640;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 16px;background:#0f172a;color:#f8fafc;font:500 13px/1.4 system-ui,-apple-system,sans-serif;border-bottom:1px solid #334155">'.
+			'<span><strong>%s</strong> (%s #%d)%s%s</span>'.
+			'<span style="color:#cbd5e1;font-size:12px">Expires %s</span>'.
+			'</aside><style>@media print{.iikiti-preview-banner{display:none!important}}</style>',
 			htmlspecialchars($modeLabel, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
 			htmlspecialchars($preview->objectType, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
 			$preview->objectId,

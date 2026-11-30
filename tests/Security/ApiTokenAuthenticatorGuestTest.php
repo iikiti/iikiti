@@ -141,8 +141,8 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 		$request->headers->set('X-AUTH-TOKEN', ApiToken::TOKEN_PREFIX.'proof-token');
 
 		$passport = $authenticator->authenticate($request);
-		$passport->getBadge(\Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge::class)
-			?->setUserLoader(static fn (): User => $user);
+		$passport->getBadge(\Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge::class)?->
+			setUserLoader(static fn (): User => $user);
 		$securityToken = $authenticator->createToken($passport, 'api');
 
 		self::assertSame($proofs, $securityToken->getAuthenticationProofs());

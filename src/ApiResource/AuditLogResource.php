@@ -28,10 +28,10 @@ use iikiti\CMS\State\Provider\AuditLogProvider;
 class AuditLogResource
 {
 	/**
-	 * @param list<AuditLogResource>                $subEvents
-	 * @param array<string,mixed>|null              $beforeState
-	 * @param array<string,mixed>|null              $afterState
-	 * @param array<string,mixed>                   $context
+	 * @param list<AuditLogResource>   $subEvents
+	 * @param array<string,mixed>|null $beforeState
+	 * @param array<string,mixed>|null $afterState
+	 * @param array<string,mixed>      $context
 	 */
 	public function __construct(
 		public ?int $id = null,
@@ -67,15 +67,15 @@ class AuditLogResource
 		}
 
 		return new self(
-			id: $entry->getId() === null ? null : (int) $entry->getId(),
-			userId: $entry->getUserId() === null ? null : (int) $entry->getUserId(),
+			id: null === $entry->getId() ? null : (int) $entry->getId(),
+			userId: null === $entry->getUserId() ? null : (int) $entry->getUserId(),
 			username: $entry->getUser()?->getUserIdentifier() ?? $entry->getUsernameSnapshot(),
 			summary: $entry->getSummary() ?? self::fallbackSummary($entry),
-			parentId: $entry->getParent()?->getId() === null ? null : (int) $entry->getParent()->getId(),
+			parentId: null === $entry->getParent()?->getId() ? null : (int) $entry->getParent()->getId(),
 			actorType: $entry->getActorType(),
 			action: $entry->getAction(),
 			objectType: $entry->getObjectType(),
-			objectId: $entry->getObjectId() === null ? null : (int) $entry->getObjectId(),
+			objectId: null === $entry->getObjectId() ? null : (int) $entry->getObjectId(),
 			beforeState: $entry->getBeforeState(),
 			afterState: $entry->getAfterState(),
 			context: $entry->getContext(),

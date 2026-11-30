@@ -12,7 +12,6 @@ use iikiti\CMS\Trait\MfaPreferencesTrait;
 use iikiti\CMS\Trait\PreferentialTrait;
 use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Value\TimeZone;
-use Override;
 use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
@@ -54,10 +53,10 @@ class User extends DbObject implements
 	}
 
 	/**
-     * Returns the identifier for this user (e.g. username or email address).
-     *
-     * @return non-empty-string
-     */
+	 * Returns the identifier for this user (e.g. username or email address).
+	 *
+	 * @return non-empty-string
+	 */
 	public const TIMEZONE_KEY = 'timezone';
 
 	/**
@@ -101,7 +100,7 @@ class User extends DbObject implements
 		$this->setPreferences($prefs);
 	}
 
-	#[Override]
+	#[\Override]
 	public function getUserIdentifier(): string
 	{
 		$username = $this->getUsername();
@@ -117,7 +116,7 @@ class User extends DbObject implements
 		return $this->getUserIdentifier();
 	}
 
-	#[Override]
+	#[\Override]
 	public function getRoles(bool $asEnum = false): array
 	{
 		$defaultRoles = UserRoleManager::getDefaultRoles();
@@ -142,30 +141,30 @@ class User extends DbObject implements
 		);
 	}
 
-	#[Override()]
+	#[\Override()]
 	public function getPassword(): ?string
 	{
-        return $this->getProperties()->get('password')?->getValue();
+		return $this->getProperties()->get('password')?->getValue();
 	}
 
 	/**
-     * Returns the identifier for this user (e.g. username or email address).
-     *
-     * @return ?non-empty-string
-     */
+	 * Returns the identifier for this user (e.g. username or email address).
+	 *
+	 * @return ?non-empty-string
+	 */
 	public function getUsername(): ?string
 	{
-        return $this->getProperties()->get('username')?->getValue();
+		return $this->getProperties()->get('username')?->getValue();
 	}
 
 	public function registeredToSite(string|int|null $siteId): bool
 	{
 		return !(null === $siteId) && count(
-                array_intersect_assoc(
-                    UserRoleManager::getAllRoles(),
-                    $this->getRegistrationRoles($siteId)
-                )
-            ) > 0;
+			array_intersect_assoc(
+				UserRoleManager::getAllRoles(),
+				$this->getRegistrationRoles($siteId)
+			)
+		) > 0;
 	}
 
 	/**

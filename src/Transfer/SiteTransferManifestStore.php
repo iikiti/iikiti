@@ -15,7 +15,7 @@ final class SiteTransferManifestStore
 	}
 
 	/** @param array<string,mixed> $header
-	 *  @param array<string,mixed> $record
+	 * @param array<string,mixed> $record
 	 */
 	public function append(int|string $exportId, array $header, array $record): void
 	{

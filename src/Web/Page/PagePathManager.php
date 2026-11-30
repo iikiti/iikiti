@@ -76,9 +76,9 @@ final readonly class PagePathManager
 		$siteId = (int) $page->getSiteId();
 		$slug = $this->validateSlugSegment($page->getSlug() ?? '');
 		$parentId = $page->getParentId();
-		$parent = null !== $parentId
-			? $this->pages->find($parentId, null, null, ['filterBySite' => false, 'filterByPublished' => false])
-			: null;
+		$parent = null !== $parentId ?
+			$this->pages->find($parentId, null, null, ['filterBySite' => false, 'filterByPublished' => false]) :
+			null;
 		if (null !== $parentId && !$parent instanceof Page) {
 			throw new \InvalidArgumentException(sprintf('Parent page #%d not found.', $parentId));
 		}

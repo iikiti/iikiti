@@ -92,16 +92,16 @@ final class AvMimeTypeProviderTest extends TestCase
 	public function testRespectsPluginActivationLazilyWithRegistryReset(): void
 	{
 		$active = false;
-		$toggleProvider = new class ($active) implements \iikiti\CMS\Storage\AssetMimeTypeProviderInterface {
+		$toggleProvider = new class($active) implements \iikiti\CMS\Storage\AssetMimeTypeProviderInterface {
 			public function __construct(private bool &$active)
 			{
 			}
 
 			public function getDefinitions(): array
 			{
-				return $this->active
-					? (new AvMimeTypeProvider())->getDefinitions()
-					: [];
+				return $this->active ?
+					(new AvMimeTypeProvider())->getDefinitions() :
+					[];
 			}
 		};
 

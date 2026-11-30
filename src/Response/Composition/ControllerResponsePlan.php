@@ -13,7 +13,7 @@ final readonly class ControllerResponsePlan
 {
 	/**
 	 * @param array<array-key,Promise> $operations
-	 * @param array<string,string> $headers
+	 * @param array<string,string>     $headers
 	 */
 	private function __construct(
 		public ResponseFragmentFormat $format,
@@ -27,7 +27,7 @@ final readonly class ControllerResponsePlan
 	}
 
 	/** @param array<array-key,Promise> $operations
-	 *  @param array<string,string> $headers
+	 * @param array<string,string> $headers
 	 */
 	public static function html(
 		string|HTMLDocument|IndexedHtmlDocument $documentSkeleton,
@@ -40,7 +40,7 @@ final readonly class ControllerResponsePlan
 	}
 
 	/** @param array<array-key,Promise> $operations
-	 *  @param array<string,string> $headers
+	 * @param array<string,string> $headers
 	 */
 	public static function jsonObject(
 		array $operations,
@@ -52,7 +52,7 @@ final readonly class ControllerResponsePlan
 	}
 
 	/** @param array<array-key,Promise> $operations
-	 *  @param array<string,string> $headers
+	 * @param array<string,string> $headers
 	 */
 	public static function jsonArray(
 		array $operations,
@@ -64,7 +64,7 @@ final readonly class ControllerResponsePlan
 	}
 
 	/** @param array<array-key,Promise> $operations
-	 *  @param array<string,string> $headers
+	 * @param array<string,string> $headers
 	 */
 	public static function text(
 		array $operations,

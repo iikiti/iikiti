@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\CustomCss\Css;
 
-use InvalidArgumentException;
 use iikiti\CMS\Web\BlockEditor\PluginCustomCssCompilerInterface;
 use ScssPhp\ScssPhp\Compiler;
 use ScssPhp\ScssPhp\OutputStyle;
 use ScssPhp\ScssPhp\Syntax;
-use Throwable;
 
 /** Validates, scopes and minifies author-entered CSS/SCSS. */
 final class CustomCssCompiler implements PluginCustomCssCompilerInterface
@@ -39,13 +37,13 @@ final class CustomCssCompiler implements PluginCustomCssCompilerInterface
 			return '';
 		}
 		if (strlen($source) > self::MAX_SOURCE_LENGTH) {
-			throw new InvalidArgumentException('Custom CSS exceeds the 100 KB limit.');
+			throw new \InvalidArgumentException('Custom CSS exceeds the 100 KB limit.');
 		}
 		if (null !== $minWidth && $minWidth < 0) {
-			throw new InvalidArgumentException('CSS media breakpoint width cannot be negative.');
+			throw new \InvalidArgumentException('CSS media breakpoint width cannot be negative.');
 		}
 		if (1 !== preg_match('/^[.#a-zA-Z0-9_\-\s>,\[\]="\\\\]+$/', $selector)) {
-			throw new InvalidArgumentException('The CSS scope selector is invalid.');
+			throw new \InvalidArgumentException('The CSS scope selector is invalid.');
 		}
 		$cacheKey = hash('sha256', $selector."\0".($minWidth ?? 'base')."\0".$source);
 		if (isset($this->compiled[$cacheKey])) {
@@ -67,12 +65,12 @@ final class CustomCssCompiler implements PluginCustomCssCompilerInterface
 			$this->compiled[$cacheKey] = $css;
 
 			return $css;
-		} catch (Throwable $error) {
-			throw new InvalidArgumentException($this->messageFor($error), previous: $error);
+		} catch (\Throwable $error) {
+			throw new \InvalidArgumentException($this->messageFor($error), previous: $error);
 		}
 	}
 
-	private function messageFor(Throwable $error): string
+	private function messageFor(\Throwable $error): string
 	{
 		$message = trim(preg_replace('/\s+/', ' ', $error->getMessage()) ?? 'Invalid CSS.');
 

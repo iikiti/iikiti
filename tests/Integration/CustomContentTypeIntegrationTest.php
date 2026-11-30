@@ -14,12 +14,12 @@ use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Plugin\ObjectPropertyDefinitionRegistry;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Web\CustomContent\CustomContentEntryValidator;
 use iikiti\CMS\Web\Routing\PublicContentRouteResolver;
 use iikiti\CMS\Web\Template\Rule\ObjectTypeRule;
 use iikiti\CMS\Web\Template\TemplateResolutionContext;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class CustomContentTypeIntegrationTest extends KernelTestCase
 {
@@ -166,8 +166,8 @@ final class CustomContentTypeIntegrationTest extends KernelTestCase
 		self::assertSame((int) $entry->getId(), (int) $resolved->getId());
 
 		// Validate all 15 supported field types in CustomContentEntryValidator
-		/** @var \iikiti\CMS\Web\CustomContent\CustomContentEntryValidator $validator */
-		$validator = self::getService(\iikiti\CMS\Web\CustomContent\CustomContentEntryValidator::class);
+		/** @var CustomContentEntryValidator $validator */
+		$validator = self::getService(CustomContentEntryValidator::class);
 		$allFieldsCt = new ContentTypeDefinition();
 		$allFieldsCt->setProperties(new ArrayCollection());
 		$allFieldsCt->setSiteId(1);

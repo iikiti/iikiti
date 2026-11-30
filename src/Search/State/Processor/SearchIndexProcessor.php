@@ -173,8 +173,8 @@ readonly class SearchIndexProcessor implements ProcessorInterface
 		}
 
 		$manageableSiteIds = array_map('strval', $this->siteAccessPolicy->getManageableSiteIds($user));
-		if (!in_array((string) $existingSiteId, $manageableSiteIds, true)
-			|| !in_array((string) $targetSiteId, $manageableSiteIds, true)
+		if (!in_array((string) $existingSiteId, $manageableSiteIds, true) ||
+			!in_array((string) $targetSiteId, $manageableSiteIds, true)
 		) {
 			throw new AccessDeniedHttpException('You do not have permission to manage search indexes for this site.');
 		}

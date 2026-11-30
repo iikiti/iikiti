@@ -31,9 +31,9 @@ class VerifyCommand extends AbstractPluginCommand
 			$results = is_array($response['result'] ?? null) ? $response['result'] : [];
 			$checks = [];
 			foreach ($results as $name => $valid) {
-				$value = 'active' === $name && false === $valid
-					? 'not active'
-					: (is_bool($valid) ? (true === $valid ? 'ok' : 'failed') : (string) $valid);
+				$value = 'active' === $name && false === $valid ?
+					'not active' :
+					(is_bool($valid) ? (true === $valid ? 'ok' : 'failed') : (string) $valid);
 				$checks[] = [ucfirst((string) $name), $value];
 			}
 			$io->table(['Check', 'Result'], $checks);

@@ -29,11 +29,11 @@ final class PublishingStatusCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addArgument('type', InputArgument::REQUIRED, 'Publishable object type (e.g. page, template, shell, lexeme, site_home)')
-			->addArgument('id', InputArgument::REQUIRED, 'Object ID (or site ID for site_home)')
-			->addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks')
-			->addOption('json', null, InputOption::VALUE_NONE, 'Output raw JSON');
+		$this->
+			addArgument('type', InputArgument::REQUIRED, 'Publishable object type (e.g. page, template, shell, lexeme, site_home)')->
+			addArgument('id', InputArgument::REQUIRED, 'Object ID (or site ID for site_home)')->
+			addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks')->
+			addOption('json', null, InputOption::VALUE_NONE, 'Output raw JSON');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

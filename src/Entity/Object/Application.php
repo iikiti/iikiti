@@ -6,9 +6,9 @@ use ApiPlatform\Metadata\ApiResource;
 use Doctrine\ORM\Mapping as ORM;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Repository\Object\ApplicationRepository;
-use iikiti\CMS\Trait\MfaConfigurableTrait;
 use iikiti\CMS\Trait\ConfigurableTrait;
 use iikiti\CMS\Trait\LocaleConfigurableTrait;
+use iikiti\CMS\Trait\MfaConfigurableTrait;
 
 /**
  * Application entity

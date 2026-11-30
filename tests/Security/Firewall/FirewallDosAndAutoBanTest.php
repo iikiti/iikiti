@@ -33,6 +33,7 @@ final class FirewallDosAndAutoBanTest extends TestCase
 
 	/**
 	 * @param array<string,mixed> $overrides
+	 *
 	 * @return array<string,mixed>
 	 */
 	private function dos(array $overrides = []): array

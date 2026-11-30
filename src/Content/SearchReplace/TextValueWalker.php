@@ -88,9 +88,9 @@ final readonly class TextValueWalker
 			if (null !== $selectedByPathAndLocale && !isset($selectedByPathAndLocale[$key])) {
 				return $value;
 			}
-			$selectedIndices = null === $selectedByPathAndLocale || true === $selectedByPathAndLocale[$key]
-				? null
-				: $selectedByPathAndLocale[$key];
+			$selectedIndices = null === $selectedByPathAndLocale || true === $selectedByPathAndLocale[$key] ?
+				null :
+				$selectedByPathAndLocale[$key];
 
 			if ($isRichtext) {
 				$result = $this->replaceRichtext($value, $search, $replacement, $regex, $caseSensitive, $wholeWord, $selectedIndices, $deadline);
@@ -106,7 +106,7 @@ final readonly class TextValueWalker
 	}
 
 	/**
-	 * @param list<string>|null                            $locales
+	 * @param list<string>|null                               $locales
 	 * @param callable(string, ?string, string, bool): string $visitor ($path, $locale, $value, $isRichtext) => newValue
 	 */
 	private function walkSnapshot(RevisionSnapshot $snapshot, ?array $locales, callable $visitor): RevisionSnapshot
@@ -127,8 +127,8 @@ final readonly class TextValueWalker
 	}
 
 	/**
-	 * @param array<mixed>                                  $nodes
-	 * @param list<string>|null                             $locales
+	 * @param array<mixed>                                    $nodes
+	 * @param list<string>|null                               $locales
 	 * @param callable(string, ?string, string, bool): string $visitor
 	 *
 	 * @return array<mixed>
@@ -171,8 +171,8 @@ final readonly class TextValueWalker
 	}
 
 	/**
-	 * @param array<string,mixed>                           $settings
-	 * @param list<string>|null                             $locales
+	 * @param array<string,mixed>                             $settings
+	 * @param list<string>|null                               $locales
 	 * @param callable(string, ?string, string, bool): string $visitor
 	 *
 	 * @return array<string,mixed>
@@ -197,7 +197,7 @@ final readonly class TextValueWalker
 	}
 
 	/**
-	 * @param list<string>|null                             $locales
+	 * @param list<string>|null                               $locales
 	 * @param callable(string, ?string, string, bool): string $visitor
 	 */
 	private function visitValue(string $path, mixed $value, bool $isRichtext, ?array $locales, callable $visitor): mixed

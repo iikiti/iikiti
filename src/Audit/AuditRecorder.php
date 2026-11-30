@@ -39,7 +39,7 @@ class AuditRecorder
 	 *
 	 * @param array<string,mixed>|null $beforeState
 	 * @param array<string,mixed>|null $afterState
-	 * @param array<string,mixed>      $details    Technical detail for this change
+	 * @param array<string,mixed>      $details     Technical detail for this change
 	 */
 	public function record(
 		string $summary,

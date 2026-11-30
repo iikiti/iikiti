@@ -38,11 +38,11 @@ final readonly class ApiSessionTokenProvider
 			}
 
 			$entry = $cache[$this->cacheEntryKey($siteHost, $cookieValue)] ?? null;
-			if (!is_array($entry)
-				|| !is_string($entry['token'] ?? null)
-				|| '' === $entry['token']
-				|| !is_int($entry['expires_at'] ?? null)
-				|| $entry['expires_at'] <= time()) {
+			if (!is_array($entry) ||
+				!is_string($entry['token'] ?? null) ||
+				'' === $entry['token'] ||
+				!is_int($entry['expires_at'] ?? null) ||
+				$entry['expires_at'] <= time()) {
 				return null;
 			}
 
@@ -130,11 +130,11 @@ final readonly class ApiSessionTokenProvider
 				$cache = [];
 				if (is_array($existing)) {
 					foreach ($existing as $existingKey => $existingEntry) {
-						if (is_string($existingKey)
-							&& str_ends_with($existingKey, $cookieSuffix)
-							&& is_array($existingEntry)
-							&& is_int($existingEntry['expires_at'] ?? null)
-							&& $existingEntry['expires_at'] > $now) {
+						if (is_string($existingKey) &&
+							str_ends_with($existingKey, $cookieSuffix) &&
+							is_array($existingEntry) &&
+							is_int($existingEntry['expires_at'] ?? null) &&
+							$existingEntry['expires_at'] > $now) {
 							$cache[$existingKey] = $existingEntry;
 						}
 					}

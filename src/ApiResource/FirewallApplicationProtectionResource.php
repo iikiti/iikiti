@@ -18,20 +18,20 @@ use iikiti\CMS\State\Provider\FirewallApplicationProtectionProvider;
 #[ApiResource(
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
-	new Get(
-		uriTemplate: '/admin/applications/{applicationId}/firewall/policy',
-		name: 'admin_firewall_application_policy_get',
-		provider: FirewallApplicationProtectionProvider::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-	new Put(
-		uriTemplate: '/admin/applications/{applicationId}/firewall/policy',
-		name: 'admin_firewall_application_policy_put',
-		provider: FirewallApplicationProtectionProvider::class,
-		processor: FirewallApplicationProtectionProcessor::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-])]
+		new Get(
+			uriTemplate: '/admin/applications/{applicationId}/firewall/policy',
+			name: 'admin_firewall_application_policy_get',
+			provider: FirewallApplicationProtectionProvider::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+		new Put(
+			uriTemplate: '/admin/applications/{applicationId}/firewall/policy',
+			name: 'admin_firewall_application_policy_put',
+			provider: FirewallApplicationProtectionProvider::class,
+			processor: FirewallApplicationProtectionProcessor::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+	])]
 final class FirewallApplicationProtectionResource
 {
 	/**

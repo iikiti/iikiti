@@ -188,11 +188,11 @@ final class AsyncHttpConcurrencyIntegrationTest extends TestCase
 		$slotB = str_repeat('3', 32);
 
 		$manifestJson = json_encode([
-			'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body><main>'
-				.'<template data-iikiti-widget-slot="'.$slotWidget.'"></template>'
-				.'<template data-iikiti-provider-slot="'.$slotA.'"></template>'
-				.'<template data-iikiti-provider-slot="'.$slotB.'"></template>'
-				.'</main></body></html>',
+			'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body><main>'.
+				'<template data-iikiti-widget-slot="'.$slotWidget.'"></template>'.
+				'<template data-iikiti-provider-slot="'.$slotA.'"></template>'.
+				'<template data-iikiti-provider-slot="'.$slotB.'"></template>'.
+				'</main></body></html>',
 			'styles' => [],
 			'editor_mode' => false,
 			'revision' => $revision,
@@ -262,10 +262,10 @@ final class AsyncHttpConcurrencyIntegrationTest extends TestCase
 
 		// Fail-fast: when sibling returns HTTP 500, held widget is cancelled without waiting 3s.
 		$failFastManifest = json_encode([
-			'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body><main>'
-				.'<template data-iikiti-widget-slot="'.$slotWidget.'"></template>'
-				.'<template data-iikiti-provider-slot="'.$slotA.'"></template>'
-				.'</main></body></html>',
+			'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body><main>'.
+				'<template data-iikiti-widget-slot="'.$slotWidget.'"></template>'.
+				'<template data-iikiti-provider-slot="'.$slotA.'"></template>'.
+				'</main></body></html>',
 			'styles' => [],
 			'editor_mode' => false,
 			'revision' => $revision,

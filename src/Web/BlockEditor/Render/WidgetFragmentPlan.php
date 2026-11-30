@@ -8,9 +8,9 @@ namespace iikiti\CMS\Web\BlockEditor\Render;
 final class WidgetFragmentPlan
 {
 	/**
-	 * @param list<array{kind:string,id:string,role:string,slot:string,depth:int}> $descriptors
+	 * @param list<array{kind:string,id:string,role:string,slot:string,depth:int}>                                                                                                          $descriptors
 	 * @param array<string,array{node:array<string,mixed>,path:string,root_kind:string,root_id:string,depth:int,descriptor:array{kind:string,id:string,role:string,slot:string,depth:int}}> $entriesById
-	 * @param array<string,array{kind:string,id:string,role:string,slot:string,depth:int}> $descriptorsByPath
+	 * @param array<string,array{kind:string,id:string,role:string,slot:string,depth:int}>                                                                                                  $descriptorsByPath
 	 */
 	public function __construct(
 		private readonly array $descriptors,

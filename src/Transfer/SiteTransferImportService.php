@@ -45,8 +45,8 @@ final class SiteTransferImportService
 	}
 
 	/** @param array<string,mixed> $header
-	 *  @param list<mixed> $selectedTypes
-	 *  @param array<string,mixed> $propertySelection
+	 * @param list<mixed>         $selectedTypes
+	 * @param array<string,mixed> $propertySelection
 	 */
 	public function create(
 		string $sourceUrl,
@@ -165,9 +165,10 @@ final class SiteTransferImportService
 	}
 
 	/** @param array<string,mixed> $header
-	 *  @param list<string> $types
-	 *  @param array<string,mixed> $selection
-	 *  @return array<string,list<string>>
+	 * @param list<string>        $types
+	 * @param array<string,mixed> $selection
+	 *
+	 * @return array<string,list<string>>
 	 */
 	private function validatePropertySelection(array $header, array $types, array $selection): array
 	{

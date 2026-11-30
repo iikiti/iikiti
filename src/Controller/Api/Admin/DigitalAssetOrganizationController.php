@@ -389,16 +389,16 @@ final class DigitalAssetOrganizationController extends AppController
 
 		$payload = $this->payload($request);
 		$name = (string) ($payload['name'] ?? '');
-		$namespace = isset($payload['namespace']) && is_string($payload['namespace'])
-			? $payload['namespace']
-			: DigitalAssetTag::DEFAULT_NAMESPACE;
+		$namespace = isset($payload['namespace']) && is_string($payload['namespace']) ?
+			$payload['namespace'] :
+			DigitalAssetTag::DEFAULT_NAMESPACE;
 		$slug = isset($payload['slug']) && is_string($payload['slug']) ? $payload['slug'] : null;
 		$findOrCreate = (bool) ($payload['findOrCreate'] ?? false);
 
 		try {
-			$tag = $findOrCreate
-				? $manager->findOrCreateTag($name, $user, $namespace, $slug)
-				: $manager->createTag($name, $user, $namespace, $slug);
+			$tag = $findOrCreate ?
+				$manager->findOrCreateTag($name, $user, $namespace, $slug) :
+				$manager->createTag($name, $user, $namespace, $slug);
 		} catch (\InvalidArgumentException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		}

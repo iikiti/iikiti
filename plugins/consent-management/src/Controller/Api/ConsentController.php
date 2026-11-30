@@ -58,13 +58,13 @@ final class ConsentController extends AbstractController
 			$signed = $this->service->signSessionId($sessionId, $site);
 			if (null !== $signed) {
 				$response->headers->setCookie(
-					Cookie::create(ConsentService::SESSION_COOKIE_NAME)
-						->withValue($signed)
-						->withExpires(time() + 31_536_000)
-						->withPath('/')
-						->withSecure($request->isSecure())
-						->withHttpOnly(true)
-						->withSameSite(Cookie::SAMESITE_LAX),
+					Cookie::create(ConsentService::SESSION_COOKIE_NAME)->
+						withValue($signed)->
+						withExpires(time() + 31_536_000)->
+						withPath('/')->
+						withSecure($request->isSecure())->
+						withHttpOnly(true)->
+						withSameSite(Cookie::SAMESITE_LAX),
 				);
 			}
 		}

@@ -29,9 +29,9 @@ final class ConsentBannerFragment implements FragmentProviderInterface
 
 	public function render(FragmentContext $context): FragmentResult
 	{
-		$config = (null !== $this->consentService && null !== $context->site)
-			? $this->consentService->publicConfig($context->site)
-			: [
+		$config = (null !== $this->consentService && null !== $context->site) ?
+			$this->consentService->publicConfig($context->site) :
+			[
 				'version' => 1,
 				'default_categories' => ['necessary' => true, 'analytics' => false, 'marketing' => false],
 			];

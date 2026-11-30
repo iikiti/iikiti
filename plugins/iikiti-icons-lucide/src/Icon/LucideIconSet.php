@@ -65,9 +65,9 @@ final class LucideIconSet implements FontIconSetInterface
 		}
 
 		return sprintf(
-			'<svg xmlns="http://www.w3.org/2000/svg" width="%1$s" height="%1$s" viewBox="0 0 24 24" fill="none" '
-			.'stroke="%2$s" stroke-width="%3$s" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" '
-			.'focusable="false" class="iikiti-icon iikiti-icon--%4$s">%5$s</svg>',
+			'<svg xmlns="http://www.w3.org/2000/svg" width="%1$s" height="%1$s" viewBox="0 0 24 24" fill="none" '.
+			'stroke="%2$s" stroke-width="%3$s" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" '.
+			'focusable="false" class="iikiti-icon iikiti-icon--%4$s">%5$s</svg>',
 			$dimension,
 			htmlspecialchars($color, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
 			rtrim(rtrim(number_format($strokeWidth, 2, '.', ''), '0'), '.'),
@@ -95,12 +95,12 @@ final class LucideIconSet implements FontIconSetInterface
 	/** Guards element names; the data is static, but this keeps the contract explicit. */
 	private function tag(string $tag): string
 	{
-		return preg_match('/^[a-z][a-z0-9]*$/', $tag) === 1 ? $tag : 'path';
+		return 1 === preg_match('/^[a-z][a-z0-9]*$/', $tag) ? $tag : 'path';
 	}
 
 	/** Guards attribute names against injection. */
 	private function attributeName(string $attribute): string
 	{
-		return preg_match('/^[a-z][a-z0-9-]*$/', $attribute) === 1 ? $attribute : 'data-invalid';
+		return 1 === preg_match('/^[a-z][a-z0-9-]*$/', $attribute) ? $attribute : 'data-invalid';
 	}
 }

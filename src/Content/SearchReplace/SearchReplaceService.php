@@ -63,9 +63,9 @@ final readonly class SearchReplaceService
 		$this->matcher->validate($search, $regex);
 		$deadline = $this->matcher->deadline();
 
-		$candidateList = null !== $targetType && null !== $targetId
-			? [['type' => $targetType, 'id' => $targetId]]
-			: $this->candidates->findCandidates($siteId, $search, $regex);
+		$candidateList = null !== $targetType && null !== $targetId ?
+			[['type' => $targetType, 'id' => $targetId]] :
+			$this->candidates->findCandidates($siteId, $search, $regex);
 
 		$allMatches = [];
 		$basisHashes = [];
@@ -316,9 +316,9 @@ final readonly class SearchReplaceService
 			$siteId = (int) $session['siteId'];
 			$search = (string) $session['search'];
 			$regex = (bool) $session['regex'];
-			$candidateList = null !== ($session['targetType'] ?? null) && null !== ($session['targetId'] ?? null)
-				? [['type' => (string) $session['targetType'], 'id' => (int) $session['targetId']]]
-				: $this->candidates->findCandidates($siteId, $search, $regex);
+			$candidateList = null !== ($session['targetType'] ?? null) && null !== ($session['targetId'] ?? null) ?
+				[['type' => (string) $session['targetType'], 'id' => (int) $session['targetId']]] :
+				$this->candidates->findCandidates($siteId, $search, $regex);
 
 			foreach ($candidateList as $candidate) {
 				$provider = $this->targets->get($candidate['type']);

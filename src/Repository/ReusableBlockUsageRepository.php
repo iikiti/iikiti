@@ -25,22 +25,22 @@ class ReusableBlockUsageRepository extends ServiceEntityRepository
 	 */
 	public function findByReusableBlockId(int|string $reusableBlockId, ?int $siteId = null): array
 	{
-		$qb = $this->createQueryBuilder('u')
-			->andWhere('u.reusableBlockId = :id')
-			->setParameter('id', $reusableBlockId);
+		$qb = $this->createQueryBuilder('u')->
+			andWhere('u.reusableBlockId = :id')->
+			setParameter('id', $reusableBlockId);
 		if (null !== $siteId) {
-			$qb->andWhere('u.siteId = :siteId')
-				->setParameter('siteId', $siteId);
+			$qb->andWhere('u.siteId = :siteId')->
+				setParameter('siteId', $siteId);
 		}
 
 		/** @var list<ReusableBlockUsage> $results */
-		$results = $qb
-			->orderBy('u.contextType', 'ASC')
-			->addOrderBy('u.contextId', 'ASC')
-			->addOrderBy('u.isDraft', 'ASC')
-			->addOrderBy('u.blockPath', 'ASC')
-			->getQuery()
-			->getResult();
+		$results = $qb->
+			orderBy('u.contextType', 'ASC')->
+			addOrderBy('u.contextId', 'ASC')->
+			addOrderBy('u.isDraft', 'ASC')->
+			addOrderBy('u.blockPath', 'ASC')->
+			getQuery()->
+			getResult();
 
 		return $results;
 	}

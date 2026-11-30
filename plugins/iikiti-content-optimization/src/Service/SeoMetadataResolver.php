@@ -228,9 +228,9 @@ final class SeoMetadataResolver
 			return $empty;
 		}
 
-		$variants = null !== $this->digitalAssetVariants
-			? $this->digitalAssetVariants->findByAsset($asset)
-			: [];
+		$variants = null !== $this->digitalAssetVariants ?
+			$this->digitalAssetVariants->findByAsset($asset) :
+			[];
 
 		$selected = $this->selectSocialVariant($asset, $variants);
 		$relativeUrl = DigitalAssetSerializer::buildAssetUrl($asset->getPublicToken(), $selected['key'], $selected['checksum']);
@@ -339,9 +339,9 @@ final class SeoMetadataResolver
 			}
 			$distance = abs($width - $targetWidth);
 			if (
-				null === $best
-				|| $distance < $bestDistance
-				|| ($distance === $bestDistance && $width > (int) $best->getWidth())
+				null === $best ||
+				$distance < $bestDistance ||
+				($distance === $bestDistance && $width > (int) $best->getWidth())
 			) {
 				$best = $variant;
 				$bestDistance = $distance;

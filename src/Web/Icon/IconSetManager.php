@@ -59,7 +59,7 @@ final class IconSetManager
 	 * Add or replace an icon in a set. The SVG is sanitised first; a rejected SVG is
 	 * never persisted.
 	 *
-	 * @throws SvgRejectedException  when the SVG is not safe
+	 * @throws SvgRejectedException      when the SVG is not safe
 	 * @throws \InvalidArgumentException when the icon name is malformed
 	 */
 	public function putIcon(IconSetEntity $set, string $name, string $rawSvg): IconEntity

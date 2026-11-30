@@ -14,14 +14,14 @@ final class RichTextSanitizerTest extends TestCase
 	{
 		$sanitizer = new RichTextSanitizer();
 
-		$dirty = '<p>Hello <strong>world</strong></p>'
-			.'<script>alert(1)</script>'
-			.'<img src="x" onerror="alert(2)">'
-			.'<svg onload="alert(3)"><circle/></svg>'
-			.'<a href="javascript:alert(4)" onclick="evil()" target="_blank">Click</a>'
-			.'<a href="data:text/html,<script>alert(5)</script>">Data</a>'
-			.'<a href="https://example.com" target="_blank">Safe</a>'
-			.'<span lang="fr-FR" style="color:red">Bonjour</span>';
+		$dirty = '<p>Hello <strong>world</strong></p>'.
+			'<script>alert(1)</script>'.
+			'<img src="x" onerror="alert(2)">'.
+			'<svg onload="alert(3)"><circle/></svg>'.
+			'<a href="javascript:alert(4)" onclick="evil()" target="_blank">Click</a>'.
+			'<a href="data:text/html,<script>alert(5)</script>">Data</a>'.
+			'<a href="https://example.com" target="_blank">Safe</a>'.
+			'<span lang="fr-FR" style="color:red">Bonjour</span>';
 
 		$clean = $sanitizer->sanitize($dirty);
 

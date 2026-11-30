@@ -73,10 +73,10 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 
 		$sentNotifications = [];
 		$notifier = $this->createMock(NotifierInterface::class);
-		$notifier->expects(self::exactly(3))
-			->method('send')
-			->with(self::isInstanceOf(Notification::class), self::identicalTo($recipient))
-			->willReturnCallback(static function (Notification $notification) use (&$sentNotifications): void {
+		$notifier->expects(self::exactly(3))->
+			method('send')->
+			with(self::isInstanceOf(Notification::class), self::identicalTo($recipient))->
+			willReturnCallback(static function (Notification $notification) use (&$sentNotifications): void {
 				$sentNotifications[] = [
 					'subject' => $notification->getSubject(),
 					'content' => $notification->getContent(),

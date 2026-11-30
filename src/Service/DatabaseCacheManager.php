@@ -67,7 +67,7 @@ class DatabaseCacheManager
 
 	/**
 	 * @param AbstractQuery<mixed,mixed> $query
-	 * @param array<string,mixed>    $context
+	 * @param array<string,mixed>        $context
 	 */
 	public function decorateQuery(AbstractQuery $query, string $entityClass, array $context): void
 	{

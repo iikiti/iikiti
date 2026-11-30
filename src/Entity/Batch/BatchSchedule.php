@@ -73,19 +73,71 @@ class BatchSchedule
 		$this->createdByUserId = $createdByUserId;
 	}
 
-	public function getId(): int|string|null { return $this->id; }
-	public function getName(): string { return $this->name; }
-	public function getProviderKey(): string { return $this->providerKey; }
-	public function getCronExpression(): string { return $this->cronExpression; }
-	public function getTimezone(): string { return $this->timezone; }
-	public function getScope(): string { return $this->scope; }
-	public function getSiteId(): int|string|null { return $this->siteId; }
-	/** @return array<string,mixed> */ public function getOptions(): array { return $this->options; }
-	public function isEnabled(): bool { return $this->enabled; }
-	public function allowsOverlap(): bool { return $this->allowOverlap; }
-	public function getCreatedByUserId(): int|string|null { return $this->createdByUserId; }
-	public function getLastRunAt(): ?\DateTimeImmutable { return $this->lastRunAt; }
-	public function getNextRunAt(): \DateTimeImmutable { return $this->nextRunAt; }
+	public function getId(): int|string|null
+	{
+		return $this->id;
+	}
+
+	public function getName(): string
+	{
+		return $this->name;
+	}
+
+	public function getProviderKey(): string
+	{
+		return $this->providerKey;
+	}
+
+	public function getCronExpression(): string
+	{
+		return $this->cronExpression;
+	}
+
+	public function getTimezone(): string
+	{
+		return $this->timezone;
+	}
+
+	public function getScope(): string
+	{
+		return $this->scope;
+	}
+
+	public function getSiteId(): int|string|null
+	{
+		return $this->siteId;
+	}
+
+	/** @return array<string,mixed> */
+	public function getOptions(): array
+	{
+		return $this->options;
+	}
+
+	public function isEnabled(): bool
+	{
+		return $this->enabled;
+	}
+
+	public function allowsOverlap(): bool
+	{
+		return $this->allowOverlap;
+	}
+
+	public function getCreatedByUserId(): int|string|null
+	{
+		return $this->createdByUserId;
+	}
+
+	public function getLastRunAt(): ?\DateTimeImmutable
+	{
+		return $this->lastRunAt;
+	}
+
+	public function getNextRunAt(): \DateTimeImmutable
+	{
+		return $this->nextRunAt;
+	}
 
 	/** @param array<string,mixed> $options */
 	public function update(string $name, string $providerKey, string $cronExpression, string $timezone, string $scope, int|string|null $siteId, array $options, bool $enabled, bool $allowOverlap): void
@@ -125,6 +177,7 @@ class BatchSchedule
 		$next = CronExpressionTrigger::fromSpec($this->cronExpression, null, $this->timezone)->getNextRunDate($time);
 		if (null === $next) {
 			$this->enabled = false;
+
 			return;
 		}
 		$this->nextRunAt = $next;

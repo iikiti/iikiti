@@ -245,16 +245,16 @@ final class AssetRenderResolverTest extends TestCase
 		$variant = new DigitalAssetVariant($publicAsset, 'w640_webp', 'storage/k', 'image/webp', 12000, 640, 360, 'abcdef1200000000000000000000000000000000000000000000000000000000', 'webp', 80, false);
 
 		$assetRepo = $this->createMock(DigitalAssetRepository::class);
-		$assetRepo->expects(self::once())
-			->method('findAccessibleToSiteByIds')
-			->with([101, 102], $site)
-			->willReturn([$publicAsset, $privateAsset]);
+		$assetRepo->expects(self::once())->
+			method('findAccessibleToSiteByIds')->
+			with([101, 102], $site)->
+			willReturn([$publicAsset, $privateAsset]);
 
 		$variantRepo = $this->createMock(DigitalAssetVariantRepository::class);
-		$variantRepo->expects(self::once())
-			->method('findByAssetIds')
-			->with([101])
-			->willReturn([$variant]);
+		$variantRepo->expects(self::once())->
+			method('findByAssetIds')->
+			with([101])->
+			willReturn([$variant]);
 
 		$resolver = new AssetRenderResolver($assetRepo, $variantRepo);
 		$prefetched = $resolver->prefetchForSite([101, 102, 101], $site, false);

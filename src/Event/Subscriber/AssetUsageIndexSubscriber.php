@@ -145,10 +145,10 @@ final class AssetUsageIndexSubscriber implements ResetInterface
 	 */
 	private function isTrackedObject(object $entity): bool
 	{
-		return $entity instanceof Page
-			|| $entity instanceof Template
-			|| $entity instanceof ReusableBlock
-			|| $entity instanceof Site
-			|| $entity instanceof Application;
+		return $entity instanceof Page ||
+			$entity instanceof Template ||
+			$entity instanceof ReusableBlock ||
+			$entity instanceof Site ||
+			$entity instanceof Application;
 	}
 }

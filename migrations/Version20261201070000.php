@@ -138,8 +138,8 @@ final class Version20261201070000 extends AbstractMigration
 	{
 		$quotedTable = $this->connection->quoteSingleIdentifier($table);
 
-		return null !== $schemaName && '' !== $schemaName
-			? $this->connection->quoteSingleIdentifier($schemaName).'.'.$quotedTable
-			: $quotedTable;
+		return null !== $schemaName && '' !== $schemaName ?
+			$this->connection->quoteSingleIdentifier($schemaName).'.'.$quotedTable :
+			$quotedTable;
 	}
 }

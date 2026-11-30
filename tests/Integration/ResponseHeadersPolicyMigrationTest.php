@@ -7,9 +7,9 @@ namespace iikiti\CMS\Tests\Integration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Schema;
 use DoctrineMigrations\Version20261114170000;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class ResponseHeadersPolicyMigrationTest extends KernelTestCase
 {

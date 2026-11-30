@@ -251,9 +251,9 @@ final readonly class ContentPublishingActionHandler
 
 		$publishedRevNumber = $state->getLastPublishedRevisionNumber();
 		if (null !== $subject->revisionTarget && null !== $this->revisionRecorder) {
-			$pinnedRevNumber = $isScheduled
-				? ($state->getScheduledRevisionNumber() ?? $state->getReviewRevisionNumber())
-				: $state->getReviewRevisionNumber();
+			$pinnedRevNumber = $isScheduled ?
+				($state->getScheduledRevisionNumber() ?? $state->getReviewRevisionNumber()) :
+				$state->getReviewRevisionNumber();
 
 			if (null !== $pinnedRevNumber && null !== $this->revisions) {
 				$pinned = $this->revisions->findOneByNumber($subject->object->getSiteId(), $subject->revisionTarget->type(), $subject->objectId, $pinnedRevNumber);

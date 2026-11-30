@@ -19,39 +19,39 @@ use iikiti\CMS\State\Provider\FirewallIpBanProvider;
 #[ApiResource(
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
-	new GetCollection(
-		uriTemplate: '/admin/security/firewall/bans',
-		name: 'admin_firewall_bans_get',
-		provider: FirewallIpBanProvider::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-	new Post(
-		uriTemplate: '/admin/security/firewall/bans',
-		name: 'admin_firewall_bans_post',
-		processor: FirewallIpBanProcessor::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-	new Delete(
-		uriTemplate: '/admin/security/firewall/bans/{id}',
-		name: 'admin_firewall_ban_delete',
-		provider: FirewallIpBanProvider::class,
-		processor: FirewallIpBanDeleteProcessor::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-	new GetCollection(
-		uriTemplate: '/site/{siteId}/security/firewall/bans',
-		name: 'site_firewall_bans_get',
-		provider: FirewallIpBanProvider::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-	new Delete(
-		uriTemplate: '/site/{siteId}/security/firewall/bans/{id}',
-		name: 'site_firewall_ban_delete',
-		provider: FirewallIpBanProvider::class,
-		processor: FirewallIpBanDeleteProcessor::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-])]
+		new GetCollection(
+			uriTemplate: '/admin/security/firewall/bans',
+			name: 'admin_firewall_bans_get',
+			provider: FirewallIpBanProvider::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+		new Post(
+			uriTemplate: '/admin/security/firewall/bans',
+			name: 'admin_firewall_bans_post',
+			processor: FirewallIpBanProcessor::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+		new Delete(
+			uriTemplate: '/admin/security/firewall/bans/{id}',
+			name: 'admin_firewall_ban_delete',
+			provider: FirewallIpBanProvider::class,
+			processor: FirewallIpBanDeleteProcessor::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+		new GetCollection(
+			uriTemplate: '/site/{siteId}/security/firewall/bans',
+			name: 'site_firewall_bans_get',
+			provider: FirewallIpBanProvider::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+		new Delete(
+			uriTemplate: '/site/{siteId}/security/firewall/bans/{id}',
+			name: 'site_firewall_ban_delete',
+			provider: FirewallIpBanProvider::class,
+			processor: FirewallIpBanDeleteProcessor::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+	])]
 final class FirewallIpBanResource
 {
 	public function __construct(

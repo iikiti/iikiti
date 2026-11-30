@@ -37,9 +37,9 @@ final class PluginActivationChecker
 
 		return match ($resolvedScope) {
 			PluginManifest::SCOPE_APPLICATION => $this->isActiveForApplication($slug),
-			PluginManifest::SCOPE_BOTH => $this->hasCurrentSite()
-				? $this->isActiveForSite($slug)
-				: $this->isActiveForApplication($slug),
+			PluginManifest::SCOPE_BOTH => $this->hasCurrentSite() ?
+				$this->isActiveForSite($slug) :
+				$this->isActiveForApplication($slug),
 			default => $this->isActiveForSite($slug),
 		};
 	}
@@ -111,13 +111,13 @@ final class PluginActivationChecker
 		}
 
 		if (PluginManifest::SCOPE_BOTH === $manifest->scope) {
-			return $this->isActiveForApplication($slug)
-				|| ($this->hasCurrentSite() && $this->isActiveForSite($slug));
+			return $this->isActiveForApplication($slug) ||
+				($this->hasCurrentSite() && $this->isActiveForSite($slug));
 		}
 
-		return $this->hasCurrentSite()
-			? $this->isActiveForSite($slug)
-			: PluginManifest::ACTIVATION_OPT_IN !== $manifest->activationMode;
+		return $this->hasCurrentSite() ?
+			$this->isActiveForSite($slug) :
+			PluginManifest::ACTIVATION_OPT_IN !== $manifest->activationMode;
 	}
 
 	private function hasCurrentSite(): bool

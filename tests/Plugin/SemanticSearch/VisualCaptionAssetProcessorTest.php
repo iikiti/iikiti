@@ -44,9 +44,16 @@ final class VisualCaptionAssetProcessorTest extends TestCase
 
 	public function testSupportsWildcardImageMimePattern(): void
 	{
-		$processor = $this->createProcessor(false, false, new class () implements ImageCaptionerInterface {
-			public function supportsProvider(string $provider): bool { return true; }
-			public function caption(string $imageBytes, string $mimeType, SemanticSearchConfig $config): ?string { return null; }
+		$processor = $this->createProcessor(false, false, new class implements ImageCaptionerInterface {
+			public function supportsProvider(string $provider): bool
+			{
+				return true;
+			}
+
+			public function caption(string $imageBytes, string $mimeType, SemanticSearchConfig $config): ?string
+			{
+				return null;
+			}
 		});
 
 		self::assertTrue($processor->supportsMimePattern('image/*'));
@@ -103,7 +110,7 @@ final class VisualCaptionAssetProcessorTest extends TestCase
 
 	private function createSpyCaptioner(): ImageCaptionerInterface&\Countable
 	{
-		return new class () implements ImageCaptionerInterface, \Countable {
+		return new class implements ImageCaptionerInterface, \Countable {
 			/** @var int<0, max> */
 			private int $calls = 0;
 

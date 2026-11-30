@@ -29,12 +29,12 @@ final class RevisionsShowCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addArgument('type', InputArgument::REQUIRED, 'Target type')
-			->addArgument('id', InputArgument::REQUIRED, 'Target ID')
-			->addArgument('number', InputArgument::REQUIRED, 'Revision number')
-			->addOption('json', null, InputOption::VALUE_NONE, 'Output raw JSON')
-			->addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks');
+		$this->
+			addArgument('type', InputArgument::REQUIRED, 'Target type')->
+			addArgument('id', InputArgument::REQUIRED, 'Target ID')->
+			addArgument('number', InputArgument::REQUIRED, 'Revision number')->
+			addOption('json', null, InputOption::VALUE_NONE, 'Output raw JSON')->
+			addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

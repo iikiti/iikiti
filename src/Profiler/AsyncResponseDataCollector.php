@@ -6,8 +6,8 @@ namespace iikiti\CMS\Profiler;
 
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\ResponseFragmentFormat;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\DataCollector\DataCollector;
 
@@ -78,9 +78,9 @@ final class AsyncResponseDataCollector extends DataCollector
 	{
 		$data = $this->currentData();
 		$data['response'] = [
-			'mode' => $response instanceof DomHtmlResponse
-				? 'DOM HTML document'
-				: ($response instanceof JsonResponse ? 'JSON response' : 'standard response body'),
+			'mode' => $response instanceof DomHtmlResponse ?
+				'DOM HTML document' :
+				($response instanceof JsonResponse ? 'JSON response' : 'standard response body'),
 			'content_type' => $response->headers->get('Content-Type') ?? 'unknown',
 			'status' => $response->getStatusCode(),
 		];
@@ -199,7 +199,7 @@ final class AsyncResponseDataCollector extends DataCollector
 	}
 
 	/** @param array<array-key,mixed> $query
-	 *  @return array{method:string,url:string,status:?int,duration_ms:float,failed:bool}
+	 * @return array{method:string,url:string,status:?int,duration_ms:float,failed:bool}
 	 */
 	private function requestRecord(string $method, string $url, ?int $status, float $durationMs, bool $failed, array $query): array
 	{

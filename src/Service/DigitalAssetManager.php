@@ -216,9 +216,9 @@ final class DigitalAssetManager
 		$normalizedChecksum = is_string($checksum) ? strtolower($checksum) : null;
 
 		if (
-			self::DUPLICATE_POLICY_ALLOW !== $normalizedPolicy
-			&& null !== $normalizedChecksum
-			&& null !== $this->assets
+			self::DUPLICATE_POLICY_ALLOW !== $normalizedPolicy &&
+			null !== $normalizedChecksum &&
+			null !== $this->assets
 		) {
 			$matches = $this->assets->findByChecksumForSites($normalizedChecksum, $duplicateSiteIds, $isGlobalAdmin);
 			if ($requireManageableDuplicates && !$isGlobalAdmin) {
@@ -451,10 +451,7 @@ final class DigitalAssetManager
 		if (null !== $assetId && null !== $this->usageIndex) {
 			$usages = $this->usageIndex->findUsage($assetId);
 			if ([] !== $usages && !$force) {
-				throw new AssetInUseException(
-					$assetId,
-					array_map(static fn (AssetUsageReference $ref): array => $ref->toArray(), $usages),
-				);
+				throw new AssetInUseException($assetId, array_map(static fn (AssetUsageReference $ref): array => $ref->toArray(), $usages));
 			}
 		}
 
@@ -664,9 +661,9 @@ final class DigitalAssetManager
 			return null;
 		}
 		if (
-			!$this->accessPolicy->isGlobalAdmin($user)
-			&& !$folder->isGlobalAccess()
-			&& !$this->accessPolicy->canManageAllSites($user, array_values($folder->getAccessSites()->toArray()))
+			!$this->accessPolicy->isGlobalAdmin($user) &&
+			!$folder->isGlobalAccess() &&
+			!$this->accessPolicy->canManageAllSites($user, array_values($folder->getAccessSites()->toArray()))
 		) {
 			throw new AccessDeniedHttpException('You cannot assign assets to a folder you do not administer.');
 		}
@@ -700,9 +697,9 @@ final class DigitalAssetManager
 			throw new \InvalidArgumentException('folderId must be a positive integer.');
 		}
 
-		$folder = null !== $this->folders
-			? $this->folders->find($trimmed)
-			: $this->entityManager->find(DigitalAssetFolder::class, $trimmed);
+		$folder = null !== $this->folders ?
+			$this->folders->find($trimmed) :
+			$this->entityManager->find(DigitalAssetFolder::class, $trimmed);
 		if (!$folder instanceof DigitalAssetFolder) {
 			throw new \InvalidArgumentException('Selected folder does not exist.');
 		}
@@ -740,9 +737,9 @@ final class DigitalAssetManager
 			return [];
 		}
 
-		$found = null !== $this->tags
-			? $this->tags->findByIds($ids)
-			: $this->entityManager->getRepository(DigitalAssetTag::class)->findBy(['id' => $ids]);
+		$found = null !== $this->tags ?
+			$this->tags->findByIds($ids) :
+			$this->entityManager->getRepository(DigitalAssetTag::class)->findBy(['id' => $ids]);
 		if (count($found) !== count($ids)) {
 			throw new \InvalidArgumentException('One or more selected tags do not exist.');
 		}
@@ -795,9 +792,9 @@ final class DigitalAssetManager
 			$newExpiresAt = $this->parseLicenseExpiresAt($license['expiresAt']);
 			$asset->setExpiresAt($newExpiresAt);
 
-			$extended = null === $newExpiresAt
-				|| null === $previousExpiresAt
-				|| $newExpiresAt > $previousExpiresAt;
+			$extended = null === $newExpiresAt ||
+				null === $previousExpiresAt ||
+				$newExpiresAt > $previousExpiresAt;
 			if ($extended) {
 				$asset->setExpiryNotifiedAt(null);
 				$asset->setExpiredHandledAt(null);

@@ -184,6 +184,7 @@ class PluginDownloader
 	 * downloads and installation sequential.
 	 *
 	 * @param array<string,string> $currentVersions keyed by plugin slug
+	 *
 	 * @return array<string,array<string,mixed>|PluginException|null>
 	 */
 	public function checkForUpdates(array $currentVersions, ?string $storeUrl = null): array
@@ -265,7 +266,7 @@ class PluginDownloader
 	}
 
 	/** @param array<string,mixed> $data
-	 *  @return array<string,mixed>|null
+	 * @return array<string,mixed>|null
 	 */
 	private function parseUpdateResponse(array $data, string $currentVersion): ?array
 	{

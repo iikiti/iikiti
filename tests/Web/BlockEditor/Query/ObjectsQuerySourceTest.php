@@ -130,9 +130,9 @@ final class ObjectsQuerySourceTest extends TestCase
 		$definition = QueryDefinition::fromArray(['source' => 'objects', 'limit' => 5]);
 
 		$source->execute($definition, 3);
-		$objectGeneration++;
+		++$objectGeneration;
 		$source->execute($definition, 3);
-		$propertyGeneration++;
+		++$propertyGeneration;
 		$source->execute($definition, 3);
 
 		self::assertCount(3, $cacheKeys);

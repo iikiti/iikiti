@@ -34,7 +34,7 @@ final class ControllableHttpClient implements HttpClientInterface
 	}
 
 	/**
-	 * @param callable(string,string,array<string,mixed>):bool $matcher
+	 * @param callable(string,string,array<string,mixed>):bool                 $matcher
 	 * @param callable(string,string,array<string,mixed>):ControllableResponse $factory
 	 */
 	public function when(callable $matcher, callable $factory): self

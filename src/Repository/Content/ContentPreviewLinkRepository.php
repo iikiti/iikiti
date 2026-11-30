@@ -26,15 +26,15 @@ class ContentPreviewLinkRepository extends ServiceEntityRepository
 	/** @return list<ContentPreviewLink> */
 	public function findForObject(int $objectId, bool $includeInactive = false): array
 	{
-		$qb = $this->createQueryBuilder('l')
-			->where('l.objectId = :objectId')
-			->setParameter('objectId', $objectId)
-			->orderBy('l.createdAt', 'DESC');
+		$qb = $this->createQueryBuilder('l')->
+			where('l.objectId = :objectId')->
+			setParameter('objectId', $objectId)->
+			orderBy('l.createdAt', 'DESC');
 
 		if (!$includeInactive) {
-			$qb->andWhere('l.revokedAt IS NULL')
-				->andWhere('l.expiresAt > :now')
-				->setParameter('now', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+			$qb->andWhere('l.revokedAt IS NULL')->
+				andWhere('l.expiresAt > :now')->
+				setParameter('now', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
 		}
 
 		return $qb->getQuery()->getResult();

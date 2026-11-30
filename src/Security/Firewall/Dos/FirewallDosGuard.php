@@ -157,9 +157,9 @@ final class FirewallDosGuard
 	/** @param list<string> $findings */
 	private function statusFor(array $findings): int
 	{
-		return in_array('dos:body-size', $findings, true) || in_array('dos:header-bytes', $findings, true)
-			? self::STATUS_PAYLOAD_TOO_LARGE
-			: self::STATUS_BAD_REQUEST;
+		return in_array('dos:body-size', $findings, true) || in_array('dos:header-bytes', $findings, true) ?
+			self::STATUS_PAYLOAD_TOO_LARGE :
+			self::STATUS_BAD_REQUEST;
 	}
 
 	/** @param array<string,mixed> $dosConfig */

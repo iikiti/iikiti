@@ -44,7 +44,7 @@ final class BatchManager
 
 	/**
 	 * @param iterable<BatchMessage> $messages
-	 * @param array<string,mixed>     $configuration
+	 * @param array<string,mixed>    $configuration
 	 */
 	public function submit(
 		string $name,
@@ -81,7 +81,7 @@ final class BatchManager
 			$this->resolveDependencies($jobId, $connection);
 			$this->assertAcyclic($jobId, $connection);
 			$connection->executeStatement(
-				$this->sql("UPDATE batch_jobs SET total_known = TRUE, total_items = :total, status = :status, updated_at = :now WHERE id = :id"),
+				$this->sql('UPDATE batch_jobs SET total_known = TRUE, total_items = :total, status = :status, updated_at = :now WHERE id = :id'),
 				['total' => $total, 'status' => 0 === $total ? BatchJob::STATUS_COMPLETED : BatchJob::STATUS_QUEUED, 'now' => $this->now(), 'id' => $jobId],
 			);
 			if (0 < $total) {
@@ -115,7 +115,7 @@ final class BatchManager
 		$connection = $this->entityManager->getConnection();
 		$now = $this->now();
 		$claimed = $connection->executeStatement(
-			$this->sql("UPDATE batch_items SET state = :running, attempts = attempts + 1, locked_at = :now, updated_at = :now WHERE id = :id AND state IN (:queued, :retrying) AND EXISTS (SELECT 1 FROM batch_jobs j WHERE j.id = batch_job_id AND j.status NOT IN (:cancelled, :failed, :completed, :withErrors, :paused))"),
+			$this->sql('UPDATE batch_items SET state = :running, attempts = attempts + 1, locked_at = :now, updated_at = :now WHERE id = :id AND state IN (:queued, :retrying) AND EXISTS (SELECT 1 FROM batch_jobs j WHERE j.id = batch_job_id AND j.status NOT IN (:cancelled, :failed, :completed, :withErrors, :paused))'),
 			[
 				'running' => BatchItem::STATE_RUNNING,
 				'now' => $now,
@@ -142,6 +142,7 @@ final class BatchManager
 		$jobId = $job->getId() ?? throw new \LogicException('Batch item job must be persisted.');
 		if ($item->getAttempts() > $job->getMaxAttempts()) {
 			$this->finishItem($itemId, BatchItem::STATE_FAILED, 'Worker stopped before completing the final allowed attempt.');
+
 			return;
 		}
 		$context = new BatchMessageContext($jobId, $itemId, $item->getIdempotencyKey(), $this);
@@ -161,18 +162,21 @@ final class BatchManager
 			$isScheduled = true === ($job->getConfiguration()['_scheduled'] ?? false);
 			if ($isScheduled && null === $creatorId) {
 				$this->finishItem($itemId, BatchItem::STATE_FAILED, 'Scheduled batch has no creator.');
+
 				return;
 			}
 			if (null !== $creatorId) {
 				$creator = $this->entityManager->find(User::class, $creatorId);
 				if (!$creator instanceof User) {
 					$this->finishItem($itemId, BatchItem::STATE_FAILED, 'Batch creator is no longer available.');
+
 					return;
 				}
 				if (null !== $job->getSiteId()) {
 					$site = $this->entityManager->find(Site::class, $job->getSiteId());
 					if (!$site instanceof Site || !$creator->registeredToSite($site->getId())) {
 						$this->finishItem($itemId, BatchItem::STATE_FAILED, 'Batch creator no longer has access to its site.');
+
 						return;
 					}
 					SiteRegistry::pushSite($site);
@@ -183,6 +187,7 @@ final class BatchManager
 				}
 				if ($isScheduled && !$this->access->canAccessJob($creator, $job)) {
 					$this->finishItem($itemId, BatchItem::STATE_FAILED, 'Batch creator no longer has permission to run this schedule.');
+
 					return;
 				}
 				$this->tokenStorage->setToken(new UsernamePasswordToken($creator, 'main', $roles));
@@ -196,6 +201,7 @@ final class BatchManager
 			$message = new BatchMessage($item->getKey(), $item->getType(), $item->getPayload(), $item->getSummary(), $item->getIdempotencyKey(), $dependencies, $item->getVersion());
 			if ($context->isCancellationRequested()) {
 				$this->finishItem($itemId, BatchItem::STATE_SKIPPED, 'Batch was cancelled.');
+
 				return;
 			}
 			$handler->handle($message, $context);
@@ -237,11 +243,11 @@ final class BatchManager
 	{
 		$connection = $this->entityManager->getConnection();
 		$updated = $connection->executeStatement(
-			$this->sql("UPDATE batch_jobs SET status = :cancelled, completed_at = :now, updated_at = :now WHERE id = :id AND status IN (:queued, :running, :paused)"),
+			$this->sql('UPDATE batch_jobs SET status = :cancelled, completed_at = :now, updated_at = :now WHERE id = :id AND status IN (:queued, :running, :paused)'),
 			['cancelled' => BatchJob::STATUS_CANCELLED, 'now' => $this->now(), 'id' => $jobId, 'queued' => BatchJob::STATUS_QUEUED, 'running' => BatchJob::STATUS_RUNNING, 'paused' => BatchJob::STATUS_PAUSED],
 		);
 		if (1 === $updated) {
-			$skipped = $connection->executeStatement($this->sql("UPDATE batch_items SET state = :skipped, locked_at = NULL WHERE batch_job_id = :job AND state IN (:queued, :waiting, :retrying)"), [
+			$skipped = $connection->executeStatement($this->sql('UPDATE batch_items SET state = :skipped, locked_at = NULL WHERE batch_job_id = :job AND state IN (:queued, :waiting, :retrying)'), [
 				'skipped' => BatchItem::STATE_SKIPPED,
 				'job' => $jobId,
 				'queued' => BatchItem::STATE_QUEUED,
@@ -262,7 +268,7 @@ final class BatchManager
 	{
 		$connection = $this->entityManager->getConnection();
 		$updated = (int) $connection->executeStatement(
-			$this->sql("UPDATE batch_items SET state = CASE WHEN EXISTS (SELECT 1 FROM batch_item_dependencies d WHERE d.dependent_item_id = batch_items.id) THEN :waiting ELSE :queued END, attempts = 0, last_error = NULL, locked_at = NULL, updated_at = :now WHERE batch_job_id = :job AND state IN (:failed, :skipped)"),
+			$this->sql('UPDATE batch_items SET state = CASE WHEN EXISTS (SELECT 1 FROM batch_item_dependencies d WHERE d.dependent_item_id = batch_items.id) THEN :waiting ELSE :queued END, attempts = 0, last_error = NULL, locked_at = NULL, updated_at = :now WHERE batch_job_id = :job AND state IN (:failed, :skipped)'),
 			['waiting' => BatchItem::STATE_WAITING, 'queued' => BatchItem::STATE_QUEUED, 'now' => $this->now(), 'job' => $jobId, 'failed' => BatchItem::STATE_FAILED, 'skipped' => BatchItem::STATE_SKIPPED],
 		);
 		if (0 === $updated) {
@@ -346,7 +352,7 @@ final class BatchManager
 	{
 		$connection = $this->entityManager->getConnection();
 		$stalledIds = $connection->fetchFirstColumn(
-			$this->sql("SELECT id FROM batch_items WHERE state = :running AND locked_at < :expired ORDER BY id LIMIT 500"),
+			$this->sql('SELECT id FROM batch_items WHERE state = :running AND locked_at < :expired ORDER BY id LIMIT 500'),
 			['running' => BatchItem::STATE_RUNNING, 'expired' => (new \DateTimeImmutable(sprintf('-%d seconds', max(60, $timeoutSeconds))))->format('Y-m-d H:i:s')],
 		);
 		$messages = [];
@@ -461,6 +467,7 @@ final class BatchManager
 			);
 			$this->publish($jobId, 'item_retrying', sprintf('%s; retry %d of %d.', $item->getSummary(), $item->getAttempts(), $job->getMaxAttempts()), ['itemKey' => $item->getKey(), 'attempt' => $item->getAttempts()]);
 			$this->messageBus->dispatch(new ProcessBatchItem($item->getId() ?? throw new \LogicException('Batch item must be persisted.')));
+
 			return;
 		}
 		$this->finishItem($item->getId() ?? throw new \LogicException('Batch item must be persisted.'), BatchItem::STATE_FAILED, sprintf('Processing failed (%s).', $exception::class));

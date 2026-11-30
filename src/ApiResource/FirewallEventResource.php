@@ -16,19 +16,19 @@ use iikiti\CMS\State\Provider\FirewallEventProvider;
 #[ApiResource(
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
-	new GetCollection(
-		uriTemplate: '/admin/security/firewall/events',
-		name: 'admin_firewall_events_get',
-		provider: FirewallEventProvider::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-	new GetCollection(
-		uriTemplate: '/site/{siteId}/security/firewall/events',
-		name: 'site_firewall_events_get',
-		provider: FirewallEventProvider::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-])]
+		new GetCollection(
+			uriTemplate: '/admin/security/firewall/events',
+			name: 'admin_firewall_events_get',
+			provider: FirewallEventProvider::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+		new GetCollection(
+			uriTemplate: '/site/{siteId}/security/firewall/events',
+			name: 'site_firewall_events_get',
+			provider: FirewallEventProvider::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+	])]
 final class FirewallEventResource
 {
 	/** @param array<string,mixed> $context */

@@ -13,7 +13,7 @@ final readonly class FirewallBotDefinition
 {
 	/**
 	 * @param list<string> $userAgentPatterns case-insensitive substrings matched against the User-Agent
-	 * @param list<string> $fcrdnsDomains    allowed reverse-DNS suffixes (label-boundary matched)
+	 * @param list<string> $fcrdnsDomains     allowed reverse-DNS suffixes (label-boundary matched)
 	 */
 	public function __construct(
 		public string $id,

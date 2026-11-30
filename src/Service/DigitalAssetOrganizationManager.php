@@ -253,8 +253,8 @@ final class DigitalAssetOrganizationManager
 		$targetPath = rtrim($targetParent->getPath(), '/');
 
 		if (
-			$folder === $targetParent
-			|| (null !== $folderId && null !== $targetParent->getId() && (string) $folderId === (string) $targetParent->getId())
+			$folder === $targetParent ||
+			(null !== $folderId && null !== $targetParent->getId() && (string) $folderId === (string) $targetParent->getId())
 		) {
 			throw new \InvalidArgumentException('A folder cannot be its own parent.');
 		}
@@ -267,8 +267,8 @@ final class DigitalAssetOrganizationManager
 		$cursor = $targetParent;
 		while (null !== $cursor) {
 			if (
-				isset($visited[spl_object_id($cursor)])
-				|| (null !== $folderId && null !== $cursor->getId() && (string) $folderId === (string) $cursor->getId())
+				isset($visited[spl_object_id($cursor)]) ||
+				(null !== $folderId && null !== $cursor->getId() && (string) $folderId === (string) $cursor->getId())
 			) {
 				throw new \InvalidArgumentException('Cannot move a folder into one of its descendants.');
 			}
@@ -754,9 +754,9 @@ final class DigitalAssetOrganizationManager
 			if (!isset($claimedRootSlugs[$candidate])) {
 				$existing = $this->folders->findByParentAndSlug(null, $candidate);
 				if (
-					!$existing instanceof DigitalAssetFolder
-					|| $this->isSameEntity($existing, $child)
-					|| $this->isSameEntity($existing, $deletingParent)
+					!$existing instanceof DigitalAssetFolder ||
+					$this->isSameEntity($existing, $child) ||
+					$this->isSameEntity($existing, $deletingParent)
 				) {
 					return $candidate;
 				}

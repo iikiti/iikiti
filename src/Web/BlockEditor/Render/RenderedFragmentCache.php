@@ -34,8 +34,9 @@ final class RenderedFragmentCache
 	}
 
 	/**
-	 * @param array<string,mixed> $node
+	 * @param array<string,mixed>                                                                            $node
 	 * @param callable(RenderCacheTagCollector):array{html:string,styles:list<array{id:?string,css:string}>} $render
+	 *
 	 * @return array{html:string,styles:list<array{id:?string,css:string}>}
 	 */
 	public function remember(array $node, BlockRenderContext $context, string $revision, string $fragmentId, callable $render): array
@@ -113,8 +114,7 @@ final class RenderedFragmentCache
 	/** @param list<mixed> $tags */
 	public function invalidateTags(array $tags): void
 	{
-		$tags = array_values(array_filter($tags, static fn (mixed $tag): bool =>
-			is_string($tag) && '' !== $tag && strlen($tag) <= 128 && 1 === preg_match('/^[a-zA-Z0-9_.-]+$/D', $tag)));
+		$tags = array_values(array_filter($tags, static fn (mixed $tag): bool => is_string($tag) && '' !== $tag && strlen($tag) <= 128 && 1 === preg_match('/^[a-zA-Z0-9_.-]+$/D', $tag)));
 		if ([] === $tags) {
 			return;
 		}
@@ -163,9 +163,9 @@ final class RenderedFragmentCache
 		}
 
 		$group = $this->entityManager->find(UserGroup::class, (string) $groupId);
-		if (!$group instanceof UserGroup
-			|| !in_array((string) $group->getSiteId(), ['0', $siteId], true)
-			|| !$this->userBelongsToGroup($user, (string) $groupId)) {
+		if (!$group instanceof UserGroup ||
+			!in_array((string) $group->getSiteId(), ['0', $siteId], true) ||
+			!$this->userBelongsToGroup($user, (string) $groupId)) {
 			return null;
 		}
 

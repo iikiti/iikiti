@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Async;
 
-use Closure;
 use Fiber;
-use LogicException;
-use Throwable;
 
 /**
  * Native-PHP Promise API for operations scheduled by FiberTaskRunner.
@@ -26,7 +23,7 @@ final class Promise
 	private int $state = self::PENDING;
 	private mixed $value = null;
 	private mixed $reason = null;
-	private ?Closure $operation = null;
+	private ?\Closure $operation = null;
 	private bool $executing = false;
 	/** @var array<int,true> */
 	private array $resolvingThenables = [];
@@ -52,7 +49,7 @@ final class Promise
 
 		try {
 			$executor($resolve, $reject);
-		} catch (Throwable $exception) {
+		} catch (\Throwable $exception) {
 			$reject($exception);
 		}
 	}
@@ -61,7 +58,7 @@ final class Promise
 	public static function async(callable $operation): self
 	{
 		$promise = self::pending();
-		$promise->operation = Closure::fromCallable($operation);
+		$promise->operation = \Closure::fromCallable($operation);
 
 		return $promise;
 	}
@@ -137,10 +134,11 @@ final class Promise
 
 		return self::async(static function (FiberHttpClient $http) use ($promises): array {
 			$outcomes = self::settleGroup($promises, $http);
+
 			return array_map(static function (array $outcome): array {
-				return 'fulfilled' === $outcome['status']
-					? ['status' => 'fulfilled', 'value' => $outcome['value']]
-					: ['status' => 'rejected', 'reason' => $outcome['reason']];
+				return 'fulfilled' === $outcome['status'] ?
+					['status' => 'fulfilled', 'value' => $outcome['value']] :
+					['status' => 'rejected', 'reason' => $outcome['reason']];
 			}, $outcomes);
 		});
 	}
@@ -198,9 +196,9 @@ final class Promise
 			$outcomes = self::settleGroupKeyed($promises, $http);
 			$settled = [];
 			foreach ($outcomes as $key => $outcome) {
-				$settled[$key] = 'fulfilled' === $outcome['status']
-					? ['status' => 'fulfilled', 'value' => $outcome['value']]
-					: ['status' => 'rejected', 'reason' => $outcome['reason']];
+				$settled[$key] = 'fulfilled' === $outcome['status'] ?
+					['status' => 'fulfilled', 'value' => $outcome['value']] :
+					['status' => 'rejected', 'reason' => $outcome['reason']];
 			}
 
 			return $settled;
@@ -268,7 +266,7 @@ final class Promise
 	{
 		try {
 			return self::resolve($callback(...$arguments));
-		} catch (Throwable $exception) {
+		} catch (\Throwable $exception) {
 			return self::reject($exception);
 		}
 	}
@@ -292,18 +290,19 @@ final class Promise
 	public function then(?callable $onFulfilled = null, ?callable $onRejected = null): self
 	{
 		$parent = $this;
-		$onFulfilled = null === $onFulfilled ? null : Closure::fromCallable($onFulfilled);
-		$onRejected = null === $onRejected ? null : Closure::fromCallable($onRejected);
+		$onFulfilled = null === $onFulfilled ? null : \Closure::fromCallable($onFulfilled);
+		$onRejected = null === $onRejected ? null : \Closure::fromCallable($onRejected);
 
 		return self::async(static function (FiberHttpClient $http) use ($parent, $onFulfilled, $onRejected): mixed {
 			try {
 				$value = $parent->execute($http);
-			} catch (Throwable $exception) {
+			} catch (\Throwable $exception) {
 				if (null === $onRejected) {
 					throw $exception;
 				}
 
 				$reason = $parent->isRejected() ? $parent->getReason() : $exception;
+
 				return self::unwrap($onRejected($reason), $http);
 			}
 
@@ -321,18 +320,19 @@ final class Promise
 	public function finally(callable $onFinally): self
 	{
 		$parent = $this;
-		$onFinally = Closure::fromCallable($onFinally);
+		$onFinally = \Closure::fromCallable($onFinally);
 
 		return self::async(static function (FiberHttpClient $http) use ($parent, $onFinally): mixed {
 			try {
 				$value = $parent->execute($http);
-			} catch (Throwable $exception) {
+			} catch (\Throwable $exception) {
 				self::unwrap($onFinally(), $http);
 				$reason = $parent->isRejected() ? $parent->getReason() : $exception;
 				throw self::exceptionFor($reason);
 			}
 
 			self::unwrap($onFinally(), $http);
+
 			return $value;
 		});
 	}
@@ -360,7 +360,7 @@ final class Promise
 	public function getValue(): mixed
 	{
 		if ($this->isPending()) {
-			throw new LogicException('A pending Promise has no value until it is awaited.');
+			throw new \LogicException('A pending Promise has no value until it is awaited.');
 		}
 		if ($this->isRejected()) {
 			throw self::exceptionFor($this->reason);
@@ -384,22 +384,24 @@ final class Promise
 			throw self::exceptionFor($this->reason);
 		}
 		if ($this->executing) {
-			if (null === Fiber::getCurrent()) {
-				throw new LogicException('A Promise already executing in another Fiber must be awaited inside FiberTaskRunner.');
+			if (null === \Fiber::getCurrent()) {
+				throw new \LogicException('A Promise already executing in another Fiber must be awaited inside FiberTaskRunner.');
 			}
 
-			Fiber::suspend($this);
+			\Fiber::suspend($this);
+
 			return $this->getValue();
 		}
 
 		$this->executing = true;
 		try {
 			if (null === $this->operation) {
-				if (null === Fiber::getCurrent()) {
-					throw new LogicException('A pending Promise must be awaited inside FiberTaskRunner.');
+				if (null === \Fiber::getCurrent()) {
+					throw new \LogicException('A pending Promise must be awaited inside FiberTaskRunner.');
 				}
 
-				Fiber::suspend($this);
+				\Fiber::suspend($this);
+
 				return $this->getValue();
 			}
 
@@ -409,7 +411,7 @@ final class Promise
 			}
 
 			return $this->getValue();
-		} catch (Throwable $exception) {
+		} catch (\Throwable $exception) {
 			if ($this->isPending()) {
 				$this->settleRejected($exception instanceof PromiseRejectedException ? $exception->reason : $exception);
 			}
@@ -421,21 +423,23 @@ final class Promise
 	}
 
 	/**
-	 * @param list<Promise> $promises
-	 * @param Closure(array<string,array<string,mixed>>):bool|null $stopWhen
+	 * @param list<Promise>                                         $promises
+	 * @param \Closure(array<string,array<string,mixed>>):bool|null $stopWhen
+	 *
 	 * @return list<array{status:'fulfilled',value:mixed,completion:int}|array{status:'rejected',reason:mixed,completion:int}>
 	 */
-	private static function settleGroup(array $promises, FiberHttpClient $http, ?Closure $stopWhen = null): array
+	private static function settleGroup(array $promises, FiberHttpClient $http, ?\Closure $stopWhen = null): array
 	{
 		return array_values(self::settleGroupKeyed($promises, $http, $stopWhen));
 	}
 
 	/**
-	 * @param array<array-key,Promise> $promises
-	 * @param Closure(array<string,array<string,mixed>>):bool|null $stopWhen
+	 * @param array<array-key,Promise>                              $promises
+	 * @param \Closure(array<string,array<string,mixed>>):bool|null $stopWhen
+	 *
 	 * @return array<array-key,array{status:'fulfilled',value:mixed,completion:int}|array{status:'rejected',reason:mixed,completion:int}>
 	 */
-	private static function settleGroupKeyed(array $promises, FiberHttpClient $http, ?Closure $stopWhen = null): array
+	private static function settleGroupKeyed(array $promises, FiberHttpClient $http, ?\Closure $stopWhen = null): array
 	{
 		$completion = 0;
 		$operations = [];
@@ -446,17 +450,19 @@ final class Promise
 			$operations[$taskKey] = self::async(static function (FiberHttpClient $client) use ($promise, &$completion): array {
 				try {
 					$value = $promise->execute($client);
+
 					return ['status' => 'fulfilled', 'value' => $value, 'completion' => $completion++];
-				} catch (Throwable $exception) {
+				} catch (\Throwable $exception) {
 					$reason = $promise->isRejected() ? $promise->getReason() : $exception;
+
 					return ['status' => 'rejected', 'reason' => $reason, 'completion' => $completion++];
 				}
 			});
 		}
 
-		$results = null === $stopWhen
-			? $http->runPromises($operations)
-			: $http->runPromisesUntil($operations, static fn (array $results, array $errors): bool => $stopWhen($results));
+		$results = null === $stopWhen ?
+			$http->runPromises($operations) :
+			$http->runPromisesUntil($operations, static fn (array $results, array $errors): bool => $stopWhen($results));
 
 		$ordered = [];
 		foreach ($taskKeys as $taskKey => $originalKey) {
@@ -470,6 +476,7 @@ final class Promise
 
 	/**
 	 * @param iterable<mixed> $values
+	 *
 	 * @return list<Promise>
 	 */
 	private static function normalize(iterable $values): array
@@ -484,6 +491,7 @@ final class Promise
 
 	/**
 	 * @param iterable<array-key,mixed> $values
+	 *
 	 * @return array<array-key,Promise>
 	 */
 	private static function normalizeKeyed(iterable $values): array
@@ -498,9 +506,9 @@ final class Promise
 
 	private static function unwrap(mixed $value, FiberHttpClient $http): mixed
 	{
-		return $value instanceof self || (is_object($value) && is_callable([$value, 'then']))
-			? self::resolve($value)->execute($http)
-			: $value;
+		return $value instanceof self || (is_object($value) && is_callable([$value, 'then'])) ?
+			self::resolve($value)->execute($http) :
+			$value;
 	}
 
 	private function resolveValue(mixed $value): void
@@ -509,7 +517,7 @@ final class Promise
 			return;
 		}
 		if ($value === $this) {
-			$this->settleRejected(new LogicException('A Promise cannot be resolved with itself.'));
+			$this->settleRejected(new \LogicException('A Promise cannot be resolved with itself.'));
 
 			return;
 		}
@@ -527,7 +535,7 @@ final class Promise
 		if (is_object($value) && is_callable([$value, 'then'])) {
 			$thenableId = spl_object_id($value);
 			if (isset($this->resolvingThenables[$thenableId])) {
-				$this->settleRejected(new LogicException('A Promise cannot resolve a thenable cycle.'));
+				$this->settleRejected(new \LogicException('A Promise cannot resolve a thenable cycle.'));
 
 				return;
 			}
@@ -549,7 +557,7 @@ final class Promise
 			};
 			try {
 				$value->then($resolve, $reject);
-			} catch (Throwable $exception) {
+			} catch (\Throwable $exception) {
 				$reject($exception);
 			}
 
@@ -579,9 +587,9 @@ final class Promise
 		$this->resolvingThenables = [];
 	}
 
-	private static function exceptionFor(mixed $reason): Throwable
+	private static function exceptionFor(mixed $reason): \Throwable
 	{
-		return $reason instanceof Throwable ? $reason : new PromiseRejectedException($reason);
+		return $reason instanceof \Throwable ? $reason : new PromiseRejectedException($reason);
 	}
 
 	private static function pending(): self

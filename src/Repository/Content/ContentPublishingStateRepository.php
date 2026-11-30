@@ -35,11 +35,11 @@ class ContentPublishingStateRepository extends ServiceEntityRepository
 		}
 
 		/** @var list<ContentPublishingState> $rows */
-		$rows = $this->createQueryBuilder('s')
-			->where('s.objectId IN (:ids)')
-			->setParameter('ids', array_values(array_unique(array_map('intval', $objectIds))))
-			->getQuery()
-			->getResult();
+		$rows = $this->createQueryBuilder('s')->
+			where('s.objectId IN (:ids)')->
+			setParameter('ids', array_values(array_unique(array_map('intval', $objectIds))))->
+			getQuery()->
+			getResult();
 
 		$map = [];
 		foreach ($rows as $row) {

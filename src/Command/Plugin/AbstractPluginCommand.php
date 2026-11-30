@@ -6,7 +6,6 @@ use iikiti\CMS\Api\BusinessApiClient;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * Shared plumbing for the iikiti:plugin:* commands.
@@ -20,8 +19,9 @@ abstract class AbstractPluginCommand extends Command
 	}
 
 	/**
-	 * @param array<string,mixed>|null $body
+	 * @param array<string,mixed>|null                                  $body
 	 * @param array<string,string|int|float|bool|list<string|int>|null> $query
+	 *
 	 * @return array<mixed>
 	 */
 	protected function requestApi(string $method, string $path, ?array $body = null, array $query = [], ?string $siteHost = null): array
@@ -87,6 +87,7 @@ abstract class AbstractPluginCommand extends Command
 
 	/**
 	 * @param array<mixed> $response
+	 *
 	 * @return list<array<string,mixed>>
 	 */
 	protected function collectionMembers(array $response): array

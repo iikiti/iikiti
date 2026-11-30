@@ -17,26 +17,26 @@ use iikiti\CMS\State\Provider\FirewallSiteProtectionProvider;
 #[ApiResource(
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
-	new Get(
-		uriTemplate: '/site/{siteId}/security/firewall/protection',
-		name: 'site_firewall_protection_get',
-		provider: FirewallSiteProtectionProvider::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-	new Put(
-		uriTemplate: '/site/{siteId}/security/firewall/protection',
-		name: 'site_firewall_protection_put',
-		provider: FirewallSiteProtectionProvider::class,
-		processor: FirewallSiteProtectionProcessor::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-])]
+		new Get(
+			uriTemplate: '/site/{siteId}/security/firewall/protection',
+			name: 'site_firewall_protection_get',
+			provider: FirewallSiteProtectionProvider::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+		new Put(
+			uriTemplate: '/site/{siteId}/security/firewall/protection',
+			name: 'site_firewall_protection_put',
+			provider: FirewallSiteProtectionProvider::class,
+			processor: FirewallSiteProtectionProcessor::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+	])]
 final class FirewallSiteProtectionResource
 {
 	/**
-	 * @param list<array<string,mixed>> $rateLimits
-	 * @param array<string,mixed>       $dos
-	 * @param array<string,mixed>       $bots
+	 * @param list<array<string,mixed>>                                                                         $rateLimits
+	 * @param array<string,mixed>                                                                               $dos
+	 * @param array<string,mixed>                                                                               $bots
 	 * @param array{rateLimits:list<array<string,mixed>>,dos:array<string,mixed>,bots:array<string,mixed>}|null $effective
 	 */
 	public function __construct(

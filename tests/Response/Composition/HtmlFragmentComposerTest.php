@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Response\Composition;
 
-use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
+use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
 use Jimbo2150\CssIndexedDom\IndexedDocumentFragment;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 final class HtmlFragmentComposerTest extends TestCase
 {
@@ -31,7 +30,7 @@ final class HtmlFragmentComposerTest extends TestCase
 
 	public function testMissingPlaceholderIsAnError(): void
 	{
-		$this->expectException(RuntimeException::class);
+		$this->expectException(\RuntimeException::class);
 		$this->expectExceptionMessage('placeholder "#missing" was not found');
 
 		$composer = new HtmlFragmentComposer('<!DOCTYPE html><html><body></body></html>');

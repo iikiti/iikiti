@@ -34,15 +34,15 @@ class PageRepository extends ObjectRepository
 	public function findBySiteWithProperties(int $siteId): array
 	{
 		/** @var list<Page> */
-		return $this->createQueryBuilder('p', null, ['filterBySite' => false, 'filterByPublished' => false])
-			->leftJoin('p.properties', 'props')
-			->addSelect('props')
-			->where('p.site = :siteId')
-			->setParameter('siteId', $siteId)
-			->orderBy('p.position', 'ASC')
-			->addOrderBy('p.id', 'ASC')
-			->getQuery()
-			->getResult();
+		return $this->createQueryBuilder('p', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('p.properties', 'props')->
+			addSelect('props')->
+			where('p.site = :siteId')->
+			setParameter('siteId', $siteId)->
+			orderBy('p.position', 'ASC')->
+			addOrderBy('p.id', 'ASC')->
+			getQuery()->
+			getResult();
 	}
 
 	/**

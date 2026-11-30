@@ -22,17 +22,17 @@ interface ScheduledTaskProviderInterface
 	public function getOptionsSchema(): array;
 
 	/** @param array<string,mixed> $options
-	 *  @return array<string,mixed>
+	 * @return array<string,mixed>
 	 */
 	public function validateOptions(array $options): array;
 
 	/** @param array<string,mixed> $options
-	 *  @return array<string,mixed>
+	 * @return array<string,mixed>
 	 */
 	public function getBatchConfiguration(array $options, int|string|null $siteId): array;
 
 	/** @param array<string,mixed> $options
-	 *  @return iterable<BatchMessage>
+	 * @return iterable<BatchMessage>
 	 */
 	public function createMessages(array $options, int|string|null $siteId): iterable;
 }

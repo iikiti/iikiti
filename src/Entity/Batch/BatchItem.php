@@ -80,18 +80,66 @@ class BatchItem
 		$this->updatedAt = new \DateTimeImmutable();
 	}
 
-	public function getId(): int|string|null { return $this->id; }
-	public function getJob(): BatchJob { return $this->job; }
-	public function getKey(): string { return $this->key; }
-	public function getType(): string { return $this->type; }
-	public function getVersion(): int { return $this->version; }
-	/** @return array<string,mixed> */ public function getPayload(): array { return $this->payload; }
-	public function getSummary(): string { return $this->summary; }
-	public function getIdempotencyKey(): string { return $this->idempotencyKey; }
-	public function getState(): string { return $this->state; }
-	public function getAttempts(): int { return $this->attempts; }
-	public function getLastError(): ?string { return $this->lastError; }
-	public function getLockedAt(): ?\DateTimeImmutable { return $this->lockedAt; }
+	public function getId(): int|string|null
+	{
+		return $this->id;
+	}
+
+	public function getJob(): BatchJob
+	{
+		return $this->job;
+	}
+
+	public function getKey(): string
+	{
+		return $this->key;
+	}
+
+	public function getType(): string
+	{
+		return $this->type;
+	}
+
+	public function getVersion(): int
+	{
+		return $this->version;
+	}
+
+	/** @return array<string,mixed> */
+	public function getPayload(): array
+	{
+		return $this->payload;
+	}
+
+	public function getSummary(): string
+	{
+		return $this->summary;
+	}
+
+	public function getIdempotencyKey(): string
+	{
+		return $this->idempotencyKey;
+	}
+
+	public function getState(): string
+	{
+		return $this->state;
+	}
+
+	public function getAttempts(): int
+	{
+		return $this->attempts;
+	}
+
+	public function getLastError(): ?string
+	{
+		return $this->lastError;
+	}
+
+	public function getLockedAt(): ?\DateTimeImmutable
+	{
+		return $this->lockedAt;
+	}
 
 	public function setState(string $state, ?string $error = null): void
 	{

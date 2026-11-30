@@ -32,12 +32,12 @@ readonly class UserGroupProcessor implements ProcessorInterface
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
 	{
 		return match ($operation->getName()) {
-			'admin_user_group_create' => $data instanceof UserGroupResource
-				? $this->create($data)
-				: throw new BadRequestHttpException('Invalid user group payload.'),
-			'admin_user_group_update' => $data instanceof UserGroupResource
-				? $this->update($data, $uriVariables['id'] ?? null)
-				: throw new BadRequestHttpException('Invalid user group payload.'),
+			'admin_user_group_create' => $data instanceof UserGroupResource ?
+				$this->create($data) :
+				throw new BadRequestHttpException('Invalid user group payload.'),
+			'admin_user_group_update' => $data instanceof UserGroupResource ?
+				$this->update($data, $uriVariables['id'] ?? null) :
+				throw new BadRequestHttpException('Invalid user group payload.'),
 			'admin_user_group_delete' => $this->delete($uriVariables['id'] ?? null),
 			default => $data,
 		};

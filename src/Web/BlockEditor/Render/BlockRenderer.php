@@ -101,8 +101,7 @@ final class BlockRenderer
 		?WidgetFragmentPlan $fragmentPlan = null,
 		?string $rootPath = null,
 		?string $fragmentTargetPath = null,
-	): string
-	{
+	): string {
 		if (null === $tree || [] === $tree) {
 			return '';
 		}
@@ -134,8 +133,7 @@ final class BlockRenderer
 		?WidgetFragmentPlan $fragmentPlan = null,
 		?string $rootPath = null,
 		?string $fragmentTargetPath = null,
-	): string
-	{
+	): string {
 		if (null === $tree || [] === $tree) {
 			return '';
 		}
@@ -149,7 +147,7 @@ final class BlockRenderer
 	}
 
 	/**
-	 * @param list<array<string,mixed>>                                                      $nodes
+	 * @param list<array<string,mixed>>                                                                                                                     $nodes
 	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>,syncedExpansions?:int} $rules
 	 */
 	private function renderNodesWithRules(
@@ -159,8 +157,7 @@ final class BlockRenderer
 		?WidgetFragmentPlan $fragmentPlan = null,
 		string $parentPath = '',
 		?string $fragmentTargetPath = null,
-	): string
-	{
+	): string {
 		$html = '';
 		foreach ($nodes as $index => $node) {
 			$path = '' === $parentPath ? (string) $index : WidgetFragmentPlan::childPath($parentPath, $index);
@@ -198,7 +195,7 @@ final class BlockRenderer
 	}
 
 	/**
-	 * @param array<string,mixed>                                                            $node
+	 * @param array<string,mixed>                                                                                                                           $node
 	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>,syncedExpansions?:int} $rules
 	 */
 	private function renderNodeWithRules(
@@ -208,8 +205,7 @@ final class BlockRenderer
 		?WidgetFragmentPlan $fragmentPlan = null,
 		string $path = '',
 		?string $fragmentTargetPath = null,
-	): string
-	{
+	): string {
 		$descriptor = null !== $fragmentPlan ? $fragmentPlan->descriptorAtPath($path) : null;
 		if (null !== $descriptor && $path !== $fragmentTargetPath) {
 			return '<template data-iikiti-widget-slot="'.htmlspecialchars($descriptor['slot'], ENT_QUOTES).'"></template>';
@@ -281,9 +277,9 @@ final class BlockRenderer
 	 * - In editor mode the child template is always emitted (even with zero rows)
 	 *   so an editor draft saved while the query is empty keeps its children.
 	 *
-	 * @param array<string,mixed>                                                            $node
-	 * @param array<string,mixed>                                                            $content
-	 * @param list<array<string,mixed>>                                                      $children
+	 * @param array<string,mixed>                                                                                                                           $node
+	 * @param array<string,mixed>                                                                                                                           $content
+	 * @param list<array<string,mixed>>                                                                                                                     $children
 	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>,syncedExpansions?:int} $rules
 	 *
 	 * @return array<string,mixed> template variables (`items`, `children_items`, `children_template`)
@@ -297,8 +293,7 @@ final class BlockRenderer
 		?WidgetFragmentPlan $fragmentPlan,
 		string $path,
 		?string $fragmentTargetPath,
-	): array
-	{
+	): array {
 		$blockId = (string) ($node['id'] ?? '');
 		if ('' !== $blockId && isset($this->activeQueryIds[$blockId])) {
 			return ['items' => [], 'children_items' => [], 'query_error' => 'Self-referencing query block.'];
@@ -337,7 +332,7 @@ final class BlockRenderer
 	 * Inner nodes render with `editorMode: false` so editor DOM hydration never
 	 * absorbs internal component blocks into the host page's tree.
 	 *
-	 * @param array<string,mixed>                                                                                                   $content
+	 * @param array<string,mixed>                                                                                                                           $content
 	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>,syncedExpansions?:int} $rules
 	 *
 	 * @return array<string,mixed>
@@ -356,9 +351,9 @@ final class BlockRenderer
 		}
 
 		$expansions = $rules['syncedExpansions'] ?? 0;
-		if (isset($this->activeSyncedComponentIds[$componentId])
-			|| $this->syncedDepth >= SyncedComponentResolver::MAX_DEPTH
-			|| $expansions >= SyncedComponentResolver::MAX_TOTAL_EXPANSIONS
+		if (isset($this->activeSyncedComponentIds[$componentId]) ||
+			$this->syncedDepth >= SyncedComponentResolver::MAX_DEPTH ||
+			$expansions >= SyncedComponentResolver::MAX_TOTAL_EXPANSIONS
 		) {
 			return ['synced_html' => '', 'synced_component' => null];
 		}
@@ -369,9 +364,9 @@ final class BlockRenderer
 		$rules['syncedExpansions'] = $expansions + 1;
 		++$this->syncedDepth;
 		try {
-			$innerContext = $context
-				->withEditorMode(false)
-				->withUseDrafts($context->editorMode || $context->useDrafts);
+			$innerContext = $context->
+				withEditorMode(false)->
+				withUseDrafts($context->editorMode || $context->useDrafts);
 			$syncedHtml = $this->renderNodesWithRules($entry['nodes'], $innerContext, $rules);
 		} finally {
 			--$this->syncedDepth;
@@ -403,7 +398,7 @@ final class BlockRenderer
 	}
 
 	/**
-	 * @param array<string,mixed>                                                            $node
+	 * @param array<string,mixed>                                                                                                                           $node
 	 * @param array{responsive:array<string,array<string,array{width:int,declarations:array<string,string>}>>,customCss:list<string>,syncedExpansions?:int} $rules
 	 */
 	private function wrap(string $inner, array $node, BlockRenderContext $context, ?BlockType $blockType, mixed $content, array &$rules): string
@@ -444,7 +439,7 @@ final class BlockRenderer
 			$html .= ' data-block-icon="'.htmlspecialchars($content['name'], ENT_QUOTES).'"';
 		}
 
-		if (true === ($blockType?->childrenInWrapper)) {
+		if (true === $blockType?->childrenInWrapper) {
 			$html .= ' data-block-children';
 		}
 
@@ -455,7 +450,9 @@ final class BlockRenderer
 			$editorStyle = $node['style'] ?? null;
 			if (is_array($editorStyle)) {
 				foreach ($editorStyle as &$layer) {
-					if (is_array($layer)) unset($layer['customCssCompiled']);
+					if (is_array($layer)) {
+						unset($layer['customCssCompiled']);
+					}
 				}
 				unset($layer);
 			}
@@ -476,7 +473,7 @@ final class BlockRenderer
 		$this->collectResponsiveStyles($node, $blockType, $type, $rules['responsive']);
 		$this->collectCustomCss($node, $type, $context, $rules['customCss']);
 
-		if (true !== ($blockType?->childrenInWrapper) && null !== ($startTag = $this->singleRootStartTag($inner))) {
+		if (true !== $blockType?->childrenInWrapper && null !== ($startTag = $this->singleRootStartTag($inner))) {
 			return $this->decorateRootElement($inner, $startTag, $html);
 		}
 
@@ -689,9 +686,9 @@ final class BlockRenderer
 		$cleaned = preg_replace('/[\x00-\x1F\x7F]+/', '', trim($value));
 		$trimmed = strtolower(is_string($cleaned) ? $cleaned : trim($value));
 
-		return !str_starts_with($trimmed, 'javascript:')
-			&& !str_starts_with($trimmed, 'data:')
-			&& !str_starts_with($trimmed, 'vbscript:');
+		return !str_starts_with($trimmed, 'javascript:') &&
+			!str_starts_with($trimmed, 'data:') &&
+			!str_starts_with($trimmed, 'vbscript:');
 	}
 
 	/**
@@ -995,18 +992,18 @@ final class BlockRenderer
 		}
 
 		$blockClass = self::blockIdClass($blockId);
-		$blockSelector = $context->editorMode
-			? '[data-block-id="'.$this->escapeCssString($blockId).'"]'
-			: '.'.$blockClass.'.'.$blockClass;
+		$blockSelector = $context->editorMode ?
+			'[data-block-id="'.$this->escapeCssString($blockId).'"]' :
+			'.'.$blockClass.'.'.$blockClass;
 		$selector = match ($type) {
 			'container' => $context->editorMode ? $blockSelector.' .iikiti-container' : $blockSelector,
-			'query' => $context->editorMode
-				? $blockSelector.' .iikiti-query-preview'
-				: $blockSelector,
+			'query' => $context->editorMode ?
+				$blockSelector.' .iikiti-query-preview' :
+				$blockSelector,
 			'icon' => $context->editorMode ? $blockSelector.' .iikiti-icon-block' : $blockSelector,
-			'image' => $context->editorMode
-				? $blockSelector.' .iikiti-image'
-				: ':is('.$blockSelector.' .iikiti-image, '.$blockSelector.'.iikiti-image)',
+			'image' => $context->editorMode ?
+				$blockSelector.' .iikiti-image' :
+				':is('.$blockSelector.' .iikiti-image, '.$blockSelector.'.iikiti-image)',
 			default => $blockSelector,
 		};
 		$breakpoints = ['base' => 0] + ResponsiveBreakpoints::WIDTHS;

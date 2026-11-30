@@ -51,19 +51,19 @@ final class ContentOptimizationEditorSettingsHandler implements EditorSettingsHa
 		if (!$this->workflowAccessPolicy->canManageSite($user, $currentSite)) {
 			return [null, new JsonResponse(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN)];
 		}
-		$pluginActive = null !== $this->activationChecker
-			? $this->activationChecker->isActiveForSite(HomepageSeoAccessPolicy::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $currentSite)
-			: in_array(HomepageSeoAccessPolicy::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $currentSite->getEnabledPlugins(), true);
+		$pluginActive = null !== $this->activationChecker ?
+			$this->activationChecker->isActiveForSite(HomepageSeoAccessPolicy::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $currentSite) :
+			in_array(HomepageSeoAccessPolicy::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $currentSite->getEnabledPlugins(), true);
 		if (
-			(int) $currentSite->getId() !== (int) $targetId
-			|| !$pluginActive
+			(int) $currentSite->getId() !== (int) $targetId ||
+			!$pluginActive
 		) {
 			return [null, new JsonResponse(['error' => 'Settings target not found'], Response::HTTP_NOT_FOUND)];
 		}
 
 		$homepageTemplate = $this->templateResolver?->resolve(new TemplateResolutionContext(site: $currentSite, home: true));
-		$allowed = (new HomepageSeoAccessPolicy($this->permissionChecker, $this->workflowAccessPolicy, $this->activationChecker))
-			->canEdit($user, $currentSite, $homepageTemplate);
+		$allowed = (new HomepageSeoAccessPolicy($this->permissionChecker, $this->workflowAccessPolicy, $this->activationChecker))->
+			canEdit($user, $currentSite, $homepageTemplate);
 		if (!$allowed) {
 			return [null, new JsonResponse(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN)];
 		}
@@ -80,9 +80,9 @@ final class ContentOptimizationEditorSettingsHandler implements EditorSettingsHa
 	{
 		$normalizedSeo = $this->normalizer->normalize($values);
 
-		return 'site_home' === $targetType
-			? array_merge($this->settingsManager->state($target)['values'], $normalizedSeo)
-			: array_merge($values, $normalizedSeo);
+		return 'site_home' === $targetType ?
+			array_merge($this->settingsManager->state($target)['values'], $normalizedSeo) :
+			array_merge($values, $normalizedSeo);
 	}
 
 	public function validateAndPreparePublish(

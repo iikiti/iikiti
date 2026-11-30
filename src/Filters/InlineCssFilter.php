@@ -6,8 +6,8 @@ namespace iikiti\CMS\Filters;
 
 use iikiti\CMS\Registry\SiteRegistry;
 use Jimbo2150\PhpCssTypedOm\CSSOM\CSSOpaqueRule;
-use Jimbo2150\PhpCssTypedOm\CSSOM\CSSRenderMode;
 use Jimbo2150\PhpCssTypedOm\CSSOM\CSSRenderer;
+use Jimbo2150\PhpCssTypedOm\CSSOM\CSSRenderMode;
 use Jimbo2150\PhpCssTypedOm\CSSOM\CSSRenderOptions;
 use Jimbo2150\PhpCssTypedOm\CSSOM\CSSRule;
 use Jimbo2150\PhpCssTypedOm\CSSOM\CSSStyleSheet;
@@ -31,9 +31,9 @@ final class InlineCssFilter extends AbstractFilter
 	public function filter(ResponseEvent $event): void
 	{
 		$request = $event->getRequest();
-		if (!$event->isMainRequest()
-			|| !self::isHtmlResponseType($request, $event->getResponse())
-			|| !$this->options->resolveForRequest($request)->cssMinify) {
+		if (!$event->isMainRequest() ||
+			!self::isHtmlResponseType($request, $event->getResponse()) ||
+			!$this->options->resolveForRequest($request)->cssMinify) {
 			return;
 		}
 
@@ -63,18 +63,18 @@ final class InlineCssFilter extends AbstractFilter
 		$cacheItem = null;
 		if ($canCache) {
 			try {
-				$siteId = SiteRegistry::isInitialized() && SiteRegistry::hasCurrent()
-					? (string) SiteRegistry::getCurrent()->getId()
-					: '0';
+				$siteId = SiteRegistry::isInitialized() && SiteRegistry::hasCurrent() ?
+					(string) SiteRegistry::getCurrent()->getId() :
+					'0';
 				$cacheItem = $this->cache->getItem(self::CACHE_PREFIX.$siteId.'_'.hash('sha256', $source));
 				if ($cacheItem->isHit()) {
 					$cached = $cacheItem->get();
 					if (is_array($cached) && is_bool($cached['changed'] ?? null)) {
-						return $cached['changed']
-							&& is_string($cached['output'] ?? null)
-							&& self::isSafeInlineStyle($cached['output'])
-							? $cached['output']
-							: null;
+						return $cached['changed'] &&
+							is_string($cached['output'] ?? null) &&
+							self::isSafeInlineStyle($cached['output']) ?
+							$cached['output'] :
+							null;
 					}
 				}
 			} catch (\Throwable) {
@@ -83,17 +83,17 @@ final class InlineCssFilter extends AbstractFilter
 		}
 
 		$minified = $this->minifySource($source);
-		$result = null !== $minified
-			&& strlen($minified) < strlen($source)
-			&& self::isSafeInlineStyle($minified)
-			? $minified
-			: null;
+		$result = null !== $minified &&
+			strlen($minified) < strlen($source) &&
+			self::isSafeInlineStyle($minified) ?
+			$minified :
+			null;
 
 		if (null !== $cacheItem) {
 			try {
-				$cacheItem->set(null !== $result
-					? ['changed' => true, 'output' => $result]
-					: ['changed' => false]);
+				$cacheItem->set(null !== $result ?
+					['changed' => true, 'output' => $result] :
+					['changed' => false]);
 				$cacheItem->expiresAfter(self::CACHE_TTL_SECONDS);
 				$this->cache->save($cacheItem);
 			} catch (\Throwable) {

@@ -125,7 +125,7 @@ final class HlsDeliveryController extends AbstractController
 
 		$isEffectivelyPrivate = $asset->isEffectivelyPrivate();
 		if ($isEffectivelyPrivate) {
-			if (!($user instanceof User)) {
+			if (!$user instanceof User) {
 				throw $this->createAccessDeniedException();
 			}
 			if (!$this->mfaGate->allowsFullyAuthenticatedUser()) {
@@ -143,16 +143,16 @@ final class HlsDeliveryController extends AbstractController
 			throw $this->createNotFoundException();
 		}
 
-		$expectedMime = str_ends_with($segment, '.m3u8')
-			? HlsTranscoder::PLAYLIST_MIME_TYPE
-			: HlsTranscoder::SEGMENT_MIME_TYPE;
+		$expectedMime = str_ends_with($segment, '.m3u8') ?
+			HlsTranscoder::PLAYLIST_MIME_TYPE :
+			HlsTranscoder::SEGMENT_MIME_TYPE;
 		if (strtolower(trim($record->getMimeType())) !== $expectedMime) {
 			throw $this->createNotFoundException();
 		}
 
-		$effectiveVisibility = $isEffectivelyPrivate
-			? AbstractDigitalAsset::VISIBILITY_PRIVATE
-			: AbstractDigitalAsset::VISIBILITY_PUBLIC;
+		$effectiveVisibility = $isEffectivelyPrivate ?
+			AbstractDigitalAsset::VISIBILITY_PRIVATE :
+			AbstractDigitalAsset::VISIBILITY_PUBLIC;
 
 		return $this->responseFactory->createResponse(
 			$request,

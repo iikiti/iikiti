@@ -39,9 +39,9 @@ final class SearchServiceTest extends TestCase
 		$engine->method('getName')->willReturn('postgresql');
 		$engine->expects(self::once())->method('search')->with(
 			$index,
-			self::callback(static fn (SearchParams $params): bool => $params->allowedTypes === SearchService::DEFAULT_PUBLIC_ALLOWED_TYPES
-				&& false === $params->includeAllSites
-				&& false === $params->includePrivateAssets),
+			self::callback(static fn (SearchParams $params): bool => SearchService::DEFAULT_PUBLIC_ALLOWED_TYPES === $params->allowedTypes &&
+				false === $params->includeAllSites &&
+				false === $params->includePrivateAssets),
 			'refund policy',
 		)->willReturn(new SearchResult());
 

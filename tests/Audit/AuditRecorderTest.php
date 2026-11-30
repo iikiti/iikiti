@@ -102,8 +102,8 @@ final class AuditRecorderTest extends TestCase
 		self::assertCount(2, $persisted);
 
 		// Sub-events are persisted as they are recorded, the parent on close.
-		/** @var list<\iikiti\CMS\Entity\AuditLogEntry> $persisted */
-		$subEvent = array_values(array_filter($persisted, static fn (\iikiti\CMS\Entity\AuditLogEntry $e): bool => null !== $e->getParent()))[0];
+		/** @var list<AuditLogEntry> $persisted */
+		$subEvent = array_values(array_filter($persisted, static fn (AuditLogEntry $e): bool => null !== $e->getParent()))[0];
 		$parent = $subEvent->getParent();
 		self::assertNotNull($parent);
 		self::assertSame('jimbo logged in', $parent->getSummary());
@@ -113,8 +113,8 @@ final class AuditRecorderTest extends TestCase
 	public function testRawLoggerCallWithoutSummaryFallsBackAndWarns(): void
 	{
 		$logger = $this->createMock(\Psr\Log\LoggerInterface::class);
-		$logger->expects(self::once())->method('warning')
-			->with(self::stringContains('without a human-readable summary'), self::arrayHasKey('source'));
+		$logger->expects(self::once())->method('warning')->
+			with(self::stringContains('without a human-readable summary'), self::arrayHasKey('source'));
 
 		$tokenStorage = self::createStub(TokenStorageInterface::class);
 		$tokenStorage->method('getToken')->willReturn(null);
@@ -129,7 +129,7 @@ final class AuditRecorderTest extends TestCase
 		$order = [];
 		$this->entityManager->method('persist')->willReturnCallback(
 			static function (object $entry) use (&$order): void {
-				self::assertInstanceOf(\iikiti\CMS\Entity\AuditLogEntry::class, $entry);
+				self::assertInstanceOf(AuditLogEntry::class, $entry);
 				$order[] = $entry->getAction();
 			},
 		);

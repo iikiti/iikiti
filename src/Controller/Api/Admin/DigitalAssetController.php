@@ -172,9 +172,9 @@ final class DigitalAssetController extends AppController
 		}
 
 		$payload = $this->payload($request);
-		$checksum = isset($payload['checksum']) && is_string($payload['checksum'])
-			? strtolower(trim($payload['checksum']))
-			: '';
+		$checksum = isset($payload['checksum']) && is_string($payload['checksum']) ?
+			strtolower(trim($payload['checksum'])) :
+			'';
 		if (1 !== preg_match('/^[a-f0-9]{64}$/', $checksum)) {
 			return $this->json(['error' => 'checksum must be a valid 64-character SHA-256 hex digest.'], Response::HTTP_UNPROCESSABLE_ENTITY);
 		}
@@ -200,9 +200,9 @@ final class DigitalAssetController extends AppController
 				static fn (int|string $id): string => (string) $id,
 				$accessPolicy->getManageableSiteIds($user),
 			);
-			$scopeSiteIds = [] !== $requestedSiteIds
-				? array_values(array_intersect($requestedSiteIds, $manageableSiteIds))
-				: $manageableSiteIds;
+			$scopeSiteIds = [] !== $requestedSiteIds ?
+				array_values(array_intersect($requestedSiteIds, $manageableSiteIds)) :
+				$manageableSiteIds;
 		}
 
 		$matches = $assets->findByChecksumForSites($checksum, $scopeSiteIds, $isGlobalAdmin);
@@ -549,9 +549,9 @@ final class DigitalAssetController extends AppController
 		}
 
 		$payload = $this->payload($request);
-		$changeNote = isset($payload['changeNote']) && is_string($payload['changeNote']) && '' !== trim($payload['changeNote'])
-			? trim($payload['changeNote'])
-			: null;
+		$changeNote = isset($payload['changeNote']) && is_string($payload['changeNote']) && '' !== trim($payload['changeNote']) ?
+			trim($payload['changeNote']) :
+			null;
 
 		$lock = $lockFactory?->createLock('digital_asset_mutate_'.$id, 30.0);
 		$lockAcquired = false;
@@ -774,9 +774,9 @@ final class DigitalAssetController extends AppController
 
 		return [
 			'defaultLocale' => $defaultLocale?->getTag(),
-			'supportedContentLocales' => null !== $supported
-				? array_map(static fn (LocaleTag $locale): string => $locale->getTag(), $supported)
-				: [],
+			'supportedContentLocales' => null !== $supported ?
+				array_map(static fn (LocaleTag $locale): string => $locale->getTag(), $supported) :
+				[],
 		];
 	}
 

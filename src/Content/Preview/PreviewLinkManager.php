@@ -10,7 +10,6 @@ use iikiti\CMS\Content\Publishing\ContentPublishingTypeRegistry;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubject;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubjectResolver;
 use iikiti\CMS\Entity\Content\ContentPreviewLink;
-use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Content\ContentPreviewLinkRepository;

@@ -91,11 +91,8 @@ final class Version20260923000000 extends AbstractMigration
 		return is_string($schema) && '' !== $schema ? $schema.'.object_properties' : 'object_properties';
 	}
 
-	/**
-	 * @param mixed $value
-	 */
 	private function json($value): string
 	{
-		return "'" . json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "'";
+		return "'".json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."'";
 	}
 }

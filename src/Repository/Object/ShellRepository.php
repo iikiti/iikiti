@@ -35,9 +35,9 @@ class ShellRepository extends ObjectRepository
 	 */
 	public function findAllWithProperties(): array
 	{
-		$qb = $this->createQueryBuilder('o')
-			->leftJoin('o.properties', 'all_props')
-			->addSelect('all_props');
+		$qb = $this->createQueryBuilder('o')->
+			leftJoin('o.properties', 'all_props')->
+			addSelect('all_props');
 
 		/** @var list<Shell> $shells */
 		$shells = $this->_executeAndCache($qb, [

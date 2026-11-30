@@ -9,7 +9,6 @@ use Dom\HTMLDocument;
 use Jimbo2150\CssIndexedDom\IndexedDocumentFragment;
 use Jimbo2150\CssIndexedDom\IndexedElement;
 use Jimbo2150\CssIndexedDom\IndexedHtmlDocument;
-use RuntimeException;
 
 /** Inserts trusted rendered HTML fragments at explicit placeholders. */
 final class HtmlFragmentComposer
@@ -55,7 +54,7 @@ final class HtmlFragmentComposer
 		$this->flush();
 		$placeholder = $this->indexedDocument->querySelector($selector);
 		if (null === $placeholder) {
-			throw new RuntimeException(sprintf('HTML fragment placeholder "%s" was not found.', $selector));
+			throw new \RuntimeException(sprintf('HTML fragment placeholder "%s" was not found.', $selector));
 		}
 
 		$this->insertFragmentForElement($placeholder, $fragment);
@@ -117,7 +116,7 @@ final class HtmlFragmentComposer
 			$placeholder = $this->indexedDocument->querySelector($selector);
 			$parent = $placeholder?->parentNode;
 			if (null === $placeholder || null === $parent) {
-				throw new RuntimeException(sprintf('HTML fragment placeholder "%s" was not found.', $selector));
+				throw new \RuntimeException(sprintf('HTML fragment placeholder "%s" was not found.', $selector));
 			}
 
 			usort($fragments, static function (array $left, array $right): int {
@@ -138,7 +137,7 @@ final class HtmlFragmentComposer
 	{
 		$placeholder = $this->indexedDocument->querySelector($selector);
 		if (null === $placeholder) {
-			throw new RuntimeException(sprintf('HTML fragment placeholder "%s" was not found.', $selector));
+			throw new \RuntimeException(sprintf('HTML fragment placeholder "%s" was not found.', $selector));
 		}
 
 		$this->replaceNodeForElement($placeholder, $html);
@@ -148,7 +147,7 @@ final class HtmlFragmentComposer
 	{
 		$parent = $placeholder->parentNode;
 		if (null === $parent) {
-			throw new RuntimeException('HTML fragment placeholder has no parent.');
+			throw new \RuntimeException('HTML fragment placeholder has no parent.');
 		}
 
 		if ($html instanceof DocumentFragment || $html instanceof IndexedDocumentFragment) {
@@ -188,7 +187,7 @@ final class HtmlFragmentComposer
 	{
 		$parent = $placeholder->parentNode;
 		if (null === $parent) {
-			throw new RuntimeException('HTML fragment placeholder has no parent.');
+			throw new \RuntimeException('HTML fragment placeholder has no parent.');
 		}
 
 		$placeholder->replaceWith($this->prepareFragment($fragment, $parent->nodeName));

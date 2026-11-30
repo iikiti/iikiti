@@ -8,7 +8,7 @@ namespace iikiti\CMS\Tests\Support\Async;
 final class LocalBarrierHttpServer
 {
 	/** @var resource|null */
-	private $process = null;
+	private $process;
 	private int $port = 0;
 
 	public function start(): self
@@ -128,9 +128,9 @@ final class LocalBarrierHttpServer
 		}
 		$decoded = json_decode($raw, true);
 
-		return is_array($decoded)
-			? ['events' => $decoded['events'] ?? [], 'held' => $decoded['held'] ?? []]
-			: ['events' => [], 'held' => []];
+		return is_array($decoded) ?
+			['events' => $decoded['events'] ?? [], 'held' => $decoded['held'] ?? []] :
+			['events' => [], 'held' => []];
 	}
 
 	public function stop(): void

@@ -75,9 +75,9 @@ final class DigitalAssetDuplicateAndRightsTest extends TestCase
 
 			$assetRepo = self::createStub(DigitalAssetRepository::class);
 			$assetRepo->method('findByChecksumForSites')->willReturnCallback(
-				static fn (string $c, array $siteIds, bool $isGlobal): array => $c === $checksum && in_array(10, array_map('intval', $siteIds), true)
-					? [$existing]
-					: [],
+				static fn (string $c, array $siteIds, bool $isGlobal): array => $c === $checksum && in_array(10, array_map('intval', $siteIds), true) ?
+					[$existing] :
+					[],
 			);
 
 			$manager = $this->createManager([$site], assets: $assetRepo);

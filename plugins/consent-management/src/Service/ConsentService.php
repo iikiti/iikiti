@@ -102,7 +102,9 @@ final class ConsentService
 	 * Record or update consent preferences.
 	 *
 	 * @param array<string,mixed> $payload
+	 *
 	 * @return array{proofToken: string, categories: array<string,bool>, legalFramework: string, version: int, configVersion: int, stale: bool, sessionId: ?string}
+	 *
 	 * @throws AccessDeniedHttpException
 	 */
 	public function record(array $payload, Request $request, Site $site): array
@@ -161,9 +163,9 @@ final class ConsentService
 		$geoCountry = $this->geoIpResolver->resolveCountry($request);
 		$record->setGeoCountry($geoCountry);
 		$proofToken = $record->getProofToken() ?? $this->newProofToken();
-		$legalFramework = is_string($config[self::CONFIG_FRAMEWORK_OVERRIDE_KEY] ?? null)
-			? $config[self::CONFIG_FRAMEWORK_OVERRIDE_KEY]
-			: $this->frameworkResolver->resolve($geoCountry);
+		$legalFramework = is_string($config[self::CONFIG_FRAMEWORK_OVERRIDE_KEY] ?? null) ?
+			$config[self::CONFIG_FRAMEWORK_OVERRIDE_KEY] :
+			$this->frameworkResolver->resolve($geoCountry);
 		$record->setLegalFramework($legalFramework);
 		$record->setSignals($this->detectSignals($request));
 		$record->setProofToken($proofToken);
@@ -287,9 +289,6 @@ final class ConsentService
 		return $data;
 	}
 
-	/**
-	 * @return ConsentRecord|null
-	 */
 	private function findRecord(Site $site, ?string $sessionId, int|string|null $userId = null): ?ConsentRecord
 	{
 		if (null !== $userId) {
@@ -384,7 +383,7 @@ final class ConsentService
 		ConsentRecord $record,
 		?array $before,
 		bool $isNew,
-		bool $clientVersionCurrent
+		bool $clientVersionCurrent,
 	): void {
 		$action = $isNew ? 'consent.granted' : 'consent.updated';
 		$summary = sprintf(

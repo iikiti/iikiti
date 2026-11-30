@@ -547,9 +547,9 @@ class PluginManager
 		$active = [];
 		foreach ($this->getSites() as $site) {
 			$configuration = $site->getConfiguration();
-			$isActive = null !== $manifest
-				? $this->isManifestActiveOnConfiguration($manifest, $configuration)
-				: $configuration->isPluginActive($slug);
+			$isActive = null !== $manifest ?
+				$this->isManifestActiveOnConfiguration($manifest, $configuration) :
+				$configuration->isPluginActive($slug);
 			if ($isActive) {
 				$active[] = $site;
 			}
@@ -643,9 +643,9 @@ class PluginManager
 		$manifest = $installed[$slug]['manifest'] ?? null;
 		foreach ($this->getApplications() as $application) {
 			$configuration = $application->getConfiguration();
-			$isActive = null !== $manifest
-				? $this->isManifestActiveOnConfiguration($manifest, $configuration)
-				: $configuration->isPluginActive($slug);
+			$isActive = null !== $manifest ?
+				$this->isManifestActiveOnConfiguration($manifest, $configuration) :
+				$configuration->isPluginActive($slug);
 			if ($isActive) {
 				return true;
 			}
@@ -784,8 +784,8 @@ class PluginManager
 
 	private function isDefaultActiveManifest(PluginManifest $manifest): bool
 	{
-		return PluginManifest::ACTIVATION_DEFAULT_ON === $manifest->activationMode
-			|| PluginManifest::ACTIVATION_REQUIRED === $manifest->activationMode;
+		return PluginManifest::ACTIVATION_DEFAULT_ON === $manifest->activationMode ||
+			PluginManifest::ACTIVATION_REQUIRED === $manifest->activationMode;
 	}
 
 	private function isManifestActiveOnConfiguration(PluginManifest $manifest, \iikiti\CMS\Service\Configuration $configuration): bool

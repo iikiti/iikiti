@@ -3,8 +3,8 @@
 namespace iikiti\CMS\Security;
 
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\User;
 
 /**
@@ -29,9 +29,9 @@ class ApiTokenManager
 	 */
 	public function getOrCreateToken(User $user, array $authenticationProofs = []): ApiToken
 	{
-		$existing = $this->entityManager
-			->getRepository(ApiToken::class)
-			->findOneBy(['user' => $user]);
+		$existing = $this->entityManager->
+			getRepository(ApiToken::class)->
+			findOneBy(['user' => $user]);
 
 		if (null !== $existing && !$existing->isExpired() && $existing->isCurrentVersion()) {
 			$merged = $existing->getAuthenticationProofs();

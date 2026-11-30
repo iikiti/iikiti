@@ -14,7 +14,7 @@ final class AuditActionRegistryTest extends TestCase
 {
 	public function testCollectsCoreAndPluginAuditActions(): void
 	{
-		$provider = new class () implements AuditActionProviderInterface {
+		$provider = new class implements AuditActionProviderInterface {
 			public function getAuditActions(): array
 			{
 				return ['custom_plugin_sync'];
@@ -35,7 +35,7 @@ final class AuditActionRegistryTest extends TestCase
 
 	public function testRejectsInvalidPluginActionFormat(): void
 	{
-		$provider = new class () implements AuditActionProviderInterface {
+		$provider = new class implements AuditActionProviderInterface {
 			public function getAuditActions(): array
 			{
 				return ['invalid-action-with-hyphens!'];

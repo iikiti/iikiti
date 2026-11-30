@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Web\BlockEditor;
 
-use InvalidArgumentException;
-
 /**
  * Lightweight core fallback CSS compiler used when `plugins/iikiti-custom-css/`
  * is not active. Enforces basic length/selector/brace safety without SCSS.
@@ -31,16 +29,16 @@ final class PlainCssCompiler implements CustomCssCompilerInterface
 			return '';
 		}
 		if (strlen($source) > self::MAX_SOURCE_LENGTH) {
-			throw new InvalidArgumentException('Custom CSS exceeds the 100 KB limit.');
+			throw new \InvalidArgumentException('Custom CSS exceeds the 100 KB limit.');
 		}
 		if (null !== $minWidth && $minWidth < 0) {
-			throw new InvalidArgumentException('CSS media breakpoint width cannot be negative.');
+			throw new \InvalidArgumentException('CSS media breakpoint width cannot be negative.');
 		}
 		if (1 !== preg_match('/^[.#a-zA-Z0-9_\-\s>,\[\]="\\\\]+$/', $selector)) {
-			throw new InvalidArgumentException('The CSS scope selector is invalid.');
+			throw new \InvalidArgumentException('The CSS scope selector is invalid.');
 		}
 		if (str_contains(strtolower($source), '</style') || !$this->hasBalancedBraces($source)) {
-			throw new InvalidArgumentException('Invalid CSS.');
+			throw new \InvalidArgumentException('Invalid CSS.');
 		}
 
 		$cacheKey = hash('sha256', $selector."\0".($minWidth ?? 'base')."\0".$source);

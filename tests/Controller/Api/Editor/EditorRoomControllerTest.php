@@ -9,9 +9,9 @@ use iikiti\CMS\Content\Revision\Target\RevisionTargetProviderInterface;
 use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\Controller\Api\Editor\EditorRoomController;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
-use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Repository\Object\ApiTokenRepository;
 use iikiti\CMS\Security\MfaAuthenticationGate;
 use iikiti\CMS\Security\PermissionChecker;
@@ -329,12 +329,37 @@ final class EditorRoomControllerTest extends TestCase
 				{
 				}
 
-				public function getKey(): string { return $this->key; }
-				public function get(): mixed { return $this->values[$this->key] ?? null; }
-				public function isHit(): bool { return array_key_exists($this->key, $this->values); }
-				public function set(mixed $value): static { $this->values[$this->key] = $value; return $this; }
-				public function expiresAt(?\DateTimeInterface $expiration): static { return $this; }
-				public function expiresAfter(\DateInterval|int|null $time): static { return $this; }
+				public function getKey(): string
+				{
+					return $this->key;
+				}
+
+				public function get(): mixed
+				{
+					return $this->values[$this->key] ?? null;
+				}
+
+				public function isHit(): bool
+				{
+					return array_key_exists($this->key, $this->values);
+				}
+
+				public function set(mixed $value): static
+				{
+					$this->values[$this->key] = $value;
+
+					return $this;
+				}
+
+				public function expiresAt(?\DateTimeInterface $expiration): static
+				{
+					return $this;
+				}
+
+				public function expiresAfter(\DateInterval|int|null $time): static
+				{
+					return $this;
+				}
 			};
 		});
 		$pool->method('save')->willReturn(true);

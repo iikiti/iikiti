@@ -7,9 +7,9 @@ namespace iikiti\CMS\ApiResource\Output;
 final readonly class FirewallSimulateOutput
 {
 	/**
-	 * @param array<string,mixed>      $ipMatch
-	 * @param array<string,mixed>      $botMatch
-	 * @param array<string,mixed>      $dosResult
+	 * @param array<string,mixed>       $ipMatch
+	 * @param array<string,mixed>       $botMatch
+	 * @param array<string,mixed>       $dosResult
 	 * @param list<array<string,mixed>> $rateLimits
 	 * @param list<array<string,mixed>> $wafFindings
 	 */

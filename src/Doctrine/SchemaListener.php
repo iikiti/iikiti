@@ -20,18 +20,18 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final class SchemaListener
 {
 	/**
-	 * @param string $schema The database schema to apply to the entities.
+	 * @param string $schema the database schema to apply to the entities
 	 */
 	public function __construct(
 		#[Autowire('%env(DB_SCHEMA)%')]
-		private readonly string $schema = ''
+		private readonly string $schema = '',
 	) {
 	}
 
 	/**
 	 * Handles the loadClassMetadata event to dynamically set the entity schema.
 	 *
-	 * @param LoadClassMetadataEventArgs $args The event arguments.
+	 * @param LoadClassMetadataEventArgs $args the event arguments
 	 */
 	public function loadClassMetadata(LoadClassMetadataEventArgs $args): void
 	{
@@ -49,15 +49,15 @@ final class SchemaListener
 	/**
 	 * Determines if the entity is part of the application's domain.
 	 *
-	 * @param ClassMetadata<object> $metadata The entity metadata.
+	 * @param ClassMetadata<object> $metadata the entity metadata
 	 *
-	 * @return bool True if the entity is an application entity, false otherwise.
+	 * @return bool true if the entity is an application entity, false otherwise
 	 */
 	private function isAppEntity(ClassMetadata $metadata): bool
 	{
 		// First-party entities may live in any `iikiti\CMS\<domain>\Entity\`
 		// namespace (e.g. `iikiti\CMS\Entity`, `iikiti\CMS\Search\Entity`).
-		return str_starts_with($metadata->getName(), 'iikiti\\CMS\\')
-			&& str_contains($metadata->getName(), '\\Entity\\');
+		return str_starts_with($metadata->getName(), 'iikiti\\CMS\\') &&
+			str_contains($metadata->getName(), '\\Entity\\');
 	}
 }

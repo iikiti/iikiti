@@ -88,18 +88,18 @@ final class SecurityHardeningTest extends TestCase
 
 		$savepointsCreated = [];
 		$savepointsRolledBack = [];
-		$connection->expects(self::once())
-			->method('createSavepoint')
-			->willReturnCallback(static function (string $name) use (&$savepointsCreated): void {
+		$connection->expects(self::once())->
+			method('createSavepoint')->
+			willReturnCallback(static function (string $name) use (&$savepointsCreated): void {
 				$savepointsCreated[] = $name;
 			});
-		$connection->expects(self::once())
-			->method('fetchFirstColumn')
-			->willThrowException(new \RuntimeException('missing column'));
+		$connection->expects(self::once())->
+			method('fetchFirstColumn')->
+			willThrowException(new \RuntimeException('missing column'));
 		$connection->expects(self::never())->method('releaseSavepoint');
-		$connection->expects(self::once())
-			->method('rollbackSavepoint')
-			->willReturnCallback(static function (string $name) use (&$savepointsRolledBack): void {
+		$connection->expects(self::once())->
+			method('rollbackSavepoint')->
+			willReturnCallback(static function (string $name) use (&$savepointsRolledBack): void {
 				$savepointsRolledBack[] = $name;
 			});
 

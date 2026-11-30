@@ -55,18 +55,18 @@ class ContentSearchReplaceController extends AppController
 			return $this->json(['error' => 'Search query must be a non-empty string'], Response::HTTP_BAD_REQUEST);
 		}
 
-		$targetType = isset($payload['targetType']) && is_string($payload['targetType']) && '' !== $payload['targetType']
-			? $payload['targetType']
-			: null;
+		$targetType = isset($payload['targetType']) && is_string($payload['targetType']) && '' !== $payload['targetType'] ?
+			$payload['targetType'] :
+			null;
 		$targetId = null;
 		if (null !== $targetType) {
 			if (null === $targets->get($targetType)) {
 				return $this->json(['error' => 'Invalid targetType'], Response::HTTP_BAD_REQUEST);
 			}
 			$rawId = $payload['targetId'] ?? null;
-			$validatedId = (is_int($rawId) || is_string($rawId))
-				? filter_var((string) $rawId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => PHP_INT_MAX]])
-				: false;
+			$validatedId = (is_int($rawId) || is_string($rawId)) ?
+				filter_var((string) $rawId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => PHP_INT_MAX]]) :
+				false;
 			if (false === $validatedId) {
 				return $this->json(['error' => 'targetId must be a positive integer when targetType is set'], Response::HTTP_BAD_REQUEST);
 			}
@@ -173,9 +173,9 @@ class ContentSearchReplaceController extends AppController
 
 	private function currentSiteId(): ?int
 	{
-		return SiteRegistry::isInitialized() && SiteRegistry::hasCurrent()
-			? (int) SiteRegistry::getCurrent()->getId()
-			: null;
+		return SiteRegistry::isInitialized() && SiteRegistry::hasCurrent() ?
+			(int) SiteRegistry::getCurrent()->getId() :
+			null;
 	}
 
 	/** @return array<string,mixed> */

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Security\Firewall;
 
 use iikiti\CMS\Security\Firewall\Policy\CoreProtectionPolicyDefaults;
-use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimiterManager;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitContext;
+use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimiterManager;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 
@@ -192,6 +192,7 @@ final class FirewallRateLimiterManagerTest extends TestCase
 
 	/**
 	 * @param array<string,mixed> $overrides
+	 *
 	 * @return array<string,mixed>
 	 */
 	private function rule(string $id, array $overrides = []): array

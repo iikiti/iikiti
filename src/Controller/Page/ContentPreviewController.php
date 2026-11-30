@@ -33,7 +33,7 @@ use Symfony\Component\Routing\Attribute\Route;
 final class ContentPreviewController extends AppController
 {
 	/**
-	 * @param \Closure():PageRendering                $pageRendering
+	 * @param \Closure():PageRendering                 $pageRendering
 	 * @param iterable<PreviewTargetRendererInterface> $targetRenderers
 	 */
 	public function __construct(
@@ -96,9 +96,9 @@ final class ContentPreviewController extends AppController
 			return ($this->pageRendering)()->renderPreview($request, $previewContext);
 		};
 
-		$response = null !== $previewContext->previewAt
-			? $this->publishedContext->runAsOf($previewContext->previewAt, $render)
-			: $render();
+		$response = null !== $previewContext->previewAt ?
+			$this->publishedContext->runAsOf($previewContext->previewAt, $render) :
+			$render();
 
 		$this->applySecurityHeaders($response);
 

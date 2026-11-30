@@ -18,6 +18,7 @@ use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Web\BlockEditor\Collaboration\CollabTicketSigner;
 use iikiti\CMS\Web\BlockEditor\Collaboration\PresenceStore;
 use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
+use Psr\Container\ContainerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -25,7 +26,6 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
-use Psr\Container\ContainerInterface;
 
 /**
  * Admits an editor into a collaboration room over the WebSocket relay.

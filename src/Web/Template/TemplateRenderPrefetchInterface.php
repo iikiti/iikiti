@@ -22,7 +22,7 @@ interface TemplateRenderPrefetchInterface
 	 *
 	 * @param array<string,list<array<string,mixed>>> $regionTrees
 	 * @param array<string,list<array<string,mixed>>> $shells
-	 * @param callable(BlockRenderContext): mixed       $render
+	 * @param callable(BlockRenderContext): mixed     $render
 	 */
 	public function prefetchDuringRender(
 		array $regionTrees,

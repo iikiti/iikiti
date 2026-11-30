@@ -123,9 +123,9 @@ final class SearchQueryController extends AbstractController
 			'includeScoreDetails' => $debug,
 		];
 
-		$result = 'admin' === $slug
-			? $this->searchService->searchAdmin($query, $options, $includeAllSites)
-			: $this->searchService->searchAdminBySlug($slug, $query, $options, $includeAllSites);
+		$result = 'admin' === $slug ?
+			$this->searchService->searchAdmin($query, $options, $includeAllSites) :
+			$this->searchService->searchAdminBySlug($slug, $query, $options, $includeAllSites);
 
 		$payload = [
 			'query' => $query,

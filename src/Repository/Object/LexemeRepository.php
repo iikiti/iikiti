@@ -19,7 +19,7 @@ class LexemeRepository extends ObjectRepository
 		ManagerRegistry $registry,
 		SiteRegistry $siteRegistry,
 		DatabaseCacheManager $cacheManager,
-		string $entityClass = Lexeme::class
+		string $entityClass = Lexeme::class,
 	) {
 		parent::__construct($registry, $siteRegistry, $cacheManager, $entityClass);
 	}

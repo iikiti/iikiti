@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Async;
 
-use iikiti\CMS\Profiler\AsyncResponseDataCollector;
-use Closure;
-use Exception;
 use Fiber;
-use LogicException;
+use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -24,7 +21,7 @@ final class FiberHttpClient
 	}
 
 	/** @param array<array-key,Promise> $promises
-	 *  @return array<string,mixed>
+	 * @return array<string,mixed>
 	 */
 	public function runPromises(array $promises): array
 	{
@@ -41,11 +38,12 @@ final class FiberHttpClient
 	}
 
 	/**
-	 * @param array<array-key,Promise> $promises
-	 * @param Closure(array<string,mixed>,array<string,\Throwable>):bool $stopWhen
+	 * @param array<array-key,Promise>                                    $promises
+	 * @param \Closure(array<string,mixed>,array<string,\Throwable>):bool $stopWhen
+	 *
 	 * @return array<string,mixed>
 	 */
-	public function runPromisesUntil(array $promises, Closure $stopWhen): array
+	public function runPromisesUntil(array $promises, \Closure $stopWhen): array
 	{
 		$remaining = $this->deadline - microtime(true);
 		if ($remaining <= 0) {
@@ -62,8 +60,8 @@ final class FiberHttpClient
 	/** @param array<string,mixed> $options */
 	public function request(string $method, string $url, array $options = []): ResponseInterface
 	{
-		if (null === Fiber::getCurrent()) {
-			throw new LogicException('FiberHttpClient requests must run inside FiberTaskRunner.');
+		if (null === \Fiber::getCurrent()) {
+			throw new \LogicException('FiberHttpClient requests must run inside FiberTaskRunner.');
 		}
 
 		$remaining = $this->deadline - microtime(true);
@@ -73,9 +71,9 @@ final class FiberHttpClient
 
 		foreach (['timeout', 'max_duration'] as $key) {
 			$callerLimit = $options[$key] ?? null;
-			$options[$key] = is_numeric($callerLimit) && (float) $callerLimit > 0.0
-				? min((float) $callerLimit, $remaining)
-				: $remaining;
+			$options[$key] = is_numeric($callerLimit) && (float) $callerLimit > 0.0 ?
+				min((float) $callerLimit, $remaining) :
+				$remaining;
 		}
 		$this->profiler?->recordHttpRequest();
 		$startedAt = hrtime(true);
@@ -85,7 +83,7 @@ final class FiberHttpClient
 
 		try {
 			$response = $this->client->request($method, $url, $options);
-			$completion = Fiber::suspend($response);
+			$completion = \Fiber::suspend($response);
 			if ($completion instanceof \Throwable) {
 				throw $completion;
 			}

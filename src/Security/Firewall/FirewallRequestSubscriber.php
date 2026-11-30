@@ -7,19 +7,10 @@ namespace iikiti\CMS\Security\Firewall;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Event\Subscriber\Initializer;
 use iikiti\CMS\Registry\SiteRegistry;
-use iikiti\CMS\Security\Firewall\Bot\FirewallBotDetector;
 use iikiti\CMS\Security\Firewall\Bot\FirewallBotEvaluationResult;
-use iikiti\CMS\Security\Firewall\Challenge\FirewallChallengeManager;
-use iikiti\CMS\Security\Firewall\Dos\FirewallAnomalyDetector;
-use iikiti\CMS\Security\Firewall\Dos\FirewallAutoBanManager;
-use iikiti\CMS\Security\Firewall\Dos\FirewallDosGuard;
-use iikiti\CMS\Security\Firewall\Ip\FirewallIpRuleStore;
-use iikiti\CMS\Security\Firewall\Policy\FirewallProtectionPolicyResolverInterface;
 use iikiti\CMS\Security\Firewall\Policy\FirewallResolvedPolicy;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitContext;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitDecision;
-use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimiterManager;
-use iikiti\CMS\Security\Firewall\RateLimit\FirewallRouteClassifier;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Debug\TraceableFirewallListener;
 use Symfony\Bundle\SecurityBundle\EventListener\FirewallListener;
@@ -254,9 +245,9 @@ final readonly class FirewallRequestSubscriber
 	private function runStageTwo(RequestEvent $event, Request $request, ?Site $site, int|string|null $siteId, bool $includeSiteRules): void
 	{
 		try {
-			$rules = null === $site
-				? $this->rules->getGlobalRules()
-				: $this->rules->getRulesForSite($site, $includeSiteRules);
+			$rules = null === $site ?
+				$this->rules->getGlobalRules() :
+				$this->rules->getRulesForSite($site, $includeSiteRules);
 			$context = $this->contexts->create($request, $siteId);
 			$result = $this->evaluator->evaluate($rules, $context);
 		} catch (FirewallInspectionException $exception) {
@@ -443,9 +434,9 @@ final readonly class FirewallRequestSubscriber
 			return;
 		}
 		$context = $request->attributes->get(self::CONTEXT_ATTRIBUTE);
-		$dos = is_array($context) && is_array($context['policy'] ?? null) && is_array($context['policy']['dos'] ?? null)
-			? $context['policy']['dos']
-			: [];
+		$dos = is_array($context) && is_array($context['policy'] ?? null) && is_array($context['policy']['dos'] ?? null) ?
+			$context['policy']['dos'] :
+			[];
 		$this->recordStrike($services, (string) $request->getClientIp(), 'waf', $dos, $siteId);
 	}
 

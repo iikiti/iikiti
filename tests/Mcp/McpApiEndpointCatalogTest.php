@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Mcp;
 
+use Doctrine\Persistence\ManagerRegistry;
 use iikiti\CMS\Mcp\ApiTools;
 use iikiti\CMS\Mcp\McpApiEndpoint;
 use iikiti\CMS\Mcp\McpApiEndpointCatalog;
 use iikiti\CMS\Mcp\McpApiRequestExecutor;
 use iikiti\CMS\Mcp\McpApiToolInterface;
 use iikiti\CMS\Plugin\PluginRegistry;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\GuestApiTokenManager;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Discovery\SchemaValidator;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Doctrine\Persistence\ManagerRegistry;
-use iikiti\CMS\Registry\SiteRegistry;
-use iikiti\CMS\Security\GuestApiTokenManager;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;

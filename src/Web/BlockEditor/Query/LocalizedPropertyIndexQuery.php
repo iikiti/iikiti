@@ -126,9 +126,9 @@ final readonly class LocalizedPropertyIndexQuery
 				$condition[] = $alias.'.is_sortable = TRUE';
 			}
 			$isCustomType = str_starts_with($objectType, 'ct_');
-			$typeJoinSql = $isCustomType
-				? $alias.'.object_type = :logical_object_type'
-				: $alias.'.object_type = object.type';
+			$typeJoinSql = $isCustomType ?
+				$alias.'.object_type = :logical_object_type' :
+				$alias.'.object_type = object.type';
 			if ($isCustomType) {
 				$params['logical_object_type'] = $objectType;
 			}

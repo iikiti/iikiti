@@ -73,10 +73,10 @@ final class SudoModeAndLogoutTest extends TestCase
 		$decision->votes = [$vote];
 
 		$security = $this->createMock(Security::class);
-		$security->expects(self::once())
-			->method('getAccessDecision')
-			->with(AuthenticatedVoter::IS_AUTHENTICATED_RECENTLY)
-			->willReturn($decision);
+		$security->expects(self::once())->
+			method('getAccessDecision')->
+			with(AuthenticatedVoter::IS_AUTHENTICATED_RECENTLY)->
+			willReturn($decision);
 		$security->method('getToken')->willReturn(
 			new UsernamePasswordToken(new InMemoryUser('admin', null, ['ROLE_ADMIN']), 'main', ['ROLE_ADMIN']),
 		);
@@ -203,7 +203,7 @@ final class SudoModeAndLogoutTest extends TestCase
 		$user = new InMemoryUser('alice', null, ['ROLE_ADMIN']);
 		$token = new UsernamePasswordToken($user, 'main', ['ROLE_ADMIN']);
 		$event = new LoginSuccessEvent(
-			self::createStub(\Symfony\Component\Security\Http\Authenticator\AuthenticatorInterface::class),
+			self::createStub(AuthenticatorInterface::class),
 			new \Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport(
 				new \Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge('alice', static fn (): InMemoryUser => $user),
 			),

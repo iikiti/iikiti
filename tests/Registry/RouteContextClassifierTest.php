@@ -13,7 +13,7 @@ final class RouteContextClassifierTest extends TestCase
 {
 	public function testAggregatesPluginContributionsAndCoreDefaults(): void
 	{
-		$contributor = new class () extends AbstractRouteContextContributor {
+		$contributor = new class extends AbstractRouteContextContributor {
 			public function getConsumerProxyRoutes(): array
 			{
 				return ['plugin_public_doc'];
@@ -67,7 +67,7 @@ final class RouteContextClassifierTest extends TestCase
 
 	public function testSiteAccessExemptionsIncludeContributedSettingsPaths(): void
 	{
-		$contributor = new class () extends AbstractRouteContextContributor {
+		$contributor = new class extends AbstractRouteContextContributor {
 			public function getSiteScopedSettingsPathPatterns(): array
 			{
 				return ['^/api/site/[^/]+/plugin-settings$'];
@@ -83,7 +83,7 @@ final class RouteContextClassifierTest extends TestCase
 
 	public function testSiteAccessExemptionsCoverSiteIndependentAndApiBackedRoutes(): void
 	{
-		$contributor = new class () extends AbstractRouteContextContributor {
+		$contributor = new class extends AbstractRouteContextContributor {
 			public function getSiteIndependentRoutes(): array
 			{
 				return ['plugin_global_callback'];

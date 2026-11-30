@@ -32,9 +32,9 @@ final readonly class FirewallEventProvider implements ProviderInterface
 	/** @return list<FirewallEventResource> */
 	public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
 	{
-		$siteFilter = array_key_exists('siteId', $uriVariables)
-			? (string) FirewallSiteScope::assertCurrent($uriVariables)->getId()
-			: null;
+		$siteFilter = array_key_exists('siteId', $uriVariables) ?
+			(string) FirewallSiteScope::assertCurrent($uriVariables)->getId() :
+			null;
 
 		$recent = $this->entries->findBy(
 			['objectType' => FirewallSecurityAuditSubscriber::OBJECT_TYPE],

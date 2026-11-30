@@ -33,7 +33,7 @@ final readonly class TerserUglifier
 	}
 
 	/** @param list<string> $sources
-	 *  @return list<string>
+	 * @return list<string>
 	 */
 	public function minifyAll(array $sources): array
 	{

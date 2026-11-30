@@ -163,8 +163,8 @@ final readonly class ContentWorkflowPolicyResolver
 			if (null === $site) {
 				return false;
 			}
-			$active = $this->activationChecker?->isActiveForSite($definition->getOwnerKey(), $site)
-				?? $site->getConfiguration()->isPluginActive($definition->getOwnerKey());
+			$active = $this->activationChecker?->isActiveForSite($definition->getOwnerKey(), $site) ??
+				$site->getConfiguration()->isPluginActive($definition->getOwnerKey());
 			if (!$active) {
 				return false;
 			}

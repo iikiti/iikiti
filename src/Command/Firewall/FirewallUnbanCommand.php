@@ -26,9 +26,9 @@ final class FirewallUnbanCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addArgument('ip-or-cidr', InputArgument::REQUIRED, 'IPv4/IPv6 address or CIDR range to unban.')
-			->addOption('site', null, InputOption::VALUE_REQUIRED, 'Only remove bans in this site scope (0 for global). Omit to remove from all scopes.');
+		$this->
+			addArgument('ip-or-cidr', InputArgument::REQUIRED, 'IPv4/IPv6 address or CIDR range to unban.')->
+			addOption('site', null, InputOption::VALUE_REQUIRED, 'Only remove bans in this site scope (0 for global). Omit to remove from all scopes.');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

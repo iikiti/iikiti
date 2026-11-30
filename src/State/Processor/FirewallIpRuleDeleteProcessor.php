@@ -29,9 +29,9 @@ final readonly class FirewallIpRuleDeleteProcessor implements ProcessorInterface
 	{
 		$this->sudoMode?->requireRecentAuthentication();
 
-		$siteId = array_key_exists('siteId', $uriVariables)
-			? (FirewallSiteScope::assertCurrent($uriVariables)->getId() ?? FirewallIpRuleService::GLOBAL_SITE_ID)
-			: FirewallIpRuleService::GLOBAL_SITE_ID;
+		$siteId = array_key_exists('siteId', $uriVariables) ?
+			(FirewallSiteScope::assertCurrent($uriVariables)->getId() ?? FirewallIpRuleService::GLOBAL_SITE_ID) :
+			FirewallIpRuleService::GLOBAL_SITE_ID;
 
 		$rule = $this->rules->find($siteId, $uriVariables['id'] ?? '');
 		if (null === $rule) {

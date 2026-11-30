@@ -92,9 +92,9 @@ final class PrivacyConfigController extends AbstractController
 	private function validateConfigPayload(array $data, array $existing): array
 	{
 		$rawVersion = $data['version'] ?? $existing['version'] ?? 1;
-		$version = is_int($rawVersion) || (is_string($rawVersion) && ctype_digit($rawVersion))
-			? (int) $rawVersion
-			: 0;
+		$version = is_int($rawVersion) || (is_string($rawVersion) && ctype_digit($rawVersion)) ?
+			(int) $rawVersion :
+			0;
 		if ($version < 1) {
 			throw new \InvalidArgumentException('Consent version must be a positive integer.');
 		}

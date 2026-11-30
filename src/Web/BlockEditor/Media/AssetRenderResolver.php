@@ -600,10 +600,10 @@ final class AssetRenderResolver
 		}
 
 		if (
-			isset($value['source'])
-			&& is_string($value['source'])
-			&& 'asset' === strtolower(trim($value['source']))
-			&& array_key_exists('assetId', $value)
+			isset($value['source']) &&
+			is_string($value['source']) &&
+			'asset' === strtolower(trim($value['source'])) &&
+			array_key_exists('assetId', $value)
 		) {
 			$assetId = self::normalizePositiveInt($value['assetId']);
 			if (null !== $assetId) {

@@ -17,6 +17,7 @@ use iikiti\CMS\Repository\Object\PageRepository;
 use iikiti\CMS\Security\GuestApiTokenManager;
 use iikiti\CMS\Security\MfaAuthenticationGate;
 use iikiti\CMS\Web\BlockEditor\PageRendering;
+use iikiti\CMS\Web\BlockEditor\PublicPageApiProxy;
 use iikiti\CMS\Web\Routing\PublicContentRouteResolver;
 use iikiti\CMS\Web\Routing\ReservedRoutePrefixRegistry;
 use PHPUnit\Framework\TestCase;
@@ -27,7 +28,6 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
-use iikiti\CMS\Web\BlockEditor\PublicPageApiProxy;
 
 final class PublicPageControllerSiteIndependentTest extends TestCase
 {

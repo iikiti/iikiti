@@ -17,10 +17,10 @@ namespace iikiti\CMS\Security\Firewall\Policy;
 final readonly class FirewallResolvedPolicy
 {
 	/**
-	 * @param list<array<string,mixed>>        $rateLimits
-	 * @param array<string,mixed>              $dos
-	 * @param array<string,mixed>              $bots
-	 * @param array{action:string}|null        $ipMatch
+	 * @param list<array<string,mixed>> $rateLimits
+	 * @param array<string,mixed>       $dos
+	 * @param array<string,mixed>       $bots
+	 * @param array{action:string}|null $ipMatch
 	 */
 	public function __construct(
 		public array $rateLimits,

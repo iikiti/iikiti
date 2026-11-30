@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Web\Template;
 
-use iikiti\CMS\Tests\Support\Async\ControllableHttpClient;
-use iikiti\CMS\Tests\Support\Async\ControllableResponse;
-use iikiti\CMS\Tests\Support\IconResolverFactory;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Async\FiberTaskRunner;
@@ -15,42 +12,45 @@ use iikiti\CMS\Entity\Object\Shell;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Repository\Object\ShellRepository;
-use iikiti\Extension\Embeds\BlockType\EmbedBlockTypeProvider;
-use iikiti\Extension\Embeds\Embed\EmbedResolver;
-use iikiti\Extension\Embeds\Template\EmbedTemplateRenderPrefetcher;
-use iikiti\Extension\CustomCss\Css\CustomCssCompiler;
+use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
+use iikiti\CMS\Tests\Support\Async\ControllableHttpClient;
+use iikiti\CMS\Tests\Support\Async\ControllableResponse;
+use iikiti\CMS\Tests\Support\IconResolverFactory;
 use iikiti\CMS\Web\BlockEditor\BlockType\BlockTypeRegistry;
 use iikiti\CMS\Web\BlockEditor\BlockType\CoreBlockTypeProvider;
 use iikiti\CMS\Web\BlockEditor\Query\QueryExecutor;
 use iikiti\CMS\Web\BlockEditor\Query\QueryFieldCatalog;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderer;
+use iikiti\CMS\Web\BlockEditor\Render\CustomCssCollector;
+use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
 use iikiti\CMS\Web\BlockEditor\Twig\BlockTwigExtension;
 use iikiti\CMS\Web\BlockEditor\Twig\LocalizedTextExtension;
 use iikiti\CMS\Web\BlockEditor\Twig\RichTextSanitizerExtension;
-use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
-use iikiti\CMS\Web\Icon\IconFontAssets;
-use iikiti\CMS\Web\Template\ShellProvider;
-use iikiti\CMS\Web\Template\ShellResolver;
-use iikiti\CMS\Web\Template\TemplateRenderer;
-use iikiti\CMS\Web\Template\TemplateResolutionContext;
-use iikiti\CMS\Web\Template\TemplateRuleInterface;
 use iikiti\CMS\Web\Fragment\FragmentContext;
 use iikiti\CMS\Web\Fragment\FragmentProviderInterface;
 use iikiti\CMS\Web\Fragment\FragmentProviderRegistry;
 use iikiti\CMS\Web\Fragment\FragmentResult;
 use iikiti\CMS\Web\Fragment\FragmentRuntime;
 use iikiti\CMS\Web\Fragment\FragmentTwigExtension;
-use iikiti\CMS\Web\BlockEditor\Render\CustomCssCollector;
-use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
+use iikiti\CMS\Web\Icon\IconFontAssets;
+use iikiti\CMS\Web\Template\ShellProvider;
+use iikiti\CMS\Web\Template\ShellResolver;
+use iikiti\CMS\Web\Template\TemplateRenderer;
+use iikiti\CMS\Web\Template\TemplateResolutionContext;
+use iikiti\CMS\Web\Template\TemplateRuleInterface;
+use iikiti\Extension\CustomCss\Css\CustomCssCompiler;
+use iikiti\Extension\Embeds\BlockType\EmbedBlockTypeProvider;
+use iikiti\Extension\Embeds\Embed\EmbedResolver;
+use iikiti\Extension\Embeds\Template\EmbedTemplateRenderPrefetcher;
 use PHPUnit\Framework\TestCase;
-use Twig\Environment;
-use Twig\Loader\ArrayLoader;
-use Twig\Loader\FilesystemLoader;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
+use Twig\Loader\FilesystemLoader;
 
 final class TemplateRendererTest extends TestCase
 {
@@ -253,7 +253,7 @@ final class TemplateRendererTest extends TestCase
 			'scope' => \iikiti\CMS\Plugin\PluginManifest::SCOPE_SITE,
 		]));
 		$siteRegistry = new \iikiti\CMS\Registry\SiteRegistry(
-			new \Symfony\Component\HttpFoundation\RequestStack(),
+			new RequestStack(),
 			self::createStub(\Doctrine\Persistence\ManagerRegistry::class),
 			new \iikiti\CMS\Security\GuestApiTokenManager('test-secret'),
 			'api',
@@ -270,7 +270,7 @@ final class TemplateRendererTest extends TestCase
 			pluginRegistry: $registry,
 		);
 		$template->setLayout('@CustomTheme/layout.twig');
-		$site = new \iikiti\CMS\Entity\Object\Site();
+		$site = new Site();
 		self::assertStringContainsString('<div class="core-fallback">', $themedRenderer->render($template, new BlockRenderContext(editorMode: false, site: $site), []));
 
 		$config = $site->getConfiguration();
@@ -483,10 +483,10 @@ final class TemplateRendererTest extends TestCase
 		$site->method('getEnabledPlugins')->willReturn(['sample-plugin']);
 		$runtime = new FragmentRuntime(new FragmentProviderRegistry([$serverProvider, $inlineProvider]));
 		$extension = new FragmentTwigExtension(static fn (): FragmentRuntime => $runtime, new RequestStack());
-		$layout = '<main>{{ region_main|raw }}'
-			.'{{ iikiti_fragment("sample-plugin.first", {}, {key: "first"}) }}'
-			.'{{ iikiti_fragment("sample-plugin.second", {}, {delivery: "inline", key: "second", dependsOn: ["first"]}) }}'
-			.'</main>';
+		$layout = '<main>{{ region_main|raw }}'.
+			'{{ iikiti_fragment("sample-plugin.first", {}, {key: "first"}) }}'.
+			'{{ iikiti_fragment("sample-plugin.second", {}, {delivery: "inline", key: "second", dependsOn: ["first"]}) }}'.
+			'</main>';
 		$renderer = $this->renderer($layout, $extension);
 		$template = $this->template([['id' => 'main', 'role' => 'main', 'name' => 'Main', 'allowed_types' => []]]);
 		$customCss = new CustomCssCollector();
@@ -568,11 +568,26 @@ final class TemplateRendererTest extends TestCase
 		$shellRepo = self::createStub(ShellRepository::class);
 		$shellRepo->method('findAllWithProperties')->willReturn([$shell]);
 		$alwaysRule = new class implements TemplateRuleInterface {
-			public function getName(): string { return 'always'; }
-			public function matches(array $config, TemplateResolutionContext $context): bool { return true; }
-			public static function getLabel(): string { return 'Always'; }
+			public function getName(): string
+			{
+				return 'always';
+			}
+
+			public function matches(array $config, TemplateResolutionContext $context): bool
+			{
+				return true;
+			}
+
+			public static function getLabel(): string
+			{
+				return 'Always';
+			}
+
 			/** @return array<string,mixed> */
-			public static function getConfigSchema(): array { return []; }
+			public static function getConfigSchema(): array
+			{
+				return [];
+			}
 		};
 
 		$renderer = new TemplateRenderer(

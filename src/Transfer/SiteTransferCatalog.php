@@ -7,17 +7,16 @@ namespace iikiti\CMS\Transfer;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Mapping\ClassMetadata;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DbObject;
-use iikiti\CMS\Entity\UnknownDbObject;
 use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\SiteGroup;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Object\UserGroup;
+use iikiti\CMS\Entity\UnknownDbObject;
 
 final class SiteTransferCatalog
 {
@@ -50,9 +49,9 @@ final class SiteTransferCatalog
 		$types = [];
 		foreach ($this->typeMap as $discriminator => $class) {
 			$isAsset = is_subclass_of($class, AbstractDigitalAsset::class);
-			$sql = $isAsset
-				? ' SELECT DISTINCT property.name FROM object_properties property INNER JOIN objects object ON object.id = property.object_id WHERE property.secret = FALSE AND object.type = :type AND (object.site_id = :site OR (object.type = :siteType AND object.id = :site) OR EXISTS (SELECT 1 FROM digital_asset_site_grants grant_site WHERE grant_site.asset_id = object.id AND grant_site.site_id = :site)) ORDER BY property.name'
-				: ' SELECT DISTINCT property.name FROM object_properties property INNER JOIN objects object ON object.id = property.object_id WHERE property.secret = FALSE AND object.type = :type AND (object.site_id = :site OR (object.type = :siteType AND object.id = :site)) ORDER BY property.name';
+			$sql = $isAsset ?
+				' SELECT DISTINCT property.name FROM object_properties property INNER JOIN objects object ON object.id = property.object_id WHERE property.secret = FALSE AND object.type = :type AND (object.site_id = :site OR (object.type = :siteType AND object.id = :site) OR EXISTS (SELECT 1 FROM digital_asset_site_grants grant_site WHERE grant_site.asset_id = object.id AND grant_site.site_id = :site)) ORDER BY property.name' :
+				' SELECT DISTINCT property.name FROM object_properties property INNER JOIN objects object ON object.id = property.object_id WHERE property.secret = FALSE AND object.type = :type AND (object.site_id = :site OR (object.type = :siteType AND object.id = :site)) ORDER BY property.name';
 			$properties = $this->entityManager->getConnection()->fetchFirstColumn($this->sql($sql), ['type' => $discriminator, 'site' => $siteId, 'siteType' => 'site']);
 			$properties = array_values(array_filter($properties, static fn (string $property): bool => !self::isSensitiveName($property)));
 			$shortName = (new \ReflectionClass($class))->getShortName();
@@ -69,7 +68,8 @@ final class SiteTransferCatalog
 
 	/**
 	 * @param list<class-string<DbObject>> $classes
-	 * @param array<string,list<string>>  $propertySelection
+	 * @param array<string,list<string>>   $propertySelection
+	 *
 	 * @return iterable<array<string,mixed>>
 	 */
 	public function records(int|string $siteId, array $classes, array $propertySelection): iterable
@@ -183,7 +183,7 @@ final class SiteTransferCatalog
 					}
 					yield $this->serializeRecord($row, $class, $siteId, $propertySelection, $propertiesByObject, $termsByObject);
 				}
-			} while (count($rows) === 100);
+			} while (100 === count($rows));
 		}
 	}
 
@@ -211,12 +211,12 @@ final class SiteTransferCatalog
 
 	private function isExcludedType(string $class): bool
 	{
-		return is_subclass_of($class, UnknownDbObject::class)
-			|| in_array($class, [DbObject::class, User::class, ApiToken::class, UserGroup::class, SiteGroup::class, Application::class], true);
+		return is_subclass_of($class, UnknownDbObject::class) ||
+			in_array($class, [DbObject::class, User::class, ApiToken::class, UserGroup::class, SiteGroup::class, Application::class], true);
 	}
 
 	/** @param list<int> $objectIds
-	 *  @return array<string,array<string,mixed>>
+	 * @return array<string,array<string,mixed>>
 	 */
 	private function loadProperties(array $objectIds): array
 	{
@@ -263,11 +263,12 @@ final class SiteTransferCatalog
 	}
 
 	/** @param class-string<DbObject> $class
-	 *  @param array<string,mixed> $row
-	 *  @param array<string,list<string>> $propertySelection
-	 *  @param array<string,array<string,mixed>> $propertiesByObject
-	 *  @param array<string,list<string>> $termsByObject
-	 *  @return array<string,mixed>
+	 * @param array<string,mixed>               $row
+	 * @param array<string,list<string>>        $propertySelection
+	 * @param array<string,array<string,mixed>> $propertiesByObject
+	 * @param array<string,list<string>>        $termsByObject
+	 *
+	 * @return array<string,mixed>
 	 */
 	private function serializeRecord(array $row, string $class, int|string $siteId, array $propertySelection, array $propertiesByObject, array $termsByObject = []): array
 	{

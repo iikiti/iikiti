@@ -148,9 +148,9 @@ final readonly class PublicPageApiProxy
 		$tokenInfo = ['token' => $guestToken, 'from_session_cache' => false];
 		try {
 			// Preview requests must ALWAYS authenticate as GuestApiUser (never forward session/user tokens).
-			$tokenInfo = $previewMode
-				? ['token' => $guestToken, 'from_session_cache' => false]
-				: $this->resolveApiToken($request, $siteHost, $guestToken, $forceTokenRefresh);
+			$tokenInfo = $previewMode ?
+				['token' => $guestToken, 'from_session_cache' => false] :
+				$this->resolveApiToken($request, $siteHost, $guestToken, $forceTokenRefresh);
 			$apiToken = $tokenInfo['token'];
 			$rawQuery = array_merge($request->query->all(), $extraQuery);
 			$baseQuery = [];
@@ -285,11 +285,12 @@ final readonly class PublicPageApiProxy
 	 * via a bounded sliding-window Fiber pool, unblocking dependent providers as
 	 * soon as their prerequisites complete and cancelling siblings on first error.
 	 *
-	 * @param array<string,string> $headers
+	 * @param array<string,string>                                                                                                                                                                                                                                $headers
 	 * @param array{html:string,styles:list<array{id:?string,css:string}>,editor_mode:bool,revision:string,fragments:list<array<string,mixed>>,inline_asset_minification:array{css_minify:bool,js_minify:bool,js_uglify:bool},filter_options:array<string,mixed>} $manifest
-	 * @param list<array<string,mixed>> $remainingFragments
-	 * @param array<string,mixed> $renderedFragments
-	 * @param array<string,string> $extraQuery
+	 * @param list<array<string,mixed>>                                                                                                                                                                                                                           $remainingFragments
+	 * @param array<string,mixed>                                                                                                                                                                                                                                 $renderedFragments
+	 * @param array<string,string>                                                                                                                                                                                                                                $extraQuery
+	 *
 	 * @return array<string,mixed>
 	 */
 	private function fetchRemainingFragments(
@@ -322,8 +323,8 @@ final readonly class PublicPageApiProxy
 		};
 		$claimNext = static function () use ($state): ?array {
 			foreach ($state->pending as $index => $fragment) {
-				if ('provider' !== $fragment['kind']
-					|| [] === array_diff($fragment['dependsOn'], array_keys($state->completedProviders))) {
+				if ('provider' !== $fragment['kind'] ||
+					[] === array_diff($fragment['dependsOn'], array_keys($state->completedProviders))) {
 					array_splice($state->pending, $index, 1);
 
 					return $fragment;
@@ -396,10 +397,11 @@ final readonly class PublicPageApiProxy
 	}
 
 	/**
-	 * @param array<string,mixed> $fragment
+	 * @param array<string,mixed>                     $fragment
 	 * @param array{editor_mode:bool,revision:string} $manifest
-	 * @param array<string,string> $headers
-	 * @param array<string,string> $extraQuery
+	 * @param array<string,string>                    $headers
+	 * @param array<string,string>                    $extraQuery
+	 *
 	 * @return array<mixed>
 	 */
 	private function requestFragment(
@@ -465,10 +467,10 @@ final readonly class PublicPageApiProxy
 				'Cache-Control' => 'public, max-age=300',
 				'Vary' => 'X-Forwarded-Proto',
 			]);
-			$response->cacheControl('CDN')
-				->setPublic()
-				->setMaxAge(3600)
-				->setStaleWhileRevalidate(86400);
+			$response->cacheControl('CDN')->
+				setPublic()->
+				setMaxAge(3600)->
+				setStaleWhileRevalidate(86400);
 
 			return $response;
 		} catch (BusinessApiException $exception) {
@@ -866,9 +868,9 @@ final readonly class PublicPageApiProxy
 			$src = $element->getAttribute('src') ?? '';
 			$srcset = $element->getAttribute('srcset') ?? '';
 			$poster = $element->getAttribute('poster') ?? '';
-			$matchesAsset = str_contains($src, $assetBase)
-				|| str_contains($srcset, $assetBase)
-				|| str_contains($poster, $assetBase);
+			$matchesAsset = str_contains($src, $assetBase) ||
+				str_contains($srcset, $assetBase) ||
+				str_contains($poster, $assetBase);
 			if (!$matchesAsset && 'VIDEO' === strtoupper($element->nodeName)) {
 				foreach ($element->querySelectorAll('source') as $source) {
 					if (str_contains($source->getAttribute('src') ?? '', $assetBase)) {

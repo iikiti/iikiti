@@ -6,7 +6,6 @@ namespace iikiti\CMS\Workflow\Recommendation;
 
 use iikiti\CMS\Authentication\Mfa\MfaProofWorkflowPolicy;
 use iikiti\CMS\Workflow\Action\WorkflowTransitionActionRegistry;
-use iikiti\CMS\Workflow\Graph\WorkflowGraph;
 use iikiti\CMS\Workflow\Graph\WorkflowGraphCompiler;
 use iikiti\CMS\Workflow\Policy\WorkflowPolicyRegistry;
 

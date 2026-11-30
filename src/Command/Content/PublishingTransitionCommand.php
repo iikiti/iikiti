@@ -29,15 +29,15 @@ final class PublishingTransitionCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addArgument('type', InputArgument::REQUIRED, 'Publishable object type')
-			->addArgument('id', InputArgument::REQUIRED, 'Object ID')
-			->addArgument('transition', InputArgument::REQUIRED, 'Workflow transition name')
-			->addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks')
-			->addOption('comment', null, InputOption::VALUE_REQUIRED, 'Optional editorial note/comment')
-			->addOption('publish-at', null, InputOption::VALUE_REQUIRED, 'ISO-8601 publish_at timestamp (for schedule)')
-			->addOption('unpublish-at', null, InputOption::VALUE_REQUIRED, 'Optional ISO-8601 unpublish_at timestamp')
-			->addOption('json', null, InputOption::VALUE_NONE, 'Output raw JSON');
+		$this->
+			addArgument('type', InputArgument::REQUIRED, 'Publishable object type')->
+			addArgument('id', InputArgument::REQUIRED, 'Object ID')->
+			addArgument('transition', InputArgument::REQUIRED, 'Workflow transition name')->
+			addOption('as-user', null, InputOption::VALUE_REQUIRED, 'User ID for permission checks')->
+			addOption('comment', null, InputOption::VALUE_REQUIRED, 'Optional editorial note/comment')->
+			addOption('publish-at', null, InputOption::VALUE_REQUIRED, 'ISO-8601 publish_at timestamp (for schedule)')->
+			addOption('unpublish-at', null, InputOption::VALUE_REQUIRED, 'Optional ISO-8601 unpublish_at timestamp')->
+			addOption('json', null, InputOption::VALUE_NONE, 'Output raw JSON');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

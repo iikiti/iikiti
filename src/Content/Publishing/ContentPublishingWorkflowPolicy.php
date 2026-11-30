@@ -60,8 +60,8 @@ final readonly class ContentPublishingWorkflowPolicy implements WorkflowPolicyIn
 		if (null === $actor) {
 			// System scheduler transitions are only allowed via explicit scheduler-capable guard keys.
 			return null !== $context->transition &&
-				in_array('core.content_publishing.publish_or_scheduler', $context->transition->getFroms() !== [] ? ($instance->getDefinitionVersion()->getGraph()['transitions'] ?? []) : [], true)
-				|| $this->transitionAllowsScheduler($instance, $context->transition?->getName());
+				in_array('core.content_publishing.publish_or_scheduler', [] !== $context->transition->getFroms() ? ($instance->getDefinitionVersion()->getGraph()['transitions'] ?? []) : [], true) ||
+				$this->transitionAllowsScheduler($instance, $context->transition?->getName());
 		}
 
 		$site = $instance->getSite();

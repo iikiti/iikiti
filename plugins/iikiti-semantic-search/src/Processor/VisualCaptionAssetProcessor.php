@@ -7,7 +7,6 @@ namespace iikiti\Extension\SemanticSearch\Processor;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\AssetWorkflowDefinition;
-use iikiti\CMS\Entity\DigitalAssetVariant;
 use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Repository\DigitalAssetVariantRepository;

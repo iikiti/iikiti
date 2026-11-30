@@ -53,14 +53,14 @@ readonly class TemplateStateProvider implements ProviderInterface
 		$itemsPerPage = max(1, min(100, (int) ($context['filters']['itemsPerPage'] ?? $this->pageSize)));
 		$offset = ($page - 1) * $itemsPerPage;
 
-		$qb = $this->repository->createQueryBuilder('t', null, ['filterBySite' => false, 'filterByPublished' => false])
-			->leftJoin('t.properties', 'props')
-			->addSelect('props')
-			->where('t.site IN (:siteIds)')
-			->setParameter('siteIds', [$siteId, 0])
-			->orderBy('t.id', 'ASC')
-			->setMaxResults($itemsPerPage)
-			->setFirstResult($offset);
+		$qb = $this->repository->createQueryBuilder('t', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('t.properties', 'props')->
+			addSelect('props')->
+			where('t.site IN (:siteIds)')->
+			setParameter('siteIds', [$siteId, 0])->
+			orderBy('t.id', 'ASC')->
+			setMaxResults($itemsPerPage)->
+			setFirstResult($offset);
 
 		$paginator = new \Doctrine\ORM\Tools\Pagination\Paginator($qb->getQuery(), fetchJoinCollection: true);
 		$results = iterator_to_array($paginator, false);

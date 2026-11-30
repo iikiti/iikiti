@@ -4,7 +4,6 @@ namespace iikiti\CMS\Repository;
 
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\LockMode;
-use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
@@ -89,7 +88,6 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	}
 
 	/**
-	 * @param mixed               $id
 	 * @param LockMode|int|null   $lockMode
 	 * @param array<string,mixed> $options
 	 *
@@ -394,38 +392,38 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		$publishedAt = self::_checkOption('publishedAt', $options, \Closure::fromCallable([$this, '_typeCheck_nullableDateTime']));
 
 		if (is_array($publishStates) && [] !== $publishStates) {
-			$qb->andWhere($alias.'.publishState IN (:_publishStates)')
-				->setParameter('_publishStates', array_values($publishStates));
+			$qb->andWhere($alias.'.publishState IN (:_publishStates)')->
+				setParameter('_publishStates', array_values($publishStates));
 		}
 
 		if ($accessibleTo instanceof User) {
 			$creatorId = $accessibleTo->getId();
 			if (null !== $creatorId) {
-				$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_accessPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_accessNow)) OR %1$s.creator_id = :_accessCreatorId)', $alias))
-					->setParameter('_accessPublished', true)
-					->setParameter('_accessNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')))
-					->setParameter('_accessCreatorId', $creatorId);
+				$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_accessPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_accessNow)) OR %1$s.creator_id = :_accessCreatorId)', $alias))->
+					setParameter('_accessPublished', true)->
+					setParameter('_accessNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->
+					setParameter('_accessCreatorId', $creatorId);
 			} else {
-				$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_accessPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_accessNow)))', $alias))
-					->setParameter('_accessPublished', true)
-					->setParameter('_accessNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+				$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_accessPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_accessNow)))', $alias))->
+					setParameter('_accessPublished', true)->
+					setParameter('_accessNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
 			}
 
 			return;
 		}
 
 		if (true === $filterByPublished && null === $publishedAt && (null === $publishStates || [] === $publishStates)) {
-			$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_pubPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_pubNow)))', $alias))
-				->setParameter('_pubPublished', true)
-				->setParameter('_pubNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+			$qb->andWhere(sprintf('(%1$s.isPublished IS NULL OR (%1$s.isPublished = :_pubPublished AND (%1$s.unpublishAt IS NULL OR %1$s.unpublishAt > :_pubNow)))', $alias))->
+				setParameter('_pubPublished', true)->
+				setParameter('_pubNow', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
 		}
 	}
 
 	/**
 	 * @template TResult
 	 *
-	 * @param array<string,mixed>  $options
-	 * @param callable(): TResult  $callback
+	 * @param array<string,mixed> $options
+	 * @param callable(): TResult $callback
 	 *
 	 * @return TResult
 	 */
@@ -480,7 +478,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 
 	/**
 	 * @param AbstractQuery<mixed,mixed> $query
-	 * @param array<string,mixed>    $context
+	 * @param array<string,mixed>        $context
 	 */
 	private function _applyCache(AbstractQuery $query, array $context): void
 	{

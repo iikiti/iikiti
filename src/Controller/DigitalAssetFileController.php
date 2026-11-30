@@ -59,7 +59,7 @@ final class DigitalAssetFileController extends AbstractController
 			throw $this->createNotFoundException();
 		}
 		if ($asset->isEffectivelyPrivate()) {
-			if (!($user instanceof User)) {
+			if (!$user instanceof User) {
 				throw $this->createAccessDeniedException();
 			}
 			if (!$this->mfaGate->allowsFullyAuthenticatedUser()) {
@@ -124,9 +124,9 @@ final class DigitalAssetFileController extends AbstractController
 		bool $isSigned,
 		?int $version = null,
 	): Response {
-		$effectiveVisibility = $asset->isEffectivelyPrivate()
-			? AbstractDigitalAsset::VISIBILITY_PRIVATE
-			: $asset->getVisibility();
+		$effectiveVisibility = $asset->isEffectivelyPrivate() ?
+			AbstractDigitalAsset::VISIBILITY_PRIVATE :
+			$asset->getVisibility();
 
 		if ($asset instanceof ExternalDigitalAsset) {
 			if (null === $asset->getExternalUri()) {

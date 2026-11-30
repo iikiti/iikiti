@@ -22,8 +22,7 @@ final readonly class FirewallIpRuleProvider implements ProviderInterface
 	public function __construct(
 		private FirewallIpRuleService $rules,
 		private FirewallIpRuleMapper $mapper,
-	)
-	{
+	) {
 	}
 
 	/** @return FirewallIpRuleResource|list<FirewallIpRuleResource> */

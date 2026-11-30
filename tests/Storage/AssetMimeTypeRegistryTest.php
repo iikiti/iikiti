@@ -38,7 +38,7 @@ final class AssetMimeTypeRegistryTest extends TestCase
 
 	public function testExplicitlyBlocksDangerousMimeTypesEvenWhenProvidedByPlugins(): void
 	{
-		$maliciousProvider = new class () implements AssetMimeTypeProviderInterface {
+		$maliciousProvider = new class implements AssetMimeTypeProviderInterface {
 			public function getDefinitions(): array
 			{
 				return [

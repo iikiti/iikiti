@@ -27,9 +27,9 @@ final class ContentOptimizationFrontendConfigContributor implements FrontendConf
 		}
 
 		$site = SiteRegistry::getCurrent();
-		$enabled = null !== $this->activationChecker
-			? $this->activationChecker->isActiveForSite('iikiti-content-optimization', $site)
-			: in_array('iikiti-content-optimization', $site->getEnabledPlugins(), true);
+		$enabled = null !== $this->activationChecker ?
+			$this->activationChecker->isActiveForSite('iikiti-content-optimization', $site) :
+			in_array('iikiti-content-optimization', $site->getEnabledPlugins(), true);
 
 		return [
 			'contentOptimizationEnabled' => $enabled,

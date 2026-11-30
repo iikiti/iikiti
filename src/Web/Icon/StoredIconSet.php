@@ -6,7 +6,6 @@ namespace iikiti\CMS\Web\Icon;
 
 use iikiti\CMS\Entity\IconSetEntity;
 use iikiti\CMS\Repository\IconRepository;
-use iikiti\CMS\Repository\IconSetRepository;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 
 /**

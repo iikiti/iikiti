@@ -9,22 +9,22 @@ use Symfony\Contracts\EventDispatcher\Event;
  */
 class WorkflowEvent extends Event
 {
-    private WorkflowInterface $workflow;
-    private mixed $context;
+	private WorkflowInterface $workflow;
+	private mixed $context;
 
-    public function __construct(WorkflowInterface $workflow, mixed $context = null)
-    {
-        $this->workflow = $workflow;
-        $this->context = $context;
-    }
+	public function __construct(WorkflowInterface $workflow, mixed $context = null)
+	{
+		$this->workflow = $workflow;
+		$this->context = $context;
+	}
 
-    public function getWorkflow(): WorkflowInterface
-    {
-        return $this->workflow;
-    }
+	public function getWorkflow(): WorkflowInterface
+	{
+		return $this->workflow;
+	}
 
-    public function getContext(): mixed
-    {
-        return $this->context;
-    }
+	public function getContext(): mixed
+	{
+		return $this->context;
+	}
 }

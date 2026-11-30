@@ -56,7 +56,7 @@ trait RepositoryOptionCheckTrait
 	protected static function _checkOption(
 		string $key,
 		array $options,
-		?\Closure $typeCheck
+		?\Closure $typeCheck,
 	): mixed {
 		$default = static::_defaultOption($key);
 		$value = $options[$key] ?? null;

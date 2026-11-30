@@ -31,7 +31,7 @@ class HtmlFilter extends AbstractFilter
 
 	public static function filterHtml(
 		ResponseEvent $event,
-		?Stopwatch $stopwatch = null
+		?Stopwatch $stopwatch = null,
 	): void {
 		$useHtmlFilter = V::is_true($_ENV['HTML_FILTER'] ?? true);
 		$appEnv = $_ENV['APP_ENV'] ?? 'prod';

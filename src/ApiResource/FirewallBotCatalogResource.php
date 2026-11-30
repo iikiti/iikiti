@@ -15,13 +15,13 @@ use iikiti\CMS\State\Provider\FirewallBotCatalogProvider;
 #[ApiResource(
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
-	new GetCollection(
-		uriTemplate: '/admin/security/firewall/bots/catalog',
-		name: 'admin_firewall_bots_catalog',
-		provider: FirewallBotCatalogProvider::class,
-		security: 'is_granted("ROLE_SITE_MANAGER")',
-	),
-])]
+		new GetCollection(
+			uriTemplate: '/admin/security/firewall/bots/catalog',
+			name: 'admin_firewall_bots_catalog',
+			provider: FirewallBotCatalogProvider::class,
+			security: 'is_granted("ROLE_SITE_MANAGER")',
+		),
+	])]
 final class FirewallBotCatalogResource
 {
 	public function __construct(

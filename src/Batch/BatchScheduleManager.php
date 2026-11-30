@@ -99,9 +99,9 @@ final class BatchScheduleManager
 			if (!$this->access->canAccessSchedule($creator, $schedule)) {
 				throw new \RuntimeException('The scheduled task creator no longer has permission to run this schedule.');
 			}
-			$roles = 'site' === $schedule->getScope()
-				? $creator->getRoles()
-				: array_values(UserRoleManager::convertEnumsToStrings($creator->getGlobalRoles()));
+			$roles = 'site' === $schedule->getScope() ?
+				$creator->getRoles() :
+				array_values(UserRoleManager::convertEnumsToStrings($creator->getGlobalRoles()));
 			$this->tokenStorage->setToken(new UsernamePasswordToken($creator, 'main', $roles));
 
 			$provider = $this->providers->get($schedule->getProviderKey());

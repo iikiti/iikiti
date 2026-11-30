@@ -29,12 +29,12 @@ class ContentWorkflowPolicyRepository extends ServiceEntityRepository
 	/** @return list<ContentWorkflowPolicy> */
 	public function findForSiteAndGlobal(int $siteId): array
 	{
-		return $this->createQueryBuilder('p')
-			->where('p.siteId = 0 OR p.siteId = :siteId')
-			->setParameter('siteId', $siteId)
-			->orderBy('p.siteId', 'ASC')
-			->addOrderBy('p.objectType', 'ASC')
-			->getQuery()
-			->getResult();
+		return $this->createQueryBuilder('p')->
+			where('p.siteId = 0 OR p.siteId = :siteId')->
+			setParameter('siteId', $siteId)->
+			orderBy('p.siteId', 'ASC')->
+			addOrderBy('p.objectType', 'ASC')->
+			getQuery()->
+			getResult();
 	}
 }

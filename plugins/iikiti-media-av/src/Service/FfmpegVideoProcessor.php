@@ -29,8 +29,8 @@ final readonly class FfmpegVideoProcessor implements DigitalAssetProcessorInterf
 	{
 		$normalized = strtolower(trim($mimePattern));
 
-		return ('video/*' === $normalized || str_starts_with($normalized, 'video/'))
-			&& $this->mediaProcessor->supportsMimePattern($normalized);
+		return ('video/*' === $normalized || str_starts_with($normalized, 'video/')) &&
+			$this->mediaProcessor->supportsMimePattern($normalized);
 	}
 
 	public function process(AbstractDigitalAsset $asset, AssetWorkflowDefinition $workflow): void

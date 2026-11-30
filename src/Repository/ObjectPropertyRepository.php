@@ -17,7 +17,7 @@ class ObjectPropertyRepository extends ServiceEntityRepository
 {
 	public function __construct(
 		ManagerRegistry $registry,
-		string $entityClass = ObjectProperty::class
+		string $entityClass = ObjectProperty::class,
 	) {
 		parent::__construct($registry, $entityClass);
 	}

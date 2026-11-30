@@ -28,9 +28,9 @@ final readonly class HomepageSeoAccessPolicy
 
 	public function canEdit(User $user, Site $site, ?Template $homepageTemplate = null): bool
 	{
-		$isActive = null !== $this->activationChecker
-			? $this->activationChecker->isActiveForSite(self::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $site)
-			: in_array(self::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $site->getEnabledPlugins(), true);
+		$isActive = null !== $this->activationChecker ?
+			$this->activationChecker->isActiveForSite(self::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $site) :
+			in_array(self::CONTENT_OPTIMIZATION_PLUGIN_SLUG, $site->getEnabledPlugins(), true);
 		if (!$isActive) {
 			return false;
 		}
@@ -41,9 +41,9 @@ final readonly class HomepageSeoAccessPolicy
 
 		// Normalize an unpersisted fallback Template (id === null) to null so
 		// object-level ACL checks behave identically in PageRendering and API calls.
-		$persistedTemplate = null !== $homepageTemplate && null !== $homepageTemplate->getId()
-			? $homepageTemplate
-			: null;
+		$persistedTemplate = null !== $homepageTemplate && null !== $homepageTemplate->getId() ?
+			$homepageTemplate :
+			null;
 
 		return $this->permissions->canAccess($user, 'Template', 'publish', $persistedTemplate);
 	}

@@ -14,8 +14,15 @@ final class SchedulerAdapterRegistryTest extends TestCase
 	public function testSelectsConfiguredAlternativeAdapter(): void
 	{
 		$adapter = new class implements SchedulerAdapterInterface {
-			public function getKey(): string { return 'external'; }
-			public function runDueSchedules(BatchScheduleRunner $runner): int { return 0; }
+			public function getKey(): string
+			{
+				return 'external';
+			}
+
+			public function runDueSchedules(BatchScheduleRunner $runner): int
+			{
+				return 0;
+			}
 		};
 		$registry = new SchedulerAdapterRegistry([$adapter], 'external');
 

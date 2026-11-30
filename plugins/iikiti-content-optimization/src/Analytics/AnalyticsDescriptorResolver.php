@@ -31,12 +31,12 @@ final class AnalyticsDescriptorResolver
 	public function resolve(Site $site, array $effectiveSettings, bool $consentProviderActive, bool $editorMode): array
 	{
 		$result = ['requireConsent' => true, 'category' => 'analytics', 'connectors' => []];
-		$optimizationActive = null !== $this->activationChecker
-			? $this->activationChecker->isActiveForSite(ContentOptimizationSettings::PLUGIN_SLUG, $site)
-			: in_array(ContentOptimizationSettings::PLUGIN_SLUG, $site->getEnabledPlugins(), true);
-		$consentActive = null !== $this->activationChecker
-			? $this->activationChecker->isActiveForSite(self::CONSENT_PLUGIN_SLUG, $site)
-			: in_array(self::CONSENT_PLUGIN_SLUG, $site->getEnabledPlugins(), true);
+		$optimizationActive = null !== $this->activationChecker ?
+			$this->activationChecker->isActiveForSite(ContentOptimizationSettings::PLUGIN_SLUG, $site) :
+			in_array(ContentOptimizationSettings::PLUGIN_SLUG, $site->getEnabledPlugins(), true);
+		$consentActive = null !== $this->activationChecker ?
+			$this->activationChecker->isActiveForSite(self::CONSENT_PLUGIN_SLUG, $site) :
+			in_array(self::CONSENT_PLUGIN_SLUG, $site->getEnabledPlugins(), true);
 		if (!$optimizationActive ||
 			!$consentActive ||
 			!$consentProviderActive ||

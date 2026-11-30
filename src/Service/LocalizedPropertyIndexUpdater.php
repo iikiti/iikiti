@@ -61,9 +61,9 @@ final readonly class LocalizedPropertyIndexUpdater
 			return;
 		}
 
-		$objectType = $object instanceof \iikiti\CMS\Entity\LogicalObjectTypeInterface
-			? $object->getLogicalObjectType()
-			: ($object->getType() ?? strtolower((new \ReflectionClass($object))->getShortName()));
+		$objectType = $object instanceof \iikiti\CMS\Entity\LogicalObjectTypeInterface ?
+			$object->getLogicalObjectType() :
+			($object->getType() ?? strtolower((new \ReflectionClass($object))->getShortName()));
 		$objectLocale = $object->getDefaultLocale() ?? $definition->defaultLocale;
 		$objectLocales = $object->getSupportedContentLocales();
 		$objectSiteId = ObjectPartitionManager::normalizeSiteId($object->getSiteId());

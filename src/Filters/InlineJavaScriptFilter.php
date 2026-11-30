@@ -37,8 +37,8 @@ final class InlineJavaScriptFilter extends AbstractFilter
 	public function filter(ResponseEvent $event): void
 	{
 		$request = $event->getRequest();
-		if (!$event->isMainRequest()
-			|| !self::isHtmlResponseType($request, $event->getResponse())) {
+		if (!$event->isMainRequest() ||
+			!self::isHtmlResponseType($request, $event->getResponse())) {
 			return;
 		}
 		$options = $this->options->resolveForRequest($request);
@@ -57,9 +57,9 @@ final class InlineJavaScriptFilter extends AbstractFilter
 				continue;
 			}
 			$source = $script->textContent ?? '';
-			if ('' === $source
-				|| strlen($source) > self::MAX_MINIFIABLE_BYTES
-				|| InlineAssetMinificationHeuristic::isAlreadyMinified($source)) {
+			if ('' === $source ||
+				strlen($source) > self::MAX_MINIFIABLE_BYTES ||
+				InlineAssetMinificationHeuristic::isAlreadyMinified($source)) {
 				continue;
 			}
 
@@ -68,10 +68,10 @@ final class InlineJavaScriptFilter extends AbstractFilter
 			if (null !== $cacheItem && $cacheItem->isHit()) {
 				$cached = $cacheItem->get();
 				if (is_array($cached) && is_bool($cached['changed'] ?? null)) {
-					if ($cached['changed']
-						&& is_string($cached['output'] ?? null)
-						&& strlen($cached['output']) < strlen($source)
-						&& self::isSafeInlineScript($cached['output'])) {
+					if ($cached['changed'] &&
+						is_string($cached['output'] ?? null) &&
+						strlen($cached['output']) < strlen($source) &&
+						self::isSafeInlineScript($cached['output'])) {
 						$script->textContent = $cached['output'];
 						$changed = true;
 					}
@@ -81,9 +81,9 @@ final class InlineJavaScriptFilter extends AbstractFilter
 
 			try {
 				Peast::latest($source, [
-					'sourceType' => $isModule
-						? Peast::SOURCE_TYPE_MODULE
-						: Peast::SOURCE_TYPE_SCRIPT,
+					'sourceType' => $isModule ?
+						Peast::SOURCE_TYPE_MODULE :
+						Peast::SOURCE_TYPE_SCRIPT,
 				])->parse();
 				$minified = (new JS($source))->minify();
 			} catch (\Throwable) {
@@ -107,8 +107,8 @@ final class InlineJavaScriptFilter extends AbstractFilter
 			try {
 				$uglifiedScripts = $this->uglifier->minifyAll(array_column($pendingScripts, 'minified'));
 				foreach ($uglifiedScripts as $index => $uglified) {
-					if (strlen($uglified) < strlen($pendingScripts[$index]['minified'])
-						&& self::isSafeInlineScript($uglified)) {
+					if (strlen($uglified) < strlen($pendingScripts[$index]['minified']) &&
+						self::isSafeInlineScript($uglified)) {
 						$pendingScripts[$index]['minified'] = $uglified;
 					}
 				}
@@ -120,8 +120,8 @@ final class InlineJavaScriptFilter extends AbstractFilter
 		}
 
 		foreach ($pendingScripts as $pendingScript) {
-			$improved = strlen($pendingScript['minified']) < strlen($pendingScript['source'])
-				&& self::isSafeInlineScript($pendingScript['minified']);
+			$improved = strlen($pendingScript['minified']) < strlen($pendingScript['source']) &&
+				self::isSafeInlineScript($pendingScript['minified']);
 			if (!$uglifyFailed) {
 				$this->writeCacheItem($pendingScript['cacheItem'], $improved ? $pendingScript['minified'] : null);
 			}
@@ -144,14 +144,14 @@ final class InlineJavaScriptFilter extends AbstractFilter
 		}
 
 		try {
-			$siteId = SiteRegistry::isInitialized() && SiteRegistry::hasCurrent()
-				? (string) SiteRegistry::getCurrent()->getId()
-				: '0';
-			$key = self::CACHE_PREFIX
-				.$siteId.'_'
-				.($isModule ? 'm_' : 's_')
-				.($jsUglify ? 'u_' : 'n_')
-				.hash('sha256', $source);
+			$siteId = SiteRegistry::isInitialized() && SiteRegistry::hasCurrent() ?
+				(string) SiteRegistry::getCurrent()->getId() :
+				'0';
+			$key = self::CACHE_PREFIX.
+				$siteId.'_'.
+				($isModule ? 'm_' : 's_').
+				($jsUglify ? 'u_' : 'n_').
+				hash('sha256', $source);
 
 			return $this->cache->getItem($key);
 		} catch (\Throwable) {
@@ -171,9 +171,9 @@ final class InlineJavaScriptFilter extends AbstractFilter
 		}
 
 		try {
-			$item->set(null !== $output
-				? ['changed' => true, 'output' => $output]
-				: ['changed' => false]);
+			$item->set(null !== $output ?
+				['changed' => true, 'output' => $output] :
+				['changed' => false]);
 			$item->expiresAfter(self::CACHE_TTL_SECONDS);
 			$this->cache->save($item);
 		} catch (\Throwable) {

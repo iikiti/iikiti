@@ -47,13 +47,13 @@ final class MigrateAssetStorageCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addOption('from', null, InputOption::VALUE_REQUIRED, 'Source storage driver name.', 'local')
-			->addOption('to', null, InputOption::VALUE_REQUIRED, 'Destination storage driver name.', 's3')
-			->addOption('batch-size', null, InputOption::VALUE_REQUIRED, 'Number of digital assets to process per batch.', '100')
-			->addOption('verify-checksum', null, InputOption::VALUE_NONE, 'Verify SHA-256 checksum on the destination before optionally deleting source objects.')
-			->addOption('delete-source', null, InputOption::VALUE_NONE, 'Delete source objects after successful migration (and checksum verification if enabled).')
-			->addOption('dry-run', null, InputOption::VALUE_NONE, 'Inspect and report objects to migrate without writing or deleting any data.');
+		$this->
+			addOption('from', null, InputOption::VALUE_REQUIRED, 'Source storage driver name.', 'local')->
+			addOption('to', null, InputOption::VALUE_REQUIRED, 'Destination storage driver name.', 's3')->
+			addOption('batch-size', null, InputOption::VALUE_REQUIRED, 'Number of digital assets to process per batch.', '100')->
+			addOption('verify-checksum', null, InputOption::VALUE_NONE, 'Verify SHA-256 checksum on the destination before optionally deleting source objects.')->
+			addOption('delete-source', null, InputOption::VALUE_NONE, 'Delete source objects after successful migration (and checksum verification if enabled).')->
+			addOption('dry-run', null, InputOption::VALUE_NONE, 'Inspect and report objects to migrate without writing or deleting any data.');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int
@@ -110,15 +110,15 @@ final class MigrateAssetStorageCommand extends Command
 		$lastId = 0;
 		while (true) {
 			/** @var list<UploadedDigitalAsset> $assets */
-			$assets = $this->entityManager->createQueryBuilder()
-				->select('asset')
-				->from(UploadedDigitalAsset::class, 'asset')
-				->andWhere('asset.id > :lastId')
-				->setParameter('lastId', $lastId)
-				->orderBy('asset.id', 'ASC')
-				->setMaxResults($batchSize)
-				->getQuery()
-				->getResult();
+			$assets = $this->entityManager->createQueryBuilder()->
+				select('asset')->
+				from(UploadedDigitalAsset::class, 'asset')->
+				andWhere('asset.id > :lastId')->
+				setParameter('lastId', $lastId)->
+				orderBy('asset.id', 'ASC')->
+				setMaxResults($batchSize)->
+				getQuery()->
+				getResult();
 
 			if ([] === $assets) {
 				break;
@@ -256,9 +256,9 @@ final class MigrateAssetStorageCommand extends Command
 				return;
 			}
 
-			$writeMimeType = (null !== $mimeType && '' !== trim($mimeType) && $this->mimeRegistry->isAllowedForInternalStream($mimeType))
-				? $mimeType
-				: null;
+			$writeMimeType = (null !== $mimeType && '' !== trim($mimeType) && $this->mimeRegistry->isAllowedForInternalStream($mimeType)) ?
+				$mimeType :
+				null;
 
 			$computedSourceHash = null;
 			if (!$targetExists) {

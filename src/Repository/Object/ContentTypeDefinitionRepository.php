@@ -28,39 +28,39 @@ class ContentTypeDefinitionRepository extends ObjectRepository
 	public function findAllWithProperties(): array
 	{
 		/** @var list<ContentTypeDefinition> */
-		return $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])
-			->leftJoin('ct.properties', 'props')
-			->addSelect('props')
-			->orderBy('ct.id', 'ASC')
-			->getQuery()
-			->getResult();
+		return $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('ct.properties', 'props')->
+			addSelect('props')->
+			orderBy('ct.id', 'ASC')->
+			getQuery()->
+			getResult();
 	}
 
 	/** @return list<ContentTypeDefinition> */
 	public function findAvailableForSite(int $siteId): array
 	{
 		/** @var list<ContentTypeDefinition> */
-		return $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])
-			->leftJoin('ct.properties', 'props')
-			->addSelect('props')
-			->where('ct.site IN (:siteIds)')
-			->setParameter('siteIds', [$siteId, 0])
-			->orderBy('ct.id', 'ASC')
-			->getQuery()
-			->getResult();
+		return $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('ct.properties', 'props')->
+			addSelect('props')->
+			where('ct.site IN (:siteIds)')->
+			setParameter('siteIds', [$siteId, 0])->
+			orderBy('ct.id', 'ASC')->
+			getQuery()->
+			getResult();
 	}
 
 	public function findBySlugForSite(string $slug, int $siteId): ?ContentTypeDefinition
 	{
-		$results = $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])
-			->leftJoin('ct.properties', 'props')
-			->addSelect('props')
-			->where('ct.slug = :slug')
-			->andWhere('ct.site IN (:siteIds)')
-			->setParameter('slug', $slug)
-			->setParameter('siteIds', [$siteId, 0])
-			->getQuery()
-			->getResult();
+		$results = $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('ct.properties', 'props')->
+			addSelect('props')->
+			where('ct.slug = :slug')->
+			andWhere('ct.site IN (:siteIds)')->
+			setParameter('slug', $slug)->
+			setParameter('siteIds', [$siteId, 0])->
+			getQuery()->
+			getResult();
 
 		return $results[0] ?? null;
 	}

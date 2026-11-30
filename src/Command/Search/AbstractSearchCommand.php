@@ -3,11 +3,11 @@
 namespace iikiti\CMS\Command\Search;
 
 use iikiti\CMS\Api\BusinessApiClient;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Shared plumbing for the iikiti:search:* commands.
@@ -51,6 +51,7 @@ abstract class AbstractSearchCommand extends Command
 	 */
 	/**
 	 * @param list<int|string>|null $siteIds
+	 *
 	 * @return array<string,mixed>|null
 	 */
 	protected function resolveIndex(string $slugOrId, ?array $siteIds, InputInterface $input): ?array
@@ -104,6 +105,7 @@ abstract class AbstractSearchCommand extends Command
 
 	/**
 	 * @param array<string,mixed>|null $body
+	 *
 	 * @return array<string,mixed>
 	 */
 	protected function requestApi(string $method, string $path, InputInterface $input, ?array $body = null): array
@@ -123,6 +125,7 @@ abstract class AbstractSearchCommand extends Command
 
 	/**
 	 * @param array<string,mixed> $body
+	 *
 	 * @return array<string,mixed>
 	 */
 	protected function requestSearchAction(string $path, InputInterface $input, array $body = []): array

@@ -34,7 +34,7 @@ final class IpCidrNormalizerTest extends TestCase
 
 	public function testTrimsWhitespaceAndAcceptsZeroPrefix(): void
 	{
-		self::assertSame('0.0.0.0/0', IpCidrNormalizer::normalize("  10.1.2.3/0 ")['cidr']);
+		self::assertSame('0.0.0.0/0', IpCidrNormalizer::normalize('  10.1.2.3/0 ')['cidr']);
 	}
 
 	#[DataProvider('invalidInputProvider')]

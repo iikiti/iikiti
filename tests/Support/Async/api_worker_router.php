@@ -96,12 +96,12 @@ try {
 					['key' => $lockKey],
 					['key' => ParameterType::INTEGER],
 				)->fetchOne();
-			} catch (\Throwable) {
+			} catch (Throwable) {
 			}
 		}
 		try {
 			$connection->executeStatement('SET lock_timeout = DEFAULT');
-		} catch (\Throwable) {
+		} catch (Throwable) {
 		}
 	}
 }

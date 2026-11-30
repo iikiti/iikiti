@@ -12,7 +12,7 @@ final class FragmentPlanCollector
 
 	/**
 	 * @param array<array-key,mixed> $params
-	 * @param array<string,mixed> $options
+	 * @param array<string,mixed>    $options
 	 */
 	public function declare(string $provider, array $params, array $options): string
 	{

@@ -191,8 +191,8 @@ final readonly class CheckExpiringDigitalAssetsHandler
 			return;
 		}
 
-		$recipients = $this->adminRecipients?->getAdminRecipients()
-			?? ($this->notifier instanceof AdminRecipientsProviderInterface ? $this->notifier->getAdminRecipients() : []);
+		$recipients = $this->adminRecipients?->getAdminRecipients() ??
+			($this->notifier instanceof AdminRecipientsProviderInterface ? $this->notifier->getAdminRecipients() : []);
 		if ([] === $recipients) {
 			return;
 		}

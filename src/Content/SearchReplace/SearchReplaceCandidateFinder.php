@@ -63,10 +63,10 @@ final readonly class SearchReplaceCandidateFinder
 		}
 
 		$sql = sprintf(
-			"SELECT DISTINCT o.id, LOWER(o.type) AS object_type, o.site_id FROM %s o ".
-			"INNER JOIN %s p ON p.object_id = o.id ".
+			'SELECT DISTINCT o.id, LOWER(o.type) AS object_type, o.site_id FROM %s o '.
+			'INNER JOIN %s p ON p.object_id = o.id '.
 			"WHERE p.name IN (:names) AND (o.site_id = :siteId OR (LOWER(o.type) IN ('template', 'reusableblock') AND o.site_id = 0))%s ".
-			"ORDER BY o.id ASC%s",
+			'ORDER BY o.id ASC%s',
 			$objects,
 			$props,
 			$likeClause,

@@ -9,7 +9,6 @@ use iikiti\CMS\Content\Preview\PreviewLinkResolver;
 use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Entity\DbObject;
-use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
 use iikiti\CMS\Registry\SiteRegistry;
@@ -30,6 +29,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+
 #[AsController]
 final readonly class PublicPageRenderController
 {
@@ -139,9 +139,9 @@ final readonly class PublicPageRenderController
 		$preview = $this->resolvePreviewContext($request, $tokenId, countView: true);
 		$renderRequest = $this->renderRequest($request, '/_preview/'.$tokenId);
 		$runner = fn (): array => $this->pageRendering->renderPreviewManifest($renderRequest, $preview);
-		$manifest = null !== $preview->previewAt && null !== $this->publishedContext
-			? $this->publishedContext->runAsOf($preview->previewAt, $runner)
-			: $runner();
+		$manifest = null !== $preview->previewAt && null !== $this->publishedContext ?
+			$this->publishedContext->runAsOf($preview->previewAt, $runner) :
+			$runner();
 
 		return new JsonResponse($manifest, Response::HTTP_OK, [
 			'Cache-Control' => 'private, no-store, max-age=0',
@@ -156,15 +156,15 @@ final readonly class PublicPageRenderController
 		$preview = $this->resolvePreviewContext($request, $tokenId, countView: false);
 		$id = $request->query->get('_iikiti_fragment_id');
 		$revision = $request->query->get('_iikiti_render_revision');
-		if (!is_string($id) || '' === $id || strlen($id) > 128
-			|| (null !== $revision && 1 !== preg_match('/^[a-f0-9]{64}$/D', $revision))) {
+		if (!is_string($id) || '' === $id || strlen($id) > 128 ||
+			(null !== $revision && 1 !== preg_match('/^[a-f0-9]{64}$/D', $revision))) {
 			throw new BadRequestHttpException('A valid page fragment identifier is required.');
 		}
 		$renderRequest = $this->renderRequest($request, '/_preview/'.$tokenId, stripFragmentParameters: true);
 		$runner = fn () => $this->pageRendering->renderPreviewFragment($renderRequest, $preview, $kind, $id, is_string($revision) ? $revision : null);
-		$fragment = null !== $preview->previewAt && null !== $this->publishedContext
-			? $this->publishedContext->runAsOf($preview->previewAt, $runner)
-			: $runner();
+		$fragment = null !== $preview->previewAt && null !== $this->publishedContext ?
+			$this->publishedContext->runAsOf($preview->previewAt, $runner) :
+			$runner();
 		if (null === $fragment) {
 			if ('region' === $kind && '@main' === $id && null === $revision) {
 				return new JsonResponse(['found' => false], Response::HTTP_OK, ['Cache-Control' => 'private, no-store']);
@@ -240,8 +240,8 @@ final readonly class PublicPageRenderController
 		if ($user instanceof User && !$this->mfaGate->allowsFullyAuthenticatedUser()) {
 			throw new AccessDeniedHttpException('Complete the MFA challenge before rendering authenticated content.');
 		}
-		if ($user instanceof GuestApiUser
-			&& 0 !== strcasecmp($user->getSiteHost(), (string) $request->headers->get('X-SITE-HOST'))) {
+		if ($user instanceof GuestApiUser &&
+			0 !== strcasecmp($user->getSiteHost(), (string) $request->headers->get('X-SITE-HOST'))) {
 			throw new AccessDeniedHttpException('Guest API credential is scoped to another site.');
 		}
 		if ($user instanceof User) {
@@ -303,8 +303,8 @@ final readonly class PublicPageRenderController
 	{
 		$id = $request->query->get('_iikiti_fragment_id');
 		$revision = $request->query->get('_iikiti_render_revision');
-		if (!is_string($id) || '' === $id || strlen($id) > 128
-			|| (null !== $revision && 1 !== preg_match('/^[a-f0-9]{64}$/D', $revision))) {
+		if (!is_string($id) || '' === $id || strlen($id) > 128 ||
+			(null !== $revision && 1 !== preg_match('/^[a-f0-9]{64}$/D', $revision))) {
 			throw new BadRequestHttpException('A valid page fragment identifier is required.');
 		}
 
@@ -343,7 +343,7 @@ final readonly class PublicPageRenderController
 		);
 	}
 
-	private function response(\Symfony\Component\HttpFoundation\Response $response, bool $restricted = false): JsonResponse
+	private function response(Response $response, bool $restricted = false): JsonResponse
 	{
 		$headers = ['Cache-Control' => 'private, no-store'];
 		if ($restricted) {
@@ -361,9 +361,9 @@ final readonly class PublicPageRenderController
 
 	private function loadAuthorizedPage(string $slug): DbObject
 	{
-		$page = null !== $this->routeResolver
-			? $this->routeResolver->resolve($slug)
-			: $this->pages->findOneByProperty('slug', $slug);
+		$page = null !== $this->routeResolver ?
+			$this->routeResolver->resolve($slug) :
+			$this->pages->findOneByProperty('slug', $slug);
 		if (!$page instanceof DbObject) {
 			throw new NotFoundHttpException(sprintf('Page "%s" not found.', $slug));
 		}

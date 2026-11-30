@@ -382,8 +382,8 @@ final readonly class AssetStreamResponseFactory
 	private function resolveDisposition(string $mimeType, ?string $forcedDisposition, bool $allowInternalHlsInline = false): string
 	{
 		$normalizedMime = strtolower(trim($mimeType));
-		$isInlineSafe = $this->mimeRegistry->isInlineDeliverable($normalizedMime)
-			|| ($allowInternalHlsInline && in_array($normalizedMime, self::INTERNAL_HLS_INLINE_MIMES, true));
+		$isInlineSafe = $this->mimeRegistry->isInlineDeliverable($normalizedMime) ||
+			($allowInternalHlsInline && in_array($normalizedMime, self::INTERNAL_HLS_INLINE_MIMES, true));
 
 		if (null !== $forcedDisposition) {
 			if (ResponseHeaderBag::DISPOSITION_INLINE === $forcedDisposition && $isInlineSafe) {

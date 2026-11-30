@@ -10,15 +10,13 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\Page;
-use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\PageRepository;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Web\BlockEditor\Workflow\DraftPublishWorkflow;
 use iikiti\CMS\Web\Page\PagePathManager;
-use iikiti\CMS\Web\Routing\PublicContentRouteResolver;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class PageTreeAndLocaleIntegrationTest extends KernelTestCase
 {

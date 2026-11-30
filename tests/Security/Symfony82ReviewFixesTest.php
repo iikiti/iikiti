@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Security;
 
-use ApiPlatform\Metadata\Post as ApiPost;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -69,9 +68,9 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Role\RoleHierarchy;
 use Symfony\Component\Security\Core\User\InMemoryUser;
+use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
-use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Service\ServiceProviderInterface;
@@ -408,10 +407,10 @@ final class Symfony82ReviewFixesTest extends TestCase
 		};
 
 		$validator = $this->createMock(ValidatorInterface::class);
-		$validator->expects(self::once())
-			->method('validate')
-			->with($uploaded, self::isInstanceOf(Assert\Audio::class))
-			->willReturn(new ConstraintViolationList([
+		$validator->expects(self::once())->
+			method('validate')->
+			with($uploaded, self::isInstanceOf(Assert\Audio::class))->
+			willReturn(new ConstraintViolationList([
 				new ConstraintViolation('The file is not a valid audio stream.', null, [], null, '', null),
 			]));
 

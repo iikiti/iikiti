@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Audit;
 
-use iikiti\CMS\Audit\AuditRequestListener;
 use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRequestListener;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -28,9 +28,9 @@ final class AuditRequestListenerTest extends TestCase
 	public function testOnlyStateChangingMethodsOpenAnEvent(string $method, bool $opens): void
 	{
 		$logger = $this->createMock(AuditLogger::class);
-		$logger->expects($opens ? self::once() : self::never())
-			->method('openEvent')
-			->with('request', self::anything());
+		$logger->expects($opens ? self::once() : self::never())->
+			method('openEvent')->
+			with('request', self::anything());
 
 		$request = Request::create('/admin/thing', $method);
 		$event = new RequestEvent(self::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);

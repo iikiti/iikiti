@@ -29,10 +29,10 @@ final class RevisionsPruneCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addOption('older-than', null, InputOption::VALUE_REQUIRED, 'Age cutoff (e.g. 90d, 24h)')
-			->addOption('site', null, InputOption::VALUE_REQUIRED, 'Optional site ID filter')
-			->addOption('dry-run', null, InputOption::VALUE_NONE, 'Count matching autosave rows without deleting');
+		$this->
+			addOption('older-than', null, InputOption::VALUE_REQUIRED, 'Age cutoff (e.g. 90d, 24h)')->
+			addOption('site', null, InputOption::VALUE_REQUIRED, 'Optional site ID filter')->
+			addOption('dry-run', null, InputOption::VALUE_NONE, 'Count matching autosave rows without deleting');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

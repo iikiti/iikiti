@@ -12,6 +12,7 @@ use iikiti\CMS\Service\DatabaseCacheManager;
  * Repository for API token entities.
  *
  * @template-extends ObjectRepository<ApiToken>
+ *
  * @method ApiToken|null find($id, $lockMode = null, $lockVersion = null, array<string,mixed> $options = [])
  * @method ApiToken|null findOneBy(array<string,mixed> $criteria, ?array<string,mixed> $orderBy = null, array<string,mixed> $options = [])
  * @method ApiToken[]    findAll(array<string,mixed> $options = [])
@@ -19,13 +20,13 @@ use iikiti\CMS\Service\DatabaseCacheManager;
  */
 class ApiTokenRepository extends ObjectRepository
 {
-    public function __construct(
-        ManagerRegistry $registry,
-        private SiteRegistry $siteRegistry,
-        DatabaseCacheManager $cacheManager
-    ) {
-        parent::__construct($registry, $siteRegistry, $cacheManager, ApiToken::class);
-    }
+	public function __construct(
+		ManagerRegistry $registry,
+		private SiteRegistry $siteRegistry,
+		DatabaseCacheManager $cacheManager,
+	) {
+		parent::__construct($registry, $siteRegistry, $cacheManager, ApiToken::class);
+	}
 
 	protected static function _defaultOption(string $key): bool|string|int|null
 	{

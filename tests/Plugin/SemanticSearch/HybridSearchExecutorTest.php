@@ -116,8 +116,8 @@ final class HybridSearchExecutorTest extends TestCase
 
 		$executor = $this->buildExecutor($connection, active: true, dimensions: 3072);
 		$index = new SearchIndex('frontend', 'Frontend', SearchIndexType::Frontend);
-		$params = (new SearchParams(mode: SearchParams::MODE_HYBRID, includeScoreDetails: true))
-			->withAssetAccess(7, false, false, ['page', 'uploadeddigitalasset']);
+		$params = (new SearchParams(mode: SearchParams::MODE_HYBRID, includeScoreDetails: true))->
+			withAssetAccess(7, false, false, ['page', 'uploadeddigitalasset']);
 
 		$result = $executor->search($index, $params, 'team retreat outdoor photos');
 
@@ -185,7 +185,7 @@ final class HybridSearchExecutorTest extends TestCase
 		);
 
 		$executor = $this->buildExecutor($connection, active: true, dimensions: 64);
-		$index = new \iikiti\CMS\Search\Entity\SearchIndex('frontend', 'Frontend', SearchIndexType::Frontend);
+		$index = new SearchIndex('frontend', 'Frontend', SearchIndexType::Frontend);
 		$result = $executor->search($index, new SearchParams(mode: SearchParams::MODE_SEMANTIC, highlight: false), 'team retreat');
 
 		self::assertFalse($result->degraded);
@@ -236,7 +236,7 @@ final class HybridSearchExecutorTest extends TestCase
 		);
 
 		$executor = $this->buildExecutor($connection, active: true, dimensions: 64);
-		$index = new \iikiti\CMS\Search\Entity\SearchIndex('frontend', 'Frontend', SearchIndexType::Frontend);
+		$index = new SearchIndex('frontend', 'Frontend', SearchIndexType::Frontend);
 		if ($includeTitleField) {
 			$index->addField(new \iikiti\CMS\Search\Entity\SearchIndexField(
 				'title',

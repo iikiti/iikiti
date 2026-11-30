@@ -91,7 +91,7 @@ final class SearchExpressionBuilder
 			} elseif (is_int($value) || is_float($value)) {
 				$formatted = (string) $value;
 			} elseif (is_string($value)) {
-				$escaped = str_replace(["\\", "'", ','], ['\\\\', "\\'", ''], $value);
+				$escaped = str_replace(['\\', "'", ','], ['\\\\', "\\'", ''], $value);
 				$formatted = $escaped;
 			} else {
 				throw new \InvalidArgumentException(sprintf('Invalid ts_headline option value for "%s".', $key));

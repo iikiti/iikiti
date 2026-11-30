@@ -76,11 +76,11 @@ final class SyncedComponentResolver
 					continue;
 				}
 
-				$tree = $useDrafts
-					? ($block->getBlocksDraft() ?? $block->getBlocks() ?? [])
-					: (($context->previewMode && null !== $context->previewAt && true !== $block->isPublished())
-						? ($block->getBlocksDraft() ?? $block->getBlocks() ?? [])
-						: ($block->getBlocks() ?? []));
+				$tree = $useDrafts ?
+					($block->getBlocksDraft() ?? $block->getBlocks() ?? []) :
+					(($context->previewMode && null !== $context->previewAt && true !== $block->isPublished()) ?
+						($block->getBlocksDraft() ?? $block->getBlocks() ?? []) :
+						($block->getBlocks() ?? []));
 				$mainNodes = is_array($tree['main'] ?? null) ? $tree['main'] : [];
 
 				$resolved[$id] = [
@@ -169,14 +169,14 @@ final class SyncedComponentResolver
 				return true;
 			}
 
-			return null === $this->accessGuard
-				? (bool) $block->isPublished()
-				: $this->accessGuard->isPubliclyLive($block, $context->previewAt);
+			return null === $this->accessGuard ?
+				(bool) $block->isPublished() :
+				$this->accessGuard->isPubliclyLive($block, $context->previewAt);
 		}
 
-		return null === $this->accessGuard
-			? (bool) $block->isPublished()
-			: $this->accessGuard->isPubliclyLive($block);
+		return null === $this->accessGuard ?
+			(bool) $block->isPublished() :
+			$this->accessGuard->isPubliclyLive($block);
 	}
 
 	private function siteIdFor(BlockRenderContext $context): int

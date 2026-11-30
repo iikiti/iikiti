@@ -11,8 +11,8 @@ use iikiti\CMS\Controller\Page\PluginAssetController;
 use iikiti\CMS\Security\ApiTokenManager;
 use iikiti\CMS\Security\PermissionChecker;
 use iikiti\CMS\State\Provider\AdminScreenProvider;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use iikiti\CMS\Tests\Support\ContainerServiceTrait;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class AdminWiringTest extends KernelTestCase
 {

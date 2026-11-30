@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Response\Composition;
 
 use iikiti\CMS\Response\Composition\JsonObjectComposer;
-use LogicException;
 use PHPUnit\Framework\TestCase;
 
 final class JsonObjectComposerTest extends TestCase
@@ -26,7 +25,7 @@ final class JsonObjectComposerTest extends TestCase
 
 	public function testRejectsDuplicateKeys(): void
 	{
-		$this->expectException(LogicException::class);
+		$this->expectException(\LogicException::class);
 		$this->expectExceptionMessage('JSON object key "shared" was contributed more than once');
 
 		$composer = new JsonObjectComposer();

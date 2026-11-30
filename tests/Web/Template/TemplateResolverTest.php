@@ -93,10 +93,10 @@ final class TemplateResolverTest extends TestCase
 		$expected = $this->template('Cached site template', [['rule' => 'site', 'config' => ['site_id' => 7], 'priority' => 10]]);
 
 		$templateRepository = $this->createMock(\iikiti\CMS\Repository\Object\TemplateRepository::class);
-		$templateRepository->expects($this->once())
-			->method('findBySiteWithProperties')
-			->with($site)
-			->willReturn([$expected]);
+		$templateRepository->expects($this->once())->
+			method('findBySiteWithProperties')->
+			with($site)->
+			willReturn([$expected]);
 
 		$em = $this->createMock(EntityManagerInterface::class);
 		$em->expects($this->never())->method('createQuery');

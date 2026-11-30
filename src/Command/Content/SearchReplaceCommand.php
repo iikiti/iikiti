@@ -28,19 +28,19 @@ final class SearchReplaceCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addOption('site', null, InputOption::VALUE_REQUIRED, 'Site ID')
-			->addOption('target', null, InputOption::VALUE_REQUIRED, 'Single target as type:id')
-			->addOption('search', null, InputOption::VALUE_REQUIRED, 'Search string or regex')
-			->addOption('replace', null, InputOption::VALUE_REQUIRED, 'Replacement text', '')
-			->addOption('regex', null, InputOption::VALUE_NONE, 'Interpret --search as a regex')
-			->addOption('case-sensitive', null, InputOption::VALUE_NONE, 'Case-sensitive matching')
-			->addOption('whole-word', null, InputOption::VALUE_NONE, 'Whole-word matching (literal mode)')
-			->addOption('locale', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Filter localized values by BCP 47 locale')
-			->addOption('apply', null, InputOption::VALUE_NONE, 'Apply replacements (omit for dry-run)')
-			->addOption('publish', null, InputOption::VALUE_NONE, 'Also publish modified drafts')
-			->addOption('note', null, InputOption::VALUE_REQUIRED, 'Optional change note')
-			->addOption('as-user', null, InputOption::VALUE_REQUIRED, 'Acting user ID (required)');
+		$this->
+			addOption('site', null, InputOption::VALUE_REQUIRED, 'Site ID')->
+			addOption('target', null, InputOption::VALUE_REQUIRED, 'Single target as type:id')->
+			addOption('search', null, InputOption::VALUE_REQUIRED, 'Search string or regex')->
+			addOption('replace', null, InputOption::VALUE_REQUIRED, 'Replacement text', '')->
+			addOption('regex', null, InputOption::VALUE_NONE, 'Interpret --search as a regex')->
+			addOption('case-sensitive', null, InputOption::VALUE_NONE, 'Case-sensitive matching')->
+			addOption('whole-word', null, InputOption::VALUE_NONE, 'Whole-word matching (literal mode)')->
+			addOption('locale', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Filter localized values by BCP 47 locale')->
+			addOption('apply', null, InputOption::VALUE_NONE, 'Apply replacements (omit for dry-run)')->
+			addOption('publish', null, InputOption::VALUE_NONE, 'Also publish modified drafts')->
+			addOption('note', null, InputOption::VALUE_REQUIRED, 'Optional change note')->
+			addOption('as-user', null, InputOption::VALUE_REQUIRED, 'Acting user ID (required)');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

@@ -24,7 +24,7 @@ class ApplicationRepository extends ObjectRepository
 		private SiteRegistry $siteRegistry,
 		DatabaseCacheManager $cacheManager,
 		private ApplicationRegistry $appRegistry,
-		string $entityClass = Application::class
+		string $entityClass = Application::class,
 	) {
 		parent::__construct($registry, $siteRegistry, $cacheManager, $entityClass);
 	}
@@ -40,11 +40,11 @@ class ApplicationRepository extends ObjectRepository
 	 */
 	public function findByIdWithProperties(int|string $id): ?Application
 	{
-		$qb = $this->createQueryBuilder('o')
-			->leftJoin('o.properties', 'all_props')
-			->addSelect('all_props')
-			->andWhere('o.id = :id')
-			->setParameter('id', $id);
+		$qb = $this->createQueryBuilder('o')->
+			leftJoin('o.properties', 'all_props')->
+			addSelect('all_props')->
+			andWhere('o.id = :id')->
+			setParameter('id', $id);
 
 		/** @var list<Application> $results */
 		$results = $this->_executeAndCache($qb, [

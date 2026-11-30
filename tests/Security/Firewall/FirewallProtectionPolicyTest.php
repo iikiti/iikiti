@@ -164,6 +164,7 @@ final class FirewallProtectionPolicyTest extends TestCase
 
 	/**
 	 * @param array<string,mixed> $overrides
+	 *
 	 * @return array<string,mixed>
 	 */
 	private function rule(string $id, array $overrides = []): array
@@ -185,6 +186,7 @@ final class FirewallProtectionPolicyTest extends TestCase
 
 	/**
 	 * @param array<string,mixed> $policy
+	 *
 	 * @return array{rateLimits:list<array<string,mixed>>,dos:array<string,mixed>,bots:array<string,mixed>}
 	 */
 	private function applicationPolicy(array $policy): array
@@ -194,6 +196,7 @@ final class FirewallProtectionPolicyTest extends TestCase
 
 	/**
 	 * @param array<string,mixed> $policy
+	 *
 	 * @return array{rateLimits:list<array<string,mixed>>,dos:array<string,mixed>,bots:array<string,mixed>}
 	 */
 	private function sitePolicy(array $policy): array
@@ -203,6 +206,7 @@ final class FirewallProtectionPolicyTest extends TestCase
 
 	/**
 	 * @param array<string,mixed> $policy
+	 *
 	 * @return array<string,mixed>
 	 */
 	private function withDefaults(array $policy): array
@@ -212,6 +216,7 @@ final class FirewallProtectionPolicyTest extends TestCase
 
 	/**
 	 * @param list<array<string,mixed>> $rules
+	 *
 	 * @return array<string,mixed>
 	 */
 	private function findRule(array $rules, string $id): array

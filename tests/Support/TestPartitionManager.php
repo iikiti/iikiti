@@ -31,9 +31,9 @@ final class TestPartitionManager
 			}
 			foreach (SitePartitionManager::ROOT_TABLES as $rootTable) {
 				$table = sprintf('%s_site_%d', $rootTable, $siteId);
-				$qualified = null !== $schema
-					? sprintf('%s.%s', $connection->quoteSingleIdentifier($schema), $connection->quoteSingleIdentifier($table))
-					: $connection->quoteSingleIdentifier($table);
+				$qualified = null !== $schema ?
+					sprintf('%s.%s', $connection->quoteSingleIdentifier($schema), $connection->quoteSingleIdentifier($table)) :
+					$connection->quoteSingleIdentifier($table);
 				$connection->executeStatement(sprintf('DROP TABLE IF EXISTS %s CASCADE', $qualified));
 				$manager?->forget($rootTable, $siteId);
 			}

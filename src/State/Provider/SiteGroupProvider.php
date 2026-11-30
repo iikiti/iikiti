@@ -3,8 +3,8 @@
 namespace iikiti\CMS\State\Provider;
 
 use ApiPlatform\Metadata\Operation;
-use ApiPlatform\State\ProviderInterface;
 use ApiPlatform\State\Pagination\TraversablePaginator;
+use ApiPlatform\State\ProviderInterface;
 use iikiti\CMS\ApiResource\SiteGroupResource;
 use iikiti\CMS\Entity\Object\SiteGroup;
 use iikiti\CMS\Repository\Object\SiteGroupRepository;
@@ -42,9 +42,9 @@ readonly class SiteGroupProvider implements ProviderInterface
 		$offset = ($page - 1) * $itemsPerPage;
 
 		$qb = $this->siteGroupRepository->createQueryBuilder('g');
-		$qb->orderBy('g.id', 'ASC')
-			->setMaxResults($itemsPerPage)
-			->setFirstResult($offset);
+		$qb->orderBy('g.id', 'ASC')->
+			setMaxResults($itemsPerPage)->
+			setFirstResult($offset);
 
 		$results = $qb->getQuery()->getResult();
 		$total = $this->siteGroupRepository->count([]);

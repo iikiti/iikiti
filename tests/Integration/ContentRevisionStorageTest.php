@@ -17,8 +17,8 @@ use iikiti\CMS\Doctrine\SitePartitionManager;
 use iikiti\CMS\Entity\ContentRevision;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use iikiti\CMS\Tests\Support\ContainerServiceTrait;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
  * Exercises the content_revisions migration against the dev/test PostgreSQL

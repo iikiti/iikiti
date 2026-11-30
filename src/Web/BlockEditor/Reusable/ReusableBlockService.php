@@ -8,8 +8,6 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Revision\BlockContentKeys;
-use iikiti\CMS\Web\BlockEditor\Collaboration\PresenceStore;
-use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\Page;
@@ -18,6 +16,8 @@ use iikiti\CMS\Entity\Object\Shell;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Repository\ReusableBlockUsageRepository;
+use iikiti\CMS\Web\BlockEditor\Collaboration\PresenceStore;
+use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
 use iikiti\CMS\Web\BlockEditor\Render\RootContainerRule;
 use iikiti\CMS\Web\BlockEditor\Sanitize\BlockTreeSanitizer;
@@ -252,7 +252,7 @@ final readonly class ReusableBlockService
 
 	public function cloneBlock(ReusableBlock $source, int $targetSiteId, User $actor, ?string $newTitle = null): ReusableBlock
 	{
-		$title = $newTitle ?? ($source->getTitle() . ' (Copy)');
+		$title = $newTitle ?? ($source->getTitle().' (Copy)');
 		$blocks = $source->getBlocksDraft() ?? $source->getBlocks() ?? ['main' => []];
 		$mainNodes = is_array($blocks['main'] ?? null) ? $blocks['main'] : [];
 

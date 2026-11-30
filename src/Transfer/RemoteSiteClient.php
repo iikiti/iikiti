@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Transfer;
 
+use iikiti\CMS\Batch\BatchMessageSkipped;
 use iikiti\CMS\Batch\CredentialRefreshRequired;
 use iikiti\CMS\Batch\RetryableBatchMessageFailure;
-use iikiti\CMS\Batch\BatchMessageSkipped;
 use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
+use Symfony\Contracts\HttpClient\ChunkInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
-use Symfony\Contracts\HttpClient\ChunkInterface;
 
 final class RemoteSiteClient
 {
@@ -49,6 +49,7 @@ final class RemoteSiteClient
 		if (200 !== $status) {
 			throw new RetryableBatchMessageFailure(sprintf('Source export information returned HTTP %d.', $status));
 		}
+
 		return $response->toArray(false);
 	}
 

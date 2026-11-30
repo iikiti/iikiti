@@ -130,9 +130,9 @@ final readonly class ContentObjectAccessGuard
 			}
 		}
 
-		$requiredPermissions = is_array($visibility['permissions'] ?? null) && [] !== $visibility['permissions']
-			? $visibility['permissions']
-			: ['write'];
+		$requiredPermissions = is_array($visibility['permissions'] ?? null) && [] !== $visibility['permissions'] ?
+			$visibility['permissions'] :
+			['write'];
 
 		foreach ($requiredPermissions as $perm) {
 			if (is_string($perm) && $this->permissionChecker->canAccess($user, $type->permissionObjectType, $perm, $object)) {

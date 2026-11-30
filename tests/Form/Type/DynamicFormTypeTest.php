@@ -7,9 +7,9 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Extension\Core\Type\EmailType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
-use Symfony\Component\Form\Forms;
 use Symfony\Component\Form\Extension\Csrf\CsrfExtension;
 use Symfony\Component\Form\Extension\Validator\ValidatorExtension;
+use Symfony\Component\Form\Forms;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Validator\Validation;
 
@@ -75,10 +75,10 @@ final class DynamicFormTypeTest extends TestCase
 
 	private function createFactory(): \Symfony\Component\Form\FormFactoryInterface
 	{
-		return Forms::createFormFactoryBuilder()
-			->addType(new DynamicFormType())
-			->addExtension(new ValidatorExtension(Validation::createValidator()))
-			->addExtension(new CsrfExtension(self::createStub(CsrfTokenManagerInterface::class)))
-			->getFormFactory();
+		return Forms::createFormFactoryBuilder()->
+			addType(new DynamicFormType())->
+			addExtension(new ValidatorExtension(Validation::createValidator()))->
+			addExtension(new CsrfExtension(self::createStub(CsrfTokenManagerInterface::class)))->
+			getFormFactory();
 	}
 }

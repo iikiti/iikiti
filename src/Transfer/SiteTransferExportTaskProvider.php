@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Transfer;
 
-use iikiti\CMS\Batch\BatchMessage;
 use iikiti\CMS\Batch\ScheduledTaskProviderInterface;
 
 final class SiteTransferExportTaskProvider implements ScheduledTaskProviderInterface
@@ -13,11 +12,30 @@ final class SiteTransferExportTaskProvider implements ScheduledTaskProviderInter
 	{
 	}
 
-	public function getKey(): string { return 'site.transfer.export'; }
-	public function getName(): string { return 'Export complete site'; }
-	public function getScope(): string { return 'site'; }
-	public function allowsOverlap(): bool { return false; }
-	public function getOptionsSchema(): array { return []; }
+	public function getKey(): string
+	{
+		return 'site.transfer.export';
+	}
+
+	public function getName(): string
+	{
+		return 'Export complete site';
+	}
+
+	public function getScope(): string
+	{
+		return 'site';
+	}
+
+	public function allowsOverlap(): bool
+	{
+		return false;
+	}
+
+	public function getOptionsSchema(): array
+	{
+		return [];
+	}
 
 	public function validateOptions(array $options): array
 	{

@@ -16,13 +16,13 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 final class ControllableResponse implements ResponseInterface
 {
 	/** @var callable():bool|null */
-	private $releasePredicate = null;
+	private $releasePredicate;
 	/** @var callable(self):void|null */
-	private $onCancel = null;
+	private $onCancel;
 	/** @var callable(self):void|null */
-	private $onComplete = null;
+	private $onComplete;
 	/** @var callable():void|null */
-	private $onFinish = null;
+	private $onFinish;
 	private bool $canceled = false;
 	private bool $completed = false;
 	private bool $emittedFirst = false;
@@ -40,7 +40,7 @@ final class ControllableResponse implements ResponseInterface
 	private array $normalizedHeaders;
 
 	/**
-	 * @param list<string> $chunks
+	 * @param list<string>                      $chunks
 	 * @param array<string,string|list<string>> $headers
 	 */
 	private function __construct(
@@ -70,7 +70,7 @@ final class ControllableResponse implements ResponseInterface
 	}
 
 	/**
-	 * @param list<string> $chunks
+	 * @param list<string>                      $chunks
 	 * @param array<string,string|list<string>> $headers
 	 */
 	public static function chunks(array $chunks, int $status = 200, array $headers = [], ?string $key = null): self

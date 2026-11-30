@@ -11,7 +11,6 @@ use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Site;
-use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\MfaAuthenticationGate;
@@ -160,9 +159,9 @@ class EditorStateController extends AppController
 		}
 		$payload = $this->payload($request);
 		$tree = is_array($payload['tree'] ?? null) ? $this->stripCssPreviewData($payload['tree']) : [];
-		$rawLocale = is_string($payload['contentLocale'] ?? null) && '' !== trim($payload['contentLocale'])
-			? trim($payload['contentLocale'])
-			: null;
+		$rawLocale = is_string($payload['contentLocale'] ?? null) && '' !== trim($payload['contentLocale']) ?
+			trim($payload['contentLocale']) :
+			null;
 		$contentLocale = null;
 		if (null !== $rawLocale) {
 			try {
@@ -177,9 +176,9 @@ class EditorStateController extends AppController
 		}
 
 		$workflow = $workflows->default();
-		$result = $workflow instanceof LocaleAwareSaveWorkflowInterface && null !== $contentLocale
-			? $workflow->saveForLocale($type, (int) $id, $tree, $request->headers->get('If-Match'), $user, $contentLocale)
-			: $workflow->save($type, (int) $id, $tree, $request->headers->get('If-Match'), $user);
+		$result = $workflow instanceof LocaleAwareSaveWorkflowInterface && null !== $contentLocale ?
+			$workflow->saveForLocale($type, (int) $id, $tree, $request->headers->get('If-Match'), $user, $contentLocale) :
+			$workflow->save($type, (int) $id, $tree, $request->headers->get('If-Match'), $user);
 		if (true === $result['ok']) {
 			$publishingType = $this->resolvePublishingType($type, (int) $id, $targets);
 			$this->publishingManager?->onDraftSaved($publishingType, (int) $id, $user);
@@ -187,9 +186,9 @@ class EditorStateController extends AppController
 			return $this->json($result, Response::HTTP_OK);
 		}
 
-		$statusCode = $result['conflict']
-			? Response::HTTP_CONFLICT
-			: (is_int($result['status'] ?? null) ? $result['status'] : (isset($result['violations']) ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_BAD_REQUEST));
+		$statusCode = $result['conflict'] ?
+			Response::HTTP_CONFLICT :
+			(is_int($result['status'] ?? null) ? $result['status'] : (isset($result['violations']) ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_BAD_REQUEST));
 
 		return $this->json(['ok' => false] + $result, $statusCode);
 	}
@@ -211,9 +210,9 @@ class EditorStateController extends AppController
 		}
 
 		$payload = $this->payload($request);
-		$rawLocale = is_string($payload['contentLocale'] ?? null) && '' !== trim($payload['contentLocale'])
-			? trim($payload['contentLocale'])
-			: null;
+		$rawLocale = is_string($payload['contentLocale'] ?? null) && '' !== trim($payload['contentLocale']) ?
+			trim($payload['contentLocale']) :
+			null;
 		$contentLocale = null;
 		if (null !== $rawLocale) {
 			try {
@@ -238,9 +237,9 @@ class EditorStateController extends AppController
 			return $this->json($outcome);
 		}
 
-		$result = $workflow instanceof LocaleAwareSaveWorkflowInterface && null !== $contentLocale
-			? $workflow->publishForLocale($type, (int) $id, $user, $contentLocale)
-			: $workflow->publish($type, (int) $id, $user);
+		$result = $workflow instanceof LocaleAwareSaveWorkflowInterface && null !== $contentLocale ?
+			$workflow->publishForLocale($type, (int) $id, $user, $contentLocale) :
+			$workflow->publish($type, (int) $id, $user);
 
 		return $this->json($result);
 	}
@@ -390,9 +389,9 @@ class EditorStateController extends AppController
 			return new Response('', Response::HTTP_UNAUTHORIZED);
 		}
 		if (
-			!$this->can($user, $permissionChecker, 'template', 'write')
-			&& !$this->can($user, $permissionChecker, 'page', 'write')
-			&& !$this->can($user, $permissionChecker, 'reusable_block', 'write')
+			!$this->can($user, $permissionChecker, 'template', 'write') &&
+			!$this->can($user, $permissionChecker, 'page', 'write') &&
+			!$this->can($user, $permissionChecker, 'reusable_block', 'write')
 		) {
 			return new Response('', Response::HTTP_FORBIDDEN);
 		}
@@ -506,7 +505,7 @@ class EditorStateController extends AppController
 			return $handler->authorizeAndLoadTarget($targetType, $targetId, $user, $action);
 		}
 
-		$currentSite = \iikiti\CMS\Registry\SiteRegistry::hasCurrent() ? \iikiti\CMS\Registry\SiteRegistry::getCurrent() : null;
+		$currentSite = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
 		$target = $settingsManager->findTarget($targetType, $targetId, $currentSite);
 		if (null === $target) {
 			return [null, $this->json(['error' => 'Settings target not found'], Response::HTTP_NOT_FOUND)];

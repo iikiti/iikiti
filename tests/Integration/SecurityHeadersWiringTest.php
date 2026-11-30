@@ -6,9 +6,9 @@ namespace iikiti\CMS\Tests\Integration;
 
 use iikiti\CMS\Controller\Api\Admin\ResponseHeadersController;
 use iikiti\CMS\Event\Subscriber\SecurityHeadersSubscriber;
+use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\Extension\CspReporting\Controller\Api\Internal\CspReportController;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 
 final class SecurityHeadersWiringTest extends KernelTestCase
 {

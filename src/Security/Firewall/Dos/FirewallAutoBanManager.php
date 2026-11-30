@@ -127,11 +127,11 @@ final class FirewallAutoBanManager
 	public function unbanByIpOrCidr(string $cidrOrIp, int|string|null $siteId = null): int
 	{
 		$normalized = IpCidrNormalizer::normalize($cidrOrIp)['cidr'];
-		$qb = $this->entityManager->createQueryBuilder()
-			->select('b')
-			->from(FirewallIpBan::class, 'b')
-			->andWhere('b.cidr = :cidr')
-			->setParameter('cidr', $normalized);
+		$qb = $this->entityManager->createQueryBuilder()->
+			select('b')->
+			from(FirewallIpBan::class, 'b')->
+			andWhere('b.cidr = :cidr')->
+			setParameter('cidr', $normalized);
 		if (null !== $siteId) {
 			$qb->andWhere('b.siteId = :siteId')->setParameter('siteId', (string) $siteId);
 		}
@@ -171,15 +171,15 @@ final class FirewallAutoBanManager
 	/** Counts bans in this scope for the CIDR, including expired ones, to drive backoff. */
 	private function countPriorBans(string $cidr, int|string|null $siteId): int
 	{
-		return (int) $this->entityManager->createQueryBuilder()
-			->select('COUNT(b.id)')
-			->from(FirewallIpBan::class, 'b')
-			->andWhere('b.cidr = :cidr')
-			->andWhere('b.siteId = :siteId')
-			->setParameter('cidr', $cidr)
-			->setParameter('siteId', (string) ($siteId ?? self::GLOBAL_SITE_ID))
-			->getQuery()
-			->getSingleScalarResult();
+		return (int) $this->entityManager->createQueryBuilder()->
+			select('COUNT(b.id)')->
+			from(FirewallIpBan::class, 'b')->
+			andWhere('b.cidr = :cidr')->
+			andWhere('b.siteId = :siteId')->
+			setParameter('cidr', $cidr)->
+			setParameter('siteId', (string) ($siteId ?? self::GLOBAL_SITE_ID))->
+			getQuery()->
+			getSingleScalarResult();
 	}
 
 	/**

@@ -68,7 +68,7 @@ final class CspReportingPluginTest extends TestCase
 			{
 				return [
 					'invalid directive!' => ["'self'"],
-					'report-uri' => ["/safe", "/bad; script-src 'unsafe-inline'", "/bad2\r\nX-Inject: 1"],
+					'report-uri' => ['/safe', "/bad; script-src 'unsafe-inline'", "/bad2\r\nX-Inject: 1"],
 				];
 			}
 		};

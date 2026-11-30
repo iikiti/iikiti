@@ -7,7 +7,6 @@ use iikiti\CMS\Filters\HtmlFilter;
 use iikiti\CMS\Filters\InlineCssFilter;
 use iikiti\CMS\Filters\InlineJavaScriptFilter;
 use iikiti\CMS\Filters\ResponseFilterInterface;
-use Override;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -47,7 +46,7 @@ class OutputParser implements EventSubscriberInterface
 	/**
 	 * Identifies subscribed events.
 	 */
-	#[Override]
+	#[\Override]
 	public static function getSubscribedEvents(): array
 	{
 		return [
@@ -72,9 +71,9 @@ class OutputParser implements EventSubscriberInterface
 		$request = $event->getRequest();
 		$response = $event->getResponse();
 		if (
-			self::isProfilerRequest($request)
-			|| $response->headers->has('X-Debug-Exception')
-			|| $response->headers->has('X-Debug-Exception-File')
+			self::isProfilerRequest($request) ||
+			$response->headers->has('X-Debug-Exception') ||
+			$response->headers->has('X-Debug-Exception-File')
 		) {
 			return;
 		}
@@ -93,7 +92,7 @@ class OutputParser implements EventSubscriberInterface
 		}
 
 		foreach (static::$filters as $filter) {
-			if (!($filter instanceof \Closure)) {
+			if (!$filter instanceof \Closure) {
 				continue;
 			}
 
@@ -109,19 +108,19 @@ class OutputParser implements EventSubscriberInterface
 	{
 		$route = $request->attributes->get('_route');
 		if (is_string($route) && (
-			'_profiler' === $route
-			|| str_starts_with($route, '_profiler_')
-			|| '_wdt' === $route
-			|| str_starts_with($route, '_wdt_')
+			'_profiler' === $route ||
+			str_starts_with($route, '_profiler_') ||
+			'_wdt' === $route ||
+			str_starts_with($route, '_wdt_')
 		)) {
 			return true;
 		}
 
 		$path = $request->getPathInfo();
 
-		return '/_profiler' === $path
-			|| str_starts_with($path, '/_profiler/')
-			|| '/_wdt' === $path
-			|| str_starts_with($path, '/_wdt/');
+		return '/_profiler' === $path ||
+			str_starts_with($path, '/_profiler/') ||
+			'/_wdt' === $path ||
+			str_starts_with($path, '/_wdt/');
 	}
 }

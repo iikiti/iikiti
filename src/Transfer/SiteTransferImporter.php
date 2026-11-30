@@ -104,6 +104,7 @@ final class SiteTransferImporter
 		}
 		if (is_subclass_of($type, AbstractDigitalAsset::class)) {
 			$this->importAsset($record, $payload, $context, $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, (string) $creatorId);
+
 			return;
 		}
 		$this->importObject($record, $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, (string) $creatorId);
@@ -179,11 +180,11 @@ final class SiteTransferImporter
 		if (null === $this->revisionRecorder || null === $this->revisionTargets || null === $object->getId()) {
 			return;
 		}
-		$revisionType = $object instanceof Template
-			? 'template'
-			: ($object instanceof \iikiti\CMS\Entity\Object\ReusableBlock
-				? 'reusable_block'
-				: ($object instanceof Site ? 'site_home' : 'object'));
+		$revisionType = $object instanceof Template ?
+			'template' :
+			($object instanceof \iikiti\CMS\Entity\Object\ReusableBlock ?
+				'reusable_block' :
+				($object instanceof Site ? 'site_home' : 'object'));
 		$provider = $this->revisionTargets->get($revisionType);
 		if (null === $provider) {
 			return;
@@ -207,7 +208,7 @@ final class SiteTransferImporter
 	}
 
 	/** @param array<string,mixed> $record
-	 *  @param array<string,mixed> $payload
+	 * @param array<string,mixed> $payload
 	 */
 	private function importAsset(array $record, array $payload, BatchMessageContext $context, string $sourceInstanceId, string $sourceSiteId, string $destinationSiteId, string $creatorId): void
 	{
@@ -315,7 +316,7 @@ final class SiteTransferImporter
 		$asset->setCreatorId((int) $creatorId);
 		$asset->setCreatedDate(new \DateTimeImmutable());
 		$asset->setAccessSites([$targetSite]);
-		$asset->setVisibility(in_array(($assetInfo['visibility'] ?? 'private'), ['private', 'public'], true) ? $assetInfo['visibility'] : 'private');
+		$asset->setVisibility(in_array($assetInfo['visibility'] ?? 'private', ['private', 'public'], true) ? $assetInfo['visibility'] : 'private');
 		$asset->setOriginalName(isset($assetInfo['originalName']) ? (string) $assetInfo['originalName'] : null);
 		$asset->setExternalUri(is_string($externalUri) ? $externalUri : null);
 		if (null !== $storageKey) {
@@ -392,8 +393,9 @@ final class SiteTransferImporter
 	}
 
 	/**
-	 * @param array<mixed> $values
+	 * @param array<mixed>                                 $values
 	 * @param list<array{property:string,sourceId:string}> $unresolved
+	 *
 	 * @return array<mixed>
 	 */
 	private function remapKnownReferences(array $values, string $instanceId, string $sourceSiteId, string $destinationSiteId, array &$unresolved): array

@@ -216,9 +216,9 @@ final readonly class WaveformPeakExtractor
 						$coalesced = [];
 						$total = count($blockAmplitudes);
 						for ($i = 0; $i < $total; $i += 2) {
-							$coalesced[] = isset($blockAmplitudes[$i + 1])
-								? max($blockAmplitudes[$i], $blockAmplitudes[$i + 1])
-								: $blockAmplitudes[$i];
+							$coalesced[] = isset($blockAmplitudes[$i + 1]) ?
+								max($blockAmplitudes[$i], $blockAmplitudes[$i + 1]) :
+								$blockAmplitudes[$i];
 						}
 						$blockAmplitudes = $coalesced;
 						$samplesPerBlock *= 2;
