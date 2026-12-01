@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ test_namespace }};
+
+use iikiti\CMS\Entity\Attribute\DbObjectDiscriminator;
+use iikiti\CMS\Entity\DbObject;
+use {{ namespace }}\Entity\{{ pascal }}Item;
+use PHPUnit\Framework\TestCase;
+
+final class {{ pascal }}ItemTest extends TestCase
+{
+	public function testEntityExtendsDbObjectIsNonFinalAndDeclaresDiscriminator(): void
+	{
+		$reflection = new \ReflectionClass({{ pascal }}Item::class);
+		self::assertFalse($reflection->isFinal());
+		self::assertTrue($reflection->isSubclassOf(DbObject::class));
+
+		$attributes = $reflection->getAttributes(DbObjectDiscriminator::class);
+		self::assertCount(1, $attributes);
+		self::assertSame('{{ slug_snake }}.item', $attributes[0]->newInstance()->value);
+	}
+}

@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\BlockType;
+
+use iikiti\CMS\Web\BlockEditor\BlockType\BlockType;
+use iikiti\CMS\Web\BlockEditor\BlockType\BlockTypeInterface;
+use iikiti\CMS\Web\BlockEditor\BlockType\CommonBlockFields;
+
+final class {{ pascal }}BlockTypeProvider implements BlockTypeInterface
+{
+	/**
+	 * Expose plugin-owned block types to the block editor registry.
+	 *
+	 * @return list<BlockType>
+	 */
+	#[\Override]
+	public function getBlockTypes(): array
+	{
+		return [
+			CommonBlockFields::withCommonStyleFields(new BlockType(
+				type: '{{ slug_snake }}_example',
+				label: {{ name|php_string }},
+				category: 'general',
+				acceptsChildren: false,
+				contentFields: [
+					['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'default' => ''],
+				],
+				renderTemplate: '@{{ pascal }}/blocks/{{ slug }}.twig',
+				defaults: ['content' => ['heading' => '']],
+				elementFields: CommonBlockFields::elementFields(),
+				source: {{ slug|php_string }},
+			)),
+		];
+	}
+}

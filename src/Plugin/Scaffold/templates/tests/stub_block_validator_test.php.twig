@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ test_namespace }};
+
+use iikiti\CMS\Web\BlockEditor\Render\BlockTreeValidatorInterface;
+use {{ namespace }}\Validation\{{ pascal }}BlockTreeValidator;
+use PHPUnit\Framework\TestCase;
+
+final class {{ pascal }}BlockTreeValidatorTest extends TestCase
+{
+	public function testImplementsContractAndAcceptsEmptyTree(): void
+	{
+		$validator = new {{ pascal }}BlockTreeValidator();
+		self::assertInstanceOf(BlockTreeValidatorInterface::class, $validator);
+		self::assertNull($validator->validate([]));
+	}
+}

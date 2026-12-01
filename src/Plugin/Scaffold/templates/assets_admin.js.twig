@@ -1,0 +1,9 @@
+export default function mount{{ pascal }}Admin(target) {
+	if (!target) {
+		return;
+	}
+
+	const heading = document.createElement('h2');
+	heading.textContent = {{ name|js_string }};
+	target.replaceChildren(heading);
+}

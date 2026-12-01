@@ -18,6 +18,7 @@ iikiti:plugin:disable {slug}               Disable for sites (default: all)
 iikiti:plugin:verify {slug}                Verify manifest, bundle class and link
 iikiti:plugin:configure {slug}             Read/update per-site configuration
 iikiti:plugin:migrate                      Migrate legacy extensions config keys
+iikiti:plugin:make [slug]                  Scaffold a new plugin (dev/test only; local CLI, no HTTP API)
 ```
 
 Site scope options (where applicable): `--site=ID` (repeatable) and

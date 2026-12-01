@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Security;
+
+use iikiti\CMS\Service\CspDirectiveContributorInterface;
+
+final class {{ pascal }}CspDirectiveContributor implements CspDirectiveContributorInterface
+{
+	/**
+	 * Contribute additional Content-Security-Policy directive tokens.
+	 *
+	 * @return array<string, list<string>>
+	 */
+	#[\Override]
+	public function getDirectives(string $environment): array
+	{
+		return [];
+	}
+}

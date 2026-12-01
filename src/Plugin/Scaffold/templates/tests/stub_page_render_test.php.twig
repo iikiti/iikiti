@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ test_namespace }};
+
+use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Object\Template;
+{% if has_site_ui %}
+use iikiti\CMS\Plugin\PluginActivationChecker;
+use iikiti\CMS\Plugin\PluginManifest;
+use iikiti\CMS\Plugin\PluginRegistry;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Service\Configuration;
+{% endif %}
+use iikiti\CMS\Web\BlockEditor\PageRenderContribution;
+use iikiti\CMS\Web\BlockEditor\PageRenderContributorInterface;
+use {{ namespace }}\Render\{{ pascal }}PageRenderContributor;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
+
+final class {{ pascal }}PageRenderContributorTest extends TestCase
+{
+{% if has_site_ui %}
+	public function testOutputsSiteScriptOnlyWhenPluginIsActiveAndNotInEditorMode(): void
+	{
+		$registry = new PluginRegistry();
+		$registry->add(new PluginManifest(
+			name: {{ name|php_string }},
+			slug: {{ slug|php_string }},
+			namespace: {{ namespace|php_string }},
+			bundleClass: {{ bundle_class|php_string }},
+			version: '0.1.0',
+			iikitiVersion: '^1.0',
+			activationMode: PluginManifest::ACTIVATION_OPT_IN,
+		));
+
+		$checker = new PluginActivationChecker($registry, self::createStub(SiteRegistry::class));
+		$contributor = new {{ pascal }}PageRenderContributor($checker);
+		self::assertInstanceOf(PageRenderContributorInterface::class, $contributor);
+
+		$request = Request::create('/');
+		$template = new Template();
+
+		// Null site -> no output
+		self::assertNull($contributor->contribute($request, null, null, $template, false, []));
+
+		// Inactive site -> no output
+		$inactiveSite = new Site();
+		self::assertNull($contributor->contribute($request, $inactiveSite, null, $template, false, []));
+
+		// Active site -> emits module script tag
+		$activeSite = new Site();
+		$config = new Configuration([]);
+		$config->enablePlugin({{ slug|php_string }}, false);
+		$activeSite->setConfiguration($config);
+
+		$contribution = $contributor->contribute($request, $activeSite, null, $template, false, []);
+		self::assertInstanceOf(PageRenderContribution::class, $contribution);
+		self::assertSame(
+			['<script type="module" src="/plugin-assets/{{ slug }}/dist/site.js"></script>'],
+			$contribution->headHtml,
+		);
+
+		// Editor mode -> no output even when active
+		self::assertNull($contributor->contribute($request, $activeSite, null, $template, true, []));
+	}
+{% else %}
+	public function testImplementsContractAndReturnsNullByDefault(): void
+	{
+		$contributor = new {{ pascal }}PageRenderContributor();
+		self::assertInstanceOf(PageRenderContributorInterface::class, $contributor);
+
+		$result = $contributor->contribute(
+			Request::create('/'),
+			new Site(),
+			null,
+			new Template(),
+			false,
+			[],
+		);
+
+		self::assertNull($result);
+	}
+{% endif %}
+}

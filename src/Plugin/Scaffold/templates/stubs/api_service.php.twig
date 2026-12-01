@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Api;
+
+/**
+ * API-first business logic service for this plugin.
+ *
+ * Controllers delegate here so domain operations remain testable and reusable
+ * outside HTTP handlers.
+ */
+final class {{ pascal }}Api
+{
+	/**
+	 * @return array{plugin: string, status: string}
+	 */
+	public function status(): array
+	{
+		return [
+			'plugin' => {{ slug|php_string }},
+			'status' => 'ok',
+		];
+	}
+}

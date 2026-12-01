@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ test_namespace }};
+
+use iikiti\CMS\Service\CspDirectiveContributorInterface;
+use {{ namespace }}\Security\{{ pascal }}CspDirectiveContributor;
+use PHPUnit\Framework\TestCase;
+
+final class {{ pascal }}CspDirectiveContributorTest extends TestCase
+{
+	public function testImplementsContractAndReturnsEmptyDirectivesByDefault(): void
+	{
+		$contributor = new {{ pascal }}CspDirectiveContributor();
+		self::assertInstanceOf(CspDirectiveContributorInterface::class, $contributor);
+		self::assertSame([], $contributor->getDirectives('prod'));
+	}
+}

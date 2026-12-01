@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ test_namespace }};
+
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Web\BlockEditor\FrontendConfigContributorInterface;
+use {{ namespace }}\Editor\{{ pascal }}FrontendConfigContributor;
+use PHPUnit\Framework\TestCase;
+
+final class {{ pascal }}FrontendConfigContributorTest extends TestCase
+{
+	public function testImplementsContractAndReturnsEmptyArrayByDefault(): void
+	{
+		$contributor = new {{ pascal }}FrontendConfigContributor();
+		self::assertInstanceOf(FrontendConfigContributorInterface::class, $contributor);
+		self::assertSame([], $contributor->contributeConfig(1, 'page', new User(), []));
+	}
+}

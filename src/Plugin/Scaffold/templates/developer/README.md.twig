@@ -1,0 +1,38 @@
+# {{ name }}
+
+{% if description != '' %}{{ description }}
+
+{% endif %}Plugin slug: `{{ slug }}`
+Namespace: `{{ namespace }}`
+
+## Enabling in a local development environment
+
+Manual developer plugins start in the `PendingReview` state. In non-production
+environments, set `PLUGIN_ALLOW_NON_APPROVED=true` (and ensure
+`INTERNAL_API_TOKEN` is configured) before enabling the plugin:
+
+```bash
+PLUGIN_ALLOW_NON_APPROVED=true php bin/console iikiti:plugin:enable {{ slug }}
+php bin/console cache:clear
+```
+
+## Verifying
+
+Run the plugin's unit tests against the host application's dependencies:
+
+```bash
+vendor/bin/phpunit -c cms/extensions/installed/{{ slug }}/phpunit.xml.dist
+```
+{% if ui|length > 0 %}
+
+## Building ESM UI assets
+
+Third-party plugins are not listed in the core `assets/build/esm-entries.json`.
+Bundle your entry points under `assets/` into `public/dist/` as ES modules
+keeping the host shared import-map dependencies external:
+
+- External packages: `svelte`, `svelte/*`, `@iikiti/ui`
+{% for ui_key in ui %}
+- `assets/{{ ui_key }}/index.js` -> `public/dist/{{ ui_key }}.js`
+{% endfor %}
+{% endif %}

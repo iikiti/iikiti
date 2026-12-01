@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Render;
+
+use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Object\Template;
+{% if has_site_ui %}
+use iikiti\CMS\Plugin\PluginActivationChecker;
+{% endif %}
+use iikiti\CMS\Web\BlockEditor\PageRenderContribution;
+use iikiti\CMS\Web\BlockEditor\PageRenderContributorInterface;
+use Symfony\Component\HttpFoundation\Request;
+
+final class {{ pascal }}PageRenderContributor implements PageRenderContributorInterface
+{
+{% if has_site_ui %}
+	public function __construct(
+		private readonly PluginActivationChecker $activationChecker,
+	) {
+	}
+
+{% endif %}
+	/**
+	 * Contribute head tags, body fragments, or JSON payloads to rendered pages.
+	 *
+	 * @param array<string, mixed> $state
+	 */
+	#[\Override]
+	public function contribute(
+		Request $request,
+		?Site $site,
+		?DbObject $object,
+		Template $template,
+		bool $editorMode,
+		array $state,
+	): ?PageRenderContribution {
+{% if has_site_ui %}
+		// Gate front-end script injection on active site status and skip editor previews.
+		if ($editorMode || null === $site || !$this->activationChecker->isActiveForSite({{ slug|php_string }}, $site)) {
+			return null;
+		}
+
+		// No manual CSP nonce needed: ResponseHeaderApplicator stamps script tags automatically.
+		return new PageRenderContribution(
+			headHtml: ['<script type="module" src="/plugin-assets/{{ slug }}/dist/site.js"></script>'],
+		);
+{% else %}
+		// Return a PageRenderContribution when this plugin needs to inject page assets or data.
+		return null;
+{% endif %}
+	}
+}

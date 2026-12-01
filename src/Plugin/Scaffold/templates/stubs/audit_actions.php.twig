@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Audit;
+
+use iikiti\CMS\Audit\AuditActionProviderInterface;
+
+final class {{ pascal }}AuditActionProvider implements AuditActionProviderInterface
+{
+	/**
+	 * Register plugin-specific audit action identifiers (max 32 chars, lowercase + underscores).
+	 *
+	 * @return list<string>
+	 */
+	#[\Override]
+	public function getAuditActions(): array
+	{
+		return [
+			{{ audit_action|php_string }},
+		];
+	}
+}

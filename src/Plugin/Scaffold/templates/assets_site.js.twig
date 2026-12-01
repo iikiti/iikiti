@@ -1,0 +1,13 @@
+export function init{{ pascal }}Site() {
+	if (typeof document === 'undefined') {
+		return;
+	}
+}
+
+if (typeof window !== 'undefined') {
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', init{{ pascal }}Site, { once: true });
+	} else {
+		init{{ pascal }}Site();
+	}
+}
