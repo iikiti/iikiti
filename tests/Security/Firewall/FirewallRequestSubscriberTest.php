@@ -74,7 +74,7 @@ final class FirewallRequestSubscriberTest extends TestCase
 
 		self::assertNull($event->getResponse());
 		self::assertCount(1, $securityEvents);
-		self::assertSame(null, $securityEvents[0]->requestSummary['siteId']);
+		self::assertNull($securityEvents[0]->requestSummary['siteId']);
 		self::assertNotEmpty($securityEvents[0]->findings);
 		self::assertSame('report', $securityEvents[0]->action->value);
 		self::assertSame('{"payload":"<script>alert(1)</script>"}', $request->getContent());

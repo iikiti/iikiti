@@ -34,6 +34,7 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ### Changed
 
+- 2026-12-01: Updated Composer packages (`api-platform/doctrine-orm`, `api-platform/graphql`, `api-platform/symfony` and their `api-platform/*` dependencies `4.4.10` -> `5.0.9`, removing abandoned `doctrine/common`) and Bun packages (`@lucide/svelte` and `lucide-static` `1.84.0` -> `1.85.0`, `baseline-browser-mapping` `2.11.40` -> `2.11.41`).
 - 2026-11-29: Removed `final` from `WorkflowInstanceRepository` for testability, updated `SearchIndexType::Admin` indexing (`PostgreSQLSearchEngine`, `IndexManager`) to include unpublished/draft objects while keeping `Frontend`/`Custom` indexes published-only, skipped DOM output filtering in `OutputParser` for Symfony debug exception responses, and raised `phpunit.xml.dist` `memory_limit` to `1G`.
 - 2026-11-29: Delegated `EditorStateController` permission checks to `ContentAccessPolicy`, extracted `BlockContentKeys`, updated `SiteTransferImporter` to record an `import` revision on imported objects, and updated `FrontendConfigProvider` / `EditorRoomController` / `PresenceStore` for epoch-versioned collaboration rooms.
 

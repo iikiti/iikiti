@@ -14,9 +14,9 @@
         "ext-intl": "*",
         "ext-sodium": "*",
         "ext-xml": "*",
-        "api-platform/doctrine-orm": "^4.1",
-        "api-platform/graphql": "^4.1",
-        "api-platform/symfony": "^4.1",
+        "api-platform/doctrine-orm": "^5.0",
+        "api-platform/graphql": "^5.0",
+        "api-platform/symfony": "^5.0",
         "doctrine/doctrine-bundle": "^3.2",
         "doctrine/doctrine-migrations-bundle": "^4.0",
         "doctrine/orm": "^3.6",
@@ -188,6 +188,9 @@
 		],
 		"phpstan:tests": [
 			"phpstan analyse tests --memory-limit=1G"
+		],
+		"phpstan:fix": [
+			"phpstan analyse --fix --memory-limit=1G"
 		],
 		"cs:check": [
 			"php-cs-fixer fix --dry-run --diff"

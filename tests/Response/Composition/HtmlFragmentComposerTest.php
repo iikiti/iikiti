@@ -115,7 +115,7 @@ final class HtmlFragmentComposerTest extends TestCase
 		self::assertSame($indexedDocument->document(), $response->document());
 		self::assertFalse($indexedDocument->isDirty());
 		self::assertSame(1, $indexedDocument->indexStats()->rebuildCount);
-		self::assertSame(2, $indexedDocument->querySelectorAll('.slot-item')->count());
+		self::assertCount(2, $indexedDocument->querySelectorAll('.slot-item'));
 		self::assertSame('Async', $indexedDocument->querySelector('.slot-item.embedded')?->textContent);
 	}
 
@@ -126,7 +126,7 @@ final class HtmlFragmentComposerTest extends TestCase
 		);
 		$doc = $composer->indexedDocument();
 		self::assertTrue($doc->isDirty());
-		self::assertSame(0, $doc->querySelectorAll('.item')->count());
+		self::assertCount(0, $doc->querySelectorAll('.item'));
 		self::assertFalse($doc->isDirty());
 		self::assertSame(1, $doc->indexStats()->rebuildCount);
 
@@ -151,7 +151,7 @@ final class HtmlFragmentComposerTest extends TestCase
 		self::assertFalse($crossBeforeFrag->isDirty());
 		self::assertFalse($finalDoc->isDirty());
 		self::assertSame(1, $finalDoc->indexStats()->rebuildCount);
-		self::assertSame(4, $finalDoc->querySelectorAll('.item')->count());
+		self::assertCount(4, $finalDoc->querySelectorAll('.item'));
 		self::assertSame('Initial', $finalDoc->querySelector('.item.same-doc')?->textContent);
 		self::assertSame('Same Before', $finalDoc->querySelector('.item.same-before')?->textContent);
 		self::assertSame('Before', $finalDoc->querySelector('.item.cross-before')?->textContent);

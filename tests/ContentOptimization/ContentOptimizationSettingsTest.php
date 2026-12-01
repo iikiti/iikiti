@@ -52,7 +52,7 @@ final class ContentOptimizationSettingsTest extends TestCase
 			],
 		]);
 
-		self::assertSame(true, $resolved['effective']['analytics']['connectors']['vendor']['metrics']['enabled']);
+		self::assertTrue($resolved['effective']['analytics']['connectors']['vendor']['metrics']['enabled']);
 		self::assertSame('eu', $resolved['effective']['analytics']['connectors']['vendor']['metrics']['settings']['region']);
 		self::assertSame('site', $resolved['sources']['analytics']['connectors']['vendor']['metrics']['settings']['region']);
 	}
@@ -85,7 +85,7 @@ final class ContentOptimizationSettingsTest extends TestCase
 		$overrides = $settings->validateSiteSettings($siteInput, $site)['overrides'];
 		$resolved = $settings->resolve($application, $overrides);
 
-		self::assertSame(true, $resolved['effective']['analytics']['connectors']['vendor']['metrics']['enabled']);
+		self::assertTrue($resolved['effective']['analytics']['connectors']['vendor']['metrics']['enabled']);
 		self::assertSame('G-1234', $resolved['effective']['analytics']['connectors']['vendor']['metrics']['settings']['measurementId']);
 		self::assertSame('eu', $resolved['effective']['analytics']['connectors']['vendor']['metrics']['settings']['region']);
 		self::assertSame('site', $resolved['sources']['analytics']['connectors']['vendor']['metrics']['settings']['region']);

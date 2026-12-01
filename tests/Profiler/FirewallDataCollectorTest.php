@@ -43,7 +43,7 @@ final class FirewallDataCollectorTest extends TestCase
 		self::assertSame(Response::HTTP_FORBIDDEN, $collector->getResponseStatus());
 		$summary = $collector->getRequestSummary();
 		self::assertIsArray($summary);
-		self::assertSame(null, $summary['site_id']);
+		self::assertNull($summary['site_id']);
 		self::assertSame([[
 			'rule_id' => 'core:test',
 			'name' => 'Suspicious request',

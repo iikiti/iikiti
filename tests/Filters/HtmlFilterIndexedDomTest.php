@@ -178,7 +178,7 @@ final class HtmlFilterIndexedDomTest extends TestCase
 		$deferredEvent = $this->responseEvent($deferredRequest, $response);
 
 		$wrapper = ExposedHtmlFilter::callGetHtmlDocument($deferredEvent);
-		self::assertSame(1, $wrapper->querySelectorAll('.item')->count());
+		self::assertCount(1, $wrapper->querySelectorAll('.item'));
 		self::assertFalse($wrapper->isDirty());
 
 		$raw = $wrapper->document();
@@ -309,7 +309,7 @@ final class HtmlFilterIndexedDomTest extends TestCase
 		self::assertInstanceOf(IndexedElement::class, $feed);
 
 		// Element-scoped query via ParentNode triggers lazy build once and stays scoped.
-		self::assertSame(1, $feed->querySelectorAll('.badge')->count());
+		self::assertCount(1, $feed->querySelectorAll('.badge'));
 		self::assertFalse($document->isDirty());
 		self::assertSame(1, $document->indexStats()->rebuildCount);
 
@@ -331,7 +331,7 @@ final class HtmlFilterIndexedDomTest extends TestCase
 		self::assertFalse($document->isDirty());
 		self::assertSame(1, $document->indexStats()->rebuildCount);
 		self::assertSame($card, $document->getElementById('lead-card'));
-		self::assertSame(3, $feed->querySelectorAll(':is(.badge, .tag)')->count());
+		self::assertCount(3, $feed->querySelectorAll(':is(.badge, .tag)'));
 		self::assertSame('Two', $feed->querySelector(':where(.featured) .tag')?->textContent);
 	}
 

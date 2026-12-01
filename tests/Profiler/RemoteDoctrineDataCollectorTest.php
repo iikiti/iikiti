@@ -19,7 +19,7 @@ final class RemoteDoctrineDataCollectorTest extends TestCase
 		$collector->record('/api/public/render/home/fragments/region', null);
 
 		self::assertSame(2, $collector->getRequestCount());
-		self::assertSame(1, count($collector->getQueries()));
+		self::assertCount(1, $collector->getQueries());
 		self::assertSame('/api/public/render/home/manifest', $collector->getQueries()[0]['path']);
 		self::assertSame('/api/public/render/home/manifest', $collector->getQueries()[0]['context']);
 		self::assertSame(2, $collector->getOmittedCount());
