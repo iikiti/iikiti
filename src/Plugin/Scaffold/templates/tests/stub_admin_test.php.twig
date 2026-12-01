@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ test_namespace }};
+
+use iikiti\CMS\Admin\AdminExtensionInterface;
+use iikiti\CMS\Admin\PluginOwnedAdminExtensionInterface;
+use {{ namespace }}\Admin\{{ pascal }}AdminExtension;
+use PHPUnit\Framework\TestCase;
+
+final class {{ pascal }}AdminExtensionTest extends TestCase
+{
+	public function testImplementsPluginOwnedAdminExtensionContract(): void
+	{
+		$extension = new {{ pascal }}AdminExtension();
+		self::assertInstanceOf(AdminExtensionInterface::class, $extension);
+		self::assertInstanceOf(PluginOwnedAdminExtensionInterface::class, $extension);
+		self::assertSame({{ slug|php_string }}, $extension->getPluginSlug());
+		self::assertSame([], $extension->getResources());
+
+{% if has_admin_ui %}
+		$screens = $extension->getAdminScreens();
+		self::assertCount(1, $screens);
+		self::assertSame('/admin-plugins/{{ slug }}/dist/admin.js', $screens[0]->bundle);
+		self::assertCount(1, $extension->getMenuItems());
+{% else %}
+		self::assertSame([], $extension->getMenuItems());
+		self::assertSame([], $extension->getAdminScreens());
+{% endif %}
+	}
+}

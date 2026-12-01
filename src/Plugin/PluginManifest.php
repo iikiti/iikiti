@@ -19,6 +19,9 @@ final class PluginManifest
 	/** The vendor prefix reserved for plugins built exclusively by iikiti. */
 	public const RESERVED_VENDOR = 'iikiti';
 
+	public const string SLUG_PATTERN = '/^[a-z0-9][a-z0-9-]*$/D';
+	public const string NAMESPACE_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/D';
+
 	public const EDITION_STANDARD = 'standard';
 	public const EDITION_PRO = 'pro';
 
@@ -105,12 +108,12 @@ final class PluginManifest
 		}
 
 		$slug = trim($data['slug']);
-		if (1 !== preg_match('/^[a-z0-9][a-z0-9-]*$/', $slug)) {
+		if (1 !== preg_match(self::SLUG_PATTERN, $slug)) {
 			throw new InvalidManifestException(sprintf('Plugin slug "%s" must be lowercase alphanumeric with dashes.', $slug));
 		}
 
 		$namespace = trim($data['namespace'], '\\');
-		if (1 !== preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/', $namespace)) {
+		if (1 !== preg_match(self::NAMESPACE_PATTERN, $namespace)) {
 			throw new InvalidManifestException(sprintf('Plugin namespace "%s" is not a valid PHP namespace.', $namespace));
 		}
 
@@ -215,7 +218,7 @@ final class PluginManifest
 				throw new InvalidManifestException('Plugin "required_bundles" entries must be valid PHP class names.');
 			}
 			$trimmed = ltrim($bundleClass, '\\');
-			if (1 !== preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/', $trimmed)) {
+			if (1 !== preg_match(self::NAMESPACE_PATTERN, $trimmed)) {
 				throw new InvalidManifestException(sprintf('Plugin required bundle "%s" is not a valid PHP class name.', $bundleClass));
 			}
 			$bundles[] = $trimmed;
@@ -360,6 +363,6 @@ final class PluginManifest
 	{
 		$root = strtok($this->namespace, '\\');
 
-		return self::RESERVED_VENDOR === $root;
+		return is_string($root) && 0 === strcasecmp(self::RESERVED_VENDOR, $root);
 	}
 }

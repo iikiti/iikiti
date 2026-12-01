@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Workflow;
+
+use iikiti\CMS\Workflow\FlowProviderInterface;
+
+final class {{ pascal }}FlowProvider implements FlowProviderInterface
+{
+	/**
+	 * Map public workflow flow slugs to their session storage keys.
+	 *
+	 * @return array<string, string>
+	 */
+	#[\Override]
+	public function getFlows(): array
+	{
+		return [];
+	}
+}

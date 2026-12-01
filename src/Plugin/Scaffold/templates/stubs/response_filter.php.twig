@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Filter;
+
+use iikiti\CMS\Filters\ResponseFilterInterface;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+
+final class {{ pascal }}ResponseFilter implements ResponseFilterInterface
+{
+	/**
+	 * Inspect or post-process outgoing HTTP responses during output filtering.
+	 */
+	#[\Override]
+	public function filter(ResponseEvent $event): void
+	{
+	}
+
+	/**
+	 * Higher priorities run earlier in the response filter chain.
+	 */
+	#[\Override]
+	public function getPriority(): int
+	{
+		return 0;
+	}
+}

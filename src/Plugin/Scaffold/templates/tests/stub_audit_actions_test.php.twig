@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ test_namespace }};
+
+use iikiti\CMS\Audit\AuditActionProviderInterface;
+use {{ namespace }}\Audit\{{ pascal }}AuditActionProvider;
+use PHPUnit\Framework\TestCase;
+
+final class {{ pascal }}AuditActionProviderTest extends TestCase
+{
+	public function testProvidesValidAuditActionNames(): void
+	{
+		$provider = new {{ pascal }}AuditActionProvider();
+		self::assertInstanceOf(AuditActionProviderInterface::class, $provider);
+
+		$actions = $provider->getAuditActions();
+		self::assertNotEmpty($actions);
+		foreach ($actions as $action) {
+			self::assertMatchesRegularExpression('/^[a-z][a-z0-9_]{1,31}$/D', $action);
+		}
+	}
+}

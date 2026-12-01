@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ test_namespace }};
+
+use {{ bundle_class }};
+use iikiti\CMS\Plugin\PluginManifest;
+use iikiti\CMS\Plugin\PluginValidator;
+use PHPUnit\Framework\TestCase;
+
+final class {{ pascal }}BundleTest extends TestCase
+{
+	public function testManifestIsValidAndBundleInstantiates(): void
+	{
+{% if target == 'bundled' %}
+		$pluginDir = dirname(__DIR__, 3).'/plugins/'.{{ slug|php_string }};
+{% else %}
+		$pluginDir = dirname(__DIR__);
+{% endif %}
+		$manifest = PluginManifest::fromFile($pluginDir.'/'.PluginManifest::FILENAME);
+
+		self::assertSame({{ slug|php_string }}, $manifest->slug);
+		self::assertSame({{ namespace|php_string }}, $manifest->namespace);
+		self::assertSame({{ pascal }}Bundle::class, $manifest->bundleClass);
+
+		$validator = new PluginValidator();
+		$validator->validateManifest($manifest, {{ target == 'bundled' ? 'true' : 'false' }});
+
+		$bundle = new {{ pascal }}Bundle();
+		$bundle->setPluginManifest($manifest);
+
+		self::assertSame({{ slug|php_string }}, $bundle->getPluginSlug());
+	}
+}

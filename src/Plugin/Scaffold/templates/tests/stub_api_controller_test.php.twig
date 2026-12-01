@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ test_namespace }};
+
+use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
+use {{ namespace }}\Api\{{ pascal }}Api;
+use {{ namespace }}\Controller\{{ pascal }}ApiController;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+final class {{ pascal }}ApiControllerTest extends TestCase
+{
+	public function testCarriesSecurityAndPluginAttributesAndDelegatesToApi(): void
+	{
+		$reflection = new \ReflectionClass({{ pascal }}ApiController::class);
+
+		$isGrantedAttrs = $reflection->getAttributes(IsGranted::class);
+		self::assertNotEmpty($isGrantedAttrs);
+		self::assertSame('ROLE_ADMIN', $isGrantedAttrs[0]->newInstance()->attribute);
+
+		$requiresPluginAttrs = $reflection->getAttributes(RequiresPlugin::class);
+		self::assertNotEmpty($requiresPluginAttrs);
+		self::assertSame({{ slug|php_string }}, $requiresPluginAttrs[0]->newInstance()->slug);
+
+		$controller = new {{ pascal }}ApiController(new {{ pascal }}Api());
+		$response = $controller->status();
+
+		self::assertSame(200, $response->getStatusCode());
+		$decoded = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+		self::assertSame(['plugin' => {{ slug|php_string }}, 'status' => 'ok'], $decoded);
+	}
+}

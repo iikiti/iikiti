@@ -110,6 +110,8 @@ To avoid duplicating Svelte 5 reactive state (`active_reaction`, `user_effect`, 
 
 ## 6. Authoring Checklist for New Plugins
 
+> **Shortcut:** Run `php bin/console iikiti:plugin:make` (dev/test CLI) to scaffold a validated bundled or developer plugin with optional UI entries, contract stubs, PHPUnit tests, and automatic root wiring. See [`plugin-development.md#scaffolding-a-plugin-iikitipluginmake`](plugin-development.md#scaffolding-a-plugin-iikitipluginmake).
+
 1. Create `plugins/{slug}/` with `plugin.json` (`activation_mode`, `scope`, `namespace`, `bundle_class`), `src/{Bundle}Bundle.php` extending `PluginBundle`, and `config/services.yaml` (`autowire: true`, `autoconfigure: true`).
 2. Add PSR-4 namespace mapping in root `composer.json` (for monorepo plugins) and path entry in `phpstan.neon`.
 3. Guard HTTP/API endpoints with `#[RequiresPlugin('{slug}')]` and implement `PluginOwnedAdminExtensionInterface` on admin extensions.

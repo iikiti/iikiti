@@ -172,4 +172,20 @@ final class PluginManifestTest extends TestCase
 			unlink($path);
 		}
 	}
+
+	public function testDetectsReservedVendorNamespaceCaseInsensitively(): void
+	{
+		$manifest = PluginManifest::fromArray($this->validData([
+			'namespace' => 'Iikiti\\Custom',
+			'bundle_class' => 'Iikiti\\Custom\\CustomBundle',
+		]));
+
+		self::assertTrue($manifest->usesReservedVendor());
+	}
+
+	public function testPatternsRejectTrailingNewlines(): void
+	{
+		self::assertSame(0, preg_match(PluginManifest::SLUG_PATTERN, "acme-blog\n"));
+		self::assertSame(0, preg_match(PluginManifest::NAMESPACE_PATTERN, "Acme\\Blog\n"));
+	}
 }

@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Admin;
+
+use iikiti\CMS\Admin\AdminExtensionInterface;
+use iikiti\CMS\Admin\PluginOwnedAdminExtensionInterface;
+use iikiti\CMS\ApiResource\AdminApiResource;
+use iikiti\CMS\ApiResource\AdminMenuItem;
+use iikiti\CMS\ApiResource\AdminScreen;
+
+final class {{ pascal }}AdminExtension implements AdminExtensionInterface, PluginOwnedAdminExtensionInterface
+{
+	/**
+	 * Identifies the owning plugin so site-scoped menus and screens are activation-gated.
+	 */
+	#[\Override]
+	public function getPluginSlug(): string
+	{
+		return {{ slug|php_string }};
+	}
+
+	/**
+	 * @return list<AdminMenuItem>
+	 */
+	#[\Override]
+	public function getMenuItems(): array
+	{
+{% if has_admin_ui %}
+		return [
+			AdminMenuItem::create(
+				{{ name|php_string }},
+				'/{{ slug }}',
+				'puzzle',
+				50,
+				[],
+				'ROLE_ADMIN',
+			),
+		];
+{% else %}
+		return [];
+{% endif %}
+	}
+
+	/**
+	 * @return list<AdminApiResource>
+	 */
+	#[\Override]
+	public function getResources(): array
+	{
+		return [];
+	}
+
+	/**
+	 * @return list<AdminScreen>
+	 */
+	#[\Override]
+	public function getAdminScreens(): array
+	{
+{% if has_admin_ui %}
+		return [
+			new AdminScreen(
+				path: '/{{ slug }}',
+				title: {{ name|php_string }},
+				type: 'custom',
+				bundle: '/admin-plugins/{{ slug }}/dist/admin.js',
+				component: '{{ pascal }}Admin',
+				permission: 'ROLE_ADMIN',
+			),
+		];
+{% else %}
+		return [];
+{% endif %}
+	}
+}

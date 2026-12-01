@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Validation;
+
+use iikiti\CMS\Web\BlockEditor\Render\BlockTreeValidatorInterface;
+use iikiti\CMS\Web\BlockEditor\Render\BlockTreeViolation;
+
+final class {{ pascal }}BlockTreeValidator implements BlockTreeValidatorInterface
+{
+	/**
+	 * Enforce save-time structural invariants on block editor trees.
+	 *
+	 * @param array<string, list<array<string, mixed>>> $tree
+	 */
+	#[\Override]
+	public function validate(array $tree): ?BlockTreeViolation
+	{
+		return null;
+	}
+}

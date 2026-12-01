@@ -1,0 +1,12 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    {{ (namespace ~ '\\')|yaml_inline }}:
+        resource: '../src/'
+        exclude:
+            - {{ ('../src/' ~ pascal ~ 'Bundle.php')|yaml_inline }}
+{% if has_dbobject %}
+            - '../src/Entity/'
+{% endif %}

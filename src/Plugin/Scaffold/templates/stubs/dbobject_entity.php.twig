@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+use iikiti\CMS\Entity\Attribute\DbObjectDiscriminator;
+use iikiti\CMS\Entity\DbObject;
+use {{ namespace }}\Repository\{{ pascal }}ItemRepository;
+
+/**
+ * Property-backed DbObject subtype for this plugin.
+ *
+ * Intentionally non-final so Doctrine can generate lazy proxies, and defines no
+ * new table columns (store plugin fields in object properties).
+ */
+#[ORM\Entity(repositoryClass: {{ pascal }}ItemRepository::class)]
+#[ORM\Table(name: 'object_lookup')]
+#[DbObjectDiscriminator('{{ slug_snake }}.item')]
+class {{ pascal }}Item extends DbObject
+{
+}

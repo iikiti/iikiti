@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ test_namespace }};
+
+use iikiti\CMS\Web\BlockEditor\BlockType\BlockTypeInterface;
+use {{ namespace }}\BlockType\{{ pascal }}BlockTypeProvider;
+use PHPUnit\Framework\TestCase;
+
+final class {{ pascal }}BlockTypeProviderTest extends TestCase
+{
+	public function testProvidesPluginOwnedBlockType(): void
+	{
+		$provider = new {{ pascal }}BlockTypeProvider();
+		self::assertInstanceOf(BlockTypeInterface::class, $provider);
+
+		$types = $provider->getBlockTypes();
+		self::assertCount(1, $types);
+		self::assertSame('{{ slug_snake }}_example', $types[0]->type);
+		self::assertSame('@{{ pascal }}/blocks/{{ slug }}.twig', $types[0]->renderTemplate);
+		self::assertSame({{ slug|php_string }}, $types[0]->source);
+		self::assertNotEmpty($types[0]->styleFields);
+		self::assertNotEmpty($types[0]->elementFields);
+	}
+}

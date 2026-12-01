@@ -71,6 +71,108 @@ store may use it.
 Classes live under `src/` (PSR-4). The declared namespace maps to the plugin's
 `src/` directory.
 
+## Scaffolding a plugin (`iikiti:plugin:make`)
+
+Use the local developer CLI to generate a validated plugin skeleton (manifest,
+`PluginBundle` subclass, `config/services.yaml`, optional UI entry points,
+optional contract stubs, and PHPUnit tests):
+
+```bash
+# Interactive wizard (prompts for any missing values when run in a TTY)
+php bin/console iikiti:plugin:make
+
+# First-party bundled plugin (written to plugins/{slug}/ and tests/Plugin/{Pascal}/)
+php bin/console iikiti:plugin:make iikiti-sample-widget \
+  --target=bundled \
+  --ui=editor,admin,site \
+  --with=block-type,api-controller,dbobject \
+  --no-interaction
+
+# Third-party developer plugin (written to cms/extensions/installed/{slug}/)
+php bin/console iikiti:plugin:make acme-blog \
+  --target=developer \
+  --vendor=Acme \
+  --ui=admin \
+  --with=api-controller,audit-actions \
+  --enable \
+  --no-interaction
+```
+
+> **Dev-only / API-first exception:** `iikiti:plugin:make` writes PHP and
+> JavaScript source files directly to the local filesystem. Exposing it over
+> HTTP would allow remote code generation, so it is intentionally a local CLI
+> command registered only in `dev` and `test` environments (`#[When('dev')]`,
+> `#[When('test')]`) and has no corresponding REST API endpoint.
+
+### Option reference
+
+| Option / Argument | Default | Description |
+|---|---|---|
+| `<slug>` | *(prompted in TTY)* | Lowercase alphanumeric + dashes (`^[a-z0-9][a-z0-9-]*$`, max 64 chars). |
+| `--target=bundled\|developer` | `bundled` | `bundled` writes to `plugins/{slug}` and allows the `iikiti` vendor. `developer` writes to `cms/extensions/installed/{slug}` and rejects `iikiti`. |
+| `--name="..."` | Title-cased slug | Human-readable plugin name. |
+| `--vendor=Acme` | `iikiti` (bundled) | Required for `developer`. Reserved `iikiti` prefix is rejected case-insensitively on `developer`. |
+| `--namespace=...` | Derived | Defaults to `iikiti\Extension\{Pascal}` (bundled) or `{Vendor}\{Pascal}` (developer). |
+| `--description="..."` | `""` | Short plugin description stored in `plugin.json`. |
+| `--activation-mode=...` | `opt_in` | One of `opt_in`, `default_on`, `required`. |
+| `--scope=...` | `site` | One of `site`, `application`, `both`. |
+| `--ui=editor,admin,site` | *(none)* | Repeatable or comma-separated UI entries (`admin` implies `--with=admin`; `site` implies `--with=page-render` with `PluginActivationChecker` gating). |
+| `--with=<stub>,...` | *(none)* | Repeatable or comma-separated contract stubs from the catalog below. |
+| `--no-wire` | `false` | Bundled only: print manual wiring steps without editing root files. |
+| `--enable` | `false` | Developer only: print the `iikiti:plugin:enable` and `cache:clear` commands. |
+| `--dry-run` | `false` | List planned files and root wiring edits without writing anything. |
+
+### Curated contract stubs (`--with`)
+
+Each stub generates a typed implementing class (plus Twig template/service/repository where applicable) and a matching PHPUnit test:
+
+| Key | Generated class(es) | Contract / Behaviour |
+|---|---|---|
+| `page-render` | `Render/{Pascal}PageRenderContributor` | `PageRenderContributorInterface` (when paired with `--ui=site`, activation-gated via `PluginActivationChecker`) |
+| `frontend-config` | `Editor/{Pascal}FrontendConfigContributor` | `FrontendConfigContributorInterface` |
+| `block-type` | `BlockType/{Pascal}BlockTypeProvider` + `templates/blocks/{slug}.twig` | `BlockTypeInterface` using `CommonBlockFields::withCommonStyleFields()` |
+| `block-validator` | `Validation/{Pascal}BlockTreeValidator` | `BlockTreeValidatorInterface` |
+| `response-filter` | `Filter/{Pascal}ResponseFilter` | `ResponseFilterInterface` |
+| `csp` | `Security/{Pascal}CspDirectiveContributor` | `CspDirectiveContributorInterface` |
+| `audit-actions` | `Audit/{Pascal}AuditActionProvider` | `AuditActionProviderInterface` (valid `^[a-z][a-z0-9_]{1,31}$` action names) |
+| `admin` | `Admin/{Pascal}AdminExtension` | `AdminExtensionInterface` + `PluginOwnedAdminExtensionInterface` (wires `/admin-plugins/{slug}/dist/admin.js` when `--ui=admin`) |
+| `flow` | `Workflow/{Pascal}FlowProvider` | `FlowProviderInterface` |
+| `api-controller` | `Controller/{Pascal}ApiController` + `Api/{Pascal}Api` | Secure-by-default `/api/admin/{slug}/status` with `#[IsGranted('ROLE_ADMIN')]` + `#[RequiresPlugin('{slug}')]` |
+| `dbobject` | `Entity/{Pascal}Item` + `Repository/{Pascal}ItemRepository` | Non-final `DbObject` subclass with `#[DbObjectDiscriminator('{slug_snake}.item')]` (no new table columns) + `ObjectRepository` |
+
+### Root wiring (bundled plugins)
+
+By default, `--target=bundled` performs idempotent, formatting-preserving text
+inserts into:
+
+1. `composer.json` (`autoload.psr-4`)
+2. `phpstan.neon` (`parameters.paths`)
+3. `assets/build/esm-entries.json` (one entry per `--ui` flag)
+
+Pass `--no-wire` to skip automatic edits and print the manual steps instead.
+After scaffolding a bundled plugin, run `composer dump-autoload` (and
+`bun run build` if `--ui` was used).
+
+### Enabling, verifying, and building developer plugins
+
+For `--target=developer`, the scaffolder writes the plugin under
+`cms/extensions/installed/{slug}/` along with `composer.json`, `README.md`,
+`phpunit.xml.dist`, and `tests/bootstrap.php`. It intentionally **never**
+creates `cms/extensions/active/{slug}` symlinks or `.iikiti-install.json`
+(so the plugin stays `PluginSource::Manual` / `PendingReview` and state
+transitions go through the admin API).
+
+1. Run the plugin's unit tests:
+   ```bash
+   vendor/bin/phpunit -c cms/extensions/installed/{slug}/phpunit.xml.dist
+   ```
+2. Enable in a non-production environment (requires `INTERNAL_API_TOKEN` and `PLUGIN_ALLOW_NON_APPROVED=true` because manual plugins start in `PendingReview`):
+   ```bash
+   PLUGIN_ALLOW_NON_APPROVED=true php bin/console iikiti:plugin:enable {slug}
+   php bin/console cache:clear
+   ```
+3. If your developer plugin includes `--ui` entries, bundle `assets/{ui}/index.js` into `public/dist/{ui}.js` as ES modules keeping the shared host import-map dependencies external: `svelte`, `svelte/*`, and `@iikiti/ui`.
+
 ## MCP API integration
 
 All caller-facing plugin routes under `/api/` are included in the shared iikiti

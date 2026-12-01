@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Repository;
+
+use Doctrine\Persistence\ManagerRegistry;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\ObjectRepository;
+use iikiti\CMS\Service\DatabaseCacheManager;
+use {{ namespace }}\Entity\{{ pascal }}Item;
+
+/**
+ * @extends ObjectRepository<{{ pascal }}Item>
+ */
+final class {{ pascal }}ItemRepository extends ObjectRepository
+{
+	public function __construct(ManagerRegistry $registry, SiteRegistry $siteRegistry, DatabaseCacheManager $cacheManager)
+	{
+		parent::__construct($registry, $siteRegistry, $cacheManager, {{ pascal }}Item::class);
+	}
+}

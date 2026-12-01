@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Editor;
+
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Web\BlockEditor\FrontendConfigContributorInterface;
+
+final class {{ pascal }}FrontendConfigContributor implements FrontendConfigContributorInterface
+{
+	/**
+	 * Contribute plugin-specific settings to `window.iikiti.config` in the editor.
+	 *
+	 * @param array<string, mixed> $settingsContext
+	 *
+	 * @return array<string, mixed>
+	 */
+	#[\Override]
+	public function contributeConfig(int $contextId, string $contextType, User $user, array $settingsContext): array
+	{
+		return [];
+	}
+}
