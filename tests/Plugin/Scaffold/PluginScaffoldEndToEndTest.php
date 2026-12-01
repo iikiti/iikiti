@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Plugin\Scaffold;
 
 use iikiti\CMS\Plugin\PluginAutoloader;
-use iikiti\CMS\Plugin\PluginBundle;
 use iikiti\CMS\Plugin\PluginLoader;
 use iikiti\CMS\Plugin\PluginManifest;
 use iikiti\CMS\Plugin\PluginValidator;
@@ -69,7 +68,6 @@ final class PluginScaffoldEndToEndTest extends TestCase
 		self::assertSame('iikiti-e2e-full', $discovered[0]['manifest']->slug);
 
 		$bundle = $loader->instantiate($discovered[0]);
-		self::assertInstanceOf(PluginBundle::class, $bundle);
 		self::assertSame('iikiti-e2e-full', $bundle->getPluginSlug());
 
 		// Execute all 12 generated PHPUnit tests (BundleTest + all 11 stub tests) in a subprocess

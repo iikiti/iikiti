@@ -125,9 +125,10 @@ final class EmbedResolverTest extends TestCase
 
 	public function testRejectsDangerousLinkCardSchemesAndLookalikeHosts(): void
 	{
-		$requested = [];
-		$http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requested): MockResponse {
-			$requested[] = [$url, $options['max_redirects'] ?? null];
+		/** @var \ArrayObject<int, array{0: string, 1: mixed}> $requested */
+		$requested = new \ArrayObject();
+		$http = new MockHttpClient(static function (string $method, string $url, array $options) use ($requested): MockResponse {
+			$requested->append([$url, $options['max_redirects'] ?? null]);
 
 			return new MockResponse(json_encode(['html' => '<blockquote cite="https://twitter.com/example/status/9">ok</blockquote>'], JSON_THROW_ON_ERROR));
 		});
@@ -139,10 +140,10 @@ final class EmbedResolverTest extends TestCase
 
 		$lookalike = $resolver->resolve('https://eviltwitter.com/example/status/1');
 		self::assertStringContainsString('<a href="https://eviltwitter.com/example/status/1"', $lookalike);
-		self::assertSame([], $requested);
+		self::assertCount(0, $requested);
 
 		$syncOembed = $resolver->resolve('https://twitter.com/example/status/9', ['width' => 500]);
 		self::assertStringContainsString('blockquote', $syncOembed);
-		self::assertSame([0], array_column($requested, 1));
+		self::assertSame([0], array_column($requested->getArrayCopy(), 1));
 	}
 }

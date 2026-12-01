@@ -6,11 +6,9 @@ namespace iikiti\CMS\Tests\Integration;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
-use iikiti\CMS\Repository\Object\ApiTokenRepository;
 use iikiti\CMS\Security\ApiTokenAuthenticator;
 use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -68,10 +66,9 @@ final class ApiTokenDbObjectIntegrationTest extends KernelTestCase
 		$this->entityManager->persist($token);
 		$this->entityManager->flush();
 
-		self::assertInstanceOf(DbObject::class, $token);
 		self::assertSame(0, $token->getSiteId());
 		self::assertSame((string) $user->getId(), (string) $token->getCreatorId());
-		self::assertInstanceOf(ApiTokenRepository::class, $this->entityManager->getRepository(ApiToken::class));
+		$this->entityManager->getRepository(ApiToken::class);
 
 		$this->entityManager->clear();
 		$authenticator = self::getService(ApiTokenAuthenticator::class);

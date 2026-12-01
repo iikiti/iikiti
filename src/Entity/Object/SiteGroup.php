@@ -33,7 +33,7 @@ class SiteGroup extends DbObject
 	public const SITE_IDS_KEY = 'site_ids';
 
 	/**
-	 * @return string[]
+	 * @return list<int|string>
 	 */
 	public function getSiteIds(): array
 	{

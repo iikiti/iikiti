@@ -85,7 +85,7 @@ class SiteGroupResource
 			label: $group->getLabel() ?? '',
 			description: $group->getDescription(),
 			isSystem: $group->isSystem(),
-			siteIds: $group->getSiteIds(),
+			siteIds: array_map('strval', $group->getSiteIds()),
 		);
 	}
 }

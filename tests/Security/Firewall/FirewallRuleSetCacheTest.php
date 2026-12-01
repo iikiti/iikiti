@@ -17,9 +17,11 @@ final class FirewallRuleSetCacheTest extends TestCase
 	public function testReusesSiteRulesetsAndInvalidatesOnlyTheUpdatedSite(): void
 	{
 		$cache = new FirewallRuleSetCache(new ArrayAdapter(), new NullLogger());
-		$compileCount = 0;
-		$compile = static function () use (&$compileCount): FirewallCompiledRuleSet {
-			++$compileCount;
+		$counter = new class {
+			public int $count = 0;
+		};
+		$compile = static function () use ($counter): FirewallCompiledRuleSet {
+			++$counter->count;
 
 			return new FirewallCompiledRuleSet([], new FirewallConditionRegistry());
 		};
@@ -27,37 +29,39 @@ final class FirewallRuleSetCacheTest extends TestCase
 		$cache->get(1, true, $compile);
 		$cache->get(1, true, $compile);
 		$cache->get(2, true, $compile);
-		self::assertSame(2, $compileCount);
+		self::assertSame(2, $counter->count);
 
 		$cache->invalidateSite(1);
 		$cache->get(1, true, $compile);
 		$cache->get(2, true, $compile);
-		self::assertSame(3, $compileCount);
+		self::assertSame(3, $counter->count);
 
 		$cache->invalidateAll();
 		$cache->get(1, true, $compile);
 		$cache->get(2, true, $compile);
-		self::assertSame(5, $compileCount);
+		self::assertSame(5, $counter->count);
 	}
 
 	public function testKeepsGlobalAndSiteRulesetsSeparatelyCached(): void
 	{
 		$cache = new FirewallRuleSetCache(new ArrayAdapter(), new NullLogger());
-		$compileCount = 0;
-		$compile = static function () use (&$compileCount): FirewallCompiledRuleSet {
-			++$compileCount;
+		$counter = new class {
+			public int $count = 0;
+		};
+		$compile = static function () use ($counter): FirewallCompiledRuleSet {
+			++$counter->count;
 
 			return new FirewallCompiledRuleSet([], new FirewallConditionRegistry());
 		};
 
 		$cache->get(1, true, $compile);
 		$cache->get(1, false, $compile);
-		self::assertSame(2, $compileCount);
+		self::assertSame(2, $counter->count);
 
 		$cache->invalidateSite(1);
 		$cache->get(1, true, $compile);
 		$cache->get(1, false, $compile);
-		self::assertSame(4, $compileCount);
+		self::assertSame(4, $counter->count);
 	}
 
 	public function testFilesystemCacheReusesSerializedCompiledRulesetsAcrossInstances(): void

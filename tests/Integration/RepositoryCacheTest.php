@@ -76,8 +76,7 @@ final class RepositoryCacheTest extends KernelTestCase
 		$repository = $em->getRepository(Site::class);
 		$this->repository = $repository;
 
-		$current = SiteRegistry::getCurrent();
-		self::assertInstanceOf(Site::class, $current);
+		SiteRegistry::getCurrent();
 
 		$this->cacheState->enable();
 	}
@@ -98,7 +97,6 @@ final class RepositoryCacheTest extends KernelTestCase
 		$sites = $this->repository->findByDomain($domain);
 
 		self::assertCount(1, $sites);
-		self::assertInstanceOf(Site::class, $sites[0]);
 		self::assertSame($domain, $sites[0]->getProperties()->get(Site::DOMAIN_PROPERTY_KEY)?->getValue());
 	}
 
@@ -115,7 +113,6 @@ final class RepositoryCacheTest extends KernelTestCase
 		$sites = $this->repository->findByDomain($domain);
 
 		self::assertCount(1, $sites);
-		self::assertInstanceOf(Site::class, $sites[0]);
 		// The cached raw result is re-hydrated even though the rows were
 		// deleted behind Doctrine's back, proving the result came from cache.
 		self::assertSame($this->createdSiteIds[0], (int) $sites[0]->getId());

@@ -17,19 +17,19 @@ final class SecurityHeadersWiringTest extends KernelTestCase
 	public function testResponseHeadersControllerIsRegistered(): void
 	{
 		self::bootKernel();
-		self::assertInstanceOf(ResponseHeadersController::class, self::getService(ResponseHeadersController::class));
+		self::getService(ResponseHeadersController::class);
 	}
 
 	public function testCspReportControllerIsRegistered(): void
 	{
 		self::bootKernel();
-		self::assertInstanceOf(CspReportController::class, self::getService(CspReportController::class));
+		self::getService(CspReportController::class);
 	}
 
 	public function testSecurityHeadersSubscriberIsRegistered(): void
 	{
 		self::bootKernel();
-		self::assertInstanceOf(SecurityHeadersSubscriber::class, self::getService(SecurityHeadersSubscriber::class));
+		self::getService(SecurityHeadersSubscriber::class);
 	}
 
 	public function testSecurityHeadersRoutesExist(): void

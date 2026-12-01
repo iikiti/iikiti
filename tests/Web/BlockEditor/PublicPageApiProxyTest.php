@@ -428,16 +428,16 @@ final class PublicPageApiProxyTest extends TestCase
 			return $old;
 		});
 
-		$tokenExchanges = 0;
 		$state = new class {
 			public bool $rejectFirstCachedToken = false;
+			public int $tokenExchanges = 0;
 		};
-		$client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$tokenExchanges, $state): MockResponse {
+		$client = new MockHttpClient(static function (string $method, string $url, array $options) use ($state): MockResponse {
 			$path = (string) parse_url($url, PHP_URL_PATH);
 			if ('/api/auth/session-token' === $path) {
-				++$tokenExchanges;
+				++$state->tokenExchanges;
 
-				return new MockResponse(json_encode(['token' => 'user-token-'.$tokenExchanges], JSON_THROW_ON_ERROR));
+				return new MockResponse(json_encode(['token' => 'user-token-'.$state->tokenExchanges], JSON_THROW_ON_ERROR));
 			}
 			$token = self::header($options['headers'], 'X-AUTH-TOKEN');
 			if ($state->rejectFirstCachedToken && 'user-token-1' === $token) {
@@ -464,20 +464,20 @@ final class PublicPageApiProxyTest extends TestCase
 		// 1st request exchanges session token once and caches it.
 		$first = $proxy->home($request);
 		self::assertSame(200, $first->getStatusCode());
-		self::assertSame(1, $tokenExchanges);
+		self::assertSame(1, $state->tokenExchanges);
 		self::assertStringContainsString('token=user-token-1', (string) $first->getContent());
 
 		// 2nd request reuses the cached session token without calling /api/auth/session-token.
 		$second = $proxy->home($request);
 		self::assertSame(200, $second->getStatusCode());
-		self::assertSame(1, $tokenExchanges);
+		self::assertSame(1, $state->tokenExchanges);
 		self::assertStringContainsString('token=user-token-1', (string) $second->getContent());
 
 		// 3rd request simulates a revoked token -> 401 invalidates cache and refreshes automatically.
 		$state->rejectFirstCachedToken = true;
 		$third = $proxy->home($request);
 		self::assertSame(200, $third->getStatusCode());
-		self::assertSame(2, $tokenExchanges);
+		self::assertSame(2, $state->tokenExchanges);
 		self::assertStringContainsString('token=user-token-2', (string) $third->getContent());
 	}
 

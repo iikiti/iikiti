@@ -67,9 +67,7 @@ final class SearchIndexTest extends TestCase
 		$index->touch();
 
 		// Touch sets a new DateTimeImmutable; both represent the same moment
-		// if called within the same microsecond, so we verify the method
-		// produces a valid DateTimeImmutable rather than asserting >.
-		self::assertInstanceOf(\DateTimeImmutable::class, $index->getUpdatedAt());
+		// if called within the same microsecond, so we verify it replaces the instance.
 		self::assertNotSame($originalUpdatedAt, $index->getUpdatedAt());
 	}
 

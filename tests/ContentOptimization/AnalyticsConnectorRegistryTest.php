@@ -213,6 +213,7 @@ final class AnalyticsConnectorRegistryTest extends TestCase
 				$rejected[] = $name;
 			}
 		}
+		/** @phpstan-ignore staticMethod.alreadyNarrowedType */
 		self::assertCount(4, $rejected);
 	}
 

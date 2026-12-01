@@ -36,7 +36,6 @@ final class TimeZoneTest extends TestCase
 	{
 		$zone = TimeZone::fromString('Europe/Paris');
 
-		self::assertInstanceOf(\DateTimeZone::class, $zone->toDateTimeZone());
 		self::assertSame('Europe/Paris', $zone->toDateTimeZone()->getName());
 	}
 

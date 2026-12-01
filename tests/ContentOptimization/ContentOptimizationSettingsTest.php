@@ -73,6 +73,7 @@ final class ContentOptimizationSettingsTest extends TestCase
 		$application = $settings->validateApplicationSettings($this->object($defaults));
 		self::assertSame($defaults['analytics']['connectors'], $application['analytics']['connectors']);
 		$availableConnectors = $settings->availableConnectors();
+		/** @phpstan-ignore staticMethod.alreadyNarrowedType */
 		self::assertSame(['key', 'label', 'dashboardUrl', 'settingSchema', 'cspRequirements'], array_keys($availableConnectors[0]));
 		self::assertNull($availableConnectors[0]['dashboardUrl']);
 

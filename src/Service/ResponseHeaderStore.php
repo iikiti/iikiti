@@ -22,7 +22,11 @@ final class ResponseHeaderStore
 	) {
 	}
 
-	/** @return array{version:int,rules:list<array<string,mixed>>} */
+	/**
+	 * @phpstan-impure
+	 *
+	 * @return array{version:int,rules:list<array<string,mixed>>}
+	 */
 	public function getPolicy(Application|Site $owner): array
 	{
 		$property = $owner->getProperties()->get(self::PROPERTY);
@@ -72,7 +76,11 @@ final class ResponseHeaderStore
 		return $result;
 	}
 
-	/** @param list<array<string,mixed>> $rules */
+	/**
+	 * @phpstan-impure
+	 *
+	 * @param list<array<string,mixed>> $rules
+	 */
 	public function setPolicy(Application|Site $owner, array $rules): int
 	{
 		$rules = $this->policy->validateRules($rules, $owner instanceof Application);

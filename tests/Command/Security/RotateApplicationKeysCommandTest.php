@@ -33,7 +33,7 @@ final class RotateApplicationKeysCommandTest extends TestCase
 		$tester = new CommandTester($command);
 
 		self::assertSame(0, $tester->execute([]));
-		self::assertStringContainsString('re-encrypted 1 transfer credential', strtolower($tester->getDisplay()));
+		self::assertStringContainsString('re-encrypted 1 transfer credential', $this->normalizedDisplay($tester));
 		self::assertStringNotContainsString('sensitive-credential', $tester->getDisplay());
 		self::assertStringStartsWith('v2.bmV3.v1.', (string) $connection->fetchOne('SELECT encrypted_token FROM site_transfer_credentials WHERE batch_job_id = 1'));
 	}
@@ -56,7 +56,7 @@ final class RotateApplicationKeysCommandTest extends TestCase
 		$tester = new CommandTester($command);
 
 		self::assertSame(1, $tester->execute([]));
-		self::assertStringContainsString('no changes were committed', strtolower($tester->getDisplay()));
+		self::assertStringContainsString('no changes were committed', $this->normalizedDisplay($tester));
 		self::assertStringNotContainsString('rotatable-credential', $tester->getDisplay());
 		self::assertStringNotContainsString('unavailable-credential', $tester->getDisplay());
 		self::assertSame($before, $connection->fetchAllKeyValue('SELECT batch_job_id, encrypted_token FROM site_transfer_credentials ORDER BY batch_job_id'));
@@ -90,5 +90,10 @@ final class RotateApplicationKeysCommandTest extends TestCase
 		$entityManager->method('getRepository')->willReturn($repository);
 
 		return $entityManager;
+	}
+
+	private function normalizedDisplay(CommandTester $tester): string
+	{
+		return (string) preg_replace('/\s+/', ' ', strtolower($tester->getDisplay()));
 	}
 }

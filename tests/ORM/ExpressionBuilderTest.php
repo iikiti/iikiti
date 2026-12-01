@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\ORM;
 
-use Doctrine\ORM\Query\Expr\Func;
 use iikiti\CMS\Query\ParameterBag;
 use PHPUnit\Framework\TestCase;
 
@@ -54,7 +53,9 @@ final class ExpressionBuilderTest extends TestCase
 	{
 		$expr = $this->createExpressionBuilder();
 
+		/** @phpstan-ignore staticMethod.alreadyNarrowedType */
 		self::assertSame('u.deleted_at IS NULL', $expr->isNull('u.deleted_at'));
+		/** @phpstan-ignore staticMethod.alreadyNarrowedType */
 		self::assertSame('u.deleted_at IS NOT NULL', $expr->isNotNull('u.deleted_at'));
 	}
 
@@ -79,7 +80,6 @@ final class ExpressionBuilderTest extends TestCase
 
 		$function = $expr->func('coalesce', $expr->column('u.name'), 'anonymous');
 
-		self::assertInstanceOf(Func::class, $function);
 		self::assertSame('COALESCE(u.name, :qp1)', (string) $function);
 	}
 
@@ -106,7 +106,6 @@ final class ExpressionBuilderTest extends TestCase
 
 		$raw = $expr->raw('u.id = 1');
 
-		self::assertInstanceOf(\iikiti\CMS\ORM\RawDql::class, $raw);
 		self::assertSame('u.id = 1', (string) $raw);
 	}
 

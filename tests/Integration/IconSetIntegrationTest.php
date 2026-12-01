@@ -5,12 +5,8 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Integration;
 
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Entity\DbObject;
-use iikiti\CMS\Entity\IconEntity;
 use iikiti\CMS\Entity\IconSetEntity;
 use iikiti\CMS\Registry\SiteRegistry;
-use iikiti\CMS\Repository\IconRepository;
-use iikiti\CMS\Repository\IconSetRepository;
 use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\CMS\Web\Icon\IconResolver;
 use iikiti\CMS\Web\Icon\IconSetManager;
@@ -63,12 +59,8 @@ final class IconSetIntegrationTest extends KernelTestCase
 		$set = $this->manager->createSet($slug, 'Test set');
 		$icon = $this->manager->putIcon($set, 'logo', self::CLEAN_SVG);
 
-		self::assertInstanceOf(DbObject::class, $set);
-		self::assertInstanceOf(DbObject::class, $icon);
 		self::assertSame(0, $set->getSiteId());
 		self::assertSame(0, $icon->getSiteId());
-		self::assertInstanceOf(IconSetRepository::class, $this->em->getRepository(IconSetEntity::class));
-		self::assertInstanceOf(IconRepository::class, $this->em->getRepository(IconEntity::class));
 
 		$this->em->clear();
 		$reloadedSet = $this->em->getRepository(IconSetEntity::class)->findOneBySlug($slug);

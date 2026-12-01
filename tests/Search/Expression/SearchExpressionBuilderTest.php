@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Search\Expression;
 
 use iikiti\CMS\Query\DatabasePlatform\PostgreSQL\PostgreSQLPlatformStrategy;
-use iikiti\CMS\Query\Expression\RawExpression;
 use iikiti\CMS\Query\ExpressionBuilder;
 use iikiti\CMS\Query\ParameterBag;
 use iikiti\CMS\Search\Expression\SearchExpressionBuilder;
@@ -34,7 +33,6 @@ final class SearchExpressionBuilderTest extends TestCase
 			['weight' => 1, 'column' => 'o.title'],
 		]);
 
-		self::assertInstanceOf(RawExpression::class, $expr);
 		$sql = (string) $expr;
 		self::assertStringContainsString('setweight', $sql);
 		self::assertStringContainsString("to_tsvector('english', COALESCE(o.title::text, ''))", $sql);
@@ -58,7 +56,6 @@ final class SearchExpressionBuilderTest extends TestCase
 	{
 		$expr = $this->builder->toTsVector([]);
 
-		self::assertInstanceOf(RawExpression::class, $expr);
 		self::assertStringContainsString("to_tsvector('english', '')", (string) $expr);
 	}
 
@@ -96,6 +93,6 @@ final class SearchExpressionBuilderTest extends TestCase
 
 	public function testGetExpressionBuilder(): void
 	{
-		self::assertInstanceOf(ExpressionBuilder::class, $this->builder->getExpressionBuilder());
+		self::assertSame('u.id', (string) $this->builder->getExpressionBuilder()->column('id', 'u'));
 	}
 }

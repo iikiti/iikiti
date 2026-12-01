@@ -59,7 +59,7 @@ final class TextChunkerTest extends TestCase
 		self::assertLessThan(10, count($chunks));
 		foreach ($chunks as $chunk) {
 			self::assertTrue(mb_check_encoding($chunk['text'], 'UTF-8'));
-			self::assertNotSame('', json_encode($chunk['text'], JSON_THROW_ON_ERROR));
+			json_encode($chunk['text'], JSON_THROW_ON_ERROR);
 		}
 	}
 }

@@ -6,7 +6,6 @@ namespace iikiti\CMS\Tests\Integration;
 
 use iikiti\CMS\Admin\AdminMenuRegistry;
 use iikiti\CMS\Admin\CoreAdminExtension;
-use iikiti\CMS\ApiResource\AdminScreenResource;
 use iikiti\CMS\Controller\Page\PluginAssetController;
 use iikiti\CMS\Security\ApiTokenManager;
 use iikiti\CMS\Security\PermissionChecker;
@@ -101,10 +100,6 @@ final class AdminWiringTest extends KernelTestCase
 		$container = self::getContainer();
 
 		self::assertInstanceOf(AdminScreenProvider::class, $container->get(AdminScreenProvider::class));
-		self::assertInstanceOf(
-			AdminScreenResource::class,
-			new AdminScreenResource(),
-		);
 	}
 
 	public function testCoreAdminExtensionProvidesScreens(): void

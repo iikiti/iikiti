@@ -53,6 +53,7 @@ final class RevisionFoundationTest extends TestCase
 		self::assertTrue(RestoreScope::Both->includesBlocks() && RestoreScope::Both->includesSettings());
 		self::assertTrue(RestoreScope::Blocks->includesBlocks() && !RestoreScope::Blocks->includesSettings());
 		self::assertTrue(!RestoreScope::Settings->includesBlocks() && RestoreScope::Settings->includesSettings());
+		/** @phpstan-ignore staticMethod.alreadyNarrowedType */
 		self::assertSame(RestoreScope::Settings, RestoreScope::from('settings'));
 	}
 

@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Query;
 
 use Doctrine\DBAL\ArrayParameterType;
-use iikiti\CMS\Query\Expression\CastExpression;
-use iikiti\CMS\Query\Expression\CompositeExpression;
-use iikiti\CMS\Query\Expression\FunctionExpression;
 use iikiti\CMS\Query\Expression\RawExpression;
 use iikiti\CMS\Query\ParameterBag;
 use PHPUnit\Framework\TestCase;
@@ -112,7 +109,6 @@ final class ExpressionBuilderTest extends TestCase
 		self::assertSame('(u.created_at)::date', $expr->cast('u.created_at', 'date'));
 
 		$cast = $expr->castExpression('u.created_at', 'numeric(10,2)');
-		self::assertInstanceOf(CastExpression::class, $cast);
 		self::assertSame('(u.created_at)::numeric(10,2)', (string) $cast);
 	}
 
@@ -122,7 +118,6 @@ final class ExpressionBuilderTest extends TestCase
 
 		$function = $expr->func('coalesce', $expr->column('u.name'), 'anonymous');
 
-		self::assertInstanceOf(FunctionExpression::class, $function);
 		self::assertSame('COALESCE(u.name, :qp1)', (string) $function);
 	}
 
@@ -130,7 +125,6 @@ final class ExpressionBuilderTest extends TestCase
 	{
 		$expr = $this->createExpressionBuilder();
 
-		self::assertInstanceOf(RawExpression::class, $expr->raw('1 = 1'));
 		self::assertSame('1 = 1', (string) $expr->raw('1 = 1'));
 		self::assertSame("'hello'", (string) $expr->literalExpression('hello'));
 	}
@@ -144,7 +138,6 @@ final class ExpressionBuilderTest extends TestCase
 			$expr->condition($expr->column('b'), \iikiti\CMS\Query\Operator::EQ, 2)
 		);
 
-		self::assertInstanceOf(CompositeExpression::class, $composite);
 		self::assertSame('(a = :qp1) AND (b = :qp2)', (string) $composite);
 		self::assertSame('(a = :qp3) OR (b = :qp4)', (string) $expr->disjunction(
 			$expr->condition($expr->column('a'), \iikiti\CMS\Query\Operator::EQ, 1),

@@ -72,9 +72,12 @@ final class PublicAssetApiProxyTest extends TestCase
 
 	public function testPluginAssetRejectsTraversalAndNormalizesValidSegments(): void
 	{
-		$requestedUrls = [];
-		$client = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrls): MockResponse {
-			$requestedUrls[] = $url;
+		$recorder = new class {
+			/** @var list<string> */
+			public array $requestedUrls = [];
+		};
+		$client = new MockHttpClient(static function (string $method, string $url) use ($recorder): MockResponse {
+			$recorder->requestedUrls[] = $url;
 
 			return new MockResponse('export default 1;', [
 				'http_code' => 200,
@@ -94,11 +97,11 @@ final class PublicAssetApiProxyTest extends TestCase
 			self::assertSame(404, $proxy->pluginAsset($request, 'iikiti-forms', $badPath)->getStatusCode());
 		}
 		self::assertSame(404, $proxy->pluginAsset($request, '../evil', 'dist/editor.js')->getStatusCode());
-		self::assertSame([], $requestedUrls);
+		self::assertSame([], $recorder->requestedUrls);
 
 		$ok = $proxy->pluginAsset($request, 'iikiti-forms', 'dist/my file.js');
 		self::assertSame(200, $ok->getStatusCode());
-		self::assertSame(['https://api.example.test/api/public/plugin-assets/iikiti-forms/dist/my%20file.js'], $requestedUrls);
+		self::assertSame(['https://api.example.test/api/public/plugin-assets/iikiti-forms/dist/my%20file.js'], $recorder->requestedUrls);
 	}
 
 	public function testForwardsQueryParametersConditionalAndRangeHeadersAndPassesThrough206(): void
@@ -220,9 +223,12 @@ final class PublicAssetApiProxyTest extends TestCase
 	public function testProxiesHlsPlaylistAndRejectsInvalidSegments(): void
 	{
 		$token = str_repeat('f', 64);
-		$requested = [];
-		$client = new MockHttpClient(static function (string $method, string $url) use (&$requested): MockResponse {
-			$requested[] = [$method, $url];
+		$recorder = new class {
+			/** @var list<array{0: string, 1: string}> */
+			public array $requested = [];
+		};
+		$client = new MockHttpClient(static function (string $method, string $url) use ($recorder): MockResponse {
+			$recorder->requested[] = [$method, $url];
 
 			return new MockResponse("#EXTM3U\n", [
 				'http_code' => 200,
@@ -243,13 +249,13 @@ final class PublicAssetApiProxyTest extends TestCase
 		$request = Request::create('https://www.example.test/assets/'.$token.'/hls/master.m3u8');
 		self::assertSame(404, $proxy->hls($request, $token, '../evil.m3u8')->getStatusCode());
 		self::assertSame(404, $proxy->hls($request, 'not-a-token', 'master.m3u8')->getStatusCode());
-		self::assertSame([], $requested);
+		self::assertSame([], $recorder->requested);
 
 		$ok = $proxy->hls($request, $token, 'master.m3u8');
 		self::assertSame(200, $ok->getStatusCode());
 		self::assertSame("#EXTM3U\n", $ok->getContent());
 		self::assertSame('application/vnd.apple.mpegurl', $ok->headers->get('Content-Type'));
-		self::assertSame([['GET', 'https://api.example.test/api/public/assets/'.$token.'/hls/master.m3u8']], $requested);
+		self::assertSame([['GET', 'https://api.example.test/api/public/assets/'.$token.'/hls/master.m3u8']], $recorder->requested);
 	}
 
 	/** @param array<array-key,mixed> $headers */

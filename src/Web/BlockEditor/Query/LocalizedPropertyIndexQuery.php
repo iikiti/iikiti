@@ -65,7 +65,7 @@ final readonly class LocalizedPropertyIndexQuery
 		return $ordered;
 	}
 
-	/** @return list<string>|null Null means the query has no property-index fields. */
+	/** @return list<int|string>|null Null means the query has no property-index fields. */
 	public function queryIds(QueryDefinition $definition, ?int $siteId): ?array
 	{
 		$propertyFields = [];

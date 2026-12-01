@@ -90,6 +90,7 @@ final class FirewallResolveControllerTest extends TestCase
 
 	public function testRemoteResolverPathIsTheSingleSourceOfTruth(): void
 	{
+		/** @phpstan-ignore staticMethod.alreadyNarrowedType */
 		self::assertSame('/api/internal/firewall/resolve', RemoteFirewallProtectionResolver::PATH);
 	}
 

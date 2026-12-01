@@ -169,11 +169,8 @@ final class BlockTypeRegistryTest extends TestCase
 
 	public function testProvidersLoadLazilyAndClearOnReset(): void
 	{
-		$calls = 0;
-		$provider = new class($calls) implements BlockTypeInterface {
-			public function __construct(private int &$calls)
-			{
-			}
+		$provider = new class implements BlockTypeInterface {
+			public int $calls = 0;
 
 			public function getBlockTypes(): array
 			{
@@ -188,18 +185,18 @@ final class BlockTypeRegistryTest extends TestCase
 		};
 
 		$registry = new BlockTypeRegistry([$provider]);
-		self::assertSame(0, $calls);
+		self::assertSame(0, $provider->calls);
 
 		$first = $registry->get('lazy_block');
 		self::assertSame('Lazy 1', $first?->label);
-		self::assertSame(1, $calls);
+		self::assertSame(1, $provider->calls);
 		$cached = $registry->get('lazy_block');
 		self::assertSame('Lazy 1', $cached?->label);
-		self::assertSame(1, $calls);
+		self::assertSame(1, $provider->calls);
 
 		$registry->reset();
 		$reloaded = $registry->get('lazy_block');
 		self::assertSame('Lazy 2', $reloaded?->label);
-		self::assertSame(2, $calls);
+		self::assertSame(2, $provider->calls);
 	}
 }

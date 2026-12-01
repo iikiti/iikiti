@@ -8,7 +8,6 @@ use iikiti\CMS\Async\FiberTaskRunner;
 use iikiti\CMS\Plugin\Exception\PluginStateException;
 use iikiti\CMS\Plugin\Exception\SecurityViolationException;
 use iikiti\CMS\Plugin\PluginDownloader;
-use iikiti\CMS\Plugin\PluginPackage;
 use iikiti\CMS\Plugin\PluginSource;
 use iikiti\CMS\Plugin\PluginState;
 use iikiti\CMS\Plugin\PluginValidator;
@@ -126,7 +125,6 @@ final class PluginDownloaderTest extends TestCase
 	{
 		$package = $this->downloader()->download('acme-blog', '1.0.0');
 
-		self::assertInstanceOf(PluginPackage::class, $package);
 		self::assertSame('acme-blog', $package->slug);
 		self::assertSame(PluginState::Published, $package->state);
 		self::assertSame(PluginSource::IikitiStore, $package->source);

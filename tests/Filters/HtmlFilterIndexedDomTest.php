@@ -39,7 +39,6 @@ final class HtmlFilterIndexedDomTest extends TestCase
 
 		$wrapped = ExposedHtmlFilter::callGetHtmlDocument($event);
 
-		self::assertInstanceOf(IndexedHtmlDocument::class, $wrapped);
 		self::assertSame($rawDocument, $wrapped->document());
 		self::assertTrue($wrapped->isDirty());
 		self::assertSame(0, $wrapped->indexStats()->rebuildCount);
@@ -119,8 +118,6 @@ final class HtmlFilterIndexedDomTest extends TestCase
 				{
 					$document = self::getHtmlDocument($event);
 					foreach ($document->querySelectorAll('.card') as $card) {
-						TestCase::assertInstanceOf(IndexedElement::class, $card);
-						TestCase::assertInstanceOf(ParentNode::class, $card);
 						$card->classList->add('enhanced');
 						$card->setAttribute('data-indexed', 'yes');
 					}
@@ -303,7 +300,6 @@ final class HtmlFilterIndexedDomTest extends TestCase
 
 		$body = $document->body;
 		self::assertInstanceOf(IndexedElement::class, $body);
-		self::assertInstanceOf(ParentNode::class, $body);
 
 		$feed = $document->getElementById('feed');
 		self::assertInstanceOf(IndexedElement::class, $feed);

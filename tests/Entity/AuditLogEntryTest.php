@@ -13,7 +13,7 @@ final class AuditLogEntryTest extends TestCase
 	{
 		$entry = new AuditLogEntry();
 
-		self::assertInstanceOf(\DateTimeImmutable::class, $entry->getCreatedAt());
+		self::assertLessThanOrEqual(new \DateTimeImmutable(), $entry->getCreatedAt());
 	}
 
 	public function testDefaultActorType(): void

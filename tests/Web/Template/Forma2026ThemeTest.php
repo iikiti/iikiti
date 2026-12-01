@@ -18,6 +18,7 @@ final class Forma2026ThemeTest extends TestCase
 {
 	public function testDefaultLayoutUsesForma2026AndProvidesAccessibleMainLandmark(): void
 	{
+		/** @phpstan-ignore staticMethod.alreadyNarrowedType */
 		self::assertSame('@Forma2026/default-block-editor-content.twig', Template::DEFAULT_LAYOUT);
 
 		$html = $this->twig()->render(Template::DEFAULT_LAYOUT, [

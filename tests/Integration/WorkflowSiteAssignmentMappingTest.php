@@ -9,7 +9,6 @@ use Doctrine\ORM\Mapping\ToOneOwningSideMapping;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinitionSiteAssignment;
-use iikiti\CMS\Repository\Workflow\WorkflowDefinitionRepository;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class WorkflowSiteAssignmentMappingTest extends KernelTestCase
@@ -56,7 +55,6 @@ final class WorkflowSiteAssignmentMappingTest extends KernelTestCase
 			self::markTestSkipped('A local site is required to exercise workflow site assignment.');
 		}
 		$site = $sites[0];
-		self::assertInstanceOf(Site::class, $site);
 		$definition = new WorkflowDefinition('integration.'.bin2hex(random_bytes(4)), 'Workflow assignment', 'site', (string) $site->getId());
 		$definition->assignToSite($site);
 		$this->entityManager->persist($definition);
@@ -71,7 +69,6 @@ final class WorkflowSiteAssignmentMappingTest extends KernelTestCase
 		self::assertTrue($reloadedDefinition->hasSite($reloadedSite));
 
 		$repository = $this->entityManager->getRepository(WorkflowDefinition::class);
-		self::assertInstanceOf(WorkflowDefinitionRepository::class, $repository);
 		self::assertContains($definitionId, array_map(
 			static fn (WorkflowDefinition $candidate): int|string|null => $candidate->getId(),
 			$repository->findAssignedToSite($reloadedSite),

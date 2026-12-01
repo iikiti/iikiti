@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Authentication\Strategy;
 
-use iikiti\CMS\Authentication\ChallengeInterface;
 use iikiti\Extension\MfaEmail\Strategy\EmailTokenStrategy;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
@@ -22,7 +21,6 @@ final class EmailTokenStrategyTest extends TestCase
 		$secret = $strategy->generateSecret();
 		$challenge = $strategy->generateChallenge($secret);
 
-		self::assertInstanceOf(ChallengeInterface::class, $challenge);
 		self::assertNotSame($secret, $challenge->get());
 		self::assertCount(0, $strategy->validateChallenge($challenge, $secret));
 	}
