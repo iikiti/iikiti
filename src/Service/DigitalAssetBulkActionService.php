@@ -6,6 +6,7 @@ namespace iikiti\CMS\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\DigitalAsset\Publish\DigitalAssetPublishGuardInterface;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Object\DigitalAssetCollection;
 use iikiti\CMS\Entity\Object\DigitalAssetFolder;
@@ -20,6 +21,7 @@ use iikiti\CMS\Repository\DigitalAssetFolderRepository;
 use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\DigitalAssetTagRepository;
 use iikiti\CMS\Repository\Object\SiteRepository;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -67,6 +69,9 @@ final class DigitalAssetBulkActionService
 		private readonly DigitalAssetOrganizationManager $organizationManager,
 		private readonly ?AuditRecorder $auditRecorder = null,
 		private readonly ?EventDispatcherInterface $eventDispatcher = null,
+		/** @var iterable<DigitalAssetPublishGuardInterface> */
+		#[AutowireIterator('iikiti.digital_asset_publish_guard')]
+		private readonly iterable $publishGuards = [],
 	) {
 	}
 
@@ -187,7 +192,13 @@ final class DigitalAssetBulkActionService
 						break;
 
 					case self::ACTION_SET_VISIBILITY:
-						$asset->setVisibility((string) $targetVisibility);
+						$visibility = (string) $targetVisibility;
+						if (AbstractDigitalAsset::VISIBILITY_PUBLIC === $visibility && AbstractDigitalAsset::VISIBILITY_PUBLIC !== $asset->getVisibility()) {
+							foreach ($this->publishGuards as $publishGuard) {
+								$publishGuard->assertCanPublish($asset, $user);
+							}
+						}
+						$asset->setVisibility($visibility);
 						$needsFlush = true;
 						$updatedAssets[] = $asset;
 						break;
@@ -216,6 +227,12 @@ final class DigitalAssetBulkActionService
 				}
 
 				$succeeded[] = $asset->getId() ?? $assetId;
+			} catch (\iikiti\CMS\Exception\DigitalAssetPublishBlockedException $exception) {
+				$failed[] = [
+					'id' => $asset->getId() ?? $assetId,
+					'reason' => $exception->getMessage(),
+					'details' => $exception->getDetails(),
+				];
 			} catch (\iikiti\CMS\Exception\AssetInUseException $exception) {
 				$failed[] = [
 					'id' => $asset->getId() ?? $assetId,

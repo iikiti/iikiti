@@ -113,3 +113,7 @@ Note: `iikiti:objects:ensure-partitions` pre-creates current and next 3 quarterl
 ### Published-State Projection & Query Filtering
 
 Publishable `DbObject` entities project `is_published`, `publish_state`, `publish_at`, and `unpublish_at` onto `objects` / `object_lookup` (nullable; infrastructure `DbObject` subtypes such as `User`, `Site`, `ApiToken`, and `DigitalAsset` leave `is_published = NULL`). Public/live routes enable Doctrine's `published_content` SQL filter (`PublishedObjectFilter` via `PublishedContentContext`), while admin/editor/content routes default to `unfiltered`. `ObjectRepository` supports explicit `$options` overrides (`filterByPublished`, `publishedAt`, `publishStates`, `accessibleTo`). See [`editorial-workflows-and-previews.md`](editorial-workflows-and-previews.md).
+
+### Standalone Plugin Entity Exceptions
+
+- `iikiti\Extension\DamEnrichment\Entity\DamEnrichmentProposal` (`dam_enrichment_proposals`): Transient workflow-scoped AI staging record tied to a `WorkflowInstance` and an `AbstractDigitalAsset`, holding potentially large OCR payloads (up to 500 KB) and queried by `(asset_id, status)` for the optional DAM publish gate; never rendered or searched as a standalone CMS object.

@@ -6,6 +6,7 @@ namespace iikiti\CMS\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\DigitalAsset\Publish\DigitalAssetPublishGuardInterface;
 use iikiti\CMS\DigitalAsset\Usage\AssetUsageIndexInterface;
 use iikiti\CMS\DigitalAsset\Usage\AssetUsageReference;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
@@ -32,6 +33,7 @@ use iikiti\CMS\Storage\AssetMimeTypeRegistry;
 use iikiti\CMS\Storage\AssetStorageInterface;
 use iikiti\CMS\Storage\CoreAssetMimeTypeProvider;
 use iikiti\CMS\Value\LocalizedValue;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -73,6 +75,9 @@ final class DigitalAssetManager
 		private readonly ?AssetUsageIndexInterface $usageIndex = null,
 		private readonly ?AuditRecorder $auditRecorder = null,
 		private readonly ?ValidatorInterface $validator = null,
+		/** @var iterable<DigitalAssetPublishGuardInterface> */
+		#[AutowireIterator('iikiti.digital_asset_publish_guard')]
+		private readonly iterable $publishGuards = [],
 	) {
 		$this->mimeRegistry = $mimeRegistry ?? new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider()]);
 	}
@@ -344,7 +349,13 @@ final class DigitalAssetManager
 			$asset->setTitle($this->normaliseTitle((string) $payload['title'], $asset->getTitle()));
 		}
 		if (array_key_exists('visibility', $payload)) {
-			$asset->setVisibility((string) $payload['visibility']);
+			$targetVisibility = (string) $payload['visibility'];
+			if (AbstractDigitalAsset::VISIBILITY_PUBLIC === $targetVisibility && AbstractDigitalAsset::VISIBILITY_PUBLIC !== $asset->getVisibility()) {
+				foreach ($this->publishGuards as $publishGuard) {
+					$publishGuard->assertCanPublish($asset, $user);
+				}
+			}
+			$asset->setVisibility($targetVisibility);
 		}
 		if (array_key_exists('siteIds', $payload)) {
 			if (!is_array($payload['siteIds'])) {

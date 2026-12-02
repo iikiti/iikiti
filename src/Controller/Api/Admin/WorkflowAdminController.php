@@ -10,6 +10,7 @@ use iikiti\CMS\Authentication\Mfa\MfaFactorProviderRegistry;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubject;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubjectResolver;
 use iikiti\CMS\Controller\AppController;
+use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
@@ -18,6 +19,7 @@ use iikiti\CMS\Entity\Workflow\WorkflowInstance;
 use iikiti\CMS\Entity\Workflow\WorkflowInstanceEvent;
 use iikiti\CMS\Entity\Workflow\WorkflowTask;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Service\DigitalAssetProcessorRegistry;
 use iikiti\CMS\Workflow\Action\WorkflowTransitionActionRegistry;
@@ -317,7 +319,7 @@ final class WorkflowAdminController extends AppController
 	}
 
 	#[Route('/instances', name: 'instances_start', methods: ['POST'])]
-	public function startInstance(Request $request, EntityManagerInterface $entityManager, SiteRepository $sites, WorkflowInstanceManager $instances, WorkflowAccessPolicy $accessPolicy, WorkflowGraphCompiler $graphs): JsonResponse
+	public function startInstance(Request $request, EntityManagerInterface $entityManager, SiteRepository $sites, WorkflowInstanceManager $instances, WorkflowAccessPolicy $accessPolicy, WorkflowGraphCompiler $graphs, ContentWorkflowSubjectResolver $subjectResolver, DigitalAssetRepository $digitalAssets): JsonResponse
 	{
 		$user = $this->currentUser();
 		if (null === $user) {
@@ -359,7 +361,7 @@ final class WorkflowAdminController extends AppController
 			}
 			$instance = $instances->start($version, $site, $subjectType, $subjectId, $context, $user, $idempotencyKey);
 
-			return $this->json($this->serializeInstance($instance, $instances, $user, $entityManager, $graphs), Response::HTTP_CREATED);
+			return $this->json($this->serializeInstance($instance, $instances, $user, $entityManager, $graphs, $subjectResolver, $digitalAssets), Response::HTTP_CREATED);
 		} catch (\InvalidArgumentException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (AccessDeniedHttpException $exception) {
@@ -372,7 +374,7 @@ final class WorkflowAdminController extends AppController
 	}
 
 	#[Route('/instances/{id}', name: 'instances_show', methods: ['GET'], requirements: ['id' => '\\d+'])]
-	public function showInstance(int $id, EntityManagerInterface $entityManager, WorkflowInstanceManager $instances, WorkflowGraphCompiler $graphs, ContentWorkflowSubjectResolver $subjectResolver): JsonResponse
+	public function showInstance(int $id, EntityManagerInterface $entityManager, WorkflowInstanceManager $instances, WorkflowGraphCompiler $graphs, ContentWorkflowSubjectResolver $subjectResolver, DigitalAssetRepository $digitalAssets): JsonResponse
 	{
 		$user = $this->currentUser();
 		if (null === $user) {
@@ -380,11 +382,11 @@ final class WorkflowAdminController extends AppController
 		}
 		$instance = $instances->getInstanceForUser($id, $user);
 
-		return $this->json($this->serializeInstance($instance, $instances, $user, $entityManager, $graphs, $subjectResolver));
+		return $this->json($this->serializeInstance($instance, $instances, $user, $entityManager, $graphs, $subjectResolver, $digitalAssets));
 	}
 
 	#[Route('/instances/{id}/transitions/{name}', name: 'instances_transition', methods: ['POST'], requirements: ['id' => '\\d+'])]
-	public function transitionInstance(int $id, string $name, Request $request, EntityManagerInterface $entityManager, WorkflowInstanceManager $instances, WorkflowFormValidator $formValidator, WorkflowGraphCompiler $graphs): JsonResponse
+	public function transitionInstance(int $id, string $name, Request $request, EntityManagerInterface $entityManager, WorkflowInstanceManager $instances, WorkflowFormValidator $formValidator, WorkflowGraphCompiler $graphs, ContentWorkflowSubjectResolver $subjectResolver, DigitalAssetRepository $digitalAssets): JsonResponse
 	{
 		$user = $this->currentUser();
 		if (null === $user) {
@@ -400,10 +402,10 @@ final class WorkflowAdminController extends AppController
 			$formData = $formValidator->validateTransitionData($instance, $name, $data);
 			$result = $instances->applyTransition($instance, $name, $user, $formData);
 			if (null === $result) {
-				return $this->json($this->serializeInstance($instance, $instances, $user, $entityManager, $graphs), Response::HTTP_ACCEPTED);
+				return $this->json($this->serializeInstance($instance, $instances, $user, $entityManager, $graphs, $subjectResolver, $digitalAssets), Response::HTTP_ACCEPTED);
 			}
 
-			return $this->json($this->serializeInstance($instance, $instances, $user, $entityManager, $graphs));
+			return $this->json($this->serializeInstance($instance, $instances, $user, $entityManager, $graphs, $subjectResolver, $digitalAssets));
 		} catch (AccessDeniedHttpException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
 		} catch (\InvalidArgumentException $exception) {
@@ -416,7 +418,7 @@ final class WorkflowAdminController extends AppController
 	}
 
 	#[Route('/tasks', name: 'tasks_inbox', methods: ['GET'])]
-	public function tasks(Request $request, SiteRepository $sites, WorkflowInstanceManager $instances, WorkflowAccessPolicy $accessPolicy, WorkflowGraphCompiler $graphs, ContentWorkflowSubjectResolver $subjectResolver): JsonResponse
+	public function tasks(Request $request, SiteRepository $sites, WorkflowInstanceManager $instances, WorkflowAccessPolicy $accessPolicy, WorkflowGraphCompiler $graphs, ContentWorkflowSubjectResolver $subjectResolver, DigitalAssetRepository $digitalAssets): JsonResponse
 	{
 		$user = $this->currentUser();
 		if (null === $user) {
@@ -426,7 +428,7 @@ final class WorkflowAdminController extends AppController
 			$site = $this->operationSite($request, $sites, $user, $accessPolicy);
 			$tasks = $instances->getInbox($user, $site, $request->query->getInt('limit', 100));
 
-			return $this->json(['tasks' => array_map(function (WorkflowTask $task) use ($instances, $user, $graphs, $subjectResolver): array {
+			return $this->json(['tasks' => array_map(function (WorkflowTask $task) use ($instances, $user, $graphs, $subjectResolver, $digitalAssets): array {
 				$graph = $graphs->compile($task->getInstance()->getDefinitionVersion()->getGraph());
 				$enabled = $instances->getEnabledTransitionsByPlace($task->getInstance(), $user);
 
@@ -434,7 +436,7 @@ final class WorkflowAdminController extends AppController
 					$task,
 					$graph->placeMetadata($task->getPlaceKey())['form'] ?? null,
 					$enabled[$task->getPlaceKey()] ?? [],
-					$this->subjectSummary($task->getInstance(), $subjectResolver),
+					$this->subjectSummary($task->getInstance(), $subjectResolver, $digitalAssets),
 				);
 			}, $tasks), 'siteId' => $site?->getId()]);
 		} catch (AccessDeniedHttpException $exception) {
@@ -600,11 +602,11 @@ final class WorkflowAdminController extends AppController
 	}
 
 	/** @return array<string,mixed> */
-	private function serializeInstance(WorkflowInstance $instance, WorkflowInstanceManager $manager, User $user, EntityManagerInterface $entityManager, WorkflowGraphCompiler $graphs, ?ContentWorkflowSubjectResolver $subjectResolver = null): array
+	private function serializeInstance(WorkflowInstance $instance, WorkflowInstanceManager $manager, User $user, EntityManagerInterface $entityManager, WorkflowGraphCompiler $graphs, ?ContentWorkflowSubjectResolver $subjectResolver = null, ?DigitalAssetRepository $digitalAssets = null): array
 	{
 		$graph = $graphs->compile($instance->getDefinitionVersion()->getGraph());
 		$enabledByPlace = $manager->getEnabledTransitionsByPlace($instance, $user);
-		$subjectSummary = $this->subjectSummary($instance, $subjectResolver);
+		$subjectSummary = $this->subjectSummary($instance, $subjectResolver, $digitalAssets);
 		$data = [
 			'id' => $instance->getId(),
 			'definition' => $instance->getDefinitionVersion()->getDefinition()->getKey(),
@@ -657,9 +659,35 @@ final class WorkflowAdminController extends AppController
 	}
 
 	/** @return array<string,mixed>|null */
-	private function subjectSummary(WorkflowInstance $instance, ?ContentWorkflowSubjectResolver $subjectResolver): ?array
+	private function subjectSummary(WorkflowInstance $instance, ?ContentWorkflowSubjectResolver $subjectResolver, ?DigitalAssetRepository $digitalAssets = null): ?array
 	{
-		if (null === $subjectResolver || ContentWorkflowSubjectResolver::KEY !== $instance->getSubjectType() || null === $instance->getSubjectId()) {
+		if (null === $instance->getSubjectId()) {
+			return null;
+		}
+		if ('digital_asset' === $instance->getSubjectType() && null !== $digitalAssets) {
+			$asset = $digitalAssets->find($instance->getSubjectId());
+			if (!$asset instanceof AbstractDigitalAsset) {
+				return null;
+			}
+			$assetId = (int) $asset->getId();
+			$context = $instance->getContext();
+
+			return [
+				'objectType' => 'digital_asset',
+				'objectId' => $assetId,
+				'title' => $asset->getTitle(),
+				'publishState' => $asset->getVisibility(),
+				'mimeType' => $asset->getMimeType(),
+				'siteId' => $instance->getSite()?->getId(),
+				'editorUrl' => null,
+				'adminUrl' => '#/assets?assetId='.$assetId,
+				'reviewUrl' => isset($context['proposalId']) && null !== $instance->getId()
+					? '#/dam-enrichment/review?id='.(string) $instance->getId()
+					: null,
+				'previewSupported' => false,
+			];
+		}
+		if (null === $subjectResolver || ContentWorkflowSubjectResolver::KEY !== $instance->getSubjectType()) {
 			return null;
 		}
 		$subject = $subjectResolver->resolve($instance->getSubjectId());

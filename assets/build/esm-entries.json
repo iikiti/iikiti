@@ -57,5 +57,10 @@
 		"entry": "./plugins/iikiti-semantic-search/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-semantic-search/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-dam-enrichment/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-dam-enrichment/public/dist",
+		"filename": "admin.js"
 	}
 ]

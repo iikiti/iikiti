@@ -1,0 +1,30 @@
+parameters:
+    dam_enrichment_provider_default: 'openai'
+    dam_enrichment_provider: '%env(default:dam_enrichment_provider_default:DAM_ENRICHMENT_PROVIDER)%'
+    dam_enrichment_endpoint_default: ''
+    dam_enrichment_endpoint: '%env(default:dam_enrichment_endpoint_default:DAM_ENRICHMENT_ENDPOINT)%'
+    dam_enrichment_model_default: ''
+    dam_enrichment_model: '%env(default:dam_enrichment_model_default:DAM_ENRICHMENT_MODEL)%'
+    dam_enrichment_api_key_default: ''
+    dam_enrichment_api_key: '%env(default:dam_enrichment_api_key_default:DAM_ENRICHMENT_API_KEY)%'
+    dam_enrichment_timeout_seconds_default: 30
+    dam_enrichment_timeout_seconds: '%env(int:default:dam_enrichment_timeout_seconds_default:DAM_ENRICHMENT_TIMEOUT_SECONDS)%'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\DamEnrichment\:
+        resource: '../src/'
+        exclude:
+            - '../src/DamEnrichmentBundle.php'
+            - '../src/Entity/'
+            - '../src/Service/DamEnrichmentConfig.php'
+            - '../src/Ocr/OcrResult.php'
+            - '../src/Provider/EnrichmentInput.php'
+            - '../src/Provider/EnrichmentOutput.php'
+
+    iikiti\Extension\DamEnrichment\EventSubscriber\AssetLifecycleCleanupSubscriber:
+        tags:
+            - { name: 'doctrine.event_listener', event: 'preRemove' }

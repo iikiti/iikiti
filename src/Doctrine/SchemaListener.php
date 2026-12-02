@@ -58,8 +58,8 @@ final class SchemaListener
 	private function isAppEntity(ClassMetadata $metadata): bool
 	{
 		// First-party entities may live in any `iikiti\CMS\<domain>\Entity\`
-		// namespace (e.g. `iikiti\CMS\Entity`, `iikiti\CMS\Search\Entity`).
-		return str_starts_with($metadata->getName(), 'iikiti\\CMS\\') &&
+		// or `iikiti\Extension\<plugin>\Entity\` namespace.
+		return (str_starts_with($metadata->getName(), 'iikiti\\CMS\\') || str_starts_with($metadata->getName(), 'iikiti\\Extension\\')) &&
 			str_contains($metadata->getName(), '\\Entity\\');
 	}
 }

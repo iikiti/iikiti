@@ -6,6 +6,7 @@ First-party DAM plugins extend storage and media types:
 
 - **S3-compatible object storage** (AWS S3, Cloudflare R2, MinIO, GCS S3-interop): see [`plugins/storage-s3.md`](plugins/storage-s3.md).
 - **Audio & video processing** (FFmpeg/ffprobe metadata, poster frames, waveforms, optional HLS): see [`plugins/media-av.md`](plugins/media-av.md).
+- **AI DAM Enrichment Processor** (localized WCAG alt text, descriptions, tags, hybrid OCR, and Workflow Task Inbox review): see [`plugins/dam-enrichment.md`](plugins/dam-enrichment.md).
 
 ## Pluggable storage and access control
 

@@ -1,0 +1,22 @@
+{
+  "name": "AI DAM Enrichment Processor",
+  "slug": "iikiti-dam-enrichment",
+  "namespace": "iikiti\\Extension\\DamEnrichment",
+  "bundle_class": "iikiti\\Extension\\DamEnrichment\\DamEnrichmentBundle",
+  "version": "1.0.0",
+  "iikiti_version": ">=1.0.0",
+  "activation_mode": "opt_in",
+  "scope": "application",
+  "edition": "standard",
+  "description": "Opt-in AI DAM enrichment processor generating localized WCAG 2.2 alt text, descriptions, tags, and hybrid OCR for scanned PDFs and images with human review via the Workflow Task Inbox.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  }
+}

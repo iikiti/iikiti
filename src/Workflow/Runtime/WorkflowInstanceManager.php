@@ -15,6 +15,8 @@ use iikiti\CMS\Entity\Workflow\WorkflowInstanceEvent;
 use iikiti\CMS\Entity\Workflow\WorkflowTask;
 use iikiti\CMS\Event\WorkflowInstanceResumedEvent;
 use iikiti\CMS\Plugin\PluginActivationChecker;
+use iikiti\CMS\Plugin\PluginManifest;
+use iikiti\CMS\Plugin\PluginRegistry;
 use iikiti\CMS\Service\DigitalAssetProcessorRegistry;
 use iikiti\CMS\Workflow\Action\PreTransactionWorkflowActionInterface;
 use iikiti\CMS\Workflow\Action\WorkflowActionContext;
@@ -43,6 +45,7 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 		private readonly DigitalAssetProcessorRegistry $assetProcessors,
 		private readonly EventDispatcherInterface $eventDispatcher,
 		private readonly ?PluginActivationChecker $activationChecker = null,
+		private readonly ?PluginRegistry $pluginRegistry = null,
 	) {
 	}
 
@@ -478,9 +481,16 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 		if (!$definition->isEnabled() || $version->getVersion() !== $definition->getCurrentVersion()) {
 			throw new \LogicException('Only the enabled current workflow definition version can start new instances.');
 		}
-		if ('plugin' === $definition->getOwnerType() &&
-			(null === $site || !($this->activationChecker?->isActiveForSite($definition->getOwnerKey(), $site) ?? $site->getConfiguration()->isPluginActive($definition->getOwnerKey())))) {
-			throw new AccessDeniedHttpException('The workflow plugin is not active for this site.');
+		$isApplicationScopedPlugin = false;
+		if ('plugin' === $definition->getOwnerType()) {
+			$isApplicationScopedPlugin = $this->isApplicationScopedPlugin($definition->getOwnerKey());
+			if ($isApplicationScopedPlugin) {
+				if (!($this->activationChecker?->isActiveForApplication($definition->getOwnerKey()) ?? false)) {
+					throw new AccessDeniedHttpException('The workflow plugin is not active for this application.');
+				}
+			} elseif (null === $site || !($this->activationChecker?->isActiveForSite($definition->getOwnerKey(), $site) ?? $site->getConfiguration()->isPluginActive($definition->getOwnerKey()))) {
+				throw new AccessDeniedHttpException('The workflow plugin is not active for this site.');
+			}
 		}
 		if (null === $site) {
 			if ('site' === $definition->getOwnerType()) {
@@ -489,7 +499,7 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 
 			return;
 		}
-		if (!$definition->hasSite($site)) {
+		if (!$isApplicationScopedPlugin && !$definition->hasSite($site)) {
 			throw new AccessDeniedHttpException('This workflow is not assigned to the requested site.');
 		}
 		if ('site' === $definition->getOwnerType() && $definition->getOwnerKey() !== (string) $site->getId()) {
@@ -620,10 +630,20 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 		if ('plugin' !== $definition->getOwnerType()) {
 			return true;
 		}
+		if ($this->isApplicationScopedPlugin($definition->getOwnerKey())) {
+			return $this->activationChecker?->isActiveForApplication($definition->getOwnerKey()) ?? false;
+		}
 		$site = $instance->getSite();
 
 		return null !== $site &&
 			($this->activationChecker?->isActiveForSite($definition->getOwnerKey(), $site) ?? $site->getConfiguration()->isPluginActive($definition->getOwnerKey()));
+	}
+
+	private function isApplicationScopedPlugin(string $slug): bool
+	{
+		$manifest = $this->pluginRegistry?->get($slug);
+
+		return null !== $manifest && PluginManifest::SCOPE_APPLICATION === $manifest->scope;
 	}
 
 	private function isFinalMarking(WorkflowInstance $instance): bool

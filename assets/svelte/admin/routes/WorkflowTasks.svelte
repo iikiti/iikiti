@@ -26,7 +26,10 @@ import type { ApiClient } from '$lib/api';
 		objectId: number;
 		title: string | null;
 		publishState: string | null;
+		mimeType?: string | null;
 		editorUrl: string | null;
+		adminUrl?: string | null;
+		reviewUrl?: string | null;
 		previewSupported: boolean;
 	}
 
@@ -190,8 +193,8 @@ import type { ApiClient } from '$lib/api';
 		</div>
 	</header>
 
-	{#if error}<div class="rounded border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">{error}</div>{/if}
-	{#if message}<div class="rounded border border-success/30 bg-success/5 px-4 py-3 text-sm text-success">{message}</div>{/if}
+	{#if error}<div role="alert" aria-live="assertive" class="rounded border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">{error}</div>{/if}
+	{#if message}<div role="status" aria-live="polite" class="rounded border border-success/30 bg-success/5 px-4 py-3 text-sm text-success">{message}</div>{/if}
 
 	{#if loading}
 		<p class="text-sm text-text-muted">Loading tasks…</p>
@@ -239,8 +242,15 @@ import type { ApiClient } from '$lib/api';
 							{#if selectedInstance.subjectSummary}
 								<p class="mt-1 text-xs text-text">
 									Target: <strong>{selectedInstance.subjectSummary.title || `${selectedInstance.subjectSummary.objectType}#${selectedInstance.subjectSummary.objectId}`}</strong>
+									{#if selectedInstance.subjectSummary.mimeType} · <span class="text-text-muted">{selectedInstance.subjectSummary.mimeType}</span>{/if}
 									{#if selectedInstance.subjectSummary.editorUrl}
 										· <a class="underline text-accent" href={selectedInstance.subjectSummary.editorUrl} target="_blank" rel="noreferrer">Open in editor</a>
+									{/if}
+									{#if selectedInstance.subjectSummary.adminUrl}
+										· <a class="underline text-accent" href={selectedInstance.subjectSummary.adminUrl}>Open asset</a>
+									{/if}
+									{#if selectedInstance.subjectSummary.reviewUrl}
+										· <a class="underline font-medium text-accent" href={selectedInstance.subjectSummary.reviewUrl}>Review &amp; Edit Enrichment</a>
 									{/if}
 								</p>
 							{/if}

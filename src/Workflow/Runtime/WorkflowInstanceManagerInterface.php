@@ -40,4 +40,6 @@ interface WorkflowInstanceManagerInterface
 		array $context = [],
 		?string $errorMessage = null,
 	): ?WorkflowTransitionResult;
+
+	public function terminateInstance(WorkflowInstance $instance, ?User $actor, string $reason): void;
 }

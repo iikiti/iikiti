@@ -15,6 +15,7 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Exception\AssetInUseException;
+use iikiti\CMS\Exception\DigitalAssetPublishBlockedException;
 use iikiti\CMS\Exception\DuplicateAssetException;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\DigitalAssetFilterCriteria;
@@ -375,6 +376,12 @@ final class DigitalAssetController extends AppController
 		}
 		try {
 			$asset = $manager->update($asset, $this->payload($request), $user);
+		} catch (DigitalAssetPublishBlockedException $exception) {
+			return $this->json([
+				'error' => $exception->getMessage(),
+				'reason' => $exception->getReason(),
+				'details' => $exception->getDetails(),
+			], Response::HTTP_CONFLICT);
 		} catch (\InvalidArgumentException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (AccessDeniedHttpException $exception) {

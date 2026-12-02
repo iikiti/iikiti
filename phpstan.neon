@@ -16,6 +16,7 @@ parameters:
 		- plugins/iikiti-storage-s3/src
 		- plugins/iikiti-media-av/src
 		- plugins/iikiti-semantic-search/src
+		- plugins/iikiti-dam-enrichment/src
 		- tests
 	scanFiles:
 		- migrations/Version20261114170000.php

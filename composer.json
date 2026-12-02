@@ -123,7 +123,8 @@
             "iikiti\\Extension\\Forms\\": "plugins/iikiti-forms/src/",
             "iikiti\\Extension\\StorageS3\\": "plugins/iikiti-storage-s3/src/",
             "iikiti\\Extension\\MediaAv\\": "plugins/iikiti-media-av/src/",
-            "iikiti\\Extension\\SemanticSearch\\": "plugins/iikiti-semantic-search/src/"
+            "iikiti\\Extension\\SemanticSearch\\": "plugins/iikiti-semantic-search/src/",
+            "iikiti\\Extension\\DamEnrichment\\": "plugins/iikiti-dam-enrichment/src/"
         },
 		"classmap": ["config/"]
     },

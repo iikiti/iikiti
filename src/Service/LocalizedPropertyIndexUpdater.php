@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Service;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Doctrine\ObjectPartitionManager;
@@ -339,6 +340,9 @@ final readonly class LocalizedPropertyIndexUpdater
 			'sortable' => $definition->sortable,
 			'text_config' => $this->textSearchConfigs->resolve($queryLocale),
 			'search_value' => $text,
+		], [
+			'searchable' => ParameterType::BOOLEAN,
+			'sortable' => ParameterType::BOOLEAN,
 		]);
 	}
 }
