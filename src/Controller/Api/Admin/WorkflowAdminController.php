@@ -681,9 +681,9 @@ final class WorkflowAdminController extends AppController
 				'siteId' => $instance->getSite()?->getId(),
 				'editorUrl' => null,
 				'adminUrl' => '#/assets?assetId='.$assetId,
-				'reviewUrl' => isset($context['proposalId']) && null !== $instance->getId()
-					? '#/dam-enrichment/review?id='.(string) $instance->getId()
-					: null,
+				'reviewUrl' => isset($context['proposalId']) && null !== $instance->getId() ?
+					'#/dam-enrichment/review?id='.(string) $instance->getId() :
+					null,
 				'previewSupported' => false,
 			];
 		}

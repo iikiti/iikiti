@@ -14,7 +14,7 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ## [Unreleased]
 
-> Last updated: 2026-12-01
+> Last updated: 2026-12-02
 
 ### Added
 
@@ -47,6 +47,7 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ### Fixed
 
+- 2026-12-02: Resolved all 16 PHPStan level 8 errors (`DigitalAssetBulkActionService::execute()` `details` PHPDoc shape, `DamEnrichmentIntegrationTest` `Role` constructor, typed `self::getService()` lookups, and asset ID narrowing, `self::createStub()` calls in `DamEnrichmentReviewPolicyTest` and `EnrichmentPublishGuardTest`, `JSON_THROW_ON_ERROR` in `EnrichmentProvidersTest`, and `extractOcrText()` return type in `HybridOcrServiceTest`) and all 11 PHP CS Fixer violations across `src/`, `plugins/iikiti-dam-enrichment/`, and `tests/`.
 - 2026-12-01: Resolved all PHPStan (`phpstan-phpunit` / level 8) and PHP-CS-Fixer errors across `src/` and `tests/` by correcting `SiteGroup::getSiteIds()` / `LocalizedPropertyIndexQuery::queryIds()` PHPDoc types, marking `ResponseHeaderStore::getPolicy()`/`setPolicy()` `@phpstan-impure`, replacing by-reference closure captures in tests with mutable objects/`ArrayObject`, cleaning up redundant `assertInstanceOf` checks, excluding generated `config/reference.php` in `.php-cs-fixer.dist.php`, and normalizing wrapped whitespace in `RotateApplicationKeysCommandTest`.
 - 2026-11-29: Fixed strict-type PHPStan and PHPUnit errors: added `bool` to `ObjectProperty::$value`, added `@phpstan-param` and `@return $this` annotations on widened `iikiti\CMS\Query\QueryBuilder` overrides, and extracted `User::getRoleEnums()` so `User::getRoles()` satisfies `UserInterface::getRoles()` covariance.
 - 2026-11-29: Guarded `InlineCssFilter::minifySource()` against PHP warnings from `jimbo2150/php-css-typed-om` on `:where()`/`:is()` complex selectors (failing closed to preserve unminified CSS) and removed deprecated `ReflectionProperty::setAccessible(true)` calls in `PageRendering` and `ReusableBlockEditorController`.

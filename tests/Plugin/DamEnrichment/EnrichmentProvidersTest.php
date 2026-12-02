@@ -67,7 +67,7 @@ final class EnrichmentProvidersTest extends TestCase
 					],
 				]],
 			], JSON_THROW_ON_ERROR)),
-			new MockResponse(json_encode(['candidates' => [['content' => ['parts' => [['text' => 'OK']]]]]])),
+			new MockResponse(json_encode(['candidates' => [['content' => ['parts' => [['text' => 'OK']]]]]], JSON_THROW_ON_ERROR)),
 		]);
 
 		$provider = new GeminiEnrichmentProvider($client, new EnrichmentResultSanitizer());

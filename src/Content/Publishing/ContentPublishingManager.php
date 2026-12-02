@@ -30,7 +30,6 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Content\ContentPublishingStateRepository;
 use iikiti\CMS\Repository\ContentRevisionRepository;
 use iikiti\CMS\Repository\Object\ContentTypeDefinitionRepository;
-use iikiti\CMS\Repository\ObjectRepository;
 use iikiti\CMS\Service\DigitalAssetAccessPolicy;
 use iikiti\CMS\Workflow\Policy\WorkflowAccessPolicy;
 use iikiti\CMS\Workflow\Runtime\WorkflowFormValidator;

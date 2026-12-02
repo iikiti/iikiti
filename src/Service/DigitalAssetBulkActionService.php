@@ -81,7 +81,7 @@ final class DigitalAssetBulkActionService
 	 *
 	 * @return array{
 	 *     succeeded: list<int|string>,
-	 *     failed: list<array{id: int|string, reason: string, usages?: list<array<string,mixed>>}>
+	 *     failed: list<array{id: int|string, reason: string, usages?: list<array<string,mixed>>, details?: array<string,mixed>}>
 	 * }
 	 */
 	public function execute(string $action, array $assetIds, array $params, User $user): array

@@ -17,8 +17,6 @@ use iikiti\CMS\Entity\Workflow\WorkflowInstance;
 use iikiti\CMS\Entity\Workflow\WorkflowTask;
 use iikiti\CMS\Exception\DigitalAssetPublishBlockedException;
 use iikiti\CMS\Plugin\PluginActivationChecker;
-use iikiti\CMS\Registry\ApplicationRegistry;
-use iikiti\CMS\Secrets\SecretsApi;
 use iikiti\CMS\Service\AssetStorage;
 use iikiti\CMS\Service\Configuration;
 use iikiti\CMS\Service\DigitalAssetBulkActionService;
@@ -112,7 +110,7 @@ final class DamEnrichmentIntegrationTest extends KernelTestCase
 
 		$role = $this->entityManager->getRepository(Role::class)->findOneBy(['value' => 'ROLE_ADMIN']);
 		if (!$role instanceof Role) {
-			$role = new Role('ROLE_ADMIN');
+			$role = new Role('Admin', 'ROLE_ADMIN');
 			$this->entityManager->persist($role);
 		}
 
@@ -127,7 +125,7 @@ final class DamEnrichmentIntegrationTest extends KernelTestCase
 		$this->entityManager->flush();
 
 		// 3. Synchronize plugin workflow definition (`dam-enrichment-review`).
-		$synchronizer = $container->get(WorkflowDefinitionSynchronizer::class);
+		$synchronizer = self::getService(WorkflowDefinitionSynchronizer::class);
 		$synchronizer->synchronizePluginDefinitions();
 
 		// 4. Create an uploaded image asset.
@@ -191,13 +189,13 @@ final class DamEnrichmentIntegrationTest extends KernelTestCase
 		};
 
 		$processor = new AiDamEnrichmentProcessor(
-			configResolver: $container->get(DamEnrichmentConfigResolver::class),
-			activationChecker: $container->get(PluginActivationChecker::class),
-			localeResolver: $container->get(TargetLocaleResolver::class),
-			visualSelector: $container->get(AssetVisualSourceSelector::class),
+			configResolver: self::getService(DamEnrichmentConfigResolver::class),
+			activationChecker: self::getService(PluginActivationChecker::class),
+			localeResolver: self::getService(TargetLocaleResolver::class),
+			visualSelector: self::getService(AssetVisualSourceSelector::class),
 			ocrService: new HybridOcrService($storage, new LocalTesseractOcrExtractor(), new VisionLlmOcrExtractor()),
 			providerRegistry: new AiEnrichmentProviderRegistry([$mockProvider]),
-			proposalManager: $container->get(DamEnrichmentProposalManager::class),
+			proposalManager: self::getService(DamEnrichmentProposalManager::class),
 			entityManager: $this->entityManager,
 			logger: $logger,
 		);
@@ -207,9 +205,11 @@ final class DamEnrichmentIntegrationTest extends KernelTestCase
 		self::assertSame([], $logs, 'Processor logged errors: '.implode(' | ', $logs));
 
 		// 6. Verify proposal & WorkflowTask exist in Inbox.
+		$assetId = $asset->getId();
+		self::assertNotNull($assetId);
 		/** @var DamEnrichmentProposalRepository $proposalRepo */
 		$proposalRepo = $container->get(DamEnrichmentProposalRepository::class);
-		$proposal = $proposalRepo->findActivePendingByAsset($asset->getId());
+		$proposal = $proposalRepo->findActivePendingByAsset($assetId);
 		self::assertInstanceOf(DamEnrichmentProposal::class, $proposal);
 		self::assertNotNull($proposal->getWorkflowInstanceId());
 		self::assertSame(['en-CA', 'fr-CA'], $proposal->getTargetLocales());

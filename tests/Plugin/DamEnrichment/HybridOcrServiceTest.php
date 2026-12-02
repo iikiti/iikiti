@@ -111,7 +111,7 @@ final class HybridOcrServiceTest extends TestCase
 				return new EnrichmentOutput([], [], []);
 			}
 
-			public function extractOcrText(string $imageBytes, string $mimeType, DamEnrichmentConfig $config): ?string
+			public function extractOcrText(string $imageBytes, string $mimeType, DamEnrichmentConfig $config): string
 			{
 				return 'Scanned invoice total: $250.00';
 			}

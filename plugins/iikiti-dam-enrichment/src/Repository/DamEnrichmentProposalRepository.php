@@ -23,28 +23,28 @@ class DamEnrichmentProposalRepository extends ServiceEntityRepository
 	 */
 	public function findPendingByAsset(int|string $assetId): array
 	{
-		return $this->createQueryBuilder('p')
-			->andWhere('p.assetId = :assetId')
-			->andWhere('p.status = :status')
-			->setParameter('assetId', (string) $assetId)
-			->setParameter('status', DamEnrichmentProposal::STATUS_PENDING)
-			->orderBy('p.createdAt', 'DESC')
-			->getQuery()
-			->getResult();
+		return $this->createQueryBuilder('p')->
+			andWhere('p.assetId = :assetId')->
+			andWhere('p.status = :status')->
+			setParameter('assetId', (string) $assetId)->
+			setParameter('status', DamEnrichmentProposal::STATUS_PENDING)->
+			orderBy('p.createdAt', 'DESC')->
+			getQuery()->
+			getResult();
 	}
 
 	public function findActivePendingByAsset(int|string $assetId): ?DamEnrichmentProposal
 	{
-		return $this->createQueryBuilder('p')
-			->andWhere('p.assetId = :assetId')
-			->andWhere('p.status = :status')
-			->andWhere('p.workflowInstanceId IS NOT NULL')
-			->setParameter('assetId', (string) $assetId)
-			->setParameter('status', DamEnrichmentProposal::STATUS_PENDING)
-			->orderBy('p.createdAt', 'DESC')
-			->setMaxResults(1)
-			->getQuery()
-			->getOneOrNullResult();
+		return $this->createQueryBuilder('p')->
+			andWhere('p.assetId = :assetId')->
+			andWhere('p.status = :status')->
+			andWhere('p.workflowInstanceId IS NOT NULL')->
+			setParameter('assetId', (string) $assetId)->
+			setParameter('status', DamEnrichmentProposal::STATUS_PENDING)->
+			orderBy('p.createdAt', 'DESC')->
+			setMaxResults(1)->
+			getQuery()->
+			getOneOrNullResult();
 	}
 
 	public function findByWorkflowInstanceId(int|string $workflowInstanceId): ?DamEnrichmentProposal
@@ -71,11 +71,11 @@ class DamEnrichmentProposalRepository extends ServiceEntityRepository
 		$countQb = clone $qb;
 		$total = (int) $countQb->select('COUNT(p.id)')->getQuery()->getSingleScalarResult();
 
-		$items = $qb->orderBy('p.createdAt', 'DESC')
-			->setFirstResult(($page - 1) * $itemsPerPage)
-			->setMaxResults($itemsPerPage)
-			->getQuery()
-			->getResult();
+		$items = $qb->orderBy('p.createdAt', 'DESC')->
+			setFirstResult(($page - 1) * $itemsPerPage)->
+			setMaxResults($itemsPerPage)->
+			getQuery()->
+			getResult();
 
 		return [
 			'items' => $items,
@@ -85,12 +85,12 @@ class DamEnrichmentProposalRepository extends ServiceEntityRepository
 
 	public function countPending(): int
 	{
-		return (int) $this->createQueryBuilder('p')
-			->select('COUNT(p.id)')
-			->andWhere('p.status = :status')
-			->andWhere('p.workflowInstanceId IS NOT NULL')
-			->setParameter('status', DamEnrichmentProposal::STATUS_PENDING)
-			->getQuery()
-			->getSingleScalarResult();
+		return (int) $this->createQueryBuilder('p')->
+			select('COUNT(p.id)')->
+			andWhere('p.status = :status')->
+			andWhere('p.workflowInstanceId IS NOT NULL')->
+			setParameter('status', DamEnrichmentProposal::STATUS_PENDING)->
+			getQuery()->
+			getSingleScalarResult();
 	}
 }

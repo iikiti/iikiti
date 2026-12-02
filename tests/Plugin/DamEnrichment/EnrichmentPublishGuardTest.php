@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Plugin\DamEnrichment;
 
-use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
 use iikiti\CMS\Exception\DigitalAssetPublishBlockedException;
@@ -79,9 +78,9 @@ final class EnrichmentPublishGuardTest extends TestCase
 
 	private function createGuard(Application $app, ?DamEnrichmentProposal $activeProposal): EnrichmentPublishGuard
 	{
-		$appRepo = $this->createStub(ApplicationRepository::class);
+		$appRepo = self::createStub(ApplicationRepository::class);
 		$appRepo->method('findAll')->willReturn([$app]);
-		$appRegistry = $this->createStub(ApplicationRegistry::class);
+		$appRegistry = self::createStub(ApplicationRegistry::class);
 		$appRegistry->method('getCurrent')->willReturn($app);
 		$appRegistry->method('hasCurrentApplication')->willReturn(true);
 
@@ -101,9 +100,9 @@ final class EnrichmentPublishGuardTest extends TestCase
 				'path' => '/tmp',
 			],
 		]);
-		$checker = new PluginActivationChecker($registry, $this->createStub(SiteRegistry::class), $appRegistry);
+		$checker = new PluginActivationChecker($registry, self::createStub(SiteRegistry::class), $appRegistry);
 
-		$proposalRepo = $this->createStub(DamEnrichmentProposalRepository::class);
+		$proposalRepo = self::createStub(DamEnrichmentProposalRepository::class);
 		$proposalRepo->method('findActivePendingByAsset')->willReturn($activeProposal);
 
 		return new EnrichmentPublishGuard($resolver, $checker, $proposalRepo);

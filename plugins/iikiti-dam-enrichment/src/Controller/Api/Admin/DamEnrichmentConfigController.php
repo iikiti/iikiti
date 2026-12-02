@@ -112,12 +112,12 @@ final class DamEnrichmentConfigController extends AbstractController
 
 		$clearApiKey = (bool) ($payload['clearApiKey'] ?? false);
 		$submittedKey = is_string($payload['apiKey'] ?? null) ? trim($payload['apiKey']) : '';
-		$nextProvider = array_key_exists('provider', $payload)
-			? (is_string($payload['provider']) ? strtolower(trim($payload['provider'])) : null)
-			: $current->provider;
-		$nextEndpoint = array_key_exists('endpoint', $payload)
-			? (is_string($payload['endpoint']) ? rtrim(trim($payload['endpoint']), '/') : null)
-			: $current->endpoint;
+		$nextProvider = array_key_exists('provider', $payload) ?
+			(is_string($payload['provider']) ? strtolower(trim($payload['provider'])) : null) :
+			$current->provider;
+		$nextEndpoint = array_key_exists('endpoint', $payload) ?
+			(is_string($payload['endpoint']) ? rtrim(trim($payload['endpoint']), '/') : null) :
+			$current->endpoint;
 
 		if (null === $nextProvider || null === $nextEndpoint) {
 			return $this->json(['error' => 'provider and endpoint must be strings.'], 422);
@@ -131,9 +131,9 @@ final class DamEnrichmentConfigController extends AbstractController
 		$apiKeySource = $clearApiKey ? 'none' : ('' !== $submittedKey ? 'secret' : $current->apiKeySource);
 
 		try {
-			$localeOverrides = array_key_exists('localeOverrides', $payload)
-				? (is_array($payload['localeOverrides']) ? array_values(array_map('strval', $payload['localeOverrides'])) : throw new \InvalidArgumentException('localeOverrides must be an array.'))
-				: $current->localeOverrides;
+			$localeOverrides = array_key_exists('localeOverrides', $payload) ?
+				(is_array($payload['localeOverrides']) ? array_values(array_map('strval', $payload['localeOverrides'])) : throw new \InvalidArgumentException('localeOverrides must be an array.')) :
+				$current->localeOverrides;
 
 			$candidate = new DamEnrichmentConfig(
 				enabled: array_key_exists('enabled', $payload) ? (bool) $payload['enabled'] : $current->enabled,

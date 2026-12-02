@@ -62,8 +62,8 @@ final class AiDamEnrichmentProcessor implements DigitalAssetProcessorInterface
 	{
 		$normalized = strtolower(trim($mimePattern));
 
-		return 'image/*' === $normalized
-			|| in_array($normalized, self::SUPPORTED_MIMES, true);
+		return 'image/*' === $normalized ||
+			in_array($normalized, self::SUPPORTED_MIMES, true);
 	}
 
 	public function process(AbstractDigitalAsset $asset, AssetWorkflowDefinition $workflow): void
@@ -84,9 +84,9 @@ final class AiDamEnrichmentProcessor implements DigitalAssetProcessorInterface
 		}
 
 		$allowExternalAi = !$asset->isEffectivelyPrivate() || $config->enrichPrivateAssets;
-		$provider = $allowExternalAi && $config->isConfigured() && $config->isEndpointAllowed()
-			? $this->providerRegistry->resolve($config->provider)
-			: null;
+		$provider = $allowExternalAi && $config->isConfigured() && $config->isEndpointAllowed() ?
+			$this->providerRegistry->resolve($config->provider) :
+			null;
 
 		try {
 			$ocrResult = $this->ocrService->extract($asset, $config, $provider, $allowExternalAi);
@@ -120,10 +120,10 @@ final class AiDamEnrichmentProcessor implements DigitalAssetProcessorInterface
 			}
 
 			$targetLocales = $this->localeResolver->resolve($asset, $config, $application);
-			$requestVisionOcrForImage = str_starts_with($mime, 'image/')
-				&& $config->ocrImagesEnabled
-				&& DamEnrichmentConfig::OCR_MODE_VISION_LLM === $config->ocrMode
-				&& null !== $imageBytes;
+			$requestVisionOcrForImage = str_starts_with($mime, 'image/') &&
+				$config->ocrImagesEnabled &&
+				DamEnrichmentConfig::OCR_MODE_VISION_LLM === $config->ocrMode &&
+				null !== $imageBytes;
 
 			$output = $provider->enrich(
 				new EnrichmentInput(

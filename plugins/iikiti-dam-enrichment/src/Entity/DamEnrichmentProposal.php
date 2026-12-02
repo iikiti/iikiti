@@ -104,10 +104,10 @@ class DamEnrichmentProposal
 	private \DateTimeImmutable $updatedAt;
 
 	/**
-	 * @param list<string>             $targetLocales
+	 * @param list<string>              $targetLocales
 	 * @param array<string,string>|null $proposedAlt
 	 * @param array<string,string>|null $proposedDescription
-	 * @param list<string>|null        $proposedTags
+	 * @param list<string>|null         $proposedTags
 	 */
 	public function __construct(
 		int|string $assetId,

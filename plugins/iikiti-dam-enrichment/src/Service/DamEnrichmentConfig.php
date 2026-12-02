@@ -176,9 +176,9 @@ final readonly class DamEnrichmentConfig
 		$this->endpoint = $normalizedEndpoint;
 		$this->model = $normalizedModel;
 		$this->apiKey = trim($apiKey);
-		$this->apiKeySource = '' !== $this->apiKey && in_array($apiKeySource, ['secret', 'env'], true)
-			? $apiKeySource
-			: ('' !== $this->apiKey ? 'env' : 'none');
+		$this->apiKeySource = '' !== $this->apiKey && in_array($apiKeySource, ['secret', 'env'], true) ?
+			$apiKeySource :
+			('' !== $this->apiKey ? 'env' : 'none');
 		$this->timeoutSeconds = $timeoutSeconds;
 		$this->ocrMode = $normalizedOcrMode;
 		$this->tesseractLanguages = $normalizedLangs;
@@ -218,21 +218,21 @@ final readonly class DamEnrichmentConfig
 			}
 		}
 
-		$provider = is_string($stored['provider'] ?? null) && '' !== trim($stored['provider'])
-			? $stored['provider']
-			: ($envDefaults['provider'] ?? self::PROVIDER_OPENAI);
+		$provider = is_string($stored['provider'] ?? null) && '' !== trim($stored['provider']) ?
+			$stored['provider'] :
+			($envDefaults['provider'] ?? self::PROVIDER_OPENAI);
 
-		$endpoint = is_string($stored['endpoint'] ?? null)
-			? $stored['endpoint']
-			: ($envDefaults['endpoint'] ?? '');
+		$endpoint = is_string($stored['endpoint'] ?? null) ?
+			$stored['endpoint'] :
+			($envDefaults['endpoint'] ?? '');
 
-		$model = is_string($stored['model'] ?? null) && '' !== trim($stored['model'])
-			? $stored['model']
-			: ($envDefaults['model'] ?? '');
+		$model = is_string($stored['model'] ?? null) && '' !== trim($stored['model']) ?
+			$stored['model'] :
+			($envDefaults['model'] ?? '');
 
-		$secretKey = null !== $application && null !== $secretsApi
-			? ($secretsApi->get($application, self::API_KEY_SECRET_PROPERTY) ?? '')
-			: '';
+		$secretKey = null !== $application && null !== $secretsApi ?
+			($secretsApi->get($application, self::API_KEY_SECRET_PROPERTY) ?? '') :
+			'';
 		if ('' !== trim($secretKey)) {
 			$apiKey = $secretKey;
 			$apiKeySource = 'secret';
@@ -241,13 +241,13 @@ final readonly class DamEnrichmentConfig
 			$apiKeySource = '' !== trim($apiKey) ? 'env' : 'none';
 		}
 
-		$timeoutSeconds = isset($stored['timeoutSeconds']) && is_numeric($stored['timeoutSeconds'])
-			? (int) $stored['timeoutSeconds']
-			: ($envDefaults['timeoutSeconds'] ?? 30);
+		$timeoutSeconds = isset($stored['timeoutSeconds']) && is_numeric($stored['timeoutSeconds']) ?
+			(int) $stored['timeoutSeconds'] :
+			($envDefaults['timeoutSeconds'] ?? 30);
 
-		$localeOverrides = is_array($stored['localeOverrides'] ?? null)
-			? array_values(array_map('strval', $stored['localeOverrides']))
-			: [];
+		$localeOverrides = is_array($stored['localeOverrides'] ?? null) ?
+			array_values(array_map('strval', $stored['localeOverrides'])) :
+			[];
 
 		return new self(
 			enabled: (bool) ($stored['enabled'] ?? false),
@@ -336,7 +336,7 @@ final readonly class DamEnrichmentConfig
 		if ('' === $host) {
 			throw new \InvalidArgumentException(sprintf('%s must contain a valid hostname.', $field));
 		}
-		if (!$allowPrivate && ($host === 'localhost' || $host === 'localhost.localdomain' || str_ends_with($host, '.localhost'))) {
+		if (!$allowPrivate && ('localhost' === $host || 'localhost.localdomain' === $host || str_ends_with($host, '.localhost'))) {
 			throw new \InvalidArgumentException(sprintf('%s cannot target loopback hosts unless %s=true.', $field, self::ALLOW_PRIVATE_ENDPOINTS_ENV));
 		}
 
@@ -454,9 +454,9 @@ final readonly class DamEnrichmentConfig
 
 				return is_string($v4) && self::isPublicIp($v4);
 			}
-			if (str_starts_with($hex, '000000000000000000000000')
-				|| str_starts_with($hex, '0064ff9b0000000000000000')
-				|| str_starts_with($hex, '0064ff9b0001')) {
+			if (str_starts_with($hex, '000000000000000000000000') ||
+				str_starts_with($hex, '0064ff9b0000000000000000') ||
+				str_starts_with($hex, '0064ff9b0001')) {
 				return false;
 			}
 		}

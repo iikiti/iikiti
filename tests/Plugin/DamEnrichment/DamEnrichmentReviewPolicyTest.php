@@ -19,7 +19,7 @@ final class DamEnrichmentReviewPolicyTest extends TestCase
 {
 	public function testStartRequiresSystemNullActorAndTransitionsRequireAssetManager(): void
 	{
-		$sites = $this->createStub(SiteRepository::class);
+		$sites = self::createStub(SiteRepository::class);
 		$accessPolicy = new DigitalAssetAccessPolicy($sites, new RoleHierarchy([
 			'ROLE_SUPER_ADMIN' => ['ROLE_ADMIN'],
 		]));

@@ -48,24 +48,11 @@ final class EnrichmentPublishGuard implements DigitalAssetPublishGuardInterface
 
 		$pending = $this->proposals->findActivePendingByAsset($assetId);
 		if ($pending instanceof DamEnrichmentProposal) {
-			throw new DigitalAssetPublishBlockedException(
-				assetId: $assetId,
-				reason: 'This asset has a pending AI enrichment review task in the Workflow Task Inbox. Approve or reject the enrichment before publishing.',
-				details: [
-					'proposalId' => $pending->getId(),
-					'workflowInstanceId' => $pending->getWorkflowInstanceId(),
-				],
-			);
+			throw new DigitalAssetPublishBlockedException(assetId: $assetId, reason: 'This asset has a pending AI enrichment review task in the Workflow Task Inbox. Approve or reject the enrichment before publishing.', details: ['proposalId' => $pending->getId(), 'workflowInstanceId' => $pending->getWorkflowInstanceId()]);
 		}
 
 		if ($asset instanceof UploadedDigitalAsset && in_array($asset->getProcessingStatus(), ['pending', 'processing'], true)) {
-			throw new DigitalAssetPublishBlockedException(
-				assetId: $assetId,
-				reason: 'This asset is still awaiting AI enrichment processing before it can be published.',
-				details: [
-					'processingStatus' => $asset->getProcessingStatus(),
-				],
-			);
+			throw new DigitalAssetPublishBlockedException(assetId: $assetId, reason: 'This asset is still awaiting AI enrichment processing before it can be published.', details: ['processingStatus' => $asset->getProcessingStatus()]);
 		}
 	}
 }
