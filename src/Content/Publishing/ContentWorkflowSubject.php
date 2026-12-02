@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Content\Publishing;
 
 use iikiti\CMS\Content\Revision\Target\RevisionTargetProviderInterface;
+use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DbObject;
 
 /**
@@ -25,6 +26,9 @@ final readonly class ContentWorkflowSubject
 	{
 		if ('site_home' === $this->objectType) {
 			return $this->objectId;
+		}
+		if ($this->object instanceof AbstractDigitalAsset) {
+			return 0;
 		}
 
 		return (int) $this->object->getSiteId();

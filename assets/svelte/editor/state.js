@@ -1139,7 +1139,7 @@ export async function schedulePublishing(publishAt, unpublishAt = null) {
 		method: 'POST',
 		credentials: 'same-origin',
 		headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
-		body: JSON.stringify({ publishAt, unpublishAt }),
+		body: JSON.stringify({ publishAt: publishAt || null, unpublishAt: unpublishAt || null }),
 	});
 	const data = await res.json().catch(() => ({}));
 	if (!res.ok) {
@@ -1151,10 +1151,11 @@ export async function schedulePublishing(publishAt, unpublishAt = null) {
 	return true;
 }
 
-export async function cancelPublishingSchedule() {
+export async function cancelPublishingSchedule(target = 'all') {
 	const cfg = get(publishingConfig);
-	const url = cfg?.endpoints?.schedule;
-	if (!url) return false;
+	const baseUrl = cfg?.endpoints?.schedule;
+	if (!baseUrl) return false;
+	const url = target && target !== 'all' ? `${baseUrl}?target=${encodeURIComponent(target)}` : baseUrl;
 	const res = await fetch(url, {
 		method: 'DELETE',
 		credentials: 'same-origin',

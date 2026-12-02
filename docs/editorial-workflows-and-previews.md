@@ -64,7 +64,12 @@ Repositories extending `ObjectRepository` accept explicit per-query overrides in
 
 ## 3. Scheduled Publishing & Unpublishing
 
-`ScheduledContentProcessor::processDue()` scans `content_publishing_states` for due `publish_at <= now` and `unpublish_at <= now` items using `FOR UPDATE SKIP LOCKED`, bounded exponential retry backoff (1m, 5m, 15m, 60m; max 5 attempts), and admin notifications on halt.
+`ScheduledContentProcessor::processDue()` scans `content_publishing_states` for due `publish_at <= now` and `unpublish_at <= now` items using atomic DBAL lease claiming (`schedule_claimed_until`, 5-minute TTL), DBAL-backed bounded exponential retry backoff (1m, 5m, 15m, 60m; max 5 attempts), and admin notifications on halt.
+
+- **In-place rescheduling:** Both `content_publishing` and `content_publishing_direct` support the `reschedule` self-loop transition (`scheduled` → `scheduled`), and `POST /api/content/publishing/{type}/{id}/schedule` also supports standalone `unpublishAt` updates on already-live items.
+- **Scoped cancellation:** `DELETE /api/content/publishing/{type}/{id}/schedule?target=all|publish|unpublish` allows clearing `unpublishAt` without leaving the `scheduled` or `published` state.
+- **Digital Assets:** `digital_asset` (`AbstractDigitalAsset`) is registered with `content_publishing_direct` as its default workflow. Publishing/unpublishing syncs `asset_visibility` (`public`/`private`), enforces `DigitalAssetPublishGuardInterface` and `DigitalAssetAccessPolicy`, and leaves `objects.is_published = NULL` so `PublishedObjectFilter` remains governed by `asset_visibility`.
+- **Bulk & Retry:** `POST /api/content/publishing/bulk/schedule`, `POST /api/content/publishing/bulk/cancel-schedule`, and `POST /api/content/publishing/{type}/{id}/schedule/retry` provide bulk scheduling and recovery for halted items.
 
 Execution paths:
 - **Symfony Scheduler:** `DefaultScheduleProvider` dispatches `ProcessScheduledContent` every 1 minute (and `SchedulerController::runDue()` triggers due processing for `/api/internal/schedules/run-due`).
@@ -102,11 +107,14 @@ External reviewers without CMS accounts can inspect unpublished drafts, historic
 ### REST Endpoints (automatically exposed to MCP)
 
 - `GET /api/content/publishing/scheduled`
+- `POST /api/content/publishing/bulk/schedule`
+- `POST /api/content/publishing/bulk/cancel-schedule`
 - `GET /api/content/publishing/{type}/{id}`
 - `POST /api/content/publishing/{type}/{id}/workflow`
 - `POST /api/content/publishing/{type}/{id}/transitions/{transition}`
 - `POST /api/content/publishing/{type}/{id}/schedule`
 - `DELETE /api/content/publishing/{type}/{id}/schedule`
+- `POST /api/content/publishing/{type}/{id}/schedule/retry`
 - `POST /api/content/publishing/{type}/{id}/reopen`
 - `GET /api/content/previews/{type}/{id}`
 - `POST /api/content/previews/{type}/{id}`

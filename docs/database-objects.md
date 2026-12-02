@@ -112,7 +112,7 @@ Note: `iikiti:objects:ensure-partitions` pre-creates current and next 3 quarterl
 
 ### Published-State Projection & Query Filtering
 
-Publishable `DbObject` entities project `is_published`, `publish_state`, `publish_at`, and `unpublish_at` onto `objects` / `object_lookup` (nullable; infrastructure `DbObject` subtypes such as `User`, `Site`, `ApiToken`, and `DigitalAsset` leave `is_published = NULL`). Public/live routes enable Doctrine's `published_content` SQL filter (`PublishedObjectFilter` via `PublishedContentContext`), while admin/editor/content routes default to `unfiltered`. `ObjectRepository` supports explicit `$options` overrides (`filterByPublished`, `publishedAt`, `publishStates`, `accessibleTo`). See [`editorial-workflows-and-previews.md`](editorial-workflows-and-previews.md).
+Publishable `DbObject` entities project `is_published`, `publish_state`, `publish_at`, and `unpublish_at` onto `objects` / `object_lookup` (nullable; infrastructure `DbObject` subtypes such as `User`, `Site`, and `ApiToken` leave `is_published = NULL`; `AbstractDigitalAsset` participates in scheduled publishing via `asset_visibility` while also keeping `is_published = NULL` so `PublishedObjectFilter` remains governed by DAM visibility). Public/live routes enable Doctrine's `published_content` SQL filter (`PublishedObjectFilter` via `PublishedContentContext`), while admin/editor/content routes default to `unfiltered`. `ObjectRepository` supports explicit `$options` overrides (`filterByPublished`, `publishedAt`, `publishStates`, `accessibleTo`). See [`editorial-workflows-and-previews.md`](editorial-workflows-and-previews.md).
 
 ### Standalone Plugin Entity Exceptions
 

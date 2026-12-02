@@ -6,6 +6,7 @@ namespace iikiti\CMS\Content\Publishing;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
+use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Site;
@@ -14,6 +15,7 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\UnknownDbObject;
 use iikiti\CMS\Repository\ObjectRepository;
 use iikiti\CMS\Security\PermissionChecker;
+use iikiti\CMS\Service\DigitalAssetAccessPolicy;
 use iikiti\CMS\Workflow\Policy\WorkflowAccessPolicy;
 use iikiti\CMS\Workflow\Subject\WorkflowSubjectResolverInterface;
 
@@ -27,6 +29,7 @@ final readonly class ContentWorkflowSubjectResolver implements WorkflowSubjectRe
 		private RevisionTargetRegistry $revisionTargets,
 		private WorkflowAccessPolicy $accessPolicy,
 		private PermissionChecker $permissionChecker,
+		private ?DigitalAssetAccessPolicy $assetAccessPolicy = null,
 	) {
 	}
 
@@ -97,6 +100,9 @@ final readonly class ContentWorkflowSubjectResolver implements WorkflowSubjectRe
 		if ('site_home' === $subject->objectType) {
 			return $subject->objectId === (int) $siteId;
 		}
+		if ($subject->object instanceof AbstractDigitalAsset) {
+			return $subject->object->grantsAccessTo($site);
+		}
 
 		$objectSiteId = (int) $subject->object->getSiteId();
 		if (0 === $objectSiteId && in_array($subject->objectType, ['template', 'reusableblock'], true)) {
@@ -111,6 +117,10 @@ final readonly class ContentWorkflowSubjectResolver implements WorkflowSubjectRe
 	{
 		if ($this->accessPolicy->isGlobalAdmin($actor)) {
 			return true;
+		}
+
+		if ($subject->object instanceof AbstractDigitalAsset) {
+			return null !== $this->assetAccessPolicy && $this->assetAccessPolicy->canManageAsset($actor, $subject->object);
 		}
 
 		if (0 === (int) $subject->object->getSiteId() && 'site_home' !== $subject->objectType) {

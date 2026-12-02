@@ -149,7 +149,7 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 		}
 		$version = $instance->getDefinitionVersion();
 		$graph = $this->graphCompiler->compile($version->getGraph());
-		if (null === $this->extensionsAvailable($graph)) {
+		if (null !== $this->extensionsAvailable($graph)) {
 			return [];
 		}
 		$subject = $this->resolveSubject($instance->getSubjectType(), $instance->getSubjectId(), $instance->getSite());

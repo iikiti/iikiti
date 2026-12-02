@@ -75,6 +75,9 @@ class ContentPublishingState
 	#[ORM\Column(name: 'schedule_next_retry_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
 	private ?\DateTimeImmutable $scheduleNextRetryAt = null;
 
+	#[ORM\Column(name: 'schedule_claimed_until', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $scheduleClaimedUntil = null;
+
 	#[ORM\Version]
 	#[ORM\Column(name: 'lock_version', type: Types::INTEGER, options: ['default' => 1])]
 	private int $lockVersion = 1;
@@ -300,12 +303,24 @@ class ContentPublishingState
 		$this->scheduleAttempts = 0;
 		$this->scheduleLastError = null;
 		$this->scheduleNextRetryAt = null;
+		$this->scheduleClaimedUntil = null;
 		$this->touch();
 	}
 
 	public function getScheduleNextRetryAt(): ?\DateTimeImmutable
 	{
 		return $this->scheduleNextRetryAt;
+	}
+
+	public function getScheduleClaimedUntil(): ?\DateTimeImmutable
+	{
+		return $this->scheduleClaimedUntil;
+	}
+
+	public function setScheduleClaimedUntil(?\DateTimeImmutable $scheduleClaimedUntil): void
+	{
+		$this->scheduleClaimedUntil = $scheduleClaimedUntil;
+		$this->touch();
 	}
 
 	public function getLockVersion(): int

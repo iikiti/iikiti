@@ -74,6 +74,11 @@ final class ContentPublishingTypeRegistry
 		if (isset($this->byClass[$object::class])) {
 			return $this->byClass[$object::class];
 		}
+		foreach ($this->byClass ?? [] as $className => $definition) {
+			if (is_a($object, $className)) {
+				return $definition;
+			}
+		}
 		$discriminator = $object->getType();
 		if (is_string($discriminator) && '' !== trim($discriminator)) {
 			return $this->get($discriminator);
@@ -89,6 +94,7 @@ final class ContentPublishingTypeRegistry
 		return match ($normalized) {
 			'object' => 'page',
 			'reusable_block' => 'reusableblock',
+			'digitalasset' => 'digital_asset',
 			default => $normalized,
 		};
 	}

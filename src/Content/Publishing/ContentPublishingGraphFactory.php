@@ -164,6 +164,17 @@ final class ContentPublishingGraphFactory
 					],
 				],
 				[
+					'name' => 'reschedule',
+					'from' => ['scheduled'],
+					'to' => ['scheduled'],
+					'metadata' => [
+						'label' => 'Reschedule',
+						'navigation' => 'forward',
+						'actionKey' => 'core.content_publishing.schedule',
+						'guardKeys' => ['core.content_publishing.publish'],
+					],
+				],
+				[
 					'name' => 'cancel_schedule',
 					'from' => ['scheduled'],
 					'to' => ['approved'],
@@ -171,7 +182,7 @@ final class ContentPublishingGraphFactory
 						'label' => 'Cancel schedule',
 						'navigation' => 'back',
 						'actionKey' => 'core.content_publishing.cancel_schedule',
-						'guardKeys' => ['core.content_publishing.write'],
+						'guardKeys' => ['core.content_publishing.publish'],
 					],
 				],
 				[
@@ -330,6 +341,17 @@ final class ContentPublishingGraphFactory
 					],
 				],
 				[
+					'name' => 'reschedule',
+					'from' => ['scheduled'],
+					'to' => ['scheduled'],
+					'metadata' => [
+						'label' => 'Reschedule',
+						'navigation' => 'forward',
+						'actionKey' => 'core.content_publishing.schedule',
+						'guardKeys' => ['core.content_publishing.publish'],
+					],
+				],
+				[
 					'name' => 'cancel_schedule',
 					'from' => ['scheduled'],
 					'to' => ['draft'],
@@ -337,7 +359,7 @@ final class ContentPublishingGraphFactory
 						'label' => 'Cancel schedule',
 						'navigation' => 'back',
 						'actionKey' => 'core.content_publishing.cancel_schedule',
-						'guardKeys' => ['core.content_publishing.write'],
+						'guardKeys' => ['core.content_publishing.publish'],
 					],
 				],
 				[

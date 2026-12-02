@@ -4,30 +4,43 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Content\Publishing;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Content\Revision\RevisionState;
+use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Content\ContentPublishingState;
 use iikiti\CMS\Entity\ContentRevision;
+use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
+use iikiti\CMS\Entity\Object\Lexeme;
+use iikiti\CMS\Entity\Object\Page;
+use iikiti\CMS\Entity\Object\Shell;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinitionVersion;
 use iikiti\CMS\Entity\Workflow\WorkflowInstance;
 use iikiti\CMS\Entity\Workflow\WorkflowInstanceEvent;
+use iikiti\CMS\Exception\DigitalAssetPublishBlockedException;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Content\ContentPublishingStateRepository;
 use iikiti\CMS\Repository\ContentRevisionRepository;
 use iikiti\CMS\Repository\Object\ContentTypeDefinitionRepository;
+use iikiti\CMS\Repository\ObjectRepository;
+use iikiti\CMS\Service\DigitalAssetAccessPolicy;
 use iikiti\CMS\Workflow\Policy\WorkflowAccessPolicy;
 use iikiti\CMS\Workflow\Runtime\WorkflowFormValidator;
 use iikiti\CMS\Workflow\Runtime\WorkflowInstanceManager;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * Primary API-first application service for editorial publishing workflows,
@@ -47,6 +60,10 @@ final readonly class ContentPublishingManager
 		private ContentPublishingTypeRegistry $types,
 		private ?ContentRevisionRepository $revisions = null,
 		private ?AuditRecorder $auditRecorder = null,
+		private ?ScheduledContentProcessor $scheduledProcessor = null,
+		private ?DatabaseTableNameResolver $tableNames = null,
+		private ?DigitalAssetAccessPolicy $assetAccessPolicy = null,
+		private ?LoggerInterface $logger = null,
 	) {
 	}
 
@@ -117,7 +134,7 @@ final readonly class ContentPublishingManager
 	 */
 	public function applyTransition(string $type, int $id, string $transitionName, array $payload, User $actor): array
 	{
-		$requiredAction = in_array($transitionName, ['approve', 'publish_now', 'schedule', 'unpublish', 'archive', 'archive_draft'], true) ?
+		$requiredAction = in_array($transitionName, ['approve', 'publish_now', 'publish_scheduled', 'schedule', 'reschedule', 'cancel_schedule', 'unpublish', 'unpublish_scheduled', 'archive', 'archive_draft'], true) ?
 			'publish' :
 			'write';
 		$subject = $this->resolveAndAuthorize($type, $id, $actor, $requiredAction);
@@ -129,10 +146,14 @@ final readonly class ContentPublishingManager
 		$validatedData = $this->formValidator->validateTransitionData($instance, $transitionName, $formData);
 
 		$context = $validatedData;
-		foreach (['publishAt' => 'publish_at', 'unpublishAt' => 'unpublish_at', 'note' => 'note'] as $inputKey => $ctxKey) {
+		foreach (['publishAt' => 'publish_at', 'note' => 'note', 'cancelTarget' => 'cancel_target'] as $inputKey => $ctxKey) {
 			if (isset($payload[$inputKey]) && is_scalar($payload[$inputKey])) {
 				$context[$ctxKey] = (string) $payload[$inputKey];
 			}
+		}
+		if (array_key_exists('unpublishAt', $payload)) {
+			$rawUnpublish = $payload['unpublishAt'];
+			$context['unpublish_at'] = is_scalar($rawUnpublish) && '' !== trim((string) $rawUnpublish) ? trim((string) $rawUnpublish) : null;
 		}
 
 		$this->workflowInstances->applyTransition($instance, $transitionName, $actor, $context);
@@ -144,57 +165,263 @@ final readonly class ContentPublishingManager
 	/**
 	 * @return array<string,mixed>
 	 */
-	public function schedule(string $type, int $id, string $publishAt, ?string $unpublishAt, User $actor): array
+	public function schedule(string $type, int $id, ?string $publishAt, ?string $unpublishAt, User $actor): array
 	{
+		$publishAt = null !== $publishAt && '' !== trim($publishAt) ? trim($publishAt) : null;
+		$unpublishAt = null !== $unpublishAt && '' !== trim($unpublishAt) ? trim($unpublishAt) : null;
+		if (null === $publishAt && null === $unpublishAt) {
+			throw new BadRequestHttpException('At least one of publishAt or unpublishAt is required.');
+		}
+
 		$subject = $this->resolveAndAuthorize($type, $id, $actor, 'publish');
 		$state = $this->synchronizer->getOrCreateState($subject);
 		$this->entityManager->flush();
 
 		$instance = $this->ensureActiveInstance($subject, $state, $actor);
 		$enabled = $this->workflowInstances->getEnabledTransitions($instance, $actor);
-		if (in_array('schedule', $enabled, true)) {
-			return $this->applyTransition($type, $id, 'schedule', ['publishAt' => $publishAt, 'unpublishAt' => $unpublishAt], $actor);
+
+		if (null !== $publishAt) {
+			if (in_array('reschedule', $enabled, true)) {
+				return $this->applyTransition($type, $id, 'reschedule', ['publishAt' => $publishAt, 'unpublishAt' => $unpublishAt], $actor);
+			}
+			if (in_array('schedule', $enabled, true)) {
+				return $this->applyTransition($type, $id, 'schedule', ['publishAt' => $publishAt, 'unpublishAt' => $unpublishAt], $actor);
+			}
+			// Fallback for pre-migration v1 workflow instances already in `scheduled` state.
+			if ('scheduled' === $state->getLifecycleState()) {
+				$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+				$parsedPublish = $this->parseDateTime($publishAt, 'publishAt must be a valid ISO-8601 timestamp.');
+				if ($parsedPublish < $now->modify('-60 seconds')) {
+					throw new \InvalidArgumentException('publishAt must be in the future.');
+				}
+				$parsedUnpublish = null;
+				if (null !== $unpublishAt) {
+					if (!$subject->typeDefinition->supportsUnpublish) {
+						throw new BadRequestHttpException(sprintf('Content type "%s" does not support unpublish_at.', $subject->objectType));
+					}
+					$parsedUnpublish = $this->parseDateTime($unpublishAt, 'unpublishAt must be a valid ISO-8601 timestamp.');
+					if ($parsedUnpublish <= $parsedPublish) {
+						throw new \InvalidArgumentException('unpublish_at must be strictly after publish_at.');
+					}
+				}
+				$state->setPublishAt($parsedPublish);
+				$state->setUnpublishAt($parsedUnpublish);
+				$state->setScheduledByUserId($actor->getId());
+				$state->clearScheduleErrors();
+				$this->syncInstanceScheduleContext($instance, $state);
+				$this->synchronizer->syncProjection($subject, $state);
+				$this->entityManager->flush();
+
+				$this->auditRecorder?->record(
+					summary: sprintf('Rescheduled %s #%d', $subject->objectType, $subject->objectId),
+					action: 'updated_configuration',
+					objectType: $subject->typeDefinition->permissionObjectType,
+					objectId: $subject->objectId,
+					details: ['publishAt' => $parsedPublish->format(\DateTimeInterface::ATOM), 'unpublishAt' => $parsedUnpublish?->format(\DateTimeInterface::ATOM)],
+				);
+
+				return $this->serializeStatus($subject, $state, $actor);
+			}
+
+			throw new ConflictHttpException('Content must be approved before scheduling.');
 		}
 
-		// Allow updating unpublishAt directly when already published.
-		if ($state->isLive() && null !== $unpublishAt && '' !== trim($unpublishAt)) {
+		// Standalone unpublishAt on already-live content.
+		if ($state->isLive()) {
 			if (!$subject->typeDefinition->supportsUnpublish) {
 				throw new BadRequestHttpException(sprintf('Content type "%s" does not support unpublish_at.', $subject->objectType));
 			}
-			$parsed = new \DateTimeImmutable($unpublishAt);
+			$parsed = $this->parseDateTime($unpublishAt, 'unpublishAt must be a valid ISO-8601 timestamp.');
 			if ($parsed <= new \DateTimeImmutable('now', new \DateTimeZone('UTC'))) {
-				throw new BadRequestHttpException('unpublish_at must be in the future.');
+				throw new \InvalidArgumentException('unpublish_at must be in the future.');
 			}
-			$state->setUnpublishAt($parsed->setTimezone(new \DateTimeZone('UTC')));
+			$state->setUnpublishAt($parsed);
+			$state->clearScheduleErrors();
+			$this->syncInstanceScheduleContext($instance, $state);
 			$this->synchronizer->syncProjection($subject, $state);
 			$this->entityManager->flush();
+
+			$this->auditRecorder?->record(
+				summary: sprintf('Scheduled unpublish for %s #%d', $subject->objectType, $subject->objectId),
+				action: 'updated_configuration',
+				objectType: $subject->typeDefinition->permissionObjectType,
+				objectId: $subject->objectId,
+				details: ['unpublishAt' => $parsed->format(\DateTimeInterface::ATOM)],
+			);
 
 			return $this->serializeStatus($subject, $state, $actor);
 		}
 
-		throw new ConflictHttpException('Content must be approved before scheduling.');
+		throw new ConflictHttpException('Only live content can set a standalone unpublish_at timestamp.');
 	}
 
 	/** @return array<string,mixed> */
-	public function cancelSchedule(string $type, int $id, User $actor): array
+	public function cancelSchedule(string $type, int $id, User $actor, string $target = 'all'): array
 	{
-		$subject = $this->resolveAndAuthorize($type, $id, $actor, 'write');
+		if (!in_array($target, ['all', 'publish', 'unpublish'], true)) {
+			throw new BadRequestHttpException('target must be one of: all, publish, unpublish.');
+		}
+
+		$subject = $this->resolveAndAuthorize($type, $id, $actor, 'publish');
 		$state = $this->synchronizer->getOrCreateState($subject);
 		$this->entityManager->flush();
 
 		$instance = $this->ensureActiveInstance($subject, $state, $actor);
+		if ('unpublish' === $target) {
+			$state->setUnpublishAt(null);
+			if (null === $state->getPublishAt()) {
+				$state->clearScheduleErrors();
+			}
+			$this->syncInstanceScheduleContext($instance, $state);
+			$this->synchronizer->syncProjection($subject, $state);
+			$this->entityManager->flush();
+
+			$this->auditRecorder?->record(
+				summary: sprintf('Cleared scheduled unpublish for %s #%d', $subject->objectType, $subject->objectId),
+				action: 'updated_configuration',
+				objectType: $subject->typeDefinition->permissionObjectType,
+				objectId: $subject->objectId,
+				details: ['target' => 'unpublish'],
+			);
+
+			return $this->serializeStatus($subject, $state, $actor);
+		}
+
 		$enabled = $this->workflowInstances->getEnabledTransitions($instance, $actor);
 		if (in_array('cancel_schedule', $enabled, true)) {
-			return $this->applyTransition($type, $id, 'cancel_schedule', [], $actor);
+			return $this->applyTransition($type, $id, 'cancel_schedule', ['cancelTarget' => $target], $actor);
+		}
+		if ('scheduled' === $state->getLifecycleState()) {
+			throw new ConflictHttpException('Cannot cancel schedule in the current workflow state.');
 		}
 
 		$state->setPublishAt(null);
-		$state->setUnpublishAt(null);
 		$state->setScheduledRevisionNumber(null);
+		if ('all' === $target || !$state->isLive()) {
+			$state->setUnpublishAt(null);
+		}
+		$state->clearScheduleErrors();
+		$this->syncInstanceScheduleContext($instance, $state);
 		$this->synchronizer->syncProjection($subject, $state);
 		$this->entityManager->flush();
 
+		$this->auditRecorder?->record(
+			summary: sprintf('Cleared schedule for %s #%d', $subject->objectType, $subject->objectId),
+			action: 'updated_configuration',
+			objectType: $subject->typeDefinition->permissionObjectType,
+			objectId: $subject->objectId,
+			details: ['target' => $target],
+		);
+
 		return $this->serializeStatus($subject, $state, $actor);
+	}
+
+	/** @return array<string,mixed> */
+	public function retrySchedule(string $type, int $id, bool $runNow, User $actor): array
+	{
+		$subject = $this->resolveAndAuthorize($type, $id, $actor, 'publish');
+		$state = $this->synchronizer->getOrCreateState($subject);
+		$state->clearScheduleErrors();
+		$this->entityManager->flush();
+
+		$this->auditRecorder?->record(
+			summary: sprintf('Reset schedule retry state for %s #%d', $subject->objectType, $subject->objectId),
+			action: 'updated_configuration',
+			objectType: $subject->typeDefinition->permissionObjectType,
+			objectId: $subject->objectId,
+			details: ['runNow' => $runNow],
+		);
+
+		if ($runNow && null !== $this->scheduledProcessor) {
+			$actorId = $actor->getId();
+			$this->scheduledProcessor->processSingle($subject->objectId, $subject->objectType);
+			$actor = $this->ensureManagedActor($actor, $actorId);
+			if (!$this->entityManager->contains($subject->object)) {
+				$reloadedSubject = $this->subjectResolver->resolve($subject->objectType.':'.$subject->objectId);
+				if ($reloadedSubject instanceof ContentWorkflowSubject) {
+					$subject = $reloadedSubject;
+				}
+			}
+		}
+
+		$fresh = $this->states->findByObjectId($subject->objectId) ?? $state;
+		$this->entityManager->refresh($fresh);
+
+		return $this->serializeStatus($subject, $fresh, $actor);
+	}
+
+	/**
+	 * @param list<array{objectType:string,objectId:int}> $items
+	 *
+	 * @return array{succeeded:list<array<string,mixed>>, failed:list<array{objectType:string,objectId:int,error:string,status:int}>, summary:array{total:int,succeeded:int,failed:int}}
+	 */
+	public function bulkSchedule(array $items, ?string $publishAt, ?string $unpublishAt, User $actor): array
+	{
+		$this->assertBulkItemsValid($items);
+		$actorId = $actor->getId();
+		$succeeded = [];
+		$failed = [];
+
+		foreach ($items as $item) {
+			$actor = $this->ensureManagedActor($actor, $actorId);
+			try {
+				$succeeded[] = $this->schedule($item['objectType'], $item['objectId'], $publishAt, $unpublishAt, $actor);
+			} catch (\Throwable $e) {
+				$failed[] = [
+					'objectType' => $item['objectType'],
+					'objectId' => $item['objectId'],
+					'error' => $this->sanitizeBulkError($e, $item['objectType'], $item['objectId']),
+					'status' => $this->httpStatusForThrowable($e),
+				];
+			}
+		}
+
+		return [
+			'succeeded' => $succeeded,
+			'failed' => $failed,
+			'summary' => [
+				'total' => count($items),
+				'succeeded' => count($succeeded),
+				'failed' => count($failed),
+			],
+		];
+	}
+
+	/**
+	 * @param list<array{objectType:string,objectId:int}> $items
+	 *
+	 * @return array{succeeded:list<array<string,mixed>>, failed:list<array{objectType:string,objectId:int,error:string,status:int}>, summary:array{total:int,succeeded:int,failed:int}}
+	 */
+	public function bulkCancelSchedule(array $items, string $target, User $actor): array
+	{
+		$this->assertBulkItemsValid($items);
+		$actorId = $actor->getId();
+		$succeeded = [];
+		$failed = [];
+
+		foreach ($items as $item) {
+			$actor = $this->ensureManagedActor($actor, $actorId);
+			try {
+				$succeeded[] = $this->cancelSchedule($item['objectType'], $item['objectId'], $actor, $target);
+			} catch (\Throwable $e) {
+				$failed[] = [
+					'objectType' => $item['objectType'],
+					'objectId' => $item['objectId'],
+					'error' => $this->sanitizeBulkError($e, $item['objectType'], $item['objectId']),
+					'status' => $this->httpStatusForThrowable($e),
+				];
+			}
+		}
+
+		return [
+			'succeeded' => $succeeded,
+			'failed' => $failed,
+			'summary' => [
+				'total' => count($items),
+				'succeeded' => count($succeeded),
+				'failed' => count($failed),
+			],
+		];
 	}
 
 	/** @return array<string,mixed> */
@@ -285,58 +512,156 @@ final readonly class ContentPublishingManager
 		}
 	}
 
-	/** @return list<array<string,mixed>> */
-	public function listScheduled(User $actor, ?int $siteId = null, ?string $objectType = null, ?string $status = null, int $limit = 100): array
-	{
+	/** @return array{items:list<array<string,mixed>>, total:int, filters:array<string,mixed>} */
+	public function listScheduled(
+		User $actor,
+		?int $siteId = null,
+		?string $objectType = null,
+		?string $status = null,
+		?bool $halted = null,
+		?string $search = null,
+		int $limit = 100,
+	): array {
+		$boundedLimit = max(1, min(200, $limit));
 		$qb = $this->states->createQueryBuilder('s')->
 			orderBy('s.publishAt', 'ASC')->
 			addOrderBy('s.updatedAt', 'DESC')->
-			setMaxResults(max(1, min(500, $limit)));
+			setMaxResults($boundedLimit);
 
-		if (null !== $siteId) {
-			$site = $this->entityManager->find(Site::class, $siteId);
-			if (!$site instanceof Site || (!$this->accessPolicy->isGlobalAdmin($actor) && !$this->accessPolicy->canManageSite($actor, $site))) {
+		$effectiveSiteId = $siteId;
+		$isGlobalAdmin = $this->accessPolicy->isGlobalAdmin($actor);
+		if (null !== $effectiveSiteId) {
+			$site = $this->entityManager->find(Site::class, $effectiveSiteId);
+			if (!$site instanceof Site || (!$isGlobalAdmin && !$this->accessPolicy->canManageSite($actor, $site))) {
 				throw new AccessDeniedHttpException('You cannot view scheduled content for this site.');
 			}
-			$qb->andWhere('s.siteId = :siteId')->setParameter('siteId', $siteId);
-		} elseif (!$this->accessPolicy->isGlobalAdmin($actor)) {
+		} elseif (!$isGlobalAdmin) {
 			$currentSite = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
-			if (null === $currentSite || null === $currentSite->getId()) {
+			if (null === $currentSite || null === $currentSite->getId() || !$this->accessPolicy->canManageSite($actor, $currentSite)) {
 				throw new AccessDeniedHttpException('A site context is required.');
 			}
-			$qb->andWhere('s.siteId = :siteId')->setParameter('siteId', (int) $currentSite->getId());
+			$effectiveSiteId = (int) $currentSite->getId();
 		}
 
-		if (null !== $objectType && '' !== trim($objectType)) {
-			$qb->andWhere('s.objectType = :type')->setParameter('type', $this->types->normalizeTypeAlias($objectType));
+		if (null !== $effectiveSiteId) {
+			// Non-asset rows are scoped by s.siteId; digital_asset rows are scoped strictly by digital_asset_site_grants
+			// (and for non-global-admins, only assets whose entire grant set is manageable by the actor).
+			$grantsTable = null !== $this->tableNames ?
+				$this->tableNames->resolve('digital_asset_site_grants') :
+				'digital_asset_site_grants';
+			$connection = $this->entityManager->getConnection();
+
+			if ($isGlobalAdmin) {
+				$grantedAssetIds = array_map(
+					static fn (mixed $id): int => (int) $id,
+					$connection->fetchFirstColumn(
+						sprintf('SELECT asset_id FROM %s WHERE site_id = :siteId', $grantsTable),
+						['siteId' => $effectiveSiteId],
+					),
+				);
+			} else {
+				$manageableIds = array_map('intval', $this->assetAccessPolicy?->getManageableSiteIds($actor) ?? []);
+				if (!in_array($effectiveSiteId, $manageableIds, true)) {
+					$grantedAssetIds = [];
+				} else {
+					$grantedAssetIds = array_map(
+						static fn (mixed $id): int => (int) $id,
+						$connection->fetchFirstColumn(
+							sprintf(
+								'SELECT g.asset_id FROM %s g WHERE g.site_id = :siteId '.
+								'AND NOT EXISTS (SELECT 1 FROM %s g2 WHERE g2.asset_id = g.asset_id AND g2.site_id NOT IN (:manageableIds))',
+								$grantsTable,
+								$grantsTable,
+							),
+							['siteId' => $effectiveSiteId, 'manageableIds' => $manageableIds],
+							['manageableIds' => ArrayParameterType::INTEGER],
+						),
+					);
+				}
+			}
+
+			if ([] !== $grantedAssetIds) {
+				$qb->andWhere("(s.objectType <> 'digital_asset' AND s.siteId = :siteId) OR (s.objectType = 'digital_asset' AND s.objectId IN (:grantedAssetIds))")->
+					setParameter('siteId', $effectiveSiteId)->
+					setParameter('grantedAssetIds', $grantedAssetIds);
+			} else {
+				$qb->andWhere("s.objectType <> 'digital_asset' AND s.siteId = :siteId")->
+					setParameter('siteId', $effectiveSiteId);
+			}
 		}
 
-		if (null !== $status && '' !== trim($status)) {
-			$qb->andWhere('s.lifecycleState = :status')->setParameter('status', trim($status));
+		$normalizedType = null !== $objectType && '' !== trim($objectType) ? $this->types->normalizeTypeAlias($objectType) : null;
+		if (null !== $normalizedType) {
+			$qb->andWhere('s.objectType = :type')->setParameter('type', $normalizedType);
+		}
+
+		$normalizedStatus = null !== $status && '' !== trim($status) ? trim($status) : null;
+		if ('pending_unpublish' === $normalizedStatus) {
+			$qb->andWhere('s.isLive = true AND s.unpublishAt IS NOT NULL');
+		} elseif (null !== $normalizedStatus) {
+			$qb->andWhere('s.lifecycleState = :status')->setParameter('status', $normalizedStatus);
 		} else {
 			$qb->andWhere('(s.publishAt IS NOT NULL OR s.unpublishAt IS NOT NULL OR s.lifecycleState IN (:activeStates))')->
 				setParameter('activeStates', ['in_review', 'approved', 'scheduled']);
 		}
 
+		if (true === $halted) {
+			$qb->andWhere('s.scheduleAttempts >= 5');
+		} elseif (false === $halted) {
+			$qb->andWhere('s.scheduleAttempts < 5');
+		}
+
+		/** @var list<ContentPublishingState> $rows */
+		$rows = $qb->getQuery()->getResult();
+		$metadataByTarget = $this->loadTargetMetadata($rows);
+		$searchNeedle = null !== $search && '' !== trim($search) ? mb_strtolower(trim($search)) : null;
+
 		$items = [];
-		foreach ($qb->getQuery()->getResult() as $row) {
+		foreach ($rows as $row) {
+			$key = $row->getObjectType().':'.$row->getObjectId();
+			$meta = $metadataByTarget[$key] ?? ['title' => null, 'editorUrl' => null];
+			if (null !== $searchNeedle) {
+				$haystack = mb_strtolower(sprintf('%s %s %d', $meta['title'] ?? '', $row->getObjectType(), $row->getObjectId()));
+				if (!str_contains($haystack, $searchNeedle)) {
+					continue;
+				}
+			}
+
+			$typeDef = $this->types->get($row->getObjectType());
+			$supportsUnpublish = null !== $typeDef ? $typeDef->supportsUnpublish : true;
 			$items[] = [
 				'objectId' => $row->getObjectId(),
 				'objectType' => $row->getObjectType(),
 				'siteId' => $row->getSiteId(),
+				'title' => $meta['title'],
+				'editorUrl' => $meta['editorUrl'],
 				'lifecycleState' => $row->getLifecycleState(),
 				'isLive' => $row->isLive(),
+				'supportsUnpublish' => $supportsUnpublish,
 				'publishAt' => $row->getPublishAt()?->format(\DateTimeInterface::ATOM),
 				'unpublishAt' => $row->getUnpublishAt()?->format(\DateTimeInterface::ATOM),
 				'reviewRevisionNumber' => $row->getReviewRevisionNumber(),
 				'scheduledRevisionNumber' => $row->getScheduledRevisionNumber(),
 				'scheduleAttempts' => $row->getScheduleAttempts(),
 				'scheduleLastError' => $row->getScheduleLastError(),
+				'scheduleNextRetryAt' => $row->getScheduleNextRetryAt()?->format(\DateTimeInterface::ATOM),
+				'isHalted' => $row->getScheduleAttempts() >= 5,
 				'updatedAt' => $row->getUpdatedAt()->format(\DateTimeInterface::ATOM),
 			];
 		}
 
-		return $items;
+		return [
+			'items' => $items,
+			'total' => count($items),
+			'filters' => [
+				'siteId' => $effectiveSiteId,
+				'objectType' => $normalizedType,
+				'status' => $normalizedStatus,
+				'halted' => $halted,
+				'search' => $searchNeedle,
+				'limit' => $boundedLimit,
+			],
+		];
 	}
 
 	public function ensureActiveInstance(
@@ -360,7 +685,9 @@ final readonly class ContentPublishingManager
 			throw new \LogicException('Workflow definition has no current version.');
 		}
 
-		$site = $subject->getEffectiveSiteId() > 0 ? $this->entityManager->find(Site::class, $subject->getEffectiveSiteId()) : null;
+		$site = ($subject->object instanceof AbstractDigitalAsset || $subject->getEffectiveSiteId() <= 0) ?
+			null :
+			$this->entityManager->find(Site::class, $subject->getEffectiveSiteId());
 		$instance = $this->workflowInstances->start(
 			$version,
 			$site,
@@ -393,9 +720,15 @@ final readonly class ContentPublishingManager
 		// Site-scope isolation check BEFORE PermissionChecker::canAccess().
 		if (!$this->accessPolicy->isGlobalAdmin($actor)) {
 			$currentSite = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
-			$targetSiteId = $subject->getEffectiveSiteId();
-			if (0 !== $targetSiteId && (null === $currentSite || (int) $currentSite->getId() !== $targetSiteId)) {
-				throw new NotFoundHttpException('Content target not found.');
+			if ($subject->object instanceof AbstractDigitalAsset) {
+				if (!$currentSite instanceof Site || !$this->subjectResolver->isAllowedInSite($subject, $currentSite)) {
+					throw new NotFoundHttpException('Content target not found.');
+				}
+			} else {
+				$targetSiteId = $subject->getEffectiveSiteId();
+				if (0 !== $targetSiteId && (null === $currentSite || (int) $currentSite->getId() !== $targetSiteId)) {
+					throw new NotFoundHttpException('Content target not found.');
+				}
 			}
 		}
 
@@ -471,6 +804,10 @@ final readonly class ContentPublishingManager
 			'reviewRevisionNumber' => $state->getReviewRevisionNumber(),
 			'scheduledRevisionNumber' => $state->getScheduledRevisionNumber(),
 			'lastPublishedRevisionNumber' => $state->getLastPublishedRevisionNumber(),
+			'scheduleAttempts' => $state->getScheduleAttempts(),
+			'scheduleLastError' => $state->getScheduleLastError(),
+			'scheduleNextRetryAt' => $state->getScheduleNextRetryAt()?->format(\DateTimeInterface::ATOM),
+			'isHalted' => $state->getScheduleAttempts() >= 5,
 			'draftDivergedFromReview' => $draftDiverged,
 			'activeWorkflow' => [
 				'id' => $resolved['activeDefinition']->getId(),
@@ -488,5 +825,210 @@ final readonly class ContentPublishingManager
 			'enabledTransitions' => $enabledTransitions,
 			'events' => $events,
 		];
+	}
+
+	/** @param list<array<string,mixed>> $items */
+	private function assertBulkItemsValid(array $items): void
+	{
+		if ([] === $items || count($items) > 100) {
+			throw new BadRequestHttpException('items must contain between 1 and 100 entries.');
+		}
+		foreach ($items as $item) {
+			$rawType = $item['objectType'] ?? null;
+			$rawId = $item['objectId'] ?? null;
+			if (!is_string($rawType) || '' === trim($rawType) || !is_int($rawId) || $rawId < 1) {
+				throw new BadRequestHttpException('Each item must specify a non-empty objectType and positive integer objectId.');
+			}
+		}
+	}
+
+	private function ensureManagedActor(User $actor, int|string|null $actorId): User
+	{
+		if ($this->entityManager->contains($actor) || null === $actorId) {
+			return $actor;
+		}
+		$reloaded = $this->entityManager->find(User::class, $actorId);
+		if (!$reloaded instanceof User) {
+			throw new AccessDeniedHttpException('Acting user could not be reloaded.');
+		}
+
+		return $reloaded;
+	}
+
+	private function syncInstanceScheduleContext(?WorkflowInstance $instance, ContentPublishingState $state): void
+	{
+		if (!$instance instanceof WorkflowInstance) {
+			return;
+		}
+		$ctx = $instance->getContext();
+		$ctx['publish_at'] = $state->getPublishAt()?->format(\DateTimeInterface::ATOM);
+		$ctx['unpublish_at'] = $state->getUnpublishAt()?->format(\DateTimeInterface::ATOM);
+		$instance->setContext($ctx);
+	}
+
+	private function sanitizeBulkError(\Throwable $exception, string $objectType, int $objectId): string
+	{
+		if (
+			$exception instanceof NotFoundHttpException ||
+			$exception instanceof AccessDeniedHttpException ||
+			$exception instanceof BadRequestHttpException ||
+			$exception instanceof ConflictHttpException ||
+			$exception instanceof UnprocessableEntityHttpException ||
+			$exception instanceof DigitalAssetPublishBlockedException ||
+			$exception instanceof \LogicException
+		) {
+			return $exception->getMessage();
+		}
+
+		$this->logger?->error('Unexpected bulk scheduling error.', [
+			'objectType' => $objectType,
+			'objectId' => $objectId,
+			'exception' => $exception,
+		]);
+
+		return 'An unexpected error occurred.';
+	}
+
+	private function httpStatusForThrowable(\Throwable $exception): int
+	{
+		return match (true) {
+			$exception instanceof NotFoundHttpException => 404,
+			$exception instanceof AccessDeniedHttpException => 403,
+			$exception instanceof BadRequestHttpException => 400,
+			$exception instanceof UnprocessableEntityHttpException,
+			$exception instanceof DigitalAssetPublishBlockedException,
+			$exception instanceof \InvalidArgumentException => 422,
+			$exception instanceof ConflictHttpException, $exception instanceof \LogicException => 409,
+			default => 500,
+		};
+	}
+
+	private function parseDateTime(string $value, string $errorMessage): \DateTimeImmutable
+	{
+		try {
+			return (new \DateTimeImmutable($value))->setTimezone(new \DateTimeZone('UTC'));
+		} catch (\Throwable) {
+			throw new \InvalidArgumentException($errorMessage);
+		}
+	}
+
+	/**
+	 * Batch-load titles and editor/admin URLs grouped by objectType (no N+1 queries).
+	 *
+	 * @param list<ContentPublishingState> $rows
+	 *
+	 * @return array<string, array{title:?string, editorUrl:?string}>
+	 */
+	private function loadTargetMetadata(array $rows): array
+	{
+		$idsByType = [];
+		foreach ($rows as $row) {
+			$idsByType[$row->getObjectType()][] = $row->getObjectId();
+		}
+
+		$result = [];
+		foreach ($idsByType as $objectType => $ids) {
+			$typeDef = $this->types->get($objectType);
+			$entityClass = (null !== $typeDef && null !== $typeDef->entityClass) ? $typeDef->entityClass : DbObject::class;
+			$repo = $this->entityManager->getRepository($entityClass);
+			$uniqueIds = array_values(array_unique($ids));
+			$entities = $repo->findBy(['id' => $uniqueIds], null, null, null, ['filterBySite' => false, 'filterByPublished' => false, 'cache' => false]);
+
+			foreach ($entities as $entity) {
+				if (null === $entity->getId()) {
+					continue;
+				}
+				$id = (int) $entity->getId();
+				$result[$objectType.':'.$id] = $this->extractTitleAndUrl($objectType, $id, $entity);
+			}
+		}
+
+		return $result;
+	}
+
+	/** @return array{title:?string, editorUrl:?string} */
+	private function extractTitleAndUrl(string $objectType, int $id, DbObject $entity): array
+	{
+		if ($entity instanceof Page) {
+			$slug = $entity->getSlug();
+			$title = $entity->getTitle();
+			$safePath = $this->sanitizeEditorRelativePath($slug);
+
+			return [
+				'title' => '' !== $title ? $title : ($slug ?? 'Page #'.$id),
+				'editorUrl' => null !== $safePath ? $safePath.'?edit=1' : '/admin/pages',
+			];
+		}
+		if ($entity instanceof CustomContentEntry) {
+			$path = $entity->getPath();
+			$title = $entity->getTitle();
+			$safePath = $this->sanitizeEditorRelativePath($path);
+
+			return [
+				'title' => '' !== $title ? $title : 'Entry #'.$id,
+				'editorUrl' => null !== $safePath ? $safePath.'?edit=1' : '/admin/content',
+			];
+		}
+		if ($entity instanceof AbstractDigitalAsset) {
+			$title = $entity->getTitle();
+
+			return [
+				'title' => '' !== $title ? $title : 'Asset #'.$id,
+				'editorUrl' => '/admin/assets?assetId='.$id,
+			];
+		}
+		if ($entity instanceof Template) {
+			$title = $entity->getTitle();
+
+			return [
+				'title' => null !== $title && '' !== $title ? $title : 'Template #'.$id,
+				'editorUrl' => '/admin/templates',
+			];
+		}
+		if ($entity instanceof Shell) {
+			$name = $entity->getName();
+
+			return [
+				'title' => '' !== $name ? $name : 'Shell #'.$id,
+				'editorUrl' => '/admin/shells',
+			];
+		}
+		if ($entity instanceof Lexeme) {
+			$key = $entity->getProperties()->get('key')?->getValue();
+
+			return [
+				'title' => is_string($key) && '' !== $key ? $key : 'Lexeme #'.$id,
+				'editorUrl' => '/admin/lexemes',
+			];
+		}
+		if ($entity instanceof Site) {
+			$domain = $entity->getProperties()->get(Site::DOMAIN_PROPERTY_KEY)?->getValue();
+
+			return [
+				'title' => is_string($domain) && '' !== $domain ? $domain.' (Home)' : 'Site Home #'.$id,
+				'editorUrl' => '/?edit=1',
+			];
+		}
+
+		$rawTitle = $entity->getProperties()->get('title')?->getValue() ?? $entity->getProperties()->get('name')?->getValue();
+
+		return [
+			'title' => is_string($rawTitle) && '' !== $rawTitle ? $rawTitle : ucfirst($objectType).' #'.$id,
+			'editorUrl' => null,
+		];
+	}
+
+	private function sanitizeEditorRelativePath(?string $raw): ?string
+	{
+		if (null === $raw) {
+			return null;
+		}
+		$trimmed = trim($raw);
+		if ('' === $trimmed || str_contains($trimmed, '\\') || str_contains($trimmed, "\r") || str_contains($trimmed, "\n") || str_contains($trimmed, '://')) {
+			return null;
+		}
+		$clean = ltrim($trimmed, '/');
+
+		return '' !== $clean ? '/'.$clean : null;
 	}
 }

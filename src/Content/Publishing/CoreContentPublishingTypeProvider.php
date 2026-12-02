@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Content\Publishing;
 
+use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\Lexeme;
 use iikiti\CMS\Entity\Object\Page;
@@ -69,6 +70,16 @@ final class CoreContentPublishingTypeProvider implements ContentPublishingTypePr
 			supportsUnpublish: false,
 			publishOnCreate: true,
 			supportsPreview: true,
+		);
+		yield new ContentPublishingTypeDefinition(
+			objectType: 'digital_asset',
+			entityClass: AbstractDigitalAsset::class,
+			label: 'Digital Asset',
+			permissionObjectType: 'DigitalAsset',
+			supportsUnpublish: true,
+			publishOnCreate: false,
+			supportsPreview: false,
+			defaultWorkflowKey: ContentPublishingGraphFactory::DIRECT_WORKFLOW_KEY,
 		);
 	}
 }

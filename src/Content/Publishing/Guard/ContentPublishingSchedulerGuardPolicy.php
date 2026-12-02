@@ -9,6 +9,7 @@ use iikiti\CMS\Content\Publishing\ContentWorkflowSubjectResolver;
 use iikiti\CMS\Repository\Content\ContentPublishingStateRepository;
 use iikiti\CMS\Workflow\Policy\WorkflowPolicyContext;
 use iikiti\CMS\Workflow\Policy\WorkflowPolicyInterface;
+use Psr\Clock\ClockInterface;
 
 /**
  * Allows either an authorized publisher OR the system scheduler (`actor === null`)
@@ -19,6 +20,7 @@ final readonly class ContentPublishingSchedulerGuardPolicy implements WorkflowPo
 	public function __construct(
 		private ContentWorkflowSubjectResolver $subjectResolver,
 		private ContentPublishingStateRepository $states,
+		private ?ClockInterface $clock = null,
 	) {
 	}
 
@@ -44,7 +46,7 @@ final readonly class ContentPublishingSchedulerGuardPolicy implements WorkflowPo
 			return false;
 		}
 
-		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+		$now = ($this->clock?->now() ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('UTC'));
 		$transitionName = $context->transition?->getName();
 		if ('unpublish_scheduled' === $transitionName) {
 			return $state->isLive() && null !== $state->getUnpublishAt() && $state->getUnpublishAt() <= $now;

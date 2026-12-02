@@ -14,8 +14,12 @@ use iikiti\CMS\Content\Revision\RevisionRecorder;
 use iikiti\CMS\Content\Revision\RevisionState;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Doctrine\SitePartitionManager;
+use iikiti\CMS\DigitalAsset\Publish\DigitalAssetPublishGuardInterface;
+use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\ContentRevision;
 use iikiti\CMS\Entity\Workflow\WorkflowInstance;
+use iikiti\CMS\Event\DigitalAssetEvent;
+use iikiti\CMS\Event\DigitalAssetEvents;
 use iikiti\CMS\Repository\ContentRevisionRepository;
 use iikiti\CMS\Search\Service\IndexManager;
 use iikiti\CMS\Service\DatabaseCacheManager;
@@ -23,13 +27,16 @@ use iikiti\CMS\Web\BlockEditor\Collaboration\PresenceStore;
 use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
 use iikiti\CMS\Workflow\Action\WorkflowActionContext;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Shared transactional handler for all `core.content_publishing.*` workflow actions.
  */
 final readonly class ContentPublishingActionHandler
 {
+	/** @param iterable<DigitalAssetPublishGuardInterface> $digitalAssetPublishGuards */
 	public function __construct(
 		private EntityManagerInterface $entityManager,
 		private ContentPublishingStateSynchronizer $synchronizer,
@@ -42,6 +49,9 @@ final readonly class ContentPublishingActionHandler
 		private ?DatabaseCacheManager $dbCache = null,
 		private ?IndexManager $searchIndex = null,
 		private ?AuditRecorder $auditRecorder = null,
+		#[AutowireIterator('iikiti.digital_asset_publish_guard')]
+		private iterable $digitalAssetPublishGuards = [],
+		private ?EventDispatcherInterface $eventDispatcher = null,
 	) {
 	}
 
@@ -195,7 +205,7 @@ final readonly class ContentPublishingActionHandler
 			}
 		}
 
-		$scheduledRev = $state->getReviewRevisionNumber();
+		$scheduledRev = $state->getScheduledRevisionNumber() ?? $state->getReviewRevisionNumber();
 		if (null === $scheduledRev && null !== $subject->revisionTarget && null !== $this->revisionRecorder && null !== $this->revisions) {
 			$draft = $subject->revisionTarget->snapshot($subject->object, RevisionState::Draft);
 			$this->revisionRecorder->captureDraft($subject->revisionTarget->type(), $subject->object, $draft, $context->actor, $now, force: true);
@@ -209,6 +219,12 @@ final readonly class ContentPublishingActionHandler
 		$state->setScheduledRevisionNumber($scheduledRev);
 		$state->setScheduledByUserId($context->actor?->getId());
 		$state->clearScheduleErrors();
+
+		// Overwrite persistent workflow context keys so cleared unpublish_at cannot resurrect later.
+		$ctx['publish_at'] = $publishAt->format(\DateTimeInterface::ATOM);
+		$ctx['unpublish_at'] = $unpublishAt?->format(\DateTimeInterface::ATOM);
+		$instance->setContext($ctx);
+
 		$this->synchronizer->syncProjection($subject, $state, $instance);
 	}
 
@@ -218,9 +234,20 @@ final readonly class ContentPublishingActionHandler
 		WorkflowInstance $instance,
 		string $targetPlace,
 	): void {
+		$ctx = $instance->getContext();
+		$cancelTarget = is_string($ctx['cancel_target'] ?? null) ? $ctx['cancel_target'] : 'all';
+
 		$state->setLifecycleState($targetPlace);
 		$state->setPublishAt(null);
 		$state->setScheduledRevisionNumber(null);
+		if ('all' === $cancelTarget || !$state->isLive()) {
+			$state->setUnpublishAt(null);
+			$ctx['unpublish_at'] = null;
+		}
+		$ctx['publish_at'] = null;
+		unset($ctx['cancel_target']);
+		$instance->setContext($ctx);
+
 		$state->clearScheduleErrors();
 		$this->synchronizer->syncProjection($subject, $state, $instance);
 	}
@@ -234,6 +261,12 @@ final readonly class ContentPublishingActionHandler
 		\DateTimeImmutable $now,
 		bool $isScheduled,
 	): void {
+		if ($subject->object instanceof AbstractDigitalAsset) {
+			foreach ($this->digitalAssetPublishGuards as $guard) {
+				$guard->assertCanPublish($subject->object, $context->actor);
+			}
+		}
+
 		$ctx = $instance->getContext();
 		$unpublishAt = $state->getUnpublishAt();
 		if (isset($ctx['unpublish_at']) && '' !== $ctx['unpublish_at']) {
@@ -304,9 +337,20 @@ final readonly class ContentPublishingActionHandler
 		$state->setUnpublishAt($unpublishAt);
 		$state->clearScheduleErrors();
 
+		$ctx['publish_at'] = null;
+		$ctx['unpublish_at'] = $unpublishAt?->format(\DateTimeInterface::ATOM);
+		$instance->setContext($ctx);
+
+		if ($subject->object instanceof AbstractDigitalAsset) {
+			$subject->object->setVisibility(AbstractDigitalAsset::VISIBILITY_PUBLIC);
+		}
+
 		$this->synchronizer->syncProjection($subject, $state, $instance);
 		$this->invalidateCaches($subject);
 		$this->searchIndex?->reindexObject($subject->object, $subject->objectType);
+		if ($subject->object instanceof AbstractDigitalAsset) {
+			$this->eventDispatcher?->dispatch(new DigitalAssetEvent($subject->object), DigitalAssetEvents::UPDATED);
+		}
 
 		$this->auditRecorder?->record(
 			summary: sprintf('%s %s #%d', $isScheduled ? 'Scheduled-published' : 'Published', $subject->objectType, $subject->objectId),
@@ -351,9 +395,21 @@ final readonly class ContentPublishingActionHandler
 		$state->setScheduledRevisionNumber(null);
 		$state->clearScheduleErrors();
 
+		$ctx = $instance->getContext();
+		$ctx['publish_at'] = null;
+		$ctx['unpublish_at'] = null;
+		$instance->setContext($ctx);
+
+		if ($subject->object instanceof AbstractDigitalAsset) {
+			$subject->object->setVisibility(AbstractDigitalAsset::VISIBILITY_PRIVATE);
+		}
+
 		$this->synchronizer->syncProjection($subject, $state, $instance);
 		$this->invalidateCaches($subject);
 		$this->searchIndex?->removeFromIndexes($subject->object, $subject->objectType, $subject->objectId);
+		if ($subject->object instanceof AbstractDigitalAsset) {
+			$this->eventDispatcher?->dispatch(new DigitalAssetEvent($subject->object), DigitalAssetEvents::UPDATED);
+		}
 
 		$this->auditRecorder?->record(
 			summary: sprintf('Unpublished %s #%d', $subject->objectType, $subject->objectId),
@@ -386,10 +442,22 @@ final readonly class ContentPublishingActionHandler
 		$state->setScheduledRevisionNumber(null);
 		$state->clearScheduleErrors();
 
+		$ctx = $instance->getContext();
+		$ctx['publish_at'] = null;
+		$ctx['unpublish_at'] = null;
+		$instance->setContext($ctx);
+
+		if ($subject->object instanceof AbstractDigitalAsset) {
+			$subject->object->setVisibility(AbstractDigitalAsset::VISIBILITY_PRIVATE);
+		}
+
 		$this->synchronizer->syncProjection($subject, $state, $instance);
 		$this->invalidateCaches($subject);
 		if ($subject->typeDefinition->supportsUnpublish) {
 			$this->searchIndex?->removeFromIndexes($subject->object, $subject->objectType, $subject->objectId);
+		}
+		if ($subject->object instanceof AbstractDigitalAsset) {
+			$this->eventDispatcher?->dispatch(new DigitalAssetEvent($subject->object), DigitalAssetEvents::UPDATED);
 		}
 
 		$this->auditRecorder?->record(

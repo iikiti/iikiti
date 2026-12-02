@@ -10,27 +10,47 @@
 		cancelPublishingSchedule,
 		reopenArchivedPublishing,
 	} from './state';
+	import { toLocalDateTimeInput, fromLocalDateTimeInput, formatLocalDateTime } from '$lib/publishingDate';
+
+	interface TransitionOption {
+		name: string;
+		metadata?: { label?: string; [key: string]: unknown };
+	}
 
 	let busy = $state(false);
 	let comment = $state('');
 	let publishAt = $state('');
 	let unpublishAt = $state('');
 	let selectedWorkflowId = $state('');
+	let lastSyncedPublishAt = $state<string | null>(null);
+	let lastSyncedUnpublishAt = $state<string | null>(null);
 
 	const status = $derived($publishingStatus || $publishingConfig?.status || null);
 	const allowedWorkflows = $derived(status?.allowedWorkflows || []);
-	const enabledTransitions = $derived(status?.enabledTransitions || []);
-	const allowEditorSelection = $derived(Boolean(status?.policy?.allowEditorSelection));
+	const enabledTransitions = $derived<TransitionOption[]>(
+		(status?.enabledTransitions || []).map((t: string | TransitionOption) =>
+			typeof t === 'string' ? { name: t } : t,
+		),
+	);
+	const allowEditorSelection = $derived(Boolean(status?.allowEditorSelection));
+	const supportsUnpublish = $derived(status?.supportsUnpublish !== false);
+	const canSubmitSchedule = $derived(
+		Boolean(publishAt) || (Boolean(status?.isLive) && supportsUnpublish && Boolean(unpublishAt)),
+	);
 
 	$effect(() => {
-		if (status?.workflow?.id) {
-			selectedWorkflowId = String(status.workflow.id);
+		if (status?.activeWorkflow?.id) {
+			selectedWorkflowId = String(status.activeWorkflow.id);
 		}
-		if (status?.publishAt && !publishAt) {
-			publishAt = String(status.publishAt).slice(0, 16);
+		const serverPublish = status?.publishAt ?? null;
+		if (serverPublish !== lastSyncedPublishAt) {
+			lastSyncedPublishAt = serverPublish;
+			publishAt = toLocalDateTimeInput(serverPublish);
 		}
-		if (status?.unpublishAt && !unpublishAt) {
-			unpublishAt = String(status.unpublishAt).slice(0, 16);
+		const serverUnpublish = status?.unpublishAt ?? null;
+		if (serverUnpublish !== lastSyncedUnpublishAt) {
+			lastSyncedUnpublishAt = serverUnpublish;
+			unpublishAt = toLocalDateTimeInput(serverUnpublish);
 		}
 	});
 
@@ -52,10 +72,11 @@
 
 	function handleTransition(name: string) {
 		const payload: Record<string, unknown> = {};
-		if (comment.trim()) payload.comment = comment.trim();
-		if (name === 'schedule' && publishAt) {
-			payload.publish_at = new Date(publishAt).toISOString();
-			if (unpublishAt) payload.unpublish_at = new Date(unpublishAt).toISOString();
+		if (comment.trim()) payload.note = comment.trim();
+		if (name === 'schedule' || name === 'reschedule') {
+			const pIso = fromLocalDateTimeInput(publishAt);
+			if (pIso) payload.publishAt = pIso;
+			payload.unpublishAt = supportsUnpublish ? fromLocalDateTimeInput(unpublishAt) : null;
 		}
 		runAction(async () => {
 			const ok = await applyPublishingTransition(name, payload);
@@ -65,9 +86,9 @@
 
 	function handleScheduleSave(event: Event) {
 		event.preventDefault();
-		if (!publishAt) return;
-		const pIso = new Date(publishAt).toISOString();
-		const uIso = unpublishAt ? new Date(unpublishAt).toISOString() : null;
+		const pIso = fromLocalDateTimeInput(publishAt);
+		const uIso = supportsUnpublish ? fromLocalDateTimeInput(unpublishAt) : null;
+		if (!pIso && !(status?.isLive && uIso)) return;
 		runAction(() => schedulePublishing(pIso, uIso));
 	}
 </script>
@@ -85,7 +106,17 @@
 			</button>
 		</div>
 
-		{#if status.workflow}
+		{#if status.scheduleLastError || status.isHalted}
+			<div class="iikiti-publishing-panel__alert" role="alert">
+				<strong>{status.isHalted ? 'Scheduled action halted' : 'Last schedule error'}:</strong>
+				<div>{status.scheduleLastError || 'Maximum retry attempts reached.'}</div>
+				{#if status.scheduleNextRetryAt && !status.isHalted}
+					<div class="iikiti-publishing-panel__meta">Next retry: {formatLocalDateTime(status.scheduleNextRetryAt)}</div>
+				{/if}
+			</div>
+		{/if}
+
+		{#if status.activeWorkflow}
 			<div class="iikiti-publishing-panel__field">
 				<span class="iikiti-publishing-panel__label">Workflow</span>
 				{#if allowEditorSelection && allowedWorkflows.length > 1}
@@ -95,7 +126,7 @@
 						{/each}
 					</select>
 				{:else}
-					<div class="iikiti-publishing-panel__value">{status.workflow.name}</div>
+					<div class="iikiti-publishing-panel__value">{status.activeWorkflow.name}</div>
 				{/if}
 			</div>
 		{/if}
@@ -107,15 +138,15 @@
 
 		{#if enabledTransitions.length > 0}
 			<div class="iikiti-publishing-panel__actions">
-				{#each enabledTransitions as t (t)}
+				{#each enabledTransitions as t (t.name)}
 					<button
 						type="button"
 						class="iikiti-publishing-panel__btn"
-						class:iikiti-publishing-panel__btn--primary={t === 'publish_now' || t === 'approve' || t === 'submit_for_review'}
+						class:iikiti-publishing-panel__btn--primary={t.name === 'publish_now' || t.name === 'approve' || t.name === 'submit_for_review'}
 						disabled={busy}
-						onclick={() => handleTransition(t)}
+						onclick={() => handleTransition(t.name)}
 					>
-						{t.replace(/_/g, ' ')}
+						{t.metadata?.label || t.name.replace(/_/g, ' ')}
 					</button>
 				{/each}
 			</div>
@@ -133,17 +164,23 @@
 				Publish at
 				<input type="datetime-local" bind:value={publishAt} />
 			</label>
-			<label class="iikiti-publishing-panel__sublabel">
-				Unpublish at (optional)
-				<input type="datetime-local" bind:value={unpublishAt} />
-			</label>
+			{#if supportsUnpublish}
+				<label class="iikiti-publishing-panel__sublabel">
+					Unpublish at (optional)
+					<input type="datetime-local" bind:value={unpublishAt} />
+				</label>
+			{/if}
 			<div class="iikiti-publishing-panel__row">
-				<button type="submit" class="iikiti-publishing-panel__btn" disabled={busy || !publishAt}>
-					Set schedule
+				<button type="submit" class="iikiti-publishing-panel__btn" disabled={busy || !canSubmitSchedule}>
+					{status.lifecycleState === 'scheduled' ? 'Update schedule' : 'Set schedule'}
 				</button>
 				{#if status.publishAt}
-					<button type="button" class="iikiti-publishing-panel__btn" disabled={busy} onclick={() => runAction(cancelPublishingSchedule)}>
-						Cancel
+					<button type="button" class="iikiti-publishing-panel__btn" disabled={busy} onclick={() => runAction(() => cancelPublishingSchedule('all'))}>
+						Cancel schedule
+					</button>
+				{:else if status.unpublishAt}
+					<button type="button" class="iikiti-publishing-panel__btn" disabled={busy} onclick={() => runAction(() => cancelPublishingSchedule('unpublish'))}>
+						Clear unpublish
 					</button>
 				{/if}
 			</div>
@@ -184,6 +221,19 @@
 	.iikiti-publishing-badge[data-live='true'] {
 		background: #dcfce7;
 		color: #166534;
+	}
+	.iikiti-publishing-panel__alert {
+		padding: 8px 10px;
+		border-radius: 6px;
+		background: #fee2e2;
+		color: #991b1b;
+		font-size: 0.8rem;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.iikiti-publishing-panel__meta {
+		opacity: 0.85;
 	}
 	.iikiti-publishing-panel__field,
 	.iikiti-publishing-panel__schedule {

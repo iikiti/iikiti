@@ -16,6 +16,7 @@ use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Mcp\McpApiEndpointCatalog;
 use iikiti\CMS\Registry\SiteRegistry;
@@ -89,11 +90,14 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 
 		foreach ([
 			'GET /api/content/publishing/scheduled',
+			'POST /api/content/publishing/bulk/schedule',
+			'POST /api/content/publishing/bulk/cancel-schedule',
 			'GET /api/content/publishing/{type}/{id}',
 			'POST /api/content/publishing/{type}/{id}/workflow',
 			'POST /api/content/publishing/{type}/{id}/transitions/{transition}',
 			'POST /api/content/publishing/{type}/{id}/schedule',
 			'DELETE /api/content/publishing/{type}/{id}/schedule',
+			'POST /api/content/publishing/{type}/{id}/schedule/retry',
 			'POST /api/content/publishing/{type}/{id}/reopen',
 			'GET /api/content/previews/{type}/{id}',
 			'POST /api/content/previews/{type}/{id}',
@@ -266,6 +270,235 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 		$publishingManager = self::getService(ContentPublishingManager::class);
 		$afterUnpublish = $publishingManager->getStatus('page', $pageId, $adminUser);
 		self::assertFalse($afterUnpublish['isLive']);
+	}
+
+	public function testScheduledRescheduleBulkRetryAndDigitalAssetTenantIsolation(): void
+	{
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+		$app = new Application();
+		$app->setSiteId(0);
+		$app->setCreatorId(0);
+		$app->setCreatedDate($now);
+		$app->setProperties(new ArrayCollection());
+		$app->setProperty('name', 'sched-app');
+		$this->entityManager->persist($app);
+		$this->entityManager->flush();
+		$this->createdIds[] = (int) $app->getId();
+
+		$hostA = 'sched-a-'.bin2hex(random_bytes(4)).'.example.test';
+		$siteA = new Site();
+		$siteA->setSiteId(0);
+		$siteA->setCreatorId(0);
+		$siteA->setCreatedDate($now);
+		$siteA->setProperties(new ArrayCollection());
+		$siteA->setProperty(Site::DOMAIN_PROPERTY_KEY, $hostA);
+		$siteA->setProperty('application', $app->getId());
+		$this->entityManager->persist($siteA);
+
+		$hostB = 'sched-b-'.bin2hex(random_bytes(4)).'.example.test';
+		$siteB = new Site();
+		$siteB->setSiteId(0);
+		$siteB->setCreatorId(0);
+		$siteB->setCreatedDate($now);
+		$siteB->setProperties(new ArrayCollection());
+		$siteB->setProperty(Site::DOMAIN_PROPERTY_KEY, $hostB);
+		$siteB->setProperty('application', $app->getId());
+		$this->entityManager->persist($siteB);
+		$this->entityManager->flush();
+
+		$siteAId = (int) $siteA->getId();
+		$siteBId = (int) $siteB->getId();
+		$this->createdIds[] = $siteAId;
+		$this->createdIds[] = $siteBId;
+		$this->createdSiteIds[] = $siteAId;
+		$this->createdSiteIds[] = $siteBId;
+
+		$partitions = new SitePartitionManager($this->connection, new DatabaseTableNameResolver($this->connection, self::SCHEMA));
+		$partitions->ensurePartition('objects', $siteAId, $now);
+		$partitions->ensurePartition('content_revisions', $siteAId, $now);
+
+		[$siteAAuthor, $siteAAuthorToken] = $this->createUserWithToken('sched-sitea-author', ['ROLE_USER', 'ROLE_EDITOR'], $siteAId);
+		[$siteAAdmin, $siteAAdminToken] = $this->createUserWithToken('sched-sitea-admin', ['ROLE_ADMIN'], $siteAId);
+
+		// Create a page on Site A, submit as author, approve as admin, schedule, reschedule in-place, and scoped-cancel unpublishAt.
+		$page = new Page();
+		$page->setSiteId($siteAId);
+		$page->setCreatorId((int) $siteAAuthor->getId());
+		$page->setCreatedDate($now);
+		$page->setProperties(new ArrayCollection());
+		$page->setProperty('title', 'Scheduled Landing Page');
+		$page->setProperty('slug', 'scheduled-landing');
+		$this->entityManager->persist($page);
+		$this->entityManager->flush();
+		$pageId = (int) $page->getId();
+		$this->createdIds[] = $pageId;
+
+		$this->client->request('POST', '/api/content/publishing/page/'.$pageId.'/transitions/submit_for_review', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAuthorToken, 'CONTENT_TYPE' => 'application/json'], '{}');
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+
+		$this->client->request('POST', '/api/content/publishing/page/'.$pageId.'/transitions/approve', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken, 'CONTENT_TYPE' => 'application/json'], '{}');
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+
+		$t1 = $now->modify('+2 hours')->format(\DateTimeInterface::ATOM);
+		$t2 = $now->modify('+4 hours')->format(\DateTimeInterface::ATOM);
+		$this->client->request('POST', '/api/content/publishing/page/'.$pageId.'/schedule', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken, 'CONTENT_TYPE' => 'application/json'], json_encode(['publishAt' => $t1, 'unpublishAt' => $t2], JSON_THROW_ON_ERROR));
+		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+		$sched = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertSame('scheduled', $sched['lifecycleState']);
+
+		// In-place reschedule
+		$t3 = $now->modify('+3 hours')->format(\DateTimeInterface::ATOM);
+		$this->client->request('POST', '/api/content/publishing/page/'.$pageId.'/schedule', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken, 'CONTENT_TYPE' => 'application/json'], json_encode(['publishAt' => $t3, 'unpublishAt' => $t2], JSON_THROW_ON_ERROR));
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+		$resched = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertSame('scheduled', $resched['lifecycleState']);
+
+		// Non-publisher (ROLE_USER without publish permission) is blocked (403) from cancelling schedule
+		[$siteAContributor, $siteAContributorToken] = $this->createUserWithToken('sched-sitea-contrib', ['ROLE_USER'], $siteAId);
+		$this->client->request('DELETE', '/api/content/publishing/page/'.$pageId.'/schedule?target=unpublish', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAContributorToken]);
+		self::assertSame(403, $this->client->getResponse()->getStatusCode());
+
+		// Scoped cancel ?target=unpublish keeps `scheduled` state and clears context so publish_now does not resurrect unpublishAt
+		$this->client->request('DELETE', '/api/content/publishing/page/'.$pageId.'/schedule?target=unpublish', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken]);
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+		$afterScoped = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertSame('scheduled', $afterScoped['lifecycleState']);
+		self::assertNotNull($afterScoped['publishAt']);
+		self::assertNull($afterScoped['unpublishAt']);
+
+		// GET /api/content/publishing/scheduled returns { items, total, filters } with enriched title
+		$this->client->request('GET', '/api/content/publishing/scheduled?siteId='.$siteAId, [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken]);
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+		$listPayload = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertArrayHasKey('items', $listPayload);
+		self::assertGreaterThanOrEqual(1, $listPayload['total']);
+		self::assertSame('Scheduled Landing Page', $listPayload['items'][0]['title']);
+
+		// Cross-site query as global admin from hostB still resolves Site A's title (loadTargetMetadata bypasses site filter)
+		[$globalAdmin, $globalAdminToken] = $this->createUserWithToken('sched-global-admin', ['ROLE_SUPER_ADMIN']);
+		$this->client->request('GET', '/api/content/publishing/scheduled?siteId='.$siteAId, [], [], ['HTTP_HOST' => $hostB, 'HTTP_X_AUTH_TOKEN' => $globalAdminToken]);
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+		$crossSiteList = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertSame('Scheduled Landing Page', $crossSiteList['items'][0]['title']);
+
+		// Bulk cancel with 1 valid + 1 non-existent item returns partial success
+		$this->client->request('POST', '/api/content/publishing/bulk/cancel-schedule', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken, 'CONTENT_TYPE' => 'application/json'], json_encode([
+			'items' => [
+				['objectType' => 'page', 'objectId' => 999999999],
+				['objectType' => 'page', 'objectId' => $pageId],
+			],
+			'target' => 'all',
+		], JSON_THROW_ON_ERROR));
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+		$bulkCancel = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertSame(1, $bulkCancel['summary']['succeeded']);
+		self::assertSame(1, $bulkCancel['summary']['failed']);
+
+		// Publish now (after cancel_schedule -> approved) does NOT resurrect cleared unpublishAt
+		$this->client->request('POST', '/api/content/publishing/page/'.$pageId.'/transitions/publish_now', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken, 'CONTENT_TYPE' => 'application/json'], '{}');
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+		$publishedPage = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertTrue($publishedPage['isLive']);
+		self::assertNull($publishedPage['unpublishAt']);
+
+		// Standalone unpublishAt on live page via bulk/schedule + pending_unpublish filter
+		$t4 = $now->modify('+5 hours')->format(\DateTimeInterface::ATOM);
+		$this->client->request('POST', '/api/content/publishing/bulk/schedule', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken, 'CONTENT_TYPE' => 'application/json'], json_encode([
+			'items' => [['objectType' => 'page', 'objectId' => $pageId]],
+			'publishAt' => null,
+			'unpublishAt' => $t4,
+		], JSON_THROW_ON_ERROR));
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+		$bulkSched = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertSame(1, $bulkSched['summary']['succeeded']);
+
+		$this->client->request('GET', '/api/content/publishing/scheduled?siteId='.$siteAId.'&status=pending_unpublish', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken]);
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+		$pendingUnpub = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertSame(1, $pendingUnpub['total']);
+
+		// Simulate halted unpublish and verify retry endpoint with runNow: true resets & executes it
+		$this->connection->executeStatement(
+			sprintf('UPDATE %s.content_publishing_states SET schedule_attempts = 5, schedule_last_error = :err, unpublish_at = :past WHERE object_id = :id', self::SCHEMA),
+			['err' => 'Simulated halt', 'past' => $now->modify('-1 minute')->format('Y-m-d H:i:sP'), 'id' => $pageId],
+		);
+		$this->client->request('POST', '/api/content/publishing/page/'.$pageId.'/schedule/retry', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken, 'CONTENT_TYPE' => 'application/json'], json_encode(['runNow' => true], JSON_THROW_ON_ERROR));
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+		$retried = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertFalse($retried['isLive']);
+		self::assertSame(0, $retried['scheduleAttempts']);
+
+		// DigitalAsset tenant isolation:
+		$this->connection->executeStatement('SET search_path TO '.self::SCHEMA.', public');
+		$managedSiteA = $this->entityManager->find(Site::class, $siteAId);
+		$managedSiteB = $this->entityManager->find(Site::class, $siteBId);
+		self::assertInstanceOf(Site::class, $managedSiteA);
+		self::assertInstanceOf(Site::class, $managedSiteB);
+
+		// (a) Asset granted solely to Site A can be scheduled & published by Site A admin
+		$assetA = new UploadedDigitalAsset(
+			'asset-a-title',
+			'image/png',
+			'pub-a-'.bin2hex(random_bytes(8)),
+		);
+		$assetA->setSite($managedSiteA);
+		$assetA->setCreatorId((int) $siteAAdmin->getId());
+		$assetA->setCreatedDate($now);
+		$assetA->setProperties(new ArrayCollection());
+		$assetA->setAccessSites([$managedSiteA]);
+		$this->entityManager->persist($assetA);
+
+		// (b) Asset granted to both Site A and Site B must be blocked (403) for Site A-only admin
+		$assetAB = new UploadedDigitalAsset(
+			'asset-ab-title',
+			'image/png',
+			'pub-ab-'.bin2hex(random_bytes(8)),
+		);
+		$assetAB->setSite($managedSiteA);
+		$assetAB->setCreatorId((int) $siteAAdmin->getId());
+		$assetAB->setCreatedDate($now);
+		$assetAB->setProperties(new ArrayCollection());
+		$assetAB->setAccessSites([$managedSiteA, $managedSiteB]);
+		$this->entityManager->persist($assetAB);
+		$this->entityManager->flush();
+
+		$assetAId = (int) $assetA->getId();
+		$assetABId = (int) $assetAB->getId();
+		$this->createdIds[] = $assetAId;
+		$this->createdIds[] = $assetABId;
+
+		// Single-site asset -> Site A admin can schedule & publish_now
+		$this->client->request('POST', '/api/content/publishing/digital_asset/'.$assetAId.'/transitions/publish_now', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken, 'CONTENT_TYPE' => 'application/json'], '{}');
+		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+		$assetPub = json_decode((string) $this->client->getResponse()->getContent(), true);
+		self::assertTrue($assetPub['isLive']);
+
+		// Verify objects.is_published stays NULL while asset_visibility is 'public'
+		$row = $this->connection->fetchAssociative(
+			sprintf('SELECT is_published, asset_visibility FROM %s.object_lookup WHERE id = :id', self::SCHEMA),
+			['id' => $assetAId],
+		);
+		self::assertIsArray($row);
+		self::assertNull($row['is_published']);
+		self::assertSame('public', $row['asset_visibility']);
+
+		// Multi-site asset -> Site A-only admin is blocked with 403 and excluded from Site A scheduled queue
+		$this->client->request('POST', '/api/content/publishing/digital_asset/'.$assetABId.'/transitions/publish_now', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken, 'CONTENT_TYPE' => 'application/json'], '{}');
+		self::assertSame(403, $this->client->getResponse()->getStatusCode());
+
+		$this->connection->executeStatement(
+			sprintf(
+				'INSERT INTO %s.content_publishing_states (object_id, object_type, site_id, lifecycle_state, is_live, publish_at, lock_version, created_at, updated_at) '.
+				"VALUES (:id, 'digital_asset', 0, 'scheduled', false, :pub, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (object_id) DO NOTHING",
+				self::SCHEMA,
+			),
+			['id' => $assetABId, 'pub' => $now->modify('+2 hours')->format('Y-m-d H:i:sP')],
+		);
+		$this->client->request('GET', '/api/content/publishing/scheduled?siteId='.$siteAId.'&objectType=digital_asset', [], [], ['HTTP_HOST' => $hostA, 'HTTP_X_AUTH_TOKEN' => $siteAAdminToken]);
+		self::assertSame(200, $this->client->getResponse()->getStatusCode());
+		$assetQueue = json_decode((string) $this->client->getResponse()->getContent(), true);
+		$queuedAssetIds = array_column($assetQueue['items'] ?? [], 'objectId');
+		self::assertNotContains($assetABId, $queuedAssetIds);
 	}
 
 	/**

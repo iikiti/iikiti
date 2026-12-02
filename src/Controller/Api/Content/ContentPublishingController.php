@@ -9,12 +9,15 @@ use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Publishing\ContentPublishingTypeRegistry;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Exception\DigitalAssetPublishBlockedException;
 use iikiti\CMS\Registry\SiteRegistry;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -39,7 +42,7 @@ class ContentPublishingController extends AppController
 		$siteIdParam = $request->query->get('siteId');
 		$siteId = null;
 		if (null !== $siteIdParam && '' !== $siteIdParam) {
-			$siteId = filter_var($siteIdParam, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+			$siteId = filter_var($siteIdParam, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 			if (false === $siteId) {
 				return $this->json(['error' => 'Invalid siteId filter'], Response::HTTP_BAD_REQUEST);
 			}
@@ -53,11 +56,78 @@ class ContentPublishingController extends AppController
 		$status = $request->query->get('status');
 		$status = is_string($status) && '' !== trim($status) ? trim($status) : null;
 
+		$haltedParam = $request->query->get('halted');
+		$halted = null;
+		if (null !== $haltedParam && '' !== $haltedParam) {
+			$halted = filter_var($haltedParam, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+		}
+
+		$search = $request->query->get('search');
+		$search = is_string($search) && '' !== trim($search) ? trim($search) : null;
+
 		$limitParam = $request->query->get('limit', '100');
 		$limit = ctype_digit($limitParam) ? max(1, min(200, (int) $limitParam)) : 100;
 
 		return $this->runGuarded(fn (): JsonResponse => $this->json(
-			$manager->listScheduled($user, $siteId, $objectType, $status, $limit),
+			$manager->listScheduled($user, $siteId, $objectType, $status, $halted, $search, $limit),
+		));
+	}
+
+	#[Route('/bulk/schedule', name: 'api_content_publishing_bulk_schedule', methods: ['POST'])]
+	public function bulkSchedule(Request $request, ContentPublishingManager $manager): JsonResponse
+	{
+		$user = $this->getUser();
+		if (!$user instanceof User) {
+			return $this->json(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
+		}
+
+		$payload = $this->payload($request);
+		$items = $this->normalizeBulkItems($payload['items'] ?? null);
+		if (null === $items) {
+			return $this->json(['error' => 'items must be a non-empty list of {objectType, objectId} objects (max 100)'], Response::HTTP_BAD_REQUEST);
+		}
+
+		$publishAt = $payload['publishAt'] ?? null;
+		if (null !== $publishAt && !is_string($publishAt)) {
+			return $this->json(['error' => 'publishAt must be an ISO-8601 datetime string or null'], Response::HTTP_BAD_REQUEST);
+		}
+		$unpublishAt = $payload['unpublishAt'] ?? null;
+		if (null !== $unpublishAt && !is_string($unpublishAt)) {
+			return $this->json(['error' => 'unpublishAt must be an ISO-8601 datetime string or null'], Response::HTTP_BAD_REQUEST);
+		}
+
+		$normalizedPublishAt = null !== $publishAt && '' !== trim($publishAt) ? trim($publishAt) : null;
+		$normalizedUnpublishAt = null !== $unpublishAt && '' !== trim($unpublishAt) ? trim($unpublishAt) : null;
+		if (null === $normalizedPublishAt && null === $normalizedUnpublishAt) {
+			return $this->json(['error' => 'At least one of publishAt or unpublishAt is required'], Response::HTTP_BAD_REQUEST);
+		}
+
+		return $this->runGuarded(fn (): JsonResponse => $this->json(
+			$manager->bulkSchedule($items, $normalizedPublishAt, $normalizedUnpublishAt, $user),
+		));
+	}
+
+	#[Route('/bulk/cancel-schedule', name: 'api_content_publishing_bulk_cancel_schedule', methods: ['POST'])]
+	public function bulkCancelSchedule(Request $request, ContentPublishingManager $manager): JsonResponse
+	{
+		$user = $this->getUser();
+		if (!$user instanceof User) {
+			return $this->json(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
+		}
+
+		$payload = $this->payload($request);
+		$items = $this->normalizeBulkItems($payload['items'] ?? null);
+		if (null === $items) {
+			return $this->json(['error' => 'items must be a non-empty list of {objectType, objectId} objects (max 100)'], Response::HTTP_BAD_REQUEST);
+		}
+
+		$target = is_string($payload['target'] ?? null) && '' !== trim($payload['target']) ? trim($payload['target']) : 'all';
+		if (!in_array($target, ['all', 'publish', 'unpublish'], true)) {
+			return $this->json(['error' => 'target must be one of: all, publish, unpublish'], Response::HTTP_BAD_REQUEST);
+		}
+
+		return $this->runGuarded(fn (): JsonResponse => $this->json(
+			$manager->bulkCancelSchedule($items, $target, $user),
 		));
 	}
 
@@ -72,7 +142,7 @@ class ContentPublishingController extends AppController
 		if (!$user instanceof User) {
 			return $this->json(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
 		}
-		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($type)) {
+		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($types->normalizeTypeAlias($type))) {
 			return $this->json(['error' => 'Publishable target not found'], Response::HTTP_NOT_FOUND);
 		}
 
@@ -93,7 +163,7 @@ class ContentPublishingController extends AppController
 		if (!$user instanceof User) {
 			return $this->json(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
 		}
-		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($type)) {
+		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($types->normalizeTypeAlias($type))) {
 			return $this->json(['error' => 'Publishable target not found'], Response::HTTP_NOT_FOUND);
 		}
 
@@ -121,7 +191,7 @@ class ContentPublishingController extends AppController
 		if (!$user instanceof User) {
 			return $this->json(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
 		}
-		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($type)) {
+		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($types->normalizeTypeAlias($type))) {
 			return $this->json(['error' => 'Publishable target not found'], Response::HTTP_NOT_FOUND);
 		}
 
@@ -144,27 +214,34 @@ class ContentPublishingController extends AppController
 		if (!$user instanceof User) {
 			return $this->json(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
 		}
-		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($type)) {
+		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($types->normalizeTypeAlias($type))) {
 			return $this->json(['error' => 'Publishable target not found'], Response::HTTP_NOT_FOUND);
 		}
 
 		$payload = $this->payload($request);
 		$publishAt = $payload['publishAt'] ?? null;
-		if (!is_string($publishAt) || '' === trim($publishAt)) {
-			return $this->json(['error' => 'publishAt is required and must be an ISO-8601 datetime string'], Response::HTTP_BAD_REQUEST);
+		if (null !== $publishAt && !is_string($publishAt)) {
+			return $this->json(['error' => 'publishAt must be an ISO-8601 datetime string or null'], Response::HTTP_BAD_REQUEST);
 		}
 		$unpublishAt = $payload['unpublishAt'] ?? null;
 		if (null !== $unpublishAt && !is_string($unpublishAt)) {
 			return $this->json(['error' => 'unpublishAt must be an ISO-8601 datetime string or null'], Response::HTTP_BAD_REQUEST);
 		}
 
+		$normalizedPublishAt = null !== $publishAt && '' !== trim($publishAt) ? trim($publishAt) : null;
+		$normalizedUnpublishAt = null !== $unpublishAt && '' !== trim($unpublishAt) ? trim($unpublishAt) : null;
+		if (null === $normalizedPublishAt && null === $normalizedUnpublishAt) {
+			return $this->json(['error' => 'At least one of publishAt or unpublishAt is required'], Response::HTTP_BAD_REQUEST);
+		}
+
 		return $this->runGuarded(fn (): JsonResponse => $this->json(
-			$manager->schedule($type, $targetId, trim($publishAt), null !== $unpublishAt && '' !== trim($unpublishAt) ? trim($unpublishAt) : null, $user),
+			$manager->schedule($type, $targetId, $normalizedPublishAt, $normalizedUnpublishAt, $user),
 		));
 	}
 
 	#[Route('/{type}/{id}/schedule', name: 'api_content_publishing_cancel_schedule', methods: ['DELETE'], requirements: ['id' => '\d+'])]
 	public function cancelSchedule(
+		Request $request,
 		string $type,
 		string $id,
 		ContentPublishingManager $manager,
@@ -174,12 +251,39 @@ class ContentPublishingController extends AppController
 		if (!$user instanceof User) {
 			return $this->json(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
 		}
-		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($type)) {
+		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($types->normalizeTypeAlias($type))) {
 			return $this->json(['error' => 'Publishable target not found'], Response::HTTP_NOT_FOUND);
 		}
 
+		$targetParam = $request->query->get('target', 'all');
+		$target = '' !== trim($targetParam) ? trim($targetParam) : 'all';
+
 		return $this->runGuarded(fn (): JsonResponse => $this->json(
-			$manager->cancelSchedule($type, $targetId, $user),
+			$manager->cancelSchedule($type, $targetId, $user, $target),
+		));
+	}
+
+	#[Route('/{type}/{id}/schedule/retry', name: 'api_content_publishing_retry_schedule', methods: ['POST'], requirements: ['id' => '\d+'])]
+	public function retrySchedule(
+		Request $request,
+		string $type,
+		string $id,
+		ContentPublishingManager $manager,
+		ContentPublishingTypeRegistry $types,
+	): JsonResponse {
+		$user = $this->getUser();
+		if (!$user instanceof User) {
+			return $this->json(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
+		}
+		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($types->normalizeTypeAlias($type))) {
+			return $this->json(['error' => 'Publishable target not found'], Response::HTTP_NOT_FOUND);
+		}
+
+		$payload = $this->payload($request);
+		$runNow = (bool) ($payload['runNow'] ?? false);
+
+		return $this->runGuarded(fn (): JsonResponse => $this->json(
+			$manager->retrySchedule($type, $targetId, $runNow, $user),
 		));
 	}
 
@@ -194,7 +298,7 @@ class ContentPublishingController extends AppController
 		if (!$user instanceof User) {
 			return $this->json(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
 		}
-		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($type)) {
+		if (null === ($targetId = $this->positiveInt($id)) || !$types->has($types->normalizeTypeAlias($type))) {
 			return $this->json(['error' => 'Publishable target not found'], Response::HTTP_NOT_FOUND);
 		}
 
@@ -214,6 +318,12 @@ class ContentPublishingController extends AppController
 			$msg = $e->getMessage();
 
 			return $this->json(['error' => '' !== $msg ? $msg : 'Forbidden'], Response::HTTP_FORBIDDEN);
+		} catch (DigitalAssetPublishBlockedException $e) {
+			return $this->json(['error' => $e->getMessage(), 'details' => $e->getDetails()], Response::HTTP_UNPROCESSABLE_ENTITY);
+		} catch (BadRequestHttpException $e) {
+			return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+		} catch (ConflictHttpException $e) {
+			return $this->json(['error' => $e->getMessage()], Response::HTTP_CONFLICT);
 		} catch (\InvalidArgumentException $e) {
 			return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (\LogicException $e) {
@@ -221,6 +331,35 @@ class ContentPublishingController extends AppController
 		} catch (OptimisticLockException) {
 			return $this->json(['error' => 'Stale update: the publishing workflow state changed concurrently.'], Response::HTTP_CONFLICT);
 		}
+	}
+
+	/** @return list<array{objectType:string,objectId:int}>|null */
+	private function normalizeBulkItems(mixed $raw): ?array
+	{
+		if (!is_array($raw) || [] === $raw || count($raw) > 100) {
+			return null;
+		}
+		$items = [];
+		foreach ($raw as $entry) {
+			if (!is_array($entry)) {
+				return null;
+			}
+			$objectType = $entry['objectType'] ?? null;
+			$objectId = $entry['objectId'] ?? null;
+			if (!is_string($objectType) || '' === trim($objectType) || !is_scalar($objectId)) {
+				return null;
+			}
+			$validatedId = $this->positiveInt((string) $objectId);
+			if (null === $validatedId) {
+				return null;
+			}
+			$items[] = [
+				'objectType' => trim($objectType),
+				'objectId' => $validatedId,
+			];
+		}
+
+		return $items;
 	}
 
 	private function positiveInt(string $raw): ?int

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Content\Publishing;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Content\ContentPublishingState;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Site;
@@ -33,7 +34,10 @@ final readonly class ContentPublishingStateSynchronizer
 
 		$isLive = $subject->typeDefinition->publishOnCreate;
 		$initialState = $isLive ? 'published' : 'draft';
-		if (!$subject->object instanceof Site && null !== $subject->object->isPublished()) {
+		if ($subject->object instanceof AbstractDigitalAsset) {
+			$isLive = AbstractDigitalAsset::VISIBILITY_PUBLIC === $subject->object->getVisibility();
+			$initialState = $subject->object->getPublishState() ?? ($isLive ? 'published' : 'draft');
+		} elseif (!$subject->object instanceof Site && null !== $subject->object->isPublished()) {
 			$isLive = $subject->object->isPublished();
 			$initialState = $subject->object->getPublishState() ?? ($isLive ? 'published' : 'draft');
 		}
@@ -56,12 +60,14 @@ final readonly class ContentPublishingStateSynchronizer
 			$state->setActiveWorkflowInstance($instance);
 		}
 
-		// Site keeps is_published = NULL so host routing is never filtered out.
+		// Site and AbstractDigitalAsset keep is_published = NULL so PublishedObjectFilter never interferes.
 		if ($subject->object instanceof Site) {
 			return;
 		}
 
-		$subject->object->setIsPublished($state->isLive());
+		if (!$subject->object instanceof AbstractDigitalAsset) {
+			$subject->object->setIsPublished($state->isLive());
+		}
 		$subject->object->setPublishState($state->getLifecycleState());
 		$subject->object->setPublishAt($state->getPublishAt());
 		$subject->object->setUnpublishAt($state->getUnpublishAt());
