@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\Extension\Redirects\Audit;
+
+use iikiti\CMS\Audit\AuditActionProviderInterface;
+
+final class RedirectsAuditActionProvider implements AuditActionProviderInterface
+{
+	/**
+	 * @return list<string>
+	 */
+	#[\Override]
+	public function getAuditActions(): array
+	{
+		return [
+			'redirect_create',
+			'redirect_update',
+			'redirect_delete',
+			'redirect_import',
+			'redirect_auto_create',
+			'not_found_clear',
+			'not_found_resolve',
+			'redirect_settings_update',
+		];
+	}
+}

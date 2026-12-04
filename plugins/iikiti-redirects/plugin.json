@@ -1,0 +1,22 @@
+{
+  "name": "URL Redirect Manager & 404 Monitor",
+  "slug": "iikiti-redirects",
+  "namespace": "iikiti\\Extension\\Redirects",
+  "bundle_class": "iikiti\\Extension\\Redirects\\RedirectsBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "default_on",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Site-scoped URL redirect registry (301/302/410, exact/prefix/regex), automatic 301 redirects on page slug/path changes, and bounded 404 hit tracking.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  }
+}

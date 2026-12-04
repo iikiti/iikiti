@@ -62,5 +62,10 @@
 		"entry": "./plugins/iikiti-dam-enrichment/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-dam-enrichment/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-redirects/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-redirects/public/dist",
+		"filename": "admin.js"
 	}
 ]

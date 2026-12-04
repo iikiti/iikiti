@@ -53,6 +53,7 @@ class ObjectController extends AppController
 		name: 'page',
 		requirements: ['path' => '(?!admin(?:/|$)|api(?:/|$)|_profiler(?:/|$)|_wdt(?:/|$)|_editor(?:/|$)|_preview(?:/|$)|_fragments(?:/|$)|_firewall(?:/|$)|plugin-assets(?:/|$)|mfa(?:/|$)|forms(?:/|$)|\.well-known(?:/|$)|favicon\.ico$|sitemap\.xml$|robots\.txt$|login$|logout$|register$).+'],
 		methods: ['GET', 'HEAD'],
+		options: ['redirect_optout' => true],
 		priority: -100,
 	)]
 	public function page(Request $request, string $path): Response

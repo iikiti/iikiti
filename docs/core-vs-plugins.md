@@ -49,6 +49,7 @@ Monorepo plugins share root `composer.json` PSR-4 autoloading and `package.json`
 | `iikiti-custom-css` | `default_on` | `site` | Scoped/sanitized `CustomCssCompiler` and CodeMirror `CssCodeControl` editor field. |
 | `iikiti-forms` | `default_on` | `site` | Form block family (`form`, `fieldset`, `legend`, controls), hierarchy rules, multi-step workflow engine. |
 | `iikiti-semantic-search` | `opt_in` | `application` | Optional `pgvector` + PostgreSQL FTS hybrid RRF search engine (`postgresql_hybrid`), pluggable embedding providers, opt-in DAM image captioning, and admin dashboard. |
+| `iikiti-redirects` | `default_on` | `site` | Site-scoped URL redirect registry (`301`/`302`/`410`, exact/prefix/regex), automatic 301 creation on Page path changes, bounded 404 monitor, Admin UI, and CLI. |
 
 *(Additional subsystems such as Asset Minification, WAF/Firewall, MCP API Server, and Search Engines follow the same pattern in dedicated roadmap phases.)*
 

@@ -8,8 +8,10 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\Page;
+use iikiti\CMS\Event\PagePathsChangedEvent;
 use iikiti\CMS\Repository\Object\PageRepository;
 use iikiti\CMS\Web\Routing\ReservedRoutePrefixRegistry;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Maintains hierarchical `page_path` values, parent/cycle/depth invariants
@@ -25,6 +27,7 @@ final readonly class PagePathManager
 		private PageRepository $pages,
 		private ReservedRoutePrefixRegistry $reservedPrefixes,
 		private DatabaseTableNameResolver $tableNames,
+		private ?EventDispatcherInterface $eventDispatcher = null,
 	) {
 	}
 
@@ -71,7 +74,7 @@ final readonly class PagePathManager
 		return $depth;
 	}
 
-	public function syncPageAndDescendants(Page $page): void
+	public function syncPageAndDescendants(Page $page, bool $emitEvents = true): void
 	{
 		$siteId = (int) $page->getSiteId();
 		$slug = $this->validateSlugSegment($page->getSlug() ?? '');
@@ -95,16 +98,35 @@ final readonly class PagePathManager
 			throw new \InvalidArgumentException(sprintf('Path "%s" uses a reserved route prefix.', $fullPath));
 		}
 
-		$this->entityManager->getConnection()->transactional(function () use ($page, $slug, $fullPath, $siteId, $pageDepth): void {
+		/** @var list<array{pageId: int, oldPath: string, newPath: string}> $changes */
+		$changes = [];
+
+		$this->entityManager->getConnection()->transactional(function () use ($page, $slug, $fullPath, $siteId, $pageDepth, &$changes): void {
+			$existingPageId = $page->getId();
+			$oldPath = null !== $existingPageId ? $this->fetchPersistedRoutePath((int) $existingPageId, $page->getPagePath()) : null;
+
 			$page->setProperty('slug', $slug);
 			$page->setPagePath($fullPath);
 			$this->entityManager->persist($page);
 			$this->entityManager->flush();
 
-			$this->upsertRoutePath($siteId, (int) $page->getId(), $fullPath);
-			$this->syncChildren((int) $page->getId(), $fullPath, $siteId, $pageDepth + 1);
+			$pageId = (int) $page->getId();
+			$this->upsertRoutePath($siteId, $pageId, $fullPath);
+			if (null !== $oldPath && '' !== $oldPath && $oldPath !== $fullPath) {
+				$changes[] = [
+					'pageId' => $pageId,
+					'oldPath' => $oldPath,
+					'newPath' => $fullPath,
+				];
+			}
+
+			$this->syncChildren($pageId, $fullPath, $siteId, $pageDepth + 1, $changes);
 			$this->entityManager->flush();
 		});
+
+		if ($emitEvents && [] !== $changes) {
+			$this->eventDispatcher?->dispatch(new PagePathsChangedEvent($siteId, $changes));
+		}
 	}
 
 	public function rebuildAllForSite(?int $siteId = null): int
@@ -125,7 +147,7 @@ final readonly class PagePathManager
 				$root->setParentId(null);
 			}
 			if (null !== $root->getSlug()) {
-				$this->syncPageAndDescendants($root);
+				$this->syncPageAndDescendants($root, emitEvents: false);
 				++$count;
 			}
 		}
@@ -133,7 +155,10 @@ final readonly class PagePathManager
 		return $count;
 	}
 
-	private function syncChildren(int $parentId, string $parentPath, int $siteId, int $depth): void
+	/**
+	 * @param list<array{pageId: int, oldPath: string, newPath: string}> $changes
+	 */
+	private function syncChildren(int $parentId, string $parentPath, int $siteId, int $depth, array &$changes): void
 	{
 		if ($depth > self::MAX_DEPTH) {
 			throw new \InvalidArgumentException(sprintf('Page hierarchy depth cannot exceed %d levels.', self::MAX_DEPTH));
@@ -153,11 +178,36 @@ final readonly class PagePathManager
 			if (strlen($childPath) > 512) {
 				throw new \InvalidArgumentException('Descendant page path cannot exceed 512 characters.');
 			}
+			$childId = (int) $child->getId();
+			$oldChildPath = $this->fetchPersistedRoutePath($childId, $child->getPagePath());
 			$child->setPagePath($childPath);
 			$this->entityManager->persist($child);
-			$this->upsertRoutePath($siteId, (int) $child->getId(), $childPath);
-			$this->syncChildren((int) $child->getId(), $childPath, $siteId, $depth + 1);
+			$this->upsertRoutePath($siteId, $childId, $childPath);
+			if (null !== $oldChildPath && '' !== $oldChildPath && $oldChildPath !== $childPath) {
+				$changes[] = [
+					'pageId' => $childId,
+					'oldPath' => $oldChildPath,
+					'newPath' => $childPath,
+				];
+			}
+			$this->syncChildren($childId, $childPath, $siteId, $depth + 1, $changes);
 		}
+	}
+
+	private function fetchPersistedRoutePath(int $pageId, ?string $fallbackPagePath): ?string
+	{
+		$existing = $this->entityManager->getConnection()->fetchOne(
+			$this->tableNames->qualifySql('SELECT path FROM page_route_paths WHERE page_id = :pageId LIMIT 1'),
+			['pageId' => $pageId],
+		);
+		if (is_string($existing) && '' !== trim($existing, '/')) {
+			return trim($existing, '/');
+		}
+		if (null !== $fallbackPagePath && '' !== trim($fallbackPagePath, '/')) {
+			return trim($fallbackPagePath, '/');
+		}
+
+		return null;
 	}
 
 	private function upsertRoutePath(int $siteId, int $pageId, string $path): void

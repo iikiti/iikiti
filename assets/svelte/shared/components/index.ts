@@ -34,6 +34,13 @@ export { default as FormField } from './FormField.svelte';
 export { default as TextInput } from './TextInput.svelte';
 export { default as TextareaInput } from './TextareaInput.svelte';
 export { default as SelectInput } from './SelectInput.svelte';
+export { default as SearchableSelect } from './SearchableSelect.svelte';
+export {
+	filterSearchableOptions,
+	groupSearchableOptions,
+	type SearchableSelectOption,
+	type GroupedSearchableOptions,
+} from '../lib/searchableSelect.ts';
 export { default as CheckboxInput } from './CheckboxInput.svelte';
 export { default as ToggleInput } from './ToggleInput.svelte';
 export { default as Popover } from './Popover.svelte';

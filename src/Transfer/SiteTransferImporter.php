@@ -29,6 +29,7 @@ use iikiti\CMS\Entity\Object\TaxonomyTerm;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Event\SiteTransferTableRowImportedEvent;
 use iikiti\CMS\Query\Identifier\Table;
 use iikiti\CMS\Query\PostgreSQLQueryBuilder;
 use iikiti\CMS\Query\QueryBuilderFactory;
@@ -39,6 +40,7 @@ use iikiti\CMS\Storage\AssetMimeTypeRegistry;
 use iikiti\CMS\Storage\AssetStorageInterface;
 use iikiti\CMS\Storage\CoreAssetMimeTypeProvider;
 use iikiti\CMS\Web\Taxonomy\TaxonomyService;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 final class SiteTransferImporter
 {
@@ -60,6 +62,7 @@ final class SiteTransferImporter
 		private readonly ?TaxonomyService $taxonomyService = null,
 		private readonly ?TableRegistry $tableRegistry = null,
 		private readonly ?QueryBuilderFactory $queryBuilderFactory = null,
+		private readonly ?EventDispatcherInterface $eventDispatcher = null,
 	) {
 		$this->mimeRegistry = $mimeRegistry ?? new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider()]);
 	}
@@ -265,6 +268,7 @@ final class SiteTransferImporter
 
 			$this->storeTableRowMap($sourceInstanceId, $sourceSiteId, $table->name, $sourceId, $destinationSiteId, $destKey);
 			$this->connection->commit();
+			$this->eventDispatcher?->dispatch(new SiteTransferTableRowImportedEvent($table->name, (int) $destinationSiteId));
 		} catch (\Throwable $exception) {
 			if ($this->connection->isTransactionActive()) {
 				$this->connection->rollBack();
