@@ -10,6 +10,7 @@ use iikiti\CMS\Audit\AuditActionProviderInterface;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Filters\ResponseFilterInterface;
 use iikiti\CMS\Plugin\Exception\PluginException;
+use iikiti\CMS\Query\Table\TableProviderInterface;
 use iikiti\CMS\Repository\ObjectRepository;
 use iikiti\CMS\Service\CspDirectiveContributorInterface;
 use iikiti\CMS\Web\BlockEditor\BlockType\BlockTypeInterface;
@@ -211,6 +212,20 @@ final class PluginContractStubCatalog
 			'testTemplate' => 'tests/stub_dbobject_test.php.twig',
 			'testFilename' => '{Pascal}ItemTest.php',
 			'docsAnchor' => 'dbobject',
+		],
+		'plugin-table' => [
+			'key' => 'plugin-table',
+			'description' => 'Register standalone plugin database tables with TableRegistry for QueryBuilder, Site Transfer, audit logging, and Block Editor queries.',
+			'contracts' => [TableProviderInterface::class],
+			'files' => [
+				[
+					'template' => 'stubs/plugin_table.php.twig',
+					'path' => 'src/Table/{Pascal}TableProvider.php',
+				],
+			],
+			'testTemplate' => 'tests/stub_plugin_table_test.php.twig',
+			'testFilename' => '{Pascal}TableProviderTest.php',
+			'docsAnchor' => 'plugin-table',
 		],
 	];
 

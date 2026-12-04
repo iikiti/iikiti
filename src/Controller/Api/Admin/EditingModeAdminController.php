@@ -133,9 +133,9 @@ final readonly class EditingModeAdminController
 
 		$site = $this->sites->find($siteId);
 		if (!$site instanceof Site) {
-			return $this->siteAccessPolicy->isGlobalAdmin($user)
-				? new JsonResponse(['error' => 'Site not found'], Response::HTTP_NOT_FOUND)
-				: new JsonResponse(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+			return $this->siteAccessPolicy->isGlobalAdmin($user) ?
+				new JsonResponse(['error' => 'Site not found'], Response::HTTP_NOT_FOUND) :
+				new JsonResponse(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
 		if (!$this->canManageSite($user, $site)) {
@@ -162,9 +162,9 @@ final readonly class EditingModeAdminController
 
 		$site = $this->sites->find($siteId);
 		if (!$site instanceof Site) {
-			return $this->siteAccessPolicy->isGlobalAdmin($user)
-				? new JsonResponse(['error' => 'Site not found'], Response::HTTP_NOT_FOUND)
-				: new JsonResponse(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+			return $this->siteAccessPolicy->isGlobalAdmin($user) ?
+				new JsonResponse(['error' => 'Site not found'], Response::HTTP_NOT_FOUND) :
+				new JsonResponse(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
 		if (!$this->canManageSite($user, $site)) {

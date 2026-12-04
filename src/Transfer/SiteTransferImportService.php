@@ -26,7 +26,7 @@ final class SiteTransferImportService
 	}
 
 	/** @return array<string,mixed> */
-	public function preview(string $sourceUrl, int|string $exportId, string $sourceToken): array
+	public function preview(string $sourceUrl, int|string $exportId, string $sourceToken, bool $allowGlobalTables = false): array
 	{
 		$info = $this->remote->getExportInfo($sourceUrl, $exportId, $sourceToken);
 		if (!in_array($info['status'] ?? null, [BatchJob::STATUS_COMPLETED, BatchJob::STATUS_COMPLETED_WITH_ERRORS], true) || !is_array($info['manifest'] ?? null)) {
@@ -38,7 +38,12 @@ final class SiteTransferImportService
 		}
 		$header['exportId'] = (string) $exportId;
 		$header['jobStatus'] = $info['status'];
-		$header['supportedTypes'] = array_values(array_filter($header['types'], fn (mixed $type): bool => is_string($type) && $this->catalog->isSupportedType($type)));
+		$header['supportedTypes'] = array_values(array_filter(
+			$header['types'],
+			fn (mixed $type): bool => is_string($type)
+				&& $this->catalog->isSupportedType($type)
+				&& ($allowGlobalTables || !$this->catalog->isGlobalTableType($type)),
+		));
 		$header['unsupportedTypes'] = array_values(array_diff($header['types'], $header['supportedTypes']));
 
 		return $header;
@@ -58,6 +63,7 @@ final class SiteTransferImportService
 		Site $destinationSite,
 		int|string $creatorId,
 		int $maxAttempts = 3,
+		bool $allowGlobalTables = false,
 	): BatchJob {
 		$sourceUrl = $this->remote->normalizeBaseUrl($sourceUrl);
 		$availableTypes = $header['types'] ?? null;
@@ -65,12 +71,20 @@ final class SiteTransferImportService
 			throw new \InvalidArgumentException('Source manifest does not declare transferable types.');
 		}
 		if ([] === $selectedTypes) {
-			$selectedTypes = array_filter($availableTypes, fn (mixed $type): bool => is_string($type) && $this->catalog->isSupportedType($type));
+			$selectedTypes = array_values(array_filter(
+				$availableTypes,
+				fn (mixed $type): bool => is_string($type) &&
+					$this->catalog->isSupportedType($type) &&
+					($allowGlobalTables || !$this->catalog->isGlobalTableType($type)),
+			));
 		}
 		$validTypes = [];
 		foreach ($selectedTypes as $type) {
 			if (!is_string($type) || !in_array($type, $availableTypes, true) || !$this->catalog->isSupportedType($type)) {
 				throw new \InvalidArgumentException(sprintf('Object type "%s" is not available in this source export.', (string) $type));
+			}
+			if (!$allowGlobalTables && $this->catalog->isGlobalTableType($type)) {
+				throw new \InvalidArgumentException(sprintf('Global table "%s" requires global administrator privileges.', $type));
 			}
 			$validTypes[] = $type;
 		}
@@ -91,7 +105,8 @@ final class SiteTransferImportService
 				'properties' => $propertySelection,
 			],
 		];
-		$messages = (static function () use ($sourceUrl, $exportId, $sourceToken, $header, $selectedTypes, $propertySelection, $remote, $destinationSiteId): \Generator {
+		$catalog = $this->catalog;
+		$messages = (static function () use ($sourceUrl, $exportId, $sourceToken, $header, $selectedTypes, $propertySelection, $remote, $destinationSiteId, $catalog): \Generator {
 			$headerSeen = false;
 			foreach ($remote->readManifest($sourceUrl, $exportId, $sourceToken) as $line) {
 				if ('manifest' === ($line['kind'] ?? null)) {
@@ -106,7 +121,11 @@ final class SiteTransferImportService
 				}
 				if (array_key_exists($line['type'], $propertySelection)) {
 					$selected = array_fill_keys($propertySelection[$line['type']], true);
-					$line['properties'] = array_intersect_key(is_array($line['properties'] ?? null) ? $line['properties'] : [], $selected);
+					if (str_starts_with($line['type'], 'table:')) {
+						$line['fields'] = array_intersect_key(is_array($line['fields'] ?? null) ? $line['fields'] : [], $selected);
+					} else {
+						$line['properties'] = array_intersect_key(is_array($line['properties'] ?? null) ? $line['properties'] : [], $selected);
+					}
 				}
 				$sourceId = (string) ($line['sourceId'] ?? '');
 				$itemKey = 'import_'.substr(hash('sha256', $line['type'].'|'.$sourceId), 0, 48);
@@ -122,7 +141,7 @@ final class SiteTransferImportService
 					'sourceSiteId' => (string) $header['sourceSiteId'],
 					'destinationSiteId' => $destinationSiteId,
 				];
-				yield new BatchMessage($itemKey, 'site_transfer.import_record', $payload, sprintf('Import %s #%s', (new \ReflectionClass($line['type']))->getShortName(), $sourceId), 'import:'.substr(hash('sha256', $line['type'].'|'.$sourceId), 0, 64));
+				yield new BatchMessage($itemKey, 'site_transfer.import_record', $payload, sprintf('Import %s #%s', $catalog->labelForType($line['type']), $sourceId), 'import:'.substr(hash('sha256', $line['type'].'|'.$sourceId), 0, 64));
 			}
 			if (!$headerSeen) {
 				throw new \UnexpectedValueException('Source manifest is empty or does not begin with a manifest header.');

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Doctrine;
 
 use Doctrine\DBAL\Connection;
+use iikiti\CMS\Query\Table\TableRegistry;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final class DatabaseTableNameResolver
@@ -17,11 +18,13 @@ final class DatabaseTableNameResolver
 
 	private ?string $assetGrantSchema = null;
 	private bool $assetGrantSchemaResolved = false;
+	private ?string $fallbackRegex = null;
 
 	public function __construct(
 		private readonly Connection $connection,
 		#[Autowire('%env(DB_SCHEMA)%')]
 		private readonly string $schema = '',
+		private readonly ?TableRegistry $tableRegistry = null,
 	) {
 	}
 
@@ -51,15 +54,26 @@ final class DatabaseTableNameResolver
 		if ('' === $this->schema) {
 			return $sql;
 		}
-		foreach (self::TABLES as $table) {
-			$sql = preg_replace(
-				'/(?<![A-Za-z0-9_])'.preg_quote($table, '/').'(?=\\s|\\(|,|$)/i',
-				$this->resolve($table),
-				$sql,
-			) ?? $sql;
+		$regex = $this->tableRegistry?->getAutoQualifyRegex() ?? $this->getFallbackRegex();
+
+		return preg_replace_callback(
+			$regex,
+			fn (array $matches): string => $this->resolve(strtolower($matches[1])),
+			$sql,
+		) ?? $sql;
+	}
+
+	private function getFallbackRegex(): string
+	{
+		if (null !== $this->fallbackRegex) {
+			return $this->fallbackRegex;
 		}
 
-		return $sql;
+		$tables = self::TABLES;
+		usort($tables, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+		$alternation = implode('|', array_map(static fn (string $t): string => preg_quote($t, '/'), $tables));
+
+		return $this->fallbackRegex = '/(?<![A-Za-z0-9_.:"\'])('.$alternation.')(?=\s|\(|,|\)|;|$)/i';
 	}
 
 	private function getAssetGrantSchema(): ?string

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Audit;
 
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
+use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Events;
 use Doctrine\ORM\PersistentCollection;
@@ -13,6 +14,9 @@ use iikiti\CMS\Entity\AuditLogEntry;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\ObjectProperty;
+use iikiti\CMS\Query\Table\TableDefinition;
+use iikiti\CMS\Query\Table\TableRegistry;
+use iikiti\CMS\Transfer\SiteTransferCatalog;
 
 /**
  * Automatically logs entity lifecycle changes to the audit log.
@@ -30,8 +34,11 @@ use iikiti\CMS\Entity\ObjectProperty;
 #[AsDoctrineListener(event: Events::onFlush, priority: 500)]
 class AuditSubscriber
 {
+	private const MAX_AUDIT_VALUE_LENGTH = 4096;
+
 	public function __construct(
 		private readonly AuditLogger $auditLogger,
+		private readonly ?TableRegistry $tableRegistry = null,
 	) {
 	}
 
@@ -51,9 +58,9 @@ class AuditSubscriber
 		$entityManager = $args->getObjectManager();
 		$unitOfWork = $entityManager->getUnitOfWork();
 
-		$this->logInsertions($unitOfWork);
-		$this->logUpdates($unitOfWork);
-		$this->logDeletions($unitOfWork);
+		$this->logInsertions($entityManager, $unitOfWork);
+		$this->logUpdates($entityManager, $unitOfWork);
+		$this->logDeletions($entityManager, $unitOfWork);
 
 		// Entities persisted above (audit log entries) were not part of the
 		// changesets computed before onFlush was dispatched. Recompute so the
@@ -61,75 +68,92 @@ class AuditSubscriber
 		$unitOfWork->computeChangeSets();
 	}
 
-	private function logInsertions(UnitOfWork $unitOfWork): void
+	private function logInsertions(EntityManagerInterface $entityManager, UnitOfWork $unitOfWork): void
 	{
 		foreach ($unitOfWork->getScheduledEntityInsertions() as $entity) {
-			if ($this->isIgnored($entity)) {
+			if ($this->isIgnored($entity, $entityManager)) {
 				continue;
 			}
 
 			$type = $this->getShortType($entity);
+			[$objectId, $recordKey] = $this->resolveEntityIdentity($entity, $entityManager);
+			$context = ['source' => 'doctrine_listener'];
+			if (null !== $recordKey) {
+				$context['record_key'] = $recordKey;
+			}
 			$this->auditLogger->log(
 				'created',
 				$type,
-				$entity instanceof DbObject ? $entity->getId() : null,
+				$objectId,
 				null,
-				$this->extractState($entity),
+				$this->extractState($entity, $entityManager),
 				'user',
-				['source' => 'doctrine_listener'],
+				$context,
 				false,
-				sprintf('Created %s%s', $type, $this->idSuffix($entity)),
+				sprintf('Created %s%s', $type, $this->idSuffix($objectId, $recordKey)),
 			);
 		}
 	}
 
-	private function logUpdates(UnitOfWork $unitOfWork): void
+	private function logUpdates(EntityManagerInterface $entityManager, UnitOfWork $unitOfWork): void
 	{
 		foreach ($unitOfWork->getScheduledEntityUpdates() as $entity) {
-			if ($this->isIgnored($entity)) {
+			if ($this->isIgnored($entity, $entityManager)) {
 				continue;
 			}
 
 			$changeSet = $unitOfWork->getEntityChangeSet($entity);
-			$beforeState = $this->extractOldState($entity, $changeSet);
-			$afterState = $this->extractNewState($entity, $changeSet);
+			$realClass = $this->realEntityClass($entity, $entityManager);
+			$tableDef = $this->tableRegistry?->findByEntityClass($realClass);
+			$beforeState = $this->extractOldState($entity, $changeSet, $entityManager, $tableDef);
+			$afterState = $this->extractNewState($entity, $changeSet, $entityManager, $tableDef);
 
-			$type = $this->getShortType($entity);
+			$type = $this->getShortType($entity, $realClass);
+			[$objectId, $recordKey] = $this->resolveEntityIdentity($entity, $entityManager);
+			$context = [
+				'source' => 'doctrine_listener',
+				'changes' => $entity instanceof ObjectProperty && $entity->isSecret() ? [] : $this->flattenChangeSet($entity, $changeSet, $entityManager, $tableDef),
+			];
+			if (null !== $recordKey) {
+				$context['record_key'] = $recordKey;
+			}
 			$this->auditLogger->log(
 				'updated',
 				$type,
-				$entity instanceof DbObject ? $entity->getId() : null,
+				$objectId,
 				$beforeState,
 				$afterState,
 				'user',
-				[
-					'source' => 'doctrine_listener',
-					'changes' => $entity instanceof ObjectProperty && $entity->isSecret() ? [] : $this->flattenChangeSet($changeSet),
-				],
+				$context,
 				false,
-				sprintf('Updated %s%s', $type, $this->idSuffix($entity)),
+				sprintf('Updated %s%s', $type, $this->idSuffix($objectId, $recordKey)),
 			);
 		}
 	}
 
-	private function logDeletions(UnitOfWork $unitOfWork): void
+	private function logDeletions(EntityManagerInterface $entityManager, UnitOfWork $unitOfWork): void
 	{
 		foreach ($unitOfWork->getScheduledEntityDeletions() as $entity) {
-			if ($this->isIgnored($entity)) {
+			if ($this->isIgnored($entity, $entityManager)) {
 				continue;
 			}
 
 			$type = $this->getShortType($entity);
+			[$objectId, $recordKey] = $this->resolveEntityIdentity($entity, $entityManager);
+			$context = ['source' => 'doctrine_listener'];
+			if (null !== $recordKey) {
+				$context['record_key'] = $recordKey;
+			}
 			$this->auditLogger->log(
 				'deleted',
 				$type,
-				$entity instanceof DbObject ? $entity->getId() : null,
-				$this->extractState($entity),
+				$objectId,
+				$this->extractState($entity, $entityManager),
 				null,
 				'user',
-				['source' => 'doctrine_listener'],
+				$context,
 				false,
-				$this->describeDeletion($entity, $type),
+				$this->describeDeletion($entity, $type, $objectId, $recordKey),
 			);
 		}
 	}
@@ -138,7 +162,7 @@ class AuditSubscriber
 	 * Builds a readable summary for a deletion. Properties get a specific
 	 * sentence naming the property; other entities use the type and id.
 	 */
-	private function describeDeletion(object $entity, string $type): string
+	private function describeDeletion(object $entity, string $type, int|string|null $objectId, mixed $recordKey): string
 	{
 		if ($entity instanceof ObjectProperty) {
 			$name = $entity->getName();
@@ -148,16 +172,21 @@ class AuditSubscriber
 			return sprintf('Deleted property "%s" from object %s', $name, $ownerId);
 		}
 
-		$id = $entity instanceof DbObject ? $entity->getId() : null;
+		$suffix = $this->idSuffix($objectId, $recordKey);
 
-		return null === $id ?
+		return '' === $suffix ?
 			sprintf('Deleted %s', $type) :
-			sprintf('Deleted %s %s', $type, $id);
+			sprintf('Deleted %s%s', $type, $suffix);
 	}
 
-	private function isIgnored(object $entity): bool
+	private function isIgnored(object $entity, EntityManagerInterface $entityManager): bool
 	{
 		if ($entity instanceof AuditLogEntry) {
+			return true;
+		}
+
+		$realClass = $this->realEntityClass($entity, $entityManager);
+		if (true === $this->tableRegistry?->isAuditDisabledByEntityClass($realClass)) {
 			return true;
 		}
 
@@ -170,16 +199,69 @@ class AuditSubscriber
 		return false;
 	}
 
-	private function idSuffix(object $entity): string
+	private function realEntityClass(object $entity, EntityManagerInterface $entityManager): string
 	{
-		$id = $entity instanceof DbObject ? $entity->getId() : null;
+		try {
+			return $entityManager->getClassMetadata($entity::class)->getName();
+		} catch (\Throwable) {
+			$class = $entity::class;
+			$pos = strrpos($class, '\\__CG__\\');
 
-		return null === $id ? '' : ' '.$id;
+			return false !== $pos ? substr($class, $pos + 8) : $class;
+		}
 	}
 
-	private function getShortType(object $entity): string
+	/**
+	 * @return array{0: int|string|null, 1: mixed} [numeric objectId or null, non-numeric/composite recordKey or null]
+	 */
+	private function resolveEntityIdentity(object $entity, EntityManagerInterface $entityManager): array
 	{
-		$parts = explode('\\', get_class($entity));
+		if ($entity instanceof DbObject) {
+			return [$entity->getId(), null];
+		}
+
+		try {
+			$metadata = $entityManager->getClassMetadata($entity::class);
+			$ids = $metadata->getIdentifierValues($entity);
+		} catch (\Throwable) {
+			return [null, null];
+		}
+
+		if ([] === $ids) {
+			return [null, null];
+		}
+		if (1 === count($ids)) {
+			$val = reset($ids);
+			if (is_int($val) || (is_string($val) && ctype_digit($val))) {
+				return [$val, null];
+			}
+
+			return [null, is_scalar($val) ? (string) $val : null];
+		}
+
+		$normalized = [];
+		foreach ($ids as $k => $v) {
+			$normalized[$k] = is_scalar($v) ? (string) $v : null;
+		}
+
+		return [null, $normalized];
+	}
+
+	private function idSuffix(int|string|null $objectId, mixed $recordKey = null): string
+	{
+		if (null !== $objectId) {
+			return ' '.$objectId;
+		}
+		if (is_string($recordKey) && '' !== $recordKey) {
+			return ' '.$recordKey;
+		}
+
+		return '';
+	}
+
+	private function getShortType(object $entity, ?string $realClass = null): string
+	{
+		$parts = explode('\\', $realClass ?? get_class($entity));
 
 		return end($parts);
 	}
@@ -187,33 +269,50 @@ class AuditSubscriber
 	/**
 	 * @return array<string,mixed>|null
 	 */
-	private function extractState(object $entity): ?array
+	private function extractState(object $entity, EntityManagerInterface $entityManager): ?array
 	{
 		if ($entity instanceof ObjectProperty) {
 			return [
 				'name' => $entity->getName(),
 				'secret' => $entity->isSecret(),
-				'value' => $entity->getValue(),
+				'value' => $entity->isSecret() ? '[REDACTED]' : self::normalizeAuditValue($entity->getValue()),
 			];
 		}
 
-		if (!$entity instanceof DbObject) {
+		if ($entity instanceof DbObject) {
+			$state = [
+				'id' => $entity->getId(),
+				'type' => $entity->getType(),
+			];
+
+			foreach ($entity->getProperties() as $property) {
+				if ($property->isSecret() || SiteTransferCatalog::isSensitiveName($property->getName())) {
+					continue;
+				}
+				$state[$property->getName()] = self::normalizeAuditValue($property->getValue());
+			}
+
+			return $state;
+		}
+
+		// Non-DbObject Doctrine ORM entity: extract mapped scalar/JSON fields with redaction & size cap.
+		try {
+			$metadata = $entityManager->getClassMetadata($entity::class);
+		} catch (\Throwable) {
 			return null;
 		}
-
-		$state = [
-			'id' => $entity->getId(),
-			'type' => $entity->getType(),
-		];
-
-		foreach ($entity->getProperties() as $property) {
-			if ($property->isSecret()) {
+		$tableDef = $this->tableRegistry?->findByEntityClass($metadata->getName());
+		$state = [];
+		foreach ($metadata->fieldMappings as $field => $mapping) {
+			$columnName = $mapping->columnName;
+			if (($tableDef?->isColumnSensitive($columnName) ?? false) || SiteTransferCatalog::isSensitiveName($field) || SiteTransferCatalog::isSensitiveName($columnName)) {
+				$state[$field] = '[REDACTED]';
 				continue;
 			}
-			$state[$property->getName()] = $property->getValue();
+			$state[$field] = self::normalizeAuditValue($metadata->getFieldValue($entity, $field));
 		}
 
-		return $state;
+		return [] === $state ? null : $state;
 	}
 
 	/**
@@ -221,9 +320,9 @@ class AuditSubscriber
 	 *
 	 * @return array<string,mixed>|null
 	 */
-	private function extractOldState(object $entity, array $changeSet): ?array
+	private function extractOldState(object $entity, array $changeSet, EntityManagerInterface $entityManager, ?TableDefinition $tableDef = null): ?array
 	{
-		if (!$entity instanceof DbObject || [] === $changeSet) {
+		if ([] === $changeSet) {
 			return null;
 		}
 
@@ -232,10 +331,14 @@ class AuditSubscriber
 			if (!is_array($changes)) {
 				continue;
 			}
-			$old[$field] = $changes[0] ?? null;
+			if ($this->isFieldSensitive($entity, $field, $entityManager, $tableDef)) {
+				$old[$field] = '[REDACTED]';
+				continue;
+			}
+			$old[$field] = self::normalizeAuditValue($changes[0] ?? null);
 		}
 
-		return $old;
+		return [] === $old ? null : $old;
 	}
 
 	/**
@@ -243,9 +346,9 @@ class AuditSubscriber
 	 *
 	 * @return array<string,mixed>|null
 	 */
-	private function extractNewState(object $entity, array $changeSet): ?array
+	private function extractNewState(object $entity, array $changeSet, EntityManagerInterface $entityManager, ?TableDefinition $tableDef = null): ?array
 	{
-		if (!$entity instanceof DbObject || [] === $changeSet) {
+		if ([] === $changeSet) {
 			return null;
 		}
 
@@ -254,10 +357,63 @@ class AuditSubscriber
 			if (!is_array($changes)) {
 				continue;
 			}
-			$new[$field] = $changes[1] ?? null;
+			if ($this->isFieldSensitive($entity, $field, $entityManager, $tableDef)) {
+				$new[$field] = '[REDACTED]';
+				continue;
+			}
+			$new[$field] = self::normalizeAuditValue($changes[1] ?? null);
 		}
 
-		return $new;
+		return [] === $new ? null : $new;
+	}
+
+	private function isFieldSensitive(object $entity, string $field, EntityManagerInterface $entityManager, ?TableDefinition $tableDef): bool
+	{
+		if ($entity instanceof ObjectProperty && $entity->isSecret() && 'value' === $field) {
+			return true;
+		}
+		if (SiteTransferCatalog::isSensitiveName($field)) {
+			return true;
+		}
+		if (null !== $tableDef) {
+			if ($tableDef->isColumnSensitive($field)) {
+				return true;
+			}
+			try {
+				$metadata = $entityManager->getClassMetadata($entity::class);
+				if ($metadata->hasField($field)) {
+					$columnName = $metadata->getColumnName($field);
+					if ($tableDef->isColumnSensitive($columnName) || SiteTransferCatalog::isSensitiveName($columnName)) {
+						return true;
+					}
+				}
+			} catch (\Throwable) {
+				// Best-effort metadata lookup.
+			}
+		}
+
+		return false;
+	}
+
+	private static function normalizeAuditValue(mixed $value): mixed
+	{
+		if ($value instanceof \DateTimeInterface) {
+			return $value->format(DATE_ATOM);
+		}
+		if ($value instanceof \BackedEnum) {
+			return $value->value;
+		}
+		if (is_string($value) && strlen($value) > self::MAX_AUDIT_VALUE_LENGTH) {
+			return substr($value, 0, self::MAX_AUDIT_VALUE_LENGTH).'...[truncated]';
+		}
+		if (is_array($value)) {
+			$encoded = json_encode($value);
+			if (false !== $encoded && strlen($encoded) > self::MAX_AUDIT_VALUE_LENGTH) {
+				return '[truncated array]';
+			}
+		}
+
+		return $value;
 	}
 
 	/**
@@ -265,14 +421,21 @@ class AuditSubscriber
 	 *
 	 * @return array<string,array{0:mixed,1:mixed}>
 	 */
-	private function flattenChangeSet(array $changeSet): array
+	private function flattenChangeSet(object $entity, array $changeSet, EntityManagerInterface $entityManager, ?TableDefinition $tableDef): array
 	{
 		$flattened = [];
 		foreach ($changeSet as $field => $changes) {
 			if (!is_array($changes)) {
 				continue;
 			}
-			$flattened[$field] = [$changes[0] ?? null, $changes[1] ?? null];
+			if ($this->isFieldSensitive($entity, $field, $entityManager, $tableDef)) {
+				$flattened[$field] = ['[REDACTED]', '[REDACTED]'];
+				continue;
+			}
+			$flattened[$field] = [
+				self::normalizeAuditValue($changes[0] ?? null),
+				self::normalizeAuditValue($changes[1] ?? null),
+			];
 		}
 
 		return $flattened;

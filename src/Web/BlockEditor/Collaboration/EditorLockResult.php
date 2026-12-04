@@ -10,9 +10,9 @@ namespace iikiti\CMS\Web\BlockEditor\Collaboration;
 final readonly class EditorLockResult
 {
 	/**
-	 * @param 'acquired'|'locked_by_other'|'locked_by_self_other_tab'|'contested' $status
+	 * @param 'acquired'|'locked_by_other'|'locked_by_self_other_tab'|'contested'             $status
 	 * @param array{userId:int, displayName:string, acquiredAt:string, expiresAt:string}|null $holder
-	 * @param array{userId:int, displayName:string, tabId:string}|null $previousHolder
+	 * @param array{userId:int, displayName:string, tabId:string}|null                        $previousHolder
 	 */
 	public function __construct(
 		public string $status,

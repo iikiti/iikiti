@@ -17,14 +17,23 @@ use iikiti\CMS\Entity\Object\SiteGroup;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Object\UserGroup;
 use iikiti\CMS\Entity\UnknownDbObject;
+use iikiti\CMS\Query\Identifier\Table;
+use iikiti\CMS\Query\QueryBuilderFactory;
+use iikiti\CMS\Query\Table\TableDefinition;
+use iikiti\CMS\Query\Table\TableExportPolicy;
+use iikiti\CMS\Query\Table\TableRegistry;
 
 final class SiteTransferCatalog
 {
 	/** @var array<string,class-string<DbObject>> discriminator => class name */
 	private array $typeMap = [];
 
-	public function __construct(private readonly EntityManagerInterface $entityManager, private readonly DatabaseTableNameResolver $tableNames)
-	{
+	public function __construct(
+		private readonly EntityManagerInterface $entityManager,
+		private readonly DatabaseTableNameResolver $tableNames,
+		private readonly ?TableRegistry $tableRegistry = null,
+		private readonly ?QueryBuilderFactory $queryBuilderFactory = null,
+	) {
 		$base = $entityManager->getClassMetadata(DbObject::class);
 		$hasAssetGrants = $this->tableNames->hasAssetGrantTable();
 		foreach ($base->discriminatorMap as $discriminator => $class) {
@@ -43,8 +52,8 @@ final class SiteTransferCatalog
 		}
 	}
 
-	/** @return list<array{type:class-string<DbObject>,label:string,properties:list<string>,asset:bool}> */
-	public function describe(int|string $siteId): array
+	/** @return list<array{type:string,label:string,properties:list<string>,asset:bool,kind?:string,owner?:string,scope?:string}> */
+	public function describe(int|string $siteId, bool $includeGlobal = false): array
 	{
 		$types = [];
 		foreach ($this->typeMap as $discriminator => $class) {
@@ -63,26 +72,59 @@ final class SiteTransferCatalog
 			];
 		}
 
+		if (null !== $this->tableRegistry) {
+			foreach ($this->tableRegistry->getExportableTables() as $table) {
+				if (TableExportPolicy::GLOBAL === $table->exportPolicy && !$includeGlobal) {
+					continue;
+				}
+				$columns = [];
+				foreach ($table->getExportableColumns() as $col) {
+					if (!self::isSensitiveName($col->name)) {
+						$columns[] = $col->name;
+					}
+				}
+				$types[] = [
+					'type' => 'table:'.$table->name,
+					'label' => $table->label,
+					'properties' => $columns,
+					'asset' => false,
+					'kind' => 'table',
+					'owner' => $table->owner,
+					'scope' => $table->exportPolicy->value,
+				];
+			}
+		}
+
 		return $types;
 	}
 
 	/**
-	 * @param list<class-string<DbObject>> $classes
-	 * @param array<string,list<string>>   $propertySelection
+	 * @param list<string>               $classes
+	 * @param array<string,list<string>> $propertySelection
 	 *
 	 * @return iterable<array<string,mixed>>
 	 */
 	public function records(int|string $siteId, array $classes, array $propertySelection): iterable
 	{
+		$tableTypes = [];
+		$objectClasses = [];
+		foreach ($classes as $type) {
+			if (str_starts_with($type, 'table:')) {
+				$tableTypes[] = substr($type, 6);
+			} else {
+				$objectClasses[] = $type;
+			}
+		}
+
 		$discriminators = [];
 		$classesByDiscriminator = [];
 		foreach ($this->typeMap as $discriminator => $class) {
-			if (in_array($class, $classes, true)) {
+			if (in_array($class, $objectClasses, true)) {
 				$discriminators[] = $discriminator;
 				$classesByDiscriminator[$discriminator] = $class;
 			}
 		}
-		if ([] === $discriminators) {
+		if ([] === $discriminators && [] === $tableTypes) {
 			throw new \InvalidArgumentException('At least one supported object type must be selected.');
 		}
 		$connection = $this->entityManager->getConnection();
@@ -96,117 +138,254 @@ final class SiteTransferCatalog
 			unset($classesByDiscriminator[$siteDiscriminator]);
 			$discriminators = array_values(array_diff($discriminators, [$siteDiscriminator]));
 		}
-		if ([] === $discriminators) {
-			return;
-		}
-
-		$assetDiscriminators = [];
-		foreach ($classesByDiscriminator as $discriminator => $class) {
-			if (is_subclass_of($class, AbstractDigitalAsset::class)) {
-				$assetDiscriminators[] = $discriminator;
-			}
-		}
-
-		// Export in parent-first dependency order so foreign/logical references exist before dependents.
-		$priorityOrder = ['reusableblock', 'taxonomy', 'taxonomyterm', 'contenttypedefinition', 'page', 'customcontententry', 'template', 'shell'];
-		$orderedBatches = [];
-		$remaining = $discriminators;
-		foreach ($priorityOrder as $priorityType) {
-			if (in_array($priorityType, $remaining, true)) {
-				$orderedBatches[] = [$priorityType];
-				$remaining = array_values(array_diff($remaining, [$priorityType]));
-			}
-		}
-		if ([] !== $remaining) {
-			$orderedBatches[] = $remaining;
-		}
-
-		foreach ($orderedBatches as $batchDiscriminators) {
-			$isTermBatch = 1 === count($batchDiscriminators) && 'taxonomyterm' === $batchDiscriminators[0];
-			$isPageBatch = 1 === count($batchDiscriminators) && 'page' === $batchDiscriminators[0];
-			if ($isTermBatch || $isPageBatch) {
-				$parentCol = $isTermBatch ? 'term_parent_id' : 'page_parent_id';
-				$typeName = $batchDiscriminators[0];
-				$rows = $connection->executeQuery(
-					$this->sql(sprintf(
-						'WITH RECURSIVE tree AS ('.
-						' SELECT id, 0 AS depth, ARRAY[id] AS path FROM objects WHERE type = ? AND site_id = ? AND (%1$s IS NULL OR %1$s = 0)'.
-						' UNION ALL'.
-						' SELECT c.id, tree.depth + 1, tree.path || c.id FROM objects c INNER JOIN tree ON c.%1$s = tree.id WHERE c.type = ? AND c.site_id = ? AND NOT (c.id = ANY(tree.path))'.
-						') SELECT object.* FROM objects object LEFT JOIN tree ON tree.id = object.id WHERE object.type = ? AND object.site_id = ? ORDER BY COALESCE(tree.depth, 999999) ASC, object.id ASC',
-						$parentCol,
-					)),
-					[$typeName, $siteId, $typeName, $siteId, $typeName, $siteId],
-					[\Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
-				)->fetchAllAssociative();
-				$objectIds = array_map(static fn (array $row): int => (int) $row['id'], $rows);
-				$propertiesByObject = $this->loadProperties($objectIds);
-				$termsByObject = $this->loadTaxonomyTermIds($objectIds);
-				foreach ($rows as $row) {
-					$discriminator = (string) $row['type'];
-					$class = $classesByDiscriminator[$discriminator] ?? null;
-					if (null === $class) {
-						continue;
-					}
-					yield $this->serializeRecord($row, $class, $siteId, $propertySelection, $propertiesByObject, $termsByObject);
+		if ([] !== $discriminators) {
+			$assetDiscriminators = [];
+			foreach ($classesByDiscriminator as $discriminator => $class) {
+				if (is_subclass_of($class, AbstractDigitalAsset::class)) {
+					$assetDiscriminators[] = $discriminator;
 				}
-				continue;
 			}
-			$lastId = 0;
-			do {
-				if ([] === $assetDiscriminators) {
+
+			// Export in parent-first dependency order so foreign/logical references exist before dependents.
+			$priorityOrder = ['reusableblock', 'taxonomy', 'taxonomyterm', 'contenttypedefinition', 'page', 'customcontententry', 'template', 'shell'];
+			$orderedBatches = [];
+			$remaining = $discriminators;
+			foreach ($priorityOrder as $priorityType) {
+				if (in_array($priorityType, $remaining, true)) {
+					$orderedBatches[] = [$priorityType];
+					$remaining = array_values(array_diff($remaining, [$priorityType]));
+				}
+			}
+			if ([] !== $remaining) {
+				$orderedBatches[] = $remaining;
+			}
+
+			foreach ($orderedBatches as $batchDiscriminators) {
+				$isTermBatch = 1 === count($batchDiscriminators) && 'taxonomyterm' === $batchDiscriminators[0];
+				$isPageBatch = 1 === count($batchDiscriminators) && 'page' === $batchDiscriminators[0];
+				if ($isTermBatch || $isPageBatch) {
+					$parentCol = $isTermBatch ? 'term_parent_id' : 'page_parent_id';
+					$typeName = $batchDiscriminators[0];
 					$rows = $connection->executeQuery(
-						$this->sql(' SELECT object.* FROM objects object WHERE object.id > ? AND object.type IN (?) AND object.site_id = ? ORDER BY object.id ASC LIMIT 100'),
-						[$lastId, $batchDiscriminators, $siteId],
-						[\Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
+						$this->sql(sprintf(
+							'WITH RECURSIVE tree AS ('.
+							' SELECT id, 0 AS depth, ARRAY[id] AS path FROM objects WHERE type = ? AND site_id = ? AND (%1$s IS NULL OR %1$s = 0)'.
+							' UNION ALL'.
+							' SELECT c.id, tree.depth + 1, tree.path || c.id FROM objects c INNER JOIN tree ON c.%1$s = tree.id WHERE c.type = ? AND c.site_id = ? AND NOT (c.id = ANY(tree.path))'.
+							') SELECT object.* FROM objects object LEFT JOIN tree ON tree.id = object.id WHERE object.type = ? AND object.site_id = ? ORDER BY COALESCE(tree.depth, 999999) ASC, object.id ASC',
+							$parentCol,
+						)),
+						[$typeName, $siteId, $typeName, $siteId, $typeName, $siteId],
+						[\Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
 					)->fetchAllAssociative();
-				} else {
-					$rows = $connection->executeQuery(
-						$this->sql(' SELECT object.* FROM objects object WHERE object.id > ? AND object.type IN (?) AND (object.site_id = ? OR (object.type IN (?) AND EXISTS (SELECT 1 FROM digital_asset_site_grants grant_site WHERE grant_site.asset_id = object.id AND grant_site.site_id = ?))) ORDER BY object.id ASC LIMIT 100'),
-						[$lastId, $batchDiscriminators, $siteId, $assetDiscriminators, $siteId],
-						[\Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
-					)->fetchAllAssociative();
-				}
-				if ([] === $rows) {
-					break;
-				}
-				$lastId = (int) end($rows)['id'];
-				$objectIds = array_map(static fn (array $row): int => (int) $row['id'], $rows);
-				$propertiesByObject = $this->loadProperties($objectIds);
-				$termsByObject = $this->loadTaxonomyTermIds($objectIds);
-
-				foreach ($rows as $row) {
-					$discriminator = (string) $row['type'];
-					$class = $classesByDiscriminator[$discriminator] ?? null;
-					if (null === $class) {
-						continue;
+					$objectIds = array_map(static fn (array $row): int => (int) $row['id'], $rows);
+					$propertiesByObject = $this->loadProperties($objectIds);
+					$termsByObject = $this->loadTaxonomyTermIds($objectIds);
+					foreach ($rows as $row) {
+						$discriminator = (string) $row['type'];
+						$class = $classesByDiscriminator[$discriminator] ?? null;
+						if (null === $class) {
+							continue;
+						}
+						yield $this->serializeRecord($row, $class, $siteId, $propertySelection, $propertiesByObject, $termsByObject);
 					}
-					yield $this->serializeRecord($row, $class, $siteId, $propertySelection, $propertiesByObject, $termsByObject);
+					continue;
 				}
-			} while (100 === count($rows));
+				$lastId = 0;
+				do {
+					if ([] === $assetDiscriminators) {
+						$rows = $connection->executeQuery(
+							$this->sql(' SELECT object.* FROM objects object WHERE object.id > ? AND object.type IN (?) AND object.site_id = ? ORDER BY object.id ASC LIMIT 100'),
+							[$lastId, $batchDiscriminators, $siteId],
+							[\Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
+						)->fetchAllAssociative();
+					} else {
+						$rows = $connection->executeQuery(
+							$this->sql(' SELECT object.* FROM objects object WHERE object.id > ? AND object.type IN (?) AND (object.site_id = ? OR (object.type IN (?) AND EXISTS (SELECT 1 FROM digital_asset_site_grants grant_site WHERE grant_site.asset_id = object.id AND grant_site.site_id = ?))) ORDER BY object.id ASC LIMIT 100'),
+							[$lastId, $batchDiscriminators, $siteId, $assetDiscriminators, $siteId],
+							[\Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
+						)->fetchAllAssociative();
+					}
+					if ([] === $rows) {
+						break;
+					}
+					$lastId = (int) end($rows)['id'];
+					$objectIds = array_map(static fn (array $row): int => (int) $row['id'], $rows);
+					$propertiesByObject = $this->loadProperties($objectIds);
+					$termsByObject = $this->loadTaxonomyTermIds($objectIds);
+
+					foreach ($rows as $row) {
+						$discriminator = (string) $row['type'];
+						$class = $classesByDiscriminator[$discriminator] ?? null;
+						if (null === $class) {
+							continue;
+						}
+						yield $this->serializeRecord($row, $class, $siteId, $propertySelection, $propertiesByObject, $termsByObject);
+					}
+				} while (100 === count($rows));
+			}
+		}
+
+		// Yield registered plugin tables in topological FK dependency order after DbObjects.
+		if ([] !== $tableTypes && null !== $this->tableRegistry) {
+			$selectedMap = array_fill_keys($tableTypes, true);
+			foreach ($this->tableRegistry->getExportableTables() as $table) {
+				if (!isset($selectedMap[$table->name])) {
+					continue;
+				}
+				yield from $this->exportTableRows($table, $siteId, $propertySelection);
+			}
 		}
 	}
 
-	/** @return array<class-string<DbObject>,string> class name => discriminator */
+	/**
+	 * @param array<string,list<string>> $propertySelection
+	 *
+	 * @return iterable<array<string,mixed>>
+	 */
+	private function exportTableRows(TableDefinition $table, int|string $siteId, array $propertySelection): iterable
+	{
+		$pkCols = $table->primaryKeyColumns;
+		if ([] === $pkCols) {
+			return;
+		}
+		$typeKey = 'table:'.$table->name;
+		$selectedCols = $propertySelection[$typeKey] ?? null;
+		$exportableCols = [];
+		foreach ($table->getExportableColumns() as $col) {
+			if (self::isSensitiveName($col->name)) {
+				continue;
+			}
+			if (null !== $selectedCols && !in_array($col->name, $selectedCols, true)) {
+				continue;
+			}
+			$exportableCols[$col->name] = $col->type;
+		}
+
+		$schema = $table->autoQualifySchema ? trim($this->tableNames->getSchema()) : '';
+		$tableRef = new Table($table->name, '' !== $schema ? $schema : null);
+		$fallbackTableName = $table->autoQualifySchema ? $this->tableNames->resolve($table->name) : $table->name;
+		$lastKey = null;
+
+		do {
+			if (null !== $this->queryBuilderFactory) {
+				$qb = $this->queryBuilderFactory->create();
+				$qb->select('*')->from($tableRef);
+			} else {
+				$qb = $this->entityManager->getConnection()->createQueryBuilder();
+				$qb->select('*')->from($fallbackTableName);
+			}
+
+			if (TableExportPolicy::SITE_SCOPED === $table->exportPolicy && null !== $table->siteColumn) {
+				$qb->andWhere(sprintf('%s = :siteId', $table->siteColumn))->
+					setParameter('siteId', $siteId);
+			}
+
+			if (null !== $lastKey) {
+				if (1 === count($pkCols)) {
+					$qb->andWhere(sprintf('%s > :lastPk0', $pkCols[0]))->
+						setParameter('lastPk0', $lastKey[0]);
+				} else {
+					$placeholders = [];
+					foreach ($pkCols as $idx => $pkCol) {
+						$param = 'lastPk'.$idx;
+						$placeholders[] = ':'.$param;
+						$qb->setParameter($param, $lastKey[$idx]);
+					}
+					$qb->andWhere(sprintf('(%s) > (%s)', implode(', ', $pkCols), implode(', ', $placeholders)));
+				}
+			}
+
+			foreach ($pkCols as $pkCol) {
+				$qb->addOrderBy($pkCol, 'ASC');
+			}
+			$qb->setMaxResults(100);
+
+			$rows = $qb->executeQuery()->fetchAllAssociative();
+			if ([] === $rows) {
+				break;
+			}
+
+			$lastRow = end($rows);
+			$lastKey = array_map(static fn (string $pkCol): mixed => $lastRow[$pkCol] ?? null, $pkCols);
+
+			foreach ($rows as $row) {
+				$sourceId = 1 === count($pkCols) ?
+					(string) ($row[$pkCols[0]] ?? '') :
+					json_encode(
+						array_map(static fn (string $pkCol): mixed => $row[$pkCol] ?? null, $pkCols),
+						JSON_THROW_ON_ERROR,
+					);
+
+				$fields = [];
+				foreach ($exportableCols as $colName => $colType) {
+					if (array_key_exists($colName, $row)) {
+						$fields[$colName] = self::encodeField($row[$colName], $colType);
+					}
+				}
+
+				yield [
+					'recordKind' => 'table_row',
+					'sourceId' => $sourceId,
+					'type' => $typeKey,
+					'table' => $table->name,
+					'owner' => $table->owner,
+					'siteId' => (string) $siteId,
+					'fields' => $fields,
+				];
+			}
+		} while (100 === count($rows));
+	}
+
+	/** @return array<string,string> class name or 'table:<name>' => discriminator/table name */
 	public function getSupportedTypes(): array
 	{
 		$result = [];
 		foreach ($this->typeMap as $discriminator => $class) {
 			$result[$class] = $discriminator;
 		}
+		if (null !== $this->tableRegistry) {
+			foreach ($this->tableRegistry->getExportableTables() as $table) {
+				$result['table:'.$table->name] = $table->name;
+			}
+		}
 
 		return $result;
 	}
 
-	/** @phpstan-assert-if-true class-string<DbObject> $class */
 	public function isSupportedType(string $class): bool
 	{
 		return isset($this->getSupportedTypes()[$class]);
 	}
 
+	public function isGlobalTableType(string $type): bool
+	{
+		if (!str_starts_with($type, 'table:') || null === $this->tableRegistry) {
+			return false;
+		}
+		$table = $this->tableRegistry->find(substr($type, 6));
+
+		return null !== $table && TableExportPolicy::GLOBAL === $table->exportPolicy;
+	}
+
+	public function labelForType(string $type): string
+	{
+		if (str_starts_with($type, 'table:')) {
+			$name = substr($type, 6);
+			$table = $this->tableRegistry?->find($name);
+
+			return null !== $table ? $table->label : $name;
+		}
+		if (class_exists($type)) {
+			return (new \ReflectionClass($type))->getShortName();
+		}
+
+		return $type;
+	}
+
 	public static function isSensitiveName(string $name): bool
 	{
-		return (bool) preg_match('/password|token|secret|credential|private.?key|storage.?key/i', $name);
+		return (bool) preg_match('/password|passwd|passphrase|token|secret|credential|private.?key|storage.?key|master.?key|wrapping.?key|signing.?key|encryption.?key|api.?key|salt|mfa|twofactor/i', $name);
 	}
 
 	private function isExcludedType(string $class): bool

@@ -6,29 +6,41 @@ namespace iikiti\CMS\Tests\Doctrine;
 
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Query\Table\TableDefinition;
+use iikiti\CMS\Query\Table\TableRegistry;
 use PHPUnit\Framework\TestCase;
 
 final class DatabaseTableNameResolverTest extends TestCase
 {
-	public function testQualifiesUnqualifiedProjectTablesOnlyWhenSchemaIsConfigured(): void
+	public function testQualifySqlUsesCompiledRegexAndProtectsQualifiedQuotedParamsAndLiterals(): void
 	{
 		$connection = self::createStub(Connection::class);
-		$connection->method('quoteSingleIdentifier')->willReturnCallback(static fn (string $identifier): string => '"'.$identifier.'"');
-		$resolver = new DatabaseTableNameResolver($connection, 'cms_data');
+		$connection->method('quoteSingleIdentifier')->willReturnCallback(
+			static fn (string $id): string => '"'.$id.'"',
+		);
 
-		self::assertSame('"cms_data"."batch_jobs"', $resolver->resolve('batch_jobs'));
-		self::assertSame('"cms_data"."object_lookup"', $resolver->resolve('object_lookup'));
-		self::assertSame('"cms_data"."object_property_locale_index"', $resolver->resolve('object_property_locale_index'));
-		self::assertSame('SELECT * FROM "cms_data"."batch_jobs" j WHERE j.id = :id', $resolver->qualifySql('SELECT * FROM batch_jobs j WHERE j.id = :id'));
-		self::assertSame('SELECT * FROM "cms_data"."object_lookup" WHERE id = :id', $resolver->qualifySql('SELECT * FROM object_lookup WHERE id = :id'));
-		self::assertSame('SELECT 1', $resolver->qualifySql('SELECT 1'));
-	}
+		$registry = TableRegistry::fromDefinitions([
+			new TableDefinition(name: 'objects'),
+			new TableDefinition(name: 'object_properties'),
+			new TableDefinition(name: 'roles'),
+			new TableDefinition(name: 'messenger_messages', autoQualifySchema: false),
+		], 'iikiti_iikiti');
 
-	public function testLeavesDefaultSchemaSqlUnqualified(): void
-	{
-		$connection = self::createStub(Connection::class);
-		$resolver = new DatabaseTableNameResolver($connection);
+		$resolver = new DatabaseTableNameResolver($connection, 'iikiti_iikiti', $registry);
 
-		self::assertSame('SELECT * FROM batch_jobs', $resolver->qualifySql('SELECT * FROM batch_jobs'));
+		// Longest-first + parenthesized subquery
+		$sql = 'SELECT * FROM object_properties p INNER JOIN objects o ON o.id = p.object_id WHERE EXISTS (SELECT 1 FROM roles)';
+		$qualified = $resolver->qualifySql($sql);
+		self::assertStringContainsString('"iikiti_iikiti"."object_properties"', $qualified);
+		self::assertStringContainsString('"iikiti_iikiti"."objects"', $qualified);
+		self::assertStringContainsString('FROM "iikiti_iikiti"."roles")', $qualified);
+
+		// Must NOT double-qualify already-qualified, quoted, bound parameter, or string literal
+		$protected = "SELECT * FROM public.objects WHERE role = :roles AND kind = 'objects' AND alias = \"objects\"";
+		self::assertSame($protected, $resolver->qualifySql($protected));
+
+		// autoQualifySchema: false table is left untouched
+		$messengerSql = 'SELECT * FROM messenger_messages';
+		self::assertSame($messengerSql, $resolver->qualifySql($messengerSql));
 	}
 }

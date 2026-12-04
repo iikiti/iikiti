@@ -29,8 +29,8 @@ final readonly class EditingModeResolver
 
 	public function resolveForApplication(Application $application): EditingMode
 	{
-		return EditingMode::tryFromNullable($application->getConfiguration()->get(self::CONFIG_KEY))
-			?? EditingMode::Collaborative;
+		return EditingMode::tryFromNullable($application->getConfiguration()->get(self::CONFIG_KEY)) ??
+			EditingMode::Collaborative;
 	}
 
 	public function resolveForSite(Site $site, ?Application $application = null): ResolvedEditingMode
@@ -40,8 +40,8 @@ final readonly class EditingModeResolver
 		$appParsed = EditingMode::tryFromNullable($appRaw);
 		$appSetting = $appParsed ?? EditingMode::Collaborative;
 
-		$siteSetting = EditingModeOverride::tryFromNullable($site->getConfiguration()->get(self::CONFIG_KEY))
-			?? EditingModeOverride::Inherit;
+		$siteSetting = EditingModeOverride::tryFromNullable($site->getConfiguration()->get(self::CONFIG_KEY)) ??
+			EditingModeOverride::Inherit;
 
 		$siteEffective = $siteSetting->toEditingMode();
 		if (null !== $siteEffective) {
@@ -70,9 +70,9 @@ final readonly class EditingModeResolver
 		) ?? EditingModeOverride::Inherit;
 
 		$resolvedSite = $site ?? $this->resolveSiteForTarget($target);
-		$siteResolution = null !== $resolvedSite
-			? $this->resolveForSite($resolvedSite, $application)
-			: $this->resolveWithoutSite($application);
+		$siteResolution = null !== $resolvedSite ?
+			$this->resolveForSite($resolvedSite, $application) :
+			$this->resolveWithoutSite($application);
 
 		$targetEffective = $targetSetting->toEditingMode();
 		if (null !== $targetEffective) {

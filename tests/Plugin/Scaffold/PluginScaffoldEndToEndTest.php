@@ -98,7 +98,7 @@ final class PluginScaffoldEndToEndTest extends TestCase
 			$process->getExitCode(),
 			sprintf("Generated bundled plugin tests failed:\nSTDOUT:\n%s\nSTDERR:\n%s", $process->getOutput(), $process->getErrorOutput()),
 		);
-		self::assertStringContainsString('OK (12 tests', $process->getOutput());
+		self::assertStringContainsString('OK (13 tests', $process->getOutput());
 	}
 
 	public function testDeveloperPluginValidatesAndPassesOwnPhpunitConfiguration(): void

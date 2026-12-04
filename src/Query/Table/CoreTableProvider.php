@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\CMS\Query\Table;
+
+use iikiti\CMS\Entity\AuditLogEntry;
+use iikiti\CMS\Entity\Batch\BatchEvent;
+use iikiti\CMS\Entity\Batch\BatchItem;
+use iikiti\CMS\Entity\Batch\BatchItemDependency;
+use iikiti\CMS\Entity\Batch\BatchJob;
+use iikiti\CMS\Entity\Batch\BatchSchedule;
+use iikiti\CMS\Entity\Batch\BatchScheduleRun;
+use iikiti\CMS\Entity\Content\ContentPreviewLink;
+use iikiti\CMS\Entity\Content\ContentPublishingState;
+use iikiti\CMS\Entity\Content\ContentWorkflowPolicy;
+use iikiti\CMS\Entity\Content\WorkflowRecommendationState;
+use iikiti\CMS\Entity\ContentRevision;
+use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\DigitalAssetUsage;
+use iikiti\CMS\Entity\DigitalAssetVariant;
+use iikiti\CMS\Entity\DigitalAssetVersion;
+use iikiti\CMS\Entity\FirewallIpBan;
+use iikiti\CMS\Entity\ObjectProperty;
+use iikiti\CMS\Entity\Plugin\PluginRecord;
+use iikiti\CMS\Entity\ReusableBlockUsage;
+use iikiti\CMS\Entity\Role;
+use iikiti\CMS\Entity\SecretSiteKey;
+use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
+use iikiti\CMS\Entity\Workflow\WorkflowDefinitionSiteAssignment;
+use iikiti\CMS\Entity\Workflow\WorkflowDefinitionVersion;
+use iikiti\CMS\Entity\Workflow\WorkflowInstance;
+use iikiti\CMS\Entity\Workflow\WorkflowInstanceEvent;
+use iikiti\CMS\Entity\Workflow\WorkflowTask;
+use iikiti\CMS\Search\Entity\SearchAnalyzerLayer;
+use iikiti\CMS\Search\Entity\SearchConfigGroup;
+use iikiti\CMS\Search\Entity\SearchFilter;
+use iikiti\CMS\Search\Entity\SearchIndex;
+use iikiti\CMS\Search\Entity\SearchIndexField;
+use iikiti\CMS\Search\Entity\SiteGroup as SearchSiteGroup;
+
+/**
+ * Registers all core CMS database tables and views in {@see TableRegistry}.
+ */
+final class CoreTableProvider implements TableProviderInterface
+{
+	/**
+	 * @return list<TableDefinition>
+	 */
+	public static function getTables(): array
+	{
+		return [
+			// Core objects & localization
+			new TableDefinition(name: 'objects', label: 'Objects', primaryKeyColumns: ['site_id', 'created_date', 'id']),
+			new TableDefinition(name: 'object_lookup', label: 'Object Lookup', entityClass: DbObject::class),
+			new TableDefinition(name: 'object_identity', label: 'Object Identity', auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'object_properties', label: 'Object Properties', entityClass: ObjectProperty::class),
+			new TableDefinition(name: 'object_property_locale_index', label: 'Object Property Locale Index', primaryKeyColumns: ['object_property_id', 'site_id', 'query_locale'], auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'object_locale_index_collation', label: 'Object Locale Index Collation', primaryKeyColumns: ['locale_tag'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+
+			// Audit & Security
+			new TableDefinition(name: 'audit_log_entries', label: 'Audit Log Entries', entityClass: AuditLogEntry::class, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'roles', label: 'Roles', entityClass: Role::class),
+			new TableDefinition(name: 'firewall_ip_bans', label: 'Firewall IP Bans', entityClass: FirewallIpBan::class),
+			new TableDefinition(name: 'secret_site_keys', label: 'Secret Site Keys', primaryKeyColumns: ['scope_key'], autoIncrementPrimaryKey: false, entityClass: SecretSiteKey::class, auditPolicy: TableAuditPolicy::DISABLED),
+
+			// Plugins & Messenger
+			new TableDefinition(name: 'plugin_registry', label: 'Plugin Registry', entityClass: PluginRecord::class),
+			new TableDefinition(name: 'messenger_messages', label: 'Messenger Messages', auditPolicy: TableAuditPolicy::DISABLED, autoQualifySchema: false),
+
+			// Digital Asset Manager (DAM)
+			new TableDefinition(name: 'digital_asset_site_grants', label: 'Digital Asset Site Grants', primaryKeyColumns: ['asset_id', 'site_id'], autoIncrementPrimaryKey: false),
+			new TableDefinition(name: 'digital_asset_folder_site_grants', label: 'Digital Asset Folder Site Grants', primaryKeyColumns: ['folder_id', 'site_id'], autoIncrementPrimaryKey: false),
+			new TableDefinition(name: 'digital_asset_collection_items', label: 'Digital Asset Collection Items', primaryKeyColumns: ['collection_id', 'asset_id'], autoIncrementPrimaryKey: false),
+			new TableDefinition(name: 'digital_asset_tags', label: 'Digital Asset Tags', primaryKeyColumns: ['asset_id', 'tag_id'], autoIncrementPrimaryKey: false),
+			new TableDefinition(name: 'digital_asset_variants', label: 'Digital Asset Variants', entityClass: DigitalAssetVariant::class),
+			new TableDefinition(name: 'digital_asset_versions', label: 'Digital Asset Versions', entityClass: DigitalAssetVersion::class),
+			new TableDefinition(name: 'digital_asset_usages', label: 'Digital Asset Usages', entityClass: DigitalAssetUsage::class, auditPolicy: TableAuditPolicy::DISABLED),
+
+			// Content, Revisions, Pages, Taxonomies & Editor
+			new TableDefinition(name: 'content_revisions', label: 'Content Revisions', primaryKeyColumns: ['site_id', 'created_date', 'id'], entityClass: ContentRevision::class, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'content_revision_heads', label: 'Content Revision Heads', primaryKeyColumns: ['target_type', 'target_id'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'content_workflow_policies', label: 'Content Workflow Policies', entityClass: ContentWorkflowPolicy::class),
+			new TableDefinition(name: 'content_publishing_states', label: 'Content Publishing States', entityClass: ContentPublishingState::class),
+			new TableDefinition(
+				name: 'content_preview_links',
+				label: 'Content Preview Links',
+				entityClass: ContentPreviewLink::class,
+				columns: [
+					new TableColumnDefinition(name: 'token_id', type: 'string', sensitive: true),
+					new TableColumnDefinition(name: 'state_salt', type: 'string', sensitive: true),
+				],
+			),
+			new TableDefinition(name: 'reusable_block_usages', label: 'Reusable Block Usages', entityClass: ReusableBlockUsage::class, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'page_route_paths', label: 'Page Route Paths', primaryKeyColumns: ['site_id', 'path'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'taxonomy_slug_registry', label: 'Taxonomy Slug Registry', primaryKeyColumns: ['site_id', 'slug'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'taxonomy_term_slug_registry', label: 'Taxonomy Term Slug Registry', primaryKeyColumns: ['taxonomy_id', 'slug'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'object_taxonomy_terms', label: 'Object Taxonomy Terms', primaryKeyColumns: ['object_id', 'term_id'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'content_type_slug_registry', label: 'Content Type Slug Registry', primaryKeyColumns: ['slug'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'custom_content_route_paths', label: 'Custom Content Route Paths', primaryKeyColumns: ['site_id', 'path'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'editor_locks', label: 'Editor Locks', primaryKeyColumns: ['lock_key'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+
+			// Workflows
+			new TableDefinition(name: 'workflow_definitions', label: 'Workflow Definitions', entityClass: WorkflowDefinition::class),
+			new TableDefinition(name: 'workflow_definition_versions', label: 'Workflow Definition Versions', entityClass: WorkflowDefinitionVersion::class),
+			new TableDefinition(name: 'workflow_definition_sites', label: 'Workflow Definition Sites', entityClass: WorkflowDefinitionSiteAssignment::class),
+			new TableDefinition(name: 'workflow_instances', label: 'Workflow Instances', entityClass: WorkflowInstance::class),
+			new TableDefinition(name: 'workflow_instance_events', label: 'Workflow Instance Events', entityClass: WorkflowInstanceEvent::class, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'workflow_tasks', label: 'Workflow Tasks', entityClass: WorkflowTask::class),
+			new TableDefinition(name: 'workflow_recommendation_states', label: 'Workflow Recommendation States', entityClass: WorkflowRecommendationState::class),
+
+			// Batch & Maintenance
+			new TableDefinition(name: 'batch_jobs', label: 'Batch Jobs', entityClass: BatchJob::class),
+			new TableDefinition(name: 'batch_items', label: 'Batch Items', entityClass: BatchItem::class, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'batch_item_dependencies', label: 'Batch Item Dependencies', entityClass: BatchItemDependency::class, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'batch_item_dependency_refs', label: 'Batch Item Dependency Refs', primaryKeyColumns: ['batch_job_id', 'item_key'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'batch_events', label: 'Batch Events', entityClass: BatchEvent::class, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'batch_schedules', label: 'Batch Schedules', entityClass: BatchSchedule::class),
+			new TableDefinition(name: 'batch_schedule_runs', label: 'Batch Schedule Runs', entityClass: BatchScheduleRun::class, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'maintenance_runner_state', label: 'Maintenance Runner State', auditPolicy: TableAuditPolicy::DISABLED),
+
+			// Site Transfer
+			new TableDefinition(name: 'site_transfer_identity', label: 'Site Transfer Identity', auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'site_transfer_object_map', label: 'Site Transfer Object Map', primaryKeyColumns: ['source_instance_id', 'source_site_id', 'source_object_type', 'source_object_id', 'destination_site_id'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'site_transfer_table_row_map', label: 'Site Transfer Table Row Map', primaryKeyColumns: ['source_instance_id', 'source_site_id', 'table_name', 'source_row_key', 'destination_site_id'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'site_transfer_credentials', label: 'Site Transfer Credentials', primaryKeyColumns: ['batch_job_id'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+
+			// Search configuration
+			new TableDefinition(name: 'search_indexes', label: 'Search Indexes', entityClass: SearchIndex::class),
+			new TableDefinition(name: 'search_index_fields', label: 'Search Index Fields', entityClass: SearchIndexField::class),
+			new TableDefinition(name: 'search_filters', label: 'Search Filters', entityClass: SearchFilter::class),
+			new TableDefinition(name: 'search_analyzer_layers', label: 'Search Analyzer Layers', entityClass: SearchAnalyzerLayer::class),
+			new TableDefinition(name: 'search_config_groups', label: 'Search Config Groups', entityClass: SearchConfigGroup::class),
+			new TableDefinition(name: 'search_site_groups', label: 'Search Site Groups', entityClass: SearchSiteGroup::class),
+		];
+	}
+}

@@ -169,6 +169,16 @@ services:
 
     iikiti\CMS\Query\DatabasePlatform\DatabasePlatformRegistry: ~
 
+    iikiti\CMS\Query\Table\TableRegistry: ~
+
+    iikiti\CMS\Query\Table\CoreTableProvider:
+        tags:
+            - { name: iikiti.query.table_provider }
+
+    iikiti\CMS\Query\Table\TableRegistrationAuditor: ~
+
+    iikiti\CMS\Query\Audit\QueryAuditListener: ~
+
     iikiti\CMS\Query\QueryBuilderFactory: ~
 
     # PostgreSQLPlatformStrategy implements DatabasePlatformStrategyInterface
@@ -251,6 +261,10 @@ services:
             tags: ['iikiti.cms.embed_provider']
         iikiti\CMS\Web\BlockEditor\Query\QuerySourceInterface:
             tags: ['iikiti.cms.query_source']
+        iikiti\CMS\Query\Table\TableProviderInterface:
+            tags: ['iikiti.query.table_provider']
+        iikiti\CMS\Query\Table\DynamicTableProviderInterface:
+            tags: ['iikiti.query.dynamic_table_provider']
         iikiti\CMS\Web\Template\TemplateRuleInterface:
             tags: ['iikiti.cms.template_rule']
         iikiti\CMS\Web\BlockEditor\Workflow\SaveWorkflowInterface:

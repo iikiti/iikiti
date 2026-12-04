@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace iikiti\CMS\Query;
 
 use Doctrine\DBAL\Connection;
+use iikiti\CMS\Query\Audit\QueryAuditListener;
 use iikiti\CMS\Query\DatabasePlatform\DatabasePlatformRegistry;
 use iikiti\CMS\Query\DatabasePlatform\DatabasePlatformStrategyInterface;
+use iikiti\CMS\Query\Table\TableRegistry;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -29,6 +31,8 @@ final class QueryBuilderFactory
 		private readonly DatabasePlatformRegistry $platformRegistry,
 		#[Autowire('%iikiti_query.safety_enabled%')]
 		private readonly bool $safetyEnabled = true,
+		private readonly ?TableRegistry $tableRegistry = null,
+		private readonly ?QueryAuditListener $auditListener = null,
 	) {
 	}
 
@@ -49,7 +53,13 @@ final class QueryBuilderFactory
 	{
 		$class = $strategy->getQueryBuilderClass();
 
-		return new $class($this->connection, $strategy, $this->safetyEnabled);
+		return new $class(
+			$this->connection,
+			$strategy,
+			$this->safetyEnabled,
+			$this->tableRegistry ?? TableRegistry::fromDefinitions([]),
+			$this->auditListener,
+		);
 	}
 
 	public function getConnection(): Connection

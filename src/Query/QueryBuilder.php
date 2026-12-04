@@ -9,6 +9,9 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\Expression\CompositeExpression as DbalCompositeExpression;
 use Doctrine\DBAL\Query\QueryBuilder as DbalQueryBuilder;
+use Doctrine\DBAL\Result;
+use iikiti\CMS\Query\Audit\QueryAuditListener;
+use iikiti\CMS\Query\Audit\QueryMutationEvent;
 use iikiti\CMS\Query\Clause\OffsetLimitClause;
 use iikiti\CMS\Query\Clause\OrderByClause;
 use iikiti\CMS\Query\DatabasePlatform\DatabasePlatformStrategyInterface;
@@ -19,6 +22,8 @@ use iikiti\CMS\Query\Expression\ExpressionInterface;
 use iikiti\CMS\Query\Identifier\Alias;
 use iikiti\CMS\Query\Identifier\Column;
 use iikiti\CMS\Query\Identifier\Table;
+use iikiti\CMS\Query\Table\TableDefinition;
+use iikiti\CMS\Query\Table\TableRegistry;
 
 /**
  * A safety-first SQL query builder for SELECT, UPDATE and DELETE statements.
@@ -46,14 +51,52 @@ class QueryBuilder extends DbalQueryBuilder
 
 	private bool $hasUnionPart = false;
 
+	private readonly TableRegistry $tableRegistry;
+
+	/** @var array<string, true> */
+	private array $cteNames = [];
+
+	private ?TableDefinition $mutationTable = null;
+
+	/** @var array<string, string> column => SQL value/placeholder */
+	private array $mutationValues = [];
+
+	private bool $auditSuppressed = false;
+
+	private ?string $auditSummary = null;
+
 	public function __construct(
 		private readonly Connection $connection,
 		private readonly DatabasePlatformStrategyInterface $platform,
 		bool $safetyEnabled = true,
+		?TableRegistry $tableRegistry = null,
+		private readonly ?QueryAuditListener $auditListener = null,
 	) {
 		parent::__construct($connection);
 		$this->parameterBag = new ParameterBag();
 		$this->safetyEnabled = $safetyEnabled;
+		$this->tableRegistry = $tableRegistry ?? TableRegistry::fromDefinitions([]);
+	}
+
+	/**
+	 * Suppress automatic audit logging for this mutation (e.g. when the caller
+	 * records a higher-level domain event via AuditRecorder).
+	 */
+	public function withoutAudit(): self
+	{
+		$this->auditSuppressed = true;
+
+		return $this;
+	}
+
+	/**
+	 * Override the default human-readable audit summary for this mutation.
+	 */
+	public function withAuditSummary(string $summary): self
+	{
+		$this->auditSummary = $summary;
+
+		return $this;
 	}
 
 	public function getPlatformStrategy(): DatabasePlatformStrategyInterface
@@ -215,8 +258,10 @@ class QueryBuilder extends DbalQueryBuilder
 	public function update(string|Table $table): self
 	{
 		$this->queryType = QueryType::UPDATE;
+		$resolved = $this->resolveTable($table);
+		$this->mutationTable = $this->tableRegistry->find($table);
 
-		parent::update($this->resolveTable($table));
+		parent::update($resolved);
 
 		return $this;
 	}
@@ -230,8 +275,10 @@ class QueryBuilder extends DbalQueryBuilder
 	public function delete(string|Table $table): self
 	{
 		$this->queryType = QueryType::DELETE;
+		$resolved = $this->resolveTable($table);
+		$this->mutationTable = $this->tableRegistry->find($table);
 
-		parent::delete($this->resolveTable($table));
+		parent::delete($resolved);
 
 		return $this;
 	}
@@ -244,7 +291,11 @@ class QueryBuilder extends DbalQueryBuilder
 	#[\Override]
 	public function insert(string|Table $table): self
 	{
-		parent::insert($this->resolveTable($table));
+		$this->queryType = QueryType::INSERT;
+		$resolved = $this->resolveTable($table);
+		$this->mutationTable = $this->tableRegistry->find($table);
+
+		parent::insert($resolved);
 
 		return $this;
 	}
@@ -266,7 +317,40 @@ class QueryBuilder extends DbalQueryBuilder
 			$valueSql = $value;
 		}
 
-		parent::set($this->resolveColumn($key), $valueSql);
+		$col = $this->resolveColumn($key);
+		$this->mutationValues[$col] = $valueSql;
+		parent::set($col, $valueSql);
+
+		return $this;
+	}
+
+	#[\Override]
+	public function setValue(string $column, string $value): self
+	{
+		$this->assertSafe($value);
+		$col = $this->resolveColumn($column);
+		$this->mutationValues[$col] = $value;
+		parent::setValue($col, $value);
+
+		return $this;
+	}
+
+	/**
+	 * @param array<string, mixed> $values
+	 */
+	#[\Override]
+	public function values(array $values): self
+	{
+		$normalized = [];
+		foreach ($values as $column => $value) {
+			$strValue = (string) $value;
+			$this->assertSafe($strValue);
+			$col = $this->resolveColumn($column);
+			$normalized[$col] = $strValue;
+			$this->mutationValues[$col] = $strValue;
+		}
+
+		parent::values($normalized);
 
 		return $this;
 	}
@@ -471,6 +555,7 @@ class QueryBuilder extends DbalQueryBuilder
 			throw UnsupportedFeatureException::feature('common table expressions', $this->platform->getName());
 		}
 
+		$this->cteNames[strtolower($cte->name)] = true;
 		parent::with(
 			$cte->name,
 			$this->importRenderedParameters($cte->getQuerySql(), $cte->getParameters()),
@@ -564,10 +649,93 @@ class QueryBuilder extends DbalQueryBuilder
 		return $parameters;
 	}
 
+	#[\Override]
+	public function executeStatement(): int|string
+	{
+		$affected = parent::executeStatement();
+		$this->dispatchMutationAudit((int) $affected);
+
+		return $affected;
+	}
+
+	#[\Override]
+	public function executeQuery(): Result
+	{
+		$result = parent::executeQuery();
+		if (QueryType::SELECT !== $this->queryType) {
+			$this->dispatchMutationAudit($result->rowCount());
+		}
+
+		return $result;
+	}
+
 	public function __clone(): void
 	{
 		parent::__clone();
 		$this->parameterBag = clone $this->parameterBag;
+	}
+
+	private function dispatchMutationAudit(int $affectedRows): void
+	{
+		if (
+			null === $this->auditListener ||
+			null === $this->mutationTable ||
+			QueryType::SELECT === $this->queryType
+		) {
+			return;
+		}
+		if ($this->auditSuppressed) {
+			if ($this->mutationTable->blockQueryEnabled) {
+				// Still allow block-query cache invalidation without writing an audit entry.
+				$this->auditListener->onMutation(new QueryMutationEvent(
+					table: $this->mutationTable,
+					queryType: QueryType::SELECT,
+					affectedRows: 0,
+				));
+			}
+
+			return;
+		}
+
+		$resolvedValues = [] !== $this->mutationValues ? $this->resolveMutationValues() : null;
+
+		$event = new QueryMutationEvent(
+			table: $this->mutationTable,
+			queryType: $this->queryType,
+			affectedRows: $affectedRows,
+			values: $resolvedValues,
+			recordId: null,
+			summary: $this->auditSummary,
+		);
+
+		$this->auditListener->onMutation($event);
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	private function resolveMutationValues(): array
+	{
+		$resolved = [];
+		$dbalParams = $this->getParameters();
+		foreach ($this->mutationValues as $column => $sql) {
+			$trimmed = trim($sql);
+			if (str_starts_with($trimmed, ':')) {
+				$paramName = substr($trimmed, 1);
+				$bagParam = $this->parameterBag->get($paramName);
+				if (null !== $bagParam) {
+					$resolved[$column] = $bagParam->getValue();
+					continue;
+				}
+				if (array_key_exists($paramName, $dbalParams)) {
+					$resolved[$column] = $dbalParams[$paramName];
+					continue;
+				}
+			}
+			$resolved[$column] = $trimmed;
+		}
+
+		return $resolved;
 	}
 
 	/**
@@ -675,13 +843,19 @@ class QueryBuilder extends DbalQueryBuilder
 
 	private function resolveTable(string|Table $table): string
 	{
-		if ($table instanceof Table) {
-			return (string) $table;
+		$resolved = $table instanceof Table ? (string) $table : $table;
+		if (!$table instanceof Table) {
+			Table::assertValid($resolved);
 		}
 
-		Table::assertValid($table);
+		$normalized = strtolower(str_replace('"', '', $resolved));
+		if (!str_contains($normalized, '.') && isset($this->cteNames[$normalized])) {
+			return $resolved;
+		}
 
-		return $table;
+		$this->tableRegistry->get($table);
+
+		return $resolved;
 	}
 
 	private function resolveAlias(string|Alias $alias): string

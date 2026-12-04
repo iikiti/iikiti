@@ -11,6 +11,7 @@ use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Query\QueryBuilder as DbalQueryBuilder;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Query\Table\TableRegistry;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Search\Entity\SearchIndex;
 use iikiti\CMS\Search\Entity\SearchIndexField;
@@ -22,6 +23,7 @@ use iikiti\CMS\Search\Service\SearchParams;
 use iikiti\CMS\Search\Service\SearchResult;
 use iikiti\CMS\Search\Strategy\ContextAwareAutocompleteInterface;
 use iikiti\CMS\Search\Strategy\SearchEngineInterface;
+use iikiti\CMS\Search\Table\SearchIndexTableProvider;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -48,6 +50,8 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 		#[Autowire('%env(DB_SCHEMA)%')]
 		private readonly string $schema = '',
 		?PostgreSQLSearchSqlHelper $sqlHelper = null,
+		private readonly ?TableRegistry $tableRegistry = null,
+		private readonly ?SearchIndexTableProvider $tableProvider = null,
 	) {
 		$this->sqlHelper = $sqlHelper ?? new PostgreSQLSearchSqlHelper();
 	}
@@ -118,6 +122,10 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 				$tableName
 			));
 		}
+
+		$unqualified = 'search_'.$slug;
+		$this->tableRegistry?->registerRuntime(SearchIndexTableProvider::definitionForTable($unqualified));
+		$this->tableProvider?->invalidateCache();
 	}
 
 	public function dropIndex(SearchIndex $config): void
@@ -130,6 +138,10 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 		$tableName = $this->getIndexTableName($config);
 
 		$connection->executeStatement(sprintf('DROP TABLE IF EXISTS %s', $tableName));
+
+		$unqualified = 'search_'.$this->sqlHelper->sanitizeIdentifier($config->getSlug());
+		$this->tableRegistry?->unregisterRuntime($unqualified);
+		$this->tableProvider?->invalidateCache();
 	}
 
 	public function rebuildIndex(SearchIndex $config): void

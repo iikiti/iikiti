@@ -22,6 +22,8 @@ use iikiti\CMS\Plugin\PluginValidator;
 use iikiti\CMS\Query\DatabasePlatform\DatabasePlatformRegistry;
 use iikiti\CMS\Query\DatabasePlatform\PostgreSQL\PostgreSQLPlatformStrategy;
 use iikiti\CMS\Query\QueryBuilderFactory;
+use iikiti\CMS\Query\Table\TableDefinition;
+use iikiti\CMS\Query\Table\TableRegistry;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -117,7 +119,8 @@ final class PluginManagerQueryTest extends TestCase
 		$factory = new QueryBuilderFactory(
 			$connection,
 			new DatabasePlatformRegistry([new PostgreSQLPlatformStrategy()], PostgreSQLPlatformStrategy::NAME),
-			true
+			true,
+			TableRegistry::fromDefinitions([new TableDefinition(name: 'plugin_registry')]),
 		);
 
 		$manager = new PluginManager(

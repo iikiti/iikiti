@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }}\Table;
+
+use iikiti\CMS\Query\Table\TableAuditPolicy;
+use iikiti\CMS\Query\Table\TableColumnDefinition;
+use iikiti\CMS\Query\Table\TableDefinition;
+use iikiti\CMS\Query\Table\TableExportPolicy;
+use iikiti\CMS\Query\Table\TableProviderInterface;
+
+final class {{ pascal }}TableProvider implements TableProviderInterface
+{
+	/**
+	 * @return list<TableDefinition>
+	 */
+	public static function getTables(): array
+	{
+		return [
+			new TableDefinition(
+				name: '{{ slug|replace({'-': '_'}) }}_items',
+				owner: '{{ slug }}',
+				label: '{{ name|replace({'\\': '\\\\', "'": "\\'"}) }} Items',
+				exportPolicy: TableExportPolicy::SITE_SCOPED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				blockQueryEnabled: false,
+				columns: [
+					new TableColumnDefinition(name: 'id', type: 'bigint', selectable: true, sortable: true),
+					new TableColumnDefinition(name: 'site_id', type: 'bigint', filterable: true),
+					new TableColumnDefinition(name: 'title', type: 'string', filterable: true, sortable: true, selectable: true),
+				],
+			),
+		];
+	}
+}

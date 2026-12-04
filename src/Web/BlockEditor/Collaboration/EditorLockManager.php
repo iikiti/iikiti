@@ -121,9 +121,9 @@ final readonly class EditorLockManager
 			return new EditorLockResult(status: 'contested', lockToken: null, holder: null);
 		}
 
-		$status = (int) $existing['holder_user_id'] === $userId
-			? 'locked_by_self_other_tab'
-			: 'locked_by_other';
+		$status = (int) $existing['holder_user_id'] === $userId ?
+			'locked_by_self_other_tab' :
+			'locked_by_other';
 
 		return new EditorLockResult(
 			status: $status,
@@ -164,9 +164,9 @@ final readonly class EditorLockManager
 			'tabId' => (string) $previousRow['holder_tab_id'],
 		] : null;
 
-		$whereClause = null !== $expectedHolderUserId
-			? sprintf('WHERE %s.holder_user_id = :expectedHolderUserId OR %s.expires_at <= :now ', $table, $table)
-			: '';
+		$whereClause = null !== $expectedHolderUserId ?
+			sprintf('WHERE %s.holder_user_id = :expectedHolderUserId OR %s.expires_at <= :now ', $table, $table) :
+			'';
 
 		$sql = sprintf(
 			'INSERT INTO %s ('.

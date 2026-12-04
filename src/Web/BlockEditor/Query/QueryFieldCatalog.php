@@ -8,6 +8,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\ObjectProperty;
+use iikiti\CMS\Query\Table\TableRegistry;
 use iikiti\CMS\Service\LocalizedPropertyResolver;
 use iikiti\CMS\Value\ResolvedPropertyValue;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -59,7 +60,42 @@ final class QueryFieldCatalog
 		#[AutowireIterator('iikiti.cms.query_field')]
 		private readonly iterable $functions = [],
 		private readonly ?LocalizedPropertyResolver $localizedProperties = null,
+		private readonly ?TableRegistry $tableRegistry = null,
 	) {
+	}
+
+	/**
+	 * Mappable fields for a given query source (`objects` or `table`).
+	 *
+	 * @return list<array{key:string, label:string, group:string, kind:string}>
+	 */
+	public function fieldsForSource(?string $source, ?string $objectType): array
+	{
+		if ('table' === $source) {
+			if (null === $objectType || '' === $objectType || null === $this->tableRegistry) {
+				return [];
+			}
+			$table = $this->tableRegistry->find($objectType);
+			if (null === $table || !$table->blockQueryEnabled) {
+				return [];
+			}
+			$fields = [];
+			foreach ($table->getSelectableColumns() as $col) {
+				if ($this->isSensitive($col->name)) {
+					continue;
+				}
+				$fields[] = [
+					'key' => $col->name,
+					'label' => $col->label,
+					'group' => $table->label,
+					'kind' => 'column',
+				];
+			}
+
+			return $fields;
+		}
+
+		return $this->fields($objectType);
 	}
 
 	/**
@@ -132,6 +168,23 @@ final class QueryFieldCatalog
 	 */
 	public function resolve(mixed $item, string $spec): ?string
 	{
+		if ($item instanceof RegisteredTableRow) {
+			$spec = trim($spec);
+			if ('' === $spec || $this->isSensitive($spec) || null === $this->tableRegistry) {
+				return null;
+			}
+			$table = $this->tableRegistry->find($item->table);
+			if (null === $table || !$table->blockQueryEnabled) {
+				return null;
+			}
+			$col = $table->getColumn($spec);
+			if (null === $col || !$col->selectable || $col->sensitive) {
+				return null;
+			}
+
+			return $this->stringify($item->get($spec));
+		}
+
 		if (!$item instanceof DbObject) {
 			return null;
 		}

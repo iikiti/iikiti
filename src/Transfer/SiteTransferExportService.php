@@ -28,9 +28,9 @@ final class SiteTransferExportService
 	/** @param list<string> $selectedTypes
 	 * @param array<string,list<string>> $propertySelection
 	 */
-	public function create(int|string $siteId, array $selectedTypes, array $propertySelection, int|string $userId): BatchJob
+	public function create(int|string $siteId, array $selectedTypes, array $propertySelection, int|string $userId, bool $allowGlobalTables = false): BatchJob
 	{
-		$plan = $this->buildPlan($siteId, $selectedTypes, $propertySelection);
+		$plan = $this->buildPlan($siteId, $selectedTypes, $propertySelection, $allowGlobalTables);
 		$header = $plan['header'];
 		$job = $this->batches->submit('Export site '.$siteId, $this->createMessages($plan), 'site.transfer.export', $siteId, $userId, 3, ['siteTransfer' => $header]);
 		$jobId = $job->getId() ?? throw new \LogicException('Export batch did not receive an ID.');
@@ -46,10 +46,10 @@ final class SiteTransferExportService
 	 *
 	 * @return array{siteId:int|string,types:list<string>,properties:array<string,list<string>>,header:array<string,mixed>}
 	 */
-	public function buildPlan(int|string $siteId, array $selectedTypes, array $propertySelection): array
+	public function buildPlan(int|string $siteId, array $selectedTypes, array $propertySelection, bool $allowGlobalTables = false): array
 	{
 		if ([] === $selectedTypes) {
-			$selectedTypes = array_column($this->catalog->describe($siteId), 'type');
+			$selectedTypes = array_column($this->catalog->describe($siteId, $allowGlobalTables), 'type');
 		}
 		if (count($selectedTypes) !== count(array_unique($selectedTypes))) {
 			throw new \InvalidArgumentException('Select unique object types for export.');
@@ -60,11 +60,14 @@ final class SiteTransferExportService
 			if (!is_string($type) || !isset($supported[$type])) {
 				throw new \InvalidArgumentException(sprintf('Object type "%s" is not supported for transfer.', (string) $type));
 			}
+			if (!$allowGlobalTables && $this->catalog->isGlobalTableType($type)) {
+				throw new \InvalidArgumentException(sprintf('Global table "%s" requires global administrator privileges.', $type));
+			}
 			$validTypes[] = $type;
 		}
 		$selectedTypes = $validTypes;
-		$propertySelection = $this->validateProperties($siteId, $selectedTypes, $propertySelection);
-		$header = $this->createHeader($siteId, $selectedTypes, $propertySelection);
+		$propertySelection = $this->validateProperties($siteId, $selectedTypes, $propertySelection, $allowGlobalTables);
+		$header = $this->createHeader($siteId, $selectedTypes, $propertySelection, $allowGlobalTables);
 
 		return ['siteId' => $siteId, 'types' => $selectedTypes, 'properties' => $propertySelection, 'header' => $header];
 	}
@@ -77,7 +80,7 @@ final class SiteTransferExportService
 		$siteId = $plan['siteId'];
 		$selectedTypes = array_values(array_filter(
 			$plan['types'],
-			static fn (string $class): bool => is_a($class, DbObject::class, true),
+			static fn (string $type): bool => is_a($type, DbObject::class, true) || str_starts_with($type, 'table:'),
 		));
 		$propertySelection = $plan['properties'];
 		$header = $plan['header'];
@@ -86,7 +89,7 @@ final class SiteTransferExportService
 		return (static function () use ($siteId, $selectedTypes, $propertySelection, $header, $catalog): \Generator {
 			foreach ($catalog->records($siteId, $selectedTypes, $propertySelection) as $record) {
 				$itemKey = 'record_'.substr(hash('sha256', $record['type'].'|'.$record['sourceId']), 0, 48);
-				$summary = sprintf('Export %s #%s', (new \ReflectionClass($record['type']))->getShortName(), $record['sourceId']);
+				$summary = sprintf('Export %s #%s', $catalog->labelForType($record['type']), $record['sourceId']);
 				yield new BatchMessage(
 					$itemKey,
 					'site_transfer.export_record',
@@ -119,7 +122,7 @@ final class SiteTransferExportService
 	 *
 	 * @return array<string,mixed>
 	 */
-	private function createHeader(int|string $siteId, array $types, array $propertySelection): array
+	private function createHeader(int|string $siteId, array $types, array $propertySelection, bool $allowGlobalTables = false): array
 	{
 		$instanceId = $this->connection->fetchOne($this->tableNames->qualifySql('SELECT instance_id FROM site_transfer_identity WHERE id = 1'));
 		$site = $this->entityManager->find(Site::class, $siteId);
@@ -128,7 +131,7 @@ final class SiteTransferExportService
 		}
 		$properties = $site->getProperties();
 		$availableProperties = [];
-		foreach ($this->catalog->describe($siteId) as $type) {
+		foreach ($this->catalog->describe($siteId, $allowGlobalTables) as $type) {
 			if (in_array($type['type'], $types, true)) {
 				$availableProperties[$type['type']] = $type['properties'];
 			}
@@ -153,10 +156,10 @@ final class SiteTransferExportService
 	 *
 	 * @return array<string,list<string>>
 	 */
-	private function validateProperties(int|string $siteId, array $types, array $selection): array
+	private function validateProperties(int|string $siteId, array $types, array $selection, bool $allowGlobalTables = false): array
 	{
 		$catalog = [];
-		foreach ($this->catalog->describe($siteId) as $type) {
+		foreach ($this->catalog->describe($siteId, $allowGlobalTables) as $type) {
 			$catalog[$type['type']] = array_fill_keys($type['properties'], true);
 		}
 		$validatedSelection = [];

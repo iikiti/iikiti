@@ -462,3 +462,19 @@ for those.
 | `Parameter` / `ParameterBag` | Bound query parameters. |
 | `Expression\*` | Expression value objects. |
 | `Exception\InlineValueException` | Raised when an inline literal is detected. |
+
+## Table Registration & Strict Allowlist
+
+Every table referenced by `QueryBuilder` (`from()`, `join()`, `innerJoin()`, `leftJoin()`, `rightJoin()`, `insert()`, `update()`, `delete()`) must be registered in `TableRegistry` (or declared as a query-local CTE via `withCte()`). Unregistered tables immediately throw `UnregisteredTableException`.
+
+### Registering plugin tables
+
+Implement `iikiti\CMS\Query\Table\TableProviderInterface` (or scaffold one via `php bin/console iikiti:plugin:make <slug> --with=plugin-table`):
+
+- `TableRegistryCompilerPass` collects all `TableProviderInterface` providers **once at container compile time**, validates identifiers/duplicates/FK cycles, and injects an OPcache-cached compiled array into `TableRegistry` (zero per-request registration overhead).
+- Tables created dynamically at runtime (such as per-index PostgreSQL search tables `search_<slug>`) use `DynamicTableProviderInterface` + `TableRegistry::registerRuntime()` / `unregisterRuntime()`.
+- Run `php bin/console iikiti:query:tables:check` to verify that every Doctrine ORM entity table and PostgreSQL table/view is registered.
+
+### Automatic mutation auditing
+
+`QueryBuilder` automatically dispatches `INSERT`, `UPDATE`, and `DELETE` (including `RETURNING`) mutations on auditable tables to `QueryAuditListener`. Call `$qb->withoutAudit()` to suppress low-level SQL auditing when recording a higher-level domain event via `AuditRecorder::recordTableAction()`, or `$qb->withAuditSummary('...')` to customize the summary.

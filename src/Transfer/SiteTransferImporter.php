@@ -6,6 +6,7 @@ namespace iikiti\CMS\Transfer;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Batch\BatchMessageContext;
@@ -28,6 +29,11 @@ use iikiti\CMS\Entity\Object\TaxonomyTerm;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Query\Identifier\Table;
+use iikiti\CMS\Query\PostgreSQLQueryBuilder;
+use iikiti\CMS\Query\QueryBuilderFactory;
+use iikiti\CMS\Query\Table\TableExportPolicy;
+use iikiti\CMS\Query\Table\TableRegistry;
 use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Storage\AssetMimeTypeRegistry;
 use iikiti\CMS\Storage\AssetStorageInterface;
@@ -52,6 +58,8 @@ final class SiteTransferImporter
 		private readonly ?SitePartitionManager $sitePartitions = null,
 		private readonly ?RevisionTargetRegistry $revisionTargets = null,
 		private readonly ?TaxonomyService $taxonomyService = null,
+		private readonly ?TableRegistry $tableRegistry = null,
+		private readonly ?QueryBuilderFactory $queryBuilderFactory = null,
 	) {
 		$this->mimeRegistry = $mimeRegistry ?? new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider()]);
 	}
@@ -72,6 +80,11 @@ final class SiteTransferImporter
 		$sourceInstanceId = $payload['sourceInstanceId'] ?? null;
 		if (!is_string($sourceInstanceId) || !is_scalar($sourceSiteId) || !is_scalar($targetSiteId)) {
 			throw new \InvalidArgumentException('Import record identity is incomplete.');
+		}
+		if (str_starts_with($type, 'table:')) {
+			$this->importTableRow($record, substr($type, 6), $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $context);
+
+			return;
 		}
 		$unresolved = [];
 		$record['fields'] = $this->remapKnownReferences(is_array($record['fields'] ?? null) ? $record['fields'] : [], $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $unresolved);
@@ -111,10 +124,237 @@ final class SiteTransferImporter
 	}
 
 	/** @param array<string,mixed> $record */
+	private function importTableRow(
+		array $record,
+		string $tableName,
+		string $sourceInstanceId,
+		string $sourceSiteId,
+		string $destinationSiteId,
+		BatchMessageContext $context,
+	): void {
+		$table = $this->tableRegistry?->find($tableName);
+		if (null === $table || TableExportPolicy::EXCLUDED === $table->exportPolicy) {
+			throw new \InvalidArgumentException(sprintf('Registered table "%s" is not exportable/importable.', $tableName));
+		}
+		if (TableExportPolicy::GLOBAL === $table->exportPolicy) {
+			$creatorId = $this->connection->fetchOne($this->sql('SELECT created_by_user_id FROM batch_jobs WHERE id = :id'), ['id' => $context->batchId]);
+			$creator = is_scalar($creatorId) && '' !== (string) $creatorId ? $this->entityManager->find(User::class, $creatorId) : null;
+			$roles = $creator instanceof User ? $creator->getRoles() : [];
+			if (!in_array('ROLE_SUPER_ADMIN', $roles, true) && !in_array('ROLE_SYSTEM', $roles, true)) {
+				throw new \InvalidArgumentException(sprintf('Importing global table "%s" requires global administrator privileges.', $table->name));
+			}
+		}
+		$sourceId = (string) ($record['sourceId'] ?? '');
+		if ('' === $sourceId) {
+			throw new \InvalidArgumentException('Source table row key is missing.');
+		}
+
+		$rawFields = is_array($record['fields'] ?? null) ? $record['fields'] : [];
+		$pkCols = $table->primaryKeyColumns;
+		$singlePk = $table->getSinglePrimaryKey();
+
+		$values = [];
+		foreach ($table->getExportableColumns() as $col) {
+			if (SiteTransferCatalog::isSensitiveName($col->name)) {
+				continue;
+			}
+			if ($table->autoIncrementPrimaryKey && in_array($col->name, $pkCols, true)) {
+				continue;
+			}
+			if (array_key_exists($col->name, $rawFields)) {
+				$values[$col->name] = $this->normalizeTableColumnValue($rawFields[$col->name], $col->type);
+			}
+		}
+
+		if (TableExportPolicy::SITE_SCOPED === $table->exportPolicy && null !== $table->siteColumn) {
+			$values[$table->siteColumn] = (int) $destinationSiteId;
+		}
+
+		foreach ($table->foreignKeys as $fk) {
+			if (!array_key_exists($fk->column, $values) || null === $values[$fk->column]) {
+				continue;
+			}
+			$sourceFk = (string) $values[$fk->column];
+			$targetTable = $fk->getTargetTableName();
+			if (null !== $targetTable) {
+				$mapped = $this->findTableRowMap($sourceInstanceId, $sourceSiteId, $targetTable, $sourceFk, $destinationSiteId);
+			} else {
+				$mapped = 'object' === $fk->targetType ?
+					$this->findAnyObjectMap($sourceInstanceId, $sourceSiteId, $sourceFk, $destinationSiteId) :
+					$this->findMapped($sourceInstanceId, $sourceSiteId, $fk->targetType, $sourceFk, $destinationSiteId);
+			}
+
+			if (null === $mapped) {
+				if ($fk->nullable) {
+					$values[$fk->column] = null;
+					$context->report('Unresolved foreign key reference set to null during table import.', [
+						'table' => $table->name,
+						'column' => $fk->column,
+						'sourceId' => $sourceFk,
+					]);
+					continue;
+				}
+
+				throw new BatchMessageSkipped(sprintf('Required foreign key "%s.%s" referencing "%s" (#%s) was not mapped.', $table->name, $fk->column, $fk->targetType, $sourceFk));
+			}
+
+			$values[$fk->column] = ctype_digit((string) $mapped) ? (int) $mapped : $mapped;
+		}
+
+		$existingDestKey = $this->findTableRowMap($sourceInstanceId, $sourceSiteId, $table->name, $sourceId, $destinationSiteId);
+		$schema = $table->autoQualifySchema ? trim($this->tableNames->getSchema()) : '';
+		$tableRef = new Table($table->name, '' !== $schema ? $schema : null);
+
+		$this->connection->beginTransaction();
+		try {
+			if (null !== $existingDestKey && null !== $singlePk) {
+				if ([] !== $values) {
+					$qb = $this->createTableQueryBuilder();
+					$qb->update($tableRef)->withoutAudit();
+					foreach ($values as $col => $val) {
+						$qb->set($col, $qb->parameter($val, self::parameterTypeFor($val)));
+					}
+					$pkVal = ctype_digit($existingDestKey) ? (int) $existingDestKey : $existingDestKey;
+					$qb->where($qb->expr()->eq($singlePk, $pkVal));
+					if (TableExportPolicy::SITE_SCOPED === $table->exportPolicy && null !== $table->siteColumn) {
+						$qb->andWhere($qb->expr()->eq($table->siteColumn, (int) $destinationSiteId));
+					}
+					$qb->executeStatement();
+				}
+				$destKey = $existingDestKey;
+			} elseif (null !== $existingDestKey) {
+				$decodedPk = json_decode($existingDestKey, true);
+				$nonPkValues = array_diff_key($values, array_fill_keys($pkCols, true));
+				if (is_array($decodedPk) && count($decodedPk) === count($pkCols) && [] !== $nonPkValues) {
+					$qb = $this->createTableQueryBuilder();
+					$qb->update($tableRef)->withoutAudit();
+					foreach ($nonPkValues as $col => $val) {
+						$qb->set($col, $qb->parameter($val, self::parameterTypeFor($val)));
+					}
+					foreach ($pkCols as $idx => $pkCol) {
+						$qb->andWhere($qb->expr()->eq($pkCol, $decodedPk[$idx]));
+					}
+					if (TableExportPolicy::SITE_SCOPED === $table->exportPolicy && null !== $table->siteColumn) {
+						$qb->andWhere($qb->expr()->eq($table->siteColumn, (int) $destinationSiteId));
+					}
+					$qb->executeStatement();
+				}
+				$destKey = $existingDestKey;
+			} else {
+				if ([] === $values) {
+					throw new \InvalidArgumentException(sprintf('Cannot insert empty row into table "%s".', $table->name));
+				}
+				$qb = $this->createTableQueryBuilder();
+				$qb->insert($tableRef)->withoutAudit();
+				foreach ($values as $col => $val) {
+					$qb->setValue($col, $qb->parameter($val, self::parameterTypeFor($val)));
+				}
+				if (null !== $singlePk && $table->autoIncrementPrimaryKey && $qb instanceof PostgreSQLQueryBuilder) {
+					$qb->returning($singlePk);
+					$destKey = (string) $qb->executeQuery()->fetchOne();
+				} else {
+					$qb->executeStatement();
+					$destKey = null !== $singlePk ?
+						(string) ($values[$singlePk] ?? $sourceId) :
+						json_encode(
+							array_map(static fn (string $pkCol): mixed => $values[$pkCol] ?? null, $pkCols),
+							JSON_THROW_ON_ERROR,
+						);
+				}
+			}
+
+			$this->storeTableRowMap($sourceInstanceId, $sourceSiteId, $table->name, $sourceId, $destinationSiteId, $destKey);
+			$this->connection->commit();
+		} catch (\Throwable $exception) {
+			if ($this->connection->isTransactionActive()) {
+				$this->connection->rollBack();
+			}
+			throw $exception;
+		}
+	}
+
+	private static function parameterTypeFor(mixed $value): ParameterType
+	{
+		return match (true) {
+			null === $value => ParameterType::NULL,
+			is_bool($value) => ParameterType::BOOLEAN,
+			is_int($value) => ParameterType::INTEGER,
+			default => ParameterType::STRING,
+		};
+	}
+
+	private function createTableQueryBuilder(): \iikiti\CMS\Query\QueryBuilder
+	{
+		if (null !== $this->queryBuilderFactory) {
+			return $this->queryBuilderFactory->create();
+		}
+
+		throw new \LogicException('QueryBuilderFactory is required to import registered table rows.');
+	}
+
+	private function normalizeTableColumnValue(mixed $value, string $type): mixed
+	{
+		if (null === $value) {
+			return null;
+		}
+		if (Types::JSON === $type && is_array($value)) {
+			return json_encode($value, JSON_THROW_ON_ERROR);
+		}
+		if (Types::BOOLEAN === $type) {
+			return (bool) $value;
+		}
+
+		return $value;
+	}
+
+	private function findAnyObjectMap(string $sourceInstanceId, string $sourceSiteId, string $sourceId, string $destinationSiteId): ?string
+	{
+		$found = $this->connection->fetchOne(
+			$this->sql('SELECT destination_object_id FROM site_transfer_object_map WHERE source_instance_id = :instance AND source_site_id = :sourceSite AND source_object_id = :sourceId AND destination_site_id = :destinationSite LIMIT 1'),
+			['instance' => $sourceInstanceId, 'sourceSite' => $sourceSiteId, 'sourceId' => $sourceId, 'destinationSite' => $destinationSiteId],
+		);
+
+		return false === $found ? null : (string) $found;
+	}
+
+	private function findTableRowMap(string $sourceInstanceId, string $sourceSiteId, string $tableName, string $sourceRowKey, string $destinationSiteId): ?string
+	{
+		$found = $this->connection->fetchOne(
+			$this->sql('SELECT destination_row_key FROM site_transfer_table_row_map WHERE source_instance_id = :instance AND source_site_id = :sourceSite AND table_name = :tableName AND source_row_key = :sourceKey AND destination_site_id = :destinationSite LIMIT 1'),
+			['instance' => $sourceInstanceId, 'sourceSite' => $sourceSiteId, 'tableName' => $tableName, 'sourceKey' => $sourceRowKey, 'destinationSite' => $destinationSiteId],
+		);
+
+		return false === $found ? null : (string) $found;
+	}
+
+	private function storeTableRowMap(string $sourceInstanceId, string $sourceSiteId, string $tableName, string $sourceRowKey, string $destinationSiteId, string $destinationRowKey): void
+	{
+		$now = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+		$this->connection->executeStatement(
+			$this->sql(
+				'INSERT INTO site_transfer_table_row_map (source_instance_id, source_site_id, table_name, source_row_key, destination_site_id, destination_row_key, created_at, updated_at) '.
+				'VALUES (:instance, :sourceSite, :tableName, :sourceKey, :destinationSite, :destinationKey, :createdAt, :updatedAt) '.
+				'ON CONFLICT (source_instance_id, source_site_id, table_name, source_row_key, destination_site_id) '.
+				'DO UPDATE SET destination_row_key = EXCLUDED.destination_row_key, updated_at = EXCLUDED.updated_at',
+			),
+			[
+				'instance' => $sourceInstanceId,
+				'sourceSite' => $sourceSiteId,
+				'tableName' => $tableName,
+				'sourceKey' => $sourceRowKey,
+				'destinationSite' => $destinationSiteId,
+				'destinationKey' => $destinationRowKey,
+				'createdAt' => $now,
+				'updatedAt' => $now,
+			],
+		);
+	}
+
+	/** @param array<string,mixed> $record */
 	private function importObject(array $record, string $sourceInstanceId, string $sourceSiteId, string $destinationSiteId, string $creatorId): void
 	{
 		$type = $record['type'] ?? null;
-		if (!is_string($type) || !$this->catalog->isSupportedType($type)) {
+		if (!is_string($type) || !$this->catalog->isSupportedType($type) || !is_a($type, DbObject::class, true)) {
 			throw new \InvalidArgumentException('Import object type is unsupported.');
 		}
 		$sourceId = (string) ($record['sourceId'] ?? '');

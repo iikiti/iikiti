@@ -487,8 +487,9 @@ class EditorStateController extends AppController
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 		$objectType = trim($request->query->get('objectType', ''));
+		$source = trim($request->query->get('source', 'objects'));
 
-		return $this->json(['fields' => $catalog->fields('' !== $objectType ? $objectType : null)]);
+		return $this->json(['fields' => $catalog->fieldsForSource('' !== $source ? $source : 'objects', '' !== $objectType ? $objectType : null)]);
 	}
 
 	/**

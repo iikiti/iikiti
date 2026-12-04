@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace iikiti\CMS;
 
 use iikiti\CMS\DependencyInjection\Compiler\DynamicRoleHierarchyPass;
+use iikiti\CMS\DependencyInjection\Compiler\TableRegistryCompilerPass;
 use iikiti\CMS\Doctrine\UnknownDbObjectClassGenerator;
 use iikiti\CMS\Plugin\PluginAutoloader;
 use iikiti\CMS\Plugin\PluginInstallInfo;
 use iikiti\CMS\Plugin\PluginLoader;
 use iikiti\CMS\Plugin\PluginManifest;
 use iikiti\CMS\Plugin\PluginValidator;
+use iikiti\CMS\Query\Table\DynamicTableProviderInterface;
+use iikiti\CMS\Query\Table\TableProviderInterface;
 use iikiti\CMS\Service\CspNonceProvider;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
@@ -107,7 +111,13 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 			PluginAutoloader::register(UnknownDbObjectClassGenerator::NAMESPACE_PREFIX, $unknownObjectsDir);
 		}
 
+		$container->registerForAutoconfiguration(TableProviderInterface::class)->
+			addTag('iikiti.query.table_provider');
+		$container->registerForAutoconfiguration(DynamicTableProviderInterface::class)->
+			addTag('iikiti.query.dynamic_table_provider');
+
 		$container->addCompilerPass(new DynamicRoleHierarchyPass());
+		$container->addCompilerPass(new TableRegistryCompilerPass(), PassConfig::TYPE_OPTIMIZE, 100);
 	}
 
 	/**

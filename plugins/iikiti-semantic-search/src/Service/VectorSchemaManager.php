@@ -7,7 +7,9 @@ namespace iikiti\Extension\SemanticSearch\Service;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Query\Table\TableRegistry;
 use iikiti\CMS\Search\Strategy\PostgreSQL\PostgreSQLSearchSqlHelper;
+use iikiti\Extension\SemanticSearch\Table\SemanticSearchTableProvider;
 
 /**
  * Probes PostgreSQL `pgvector` capabilities and manages the sidecar
@@ -21,6 +23,7 @@ final class VectorSchemaManager
 		private readonly EntityManagerInterface $entityManager,
 		private readonly DatabaseTableNameResolver $tableNames,
 		private readonly PostgreSQLSearchSqlHelper $sqlHelper = new PostgreSQLSearchSqlHelper(),
+		private readonly ?TableRegistry $tableRegistry = null,
 	) {
 	}
 
@@ -147,6 +150,7 @@ final class VectorSchemaManager
 			'CREATE INDEX IF NOT EXISTS idx_sem_emb_lookup ON %s (index_slug, provider, model, dimensions, object_type, object_id)',
 			$table,
 		));
+		$this->tableRegistry?->registerRuntime(SemanticSearchTableProvider::embeddingsDefinition());
 		$connection->executeStatement(sprintf(
 			'CREATE INDEX IF NOT EXISTS idx_sem_emb_object ON %s (object_type, object_id)',
 			$table,

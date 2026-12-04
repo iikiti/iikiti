@@ -58,7 +58,7 @@ final class SiteTransferController extends AppController
 			return $this->forbidden();
 		}
 
-		return $this->json(['types' => $catalog->describe($siteId)]);
+		return $this->json(['types' => $catalog->describe($siteId, $access->isGlobalAdmin($user))]);
 	}
 
 	#[Route('/exports', name: 'export_create', methods: ['POST'])]
@@ -86,7 +86,7 @@ final class SiteTransferController extends AppController
 			}
 			try {
 				$selectedTypes = array_values(array_map('strval', $types));
-				$job = $exports->create((string) $siteId, $selectedTypes, $properties, $user->getId() ?? throw new \LogicException('Admin user has no ID.'));
+				$job = $exports->create((string) $siteId, $selectedTypes, $properties, $user->getId() ?? throw new \LogicException('Admin user has no ID.'), $access->isGlobalAdmin($user));
 			} finally {
 				$lock?->release();
 			}
@@ -98,10 +98,11 @@ final class SiteTransferController extends AppController
 	}
 
 	#[Route('/exports/{id}', name: 'export_info', requirements: ['id' => '\\d+'], methods: ['GET'])]
-	public function exportInfo(int $id, EntityManagerInterface $entityManager, SiteTransferExportService $exports, BatchAccessPolicy $access): JsonResponse
+	public function exportInfo(int $id, EntityManagerInterface $entityManager, SiteTransferExportService $exports, SiteTransferCatalog $catalog, BatchAccessPolicy $access): JsonResponse
 	{
+		$user = $this->adminUser();
 		$job = $entityManager->find(BatchJob::class, $id);
-		if (!$job instanceof BatchJob || !$this->canAccess($job, $access)) {
+		if (null === $user || !$job instanceof BatchJob || !$access->canAccessJob($user, $job)) {
 			return $this->notFound();
 		}
 		try {
@@ -109,16 +110,28 @@ final class SiteTransferController extends AppController
 		} catch (\InvalidArgumentException) {
 			return $this->notFound();
 		}
+		if ($this->containsGlobalTable($header['types'] ?? [], $catalog) && !$access->isGlobalAdmin($user)) {
+			return $this->forbidden();
+		}
 
 		return $this->json(['id' => (string) $job->getId(), 'status' => $job->getStatus(), 'manifest' => $header, 'manifestUrl' => sprintf('/api/admin/site-transfer/exports/%s/manifest', $job->getId())]);
 	}
 
 	#[Route('/exports/{id}/manifest', name: 'export_manifest', requirements: ['id' => '\\d+'], methods: ['GET'])]
-	public function manifest(int $id, EntityManagerInterface $entityManager, SiteTransferExportService $exports, BatchAccessPolicy $access): Response
+	public function manifest(int $id, EntityManagerInterface $entityManager, SiteTransferExportService $exports, SiteTransferCatalog $catalog, BatchAccessPolicy $access): Response
 	{
+		$user = $this->adminUser();
 		$job = $entityManager->find(BatchJob::class, $id);
-		if (!$job instanceof BatchJob || !$this->canAccess($job, $access) || !in_array($job->getStatus(), [BatchJob::STATUS_COMPLETED, BatchJob::STATUS_COMPLETED_WITH_ERRORS], true)) {
+		if (null === $user || !$job instanceof BatchJob || !$access->canAccessJob($user, $job) || !in_array($job->getStatus(), [BatchJob::STATUS_COMPLETED, BatchJob::STATUS_COMPLETED_WITH_ERRORS], true)) {
 			return $this->notFound();
+		}
+		try {
+			$header = $exports->getHeader($job);
+		} catch (\InvalidArgumentException) {
+			return $this->notFound();
+		}
+		if ($this->containsGlobalTable($header['types'] ?? [], $catalog) && !$access->isGlobalAdmin($user)) {
+			return $this->forbidden();
 		}
 		$path = $exports->getManifestPath($job);
 		if (!is_file($path)) {
@@ -212,15 +225,16 @@ final class SiteTransferController extends AppController
 	}
 
 	#[Route('/imports/preview', name: 'import_preview', methods: ['POST'])]
-	public function previewImport(Request $request, SiteTransferImportService $imports): JsonResponse
+	public function previewImport(Request $request, SiteTransferImportService $imports, BatchAccessPolicy $access): JsonResponse
 	{
-		if (null === $this->adminUser()) {
+		$user = $this->adminUser();
+		if (null === $user) {
 			return $this->forbidden();
 		}
 		try {
 			$data = $request->toArray();
 
-			return $this->json(['manifest' => $imports->preview((string) ($data['sourceUrl'] ?? ''), (string) ($data['exportId'] ?? ''), (string) ($data['sourceToken'] ?? ''))]);
+			return $this->json(['manifest' => $imports->preview((string) ($data['sourceUrl'] ?? ''), (string) ($data['exportId'] ?? ''), (string) ($data['sourceToken'] ?? ''), $access->isGlobalAdmin($user))]);
 		} catch (\InvalidArgumentException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (CredentialRefreshRequired) {
@@ -280,7 +294,7 @@ final class SiteTransferController extends AppController
 			}
 			$types = is_array($data['types'] ?? null) ? array_values($data['types']) : [];
 			$properties = is_array($data['properties'] ?? null) ? $data['properties'] : [];
-			$job = $imports->create($sourceUrl, $exportId, $sourceToken, $header, $types, $properties, $site, $user->getId() ?? throw new \LogicException('Admin user has no ID.'), (int) ($data['maxAttempts'] ?? 3));
+			$job = $imports->create($sourceUrl, $exportId, $sourceToken, $header, $types, $properties, $site, $user->getId() ?? throw new \LogicException('Admin user has no ID.'), (int) ($data['maxAttempts'] ?? 3), $access->isGlobalAdmin($user));
 
 			return $this->json(['jobId' => (string) $job->getId(), 'status' => $job->getStatus(), 'total' => $job->getTotalItems(), 'destinationSiteId' => (string) $site->getId()], Response::HTTP_ACCEPTED);
 		} catch (\InvalidArgumentException $exception) {
@@ -319,11 +333,16 @@ final class SiteTransferController extends AppController
 
 	#[Route('/imports/{id}/credentials', name: 'import_credentials', requirements: ['id' => '\\d+'], methods: ['POST'])]
 	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
-	public function refreshImportCredentials(int $id, Request $request, EntityManagerInterface $entityManager, BatchAccessPolicy $access, SiteTransferImportService $imports, ?LockFactory $lockFactory = null): JsonResponse
+	public function refreshImportCredentials(int $id, Request $request, EntityManagerInterface $entityManager, BatchAccessPolicy $access, SiteTransferImportService $imports, ?LockFactory $lockFactory = null, ?SiteTransferCatalog $catalog = null): JsonResponse
 	{
+		$user = $this->adminUser();
 		$job = $entityManager->find(BatchJob::class, $id);
-		if (!$job instanceof BatchJob || !$this->canAccess($job, $access) || BatchJob::STATUS_PAUSED !== $job->getStatus()) {
+		if (null === $user || !$job instanceof BatchJob || !$access->canAccessJob($user, $job) || BatchJob::STATUS_PAUSED !== $job->getStatus()) {
 			return $this->notFound();
+		}
+		$importTypes = $job->getConfiguration()['siteTransferImport']['types'] ?? [];
+		if (null !== $catalog && $this->containsGlobalTable(is_array($importTypes) ? $importTypes : [], $catalog) && !$access->isGlobalAdmin($user)) {
+			return $this->forbidden();
 		}
 		$lock = $lockFactory?->createLock('site_transfer_import_credentials_'.$id, 30.0);
 		$lockAcquired = false;
@@ -370,11 +389,16 @@ final class SiteTransferController extends AppController
 		return $site;
 	}
 
-	private function canAccess(BatchJob $job, BatchAccessPolicy $access): bool
+	/** @param array<mixed> $types */
+	private function containsGlobalTable(array $types, SiteTransferCatalog $catalog): bool
 	{
-		$user = $this->adminUser();
+		foreach ($types as $type) {
+			if (is_string($type) && $catalog->isGlobalTableType($type)) {
+				return true;
+			}
+		}
 
-		return null !== $user && $access->canAccessJob($user, $job);
+		return false;
 	}
 
 	private function adminUser(): ?User

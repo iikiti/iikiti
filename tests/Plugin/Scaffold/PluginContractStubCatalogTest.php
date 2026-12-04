@@ -26,6 +26,7 @@ final class PluginContractStubCatalogTest extends TestCase
 			'flow',
 			'api-controller',
 			'dbobject',
+			'plugin-table',
 		], $keys);
 
 		$catalog->assertContractsExist($keys);

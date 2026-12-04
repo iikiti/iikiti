@@ -8,7 +8,6 @@ use Doctrine\Common\Collections\ArrayCollection;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Security\PermissionChecker;
-use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Web\BlockEditor\Collaboration\EditorLockAccessPolicy;
 use PHPUnit\Framework\TestCase;
 
