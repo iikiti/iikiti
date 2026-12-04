@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { sanitizeRichText } from '../editor/sanitizeHtml.js';
+	import { seedFragmentOnce } from '../editor/yjsTree.js';
 
 	interface Props {
 		id?: string;
@@ -7,6 +8,8 @@
 		value?: string;
 		placeholder?: string;
 		readonly?: boolean;
+		ydoc?: any;
+		fragKey?: string;
 		yXmlFragment?: any;
 		collabSynced?: boolean;
 		awareness?: any;
@@ -20,6 +23,8 @@
 		value = '',
 		placeholder = 'Write content…',
 		readonly = false,
+		ydoc = null,
+		fragKey = '',
 		yXmlFragment = null,
 		collabSynced = true,
 		awareness = null,
@@ -112,6 +117,7 @@
 					link: {
 						openOnClick: false,
 						autolink: true,
+						isAllowedUri: (url: string) => isAllowedLinkUrl(url),
 						HTMLAttributes: { rel: 'noopener noreferrer' },
 					},
 				}),
@@ -158,7 +164,6 @@
 
 			const initialClean = sanitizeRichText(value);
 			lastEmittedHtml = initialClean;
-			const shouldSeedFrag = Boolean(frag && collabSynced && frag.length === 0 && initialClean !== '');
 
 			const attrs: Record<string, string> = {
 				role: 'textbox',
@@ -172,11 +177,17 @@
 				editable: !isReadonly,
 				extensions,
 				editorProps: { attributes: attrs },
-				content: frag ? (shouldSeedFrag ? initialClean : undefined) : initialClean,
-				onUpdate: ({ editor: inst }) => {
+				content: frag ? undefined : initialClean,
+				onUpdate: ({ editor: inst, transaction }) => {
 					const clean = sanitizeRichText(inst.getHTML());
 					lastEmittedHtml = clean;
 					refreshFormats(inst);
+					// Skip emitting onchange for remote Yjs sync transactions so peer
+					// keystrokes are not echoed back into blocksMap under ORIGIN_LOCAL.
+					const ySyncMeta = transaction?.getMeta?.('y-sync$');
+					if (frag && ySyncMeta?.isChangeOrigin) {
+						return;
+					}
 					onchange?.(clean);
 				},
 				onSelectionUpdate: ({ editor: inst }) => refreshFormats(inst),
@@ -207,8 +218,17 @@
 		if (yXmlFragment.length === 0 && editor.isEmpty) {
 			const next = sanitizeRichText(value);
 			if (next !== '') {
-				lastEmittedHtml = next;
-				editor.commands.setContent(next, { emitUpdate: false });
+				if (ydoc && fragKey) {
+					seedFragmentOnce(ydoc, fragKey, () => {
+						if (yXmlFragment.length === 0 && editor?.isEmpty) {
+							lastEmittedHtml = next;
+							editor.commands.setContent(next, { emitUpdate: false });
+						}
+					});
+				} else {
+					lastEmittedHtml = next;
+					editor.commands.setContent(next, { emitUpdate: false });
+				}
 			}
 		}
 	});

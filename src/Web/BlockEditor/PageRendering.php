@@ -17,6 +17,7 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
 use iikiti\CMS\Value\LocaleTag;
+use iikiti\CMS\Web\BlockEditor\Collaboration\EditingModeResolver;
 use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
 use iikiti\CMS\Web\BlockEditor\Render\CustomCssCollector;
@@ -59,6 +60,7 @@ final class PageRendering
 		private readonly iterable $renderContributors = [],
 		#[AutowireIterator('iikiti.cms.editor_settings_contributor')]
 		private readonly iterable $settingsContributors = [],
+		private readonly ?EditingModeResolver $editingModeResolver = null,
 	) {
 	}
 
@@ -288,6 +290,9 @@ final class PageRendering
 		$editorTargetContextId = $isLocalizedPageEdit ? (int) ($object->getId() ?? 0) : (int) ($template->getId() ?? 0);
 		$editorTargetVersion = $isLocalizedPageEdit ? $object->getDynamicVersion() : $template->getDraftVersion();
 		$editorTargetEpochSource = $isLocalizedPageEdit ? $object : $template;
+		if (is_array($settingsContext) && null !== $this->editingModeResolver) {
+			$settingsContext['editingMode'] = $this->editingModeResolver->resolveForTarget($editorTargetEpochSource, $site)->toArray();
+		}
 		$config = null === $preview && !$forFragment && $canEdit ?
 			$this->configProvider->build(
 				contextId: $editorTargetContextId,

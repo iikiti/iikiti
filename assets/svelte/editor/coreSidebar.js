@@ -218,8 +218,27 @@ export function registerCoreSidebar() {
 	});
 	registerSettingsSection({
 		id: 'advanced', label: 'Advanced', order: 20,
-		targetTypes: ['page', 'template'],
-		build: () => [{ kind: 'field', path: 'settings', field: { key: 'customCss', label: 'Custom CSS', type: 'css', group: 'style', order: 10 } }],
+		targetTypes: ['page', 'template', 'reusable_block'],
+		build: () => [
+			{ kind: 'field', path: 'settings', field: { key: 'customCss', label: 'Custom CSS', type: 'css', group: 'style', order: 10 } },
+			{
+				kind: 'field',
+				path: 'settings',
+				get: (ctx) => ctx.values?.editingMode ?? 'inherit',
+				field: {
+					key: 'editingMode',
+					label: 'Editing mode',
+					type: 'select',
+					group: 'general',
+					order: 20,
+					options: [
+						{ value: 'inherit', label: 'Inherit from site/application' },
+						{ value: 'collaborative', label: 'Collaborative (multi-user)' },
+						{ value: 'exclusive', label: 'Single-user lock' },
+					],
+				},
+			},
+		],
 	});
 
 	// Core field decorator: bind sidebar fields to `query` result fields (the

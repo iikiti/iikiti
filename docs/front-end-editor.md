@@ -168,12 +168,11 @@ invalidation, and plugin dependency-tag details.
   binding picker; selecting a field stores `node.bindings.<fieldKey>`,
   "Remove binding" clears it.
 
-## Collaboration (realtime)
-- Presence/cursors/locks via Yjs awareness over a WebSocket relay.
-- In-scope transport: `y-websocket` Node sidecar (room-admission gate
-  `GET /api/editor/room/{contextType}/{contextId}?token=`). Redis/Mercure are
-  plugin territory (`CollaborationTransportInterface`). See
-  `docs/realtime-collaboration.md`.
+## Collaboration (realtime) & Editing Modes
+- Configurable across a 3-tier hierarchy (**Application default → Site override → Template/Page/ReusableBlock override**) between **Collaborative** (`collaborative`, default) and **Single-User Lock** (`exclusive`).
+- **Collaborative mode:** Normalized Yjs block-tree CRDT (`yjsTree.js`) + Tiptap rich-text sync over `tools/collab-server/server.mjs`, per-user `Y.UndoManager`, debounced autosave with version broadcast & epoch-aware `409` reconciliation, and colored peer selection outlines/badges on `BlockView`. When `COLLAB_WS_URL` is unset, the toolbar displays a `Polling (no live sync)` indicator.
+- **Single-User Lock mode:** Atomic PostgreSQL `editor_locks` with monotonic `fencing_token` and `423 Locked` write gates. Additional users open in read-only mode with a lock banner showing the current holder, an in-place **Retry** button, and an authorized **Take over lock** action.
+- Plugin transports (Redis/Mercure) remain plugin territory via `CollaborationTransportInterface`. See `docs/realtime-collaboration.md`.
 
 ## Editor UI
 - **Top bar** (sticky, never covers content): registered with the viewport

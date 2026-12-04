@@ -2,6 +2,7 @@
 	import { regions, tree, blockTypes, selected, select, getBlockElement, layersOpen, activeRegion, moveBlock } from './state';
 	import type { BlockNode } from './state';
 	import { computeDropPlan, resolveDropZone } from './layerDrop';
+	import { isEditorReadOnly } from './collab.js';
 	import { duplicateUserIds } from './blockClipboard';
 	import {
 		hasChildSlot,
@@ -140,6 +141,10 @@
 	}
 
 	function onDragStart(event: DragEvent, id: string) {
+		if ($isEditorReadOnly) {
+			event.preventDefault();
+			return;
+		}
 		draggingId = id;
 		if (event.dataTransfer) {
 			event.dataTransfer.effectAllowed = 'move';
@@ -150,7 +155,7 @@
 	}
 
 	function onDragOver(event: DragEvent, node: BlockNode) {
-		if (!draggingId) return;
+		if ($isEditorReadOnly || !draggingId) return;
 		event.preventDefault();
 		event.stopPropagation();
 		const row = event.currentTarget as HTMLElement;

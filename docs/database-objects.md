@@ -105,6 +105,7 @@ Standalone entities and their repositories must have a concrete reason to avoid 
 | `page_route_paths` | Migration-owned uniqueness & lookup table (`(site_id, path)` unique, `page_id -> object_identity.id ON DELETE CASCADE`) mapping multi-segment page URLs to `Page` IDs across `objects` partitions. Rebuilt via `iikiti:pages:rebuild-paths`. |
 | `taxonomy_slug_registry`, `taxonomy_term_slug_registry`, `object_taxonomy_terms` | Migration-owned uniqueness registries and normalized `(object_id, term_id)` join table for `Taxonomy` and `TaxonomyTerm` across `objects` partitions. |
 | `content_type_slug_registry`, `custom_content_route_paths` | Migration-owned global uniqueness registry for `ContentTypeDefinition` (`ct_slug`) and site-unique route lookup table for `CustomContentEntry` (`(site_id, path)`). |
+| `editor_locks` | Migration-owned ephemeral operational coordination table (`lock_key PK`, `fencing_token`, `expires_at`) for single-user exclusive block editor locking. Requires atomic PostgreSQL `INSERT ... ON CONFLICT ... WHERE` upserts and monotonic fencing token increments; not a CMS content object. |
 
 These exceptions do not weaken the default: a new entity/repository should use `DbObject`/`ObjectRepository` unless its design warrants an explicit exception here.
 

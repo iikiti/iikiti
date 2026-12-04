@@ -41,9 +41,14 @@ final class EditorSettingsManager
 		$published = $properties->get('settings')?->getValue();
 		$draft = $properties->get('settings_draft')?->getValue();
 		$version = $properties->get('settings_version')?->getValue();
+		$values = is_array($draft) ? $draft : (is_array($published) ? $published : []);
+		$storedMode = $properties->get('editing_mode')?->getValue();
+		if (is_string($storedMode) && '' !== $storedMode) {
+			$values['editingMode'] = $storedMode;
+		}
 
 		return [
-			'values' => is_array($draft) ? $draft : (is_array($published) ? $published : []),
+			'values' => $values,
 			'version' => is_numeric($version) ? (int) $version : 0,
 			'hasDraft' => is_array($draft),
 		];

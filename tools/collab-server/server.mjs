@@ -89,6 +89,9 @@ export function verifyTicket(ticket, signingKey, usedJtis, nowSeconds = Math.flo
 	if (typeof claims.exp !== 'number' || claims.exp < nowSeconds) {
 		return null;
 	}
+	if (typeof claims.mode === 'string' && claims.mode !== 'collaborative') {
+		return null;
+	}
 
 	// Evict expired jti entries opportunistically and enforce single-use replay protection.
 	for (const [jti, exp] of usedJtis.entries()) {
@@ -409,21 +412,43 @@ export function createCollabServer(options = {}) {
 							room.clientOwners.set(clientId, ws);
 							ownedClientIds.add(clientId);
 							let parsedState = null;
-							try {
-								parsedState = JSON.parse(rawState);
-							} catch {
+							if (rawState === 'null') {
 								parsedState = null;
-							}
-							if (parsedState && typeof parsedState === 'object' && !Array.isArray(parsedState)) {
-								parsedState.user = {
-									id: claims.userId ?? 0,
-									name: String(claims.displayName ?? 'Editor'),
-									color: String(claims.color ?? '#2563eb'),
+							} else {
+								try {
+									parsedState = JSON.parse(rawState);
+								} catch {
+									ws.close(1008, 'Invalid awareness JSON');
+									return;
+								}
+								if (!parsedState || typeof parsedState !== 'object' || Array.isArray(parsedState)) {
+									ws.close(1008, 'Awareness state must be a JSON object or null');
+									return;
+								}
+								/** @type {Record<string, unknown>} */
+								const cleanState = {
+									user: {
+										id: claims.userId ?? 0,
+										name: String(claims.displayName ?? 'Editor'),
+										color: String(claims.color ?? '#2563eb'),
+									},
 								};
+								if (parsedState.selection && typeof parsedState.selection === 'object' && !Array.isArray(parsedState.selection)) {
+									const rawBlockId = parsedState.selection.blockId;
+									const rawRegionId = parsedState.selection.regionId;
+									cleanState.selection = {
+										blockId: typeof rawBlockId === 'string' && rawBlockId.length <= 128 ? rawBlockId : null,
+										regionId: typeof rawRegionId === 'string' && rawRegionId.length <= 128 ? rawRegionId : null,
+									};
+								}
+								if (parsedState.cursor && typeof parsedState.cursor === 'object' && !Array.isArray(parsedState.cursor)) {
+									cleanState.cursor = parsedState.cursor;
+								}
+								parsedState = cleanState;
 							}
 							encoding.writeVarUint(sanitizedEnc, clientId);
 							encoding.writeVarUint(sanitizedEnc, clock);
-							encoding.writeVarString(sanitizedEnc, parsedState ? JSON.stringify(parsedState) : rawState);
+							encoding.writeVarString(sanitizedEnc, parsedState ? JSON.stringify(parsedState) : 'null');
 						}
 						awarenessProtocol.applyAwarenessUpdate(room.awareness, encoding.toUint8Array(sanitizedEnc), ws);
 					}

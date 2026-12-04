@@ -14,9 +14,13 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ## [Unreleased]
 
-> Last updated: 2026-12-02
+> Last updated: 2026-12-03
 
 ### Added
+
+- 2026-12-03: Added configurable Block Editor editing modes (`collaborative` default vs. `exclusive` single-user lock) across a 3-tier hierarchy (`Application` → `Site` → `Template`/`Page`/`ReusableBlock`) via `EditingMode`, `EditingModeOverride`, `ResolvedEditingMode`, `EditingModeResolver`, `EditingModeSettingsHandler`, and `EditingModeAdminController` (`/api/admin/applications/{id}/editor-mode`, `/api/site/{id}/editor-mode`, `/api/admin/editor-mode/{type}/{id}`).
+- 2026-12-03: Added atomic PostgreSQL exclusive block-editor locking (`Version20261204000000` `editor_locks` table, `EditorLockKey`, `EditorLockManager` with monotonic `fencing_token`, `EditorLockAccessPolicy`), `POST /api/editor/room/{type}/{id}/{takeover,leave}`, `423 Locked` write gates on `/api/editor/{save,publish,settings/save,settings/publish}`, and read-only lock banner with authorized takeover in `Editor.svelte`.
+- 2026-12-03: Added full real-time multi-user Yjs block-tree CRDT sync (`assets/svelte/editor/yjsTree.js` with deterministic bootstrap, cycle/duplicate/`RootContainerRule` guards, field-level diffing, and `seededFragments` rich-text seeding guard), local-origin `Y.UndoManager` per-user undo/redo, debounced autosave in both modes with Yjs `meta` version broadcast & epoch-aware `409` auto-reconciliation, peer block selection outlines/badges in `BlockView.svelte`, and `selection`/`mode` hardening in `tools/collab-server/server.mjs`.
 
 - 2026-12-01: Hardened and expanded scheduled publishing & unpublishing (`Version20261202010000` with `schedule_claimed_until` lease column and v2 `reschedule` transition on `content_publishing`/`content_publishing_direct`), atomic DBAL lease claiming & DBAL failure backoff in `ScheduledContentProcessor`, shared `ClockInterface` alignment in `ContentPublishingSchedulerGuardPolicy`, standalone `unpublishAt` & scoped `DELETE /schedule?target=all|publish|unpublish`, `POST .../schedule/retry`, `POST /api/content/publishing/bulk/{schedule,cancel-schedule}` with detached-actor recovery, `digital_asset` (`AbstractDigitalAsset`) scheduled publishing with `DigitalAssetAccessPolicy` & `DigitalAssetPublishGuardInterface` enforcement, enriched `{ items, total, filters }` queue API, `assets/svelte/shared/lib/publishingDate.ts` timezone helpers, and `PublishingPanel.svelte` / `EditorialPublishing.svelte` UI fixes & bulk/retry controls.
 

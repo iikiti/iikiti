@@ -3,6 +3,7 @@
  * public block-action API plugins use, so plugins can reorder or remove them.
  */
 import { get } from 'svelte/store';
+import { isEditorReadOnly } from './collab.js';
 import {
 	deleteBlock,
 	copyBlock,
@@ -106,6 +107,7 @@ export function registerCoreBlockActions() {
  * @param {string} id
  */
 export function deleteSelectedOrNode(id) {
+	if (get(isEditorReadOnly)) return;
 	deleteBlock(id);
 	if (get(selected) === id) select(null);
 }
@@ -119,6 +121,7 @@ export function deleteSelectedOrNode(id) {
  */
 export function handleDeleteKey(event) {
 	if (event.key !== 'Delete') return false;
+	if (get(isEditorReadOnly)) return false;
 	if (isEditableTarget(event.target)) return false;
 	// A modal dialog owns the keyboard while it is open.
 	if (get(addBlockDialog) || get(layoutDialogOpen) || get(saveReusableBlockDialog)) return false;

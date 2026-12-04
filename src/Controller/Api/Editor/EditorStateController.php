@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Controller\Api\Editor;
 
+use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Revision\ContentAccessPolicy;
@@ -18,6 +19,13 @@ use iikiti\CMS\Security\PermissionChecker;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Web\BlockEditor\BlockEditorComponent;
+use iikiti\CMS\Web\BlockEditor\Collaboration\EditingMode;
+use iikiti\CMS\Web\BlockEditor\Collaboration\EditingModeOverride;
+use iikiti\CMS\Web\BlockEditor\Collaboration\EditingModeResolver;
+use iikiti\CMS\Web\BlockEditor\Collaboration\EditorLockAccessPolicy;
+use iikiti\CMS\Web\BlockEditor\Collaboration\EditorLockKey;
+use iikiti\CMS\Web\BlockEditor\Collaboration\EditorLockManager;
+use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Web\BlockEditor\CustomCssCompilerInterface;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsHandlerInterface;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsManager;
@@ -57,6 +65,10 @@ class EditorStateController extends AppController
 		private readonly iterable $settingsHandlers = [],
 		private readonly ?ContentPublishingManager $publishingManager = null,
 		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
+		private readonly ?EditingModeResolver $editingModeResolver = null,
+		private readonly ?EditorLockManager $lockManager = null,
+		private readonly ?EntityManagerInterface $entityManager = null,
+		private readonly ?MfaAuthenticationGate $mfaGate = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -65,7 +77,7 @@ class EditorStateController extends AppController
 	public function validateCustomCss(Request $request, PermissionChecker $permissionChecker, CustomCssCompilerInterface $cssCompiler): JsonResponse
 	{
 		$user = $this->getUser();
-		if (!$user instanceof User || !$this->can($user, $permissionChecker, 'template', 'write')) {
+		if (!$user instanceof User || !$this->mfaSatisfied() || !$this->can($user, $permissionChecker, 'template', 'write')) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 		$source = $this->payload($request)['css'] ?? null;
@@ -150,11 +162,15 @@ class EditorStateController extends AppController
 		?RevisionTargetRegistry $targets = null,
 	): JsonResponse {
 		$user = $this->getUser();
-		[$type, $id, $forbidden] = $this->resolveContext($user, $request, $permissionChecker, 'write');
-		if (null !== $forbidden || !$user instanceof User) {
-			return $forbidden ?? $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		if (!$user instanceof User || !$this->mfaSatisfied()) {
+			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
-		if (null !== $targets && null !== ($targetDenied = $this->authorizeLoadedTarget($user, $permissionChecker, $targets, $type, (int) $id, 'write'))) {
+		[$type, $id, $forbidden] = $this->resolveContext($user, $request, $permissionChecker, 'write');
+		if (null !== $forbidden) {
+			return $forbidden;
+		}
+		$normalizedType = 'page' === $type ? 'object' : $type;
+		if (null !== $targets && null !== ($targetDenied = $this->authorizeLoadedTarget($user, $permissionChecker, $targets, $normalizedType, (int) $id, 'write'))) {
 			return $targetDenied;
 		}
 		$payload = $this->payload($request);
@@ -176,9 +192,18 @@ class EditorStateController extends AppController
 		}
 
 		$workflow = $workflows->default();
+		$loadedTarget = null !== $targets ? $targets->get($normalizedType)?->load((int) $id) : null;
+		if (null !== $targets && null === $loadedTarget) {
+			return $this->json(['error' => 'Target not found'], Response::HTTP_NOT_FOUND);
+		}
+		$effectiveLockLocale = $workflow instanceof LocaleAwareSaveWorkflowInterface ? $contentLocale : null;
+		if ($loadedTarget instanceof DbObject && null !== ($lockedResponse = $this->enforceExclusiveLock($request, $payload, $user, $loadedTarget, $normalizedType, (int) $id, $effectiveLockLocale))) {
+			return $lockedResponse;
+		}
+
 		$result = $workflow instanceof LocaleAwareSaveWorkflowInterface && null !== $contentLocale ?
-			$workflow->saveForLocale($type, (int) $id, $tree, $request->headers->get('If-Match'), $user, $contentLocale) :
-			$workflow->save($type, (int) $id, $tree, $request->headers->get('If-Match'), $user);
+			$workflow->saveForLocale($normalizedType, (int) $id, $tree, $request->headers->get('If-Match'), $user, $contentLocale) :
+			$workflow->save($normalizedType, (int) $id, $tree, $request->headers->get('If-Match'), $user);
 		if (true === $result['ok']) {
 			$publishingType = $this->resolvePublishingType($type, (int) $id, $targets);
 			$this->publishingManager?->onDraftSaved($publishingType, (int) $id, $user);
@@ -189,6 +214,11 @@ class EditorStateController extends AppController
 		$statusCode = $result['conflict'] ?
 			Response::HTTP_CONFLICT :
 			(is_int($result['status'] ?? null) ? $result['status'] : (isset($result['violations']) ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_BAD_REQUEST));
+
+		if ($result['conflict'] && $loadedTarget instanceof DbObject) {
+			$rawEpoch = $loadedTarget->getProperties()->get(RoomChannel::EPOCH_PROPERTY)?->getValue();
+			$result['epoch'] = is_numeric($rawEpoch) ? (int) $rawEpoch : 0;
+		}
 
 		return $this->json(['ok' => false] + $result, $statusCode);
 	}
@@ -201,11 +231,15 @@ class EditorStateController extends AppController
 		?RevisionTargetRegistry $targets = null,
 	): JsonResponse {
 		$user = $this->getUser();
-		[$type, $id, $forbidden] = $this->resolveContext($user, $request, $permissionChecker, 'publish');
-		if (null !== $forbidden || !$user instanceof User) {
-			return $forbidden ?? $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		if (!$user instanceof User || !$this->mfaSatisfied()) {
+			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
-		if (null !== $targets && null !== ($targetDenied = $this->authorizeLoadedTarget($user, $permissionChecker, $targets, $type, (int) $id, 'publish'))) {
+		[$type, $id, $forbidden] = $this->resolveContext($user, $request, $permissionChecker, 'publish');
+		if (null !== $forbidden) {
+			return $forbidden;
+		}
+		$normalizedType = 'page' === $type ? 'object' : $type;
+		if (null !== $targets && null !== ($targetDenied = $this->authorizeLoadedTarget($user, $permissionChecker, $targets, $normalizedType, (int) $id, 'publish'))) {
 			return $targetDenied;
 		}
 
@@ -226,6 +260,14 @@ class EditorStateController extends AppController
 			$contentLocale = $parsedLocale->getTag();
 		}
 		$workflow = $workflows->default();
+		$loadedTarget = null !== $targets ? $targets->get($normalizedType)?->load((int) $id) : null;
+		if (null !== $targets && null === $loadedTarget) {
+			return $this->json(['error' => 'Target not found'], Response::HTTP_NOT_FOUND);
+		}
+		$effectiveLockLocale = $workflow instanceof LocaleAwareSaveWorkflowInterface ? $contentLocale : null;
+		if ($loadedTarget instanceof DbObject && null !== ($lockedResponse = $this->enforceExclusiveLock($request, $payload, $user, $loadedTarget, $normalizedType, (int) $id, $effectiveLockLocale))) {
+			return $lockedResponse;
+		}
 
 		if (null !== $this->publishingManager) {
 			$publishingType = $this->resolvePublishingType($type, (int) $id, $targets);
@@ -253,7 +295,7 @@ class EditorStateController extends AppController
 		?AuditRecorder $auditRecorder = null,
 	): JsonResponse {
 		$user = $this->getUser();
-		if (!$user instanceof User) {
+		if (!$user instanceof User || !$this->mfaSatisfied()) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 		$payload = $this->payload($request);
@@ -276,6 +318,9 @@ class EditorStateController extends AppController
 		if (null !== $targetError || null === $target) {
 			return $targetError ?? $this->json(['error' => 'Settings target not found'], Response::HTTP_NOT_FOUND);
 		}
+		if (null !== ($lockedResponse = $this->enforceSettingsExclusiveLock($request, $payload, $user, $target, $targetType, $targetId))) {
+			return $lockedResponse;
+		}
 		$values = $payload['settings'] ?? null;
 		if (!is_array($values)) {
 			return $this->json(['error' => 'Settings must be an object'], Response::HTTP_BAD_REQUEST);
@@ -288,6 +333,15 @@ class EditorStateController extends AppController
 				return $this->json(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
 			}
 		}
+		$currentEditingMode = (EditingModeOverride::tryFromNullable($target->getProperties()->get(EditingModeResolver::TARGET_PROPERTY_KEY)?->getValue()) ?? EditingModeOverride::Inherit)->value;
+		$editingModeChanged = array_key_exists('editingMode', $values) && $values['editingMode'] !== $currentEditingMode;
+		if ($editingModeChanged) {
+			$normalizedSettingsType = 'page' === $targetType ? 'object' : $targetType;
+			$lockPolicy = new EditorLockAccessPolicy($permissionChecker, $this->siteAccessPolicy);
+			if (!$lockPolicy->canForceTakeover($user, $normalizedSettingsType, $target)) {
+				return $this->json(['error' => 'Only publishers or administrators may change the editing mode.'], Response::HTTP_FORBIDDEN);
+			}
+		}
 		$version = $payload['version'] ?? $request->headers->get('If-Match');
 		if (null !== $version && (!is_scalar($version) || !ctype_digit((string) $version))) {
 			return $this->json(['error' => 'Invalid settings version'], Response::HTTP_BAD_REQUEST);
@@ -295,6 +349,14 @@ class EditorStateController extends AppController
 
 		$result = $settingsManager->save($target, $values, null === $version ? null : (string) $version, $user);
 		if ($result['ok']) {
+			if ($editingModeChanged && null !== $this->entityManager) {
+				$override = EditingModeOverride::tryFromNullable($values['editingMode']);
+				if (null !== $override) {
+					$target->setProperty(EditingModeResolver::TARGET_PROPERTY_KEY, $override->value);
+					$this->entityManager->persist($target);
+					$this->entityManager->flush();
+				}
+			}
 			$this->publishingManager?->onDraftSaved('page' === $targetType ? 'object' : $targetType, $targetId, $user);
 			$auditRecorder?->record(
 				summary: sprintf('Saved %s settings draft for #%d', $targetType, $targetId),
@@ -317,7 +379,7 @@ class EditorStateController extends AppController
 		?AuditRecorder $auditRecorder = null,
 	): JsonResponse {
 		$user = $this->getUser();
-		if (!$user instanceof User) {
+		if (!$user instanceof User || !$this->mfaSatisfied()) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 		$payload = $this->payload($request);
@@ -339,6 +401,9 @@ class EditorStateController extends AppController
 		);
 		if (null !== $targetError || null === $target) {
 			return $targetError ?? $this->json(['error' => 'Settings target not found'], Response::HTTP_NOT_FOUND);
+		}
+		if (null !== ($lockedResponse = $this->enforceSettingsExclusiveLock($request, $payload, $user, $target, $targetType, $targetId))) {
+			return $lockedResponse;
 		}
 		$version = $payload['version'] ?? $request->headers->get('If-Match');
 		if (null !== $version && (!is_scalar($version) || !ctype_digit((string) $version))) {
@@ -604,5 +669,126 @@ class EditorStateController extends AppController
 		}
 
 		return [$type, $validatedId, null];
+	}
+
+	/**
+	 * Enforces exclusive-lock ownership when the target's effective editing mode
+	 * is `exclusive`. Returns a `423 Locked` response on failure, or `null` when
+	 * the write may proceed.
+	 *
+	 * @param array<string, mixed> $payload
+	 */
+	private function enforceExclusiveLock(
+		Request $request,
+		array $payload,
+		User $user,
+		DbObject $target,
+		string $contextType,
+		int $contextId,
+		?string $contentLocale,
+	): ?JsonResponse {
+		if (null === $this->editingModeResolver || null === $this->lockManager) {
+			return null;
+		}
+
+		$resolved = $this->editingModeResolver->resolveForTarget($target);
+		if (EditingMode::Exclusive !== $resolved->effectiveMode) {
+			return null;
+		}
+
+		$siteId = max(0, (int) $target->getSiteId());
+		$lockKey = EditorLockKey::for($siteId, $contextType, $contextId, $contentLocale);
+		$lockToken = $request->headers->get('X-Editor-Lock-Token') ?? (is_scalar($payload['lockToken'] ?? null) ? (string) $payload['lockToken'] : '');
+		$tabId = $request->headers->get('X-Editor-Tab-Id') ?? (is_string($payload['tabId'] ?? null) ? $payload['tabId'] : '');
+
+		$validation = $this->lockManager->validateWriteAccess(
+			$lockKey,
+			(int) ($user->getId() ?? 0),
+			trim($tabId),
+			trim($lockToken),
+		);
+
+		if ($validation->allowed) {
+			return null;
+		}
+
+		return $this->json([
+			'ok' => false,
+			'locked' => true,
+			'error' => 'This item is currently locked for editing by another user.',
+			'lockHolder' => $validation->holder,
+		], Response::HTTP_LOCKED);
+	}
+
+	/**
+	 * Enforces exclusive locking for settings save/publish without trusting
+	 * caller-supplied `contentLocale` (preventing fake-locale lock bypasses),
+	 * while also allowing non-localized Page settings saves when the caller holds
+	 * the active Template room lock on the same site.
+	 *
+	 * @param array<string, mixed> $payload
+	 */
+	private function enforceSettingsExclusiveLock(
+		Request $request,
+		array $payload,
+		User $user,
+		DbObject $target,
+		string $targetType,
+		int $targetId,
+	): ?JsonResponse {
+		if (null === $this->editingModeResolver || null === $this->lockManager) {
+			return null;
+		}
+
+		$resolved = $this->editingModeResolver->resolveForTarget($target);
+		if (EditingMode::Exclusive !== $resolved->effectiveMode) {
+			return null;
+		}
+
+		$siteId = max(0, (int) $target->getSiteId());
+		$userId = (int) ($user->getId() ?? 0);
+		$lockToken = trim($request->headers->get('X-Editor-Lock-Token') ?? (is_scalar($payload['lockToken'] ?? null) ? (string) $payload['lockToken'] : ''));
+		$tabId = trim($request->headers->get('X-Editor-Tab-Id') ?? (is_string($payload['tabId'] ?? null) ? $payload['tabId'] : ''));
+
+		// Reject if any other user/tab holds an active lock on any locale of this target.
+		$otherHolder = $this->lockManager->findActiveLockByOtherForTarget($siteId, $targetType, $targetId, $userId, $tabId);
+		if (null !== $otherHolder) {
+			return $this->json([
+				'ok' => false,
+				'locked' => true,
+				'error' => 'This item is currently locked for editing by another user.',
+				'lockHolder' => $otherHolder,
+			], Response::HTTP_LOCKED);
+		}
+
+		// Primary check: caller holds the canonical target lock (default locale).
+		$canonicalKey = EditorLockKey::for($siteId, $targetType, $targetId, null);
+		$validation = $this->lockManager->validateWriteAccess($canonicalKey, $userId, $tabId, $lockToken);
+		if ($validation->allowed) {
+			return null;
+		}
+
+		// Secondary check: non-localized Page edited inside a Template room holds the template lock.
+		$roomType = is_string($payload['roomContextType'] ?? null) ? $payload['roomContextType'] : '';
+		$roomId = is_numeric($payload['roomContextId'] ?? null) ? (int) $payload['roomContextId'] : 0;
+		if ('page' === $targetType && 'template' === $roomType && $roomId > 0) {
+			$templateKey = EditorLockKey::for($siteId, 'template', $roomId, null);
+			$templateValidation = $this->lockManager->validateWriteAccess($templateKey, $userId, $tabId, $lockToken);
+			if ($templateValidation->allowed) {
+				return null;
+			}
+		}
+
+		return $this->json([
+			'ok' => false,
+			'locked' => true,
+			'error' => 'This item is currently locked for editing by another user.',
+			'lockHolder' => $validation->holder,
+		], Response::HTTP_LOCKED);
+	}
+
+	private function mfaSatisfied(): bool
+	{
+		return null === $this->mfaGate || $this->mfaGate->allowsFullyAuthenticatedUser();
 	}
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy, mount, unmount } from 'svelte';
 	import { get } from 'svelte/store';
-	import { regions, init, layersOpen, activeRegion, select, selected, addBlockDialog, authHeader, contentReplacedNotice, currentEpoch, reloadEditorLatest, previewLinksModalOpen } from './state';
+	import { regions, init, layersOpen, activeRegion, select, selected, addBlockDialog, authHeader, contentReplacedNotice, currentEpoch, currentVersion, reloadEditorLatest, previewLinksModalOpen, tree, editorSettings, applyRemoteTree, applyRemoteVersion, applyRemoteSettingsVersion, cancelAutosave } from './state';
 	import { notifications } from '$framework/notifications.js';
 	import Region from './Region.svelte';
 	import LayerMenu from './LayerMenu.svelte';
@@ -19,7 +19,7 @@
 	import { registerCoreSidebar } from './coreSidebar.js';
 	import { setActiveSection } from './extensions.js';
 	import { registerCoreBlockActions, handleDeleteKey } from './coreBlockActions.js';
-	import { connectCollab, disconnectCollab } from './collab.js';
+	import { connectCollab, disconnectCollab, leaveCollabRoom, retryRoomConnection, takeoverEditorLock, lockState, isEditorReadOnly } from './collab.js';
 
 	export interface Props {
 		config: Record<string, unknown>;
@@ -85,7 +85,34 @@
 		setSide(next);
 	}
 
+	let takingOver = $state(false);
+
+	async function handleTakeover() {
+		if (takingOver) return;
+		takingOver = true;
+		try {
+			const res = await takeoverEditorLock(config);
+			if (!res.ok) {
+				notifications.notify({ message: res.error ?? 'Could not take over editing lock.', type: 'error' });
+				return;
+			}
+			const localVersion = get(currentVersion);
+			if ((res.version && res.version > localVersion) || (res.epoch !== undefined && res.epoch !== get(currentEpoch))) {
+				reloadEditorLatest();
+				return;
+			}
+			notifications.notify({ message: 'You now hold the exclusive editing lock.', type: 'success' });
+		} finally {
+			takingOver = false;
+		}
+	}
+
+	function handlePageHide() {
+		leaveCollabRoom(config);
+	}
+
 	function activateRegion(id: string) {
+		if ($isEditorReadOnly) return;
 		activeRegion.set(id);
 		select(null);
 	}
@@ -180,17 +207,30 @@
 		await loadPluginEditorUis();
 		if (destroyed) return;
 
+		window.addEventListener('pagehide', handlePageHide);
+
 		await connectCollab(
 			{ ...config, blockTypes: blockTypesList },
 			{
 				getSelectedBlockId: () => get(selected),
+				getActiveRegionId: () => get(activeRegion),
 				getLocale: () => (typeof config['contentLocale'] === 'string' && config['contentLocale'] ? config['contentLocale'] : null),
+				getInitialTree: () => get(tree),
+				getRegionIds: () => get(regions).map((r) => r.id),
+				getVersion: () => get(currentVersion),
+				getSettingsVersion: () => get(editorSettings).version,
+				onRemoteTree: (nextTree: Record<string, any[]>, isLocalUndo: boolean) => applyRemoteTree(nextTree, isLocalUndo),
+				onRemoteVersion: (ver: number, hash: string | null) => applyRemoteVersion(ver, hash),
+				onRemoteSettingsVersion: (ver: number) => applyRemoteSettingsVersion(ver),
 			},
 		);
 	});
 
 	onDestroy(() => {
 		destroyed = true;
+		cancelAutosave();
+		window.removeEventListener('pagehide', handlePageHide);
+		leaveCollabRoom(config);
 		disconnectCollab();
 		window.removeEventListener('keydown', handleDeleteKey);
 		if (toolbarApp) unmount(toolbarApp);
@@ -205,6 +245,28 @@
 </script>
 
 <div class="iikiti-editor" data-iikiti-editor>
+	{#if $isEditorReadOnly && $lockState.status !== 'none'}
+		<div class="iikiti-editor__lock-banner" role="alert" data-lock-status={$lockState.status}>
+			<span>
+				{#if $lockState.status === 'locked_by_self_other_tab'}
+					Locked for editing by you in another browser tab. Viewing in read-only mode.
+				{:else if $lockState.status === 'lost'}
+					You lost the exclusive editing lock{$lockState.holder?.displayName ? ` to ${$lockState.holder.displayName}` : ''}. Reload or take over to continue editing.
+				{:else}
+					Locked for editing by <strong>{$lockState.holder?.displayName ?? 'another user'}</strong>. Viewing in read-only mode.
+				{/if}
+			</span>
+			<div class="iikiti-editor__lock-actions">
+				{#if $lockState.canTakeover}
+					<button type="button" disabled={takingOver} onclick={handleTakeover}>
+						{takingOver ? 'Taking over…' : 'Take over lock'}
+					</button>
+				{/if}
+				<button type="button" class="secondary" onclick={() => void retryRoomConnection()}>Retry</button>
+				<button type="button" class="secondary" onclick={reloadEditorLatest}>Reload latest draft</button>
+			</div>
+		</div>
+	{/if}
 	{#if $contentReplacedNotice}
 		<div class="iikiti-editor__replaced-banner" role="alert">
 			<span>{$contentReplacedNotice.message}</span>
@@ -213,10 +275,10 @@
 	{/if}
 	<div class="iikiti-editor__canvas" data-tour="editor.canvas">
 		{#each $regions as r (r.id)}
-			<div class="iikiti-region-frame" class:locked={r.id !== $activeRegion} data-region={r.id}>
+			<div class="iikiti-region-frame" class:locked={$isEditorReadOnly || r.id !== $activeRegion} data-region={r.id}>
 				<Region
 					regionId={r.id}
-					editable={r.id === $activeRegion}
+					editable={!$isEditorReadOnly && r.id === $activeRegion}
 					name={r.name || r.id}
 					onActivate={activateRegion}
 				/>
@@ -297,5 +359,39 @@
 		color: #fff;
 		cursor: pointer;
 		font-weight: 600;
+	}
+	.iikiti-editor__lock-banner {
+		position: sticky;
+		top: var(--theme-bars-top, 52px);
+		z-index: var(--iikiti-z-shell-header, 900);
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 10px 16px;
+		background: #fef2f2;
+		color: #991b1b;
+		border-bottom: 1px solid #fca5a5;
+		font-size: 0.9rem;
+	}
+	.iikiti-editor__lock-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.iikiti-editor__lock-banner button {
+		padding: 5px 12px;
+		border-radius: 6px;
+		border: 0;
+		background: #991b1b;
+		color: #fff;
+		cursor: pointer;
+		font-weight: 600;
+		font-size: 0.85rem;
+	}
+	.iikiti-editor__lock-banner button.secondary {
+		background: transparent;
+		color: #991b1b;
+		border: 1px solid #fca5a5;
 	}
 </style>

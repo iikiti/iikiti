@@ -3,6 +3,29 @@ import { notifications } from '../../js/iikiti/notifications.js';
 import { cloneForPaste, duplicateUserIds, pasteTarget } from './blockClipboard.js';
 import { canPlaceBlock } from './layerDrop.js';
 import { setSidebarMode } from './extensions.js';
+import {
+	broadcastSavedVersion,
+	broadcastSettingsVersion,
+	collabStatus,
+	collabSynced,
+	editingMode,
+	getLockHeaders,
+	getUndoManager,
+	getYDoc,
+	isEditorReadOnly,
+	markLockLost,
+	setSelectedBlockAwareness,
+	yCanRedo,
+	yCanUndo,
+} from './collab.js';
+import {
+	hashTree,
+	yAddBlock,
+	yDeleteBlock,
+	yMoveBlock,
+	yReplaceNode,
+	yUpdateNode,
+} from './yjsTree.js';
 
 /**
  * @typedef {object} BlockNode
@@ -70,6 +93,7 @@ export const publishingStatusOverride = writable(null);
 export const publishingStatus = derived([publishingConfig, publishingStatusOverride], ([$cfg, $ovr]) => $ovr ?? $cfg?.status ?? null);
 export const previewLinksModalOpen = writable(false);
 export const currentEpoch = derived(state, ($) => Number($.config['epoch'] ?? 0));
+export const currentVersion = derived(state, ($) => $.version);
 export const contentReplacedNotice = writable(null);
 
 export function reloadEditorLatest() {
@@ -96,8 +120,109 @@ export const editorSettings = derived(state, ($) => ({
 	hasDraft: $.settingsHasDraft,
 	options: Array.isArray($.config['settingsContextOptions']) ? $.config['settingsContextOptions'] : [],
 }));
-export const canUndo = derived(state, ($) => $.historyPos > 0);
-export const canRedo = derived(state, ($) => $.history.length > 0 && $.historyPos < $.history.length - 1);
+export const canUndo = derived(
+	[state, collabStatus, collabSynced, yCanUndo],
+	([$s, $status, $synced, $yUndo]) => ($status === 'connected' && $synced ? $yUndo : $s.historyPos > 0),
+);
+export const canRedo = derived(
+	[state, collabStatus, collabSynced, yCanRedo],
+	([$s, $status, $synced, $yRedo]) => ($status === 'connected' && $synced ? $yRedo : ($s.history.length > 0 && $s.historyPos < $s.history.length - 1)),
+);
+/** @type {import('svelte/store').Writable<'idle'|'saving'|'saved'|'error'>} */
+export const autosaveStatus = writable('idle');
+
+/** @returns {boolean} */
+function isCollabYjsActive() {
+	return get(collabStatus) === 'connected' && get(collabSynced) && Boolean(getYDoc());
+}
+
+/** @type {ReturnType<typeof setTimeout> | null} */
+let autosaveTimer = null;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let autosaveMaxTimer = null;
+
+export function cancelAutosave() {
+	if (autosaveTimer) {
+		clearTimeout(autosaveTimer);
+		autosaveTimer = null;
+	}
+	if (autosaveMaxTimer) {
+		clearTimeout(autosaveMaxTimer);
+		autosaveMaxTimer = null;
+	}
+}
+
+export function scheduleAutosave() {
+	if (get(isEditorReadOnly) || get(contentReplacedNotice) || publishInFlight) return;
+	if (autosaveTimer) clearTimeout(autosaveTimer);
+	const jitter = get(editingMode).effectiveMode === 'collaborative' ? Math.floor(Math.random() * 400) : 0;
+	const trigger = () => {
+		cancelAutosave();
+		if (get(isEditorReadOnly) || get(contentReplacedNotice) || publishInFlight) return;
+		const st = get(state);
+		if (!st.dirty && !st.settingsDirty) return;
+		void saveDraft();
+	};
+	autosaveTimer = setTimeout(trigger, 2500 + jitter);
+	if (!autosaveMaxTimer) {
+		autosaveMaxTimer = setTimeout(trigger, 10_000);
+	}
+}
+
+/**
+ * Applies a remote Yjs block-tree projection into the Svelte store without
+ * feeding back into Yjs or clobbering local selection if the block still exists.
+ *
+ * @param {Record<string, BlockNode[]>} nextTree
+ * @param {boolean} [isLocalUndo=false]
+ */
+export function applyRemoteTree(nextTree, isLocalUndo = false) {
+	const prevSelected = get(state).selected;
+	const stillExists = prevSelected ? Boolean(findNode(Object.values(nextTree).flat(), prevSelected)) : true;
+	state.update((s) => ({
+		...s,
+		tree: nextTree,
+		selected: stillExists ? s.selected : null,
+		dirty: isLocalUndo ? true : s.dirty,
+	}));
+	if (prevSelected && !stillExists && !isLocalUndo) {
+		notifications.notify({ message: 'Selected block was removed by another editor.', type: 'info' });
+	}
+	if (isLocalUndo) {
+		scheduleAutosave();
+	}
+}
+
+/**
+ * Adopts a peer-broadcast draft version and clears dirty flag if the local tree
+ * matches the peer's saved tree hash.
+ *
+ * @param {number} remoteVersion
+ * @param {string | null} [lastSavedHash]
+ */
+export function applyRemoteVersion(remoteVersion, lastSavedHash = null) {
+	state.update((s) => {
+		const nextVersion = Math.max(s.version, Number(remoteVersion) || 0);
+		const isClean = Boolean(lastSavedHash && hashTree(s.tree) === lastSavedHash);
+		return {
+			...s,
+			version: nextVersion,
+			dirty: isClean ? false : s.dirty,
+		};
+	});
+}
+
+/**
+ * Adopts a peer-broadcast settings version.
+ *
+ * @param {number} remoteVersion
+ */
+export function applyRemoteSettingsVersion(remoteVersion) {
+	state.update((s) => ({
+		...s,
+		settingsVersion: Math.max(s.settingsVersion, Number(remoteVersion) || 0),
+	}));
+}
 
 /**
  * Whether the floating "Layers" navigator is open (toggled from the editor
@@ -186,12 +311,13 @@ export function closeLayoutDialog() {
 
 /** @param {string} key @param {unknown} value */
 export function updateEditorSetting(key, value) {
-	if (!key) return;
+	if (!key || get(isEditorReadOnly)) return;
 	state.update((current) => ({
 		...current,
 		settingsValues: { ...current.settingsValues, [key]: value },
 		settingsDirty: true,
 	}));
+	scheduleAutosave();
 }
 
 /**
@@ -370,8 +496,11 @@ const ROOT_CONTAINER_TYPE = 'container';
  * @returns {string|null} the new block id, or null when placement is invalid
  */
 export function addBlock(regionId, parentId, type, position) {
+	if (get(isEditorReadOnly)) return null;
 	const id = 'blk_' + crypto.randomUUID().slice(0, 12);
 	let inserted = false;
+	/** @type {BlockNode | null} */
+	let createdNode = null;
 	state.update((s) => {
 		const parent = parentId ? findNode(Object.values(s.tree).flat(), parentId) : null;
 		const targetPosition = position ?? (parent?.children?.length ?? (s.tree[regionId] ?? []).length);
@@ -386,8 +515,15 @@ export function addBlock(regionId, parentId, type, position) {
 		};
 		const next = insertNode(s.tree, regionId, parentId, node, position);
 		inserted = true;
+		createdNode = node;
 		return pushHistory(s, next);
 	});
+	if (inserted && createdNode) {
+		if (isCollabYjsActive()) {
+			yAddBlock(getYDoc(), regionId, parentId, createdNode, position);
+		}
+		scheduleAutosave();
+	}
 	return inserted ? id : null;
 }
 
@@ -395,10 +531,15 @@ export function addBlock(regionId, parentId, type, position) {
  * @param {string} id
  */
 export function deleteBlock(id) {
+	if (get(isEditorReadOnly)) return;
 	state.update((s) => {
 		const next = removeNode(s.tree, id);
 		return pushHistory(s, next);
 	});
+	if (isCollabYjsActive()) {
+		yDeleteBlock(getYDoc(), id);
+	}
+	scheduleAutosave();
 }
 
 /**
@@ -407,14 +548,25 @@ export function deleteBlock(id) {
  * @param {number} position
  */
 export function moveBlock(id, toParent, position) {
+	if (get(isEditorReadOnly)) return;
+	let movedRegion = '';
+	let moved = false;
 	state.update((s) => {
 		const { node, tree: afterRemove, regionId: srcRegion } = extractNode(s.tree, id);
 		if (!node) return s;
 		if (!canPlaceBlock({ tree: afterRemove, blockTypes: s.blockTypes, type: node.type, parentId: toParent, position })) return s;
 		const targetRegion = toParent ? findRegionFor(toParent, s) : srcRegion;
 		const next = insertNode(afterRemove, targetRegion, toParent, node, position);
+		movedRegion = targetRegion;
+		moved = true;
 		return pushHistory(s, next);
 	});
+	if (moved) {
+		if (isCollabYjsActive()) {
+			yMoveBlock(getYDoc(), id, movedRegion, toParent, position);
+		}
+		scheduleAutosave();
+	}
 }
 
 /**
@@ -730,6 +882,7 @@ export function setTree(next) {
  */
 export function select(id) {
 	state.update((s) => ({ ...s, selected: id }));
+	setSelectedBlockAwareness(id, get(activeRegion));
 	if (id) setSidebarMode('blocks');
 }
 
@@ -763,6 +916,7 @@ export function copyBlock(id) {
  * @returns {boolean}
  */
 export function pasteBlock(selectedId, regionId) {
+	if (get(isEditorReadOnly)) return false;
 	const source = get(clipboard);
 	if (!source) return false;
 	const s = get(state);
@@ -782,6 +936,10 @@ export function pasteBlock(selectedId, regionId) {
 	})) return false;
 	const node = cloneForPaste(source, () => 'blk_' + crypto.randomUUID().slice(0, 12));
 	state.update((st) => pushHistory(st, insertNode(st.tree, target.regionId, target.parentId, node, target.position)));
+	if (isCollabYjsActive()) {
+		yAddBlock(getYDoc(), target.regionId, target.parentId, node, target.position);
+	}
+	scheduleAutosave();
 	select(node.id);
 	return true;
 }
@@ -803,6 +961,7 @@ let lastNodeUpdate = { nodeId: null, at: 0 };
  * @param {Partial<BlockNode>} patch
  */
 export function updateNode(id, patch) {
+	if (get(isEditorReadOnly)) return;
 	const now = Date.now();
 	const coalesce = lastNodeUpdate.nodeId === id && now - lastNodeUpdate.at < 400;
 	lastNodeUpdate = { nodeId: id, at: now };
@@ -815,6 +974,10 @@ export function updateNode(id, patch) {
 		}
 		return pushHistory(s, nextTree);
 	});
+	if (isCollabYjsActive()) {
+		yUpdateNode(getYDoc(), id, patch);
+	}
+	scheduleAutosave();
 }
 
 /**
@@ -844,19 +1007,31 @@ function applyPatch(node, id, patch) {
 }
 
 export function undo() {
+	if (get(isEditorReadOnly)) return;
+	if (isCollabYjsActive()) {
+		getUndoManager()?.undo();
+		return;
+	}
 	state.update((s) => {
 		if (s.historyPos <= 0) return s;
 		const pos = s.historyPos - 1;
 		return { ...s, tree: s.history[pos], historyPos: pos, dirty: true };
 	});
+	scheduleAutosave();
 }
 
 export function redo() {
+	if (get(isEditorReadOnly)) return;
+	if (isCollabYjsActive()) {
+		getUndoManager()?.redo();
+		return;
+	}
 	state.update((s) => {
 		if (s.historyPos >= s.history.length - 1) return s;
 		const pos = s.historyPos + 1;
 		return { ...s, tree: s.history[pos], historyPos: pos, dirty: true };
 	});
+	scheduleAutosave();
 }
 
 /**
@@ -877,24 +1052,35 @@ export function authHeader(token) {
 let saveInFlight = null;
 let publishInFlight = false;
 
-export async function saveDraft() {
-	if (saveInFlight) return saveInFlight;
-	saveInFlight = runSaveDraft().finally(() => {
-		saveInFlight = null;
+export async function saveDraft(retryCount = 0) {
+	if (get(isEditorReadOnly)) {
+		return { ok: false, locked: true, conflict: false };
+	}
+	if (saveInFlight && retryCount === 0) return saveInFlight;
+	const promise = runSaveDraft(retryCount).finally(() => {
+		if (saveInFlight === promise) saveInFlight = null;
 	});
-	return saveInFlight;
+	if (retryCount === 0) saveInFlight = promise;
+	return promise;
 }
 
-async function runSaveDraft() {
+async function runSaveDraft(retryCount = 0) {
+	cancelAutosave();
 	let current = get(state);
 	let blockSaved = false;
 	if (current.dirty) {
+		autosaveStatus.set('saving');
 		let res;
 		try {
 			res = await fetch(`${get(apiBase)}/editor/save`, {
 				method: 'POST',
 				credentials: 'same-origin',
-				headers: { 'Content-Type': 'application/json', 'If-Match': String(current.version), ...authHeader(get(apiToken)) },
+				headers: {
+					'Content-Type': 'application/json',
+					'If-Match': String(current.version),
+					...authHeader(get(apiToken)),
+					...getLockHeaders(),
+				},
 				body: JSON.stringify({
 					contextType: current.config['contextType'],
 					contextId: current.config['contextId'],
@@ -903,17 +1089,31 @@ async function runSaveDraft() {
 				}),
 			});
 		} catch {
+			autosaveStatus.set('error');
 			notifications.notify({ message: 'Network error while saving block draft.', type: 'error' });
 			return { ok: false, conflict: false };
 		}
 		const data = await res.json().catch(() => ({ ok: false }));
+		if (res.status === 423 || data.locked) {
+			autosaveStatus.set('error');
+			markLockLost(data.lockHolder ?? null);
+			notifications.notify({ message: data.error ? String(data.error) : 'Editing lock was lost.', type: 'warning' });
+			return data;
+		}
 		if (!res.ok || !data.ok || data.conflict) {
 			if (data.conflict) {
+				const serverEpoch = data.epoch !== undefined ? Number(data.epoch) : get(currentEpoch);
+				if (serverEpoch === get(currentEpoch) && isCollabYjsActive() && retryCount < 2) {
+					state.update((st) => ({ ...st, version: Number(data.version ?? st.version) }));
+					await new Promise((r) => setTimeout(r, 150));
+					return runSaveDraft(retryCount + 1);
+				}
 				contentReplacedNotice.set({
-					reason: 'conflict',
+					reason: serverEpoch !== get(currentEpoch) ? 'epoch' : 'conflict',
 					message: 'Another save or revision restore updated this draft. Reload the latest draft before saving.',
 				});
 			}
+			autosaveStatus.set('error');
 			notifications.notify({
 				message: data.conflict
 					? 'Block draft conflict – reload and retry.'
@@ -923,36 +1123,49 @@ async function runSaveDraft() {
 			return data;
 		}
 		blockSaved = true;
-		state.update((st) => ({ ...st, dirty: st.tree !== current.tree, version: Number(data.version || st.version) }));
+		const newVersion = Number(data.version || current.version);
+		state.update((st) => ({ ...st, dirty: st.tree !== current.tree, version: newVersion }));
+		if (isCollabYjsActive()) {
+			const user = /** @type {Record<string, unknown>} */ (current.config['user'] ?? {});
+			broadcastSavedVersion(newVersion, hashTree(current.tree), String(user['username'] ?? user['name'] ?? ''));
+		}
 	}
 
 	current = get(state);
 	if (current.settingsDirty) {
+		autosaveStatus.set('saving');
 		const result = await saveSettingsDraft(current);
 		if (!result.ok) {
-			if (result.conflict) {
+			autosaveStatus.set('error');
+			if (result.locked) {
+				markLockLost(result.lockHolder ?? null);
+			} else if (result.conflict) {
 				contentReplacedNotice.set({
 					reason: 'conflict',
 					message: 'Another save or revision restore updated these settings. Reload the latest draft before saving.',
 				});
 			}
 			notifications.notify({
-				message: result.conflict
-					? 'Settings draft conflict – reload and retry.'
-					: result.error
-						? String(result.error)
-						: blockSaved ? 'Settings save failed after the block draft was saved.' : 'Settings save failed',
+				message: result.locked
+					? (result.error ? String(result.error) : 'Editing lock was lost.')
+					: result.conflict
+						? 'Settings draft conflict – reload and retry.'
+						: result.error
+							? String(result.error)
+							: blockSaved ? 'Settings save failed after the block draft was saved.' : 'Settings save failed',
 				type: 'error',
 			});
 			return result;
 		}
 	}
+	autosaveStatus.set('saved');
 	return { ok: true, version: get(state).version, conflict: false };
 }
 
 export async function publish() {
-	if (publishInFlight) return false;
+	if (publishInFlight || get(isEditorReadOnly)) return false;
 	publishInFlight = true;
+	cancelAutosave();
 	try {
 		let current = get(state);
 		while (current.dirty) {
@@ -966,7 +1179,7 @@ export async function publish() {
 			res = await fetch(`${get(apiBase)}/editor/publish`, {
 				method: 'POST',
 				credentials: 'same-origin',
-				headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
+				headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)), ...getLockHeaders() },
 				body: JSON.stringify({
 					contextType: current.config['contextType'],
 					contextId: current.config['contextId'],
@@ -978,22 +1191,37 @@ export async function publish() {
 			return false;
 		}
 	const publishResult = await res.json().catch(() => ({ ok: false }));
+	if (res.status === 423 || publishResult.locked) {
+		markLockLost(publishResult.lockHolder ?? null);
+		notifications.notify({ message: publishResult.error ? String(publishResult.error) : 'Editing lock was lost.', type: 'warning' });
+		return false;
+	}
 	if (!res.ok || !publishResult.ok) {
 		notifications.notify({ message: publishResult.error ? String(publishResult.error) : 'Block publish failed', type: 'error' });
 		return false;
 	}
 
-	state.update((st) => ({ ...st, version: Number(publishResult.version ?? st.version) }));
+	const publishedVersion = Number(publishResult.version ?? current.version);
+	state.update((st) => ({ ...st, version: publishedVersion }));
+	if (isCollabYjsActive()) {
+		const user = /** @type {Record<string, unknown>} */ (current.config['user'] ?? {});
+		broadcastSavedVersion(publishedVersion, hashTree(current.tree), String(user['username'] ?? user['name'] ?? ''));
+	}
 	current = get(state);
 	if (current.settingsDirty) {
 		const saved = await saveSettingsDraft(current);
 		if (!saved.ok) {
+			if (saved.locked) {
+				markLockLost(saved.lockHolder ?? null);
+			}
 			notifications.notify({
-				message: saved.conflict
-					? 'Settings draft conflict – reload and retry.'
-					: saved.error
-						? String(saved.error)
-						: 'Settings could not be saved before publishing.',
+				message: saved.locked
+					? (saved.error ? String(saved.error) : 'Editing lock was lost.')
+					: saved.conflict
+						? 'Settings draft conflict – reload and retry.'
+						: saved.error
+							? String(saved.error)
+							: 'Settings could not be saved before publishing.',
 				type: 'error',
 			});
 			return false;
@@ -1003,18 +1231,22 @@ export async function publish() {
 	if (current.settingsHasDraft) {
 		const result = await publishSettings(current);
 		if (!result.ok) {
-			if (result.conflict) {
+			if (result.locked) {
+				markLockLost(result.lockHolder ?? null);
+			} else if (result.conflict) {
 				contentReplacedNotice.set({
 					reason: 'conflict',
 					message: 'Another save or revision restore updated these settings. Reload the latest draft before saving.',
 				});
 			}
 			notifications.notify({
-				message: result.conflict
-					? 'Settings publish conflict – reload and retry.'
-					: result.error
-						? String(result.error)
-						: 'Block tree published, but settings publish failed.',
+				message: result.locked
+					? (result.error ? String(result.error) : 'Editing lock was lost.')
+					: result.conflict
+						? 'Settings publish conflict – reload and retry.'
+						: result.error
+							? String(result.error)
+							: 'Block tree published, but settings publish failed.',
 				type: 'error',
 			});
 			return false;
@@ -1045,33 +1277,40 @@ async function saveSettingsDraft(current) {
 		res = await fetch(`${get(apiBase)}/editor/settings/save`, {
 			method: 'POST',
 			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
+			headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)), ...getLockHeaders() },
 			body: JSON.stringify({
 				targetType: current.config['settingsContextType'],
 				targetId: current.config['settingsContextId'],
 				settings: current.settingsValues,
 				version: current.settingsVersion,
+				contentLocale: current.config['contentLocale'] ?? null,
+				roomContextType: current.config['contextType'] ?? null,
+				roomContextId: current.config['contextId'] ?? null,
 			}),
 		});
 	} catch {
 		return { ok: false, error: 'Network error while saving settings draft.' };
 	}
 	const data = await res.json().catch(() => ({ ok: false }));
-	if (!res.ok || data.conflict) return data;
+	if (!res.ok || data.conflict || data.locked) return data;
+	const newSettingsVersion = Number(data.version ?? current.settingsVersion);
 	state.update((st) => ({
 		...st,
 		config: {
 			...st.config,
 			settingsContextOptions: updatedSettingsContextOptions(st.config, current, {
 				values: current.settingsValues,
-				version: Number(data.version ?? st.settingsVersion),
+				version: newSettingsVersion,
 				hasDraft: true,
 			}),
 		},
 		settingsDirty: st.settingsValues !== current.settingsValues,
-		settingsVersion: Number(data.version ?? st.settingsVersion),
+		settingsVersion: newSettingsVersion,
 		settingsHasDraft: true,
 	}));
+	if (isCollabYjsActive()) {
+		broadcastSettingsVersion(newSettingsVersion);
+	}
 	return data;
 }
 
@@ -1196,32 +1435,39 @@ async function publishSettings(current) {
 		res = await fetch(`${get(apiBase)}/editor/settings/publish`, {
 			method: 'POST',
 			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)) },
+			headers: { 'Content-Type': 'application/json', ...authHeader(get(apiToken)), ...getLockHeaders() },
 			body: JSON.stringify({
 				targetType: current.config['settingsContextType'],
 				targetId: current.config['settingsContextId'],
 				version: current.settingsVersion,
+				contentLocale: current.config['contentLocale'] ?? null,
+				roomContextType: current.config['contextType'] ?? null,
+				roomContextId: current.config['contextId'] ?? null,
 			}),
 		});
 	} catch {
 		return { ok: false, error: 'Network error while publishing settings.' };
 	}
 	const data = await res.json().catch(() => ({ ok: false }));
-	if (!res.ok || data.conflict) return data;
+	if (!res.ok || data.conflict || data.locked) return data;
+	const newSettingsVersion = Number(data.version ?? current.settingsVersion);
 	state.update((st) => ({
 		...st,
 		config: {
 			...st.config,
 			settingsContextOptions: updatedSettingsContextOptions(st.config, current, {
 				values: current.settingsValues,
-				version: Number(data.version ?? st.settingsVersion),
+				version: newSettingsVersion,
 				hasDraft: Boolean(data.hasDraft),
 			}),
 		},
 		settingsDirty: st.settingsValues !== current.settingsValues,
-		settingsVersion: Number(data.version ?? st.settingsVersion),
+		settingsVersion: newSettingsVersion,
 		settingsHasDraft: Boolean(data.hasDraft),
 	}));
+	if (isCollabYjsActive()) {
+		broadcastSettingsVersion(newSettingsVersion);
+	}
 	return data;
 }
 
@@ -1321,6 +1567,9 @@ export async function fetchReusableBlocks(kind = null, q = '') {
  * @param {{ nodeId: string, title: string, kind: 'synced_component'|'pattern', category?: string, description?: string, scope?: 'site'|'global' }} payload
  */
 export async function saveReusableBlock(payload) {
+	if (get(isEditorReadOnly)) {
+		throw new Error('Editor is in read-only mode.');
+	}
 	const node = searchNode(payload.nodeId);
 	if (!node) {
 		throw new Error('Selected block was not found.');
@@ -1365,6 +1614,10 @@ export async function saveReusableBlock(payload) {
 				? [{ id: makeBlockId(), type: 'container', content: {}, element: {}, children: [syncedNode] }]
 				: [syncedNode];
 			state.update((s) => pushHistory(s, replaceNodeInTree(s.tree, payload.nodeId, replacement)));
+			if (isCollabYjsActive()) {
+				yReplaceNode(getYDoc(), payload.nodeId, replacement);
+			}
+			scheduleAutosave();
 			select(syncedId);
 		}
 	}
@@ -1384,6 +1637,7 @@ export async function saveReusableBlock(payload) {
  * @param {number} componentId
  */
 export function insertSyncedComponent(regionId, parentId, position, componentId) {
+	if (get(isEditorReadOnly)) return null;
 	const syncedId = makeBlockId();
 	/** @type {BlockNode} */
 	const syncedNode = {
@@ -1393,6 +1647,8 @@ export function insertSyncedComponent(regionId, parentId, position, componentId)
 		element: {},
 	};
 	let inserted = false;
+	/** @type {BlockNode | null} */
+	let insertedNode = null;
 	state.update((s) => {
 		const nodeToInsert = !parentId
 			? { id: makeBlockId(), type: 'container', content: {}, element: {}, children: [syncedNode] }
@@ -1401,8 +1657,15 @@ export function insertSyncedComponent(regionId, parentId, position, componentId)
 			return s;
 		}
 		inserted = true;
+		insertedNode = nodeToInsert;
 		return pushHistory(s, insertNode(s.tree, regionId, parentId, nodeToInsert, position));
 	});
+	if (inserted && insertedNode) {
+		if (isCollabYjsActive()) {
+			yAddBlock(getYDoc(), regionId, parentId, insertedNode, position);
+		}
+		scheduleAutosave();
+	}
 	return inserted ? syncedId : null;
 }
 
@@ -1413,9 +1676,11 @@ export function insertSyncedComponent(regionId, parentId, position, componentId)
  * @param {BlockNode[]} nodes
  */
 export function insertPatternNodes(regionId, parentId, position, nodes) {
-	if (!Array.isArray(nodes) || nodes.length === 0) return null;
+	if (get(isEditorReadOnly) || !Array.isArray(nodes) || nodes.length === 0) return null;
 	const cloned = nodes.map((n) => cloneForPaste(n, makeBlockId));
 	let firstId = null;
+	/** @type {Array<{ node: BlockNode, pos: number|undefined }>} */
+	const added = [];
 	state.update((s) => {
 		let nextTree = s.tree;
 		let cursor = position;
@@ -1427,12 +1692,21 @@ export function insertPatternNodes(regionId, parentId, position, nodes) {
 				continue;
 			}
 			if (!firstId) firstId = toInsert.id;
+			added.push({ node: toInsert, pos: cursor });
 			nextTree = insertNode(nextTree, regionId, parentId, toInsert, cursor);
 			if (typeof cursor === 'number') cursor += 1;
 		}
 		if (!firstId) return s;
 		return pushHistory(s, nextTree);
 	});
+	if (firstId) {
+		if (isCollabYjsActive()) {
+			for (const entry of added) {
+				yAddBlock(getYDoc(), regionId, parentId, entry.node, entry.pos);
+			}
+		}
+		scheduleAutosave();
+	}
 	return firstId;
 }
 
@@ -1458,7 +1732,7 @@ const detachingNodes = new Set();
  * @param {string} nodeId
  */
 export async function detachSyncedComponent(nodeId) {
-	if (detachingNodes.has(nodeId)) return false;
+	if (get(isEditorReadOnly) || detachingNodes.has(nodeId)) return false;
 	const node = searchNode(nodeId);
 	if (!node || node.type !== 'synced_component') return false;
 	const componentId = Number(node.content?.componentId ?? 0);
@@ -1488,6 +1762,10 @@ export async function detachSyncedComponent(nodeId) {
 			? cloned.map((n) => (n.type === 'container' ? n : { id: makeBlockId(), type: 'container', content: {}, element: {}, children: [n] }))
 			: cloned;
 		state.update((s) => pushHistory(s, replaceNodeInTree(s.tree, nodeId, replacement)));
+		if (isCollabYjsActive()) {
+			yReplaceNode(getYDoc(), nodeId, replacement);
+		}
+		scheduleAutosave();
 		if (replacement[0]?.id) select(replacement[0].id);
 		notifications.notify({ type: 'info', message: 'Detached Synced Component into local blocks.' });
 		return true;

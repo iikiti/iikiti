@@ -23,6 +23,7 @@
 	import RevisionsPanel from './RevisionsPanel.svelte';
 	import PublishingPanel from './PublishingPanel.svelte';
 	import { cleanExpiredSidebarStates, readAccordionStates, writeAccordionStates } from './sidebarPreferences.js';
+	import { isEditorReadOnly } from './collab.js';
 
 	/**
 	 * Dockable settings sidebar. Docks via the viewport bars standard (default
@@ -284,11 +285,13 @@
 	}
 
 	function addItem(n: Record<string, unknown>) {
+		if ($isEditorReadOnly) return;
 		const items = (n.items as unknown[]) ?? [];
 		(n.onChange as (v: unknown[]) => void)([...items, {}]);
 	}
 
 	function removeItem(n: Record<string, unknown>, index: number) {
+		if ($isEditorReadOnly) return;
 		const items = (n.items as unknown[]) ?? [];
 		(n.onChange as (v: unknown[]) => void)(items.filter((_, i) => i !== index));
 	}

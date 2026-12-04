@@ -39,6 +39,7 @@ final class CollabTicketSigner
 		string $color,
 		int $epoch,
 		?int $ttlSeconds = null,
+		string $mode = 'collaborative',
 	): array {
 		$now = time();
 		$exp = $now + ($ttlSeconds ?? self::DEFAULT_TTL_SECONDS);
@@ -50,6 +51,7 @@ final class CollabTicketSigner
 			'displayName' => $displayName,
 			'color' => $color,
 			'epoch' => $epoch,
+			'mode' => $mode,
 			'iat' => $now,
 			'exp' => $exp,
 		];

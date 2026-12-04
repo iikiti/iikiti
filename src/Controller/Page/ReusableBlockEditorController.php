@@ -17,6 +17,7 @@ use iikiti\CMS\Repository\ReusableBlockUsageRepository;
 use iikiti\CMS\Security\MfaAuthenticationGate;
 use iikiti\CMS\Security\PermissionChecker;
 use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\CMS\Web\BlockEditor\Collaboration\EditingModeResolver;
 use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsManager;
 use iikiti\CMS\Web\BlockEditor\FrontendConfigProvider;
@@ -53,6 +54,7 @@ class ReusableBlockEditorController extends AppController
 		EditorSettingsManager $settingsManager,
 		TemplateRenderer $templateRenderer,
 		Environment $twig,
+		?EditingModeResolver $editingModeResolver = null,
 	): Response {
 		$user = $this->getUser();
 		if (!$user instanceof User) {
@@ -102,6 +104,7 @@ class ReusableBlockEditorController extends AppController
 				'version' => $settingsState['version'],
 				'hasDraft' => $settingsState['hasDraft'],
 				'options' => [],
+				'editingMode' => $editingModeResolver?->resolveForTarget($block, $site)->toArray(),
 			],
 			epoch: $epoch,
 		);

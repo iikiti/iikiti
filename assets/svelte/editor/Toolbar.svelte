@@ -23,9 +23,10 @@
 		editorConfig,
 		publishingStatus,
 		previewLinksModalOpen,
+		autosaveStatus,
 	} from './state';
 	import { setSidebarMode, sidebarMode } from './extensions.js';
-	import { collabPeers, collabStatus } from './collab.js';
+	import { collabPeers, collabStatus, editingMode, lockState, isEditorReadOnly } from './collab.js';
 	import { addBlockTarget } from './blockClipboard';
 	import Icon from '$components/Icon.svelte';
 	import Tooltip from '$components/Tooltip.svelte';
@@ -130,6 +131,7 @@
 		<button
 			type="button"
 			class="iikiti-editor-btn"
+			disabled={$isEditorReadOnly}
 			onclick={openAddBlock}
 			data-tour="toolbar.add"
 			aria-label="Add block"
@@ -142,6 +144,7 @@
 		<button
 			type="button"
 			class="iikiti-editor-btn"
+			disabled={$isEditorReadOnly}
 			onclick={() => openLayoutDialog()}
 			data-tour="toolbar.layout"
 			aria-label="Layout"
@@ -182,7 +185,7 @@
 		<button
 			type="button"
 			class="iikiti-editor-btn"
-			disabled={!$canUndo}
+			disabled={$isEditorReadOnly || !$canUndo}
 			onclick={undo}
 			data-tour="toolbar.undo"
 			aria-label="Undo"
@@ -195,7 +198,7 @@
 		<button
 			type="button"
 			class="iikiti-editor-btn"
-			disabled={!$canRedo}
+			disabled={$isEditorReadOnly || !$canRedo}
 			onclick={redo}
 			data-tour="toolbar.redo"
 			aria-label="Redo"
@@ -210,6 +213,7 @@
 		<button
 			type="button"
 			class="iikiti-editor-btn"
+			disabled={$isEditorReadOnly}
 			data-dirty={$dirty ? 'true' : undefined}
 			onclick={onSave}
 			data-tour="toolbar.save"
@@ -224,6 +228,7 @@
 			<button
 				type="button"
 				class="iikiti-editor-btn iikiti-editor-btn--primary"
+				disabled={$isEditorReadOnly}
 				onclick={() => publish()}
 				data-tour="toolbar.publish"
 				aria-label="Publish"
@@ -310,7 +315,20 @@
 		</select>
 	{/if}
 
-	{#if $collabPeers.length > 0}
+	{#if $autosaveStatus === 'saving'}
+		<span class="iikiti-editor-presence__live" aria-live="polite">Saving…</span>
+	{:else if $autosaveStatus === 'saved' && !$dirty}
+		<span class="iikiti-editor-presence__live" aria-live="polite">Saved</span>
+	{/if}
+
+	{#if $editingMode.effectiveMode === 'exclusive'}
+		<span
+			class="iikiti-editor-presence__live"
+			title={$lockState.status === 'acquired' ? 'Exclusive single-user lock held by you' : 'Read-only: locked by another editor'}
+		>
+			{$lockState.status === 'acquired' ? 'Locked (You)' : 'Read-only'}
+		</span>
+	{:else if $collabPeers.length > 0}
 		<div class="iikiti-editor-presence" title={$collabPeers.map((p) => p.displayName || 'Collaborator').join(', ')}>
 			{#each $collabPeers.slice(0, 4) as peer, idx (`${peer.userId}-${idx}`)}
 				{@const safeColor = /^#[0-9a-f]{6}$/i.test(peer.color || '') ? peer.color : '#2563eb'}
@@ -324,6 +342,8 @@
 		</div>
 	{:else if $collabStatus === 'connected'}
 		<span class="iikiti-editor-presence__live" title="Realtime collaboration connected">Live</span>
+	{:else if $collabStatus === 'polling'}
+		<span class="iikiti-editor-presence__live" title="COLLAB_WS_URL is not configured; using polling presence without live block sync">Polling (no live sync)</span>
 	{/if}
 
 	<a

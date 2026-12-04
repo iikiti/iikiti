@@ -13,6 +13,7 @@
 	} from './state';
 	import type { BlockNode } from './state';
 	import BlockContent from './BlockContent.svelte';
+	import { collabPeers } from './collab.js';
 	import { blockRootClass, customCssStyleText, hasResponsiveOverrides, responsiveStyleText, styleTargetSelector, styleText } from './styleValues.js';
 
 	let {
@@ -42,6 +43,12 @@
 	let lastPointerX = 0;
 	let lastPointerY = 0;
 	const isSelected = $derived(!readonly && $selected === node.id);
+	const peersOnBlock = $derived($collabPeers.filter((p) => p.blockId === node.id));
+	const primaryPeerColor = $derived(
+		peersOnBlock.length > 0 && /^#[0-9a-f]{6}$/i.test(peersOnBlock[0].color || '')
+			? peersOnBlock[0].color
+			: null,
+	);
 	const schema = $derived(($blockTypes[node.type] ?? {}) as Record<string, unknown>);
 	const styleFields = $derived((schema['styleFields'] as Array<Record<string, unknown>> | undefined) ?? []);
 	const targetStyle = $derived(styleText(node.style ?? {}, node.type, styleFields));
@@ -165,6 +172,9 @@
 	onDestroy(() => {
 		clearHoverTimer();
 		if (!readonly) registerBlock(node.id, null);
+		if (typeof document !== 'undefined') {
+			document.getElementById(`iikiti-custom-css-block-${node.id}`)?.remove();
+		}
 	});
 </script>
 
@@ -187,6 +197,7 @@
 		data-block-node
 		data-block-id={node.id}
 		data-block-type={node.type}
+		style={primaryPeerColor && !isSelected ? `outline: 2px solid ${primaryPeerColor}; outline-offset: 2px;` : undefined}
 		tabindex="0"
 		role="button"
 		aria-label="Select block"
@@ -199,6 +210,14 @@
 			}
 		}}
 	>
+		{#if peersOnBlock.length > 0}
+			<div class="iikiti-block-peer-badges" aria-hidden="true">
+				{#each peersOnBlock.slice(0, 3) as peer (`${peer.userId}`)}
+					{@const badgeColor = /^#[0-9a-f]{6}$/i.test(peer.color || '') ? peer.color : '#2563eb'}
+					<span class="iikiti-block-peer-badge" style="background:{badgeColor};">{peer.displayName || 'Collaborator'}</span>
+				{/each}
+			</div>
+		{/if}
 		<div class="iikiti-block-preview__content" data-style-target={node.id} style={baseStyle || undefined}>
 			<BlockContent {node} {regionId} {parentId} {readonly} {widgetClass} {elementId} targetStyle={inlineStyle} />
 		</div>
@@ -213,6 +232,25 @@
 
 <style>
 	.iikiti-block-preview[data-block-node] { position: relative; }
+	.iikiti-block-peer-badges {
+		position: absolute;
+		top: -10px;
+		right: 6px;
+		z-index: 20;
+		display: inline-flex;
+		gap: 4px;
+		pointer-events: none;
+	}
+	.iikiti-block-peer-badge {
+		padding: 1px 6px;
+		border-radius: 999px;
+		color: #fff;
+		font-size: 0.7rem;
+		font-weight: 600;
+		line-height: 1.3;
+		white-space: nowrap;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+	}
 	.iikiti-block-preview--readonly { pointer-events: none; }
 	.iikiti-block-preview:not(.iikiti-block-preview--readonly) {
 		margin-block: 0;

@@ -124,6 +124,13 @@ final class FrontendConfigProvider
 			'locale' => $this->presentationLocale($user),
 			'cacheGroups' => $this->cacheGroups(),
 			'collabWsUrl' => is_string($this->collabWsUrl) && '' !== trim($this->collabWsUrl) ? trim($this->collabWsUrl) : null,
+			'editingMode' => is_array($settingsContext['editingMode'] ?? null) ? $settingsContext['editingMode'] : [
+				'effectiveMode' => 'collaborative',
+				'source' => 'default',
+				'targetSetting' => 'inherit',
+				'siteSetting' => 'inherit',
+				'applicationSetting' => 'collaborative',
+			],
 		], order: 30);
 		$composer->add([
 			'plugins' => $this->pluginEditorUis(),
