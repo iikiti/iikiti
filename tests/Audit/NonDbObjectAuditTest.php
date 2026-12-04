@@ -29,9 +29,9 @@ final class NonDbObjectAuditTest extends TestCase
 
 		$captured = null;
 		$logger = self::createMock(AuditLogger::class);
-		$logger->expects(self::once())
-			->method('log')
-			->willReturnCallback(static function (string $action, string $objectType, mixed $objectId, ?array $before, ?array $after, string $actorType, array $extra) use (&$captured): void {
+		$logger->expects(self::once())->
+			method('log')->
+			willReturnCallback(static function (string $action, string $objectType, mixed $objectId, ?array $before, ?array $after, string $actorType, array $extra) use (&$captured): void {
 				$captured = compact('action', 'objectType', 'objectId', 'before', 'after', 'extra');
 			});
 

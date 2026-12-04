@@ -14,9 +14,9 @@ final class SearchIndexTableProviderTest extends TestCase
 	public function testSkipsNonSearchPrefixAndCachesSuccessfulLookupAndInvalidates(): void
 	{
 		$connection = self::createMock(Connection::class);
-		$connection->expects(self::exactly(2))
-			->method('fetchFirstColumn')
-			->willReturnOnConsecutiveCalls(['frontend'], ['frontend', 'docs']);
+		$connection->expects(self::exactly(2))->
+			method('fetchFirstColumn')->
+			willReturnOnConsecutiveCalls(['frontend'], ['frontend', 'docs']);
 
 		$cache = new ArrayAdapter();
 		$provider = new SearchIndexTableProvider($connection, $cache, 'iikiti_iikiti');
@@ -38,9 +38,9 @@ final class SearchIndexTableProviderTest extends TestCase
 	public function testTransientDbFailureIsNotNegativeCached(): void
 	{
 		$connection = self::createMock(Connection::class);
-		$connection->expects(self::exactly(2))
-			->method('fetchFirstColumn')
-			->willReturnOnConsecutiveCalls(
+		$connection->expects(self::exactly(2))->
+			method('fetchFirstColumn')->
+			willReturnOnConsecutiveCalls(
 				self::throwException(new \RuntimeException('DB temporarily unavailable')),
 				['frontend'],
 			);

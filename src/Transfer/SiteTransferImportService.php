@@ -40,9 +40,9 @@ final class SiteTransferImportService
 		$header['jobStatus'] = $info['status'];
 		$header['supportedTypes'] = array_values(array_filter(
 			$header['types'],
-			fn (mixed $type): bool => is_string($type)
-				&& $this->catalog->isSupportedType($type)
-				&& ($allowGlobalTables || !$this->catalog->isGlobalTableType($type)),
+			fn (mixed $type): bool => is_string($type) &&
+				$this->catalog->isSupportedType($type) &&
+				($allowGlobalTables || !$this->catalog->isGlobalTableType($type)),
 		));
 		$header['unsupportedTypes'] = array_values(array_diff($header['types'], $header['supportedTypes']));
 

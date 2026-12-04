@@ -42,9 +42,9 @@ final class QueryBuilderAuditTest extends TestCase
 
 		$recorded = [];
 		$logger = self::createMock(AuditLogger::class);
-		$logger->expects(self::once())
-			->method('log')
-			->willReturnCallback(static function (string $action, string $objectType, mixed $objectId, ?array $before, ?array $after, string $actorType, array $extra, bool $flush, ?string $summary) use (&$recorded): void {
+		$logger->expects(self::once())->
+			method('log')->
+			willReturnCallback(static function (string $action, string $objectType, mixed $objectId, ?array $before, ?array $after, string $actorType, array $extra, bool $flush, ?string $summary) use (&$recorded): void {
 				$recorded[] = ['action' => $action, 'type' => $objectType, 'after' => $after, 'summary' => $summary];
 			});
 
@@ -66,10 +66,10 @@ final class QueryBuilderAuditTest extends TestCase
 		);
 
 		$qb = new PostgreSQLQueryBuilder($connection, new PostgreSQLPlatformStrategy(), true, $registry, $listener);
-		$qb->insert('plugin_entries')
-			->withAuditSummary('Created plugin entry')
-			->setValue('title', $qb->parameter('Hello'))
-			->setValue('api_key', $qb->parameter('super-secret-value'));
+		$qb->insert('plugin_entries')->
+			withAuditSummary('Created plugin entry')->
+			setValue('title', $qb->parameter('Hello'))->
+			setValue('api_key', $qb->parameter('super-secret-value'));
 		$qb->executeStatement();
 
 		self::assertCount(1, $recorded);
@@ -82,9 +82,9 @@ final class QueryBuilderAuditTest extends TestCase
 
 		// withoutAudit() suppresses audit entry but still bumps block-query cache generation
 		$qb2 = new PostgreSQLQueryBuilder($connection, new PostgreSQLPlatformStrategy(), true, $registry, $listener);
-		$qb2->update('plugin_entries')
-			->withoutAudit()
-			->set('title', $qb2->parameter('Updated'));
+		$qb2->update('plugin_entries')->
+			withoutAudit()->
+			set('title', $qb2->parameter('Updated'));
 		$qb2->executeStatement();
 
 		self::assertSame(3, $cache->getItem(QueryAuditListener::blockQueryGenerationCacheKey('plugin_entries'))->get());
