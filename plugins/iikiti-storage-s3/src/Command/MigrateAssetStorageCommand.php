@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\StorageS3\Command;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
 use iikiti\CMS\Repository\DigitalAssetVariantRepository;
 use iikiti\CMS\Repository\DigitalAssetVersionRepository;
@@ -40,6 +41,7 @@ final class MigrateAssetStorageCommand extends Command
 		private readonly DigitalAssetVariantRepository $variantRepository,
 		private readonly ?DigitalAssetVersionRepository $versionRepository = null,
 		?AssetMimeTypeRegistry $mimeRegistry = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		$this->mimeRegistry = $mimeRegistry ?? new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider()]);
 		parent::__construct();
@@ -203,6 +205,22 @@ final class MigrateAssetStorageCommand extends Command
 			['Source objects missing' => (string) $stats['missing']],
 			['Failures' => (string) $stats['failed']],
 		);
+
+		if (!$dryRun) {
+			$this->auditRecorder?->record(
+				summary: sprintf('Migrated %d asset object(s) from "%s" to "%s" (%d skipped, %d deleted, %d failed)', $stats['migrated'], $from, $to, $stats['skipped'], $stats['deleted'], $stats['failed']),
+				action: 'storage_s3_migrated',
+				objectType: 'digital_asset_storage',
+				details: [
+					'from' => $from,
+					'to' => $to,
+					'verify_checksum' => $verifyChecksum,
+					'delete_source' => $deleteSource,
+					'stats' => $stats,
+				],
+				actorType: 'system',
+			);
+		}
 
 		if ($stats['failed'] > 0) {
 			$io->error(sprintf('Migration finished with %d failure(s).', $stats['failed']));

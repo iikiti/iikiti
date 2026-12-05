@@ -230,7 +230,7 @@ final readonly class AiAuthoringService
 
 		$this->auditRecorder?->record(
 			summary: sprintf('Generated AI layout proposal for %s #%d (%s)', $normalizedType, $req->contextId, $req->mode),
-			action: 'ai_authoring.generated',
+			action: 'ai_authoring_generated',
 			objectType: $normalizedType,
 			objectId: $req->contextId,
 			details: ['provider' => $config->provider, 'model' => $config->model, 'mode' => $req->mode, 'region' => $req->regionId],
@@ -348,7 +348,7 @@ final readonly class AiAuthoringService
 
 			$this->auditRecorder?->record(
 				summary: sprintf('Applied AI layout draft to %s #%d (v%d)', $normalizedType, $req->contextId, $newVersion),
-				action: 'ai_authoring.applied',
+				action: 'ai_authoring_applied',
 				objectType: $normalizedType,
 				objectId: $req->contextId,
 				details: ['version' => $newVersion, 'checkpointNumber' => $checkpointNumber, 'contentLocale' => $contentLocale],

@@ -170,9 +170,36 @@ Columns added: `parent_id` (self-reference, `NULL` for top-level events),
 
 ### Recording from code
 
-Use `AuditRecorder` (see `docs/plugin-api.md`). Entries without a summary fall
-back to a generated description; the list shows those with the action and object
-type.
+Use `AuditRecorder` (see `docs/plugin-api.md`) — never inject `AuditLogger` or
+instantiate `AuditLogEntry` directly outside `src/Audit/`. `AuditRecorder::record()`,
+`recordTableAction()`, and `openEvent()` accept optional named parameters:
+
+- `siteId: ?int` — explicitly tags the audit row with a site ID (overrides `SiteRegistry::getCurrent()`).
+- `actorType: string` — `'user'` (default) or `'system'` (for CLI commands, cron jobs, and background handlers).
+- `flush: bool` — controls immediate flush when outside an open `AuditContext`.
+
+**Action validation:** Every action must match `^[a-z][a-z0-9_]{1,31}$` and be
+registered in `AuditLogEntry::ACTIONS` (core) or via
+`AuditActionProviderInterface` (plugins). In `dev`/`test`, invalid or unregistered
+actions throw `\InvalidArgumentException`; in `prod`, `AuditRecorder` logs a
+warning and sanitizes/truncates safely to `<= 32` characters. Non-numeric string
+`objectId` values are moved into `details.record_key` automatically.
+
+### Available Actions & Sub-Event Filtering
+
+- `GET /api/admin/audit-logs/actions` (`ROLE_ADMIN`) returns all registered
+  action identifiers from `AuditActionRegistry` (core + active plugins).
+- Filtering by `action`, `objectType`, or `objectId` matches top-level events
+  whose parent OR any sub-event matches (when `includeSubEvents` is enabled, the
+  default), both in `GET /api/admin/audit-logs` and in streaming exports.
+- Mutating MCP API executions are attributed with `mcp_tool_executed` and
+  `details.channel = 'mcp'`.
+
+### Automated Enforcement
+
+- PHPStan custom rules (`NoDirectAuditLoggerRule`, `NoDirectAuditLogEntryWriteRule`,
+  `AuditRecorderActionFormatRule`) and `tests/Audit/AuditComplianceTest.php`
+  enforce `AuditRecorder` usage, action format/registration, and plugin coverage.
 
 ### Viewer
 

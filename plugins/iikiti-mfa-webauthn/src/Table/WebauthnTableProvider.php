@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\MfaWebauthn\Table;
 
 use iikiti\CMS\Query\Table\TableAuditPolicy;
+use iikiti\CMS\Query\Table\TableColumnDefinition;
 use iikiti\CMS\Query\Table\TableDefinition;
 use iikiti\CMS\Query\Table\TableExportPolicy;
 use iikiti\CMS\Query\Table\TableProviderInterface;
@@ -27,6 +28,11 @@ final class WebauthnTableProvider implements TableProviderInterface
 				exportPolicy: TableExportPolicy::EXCLUDED,
 				siteColumn: null,
 				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition(name: 'credential_id', type: 'text', sensitive: true),
+					new TableColumnDefinition(name: 'public_key_cose', type: 'text', sensitive: true),
+					new TableColumnDefinition(name: 'user_handle', type: 'string', sensitive: true),
+				],
 			),
 		];
 	}

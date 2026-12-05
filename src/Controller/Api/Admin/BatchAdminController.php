@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api\Admin;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Batch\BatchAccessPolicy;
 use iikiti\CMS\Batch\BatchManager;
 use iikiti\CMS\Controller\AppController;
@@ -149,18 +150,29 @@ final class BatchAdminController extends AppController
 	}
 
 	#[Route('/{id}/cancel', name: 'cancel', requirements: ['id' => '\\d+'], methods: ['POST'])]
-	public function cancel(int $id, EntityManagerInterface $entityManager, BatchAccessPolicy $access, BatchManager $batches): JsonResponse
+	public function cancel(int $id, EntityManagerInterface $entityManager, BatchAccessPolicy $access, BatchManager $batches, ?AuditRecorder $auditRecorder = null): JsonResponse
 	{
 		$job = $entityManager->find(BatchJob::class, $id);
 		if (!$job instanceof BatchJob || !$this->canAccess($job, $access)) {
 			return $this->notFound();
 		}
 
-		return $this->json(['cancelled' => $batches->cancel($id)]);
+		$cancelled = $batches->cancel($id);
+		if ($cancelled) {
+			$auditRecorder?->record(
+				sprintf('Cancelled batch job #%d', $id),
+				'batch_job_cancelled',
+				'batch_job',
+				$id,
+				siteId: null !== $job->getSiteId() ? (int) $job->getSiteId() : null,
+			);
+		}
+
+		return $this->json(['cancelled' => $cancelled]);
 	}
 
 	#[Route('/{id}/retry', name: 'retry', requirements: ['id' => '\\d+'], methods: ['POST'])]
-	public function retry(int $id, EntityManagerInterface $entityManager, BatchAccessPolicy $access, BatchManager $batches): JsonResponse
+	public function retry(int $id, EntityManagerInterface $entityManager, BatchAccessPolicy $access, BatchManager $batches, ?AuditRecorder $auditRecorder = null): JsonResponse
 	{
 		$job = $entityManager->find(BatchJob::class, $id);
 		if (!$job instanceof BatchJob || !$this->canAccess($job, $access)) {
@@ -170,7 +182,19 @@ final class BatchAdminController extends AppController
 			return $this->json(['error' => 'Only completed or failed batches can be retried.'], Response::HTTP_CONFLICT);
 		}
 
-		return $this->json(['requeued' => $batches->retryFailed($id)]);
+		$requeued = $batches->retryFailed($id);
+		if ($requeued > 0) {
+			$auditRecorder?->record(
+				sprintf('Retried batch job #%d (%d item(s) requeued)', $id, $requeued),
+				'batch_job_retried',
+				'batch_job',
+				$id,
+				details: ['requeued' => $requeued],
+				siteId: null !== $job->getSiteId() ? (int) $job->getSiteId() : null,
+			);
+		}
+
+		return $this->json(['requeued' => $requeued]);
 	}
 
 	/** @return list<array<string,mixed>> */

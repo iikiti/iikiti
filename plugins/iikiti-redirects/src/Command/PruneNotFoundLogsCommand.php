@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Redirects\Command;
 
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\Extension\Redirects\Service\NotFoundMonitorService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -20,6 +21,7 @@ final class PruneNotFoundLogsCommand extends Command
 {
 	public function __construct(
 		private readonly NotFoundMonitorService $monitor,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		parent::__construct();
 	}
@@ -43,6 +45,16 @@ final class PruneNotFoundLogsCommand extends Command
 		$days = is_numeric($daysOpt) ? (int) $daysOpt : null;
 
 		$deleted = $this->monitor->prune($siteId, $days);
+		if ($deleted > 0) {
+			$this->auditRecorder?->record(
+				summary: sprintf('Pruned %d expired 404 monitor log(s)', $deleted),
+				action: 'not_found_pruned',
+				objectType: 'redirect_not_found_logs',
+				details: ['deleted' => $deleted, 'days' => $days],
+				siteId: null !== $siteId && $siteId > 0 ? $siteId : null,
+				actorType: 'system',
+			);
+		}
 		$io->success(sprintf('Pruned %d expired 404 monitor log(s).', $deleted));
 
 		return Command::SUCCESS;

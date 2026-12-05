@@ -137,7 +137,7 @@ final class ConnectedAccountAdminController extends AppController
 			$this->tokenManager->storeApiKey($account, trim($payload['apiKey']));
 		}
 
-		$this->auditRecorder->record(sprintf('Created manual connected account "%s" (%s)', $label, $providerKey), 'connected_account.created', 'connected_account', (int) $account->getId(), null, null, ['provider' => $providerKey, 'mode' => 'manual']);
+		$this->auditRecorder->record(sprintf('Created manual connected account "%s" (%s)', $label, $providerKey), 'connected_account_created', 'connected_account', (int) $account->getId(), null, null, ['provider' => $providerKey, 'mode' => 'manual']);
 
 		return $this->json(['account' => $account->toSummaryArray()], Response::HTTP_CREATED);
 	}
@@ -239,7 +239,7 @@ final class ConnectedAccountAdminController extends AppController
 		}
 
 		$this->tokenManager->storeTokens($account, $tokens);
-		$this->auditRecorder->record(sprintf('Connected OAuth account #%d (%s)', (int) $account->getId(), $provider), 'connected_account.oauth_connected', 'connected_account', (int) $account->getId(), null, null, ['provider' => $provider]);
+		$this->auditRecorder->record(sprintf('Connected OAuth account #%d (%s)', (int) $account->getId(), $provider), 'connected_account_oauth', 'connected_account', (int) $account->getId(), null, null, ['provider' => $provider]);
 
 		return $this->json(['account' => $account->toSummaryArray()], null === $existing ? Response::HTTP_CREATED : Response::HTTP_OK);
 	}
@@ -346,7 +346,7 @@ final class ConnectedAccountAdminController extends AppController
 			);
 		}
 
-		$this->auditRecorder->record(sprintf('Linked connected account #%d to site #%d (%s)', $id, $siteId, $resourceId), 'connected_account.site_link_created', 'connected_account_site_link', (int) $link->getId(), null, null, ['accountId' => $id, 'siteId' => $siteId, 'resourceId' => $resourceId]);
+		$this->auditRecorder->record(sprintf('Linked connected account #%d to site #%d (%s)', $id, $siteId, $resourceId), 'connected_account_site_linked', 'connected_account_site_link', (int) $link->getId(), null, null, ['accountId' => $id, 'siteId' => $siteId, 'resourceId' => $resourceId]);
 
 		return $this->json(['siteLink' => $link->toArray()], Response::HTTP_CREATED);
 	}
@@ -391,7 +391,7 @@ final class ConnectedAccountAdminController extends AppController
 
 		$this->entityManager->remove($account);
 		$this->entityManager->flush();
-		$this->auditRecorder->record(sprintf('Deleted connected account #%d (%s)', $id, $account->getProvider()), 'connected_account.deleted', 'connected_account', $id, null, null, ['provider' => $account->getProvider()]);
+		$this->auditRecorder->record(sprintf('Deleted connected account #%d (%s)', $id, $account->getProvider()), 'connected_account_deleted', 'connected_account', $id, null, null, ['provider' => $account->getProvider()]);
 
 		return $this->json(['deleted' => true]);
 	}
@@ -435,7 +435,7 @@ final class ConnectedAccountAdminController extends AppController
 
 		try {
 			$result = $this->analyticsSync->applySync($linkId);
-			$this->auditRecorder->record(sprintf('Applied analytics schema sync for site link #%d', $linkId), 'connected_account.sync_applied', 'connected_account_site_link', $linkId, null, null, ['created' => $result['created'] ?? []]);
+			$this->auditRecorder->record(sprintf('Applied analytics schema sync for site link #%d', $linkId), 'connected_account_synced', 'connected_account_site_link', $linkId, null, null, ['created' => $result['created'] ?? []]);
 
 			return $this->json($result);
 		} catch (\InvalidArgumentException $e) {

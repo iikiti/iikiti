@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api\Admin;
 
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Cache\Edge\CacheTagInvalidator;
 use iikiti\CMS\Cache\Edge\CdnPurgerRegistry;
 use iikiti\CMS\Cache\Edge\EdgeCacheSettings;
@@ -45,7 +45,7 @@ final readonly class SiteEdgeCacheController
 		private CacheTagInvalidator $invalidator,
 		private ?SecretsApi $secretsApi = null,
 		private ?SudoModeGuard $sudoModeGuard = null,
-		private ?AuditLogger $auditLogger = null,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -132,11 +132,17 @@ final readonly class SiteEdgeCacheController
 			$this->invalidator->purgeAll($siteId);
 		}
 
-		$this->auditLogger?->log('edge_cache.settings.updated', 'site', (string) $siteId, [
-			'site_id' => $siteId,
-			'enabled' => $next->enabled,
-			'providers' => array_column($validatedPurgers, 'provider'),
-		]);
+		$this->auditRecorder?->record(
+			summary: sprintf('Updated edge cache settings for site #%d', $siteId),
+			action: 'edge_cache_settings_updated',
+			objectType: 'Site',
+			objectId: $siteId,
+			details: [
+				'enabled' => $next->enabled,
+				'providers' => array_column($validatedPurgers, 'provider'),
+			],
+			siteId: $siteId,
+		);
 
 		return $this->get($siteId);
 	}
@@ -184,7 +190,14 @@ final readonly class SiteEdgeCacheController
 
 		if (true === ($payload['all'] ?? false)) {
 			$this->invalidator->purgeAll($siteId, highPriority: true);
-			$this->auditLogger?->log('edge_cache.purge.manual', 'site', (string) $siteId, ['site_id' => $siteId, 'scope' => 'all']);
+			$this->auditRecorder?->record(
+				summary: sprintf('Purged all edge cache entries for site #%d', $siteId),
+				action: 'edge_cache_purged',
+				objectType: 'Site',
+				objectId: $siteId,
+				details: ['scope' => 'all'],
+				siteId: $siteId,
+			);
 
 			return new JsonResponse(['queued' => true, 'scope' => 'all'], Response::HTTP_ACCEPTED);
 		}
@@ -199,7 +212,14 @@ final readonly class SiteEdgeCacheController
 				throw new BadRequestHttpException(sprintf('Provide between 1 and %d valid cache tags.', self::MAX_MANUAL_PURGE_TAGS));
 			}
 			$this->invalidator->invalidate($siteId, $tags, highPriority: true);
-			$this->auditLogger?->log('edge_cache.purge.manual', 'site', (string) $siteId, ['site_id' => $siteId, 'scope' => 'tags', 'count' => count($tags)]);
+			$this->auditRecorder?->record(
+				summary: sprintf('Purged %d edge cache tag(s) for site #%d', count($tags), $siteId),
+				action: 'edge_cache_purged',
+				objectType: 'Site',
+				objectId: $siteId,
+				details: ['scope' => 'tags', 'count' => count($tags)],
+				siteId: $siteId,
+			);
 
 			return new JsonResponse(['queued' => true, 'scope' => 'tags', 'count' => count($tags)], Response::HTTP_ACCEPTED);
 		}
@@ -226,7 +246,14 @@ final readonly class SiteEdgeCacheController
 				throw new BadRequestHttpException(sprintf('Provide between 1 and %d valid URLs.', self::MAX_MANUAL_PURGE_URLS));
 			}
 			$this->invalidator->purgeUrls($siteId, $urls);
-			$this->auditLogger?->log('edge_cache.purge.manual', 'site', (string) $siteId, ['site_id' => $siteId, 'scope' => 'urls', 'count' => count($urls)]);
+			$this->auditRecorder?->record(
+				summary: sprintf('Purged %d edge cache URL(s) for site #%d', count($urls), $siteId),
+				action: 'edge_cache_purged',
+				objectType: 'Site',
+				objectId: $siteId,
+				details: ['scope' => 'urls', 'count' => count($urls)],
+				siteId: $siteId,
+			);
 
 			return new JsonResponse(['queued' => true, 'scope' => 'urls', 'count' => count($urls)], Response::HTTP_ACCEPTED);
 		}

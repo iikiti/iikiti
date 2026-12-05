@@ -85,15 +85,15 @@ class AuditLogExporter
 		}
 
 		$table = $this->tableNames->resolve('audit_log_entries');
-		[$whereSql, $params] = $this->buildWhereClause($filter);
+		[$whereSql, $params] = $this->buildWhereClause($filter, $table);
 		$lastId = 0;
 
 		while (true) {
 			$batchSql = sprintf(
-				'SELECT id, parent_id, site_id, created_at, actor_type, user_id, username_snapshot, action, object_type, object_id, summary, ip_address, request_uri, before_state, after_state, context
-				FROM %s
-				WHERE parent_id IS NULL AND id > :lastId%s
-				ORDER BY id ASC
+				'SELECT l.id, l.parent_id, l.site_id, l.created_at, l.actor_type, l.user_id, l.username_snapshot, l.action, l.object_type, l.object_id, l.summary, l.ip_address, l.request_uri, l.before_state, l.after_state, l.context
+				FROM %s l
+				WHERE l.parent_id IS NULL AND l.id > :lastId%s
+				ORDER BY l.id ASC
 				LIMIT %d',
 				$table,
 				$whereSql,
@@ -366,50 +366,64 @@ class AuditLogExporter
 	/**
 	 * @return array{0: string, 1: array<string, mixed>}
 	 */
-	private function buildWhereClause(AuditLogFilter $filter): array
+	private function buildWhereClause(AuditLogFilter $filter, string $table): array
 	{
 		$clauses = [];
 		$params = [];
 
 		if (null !== $filter->siteId) {
-			$clauses[] = 'site_id = :siteId';
+			$clauses[] = 'l.site_id = :siteId';
 			$params['siteId'] = $filter->siteId;
 		}
 		if (null !== $filter->from) {
-			$clauses[] = 'created_at >= :fromDate';
+			$clauses[] = 'l.created_at >= :fromDate';
 			$params['fromDate'] = $filter->from->setTimezone(new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM);
 		}
 		if (null !== $filter->to) {
-			$clauses[] = 'created_at <= :toDate';
+			$clauses[] = 'l.created_at <= :toDate';
 			$params['toDate'] = $filter->to->setTimezone(new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM);
 		}
 		if (null !== $filter->actorType) {
-			$clauses[] = 'actor_type = :actorType';
+			$clauses[] = 'l.actor_type = :actorType';
 			$params['actorType'] = $filter->actorType;
 		}
-		if (null !== $filter->action) {
-			$clauses[] = 'action = :action';
-			$params['action'] = $filter->action;
-		}
-		if (null !== $filter->objectType) {
-			$clauses[] = 'object_type = :objectType';
-			$params['objectType'] = $filter->objectType;
-		}
-		if (null !== $filter->objectId) {
-			$clauses[] = 'object_id = :objectId';
-			$params['objectId'] = $filter->objectId;
+		if (null !== $filter->action || null !== $filter->objectType || null !== $filter->objectId) {
+			$parentParts = [];
+			$subParts = ['sub.parent_id = l.id'];
+			if (null !== $filter->action) {
+				$parentParts[] = 'l.action = :action';
+				$subParts[] = 'sub.action = :action';
+				$params['action'] = $filter->action;
+			}
+			if (null !== $filter->objectType) {
+				$parentParts[] = 'l.object_type = :objectType';
+				$subParts[] = 'sub.object_type = :objectType';
+				$params['objectType'] = $filter->objectType;
+			}
+			if (null !== $filter->objectId) {
+				$parentParts[] = 'l.object_id = :objectId';
+				$subParts[] = 'sub.object_id = :objectId';
+				$params['objectId'] = $filter->objectId;
+			}
+
+			$parentExpr = '('.implode(' AND ', $parentParts).')';
+			if ($filter->includeSubEvents) {
+				$clauses[] = sprintf('(%s OR EXISTS (SELECT 1 FROM %s sub WHERE %s))', $parentExpr, $table, implode(' AND ', $subParts));
+			} else {
+				$clauses[] = $parentExpr;
+			}
 		}
 		if (null !== $filter->actorId) {
-			$clauses[] = 'user_id = :actorId';
+			$clauses[] = 'l.user_id = :actorId';
 			$params['actorId'] = $filter->actorId;
 		}
 		if (null !== $filter->ipAddress) {
-			$clauses[] = 'ip_address = :ipAddress';
+			$clauses[] = 'l.ip_address = :ipAddress';
 			$params['ipAddress'] = $filter->ipAddress;
 		}
 		if (null !== $filter->search) {
 			$escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], strtolower($filter->search));
-			$clauses[] = '(LOWER(COALESCE(summary, \'\')) LIKE :search OR LOWER(COALESCE(username_snapshot, \'\')) LIKE :search)';
+			$clauses[] = '(LOWER(COALESCE(l.summary, \'\')) LIKE :search OR LOWER(COALESCE(l.username_snapshot, \'\')) LIKE :search)';
 			$params['search'] = '%'.$escaped.'%';
 		}
 

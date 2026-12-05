@@ -83,3 +83,14 @@ development/testing only and are blocked on production.
 Install/update/remove operations are recorded in the `plugin_registry` table
 (see `migrations/`), and lifecycle events are dispatched under the
 `iikiti.plugin.*` namespace for logging and monitoring.
+
+**Mandatory plugin audit requirement:** Every plugin that performs auditable
+actions (administrative or state mutations, configuration changes,
+authentication/authorization events, exports/imports, destructive CLI/batch
+operations, or external side effects) MUST record them through
+`iikiti\CMS\Audit\AuditRecorder` and register any custom action identifiers via
+`iikiti\CMS\Audit\AuditActionProviderInterface` (`^[a-z][a-z0-9_]{1,31}$`).
+Plugins MUST NOT inject `AuditLogger` or instantiate `AuditLogEntry` directly,
+and any `TableProviderInterface` declaring tables with secret/credential columns
+MUST mark those columns `sensitive: true`. Compliance is enforced by PHPStan
+rules and `tests/Audit/AuditComplianceTest.php`.

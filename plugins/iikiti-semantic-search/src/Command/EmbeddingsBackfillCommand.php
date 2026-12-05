@@ -6,6 +6,7 @@ namespace iikiti\Extension\SemanticSearch\Command;
 
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Search\Repository\SearchIndexRepository;
@@ -41,6 +42,7 @@ final class EmbeddingsBackfillCommand extends Command
 		private readonly EmbedSearchObjectHandler $embedHandler,
 		private readonly MessageBusInterface $messageBus,
 		private readonly PostgreSQLSearchSqlHelper $sqlHelper = new PostgreSQLSearchSqlHelper(),
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		parent::__construct();
 	}
@@ -120,6 +122,19 @@ final class EmbeddingsBackfillCommand extends Command
 				$io->writeln(sprintf('Queued async embedding backfill for index "%s".', $slug));
 			}
 
+			$this->auditRecorder?->record(
+				summary: sprintf('Queued async semantic embedding backfill for %d index(es)', count($slugs)),
+				action: 'semantic_backfill_triggered',
+				objectType: 'search_embeddings',
+				details: [
+					'mode' => 'async',
+					'slugs' => $slugs,
+					'batch_size' => $batchSize,
+					'force' => $force,
+				],
+				actorType: 'system',
+			);
+
 			return self::SUCCESS;
 		}
 
@@ -161,6 +176,20 @@ final class EmbeddingsBackfillCommand extends Command
 				}
 			} while (count($rows) === $batchSize);
 		}
+
+		$this->auditRecorder?->record(
+			summary: sprintf('Ran synchronous semantic embedding backfill for %d index(es) (%d embedded)', count($slugs), $counts['embedded']),
+			action: 'semantic_backfill_triggered',
+			objectType: 'search_embeddings',
+			details: [
+				'mode' => 'sync',
+				'slugs' => $slugs,
+				'batch_size' => $batchSize,
+				'force' => $force,
+				'counts' => $counts,
+			],
+			actorType: 'system',
+		);
 
 		$io->success(sprintf(
 			'Synchronously processed embeddings: %d embedded, %d unchanged, %d deleted, %d skipped.',

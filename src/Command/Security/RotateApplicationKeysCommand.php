@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Command\Security;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Crypto\ApplicationKeyRotatorInterface;
 use iikiti\CMS\Secrets\SiteMasterKeyManager;
 use iikiti\CMS\Transfer\SiteTransferCredentialVault;
@@ -30,6 +31,7 @@ final class RotateApplicationKeysCommand extends Command
 		private readonly ?SiteTransferCredentialVault $transferCredentials = null,
 		#[AutowireIterator('iikiti.crypto.key_rotator')]
 		iterable $rotators = [],
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		parent::__construct();
 
@@ -87,6 +89,17 @@ final class RotateApplicationKeysCommand extends Command
 		if ([] !== $extraParts) {
 			$message .= ' (+ '.implode(', ', $extraParts).')';
 		}
+
+		$this->auditRecorder?->record(
+			sprintf('Rotated application keys (%d site master key(s), %d transfer credential(s))', $siteKeys, $transferCount),
+			'application_keys_rotated',
+			'application_keys',
+			details: [
+				'site_keys_rewrapped' => $siteKeys,
+				'transfer_credentials_rotated' => $transferCount,
+			],
+			actorType: 'system',
+		);
 
 		$io->success($message.'.');
 

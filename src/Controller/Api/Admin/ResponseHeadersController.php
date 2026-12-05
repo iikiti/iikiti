@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api\Admin;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
@@ -36,6 +37,7 @@ final class ResponseHeadersController
 		private readonly EntityManagerInterface $entityManager,
 		private readonly ResponseHeaderStore $store,
 		private readonly ResponseHeaderPolicy $policy,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -63,6 +65,14 @@ final class ResponseHeadersController
 		$version = $this->store->setPolicy($owner, $rules);
 		$this->entityManager->persist($owner);
 		$this->entityManager->flush();
+		$this->auditRecorder?->record(
+			sprintf('Updated response headers configuration (%d rule(s))', count($rules)),
+			'updated_configuration',
+			$owner instanceof Application ? 'application' : 'site',
+			$owner->getId(),
+			details: ['type' => 'response_headers', 'version' => $version, 'rule_count' => count($rules)],
+			siteId: $owner instanceof Site && null !== $owner->getId() ? (int) $owner->getId() : null,
+		);
 
 		return new JsonResponse($this->identity($owner) + ['version' => $version, 'rules' => $rules]);
 	}

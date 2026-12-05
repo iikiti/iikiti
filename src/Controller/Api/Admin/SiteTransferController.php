@@ -6,6 +6,7 @@ namespace iikiti\CMS\Controller\Api\Admin;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Batch\BatchAccessPolicy;
 use iikiti\CMS\Batch\CredentialRefreshRequired;
 use iikiti\CMS\Controller\AppController;
@@ -63,7 +64,7 @@ final class SiteTransferController extends AppController
 
 	#[Route('/exports', name: 'export_create', methods: ['POST'])]
 	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
-	public function createExport(Request $request, SiteTransferExportService $exports, BatchAccessPolicy $access, ?LockFactory $lockFactory = null): JsonResponse
+	public function createExport(Request $request, SiteTransferExportService $exports, BatchAccessPolicy $access, ?LockFactory $lockFactory = null, ?AuditRecorder $auditRecorder = null): JsonResponse
 	{
 		$user = $this->adminUser();
 		if (null === $user) {
@@ -90,6 +91,15 @@ final class SiteTransferController extends AppController
 			} finally {
 				$lock?->release();
 			}
+
+			$auditRecorder?->record(
+				sprintf('Created site export job #%s for site #%s', (string) $job->getId(), (string) $siteId),
+				'site_export_created',
+				'batch_job',
+				$job->getId(),
+				details: ['types' => $selectedTypes],
+				siteId: (int) $siteId,
+			);
 
 			return $this->json(['jobId' => (string) $job->getId(), 'status' => $job->getStatus(), 'total' => $job->getTotalItems()], Response::HTTP_ACCEPTED);
 		} catch (\InvalidArgumentException $exception) {
@@ -118,7 +128,7 @@ final class SiteTransferController extends AppController
 	}
 
 	#[Route('/exports/{id}/manifest', name: 'export_manifest', requirements: ['id' => '\\d+'], methods: ['GET'])]
-	public function manifest(int $id, EntityManagerInterface $entityManager, SiteTransferExportService $exports, SiteTransferCatalog $catalog, BatchAccessPolicy $access): Response
+	public function manifest(int $id, EntityManagerInterface $entityManager, SiteTransferExportService $exports, SiteTransferCatalog $catalog, BatchAccessPolicy $access, ?AuditRecorder $auditRecorder = null): Response
 	{
 		$user = $this->adminUser();
 		$job = $entityManager->find(BatchJob::class, $id);
@@ -137,6 +147,14 @@ final class SiteTransferController extends AppController
 		if (!is_file($path)) {
 			return $this->notFound();
 		}
+		$sourceSiteId = $header['sourceSiteId'] ?? null;
+		$auditRecorder?->record(
+			sprintf('Downloaded site export manifest for job #%d', $id),
+			'site_export_downloaded',
+			'batch_job',
+			$job->getId(),
+			siteId: is_numeric($sourceSiteId) ? (int) $sourceSiteId : null,
+		);
 		$response = new BinaryFileResponse($path);
 		$response->headers->set('Content-Type', 'application/x-ndjson; charset=utf-8');
 		$response->headers->set('Cache-Control', 'private, no-store');
@@ -246,7 +264,7 @@ final class SiteTransferController extends AppController
 
 	#[Route('/imports', name: 'import_create', methods: ['POST'])]
 	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
-	public function createImport(Request $request, EntityManagerInterface $entityManager, SiteRepository $sites, SiteTransferImportService $imports, BatchAccessPolicy $access, ?LockFactory $lockFactory = null): JsonResponse
+	public function createImport(Request $request, EntityManagerInterface $entityManager, SiteRepository $sites, SiteTransferImportService $imports, BatchAccessPolicy $access, ?LockFactory $lockFactory = null, ?AuditRecorder $auditRecorder = null): JsonResponse
 	{
 		$user = $this->adminUser();
 		if (null === $user) {
@@ -296,6 +314,15 @@ final class SiteTransferController extends AppController
 			$properties = is_array($data['properties'] ?? null) ? $data['properties'] : [];
 			$job = $imports->create($sourceUrl, $exportId, $sourceToken, $header, $types, $properties, $site, $user->getId() ?? throw new \LogicException('Admin user has no ID.'), (int) ($data['maxAttempts'] ?? 3), $access->isGlobalAdmin($user));
 
+			$auditRecorder?->record(
+				sprintf('Started site import job #%s into site #%s', (string) $job->getId(), (string) $site->getId()),
+				'site_import_started',
+				'batch_job',
+				$job->getId(),
+				details: ['export_id' => $exportId, 'types' => $types, 'new_site' => $newSite],
+				siteId: null !== $site->getId() ? (int) $site->getId() : null,
+			);
+
 			return $this->json(['jobId' => (string) $job->getId(), 'status' => $job->getStatus(), 'total' => $job->getTotalItems(), 'destinationSiteId' => (string) $site->getId()], Response::HTTP_ACCEPTED);
 		} catch (\InvalidArgumentException $exception) {
 			if ($newSite && $site instanceof Site) {
@@ -333,7 +360,7 @@ final class SiteTransferController extends AppController
 
 	#[Route('/imports/{id}/credentials', name: 'import_credentials', requirements: ['id' => '\\d+'], methods: ['POST'])]
 	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
-	public function refreshImportCredentials(int $id, Request $request, EntityManagerInterface $entityManager, BatchAccessPolicy $access, SiteTransferImportService $imports, ?LockFactory $lockFactory = null, ?SiteTransferCatalog $catalog = null): JsonResponse
+	public function refreshImportCredentials(int $id, Request $request, EntityManagerInterface $entityManager, BatchAccessPolicy $access, SiteTransferImportService $imports, ?LockFactory $lockFactory = null, ?SiteTransferCatalog $catalog = null, ?AuditRecorder $auditRecorder = null): JsonResponse
 	{
 		$user = $this->adminUser();
 		$job = $entityManager->find(BatchJob::class, $id);
@@ -357,6 +384,14 @@ final class SiteTransferController extends AppController
 			if (!$imports->refreshCredentials($id, $token)) {
 				return $this->json(['error' => 'Import job cannot be resumed.'], Response::HTTP_CONFLICT);
 			}
+
+			$auditRecorder?->record(
+				sprintf('Refreshed credentials for site import job #%d', $id),
+				'site_import_creds_refreshed',
+				'batch_job',
+				$job->getId(),
+				siteId: null !== $job->getSiteId() ? (int) $job->getSiteId() : null,
+			);
 
 			return $this->json(['resumed' => true]);
 		} catch (\Throwable) {

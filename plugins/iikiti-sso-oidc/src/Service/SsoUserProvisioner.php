@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\SsoOidc\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Registry\SiteRegistry;
@@ -27,7 +27,7 @@ class SsoUserProvisioner
 		private readonly UserRepository $users,
 		private readonly EntityManagerInterface $entityManager,
 		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
-		private readonly ?AuditLogger $auditLogger = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -69,11 +69,18 @@ class SsoUserProvisioner
 					$identity->setLastLoginAt($now);
 					$this->entityManager->persist($identity);
 					$this->entityManager->flush();
-					$this->auditLogger?->log('sso_identity_linked', 'sso_user_identity', $identity->getId(), extraContext: [
-						'provider_id' => $providerId,
-						'user_id' => $matchedUser->getId(),
-						'method' => 'email_auto_link',
-					]);
+					$this->auditRecorder?->record(
+						'Auto-linked SSO identity by verified email',
+						'sso_identity_linked',
+						'sso_user_identity',
+						$identity->getId(),
+						details: [
+							'provider_id' => $providerId,
+							'user_id' => $matchedUser->getId(),
+							'method' => 'email_auto_link',
+						],
+						siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+					);
 
 					return ['user' => $matchedUser, 'identity' => $identity];
 				}
@@ -81,9 +88,16 @@ class SsoUserProvisioner
 		}
 
 		if (!$provider->isAllowJitProvisioning()) {
-			$this->auditLogger?->log('sso_login_failed', 'sso_provider', $providerId, extraContext: [
-				'reason' => 'unprovisioned_user',
-			]);
+			$this->auditRecorder?->record(
+				'SSO login failed: user not provisioned and JIT provisioning is disabled',
+				'sso_login_failed',
+				'sso_provider',
+				$providerId,
+				details: [
+					'reason' => 'unprovisioned_user',
+				],
+				siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+			);
 			throw new \InvalidArgumentException('No CMS account is linked to this SSO identity and JIT provisioning is disabled.');
 		}
 
@@ -101,10 +115,17 @@ class SsoUserProvisioner
 		$this->entityManager->persist($identity);
 		$this->entityManager->flush();
 
-		$this->auditLogger?->log('sso_user_jit_provisioned', 'user', $userId, extraContext: [
-			'provider_id' => $providerId,
-			'username' => $user->getUsername(),
-		]);
+		$this->auditRecorder?->record(
+			sprintf('JIT-provisioned SSO user "%s"', (string) $user->getUsername()),
+			'sso_user_jit_provisioned',
+			'user',
+			$userId,
+			details: [
+				'provider_id' => $providerId,
+				'username' => $user->getUsername(),
+			],
+			siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+		);
 
 		return ['user' => $user, 'identity' => $identity];
 	}

@@ -134,7 +134,7 @@ Each stub generates a typed implementing class (plus Twig template/service/repos
 | `block-validator` | `Validation/{Pascal}BlockTreeValidator` | `BlockTreeValidatorInterface` |
 | `response-filter` | `Filter/{Pascal}ResponseFilter` | `ResponseFilterInterface` |
 | `csp` | `Security/{Pascal}CspDirectiveContributor` | `CspDirectiveContributorInterface` |
-| `audit-actions` | `Audit/{Pascal}AuditActionProvider` | `AuditActionProviderInterface` (valid `^[a-z][a-z0-9_]{1,31}$` action names) |
+| `audit-actions` | `Audit/{Pascal}AuditActionProvider` | `AuditActionProviderInterface` (valid `^[a-z][a-z0-9_]{1,31}$` action names; **required** for plugins with custom auditable actions) |
 | `admin` | `Admin/{Pascal}AdminExtension` | `AdminExtensionInterface` + `PluginOwnedAdminExtensionInterface` (wires `/admin-plugins/{slug}/dist/admin.js` when `--ui=admin`) |
 | `flow` | `Workflow/{Pascal}FlowProvider` | `FlowProviderInterface` |
 | `api-controller` | `Controller/{Pascal}ApiController` + `Api/{Pascal}Api` | Secure-by-default `/api/admin/{slug}/status` with `#[IsGranted('ROLE_ADMIN')]` + `#[RequiresPlugin('{slug}')]` |

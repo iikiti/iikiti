@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Command\Firewall;
 
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\FirewallIpRule;
 use iikiti\CMS\Security\Firewall\Ip\IpCidrNormalizer;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -19,8 +20,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 )]
 final class FirewallIpAllowCommand extends Command
 {
-	public function __construct(private readonly FirewallIpRuleCommandSupport $support)
-	{
+	public function __construct(
+		private readonly FirewallIpRuleCommandSupport $support,
+		private readonly ?AuditRecorder $auditRecorder = null,
+	) {
 		parent::__construct();
 	}
 
@@ -52,6 +55,15 @@ final class FirewallIpAllowCommand extends Command
 		$rule->setPriority($priority);
 		$rule->setEnabled(true);
 		$this->support->persist($rule, $siteId);
+		$this->auditRecorder?->record(
+			sprintf('Created firewall IP allow rule for %s', $normalized['cidr']),
+			'firewall_ip_rule_created',
+			'firewall_ip_rule',
+			$rule->getId(),
+			details: ['cidr' => $normalized['cidr'], 'action' => 'allow'],
+			siteId: $siteId,
+			actorType: 'system',
+		);
 
 		$output->writeln(sprintf('Allow rule created for %s (site %d).', $normalized['cidr'], $siteId));
 

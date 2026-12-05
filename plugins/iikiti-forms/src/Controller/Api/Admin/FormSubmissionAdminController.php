@@ -136,7 +136,7 @@ final class FormSubmissionAdminController extends AppController
 			return $denied;
 		}
 		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
-		$this->audit->record(sprintf('Exported form submissions CSV for site #%d', $siteId), 'form_submissions_exported', 'form_submissions', null);
+		$this->audit->record(sprintf('Exported form submissions CSV for site #%d', $siteId), 'form_submission_exported', 'form_submissions', null);
 		$criteria = ['siteId' => $siteId];
 		if (($formId = $request->query->getInt('formId')) > 0) {
 			$criteria['formId'] = $formId;

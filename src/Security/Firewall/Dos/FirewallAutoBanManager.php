@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Security\Firewall\Dos;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\FirewallIpBan;
 use iikiti\CMS\Repository\FirewallIpBanRepository;
 use iikiti\CMS\Security\Firewall\Ip\FirewallIpRuleStore;
@@ -33,6 +34,7 @@ final class FirewallAutoBanManager
 		#[Autowire(service: 'cache.firewall_ratelimit')]
 		private readonly CacheItemPoolInterface $cache,
 		private readonly LoggerInterface $logger,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -74,7 +76,23 @@ final class FirewallAutoBanManager
 		$index = min($priorBans, count($durations) - 1);
 		$ttl = $durations[$index];
 
-		return $this->ban($cidr, $reasonCode, $reasonMessage, $ttl, $siteId ?? self::GLOBAL_SITE_ID, $strikes);
+		$ban = $this->ban($cidr, $reasonCode, $reasonMessage, $ttl, $siteId ?? self::GLOBAL_SITE_ID, $strikes);
+		$this->auditRecorder?->record(
+			sprintf('Auto-banned %s (%s)', $cidr, $reasonCode),
+			'firewall_auto_banned',
+			'firewall_ip_ban',
+			$ban->getId(),
+			details: [
+				'cidr' => $cidr,
+				'reason_code' => $reasonCode,
+				'strikes' => $strikes,
+				'ttl_seconds' => $ttl,
+			],
+			siteId: null !== $siteId ? (int) $siteId : null,
+			actorType: 'system',
+		);
+
+		return $ban;
 	}
 
 	/**

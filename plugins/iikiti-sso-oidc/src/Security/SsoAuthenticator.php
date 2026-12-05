@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\SsoOidc\Security;
 
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Authentication\AuthPassportAttributes;
 use iikiti\CMS\Authentication\Token\AuthenticationToken;
 use iikiti\CMS\Plugin\PluginActivationChecker;
@@ -48,7 +48,7 @@ final class SsoAuthenticator extends AbstractAuthenticator
 		private readonly UrlGeneratorInterface $urlGenerator,
 		private readonly TargetPathStorage $targetPathStorage,
 		private readonly ?PluginActivationChecker $activationChecker = null,
-		private readonly ?AuditLogger $auditLogger = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 		private readonly ?SsoGroupSynchronizer $groupSync = null,
 	) {
 	}
@@ -94,10 +94,17 @@ final class SsoAuthenticator extends AbstractAuthenticator
 			$this->roleSync->synchronize($provider, $identity, $user, $assertion, $siteId ?? 0);
 			$this->groupSync?->synchronize($provider, $user, $assertion);
 		} catch (\Throwable $exception) {
-			$this->auditLogger?->log('sso_login_failed', 'sso_provider', $provider->getId(), extraContext: [
-				'slug' => $slug,
-				'reason' => $exception->getMessage(),
-			]);
+			$this->auditRecorder?->record(
+				sprintf('SSO login failed for provider "%s"', $slug),
+				'sso_login_failed',
+				'sso_provider',
+				$provider->getId(),
+				details: [
+					'slug' => $slug,
+					'reason' => $exception->getMessage(),
+				],
+				siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+			);
 			throw new CustomUserMessageAuthenticationException('Single Sign-On authentication failed.', [], 0, $exception);
 		}
 
@@ -124,12 +131,19 @@ final class SsoAuthenticator extends AbstractAuthenticator
 		$passport->setAttribute(AuthPassportAttributes::MFA_SATISFIED_BY_PRIMARY, $mfaSatisfied);
 		$passport->setAttribute(AuthPassportAttributes::AUTH_PROOFS, $proofs);
 
-		$this->auditLogger?->log('sso_login_succeeded', 'sso_provider', $provider->getId(), extraContext: [
-			'user_id' => $user->getId(),
-			'protocol' => $provider->getProtocol(),
-			'idp_asserted_mfa' => $assertion->idpAssertedMfa,
-			'mfa_satisfied' => $mfaSatisfied,
-		]);
+		$this->auditRecorder?->record(
+			sprintf('SSO login succeeded for provider "%s"', $slug),
+			'sso_login_succeeded',
+			'sso_provider',
+			$provider->getId(),
+			details: [
+				'user_id' => $user->getId(),
+				'protocol' => $provider->getProtocol(),
+				'idp_asserted_mfa' => $assertion->idpAssertedMfa,
+				'mfa_satisfied' => $mfaSatisfied,
+			],
+			siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+		);
 
 		return $passport;
 	}

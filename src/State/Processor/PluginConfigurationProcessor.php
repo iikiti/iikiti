@@ -8,6 +8,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\PluginConfigurationOperation;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
 use iikiti\CMS\Plugin\PluginManager;
@@ -25,6 +26,7 @@ readonly class PluginConfigurationProcessor implements ProcessorInterface
 		private PluginManager $pluginManager,
 		private EntityManagerInterface $entityManager,
 		private ?SudoModeGuard $sudoMode = null,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -103,6 +105,18 @@ readonly class PluginConfigurationProcessor implements ProcessorInterface
 			$configuration->setPluginConfiguration($operation->slug, $config);
 			$site->setConfiguration($configuration);
 			$this->entityManager->flush();
+			$this->auditRecorder?->record(
+				sprintf('Updated configuration for plugin "%s"', $operation->slug),
+				'updated_configuration',
+				'plugin',
+				$operation->slug,
+				details: [
+					'plugin' => $operation->slug,
+					'set_count' => count($operation->set),
+					'unset_count' => count($operation->unset),
+				],
+				siteId: null !== $site->getId() ? (int) $site->getId() : null,
+			);
 
 			$operation->configuration = $config;
 			$operation->success = true;
@@ -140,6 +154,12 @@ readonly class PluginConfigurationProcessor implements ProcessorInterface
 
 		if ($migrated > 0) {
 			$this->entityManager->flush();
+			$this->auditRecorder?->record(
+				sprintf('Migrated plugin configuration for %d site(s)', $migrated),
+				'updated_configuration',
+				'plugin',
+				details: ['migrated_sites' => $migrated],
+			);
 		}
 
 		$operation->success = true;

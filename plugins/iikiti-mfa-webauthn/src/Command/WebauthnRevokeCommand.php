@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\MfaWebauthn\Command;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\Extension\MfaWebauthn\Repository\WebauthnCredentialRepository;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -19,6 +20,7 @@ final class WebauthnRevokeCommand extends Command
 	public function __construct(
 		private readonly WebauthnCredentialRepository $credentials,
 		private readonly EntityManagerInterface $entityManager,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		parent::__construct();
 	}
@@ -47,6 +49,14 @@ final class WebauthnRevokeCommand extends Command
 
 		$cred->revoke();
 		$this->entityManager->flush();
+		$this->auditRecorder?->record(
+			summary: sprintf('Revoked WebAuthn credential #%d (%s) via CLI', $cred->getId(), $cred->getLabel()),
+			action: 'webauthn_credential_revoked',
+			objectType: 'webauthn_credentials',
+			objectId: $cred->getId(),
+			details: ['user_id' => $cred->getUserId(), 'label' => $cred->getLabel()],
+			actorType: 'system',
+		);
 		$io->success(sprintf('Revoked WebAuthn credential #%d (%s).', $cred->getId(), $cred->getLabel()));
 
 		return Command::SUCCESS;

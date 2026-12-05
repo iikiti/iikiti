@@ -158,11 +158,25 @@ final class Importer
 ```
 
 - `record()` inside an open event becomes a sub-event; outside one it is its own
-  top-level entry.
+  top-level entry. Optional named parameters `siteId:`, `actorType:` (`'user'` or
+  `'system'`), and `flush:` are supported.
+- `recordTableAction()` records domain-level actions on registered non-`DbObject`
+  tables with automatic sensitive-column redaction and non-numeric `record_key`
+  handling.
 - `openEvent()` / `closeEvent()` group several changes under one top-level entry
   (for example a login). The event is stored only if it has at least one
   sub-event.
-- Actions must be one of `AuditLogEntry::ACTIONS`.
+- **Mandatory action registration:** Actions must be either a core action in
+  `AuditLogEntry::ACTIONS` or a custom plugin action matching
+  `^[a-z][a-z0-9_]{1,31}$` registered via `iikiti\CMS\Audit\AuditActionProviderInterface`.
+  In `dev`/`test`, `AuditRecorder` throws `\InvalidArgumentException` for invalid
+  or unregistered actions; in `prod`, it logs a warning and sanitizes/truncates
+  safely to `<= 32` characters.
+- **Requirement for auditable plugins:** Any plugin performing auditable actions
+  (state mutations, config changes, security/auth events, exports/imports,
+  destructive CLI/batch jobs, or external side effects) MUST use `AuditRecorder`.
+  Direct use of `AuditLogger` or `AuditLogEntry` outside `src/Audit/` is
+  prohibited and enforced by PHPStan and `tests/Audit/AuditComplianceTest.php`.
 
 The request or command as a whole is recorded automatically as a top-level
 event by `AuditRequestListener`, so plugin changes made during a web request

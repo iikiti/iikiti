@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\SsoOidc\Service;
 
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Object\UserGroup;
 use iikiti\CMS\Repository\Object\UserGroupRepository;
@@ -23,7 +23,7 @@ class SsoGroupSynchronizer
 	public function __construct(
 		private readonly UserGroupRepository $userGroups,
 		private readonly UserGroupMembershipService $memberships,
-		private readonly ?AuditLogger $auditLogger = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -42,11 +42,18 @@ class SsoGroupSynchronizer
 		$result = $this->memberships->reconcileProviderMemberships($providerId, (int) $userId, $desiredIds);
 
 		if ([] !== $result['added'] || [] !== $result['removed']) {
-			$this->auditLogger?->log('sso_groups_synced', 'User', $userId, extraContext: [
-				'provider_id' => $providerId,
-				'added_group_ids' => $result['added'],
-				'removed_group_ids' => $result['removed'],
-			], summary: sprintf('Synchronized SSO groups for user #%d from provider #%d', (int) $userId, $providerId));
+			$this->auditRecorder?->record(
+				sprintf('Synchronized SSO groups for user #%d from provider #%d', (int) $userId, $providerId),
+				'sso_groups_synced',
+				'User',
+				$userId,
+				details: [
+					'provider_id' => $providerId,
+					'added_group_ids' => $result['added'],
+					'removed_group_ids' => $result['removed'],
+				],
+				siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+			);
 		}
 
 		return $result;

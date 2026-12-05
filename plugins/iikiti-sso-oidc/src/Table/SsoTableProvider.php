@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\SsoOidc\Table;
 
 use iikiti\CMS\Query\Table\TableAuditPolicy;
+use iikiti\CMS\Query\Table\TableColumnDefinition;
 use iikiti\CMS\Query\Table\TableDefinition;
 use iikiti\CMS\Query\Table\TableExportPolicy;
 use iikiti\CMS\Query\Table\TableProviderInterface;
@@ -29,6 +30,9 @@ final class SsoTableProvider implements TableProviderInterface
 				exportPolicy: TableExportPolicy::EXCLUDED,
 				siteColumn: 'site_id',
 				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition(name: 'config', type: 'json', sensitive: true),
+				],
 			),
 			new TableDefinition(
 				name: 'sso_user_identities',

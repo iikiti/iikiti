@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\SsoOidc\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Enum\UserRoleEnum;
@@ -25,7 +25,7 @@ class SsoRoleSynchronizer
 
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
-		private readonly ?AuditLogger $auditLogger = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -84,11 +84,18 @@ class SsoRoleSynchronizer
 				$user->getProperties()->set('roles', $rolesProp);
 			}
 			$rolesProp->setValue($allRoles);
-			$this->auditLogger?->log('sso_roles_synced', 'sso_user_identity', $identity->getId(), extraContext: [
-				'provider_id' => $provider->getId(),
-				'user_id' => $user->getId(),
-				'managed_roles' => $desiredByScope,
-			]);
+			$this->auditRecorder?->record(
+				sprintf('Synchronized SSO roles for user #%d', (int) $user->getId()),
+				'sso_roles_synced',
+				'sso_user_identity',
+				$identity->getId(),
+				details: [
+					'provider_id' => $provider->getId(),
+					'user_id' => $user->getId(),
+					'managed_roles' => $desiredByScope,
+				],
+				siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+			);
 		}
 
 		$this->entityManager->flush();

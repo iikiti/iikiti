@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Telemetry\Command;
 
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\Extension\Telemetry\Report\AnonymousReportBuilder;
 use iikiti\Extension\Telemetry\Report\AnonymousReportSender;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -22,6 +23,7 @@ final class TelemetryReportCommand extends Command
 	public function __construct(
 		private readonly AnonymousReportBuilder $builder,
 		private readonly AnonymousReportSender $sender,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		parent::__construct();
 	}
@@ -48,6 +50,13 @@ final class TelemetryReportCommand extends Command
 		$status = $result['status'];
 
 		if (AnonymousReportSender::STATUS_SENT === $status) {
+			$this->auditRecorder?->record(
+				summary: 'Sent anonymous telemetry report',
+				action: 'telemetry_report_sent',
+				objectType: 'telemetry_settings',
+				details: ['status' => $status],
+				actorType: 'system',
+			);
 			$io->success('Anonymous telemetry report sent.');
 
 			return Command::SUCCESS;

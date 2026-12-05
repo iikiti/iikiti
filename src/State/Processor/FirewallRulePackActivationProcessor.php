@@ -7,6 +7,7 @@ namespace iikiti\CMS\State\Processor;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use iikiti\CMS\ApiResource\FirewallRulePackActivationResource;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Security\Firewall\FirewallRulePackStore;
 use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
@@ -26,6 +27,7 @@ final readonly class FirewallRulePackActivationProcessor implements ProcessorInt
 		private ?SudoModeGuard $sudoMode = null,
 		#[Autowire(service: 'lock.factory')]
 		private ?LockFactory $lockFactory = null,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -56,6 +58,13 @@ final readonly class FirewallRulePackActivationProcessor implements ProcessorInt
 				$lock->release();
 			}
 		}
+		$this->auditRecorder?->record(
+			sprintf('Activated firewall rule pack "%s" version "%s"', $key, $data->version),
+			'firewall_rule_pack_activated',
+			'firewall_rule_pack',
+			$key,
+			details: ['key' => $key, 'version' => $data->version],
+		);
 		$data->success = true;
 
 		return $data;

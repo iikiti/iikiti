@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\DamEnrichment\Controller\Api\Admin;
 
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
@@ -50,6 +51,7 @@ final class DamEnrichmentProposalController extends AbstractController
 		private readonly DamEnrichmentConfigResolver $configResolver,
 		private readonly PluginActivationChecker $activationChecker,
 		private readonly ?AssetSignedUrlService $signedUrlService = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -204,6 +206,13 @@ final class DamEnrichmentProposalController extends AbstractController
 		}
 
 		$this->assetManager->queueProcessing($asset, resetCompletedWorkflows: true);
+
+		$this->auditRecorder?->record(
+			summary: sprintf('Triggered DAM AI enrichment for asset #%s', (string) $asset->getId()),
+			action: 'dam_enrichment_triggered',
+			objectType: 'digital_asset',
+			objectId: $asset->getId(),
+		);
 
 		return $this->json([
 			'queued' => true,

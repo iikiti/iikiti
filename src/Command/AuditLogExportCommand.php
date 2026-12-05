@@ -7,7 +7,7 @@ namespace iikiti\CMS\Command;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditLogExporter;
 use iikiti\CMS\Audit\AuditLogFilter;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -24,7 +24,7 @@ final class AuditLogExportCommand extends Command
 	public function __construct(
 		private readonly AuditLogExporter $exporter,
 		private readonly EntityManagerInterface $entityManager,
-		private readonly ?AuditLogger $auditLogger = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		parent::__construct();
 	}
@@ -95,14 +95,21 @@ final class AuditLogExportCommand extends Command
 			@chmod($manifestPath, 0600);
 		}
 
-		$this->auditLogger?->log('audit_exported', 'AuditLogEntry', null, extraContext: [
-			'channel' => 'cli',
-			'format' => $format,
-			'filters' => $filter->toArray(),
-			'rowCount' => $stats['rowCount'],
-			'subEventCount' => $stats['subEventCount'],
-			'sha256' => $stats['sha256'],
-		], summary: sprintf('Exported %d audit log event(s) via CLI as %s', $stats['rowCount'], $format));
+		$this->auditRecorder?->record(
+			summary: sprintf('Exported %d audit log event(s) via CLI as %s', $stats['rowCount'], $format),
+			action: 'audit_exported',
+			objectType: 'AuditLogEntry',
+			details: [
+				'channel' => 'cli',
+				'format' => $format,
+				'filters' => $filter->toArray(),
+				'rowCount' => $stats['rowCount'],
+				'subEventCount' => $stats['subEventCount'],
+				'sha256' => $stats['sha256'],
+			],
+			siteId: $filter->siteId,
+			actorType: 'system',
+		);
 		$this->entityManager->flush();
 
 		if ($closeStream) {

@@ -65,6 +65,26 @@ Business logic should be handled by API methods. For instance, a controller for 
   Outbound Registry (`iikiti\CMS\OutboundRegistry\OutboundChannelProviderInterface`
   / `OutboundChannelRegistrar`) so administrators, managers, and marketers can
   track all outbound channels and where they are assigned.
+- **Audit Logging Requirement:** Any plugin that performs auditable actions
+  (state mutations, configuration/settings changes, security/auth/access events,
+  exports/imports, destructive CLI/batch operations, or external side effects)
+  MUST record them through `iikiti\CMS\Audit\AuditRecorder` (never `AuditLogger`
+  or `AuditLogEntry` directly). Custom action names MUST match
+  `^[a-z][a-z0-9_]{1,31}$` and be registered via
+  `iikiti\CMS\Audit\AuditActionProviderInterface`. Pass explicit `siteId:` when
+  operating on a specific site, `actorType: 'system'` for CLI/cron/background
+  tasks, and mark secret/credential columns `sensitive: true` in
+  `TableProviderInterface`.
+
+## Audit Logging
+
+All core features and plugins performing auditable actions must record them via
+`iikiti\CMS\Audit\AuditRecorder` with a non-empty human-readable summary and a
+registered action identifier (`AuditLogEntry::ACTIONS` for core,
+`AuditActionProviderInterface` for plugins). Direct injection or invocation of
+`AuditLogger` or instantiation of `AuditLogEntry` outside `src/Audit/` is
+prohibited and enforced by PHPStan and `tests/Audit/AuditComplianceTest.php`.
+See `docs/audit-logging.md` and `docs/plugin-api.md`.
 
 ## YAML Configuration
 

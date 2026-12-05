@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Command\Firewall;
 
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Security\Firewall\Dos\FirewallAutoBanManager;
 use iikiti\CMS\Security\Firewall\Ip\IpCidrNormalizer;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -19,8 +20,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 )]
 final class FirewallUnbanCommand extends Command
 {
-	public function __construct(private readonly FirewallAutoBanManager $bans)
-	{
+	public function __construct(
+		private readonly FirewallAutoBanManager $bans,
+		private readonly ?AuditRecorder $auditRecorder = null,
+	) {
 		parent::__construct();
 	}
 
@@ -34,7 +37,7 @@ final class FirewallUnbanCommand extends Command
 	protected function execute(InputInterface $input, OutputInterface $output): int
 	{
 		try {
-			IpCidrNormalizer::normalize((string) $input->getArgument('ip-or-cidr'));
+			$normalized = IpCidrNormalizer::normalize((string) $input->getArgument('ip-or-cidr'));
 			$siteId = $this->siteOption($input);
 		} catch (\InvalidArgumentException $exception) {
 			$output->writeln('<error>'.$exception->getMessage().'</error>');
@@ -48,6 +51,14 @@ final class FirewallUnbanCommand extends Command
 
 			return Command::SUCCESS;
 		}
+		$this->auditRecorder?->record(
+			sprintf('Removed %d firewall ban(s) for %s', $removed, $normalized['cidr']),
+			'firewall_ip_unbanned',
+			'firewall_ip_ban',
+			details: ['cidr' => $normalized['cidr'], 'removed_count' => $removed],
+			siteId: $siteId,
+			actorType: 'system',
+		);
 		$output->writeln(sprintf('Removed %d ban(s).', $removed));
 
 		return Command::SUCCESS;

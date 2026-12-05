@@ -75,7 +75,7 @@ class AuditLogger
 	 *
 	 * @param array<string,mixed> $extraContext
 	 */
-	public function openEvent(string $action, string $summary, array $extraContext = []): void
+	public function openEvent(string $action, string $summary, array $extraContext = [], string $actorType = 'user'): void
 	{
 		$current = $this->context->getParent();
 
@@ -86,7 +86,7 @@ class AuditLogger
 			return;
 		}
 
-		$event = $this->buildEntry($action, 'Event', null, null, null, 'user', $extraContext, $summary);
+		$event = $this->buildEntry($action, 'Event', null, null, null, $actorType, $extraContext, $summary);
 		$event->setSummary($summary);
 
 		// Keep changes already recorded for this request: re-parent them under the

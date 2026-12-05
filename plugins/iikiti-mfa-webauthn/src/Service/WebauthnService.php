@@ -6,7 +6,7 @@ namespace iikiti\Extension\MfaWebauthn\Service;
 
 use Cose\Algorithms;
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Repository\Object\UserRepository;
 use iikiti\Extension\MfaWebauthn\Dto\WebauthnAssertionResult;
@@ -47,7 +47,7 @@ class WebauthnService
 		private readonly EntityManagerInterface $entityManager,
 		private readonly WebauthnRelyingPartyResolver $rpResolver,
 		private readonly WebauthnChallengeStore $challengeStore,
-		private readonly ?AuditLogger $auditLogger = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		$attestationManager = AttestationStatementSupportManager::create();
 		$attestationManager->add(NoneAttestationStatementSupport::create());
@@ -179,7 +179,7 @@ class WebauthnService
 		$this->entityManager->persist($entity);
 		$this->entityManager->flush();
 
-		$this->audit('webauthn_credential_registered', [
+		$this->audit('webauthn_credential_registered', 'Registered WebAuthn passkey', [
 			'user_id' => $userId,
 			'credential_id' => $entity->getId(),
 			'label' => $entity->getLabel(),
@@ -241,25 +241,25 @@ class WebauthnService
 
 		$consumed = $this->challengeStore->consume($purpose, $rpId, $expectedUserId);
 		if (null === $consumed) {
-			$this->audit('webauthn_auth_failed', ['reason' => 'challenge_missing_or_expired']);
+			$this->audit('webauthn_auth_failed', 'WebAuthn authentication failed: challenge missing or expired', ['reason' => 'challenge_missing_or_expired']);
 			throw new \InvalidArgumentException('WebAuthn challenge is missing or expired.');
 		}
 
 		$publicKeyCredential = $this->serializer->deserialize($assertionJson, PublicKeyCredential::class, 'json');
 		if (!$publicKeyCredential->response instanceof AuthenticatorAssertionResponse) {
-			$this->audit('webauthn_auth_failed', ['reason' => 'invalid_payload']);
+			$this->audit('webauthn_auth_failed', 'WebAuthn authentication failed: invalid assertion payload', ['reason' => 'invalid_payload']);
 			throw new \InvalidArgumentException('Invalid WebAuthn assertion payload.');
 		}
 
 		$encodedId = $this->base64UrlEncode($publicKeyCredential->rawId);
 		$stored = $this->credentials->findActiveByCredentialId($encodedId);
 		if (null === $stored) {
-			$this->audit('webauthn_auth_failed', ['reason' => 'unknown_credential']);
+			$this->audit('webauthn_auth_failed', 'WebAuthn authentication failed: unknown or revoked credential', ['reason' => 'unknown_credential']);
 			throw new \InvalidArgumentException('Unknown or revoked WebAuthn credential.');
 		}
 
 		if (null !== $expectedUserId && $stored->getUserId() !== $expectedUserId) {
-			$this->audit('webauthn_auth_failed', ['reason' => 'user_mismatch', 'expected_user_id' => $expectedUserId]);
+			$this->audit('webauthn_auth_failed', 'WebAuthn authentication failed: credential user mismatch', ['reason' => 'user_mismatch', 'expected_user_id' => $expectedUserId]);
 			throw new \InvalidArgumentException('Credential does not belong to the authenticated user.');
 		}
 
@@ -313,14 +313,14 @@ class WebauthnService
 		} catch (\Throwable $exception) {
 			$reportedCount = $publicKeyCredential->response->authenticatorData->signCount;
 			if (($previousCount > 0 || $reportedCount > 0) && $reportedCount <= $previousCount) {
-				$this->audit('webauthn_clone_detected', [
+				$this->audit('webauthn_clone_detected', 'Potential cloned WebAuthn authenticator detected', [
 					'user_id' => $stored->getUserId(),
 					'credential_id' => $stored->getId(),
 					'previous_sign_count' => $previousCount,
 					'reported_sign_count' => $reportedCount,
 				]);
 			} else {
-				$this->audit('webauthn_auth_failed', [
+				$this->audit('webauthn_auth_failed', 'WebAuthn authentication failed: assertion verification failed', [
 					'user_id' => $stored->getUserId(),
 					'reason' => 'verification_failed',
 				]);
@@ -330,7 +330,7 @@ class WebauthnService
 
 		$newCount = $updatedRecord->counter;
 		if (($previousCount > 0 || $newCount > 0) && $newCount <= $previousCount) {
-			$this->audit('webauthn_clone_detected', [
+			$this->audit('webauthn_clone_detected', 'Potential cloned WebAuthn authenticator detected (signCount regression)', [
 				'user_id' => $stored->getUserId(),
 				'credential_id' => $stored->getId(),
 				'previous_sign_count' => $previousCount,
@@ -341,7 +341,7 @@ class WebauthnService
 
 		$userVerified = $publicKeyCredential->response->authenticatorData->isUserVerified();
 		if ($requireUserVerification && !$userVerified) {
-			$this->audit('webauthn_auth_failed', ['user_id' => $stored->getUserId(), 'reason' => 'uv_required']);
+			$this->audit('webauthn_auth_failed', 'WebAuthn authentication failed: user verification required', ['user_id' => $stored->getUserId(), 'reason' => 'uv_required']);
 			throw new \InvalidArgumentException('User verification is required for passwordless sign-in.');
 		}
 
@@ -364,7 +364,7 @@ class WebauthnService
 				execute();
 
 			if (1 !== $updatedRows) {
-				$this->audit('webauthn_clone_detected', [
+				$this->audit('webauthn_clone_detected', 'Potential cloned WebAuthn authenticator detected (concurrent signCount conflict)', [
 					'user_id' => $stored->getUserId(),
 					'credential_id' => $stored->getId(),
 					'previous_sign_count' => $previousCount,
@@ -382,7 +382,7 @@ class WebauthnService
 			$this->entityManager->flush();
 		}
 
-		$this->audit('webauthn_auth_succeeded', [
+		$this->audit('webauthn_auth_succeeded', 'WebAuthn authentication succeeded', [
 			'user_id' => $stored->getUserId(),
 			'credential_id' => $stored->getId(),
 			'user_verified' => $userVerified,
@@ -412,9 +412,15 @@ class WebauthnService
 	/**
 	 * @param array<string, mixed> $details
 	 */
-	private function audit(string $action, array $details): void
+	private function audit(string $action, string $summary, array $details): void
 	{
 		$objectId = $details['credential_id'] ?? $details['user_id'] ?? null;
-		$this->auditLogger?->log($action, 'webauthn_credential', \is_int($objectId) || \is_string($objectId) ? $objectId : null, extraContext: $details);
+		$this->auditRecorder?->record(
+			$summary,
+			$action,
+			'webauthn_credential',
+			\is_int($objectId) || \is_string($objectId) ? $objectId : null,
+			details: $details,
+		);
 	}
 }

@@ -7,6 +7,7 @@ namespace iikiti\Extension\Webhooks\Batch;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Batch\BatchMessage;
 use iikiti\CMS\Batch\BatchMessageContext;
 use iikiti\CMS\Batch\BatchMessageHandlerInterface;
@@ -26,6 +27,7 @@ final readonly class WebhookDeliveryPruneBatchHandler implements BatchMessageHan
 		private DatabaseTableNameResolver $tableNames,
 		private WebhookSubscriptionRepository $subscriptions,
 		private WebhookSecretStore $secretStore,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -126,6 +128,17 @@ final readonly class WebhookDeliveryPruneBatchHandler implements BatchMessageHan
 			if ($site instanceof Site && $this->secretStore->clearExpiredPreviousSecret($site, $sub)) {
 				++$cleared;
 			}
+		}
+
+		if ($cleared > 0) {
+			$this->auditRecorder?->record(
+				summary: sprintf('Cleared expired previous signing secret(s) on %d webhook subscription(s)', $cleared),
+				action: 'webhook_secret_rotated',
+				objectType: 'webhook_subscriptions',
+				details: ['cleared_count' => $cleared],
+				siteId: null !== $siteId && $siteId > 0 ? $siteId : null,
+				actorType: 'system',
+			);
 		}
 
 		return $cleared;

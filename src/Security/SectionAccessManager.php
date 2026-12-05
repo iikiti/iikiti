@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Security;
 
 use Doctrine\DBAL\Connection;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Cache\Edge\CacheTagInvalidator;
 use iikiti\CMS\Cache\Tag\CacheTag;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
@@ -45,7 +45,7 @@ class SectionAccessManager
 		private readonly DatabaseTableNameResolver $tableNames,
 		private readonly UserGroupRepository $userGroups,
 		private readonly SiteRepository $sites,
-		private readonly ?AuditLogger $auditLogger = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 		private readonly ?DatabaseCacheManager $cacheManager = null,
 		private readonly ?RenderedFragmentCache $renderedFragmentCache = null,
 		private readonly ?CacheTagInvalidator $cacheTagInvalidator = null,
@@ -125,11 +125,17 @@ class SectionAccessManager
 			$this->cacheTagInvalidator->invalidate($siteId, [($this->cacheTag ?? new CacheTag(''))->site($siteId)], highPriority: true);
 		}
 
-		$this->auditLogger?->log('section_access_updated', $objectType, $objectId, extraContext: [
-			'site_id' => $siteId,
-			'access_mode' => $mode,
-			'allowed_group_ids' => $normalizedGroups,
-		], summary: sprintf('Updated %s #%d access mode to %s', $objectType, $objectId, $mode));
+		$this->auditRecorder?->record(
+			summary: sprintf('Updated %s #%d access mode to %s', $objectType, $objectId, $mode),
+			action: 'section_access_updated',
+			objectType: $objectType,
+			objectId: $objectId,
+			details: [
+				'access_mode' => $mode,
+				'allowed_group_ids' => $normalizedGroups,
+			],
+			siteId: $siteId,
+		);
 	}
 
 	/**

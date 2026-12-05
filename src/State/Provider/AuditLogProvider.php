@@ -68,14 +68,36 @@ readonly class AuditLogProvider implements ProviderInterface
 			if (null !== $filter->actorType) {
 				$builder->andWhere('l.actorType = :actorType')->setParameter('actorType', $filter->actorType);
 			}
-			if (null !== $filter->action) {
-				$builder->andWhere('l.action = :action')->setParameter('action', $filter->action);
-			}
-			if (null !== $filter->objectType) {
-				$builder->andWhere('l.objectType = :objectType')->setParameter('objectType', $filter->objectType);
-			}
-			if (null !== $filter->objectId) {
-				$builder->andWhere('l.objectId = :objectId')->setParameter('objectId', $filter->objectId);
+			if (null !== $filter->action || null !== $filter->objectType || null !== $filter->objectId) {
+				$parentParts = [];
+				$subParts = ['sub.parent = l'];
+				if (null !== $filter->action) {
+					$parentParts[] = 'l.action = :action';
+					$subParts[] = 'sub.action = :action';
+					$builder->setParameter('action', $filter->action);
+				}
+				if (null !== $filter->objectType) {
+					$parentParts[] = 'l.objectType = :objectType';
+					$subParts[] = 'sub.objectType = :objectType';
+					$builder->setParameter('objectType', $filter->objectType);
+				}
+				if (null !== $filter->objectId) {
+					$parentParts[] = 'l.objectId = :objectId';
+					$subParts[] = 'sub.objectId = :objectId';
+					$builder->setParameter('objectId', $filter->objectId);
+				}
+
+				$parentExpr = '('.implode(' AND ', $parentParts).')';
+				if ($filter->includeSubEvents) {
+					$subExpr = sprintf(
+						'EXISTS (SELECT 1 FROM %s sub WHERE %s)',
+						AuditLogEntry::class,
+						implode(' AND ', $subParts),
+					);
+					$builder->andWhere(sprintf('(%s OR %s)', $parentExpr, $subExpr));
+				} else {
+					$builder->andWhere($parentExpr);
+				}
 			}
 			if (null !== $filter->actorId) {
 				$builder->andWhere('l.userId = :userId')->setParameter('userId', $filter->actorId);

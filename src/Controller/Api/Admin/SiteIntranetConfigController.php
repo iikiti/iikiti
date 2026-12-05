@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api\Admin;
 
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Repository\Object\SiteRepository;
@@ -38,7 +38,7 @@ final readonly class SiteIntranetConfigController
 		private SudoModeGuard $sudoModeGuard,
 		private EntityManagerInterface $entityManager,
 		private SectionAccessManager $sectionAccessManager,
-		private ?AuditLogger $auditLogger = null,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -106,7 +106,15 @@ final readonly class SiteIntranetConfigController
 			$this->sectionAccessManager->rebuildAllForSite((int) $site->getId());
 		}
 
-		$this->auditLogger?->log('intranet_config_updated', 'Site', $site->getId(), $before->toArray(), $after->toArray(), summary: sprintf('Updated intranet settings for site #%d', (int) $site->getId()));
+		$this->auditRecorder?->record(
+			summary: sprintf('Updated intranet settings for site #%d', (int) $site->getId()),
+			action: 'intranet_config_updated',
+			objectType: 'Site',
+			objectId: $site->getId(),
+			beforeState: $before->toArray(),
+			afterState: $after->toArray(),
+			siteId: (int) $site->getId(),
+		);
 
 		return new JsonResponse($after->toArray());
 	}

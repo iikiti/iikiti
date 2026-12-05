@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Redirects\Controller\Api\Admin;
 
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
@@ -27,6 +28,7 @@ final class NotFoundMonitorAdminController extends AbstractController
 	public function __construct(
 		private readonly NotFoundMonitorService $monitor,
 		private readonly SiteAccessPolicy $siteAccessPolicy,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -121,7 +123,16 @@ final class NotFoundMonitorAdminController extends AbstractController
 			return $this->json(['error' => 'Boolean "ignored" field is required.'], Response::HTTP_BAD_REQUEST);
 		}
 
-		$updated = $this->monitor->setIgnored($log, (bool) $payload['ignored']);
+		$ignored = (bool) $payload['ignored'];
+		$updated = $this->monitor->setIgnored($log, $ignored);
+		$this->auditRecorder?->record(
+			summary: sprintf('%s 404 monitor log #%d (%s)', $ignored ? 'Ignored' : 'Unignored', $id, $updated->getPath()),
+			action: 'not_found_ignored',
+			objectType: 'redirect_not_found_logs',
+			objectId: $id,
+			afterState: ['ignored' => $ignored],
+			siteId: (int) $site->getId(),
+		);
 
 		return $this->json($updated->toArray());
 	}
@@ -139,7 +150,15 @@ final class NotFoundMonitorAdminController extends AbstractController
 			return $this->json(['error' => '404 log entry not found.'], Response::HTTP_NOT_FOUND);
 		}
 
+		$path = $log->getPath();
 		$this->monitor->delete($log);
+		$this->auditRecorder?->record(
+			summary: sprintf('Deleted 404 monitor log #%d (%s)', $id, $path),
+			action: 'not_found_deleted',
+			objectType: 'redirect_not_found_logs',
+			objectId: $id,
+			siteId: (int) $site->getId(),
+		);
 
 		return $this->json(['deleted' => true]);
 	}

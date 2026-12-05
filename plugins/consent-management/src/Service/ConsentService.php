@@ -385,7 +385,7 @@ final class ConsentService
 		bool $isNew,
 		bool $clientVersionCurrent,
 	): void {
-		$action = $isNew ? 'consent.granted' : 'consent.updated';
+		$action = $isNew ? 'consent_granted' : 'consent_updated';
 		$summary = sprintf(
 			'Consent %s for %s (proof %s, framework %s)',
 			$isNew ? 'granted' : 'updated',

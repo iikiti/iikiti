@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Telemetry\Api;
 
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\Extension\Telemetry\Config\TelemetryConfig;
 use iikiti\Extension\Telemetry\Entity\TelemetrySettings;
 use iikiti\Extension\Telemetry\Otel\Instruments;
@@ -22,6 +23,7 @@ final readonly class TelemetryAdminApi
 		private Instruments $instruments,
 		private TelemetrySettingsManager $settingsManager,
 		private AnonymousReportBuilder $reportBuilder,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -102,6 +104,20 @@ final readonly class TelemetryAdminApi
 		}
 
 		$updated = $this->settingsManager->updateSettings($enabled, $cadence);
+
+		$this->auditRecorder?->record(
+			summary: 'Updated telemetry settings',
+			action: 'updated_configuration',
+			objectType: 'telemetry_settings',
+			beforeState: [
+				'anonymous_report_enabled' => $current->isAnonymousReportEnabled(),
+				'report_cadence' => $current->getReportCadence(),
+			],
+			afterState: [
+				'anonymous_report_enabled' => $updated->isAnonymousReportEnabled(),
+				'report_cadence' => $updated->getReportCadence(),
+			],
+		);
 
 		return [
 			'install_id' => $updated->getInstallId(),

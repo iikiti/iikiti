@@ -6,7 +6,7 @@ namespace iikiti\CMS\Security;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\UserGroup;
 use Symfony\Contracts\Service\ResetInterface;
@@ -26,7 +26,7 @@ class UserGroupMembershipService implements ResetInterface
 	public function __construct(
 		private readonly Connection $connection,
 		private readonly DatabaseTableNameResolver $tableNames,
-		private readonly ?AuditLogger $auditLogger = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -205,10 +205,16 @@ class UserGroupMembershipService implements ResetInterface
 			if ($affected > 0) {
 				++$added;
 				unset($this->userGroupsCache[$userId]);
-				$this->auditLogger?->log('joined_group', 'UserGroup', $groupId, extraContext: [
-					'user_id' => $userId,
-					'source' => self::SOURCE_MANUAL,
-				], summary: sprintf('Added user #%d to group #%d', $userId, $groupId));
+				$this->auditRecorder?->record(
+					summary: sprintf('Added user #%d to group #%d', $userId, $groupId),
+					action: 'joined_group',
+					objectType: 'UserGroup',
+					objectId: $groupId,
+					details: [
+						'user_id' => $userId,
+						'source' => self::SOURCE_MANUAL,
+					],
+				);
 			}
 		}
 
@@ -240,10 +246,16 @@ class UserGroupMembershipService implements ResetInterface
 		unset($this->userGroupsCache[$userId]);
 
 		if ($affected > 0) {
-			$this->auditLogger?->log('left_group', 'UserGroup', $groupId, extraContext: [
-				'user_id' => $userId,
-				'source' => self::SOURCE_MANUAL,
-			], summary: sprintf('Removed user #%d from group #%d', $userId, $groupId));
+			$this->auditRecorder?->record(
+				summary: sprintf('Removed user #%d from group #%d', $userId, $groupId),
+				action: 'left_group',
+				objectType: 'UserGroup',
+				objectId: $groupId,
+				details: [
+					'user_id' => $userId,
+					'source' => self::SOURCE_MANUAL,
+				],
+			);
 		}
 
 		$remaining = (int) $this->connection->fetchOne(
@@ -307,6 +319,31 @@ class UserGroupMembershipService implements ResetInterface
 		});
 
 		unset($this->userGroupsCache[$userId]);
+
+		if ([] !== $result['added']) {
+			$this->auditRecorder?->record(
+				summary: sprintf('SSO sync added user #%d to %d group(s)', $userId, count($result['added'])),
+				action: 'joined_group',
+				objectType: 'UserGroup',
+				details: [
+					'user_id' => $userId,
+					'source' => $sourceKey,
+					'group_ids' => $result['added'],
+				],
+			);
+		}
+		if ([] !== $result['removed']) {
+			$this->auditRecorder?->record(
+				summary: sprintf('SSO sync removed user #%d from %d group(s)', $userId, count($result['removed'])),
+				action: 'left_group',
+				objectType: 'UserGroup',
+				details: [
+					'user_id' => $userId,
+					'source' => $sourceKey,
+					'group_ids' => $result['removed'],
+				],
+			);
+		}
 
 		return $result;
 	}

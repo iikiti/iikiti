@@ -8,6 +8,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\SearchIndexResource;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Search\Entity\SearchIndex;
 use iikiti\CMS\Search\Entity\SearchIndexField;
@@ -44,6 +45,7 @@ readonly class SearchIndexProcessor implements ProcessorInterface
 		private ?Security $security = null,
 		private ?SiteAccessPolicy $siteAccessPolicy = null,
 		?PostgreSQLSearchSqlHelper $sqlHelper = null,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 		$this->sqlHelper = $sqlHelper ?? new PostgreSQLSearchSqlHelper();
 	}
@@ -144,6 +146,14 @@ readonly class SearchIndexProcessor implements ProcessorInterface
 		if (null !== $indexId) {
 			try {
 				$this->indexManager->dropIndex($indexId);
+				$this->auditRecorder?->record(
+					sprintf('Dropped search index "%s"', $index->getSlug()),
+					'search_index_dropped',
+					'search_index',
+					$indexId,
+					details: ['slug' => $index->getSlug()],
+					siteId: $normalizedSiteId,
+				);
 			} catch (\Throwable) {
 				// Log but don't fail — the config can still be removed
 			}

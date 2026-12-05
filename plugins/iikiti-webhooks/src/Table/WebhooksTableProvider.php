@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\Webhooks\Table;
 
 use iikiti\CMS\Query\Table\TableAuditPolicy;
+use iikiti\CMS\Query\Table\TableColumnDefinition;
 use iikiti\CMS\Query\Table\TableDefinition;
 use iikiti\CMS\Query\Table\TableExportPolicy;
 use iikiti\CMS\Query\Table\TableProviderInterface;
@@ -28,6 +29,10 @@ final class WebhooksTableProvider implements TableProviderInterface
 				exportPolicy: TableExportPolicy::EXCLUDED,
 				siteColumn: 'site_id',
 				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition(name: 'signing_secret_encrypted', type: 'text', sensitive: true),
+					new TableColumnDefinition(name: 'previous_secret_encrypted', type: 'text', sensitive: true),
+				],
 			),
 			new TableDefinition(
 				name: 'webhook_deliveries',

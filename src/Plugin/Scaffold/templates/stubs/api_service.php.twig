@@ -4,14 +4,23 @@ declare(strict_types=1);
 
 namespace {{ namespace }}\Api;
 
+use iikiti\CMS\Audit\AuditRecorder;
+
 /**
  * API-first business logic service for this plugin.
  *
  * Controllers delegate here so domain operations remain testable and reusable
- * outside HTTP handlers.
+ * outside HTTP handlers. Any mutating or auditable operation MUST record an
+ * audit event via {@see AuditRecorder::record()} (register custom action names
+ * via `--with=audit-actions`).
  */
 final class {{ pascal }}Api
 {
+	public function __construct(
+		private readonly ?AuditRecorder $auditRecorder = null,
+	) {
+	}
+
 	/**
 	 * @return array{plugin: string, status: string}
 	 */

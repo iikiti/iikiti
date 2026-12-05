@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api\Admin;
 
 use Doctrine\DBAL\Connection;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\User;
@@ -35,6 +36,7 @@ final class OutboundRegistryAdminController extends AppController
 		private readonly DatabaseTableNameResolver $tableNames,
 		private readonly OutboundChannelRegistrar $registrar,
 		private readonly SiteAccessPolicy $siteAccessPolicy,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -92,6 +94,13 @@ final class OutboundRegistryAdminController extends AppController
 
 		$siteId = (int) ($site->getId() ?? 0);
 		$count = $this->registrar->syncAllProviders($siteId > 0 ? $siteId : null);
+		$this->auditRecorder?->record(
+			sprintf('Synchronized %d outbound channel registration(s)', $count),
+			'outbound_registry_synced',
+			'outbound_registry',
+			details: ['synchronized' => $count],
+			siteId: $siteId > 0 ? $siteId : null,
+		);
 
 		return $this->json(['synchronized' => $count]);
 	}

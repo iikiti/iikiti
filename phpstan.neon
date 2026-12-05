@@ -30,3 +30,8 @@ parameters:
 		-
 			message: '/is never assigned.*so it can be removed from the property type/'
 			path: src/Entity/DbObject.php
+
+rules:
+	- iikiti\CMS\Tests\PHPStan\NoDirectAuditLoggerRule
+	- iikiti\CMS\Tests\PHPStan\NoDirectAuditLogEntryWriteRule
+	- iikiti\CMS\Tests\PHPStan\AuditRecorderActionFormatRule

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Controller\Page;
 
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Authentication\Mfa\MfaFactorContextContributorInterface;
 use iikiti\CMS\Authentication\Mfa\MfaFactorProviderRegistry;
 use iikiti\CMS\Authentication\Mfa\MfaProofPolicy;
@@ -58,6 +59,7 @@ class MfaChallengeController extends AppController
 		private readonly TargetPathStorage $targetPathStorage,
 		private readonly MfaAttemptLimiter $attemptLimiter,
 		private readonly ?MfaFactorProviderRegistry $factorProviders = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -245,8 +247,28 @@ class MfaChallengeController extends AppController
 		MfaWorkflowSnapshot $snapshot,
 	): Response {
 		$result = $this->runner->submitRequest(self::SESSION_KEY, $workflow, $step, $request);
+		$factorSlug = $step->getId();
+		$tokenUser = $token->getUser();
+		$auditUserId = $tokenUser instanceof User ? $tokenUser->getId() : null;
 
 		if ($result->accepted) {
+			$this->auditRecorder?->record(
+				sprintf('MFA challenge succeeded using factor "%s"', $factorSlug),
+				'mfa_challenge_succeeded',
+				'user',
+				$auditUserId,
+				details: ['factor' => $factorSlug],
+			);
+			if (str_contains($factorSlug, 'backup')) {
+				$this->auditRecorder?->record(
+					sprintf('MFA backup code used for factor "%s"', $factorSlug),
+					'mfa_backup_code_used',
+					'user',
+					$auditUserId,
+					details: ['factor' => $factorSlug],
+				);
+			}
+
 			if ($workflow->isComplete()) {
 				$user = $token->getUser();
 				if (!$user instanceof User) {
@@ -275,6 +297,13 @@ class MfaChallengeController extends AppController
 
 		// A structurally valid form that the step rejected means a wrong code.
 		if ($result->form->isValid()) {
+			$this->auditRecorder?->record(
+				sprintf('MFA challenge failed for factor "%s"', $factorSlug),
+				'mfa_challenge_failed',
+				'user',
+				$auditUserId,
+				details: ['factor' => $factorSlug],
+			);
 			$this->attemptLimiter->registerFailure($userIdentifier);
 			if ($this->attemptLimiter->isLocked($userIdentifier)) {
 				return $this->lockOut();

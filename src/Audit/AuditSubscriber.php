@@ -407,10 +407,16 @@ class AuditSubscriber
 			return substr($value, 0, self::MAX_AUDIT_VALUE_LENGTH).'...[truncated]';
 		}
 		if (is_array($value)) {
-			$encoded = json_encode($value);
+			$redacted = [];
+			foreach ($value as $k => $v) {
+				$redacted[$k] = is_string($k) && SiteTransferCatalog::isSensitiveName($k) ? '[REDACTED]' : self::normalizeAuditValue($v);
+			}
+			$encoded = json_encode($redacted);
 			if (false !== $encoded && strlen($encoded) > self::MAX_AUDIT_VALUE_LENGTH) {
 				return '[truncated array]';
 			}
+
+			return $redacted;
 		}
 
 		return $value;

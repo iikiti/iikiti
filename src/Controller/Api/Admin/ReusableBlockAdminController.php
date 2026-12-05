@@ -377,7 +377,7 @@ class ReusableBlockAdminController extends AppController
 
 		$auditRecorder?->record(
 			summary: sprintf('Published reusable block #%d', $id),
-			action: 'reusable_block.published',
+			action: 'reusable_block_published',
 			objectType: 'ReusableBlock',
 			objectId: $id,
 		);
@@ -428,7 +428,7 @@ class ReusableBlockAdminController extends AppController
 
 		$auditRecorder?->record(
 			summary: sprintf('Unpublished reusable block #%d', $id),
-			action: 'reusable_block.unpublished',
+			action: 'reusable_block_unpublished',
 			objectType: 'ReusableBlock',
 			objectId: $id,
 		);

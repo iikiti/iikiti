@@ -8,6 +8,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\SearchActionResource;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Search\Entity\SearchConfigGroup;
 use iikiti\CMS\Search\Entity\SearchIndex;
 use iikiti\CMS\Search\Entity\SearchIndexField;
@@ -29,6 +30,7 @@ readonly class SearchActionProcessor implements ProcessorInterface
 		private SearchIndexRepository $indexRepository,
 		private IndexManager $indexManager,
 		private EntityManagerInterface $entityManager,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -84,6 +86,14 @@ readonly class SearchActionProcessor implements ProcessorInterface
 		}
 		try {
 			$this->indexManager->dropIndex($id);
+			$this->auditRecorder?->record(
+				sprintf('Dropped search index "%s"', $index->getSlug()),
+				'search_index_dropped',
+				'search_index',
+				$id,
+				details: ['slug' => $index->getSlug()],
+				siteId: null !== $index->getSiteId() ? (int) $index->getSiteId() : null,
+			);
 
 			return $this->success('Dropped search index table for "%s".', $index->getSlug());
 		} catch (\Throwable $e) {
@@ -99,6 +109,14 @@ readonly class SearchActionProcessor implements ProcessorInterface
 		}
 		try {
 			$this->indexManager->rebuildIndex($id);
+			$this->auditRecorder?->record(
+				sprintf('Rebuilt search index "%s"', $index->getSlug()),
+				'search_index_rebuilt',
+				'search_index',
+				$id,
+				details: ['slug' => $index->getSlug()],
+				siteId: null !== $index->getSiteId() ? (int) $index->getSiteId() : null,
+			);
 
 			return $this->success('Rebuilt search index for "%s".', $index->getSlug());
 		} catch (\Throwable $e) {
@@ -111,6 +129,12 @@ readonly class SearchActionProcessor implements ProcessorInterface
 		try {
 			$siteIds = $data instanceof SearchActionResource ? $data->siteIds : null;
 			$count = $this->indexManager->rebuildAll($siteIds);
+			$this->auditRecorder?->record(
+				sprintf('Rebuilt %d search index(es)', $count),
+				'search_index_rebuilt',
+				'search_index',
+				details: ['rebuilt_count' => $count, 'site_ids' => $siteIds],
+			);
 
 			return new SearchActionResource(
 				status: 'success',

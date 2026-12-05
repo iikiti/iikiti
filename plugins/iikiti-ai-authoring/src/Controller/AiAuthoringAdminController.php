@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\AiAuthoring\Controller;
 
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Security\MfaAuthenticationGate;
@@ -29,6 +30,7 @@ final class AiAuthoringAdminController extends AbstractController
 		private readonly AiLayoutProviderRegistry $providers,
 		private readonly MfaAuthenticationGate $mfaGate,
 		private readonly CacheItemPoolInterface $cache,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -57,6 +59,18 @@ final class AiAuthoringAdminController extends AbstractController
 
 		try {
 			$saved = $this->configResolver->save($payload);
+			$this->auditRecorder?->record(
+				'Updated AI authoring configuration',
+				'updated_configuration',
+				'Application',
+				null,
+				details: [
+					'plugin' => AiAuthoringConfig::PLUGIN_SLUG,
+					'provider' => $saved->provider,
+					'model' => $saved->model,
+					'enabled' => $saved->enabled,
+				],
+			);
 
 			return $this->json($saved->toRedactedArray(), Response::HTTP_OK);
 		} catch (\InvalidArgumentException $e) {

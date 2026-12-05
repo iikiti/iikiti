@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\MfaWebauthn\Controller;
 
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Repository\Object\UserRepository;
@@ -34,7 +34,7 @@ final readonly class WebauthnAdminController
 		private SudoModeGuard $sudoMode,
 		private Security $security,
 		private ?PluginActivationChecker $activationChecker = null,
-		private ?AuditLogger $auditLogger = null,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -67,10 +67,16 @@ final readonly class WebauthnAdminController
 
 		$credential->revoke();
 		$this->entityManager->flush();
-		$this->auditLogger?->log('webauthn_credential_revoked', 'webauthn_credential', $credential->getId(), extraContext: [
-			'user_id' => $credential->getUserId(),
-			'revoked_by' => 'admin',
-		]);
+		$this->auditRecorder?->record(
+			'Revoked WebAuthn passkey as administrator',
+			'webauthn_credential_revoked',
+			'webauthn_credential',
+			$credential->getId(),
+			details: [
+				'user_id' => $credential->getUserId(),
+				'revoked_by' => 'admin',
+			],
+		);
 
 		return new JsonResponse(null, Response::HTTP_NO_CONTENT);
 	}

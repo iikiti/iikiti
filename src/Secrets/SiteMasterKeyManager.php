@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Secrets;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\SecretSiteKey;
@@ -14,6 +15,7 @@ final readonly class SiteMasterKeyManager
 	public function __construct(
 		private EntityManagerInterface $entityManager,
 		private SecretsKeyring $keyring,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -84,6 +86,17 @@ final readonly class SiteMasterKeyManager
 			} finally {
 				sodium_memzero($keyBytes);
 			}
+		}
+
+		if ($changed > 0) {
+			$this->auditRecorder?->record(
+				sprintf('Re-wrapped %d site secret master key(s)', $changed),
+				'secret_keys_rotated',
+				'secret_site_key',
+				details: ['rewrapped_count' => $changed, 'active_key_id' => $activeKeyId],
+				actorType: 'system',
+				flush: false,
+			);
 		}
 
 		return $changed;

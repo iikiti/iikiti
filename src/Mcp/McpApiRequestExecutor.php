@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Mcp;
 
+use iikiti\CMS\Audit\AuditRecorder;
 use Mcp\Capability\Discovery\SchemaValidator;
 use Mcp\Schema\Content\TextContent;
 use Mcp\Schema\Result\CallToolResult;
@@ -33,6 +34,7 @@ final class McpApiRequestExecutor
 		private readonly int $maxRequestBytes,
 		#[Autowire('%mcp_api_max_response_bytes%')]
 		private readonly int $maxResponseBytes,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -63,6 +65,14 @@ final class McpApiRequestExecutor
 			}
 			try {
 				$result = $endpoint->tool->execute($arguments);
+				if (!$endpoint->isReadOnly()) {
+					$this->auditRecorder?->record(
+						sprintf('Executed MCP tool "%s"', $apiId),
+						'mcp_tool_executed',
+						'mcp_tool',
+						details: ['channel' => 'mcp', 'apiId' => $apiId],
+					);
+				}
 
 				return $this->success(['result' => $result]);
 			} catch (\Throwable $exception) {
@@ -75,7 +85,17 @@ final class McpApiRequestExecutor
 		}
 
 		try {
-			return $this->dispatchRoute($endpoint, $arguments);
+			$result = $this->dispatchRoute($endpoint, $arguments);
+			if (in_array(strtoupper($endpoint->method), ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+				$this->auditRecorder?->record(
+					sprintf('Executed mutating MCP API route "%s" (%s)', $apiId, strtoupper($endpoint->method)),
+					'mcp_tool_executed',
+					'mcp_tool',
+					details: ['channel' => 'mcp', 'apiId' => $apiId],
+				);
+			}
+
+			return $result;
 		} catch (\Throwable $exception) {
 			$this->logFailure($endpoint, $exception);
 

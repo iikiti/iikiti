@@ -6,7 +6,7 @@ namespace iikiti\Extension\SsoOidc\Controller;
 
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Manager\UserRoleManager;
@@ -50,7 +50,7 @@ final readonly class SsoAdminController
 		private SudoModeGuard $sudoMode,
 		private Security $security,
 		private ?PluginActivationChecker $activationChecker = null,
-		private ?AuditLogger $auditLogger = null,
+		private ?AuditRecorder $auditRecorder = null,
 		private ?\iikiti\CMS\Repository\Object\UserGroupRepository $userGroups = null,
 		private ?\iikiti\CMS\Security\UserGroupMembershipService $memberships = null,
 		private ?\iikiti\Extension\SsoOidc\Service\SsoGroupSynchronizer $groupSync = null,
@@ -114,11 +114,18 @@ final readonly class SsoAdminController
 			return new JsonResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
 		}
 
-		$this->auditLogger?->log('sso_provider_created', 'sso_provider', $provider->getId(), extraContext: [
-			'site_id' => $provider->getSiteId(),
-			'slug' => $provider->getSlug(),
-			'protocol' => $provider->getProtocol(),
-		]);
+		$this->auditRecorder?->record(
+			sprintf('Created SSO provider "%s"', $provider->getSlug()),
+			'sso_provider_created',
+			'sso_provider',
+			$provider->getId(),
+			details: [
+				'site_id' => $provider->getSiteId(),
+				'slug' => $provider->getSlug(),
+				'protocol' => $provider->getProtocol(),
+			],
+			siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+		);
 
 		return new JsonResponse([
 			'provider' => $provider->toAdminArray(
@@ -152,7 +159,13 @@ final readonly class SsoAdminController
 			return new JsonResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
 		}
 
-		$this->auditLogger?->log('sso_provider_updated', 'sso_provider', $provider->getId());
+		$this->auditRecorder?->record(
+			sprintf('Updated SSO provider "%s"', $provider->getSlug()),
+			'sso_provider_updated',
+			'sso_provider',
+			$provider->getId(),
+			siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+		);
 
 		return new JsonResponse([
 			'provider' => $provider->toAdminArray(
@@ -178,7 +191,13 @@ final readonly class SsoAdminController
 		$this->memberships?->removeAllForProvider($id);
 		$this->entityManager->remove($provider);
 		$this->entityManager->flush();
-		$this->auditLogger?->log('sso_provider_deleted', 'sso_provider', $id);
+		$this->auditRecorder?->record(
+			sprintf('Deleted SSO provider "%s"', $provider->getSlug()),
+			'sso_provider_deleted',
+			'sso_provider',
+			$id,
+			siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+		);
 
 		return new JsonResponse(null, Response::HTTP_NO_CONTENT);
 	}
@@ -246,10 +265,17 @@ final readonly class SsoAdminController
 
 		$this->entityManager->remove($identity);
 		$this->entityManager->flush();
-		$this->auditLogger?->log('sso_identity_unlinked', 'sso_user_identity', $id, extraContext: [
-			'provider_id' => $identity->getProviderId(),
-			'user_id' => $identity->getUserId(),
-		]);
+		$this->auditRecorder?->record(
+			'Unlinked SSO user identity',
+			'sso_identity_unlinked',
+			'sso_user_identity',
+			$id,
+			details: [
+				'provider_id' => $identity->getProviderId(),
+				'user_id' => $identity->getUserId(),
+			],
+			siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+		);
 
 		return new JsonResponse(null, Response::HTTP_NO_CONTENT);
 	}

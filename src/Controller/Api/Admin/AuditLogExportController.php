@@ -7,7 +7,7 @@ namespace iikiti\CMS\Controller\Api\Admin;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditLogExporter;
 use iikiti\CMS\Audit\AuditLogFilter;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\SiteAccessPolicy;
@@ -41,7 +41,7 @@ final readonly class AuditLogExportController
 		#[Autowire(service: 'limiter.audit_log_export')]
 		private RateLimiterFactory $exportRateLimiter,
 		private EntityManagerInterface $entityManager,
-		private ?AuditLogger $auditLogger = null,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -109,14 +109,20 @@ final readonly class AuditLogExportController
 
 		// Persist the audit_exported event before sending the file.
 		try {
-			$this->auditLogger?->log('audit_exported', 'AuditLogEntry', null, extraContext: [
-				'format' => $format,
-				'bundle' => $bundleManifest,
-				'filters' => $filter->toArray(),
-				'rowCount' => $result['manifest']['rowCount'],
-				'subEventCount' => $result['manifest']['subEventCount'],
-				'sha256' => $result['manifest']['sha256'],
-			], summary: sprintf('Exported %d audit log event(s) as %s', (int) $result['manifest']['rowCount'], $format));
+			$this->auditRecorder?->record(
+				summary: sprintf('Exported %d audit log event(s) as %s', (int) $result['manifest']['rowCount'], $format),
+				action: 'audit_exported',
+				objectType: 'AuditLogEntry',
+				details: [
+					'format' => $format,
+					'bundle' => $bundleManifest,
+					'filters' => $filter->toArray(),
+					'rowCount' => $result['manifest']['rowCount'],
+					'subEventCount' => $result['manifest']['subEventCount'],
+					'sha256' => $result['manifest']['sha256'],
+				],
+				siteId: $enforcedSiteId,
+			);
 			$this->entityManager->flush();
 		} catch (\Throwable $e) {
 			@unlink($result['filePath']);

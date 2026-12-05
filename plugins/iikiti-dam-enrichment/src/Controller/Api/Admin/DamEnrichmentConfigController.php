@@ -200,11 +200,12 @@ final class DamEnrichmentConfigController extends AbstractController
 
 		$this->auditRecorder?->record(
 			'Updated AI DAM Enrichment configuration',
-			'updated',
-			'plugin_config',
-			DamEnrichmentConfig::PLUGIN_SLUG,
+			'updated_configuration',
+			'Application',
+			$application->getId(),
 			$current->toPublicArray(),
 			$candidate->toPublicArray(),
+			['plugin' => DamEnrichmentConfig::PLUGIN_SLUG],
 		);
 
 		return $this->json([

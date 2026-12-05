@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Audit;
 
+use iikiti\CMS\Entity\AuditLogEntry;
 use iikiti\CMS\Query\Table\TableDefinition;
 use iikiti\CMS\Query\Table\TableRegistry;
 use iikiti\CMS\Transfer\SiteTransferCatalog;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Public API for recording audit events. Plugins and core code must use this
@@ -19,10 +22,20 @@ use iikiti\CMS\Transfer\SiteTransferCatalog;
  */
 class AuditRecorder
 {
+	private const ACTION_REGEX = '/^[a-z][a-z0-9_]{1,31}$/D';
+
+	/** @var list<string> */
+	private const GENERIC_PARENT_ACTIONS = ['request', 'command'];
+
+	private const MAX_AUDIT_VALUE_LENGTH = 4096;
+
 	public function __construct(
 		private readonly AuditLogger $logger,
 		private readonly ?AuditActionRegistry $actionRegistry = null,
 		private readonly ?TableRegistry $tableRegistry = null,
+		private readonly ?LoggerInterface $psrLogger = null,
+		#[Autowire('%kernel.environment%')]
+		private readonly string $environment = 'prod',
 	) {
 	}
 
@@ -34,7 +47,7 @@ class AuditRecorder
 	public function isSupportedAction(string $action): bool
 	{
 		if (null === $this->actionRegistry) {
-			return in_array($action, \iikiti\CMS\Entity\AuditLogEntry::ACTIONS, true);
+			return in_array($action, AuditLogEntry::ACTIONS, true);
 		}
 
 		return $this->actionRegistry->isValid($action);
@@ -56,18 +69,39 @@ class AuditRecorder
 		?array $beforeState = null,
 		?array $afterState = null,
 		array $details = [],
+		?int $siteId = null,
+		string $actorType = 'user',
+		bool $flush = true,
 	): void {
 		$this->assertSummary($summary);
+		$normalizedAction = $this->validateAndNormalizeAction($action);
+		$normalizedActorType = $this->validateActorType($actorType);
+
+		$normalizedObjectId = null;
+		$mergedDetails = $details;
+		if (null !== $objectId) {
+			$rawId = (string) $objectId;
+			if (ctype_digit($rawId) && '0' !== $rawId) {
+				$normalizedObjectId = $objectId;
+			} else {
+				$mergedDetails['record_key'] ??= $rawId;
+			}
+		}
+
+		$extraContext = ['summary' => $summary, 'details' => $mergedDetails];
+		if (null !== $siteId) {
+			$extraContext['site_id'] = $siteId;
+		}
 
 		$this->logger->log(
-			$action,
+			$normalizedAction,
 			$objectType,
-			$objectId,
+			$normalizedObjectId,
 			$beforeState,
 			$afterState,
-			'user',
-			['summary' => $summary, 'details' => $details],
-			true,
+			$normalizedActorType,
+			$extraContext,
+			$flush,
 			$summary,
 		);
 	}
@@ -91,6 +125,9 @@ class AuditRecorder
 		?array $beforeState = null,
 		?array $afterState = null,
 		array $details = [],
+		?int $siteId = null,
+		string $actorType = 'user',
+		bool $flush = true,
 	): void {
 		$this->assertSummary($summary);
 
@@ -117,10 +154,100 @@ class AuditRecorder
 			null !== $beforeState ? $this->redactTableState($beforeState, $table) : null,
 			null !== $afterState ? $this->redactTableState($afterState, $table) : null,
 			$mergedDetails,
+			$siteId,
+			$actorType,
+			$flush,
 		);
 	}
 
-	private const MAX_AUDIT_VALUE_LENGTH = 4096;
+	/**
+	 * Opens a top-level event grouping the changes recorded until
+	 * {@see closeEvent()}. Does nothing if an event is already open.
+	 *
+	 * @param array<string,mixed> $details
+	 */
+	public function openEvent(
+		string $action,
+		string $summary,
+		array $details = [],
+		?int $siteId = null,
+		string $actorType = 'user',
+	): void {
+		$this->assertSummary($summary);
+		$normalizedAction = $this->validateAndNormalizeAction($action, allowGeneric: true);
+		$normalizedActorType = $this->validateActorType($actorType);
+
+		$extraContext = ['details' => $details];
+		if (null !== $siteId) {
+			$extraContext['site_id'] = $siteId;
+		}
+
+		$this->logger->openEvent($normalizedAction, $summary, $extraContext, $normalizedActorType);
+	}
+
+	/**
+	 * Closes the open event. It is persisted only if it has sub-events.
+	 */
+	public function closeEvent(): void
+	{
+		$this->logger->closeEvent();
+	}
+
+	private function validateAndNormalizeAction(string $action, bool $allowGeneric = false): string
+	{
+		$trimmed = trim($action);
+		if ($allowGeneric && in_array($trimmed, self::GENERIC_PARENT_ACTIONS, true)) {
+			return $trimmed;
+		}
+
+		$formatValid = 1 === preg_match(self::ACTION_REGEX, $trimmed);
+		$registered = $formatValid && $this->isSupportedAction($trimmed);
+		if ($formatValid && $registered) {
+			return $trimmed;
+		}
+
+		if ($this->isStrictEnvironment()) {
+			if (!$formatValid) {
+				throw new \InvalidArgumentException(sprintf('Invalid audit action "%s": must match %s (lowercase alphanumeric with underscores, max 32 chars).', $action, self::ACTION_REGEX));
+			}
+
+			throw new \InvalidArgumentException(sprintf('Unregistered audit action "%s": add core actions to %s::ACTIONS or register plugin actions via %s.', $trimmed, AuditLogEntry::class, AuditActionProviderInterface::class));
+		}
+
+		$this->psrLogger?->warning('Invalid or unregistered audit action recorded; sanitizing for production safety.', [
+			'action' => $action,
+			'formatValid' => $formatValid,
+			'registered' => $registered,
+		]);
+
+		$sanitized = preg_replace('/[^a-z0-9_]/', '_', strtolower($trimmed)) ?? '';
+		$sanitized = ltrim($sanitized, '_0123456789');
+		$sanitized = substr($sanitized, 0, 32);
+
+		return '' !== $sanitized && strlen($sanitized) >= 2 ? $sanitized : 'unknown_action';
+	}
+
+	private function validateActorType(string $actorType): string
+	{
+		if (in_array($actorType, AuditLogEntry::ACTOR_TYPES, true)) {
+			return $actorType;
+		}
+
+		if ($this->isStrictEnvironment()) {
+			throw new \InvalidArgumentException(sprintf('Invalid audit actorType "%s": expected one of %s.', $actorType, implode(', ', AuditLogEntry::ACTOR_TYPES)));
+		}
+
+		$this->psrLogger?->warning('Invalid audit actorType provided; falling back to "user".', [
+			'actorType' => $actorType,
+		]);
+
+		return 'user';
+	}
+
+	private function isStrictEnvironment(): bool
+	{
+		return in_array($this->environment, ['dev', 'test'], true);
+	}
 
 	/**
 	 * @param array<string,mixed> $state
@@ -168,27 +295,6 @@ class AuditRecorder
 		}
 
 		return $value;
-	}
-
-	/**
-	 * Opens a top-level event grouping the changes recorded until
-	 * {@see closeEvent()}. Does nothing if an event is already open.
-	 *
-	 * @param array<string,mixed> $details
-	 */
-	public function openEvent(string $action, string $summary, array $details = []): void
-	{
-		$this->assertSummary($summary);
-
-		$this->logger->openEvent($action, $summary, ['details' => $details]);
-	}
-
-	/**
-	 * Closes the open event. It is persisted only if it has sub-events.
-	 */
-	public function closeEvent(): void
-	{
-		$this->logger->closeEvent();
 	}
 
 	private function assertSummary(string $summary): void

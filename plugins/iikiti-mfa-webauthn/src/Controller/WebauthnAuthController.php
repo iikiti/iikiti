@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\MfaWebauthn\Controller;
 
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Authentication\MfaPreferenceResolver;
 use iikiti\CMS\Authentication\Token\AuthenticationToken;
 use iikiti\CMS\Entity\Object\User;
@@ -38,7 +38,7 @@ final readonly class WebauthnAuthController
 		private MfaPreferenceResolver $mfaPreferences,
 		private CsrfTokenManagerInterface $csrfTokens,
 		private ?PluginActivationChecker $activationChecker = null,
-		private ?AuditLogger $auditLogger = null,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -167,10 +167,16 @@ final readonly class WebauthnAuthController
 
 		$credential->setLabel($label);
 		$this->entityManager->flush();
-		$this->auditLogger?->log('webauthn_credential_renamed', 'webauthn_credential', $credential->getId(), extraContext: [
-			'user_id' => $user->getId(),
-			'label' => $credential->getLabel(),
-		]);
+		$this->auditRecorder?->record(
+			'Renamed WebAuthn passkey',
+			'webauthn_credential_renamed',
+			'webauthn_credential',
+			$credential->getId(),
+			details: [
+				'user_id' => $user->getId(),
+				'label' => $credential->getLabel(),
+			],
+		);
 
 		return new JsonResponse(['credential' => $credential->toSummaryArray()]);
 	}
@@ -201,10 +207,16 @@ final readonly class WebauthnAuthController
 
 		$credential->revoke();
 		$this->entityManager->flush();
-		$this->auditLogger?->log('webauthn_credential_revoked', 'webauthn_credential', $credential->getId(), extraContext: [
-			'user_id' => $userId,
-			'revoked_by' => 'self',
-		]);
+		$this->auditRecorder?->record(
+			'Revoked WebAuthn passkey',
+			'webauthn_credential_revoked',
+			'webauthn_credential',
+			$credential->getId(),
+			details: [
+				'user_id' => $userId,
+				'revoked_by' => 'self',
+			],
+		);
 
 		return new JsonResponse(null, Response::HTTP_NO_CONTENT);
 	}

@@ -304,7 +304,7 @@ final class DamEnrichmentProposalManager
 
 		$this->auditRecorder?->record(
 			sprintf('Approved AI enrichment proposal #%s for asset "%s"%s', (string) $proposal->getId(), $asset->getTitle(), $publish ? ' and published' : ''),
-			$publish ? 'approved_and_published' : 'approved',
+			$publish ? 'dam_proposal_published' : 'dam_proposal_approved',
 			'dam_enrichment_proposal',
 			$proposal->getId(),
 			null,
@@ -337,7 +337,7 @@ final class DamEnrichmentProposalManager
 
 		$this->auditRecorder?->record(
 			sprintf('Rejected AI enrichment proposal #%s for asset #%s', (string) $proposal->getId(), (string) $proposal->getAssetId()),
-			'rejected',
+			'dam_proposal_rejected',
 			'dam_enrichment_proposal',
 			$proposal->getId(),
 			null,

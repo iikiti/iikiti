@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\ConsentManagement\Controller\Api\Admin;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
@@ -27,8 +28,10 @@ final class PrivacyConfigController extends AbstractController
 	/** @var list<string> */
 	private const ALLOWED_FRAMEWORKS = ['gdpr', 'ccpa', 'lgpd', 'pipeda', 'none'];
 
-	public function __construct(private readonly EntityManagerInterface $entityManager)
-	{
+	public function __construct(
+		private readonly EntityManagerInterface $entityManager,
+		private readonly ?AuditRecorder $auditRecorder = null,
+	) {
 	}
 
 	#[Route('/api/admin/privacy/config', name: 'api_admin_privacy_config', methods: ['GET'])]
@@ -70,6 +73,17 @@ final class PrivacyConfigController extends AbstractController
 		$site->setConfiguration($configuration);
 		$this->entityManager->persist($site);
 		$this->entityManager->flush();
+
+		$this->auditRecorder?->record(
+			'Updated consent management configuration',
+			'updated_configuration',
+			'Site',
+			$site->getId(),
+			$existing,
+			$validated,
+			['plugin' => 'consent-management'],
+			siteId: null !== $site->getId() ? (int) $site->getId() : null,
+		);
 
 		return new JsonResponse(['ok' => true]);
 	}

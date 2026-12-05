@@ -8,6 +8,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\FirewallSitePolicyResource;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\Firewall\FirewallRuleSetCache;
 use iikiti\CMS\Security\Firewall\FirewallRuleValidator;
@@ -27,6 +28,7 @@ final readonly class FirewallSitePolicyProcessor implements ProcessorInterface
 		private FirewallRuleSetCache $ruleSetCache,
 		private FirewallSitePolicyStore $policies,
 		private ?SudoModeGuard $sudoMode = null,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -57,6 +59,14 @@ final readonly class FirewallSitePolicyProcessor implements ProcessorInterface
 		$this->entityManager->persist($site);
 		$this->entityManager->flush();
 		$this->ruleSetCache->invalidateSite($site->getId());
+		$this->auditRecorder?->record(
+			sprintf('Updated firewall site policy (%d rule(s))', count($rules)),
+			'firewall_policy_updated',
+			'site',
+			$site->getId(),
+			details: ['rule_count' => count($rules)],
+			siteId: null !== $site->getId() ? (int) $site->getId() : null,
+		);
 
 		return new FirewallSitePolicyResource($site->getId(), $rules);
 	}

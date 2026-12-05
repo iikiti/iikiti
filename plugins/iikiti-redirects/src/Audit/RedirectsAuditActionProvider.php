@@ -22,6 +22,9 @@ final class RedirectsAuditActionProvider implements AuditActionProviderInterface
 			'redirect_auto_create',
 			'not_found_clear',
 			'not_found_resolve',
+			'not_found_ignored',
+			'not_found_deleted',
+			'not_found_pruned',
 			'redirect_settings_update',
 		];
 	}

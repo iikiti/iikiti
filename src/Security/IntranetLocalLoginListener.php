@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Security;
 
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Value\IntranetSiteConfig;
@@ -25,7 +25,7 @@ final readonly class IntranetLocalLoginListener
 {
 	public function __construct(
 		private SiteAccessPolicy $siteAccessPolicy,
-		private ?AuditLogger $auditLogger = null,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -48,10 +48,16 @@ final readonly class IntranetLocalLoginListener
 
 		$user = $passport->getUser();
 		if ($user instanceof User && $this->siteAccessPolicy->isGlobalAdmin($user)) {
-			$this->auditLogger?->log('break_glass_login', 'User', $user->getId(), extraContext: [
-				'site_id' => $site->getId(),
-				'username' => $user->getUserIdentifier(),
-			], summary: sprintf('Break-glass local login by %s on site #%d', $user->getUserIdentifier(), (int) $site->getId()));
+			$this->auditRecorder?->record(
+				summary: sprintf('Break-glass local login by %s on site #%d', $user->getUserIdentifier(), (int) $site->getId()),
+				action: 'break_glass_login',
+				objectType: 'User',
+				objectId: $user->getId(),
+				details: [
+					'username' => $user->getUserIdentifier(),
+				],
+				siteId: (int) $site->getId(),
+			);
 
 			return;
 		}

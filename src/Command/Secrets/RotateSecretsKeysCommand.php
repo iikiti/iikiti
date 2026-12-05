@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Command\Secrets;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Secrets\SiteMasterKeyManager;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -18,6 +19,7 @@ final class RotateSecretsKeysCommand extends Command
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
 		private readonly SiteMasterKeyManager $masterKeys,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		parent::__construct();
 	}
@@ -40,6 +42,14 @@ final class RotateSecretsKeysCommand extends Command
 
 			return Command::FAILURE;
 		}
+
+		$this->auditRecorder?->record(
+			sprintf('Rotated secrets master keys (%d re-wrapped)', $changed),
+			'secret_keys_rotated',
+			'secret_site_key',
+			details: ['rewrapped_count' => $changed],
+			actorType: 'system',
+		);
 
 		$io->success(sprintf('Re-wrapped %d site master key(s).', $changed));
 

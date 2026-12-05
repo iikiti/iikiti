@@ -11,6 +11,7 @@ use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Query\QueryType;
 use iikiti\CMS\Query\Table\TableAuditPolicy;
 use iikiti\CMS\Query\Table\TableDefinition;
+use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Transfer\SiteTransferCatalog;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -102,11 +103,13 @@ final class QueryAuditListener
 			// an unexpected $entityManager->flush() on unrelated dirty ORM entities.
 			try {
 				$auditTable = $this->tableNames->resolve('audit_log_entries');
+				$siteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
 				$this->connection->insert($auditTable, [
 					'actor_type' => 'system',
 					'action' => $action,
 					'object_type' => $event->table->auditObjectType,
 					'object_id' => $objectId,
+					'site_id' => $siteId,
 					'before_state' => null,
 					'after_state' => null !== $sanitizedValues ? json_encode($sanitizedValues, JSON_THROW_ON_ERROR) : null,
 					'context' => json_encode(['environment' => $this->environment, 'summary' => $summary, 'details' => $details], JSON_THROW_ON_ERROR),

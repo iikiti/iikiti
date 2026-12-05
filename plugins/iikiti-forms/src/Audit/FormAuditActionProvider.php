@@ -20,6 +20,12 @@ final readonly class FormAuditActionProvider implements AuditActionProviderInter
 			'form_submission_exported',
 			'form_submission_anonymized',
 			'form_notification_resent',
+			'form_confirmation_created',
+			'form_confirmation_deleted',
+			'form_integration_resent',
+			'form_package_exported',
+			'form_package_imported',
+			'form_submission_imported',
 		];
 	}
 }

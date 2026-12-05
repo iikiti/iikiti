@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\Forms\Service;
 
 use Doctrine\DBAL\Connection;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\Extension\Forms\Repository\FormDefinitionRepository;
 
@@ -18,6 +19,7 @@ final readonly class FormSubmissionRetentionService
 		private Connection $connection,
 		private DatabaseTableNameResolver $tableNames,
 		private FormDefinitionRepository $forms,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -84,6 +86,37 @@ final readonly class FormSubmissionRetentionService
 						['fid' => $form->getId(), 'cutoff' => $cutoff],
 					);
 				}
+			}
+		}
+
+		if (!$dryRun) {
+			$totalDeleted = $spamDeleted + $expiredDeleted;
+			if ($totalDeleted > 0) {
+				$this->auditRecorder?->record(
+					summary: sprintf('Pruned %d form submission(s) (%d spam, %d expired)', $totalDeleted, $spamDeleted, $expiredDeleted),
+					action: 'form_submission_deleted',
+					objectType: 'form_submissions',
+					details: [
+						'spam_deleted' => $spamDeleted,
+						'expired_deleted' => $expiredDeleted,
+						'form_slug' => $formSlug,
+					],
+					siteId: null !== $siteId && $siteId > 0 ? $siteId : null,
+					actorType: 'system',
+				);
+			}
+			if ($anonymized > 0) {
+				$this->auditRecorder?->record(
+					summary: sprintf('Anonymized %d aged form submission(s)', $anonymized),
+					action: 'form_submission_anonymized',
+					objectType: 'form_submissions',
+					details: [
+						'anonymized' => $anonymized,
+						'form_slug' => $formSlug,
+					],
+					siteId: null !== $siteId && $siteId > 0 ? $siteId : null,
+					actorType: 'system',
+				);
 			}
 		}
 

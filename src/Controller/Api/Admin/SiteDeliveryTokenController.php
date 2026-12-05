@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api\Admin;
 
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\DeliveryToken;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
@@ -38,7 +38,7 @@ final readonly class SiteDeliveryTokenController
 		private Security $security,
 		private EntityManagerInterface $entityManager,
 		private ?SudoModeGuard $sudoModeGuard = null,
-		private ?AuditLogger $auditLogger = null,
+		private ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -106,10 +106,17 @@ final readonly class SiteDeliveryTokenController
 		$this->entityManager->persist($token);
 		$this->entityManager->flush();
 
-		$this->auditLogger?->log('delivery_token.created', 'site', (string) $siteId, [
-			'token_id' => $token->getId(),
-			'label' => $label,
-		]);
+		$this->auditRecorder?->record(
+			summary: sprintf('Created delivery token "%s" for site #%d', $label, $siteId),
+			action: 'delivery_token_created',
+			objectType: 'DeliveryToken',
+			objectId: $token->getId(),
+			details: [
+				'token_id' => $token->getId(),
+				'label' => $label,
+			],
+			siteId: $siteId,
+		);
 
 		return new JsonResponse([
 			'id' => $token->getId(),
@@ -132,7 +139,14 @@ final readonly class SiteDeliveryTokenController
 		$token->revoke();
 		$this->entityManager->flush();
 
-		$this->auditLogger?->log('delivery_token.revoked', 'site', (string) $siteId, ['token_id' => $tokenId]);
+		$this->auditRecorder?->record(
+			summary: sprintf('Revoked delivery token #%d for site #%d', $tokenId, $siteId),
+			action: 'delivery_token_revoked',
+			objectType: 'DeliveryToken',
+			objectId: $tokenId,
+			details: ['token_id' => $tokenId],
+			siteId: $siteId,
+		);
 
 		return new JsonResponse(['revoked' => true, 'id' => $tokenId]);
 	}
@@ -159,9 +173,14 @@ final readonly class SiteDeliveryTokenController
 		$site->getConfiguration()->set('delivery', ['anonymousAccess' => $anonymousAccess]);
 		$this->entityManager->flush();
 
-		$this->auditLogger?->log('delivery.settings.updated', 'site', (string) $siteId, [
-			'anonymous_access' => $anonymousAccess,
-		]);
+		$this->auditRecorder?->record(
+			summary: sprintf('Updated delivery settings for site #%d', $siteId),
+			action: 'delivery_settings_updated',
+			objectType: 'Site',
+			objectId: $siteId,
+			details: ['anonymous_access' => $anonymousAccess],
+			siteId: $siteId,
+		);
 
 		return new JsonResponse(['anonymousAccess' => $anonymousAccess]);
 	}
