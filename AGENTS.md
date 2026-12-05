@@ -65,6 +65,15 @@ Business logic should be handled by API methods. For instance, a controller for 
   Outbound Registry (`iikiti\CMS\OutboundRegistry\OutboundChannelProviderInterface`
   / `OutboundChannelRegistrar`) so administrators, managers, and marketers can
   track all outbound channels and where they are assigned.
+- **Consent Compliance Requirement:** Any plugin that sets non-necessary cookies,
+  uses browser storage (`localStorage`/`sessionStorage`), loads third-party
+  scripts, or renders external embeds MUST declare its privacy metadata in
+  `plugin.json` (`privacy` block) and/or implement
+  `iikiti\CMS\Consent\ConsentDeclarationProviderInterface`, gate server-side
+  tracking via `iikiti\CMS\Consent\ConsentGateInterface`, and wrap third-party
+  embeds via `iikiti\CMS\Consent\EmbedConsentGateInterface` (strictly after any
+  oEmbed caching). Enforced by `NoUndeclaredPluginCookieRule` (PHPStan) and
+  `tests/Consent/ConsentComplianceTest.php`.
 - **Audit Logging Requirement:** Any plugin that performs auditable actions
   (state mutations, configuration/settings changes, security/auth/access events,
   exports/imports, destructive CLI/batch operations, or external side effects)

@@ -35,3 +35,4 @@ rules:
 	- iikiti\CMS\Tests\PHPStan\NoDirectAuditLoggerRule
 	- iikiti\CMS\Tests\PHPStan\NoDirectAuditLogEntryWriteRule
 	- iikiti\CMS\Tests\PHPStan\AuditRecorderActionFormatRule
+	- iikiti\CMS\Tests\PHPStan\NoUndeclaredPluginCookieRule

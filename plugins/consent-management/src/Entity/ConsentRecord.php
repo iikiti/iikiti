@@ -4,198 +4,303 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\ConsentManagement\Entity;
 
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
-use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Consent\ConsentCategory;
 use iikiti\Extension\ConsentManagement\Repository\ConsentRecordRepository;
 
 /**
- * A consent record stored per site + user or session.
- *
- * All consent data lives in `object_properties` under namespaced keys
- * (`privacy.consent.*`); no subtype columns are added to the shared
- * `objects` table.
+ * Authoritative current consent state per (consent_group_id, user_id) or
+ * (consent_group_id, subject_id).
  */
 #[ORM\Entity(repositoryClass: ConsentRecordRepository::class)]
-#[ORM\Table(name: 'object_lookup')]
-class ConsentRecord extends DbObject
+#[ORM\Table(name: 'consent_records')]
+#[ORM\Index(name: 'idx_consent_records_group_user', columns: ['consent_group_id', 'user_id'])]
+#[ORM\Index(name: 'idx_consent_records_group_subject', columns: ['consent_group_id', 'subject_id'])]
+#[ORM\Index(name: 'idx_consent_records_site_id', columns: ['site_id'])]
+#[ORM\Index(name: 'idx_consent_records_expires_at', columns: ['expires_at'])]
+class ConsentRecord
 {
-	public const TYPE = 'consentrecord';
+	#[ORM\Id]
+	#[ORM\GeneratedValue]
+	#[ORM\Column(type: Types::BIGINT)]
+	private ?int $id = null;
 
-	public const PROP_USER_ID = 'privacy.consent.user_id';
-	public const PROP_SESSION_ID = 'privacy.consent.session_id';
-	public const PROP_CATEGORIES = 'privacy.consent.categories';
-	public const PROP_VERSION = 'privacy.consent.version';
-	public const PROP_LEGAL_FRAMEWORK = 'privacy.consent.legal_framework';
-	public const PROP_GEO_COUNTRY = 'privacy.consent.geo_country';
-	public const PROP_SIGNALS = 'privacy.consent.signals';
-	public const PROP_PROOF_TOKEN = 'privacy.consent.proof_token';
-	public const PROP_CONSENTED_AT = 'privacy.consent.consented_at';
-	public const PROP_IP_ADDRESS = 'privacy.consent.ip_address';
-	public const PROP_USER_AGENT = 'privacy.consent.user_agent';
+	#[ORM\Column(name: 'consent_group_id', type: Types::BIGINT)]
+	private int $consentGroupId = 0;
 
-	/** @return array{necessary: bool, analytics: bool, marketing: bool} */
+	#[ORM\Column(name: 'site_id', type: Types::BIGINT)]
+	private int $siteId = 0;
+
+	#[ORM\Column(name: 'user_id', type: Types::BIGINT, nullable: true)]
+	private ?int $userId = null;
+
+	#[ORM\Column(name: 'subject_id', type: Types::STRING, length: 128, nullable: true)]
+	private ?string $subjectId = null;
+
+	#[ORM\Column(name: 'policy_version', type: Types::INTEGER)]
+	private int $policyVersion = 1;
+
+	/** @var array<string,bool> */
+	#[ORM\Column(name: 'categories_json', type: Types::JSON)]
+	private array $categories = [ConsentCategory::NECESSARY => true];
+
+	/** @var array<string,bool> */
+	#[ORM\Column(name: 'services_json', type: Types::JSON)]
+	private array $services = [];
+
+	/** @var array<int,bool> */
+	#[ORM\Column(name: 'vendors_json', type: Types::JSON)]
+	private array $vendors = [];
+
+	#[ORM\Column(name: 'legal_framework', type: Types::STRING, length: 32)]
+	private string $legalFramework = 'default';
+
+	#[ORM\Column(name: 'geo_country', type: Types::STRING, length: 8, nullable: true)]
+	private ?string $geoCountry = null;
+
+	#[ORM\Column(name: 'geo_region', type: Types::STRING, length: 16, nullable: true)]
+	private ?string $geoRegion = null;
+
+	/** @var array{gpc?:bool,dnt?:bool} */
+	#[ORM\Column(name: 'signals_json', type: Types::JSON)]
+	private array $signals = [];
+
+	#[ORM\Column(name: 'gpp_string', type: Types::TEXT, nullable: true)]
+	private ?string $gppString = null;
+
+	#[ORM\Column(name: 'tc_string', type: Types::TEXT, nullable: true)]
+	private ?string $tcString = null;
+
+	#[ORM\Column(name: 'usp_string', type: Types::STRING, length: 16, nullable: true)]
+	private ?string $uspString = null;
+
+	#[ORM\Column(name: 'latest_proof_token', type: Types::STRING, length: 64)]
+	private string $latestProofToken = '';
+
+	#[ORM\Column(name: 'consented_at', type: Types::DATETIME_IMMUTABLE)]
+	private \DateTimeImmutable $consentedAt;
+
+	#[ORM\Column(name: 'expires_at', type: Types::DATETIME_IMMUTABLE)]
+	private \DateTimeImmutable $expiresAt;
+
+	#[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
+	private \DateTimeImmutable $updatedAt;
+
+	public function __construct()
+	{
+		$now = new \DateTimeImmutable();
+		$this->consentedAt = $now;
+		$this->expiresAt = $now->modify('+365 days');
+		$this->updatedAt = $now;
+	}
+
+	public function getId(): ?int
+	{
+		return $this->id;
+	}
+
+	public function getConsentGroupId(): int
+	{
+		return $this->consentGroupId;
+	}
+
+	public function setConsentGroupId(int $consentGroupId): void
+	{
+		$this->consentGroupId = $consentGroupId;
+	}
+
+	public function getSiteId(): int
+	{
+		return $this->siteId;
+	}
+
+	public function setSiteId(int $siteId): void
+	{
+		$this->siteId = $siteId;
+	}
+
+	public function getUserId(): ?int
+	{
+		return $this->userId;
+	}
+
+	public function setUserId(?int $userId): void
+	{
+		$this->userId = $userId;
+	}
+
+	public function getSubjectId(): ?string
+	{
+		return $this->subjectId;
+	}
+
+	public function setSubjectId(?string $subjectId): void
+	{
+		$this->subjectId = $subjectId;
+	}
+
+	public function getPolicyVersion(): int
+	{
+		return $this->policyVersion;
+	}
+
+	public function setPolicyVersion(int $policyVersion): void
+	{
+		$this->policyVersion = $policyVersion;
+	}
+
+	/** @return array<string,bool> */
 	public function getCategories(): array
 	{
-		$value = $this->getProperties()->get(self::PROP_CATEGORIES)?->getValue();
-		if (!is_array($value)) {
-			return ['necessary' => true, 'analytics' => false, 'marketing' => false];
-		}
-
-		return [
-			'necessary' => (bool) ($value['necessary'] ?? true),
-			'analytics' => (bool) ($value['analytics'] ?? false),
-			'marketing' => (bool) ($value['marketing'] ?? false),
-		];
+		return $this->categories;
 	}
 
-	/** @param array{necessary?: bool, analytics?: bool, marketing?: bool} $categories */
+	/** @param array<string,bool> $categories */
 	public function setCategories(array $categories): void
 	{
-		$this->setProperty(self::PROP_CATEGORIES, [
-			'necessary' => $categories['necessary'] ?? true,
-			'analytics' => $categories['analytics'] ?? false,
-			'marketing' => $categories['marketing'] ?? false,
-		]);
+		$categories[ConsentCategory::NECESSARY] = true;
+		$this->categories = $categories;
 	}
 
-	public function getVersion(): int
+	/** @return array<string,bool> */
+	public function getServices(): array
 	{
-		$value = $this->getProperties()->get(self::PROP_VERSION)?->getValue();
-
-		return is_int($value) ? $value : 0;
+		return $this->services;
 	}
 
-	public function setVersion(int $version): void
+	/** @param array<string,bool> $services */
+	public function setServices(array $services): void
 	{
-		$this->setProperty(self::PROP_VERSION, $version);
+		$this->services = $services;
 	}
 
-	public function getLegalFramework(): ?string
+	/** @return array<int,bool> */
+	public function getVendors(): array
 	{
-		return $this->getProperties()->get(self::PROP_LEGAL_FRAMEWORK)?->getValue() ?? null;
+		return $this->vendors;
 	}
 
-	public function setLegalFramework(?string $framework): void
+	/** @param array<int,bool> $vendors */
+	public function setVendors(array $vendors): void
 	{
-		$this->setProperty(self::PROP_LEGAL_FRAMEWORK, $framework);
+		$this->vendors = $vendors;
+	}
+
+	public function getLegalFramework(): string
+	{
+		return $this->legalFramework;
+	}
+
+	public function setLegalFramework(string $legalFramework): void
+	{
+		$this->legalFramework = $legalFramework;
 	}
 
 	public function getGeoCountry(): ?string
 	{
-		return $this->getProperties()->get(self::PROP_GEO_COUNTRY)?->getValue() ?? null;
+		return $this->geoCountry;
 	}
 
-	public function setGeoCountry(?string $country): void
+	public function setGeoCountry(?string $geoCountry): void
 	{
-		$this->setProperty(self::PROP_GEO_COUNTRY, $country);
+		$this->geoCountry = $geoCountry;
 	}
 
-	/** @return array{ gpc?: bool, dnt?: bool }|null */
-	public function getSignals(): ?array
+	public function getGeoRegion(): ?string
 	{
-		$value = $this->getProperties()->get(self::PROP_SIGNALS)?->getValue();
-
-		return is_array($value) ? $value : null;
+		return $this->geoRegion;
 	}
 
-	/** @param array{gpc?: bool, dnt?: bool}|null $signals */
-	public function setSignals(?array $signals): void
+	public function setGeoRegion(?string $geoRegion): void
 	{
-		$this->setProperty(self::PROP_SIGNALS, $signals);
+		$this->geoRegion = $geoRegion;
 	}
 
-	public function getProofToken(): ?string
+	/** @return array{gpc?:bool,dnt?:bool} */
+	public function getSignals(): array
 	{
-		return $this->getProperties()->get(self::PROP_PROOF_TOKEN)?->getValue() ?? null;
+		return $this->signals;
 	}
 
-	public function setProofToken(string $token): void
+	/** @param array{gpc?:bool,dnt?:bool} $signals */
+	public function setSignals(array $signals): void
 	{
-		$this->setProperty(self::PROP_PROOF_TOKEN, $token);
+		$this->signals = $signals;
 	}
 
-	public function getConsentedAt(): ?\DateTimeImmutable
+	public function getGppString(): ?string
 	{
-		$value = $this->getProperties()->get(self::PROP_CONSENTED_AT)?->getValue();
-		if (null === $value) {
-			return null;
-		}
-
-		if ($value instanceof \DateTimeImmutable) {
-			return $value;
-		}
-
-		if (is_string($value)) {
-			return new \DateTimeImmutable($value);
-		}
-
-		return null;
+		return $this->gppString;
 	}
 
-	public function setConsentedAt(?\DateTimeImmutable $dateTime): void
+	public function setGppString(?string $gppString): void
 	{
-		$this->setProperty(self::PROP_CONSENTED_AT, $dateTime?->format(\DateTimeInterface::ATOM));
+		$this->gppString = $gppString;
 	}
 
-	public function getIpAddress(): ?string
+	public function getTcString(): ?string
 	{
-		return $this->getProperties()->get(self::PROP_IP_ADDRESS)?->getValue() ?? null;
+		return $this->tcString;
 	}
 
-	public function setIpAddress(?string $ip): void
+	public function setTcString(?string $tcString): void
 	{
-		$this->setProperty(self::PROP_IP_ADDRESS, $ip);
+		$this->tcString = $tcString;
 	}
 
-	public function getUserAgent(): ?string
+	public function getUspString(): ?string
 	{
-		return $this->getProperties()->get(self::PROP_USER_AGENT)?->getValue() ?? null;
+		return $this->uspString;
 	}
 
-	public function setUserAgent(?string $ua): void
+	public function setUspString(?string $uspString): void
 	{
-		$this->setProperty(self::PROP_USER_AGENT, $ua);
+		$this->uspString = $uspString;
 	}
 
-	public function getUserId(): int|string|null
+	public function getLatestProofToken(): string
 	{
-		return $this->getProperties()->get(self::PROP_USER_ID)?->getValue() ?? null;
+		return $this->latestProofToken;
 	}
 
-	public function setUserId(int|string|null $userId): void
+	public function setLatestProofToken(string $latestProofToken): void
 	{
-		$this->setProperty(self::PROP_USER_ID, $userId);
+		$this->latestProofToken = $latestProofToken;
 	}
 
-	public function getSessionId(): ?string
+	public function getConsentedAt(): \DateTimeImmutable
 	{
-		return $this->getProperties()->get(self::PROP_SESSION_ID)?->getValue() ?? null;
+		return $this->consentedAt;
 	}
 
-	public function setSessionId(?string $sessionId): void
+	public function setConsentedAt(\DateTimeImmutable $consentedAt): void
 	{
-		$this->setProperty(self::PROP_SESSION_ID, $sessionId);
+		$this->consentedAt = $consentedAt;
 	}
 
-	/**
-	 * Proof-of-consent snapshot returned to callers.
-	 *
-	 * @return array<string,mixed>
-	 */
-	public function toProofArray(): array
+	public function getExpiresAt(): \DateTimeImmutable
 	{
-		return [
-			'proof_token' => $this->getProofToken(),
-			'consented_at' => $this->getConsentedAt()?->format(\DateTimeInterface::ATOM),
-			'legal_framework' => $this->getLegalFramework(),
-			'geo_country' => $this->getGeoCountry(),
-			'signals' => $this->getSignals(),
-			'ip_address' => $this->getIpAddress(),
-			'user_agent' => $this->getUserAgent(),
-			'categories' => $this->getCategories(),
-			'version' => $this->getVersion(),
-			'user_id' => $this->getUserId(),
-			'session_id' => $this->getSessionId(),
-		];
+		return $this->expiresAt;
+	}
+
+	public function setExpiresAt(\DateTimeImmutable $expiresAt): void
+	{
+		$this->expiresAt = $expiresAt;
+	}
+
+	public function getUpdatedAt(): \DateTimeImmutable
+	{
+		return $this->updatedAt;
+	}
+
+	public function touch(): void
+	{
+		$this->updatedAt = new \DateTimeImmutable();
+	}
+
+	public function isExpired(?\DateTimeImmutable $now = null): bool
+	{
+		return $this->expiresAt <= ($now ?? new \DateTimeImmutable());
 	}
 }

@@ -29,9 +29,12 @@ final class ConsentAdminExtension implements AdminExtensionInterface, PluginOwne
 				55,
 				[
 					AdminMenuItem::create('Consent Log', '/privacy/consent-log', null, 0, [], 'ROLE_ADMIN'),
-					AdminMenuItem::create('Banner Configuration', '/privacy/banner-config', null, 1, [], 'ROLE_ADMIN'),
+					AdminMenuItem::create('Banner & Legal Config', '/privacy/banner-config', null, 1, [], 'ROLE_ADMIN'),
+					AdminMenuItem::create('Services & Vendors', '/privacy/services', null, 2, [], 'ROLE_ADMIN'),
+					AdminMenuItem::create('Consent Groups', '/privacy/groups', null, 3, [], 'ROLE_ADMIN'),
+					AdminMenuItem::create('Leak Auditor', '/privacy/leak-auditor', null, 4, [], 'ROLE_ADMIN'),
 				],
-				'ROLE_ADMIN'
+				'ROLE_ADMIN',
 			),
 		];
 	}
@@ -41,28 +44,25 @@ final class ConsentAdminExtension implements AdminExtensionInterface, PluginOwne
 		return [
 			new AdminScreen(
 				path: '/privacy/consent-log',
-				title: 'Consent Log',
+				title: 'Consent Log & Receipts',
 				type: 'list',
-				apiPath: '/admin/privacy/consent-log',
+				apiPath: '/api/admin/privacy/consent-log',
 				permission: 'ROLE_ADMIN',
 				icon: 'history',
 				config: [
 					'columns' => [
-						['key' => 'id', 'label' => 'ID'],
-						['key' => 'userId', 'label' => 'User'],
-						['key' => 'sessionId', 'label' => 'Session'],
-						['key' => 'siteId', 'label' => 'Site'],
-						['key' => 'categories', 'label' => 'Categories'],
+						['key' => 'proofToken', 'label' => 'Proof Token'],
+						['key' => 'eventType', 'label' => 'Event'],
 						['key' => 'legalFramework', 'label' => 'Framework'],
 						['key' => 'geoCountry', 'label' => 'Country'],
-						['key' => 'proofToken', 'label' => 'Proof Token'],
-						['key' => 'consentedAt', 'label' => 'Consented At'],
+						['key' => 'geoRegion', 'label' => 'Region'],
+						['key' => 'createdAt', 'label' => 'Timestamp'],
 					],
 				],
 			),
 			new AdminScreen(
 				path: '/privacy/banner-config',
-				title: 'Banner Configuration',
+				title: 'Banner & Legal Configuration',
 				type: 'form',
 				apiPath: '/api/admin/privacy/config',
 				permission: 'ROLE_ADMIN',
@@ -70,12 +70,61 @@ final class ConsentAdminExtension implements AdminExtensionInterface, PluginOwne
 				config: [
 					'editPath' => '/privacy/banner-config',
 					'fields' => [
-						['key' => 'version', 'label' => 'Consent version', 'type' => 'number', 'required' => true,
-							'description' => 'Bumping this forces all visitors to re-consent.'],
-						['key' => 'default_categories', 'label' => 'Default categories', 'type' => 'json',
-							'description' => 'JSON e.g. {"necessary":true,"analytics":false,"marketing":false}.'],
-						['key' => 'framework_override', 'label' => 'Framework override', 'type' => 'text',
-							'description' => 'gdpr, ccpa, lgpd, pipeda or none. Empty = auto-detect from geo.'],
+						['key' => 'version', 'label' => 'Policy Version', 'type' => 'number', 'required' => true],
+						['key' => 'blocking_mode', 'label' => 'Blocking Mode', 'type' => 'text', 'description' => 'strict, balanced, or audit_only'],
+						['key' => 'consent_mode', 'label' => 'Google Consent Mode v2', 'type' => 'text', 'description' => 'basic (recommended) or advanced'],
+						['key' => 'tcf_cmp_id', 'label' => 'IAB TCF CMP ID', 'type' => 'number', 'description' => 'Registered IAB Europe CMP ID (> 0 to enable tcfeuv2)'],
+						['key' => 'framework_override', 'label' => 'Framework Override', 'type' => 'text', 'description' => 'Optional: gdpr, uk_gdpr, us_ca, us_nat, lgpd, ca_qc, etc.'],
+						['key' => 'leak_monitor_enabled', 'label' => 'Enable Client Leak Monitor', 'type' => 'boolean'],
+					],
+				],
+			),
+			new AdminScreen(
+				path: '/privacy/services',
+				title: 'Services & Vendors',
+				type: 'list',
+				apiPath: '/api/admin/privacy/services',
+				permission: 'ROLE_ADMIN',
+				icon: 'layers',
+				config: [
+					'columns' => [
+						['key' => 'serviceKey', 'label' => 'Key'],
+						['key' => 'name', 'label' => 'Name'],
+						['key' => 'category', 'label' => 'Category'],
+						['key' => 'blockingMode', 'label' => 'Blocking'],
+						['key' => 'enabled', 'label' => 'Enabled'],
+					],
+				],
+			),
+			new AdminScreen(
+				path: '/privacy/groups',
+				title: 'Multi-Site Consent Groups',
+				type: 'list',
+				apiPath: '/api/admin/privacy/consent-groups',
+				permission: 'ROLE_ADMIN',
+				icon: 'globe',
+				config: [
+					'columns' => [
+						['key' => 'slug', 'label' => 'Slug'],
+						['key' => 'name', 'label' => 'Name'],
+						['key' => 'cookieDomain', 'label' => 'Cookie Domain'],
+						['key' => 'policyVersion', 'label' => 'Policy Version'],
+					],
+				],
+			),
+			new AdminScreen(
+				path: '/privacy/leak-auditor',
+				title: 'Consent Leak Auditor',
+				type: 'list',
+				apiPath: '/api/admin/privacy/leak-audit/scans',
+				permission: 'ROLE_ADMIN',
+				icon: 'shield-check',
+				config: [
+					'columns' => [
+						['key' => 'id', 'label' => 'Scan ID'],
+						['key' => 'mode', 'label' => 'Mode'],
+						['key' => 'status', 'label' => 'Status'],
+						['key' => 'startedAt', 'label' => 'Started'],
 					],
 				],
 			),

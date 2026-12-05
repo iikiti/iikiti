@@ -14,10 +14,17 @@ use iikiti\CMS\Web\Fragment\FragmentRuntime;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Contributes the consent banner fragment to rendered public pages when active.
+ * Contributes the deterministic, edge-cache-safe <head> Consent Mode v2 +
+ * IAB GPP/TCF/USP stub and the consent banner fragment to rendered public pages.
  */
 final class ConsentPageRenderContributor implements PageRenderContributorInterface
 {
+	/**
+	 * 100% deterministic inline <head> stub (zero per-request tokens/nonces in body)
+	 * so EdgeCacheResponseSubscriber + CspHashModeProcessor hash it cleanly.
+	 */
+	private const DETERMINISTIC_HEAD_STUB = '<script>(function(){window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};window.gtag("consent","default",{ad_storage:"denied",analytics_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",functionality_storage:"denied",personalization_storage:"denied",security_storage:"granted",wait_for_update:500});if(typeof window.__gpp!=="function"){var q=[];window.__gpp=function(c,cb,p){q.push([c,cb,p]);};window.__gpp.queue=q;}if(typeof window.__tcfapi!=="function"){var tq=[];window.__tcfapi=function(c,v,cb,p){tq.push([c,v,cb,p]);};window.__tcfapi.queue=tq;}if(typeof window.__uspapi!=="function"){var uq=[];window.__uspapi=function(c,v,cb){uq.push([c,v,cb]);};window.__uspapi.queue=uq;}})();</script>';
+
 	public function __construct(
 		private readonly ?FragmentRuntime $fragmentRuntime = null,
 	) {
@@ -50,6 +57,7 @@ final class ConsentPageRenderContributor implements PageRenderContributorInterfa
 		}
 
 		return new PageRenderContribution(
+			headHtml: [self::DETERMINISTIC_HEAD_STUB],
 			bodyBefore: [$html],
 			templateVars: ['iikiti_consent_enabled' => true],
 		);

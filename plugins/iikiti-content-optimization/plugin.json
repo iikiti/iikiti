@@ -11,6 +11,11 @@
     "entry": "/admin-plugins/iikiti-content-optimization/dist/editor.js"
   },
   "description": "SEO, GEO, AIO metadata, indexing controls, and privacy-aware analytics connectors.",
+  "privacy": {
+    "handles_personal_data": true,
+    "categories": ["analytics"],
+    "external_domains": ["www.googletagmanager.com", "www.google-analytics.com", "plausible.io", "cdn.usefathom.com"]
+  },
   "authors": [{ "name": "iikiti" }],
   "license": "MIT",
   "edition": "standard"

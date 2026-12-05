@@ -94,3 +94,13 @@ Plugins MUST NOT inject `AuditLogger` or instantiate `AuditLogEntry` directly,
 and any `TableProviderInterface` declaring tables with secret/credential columns
 MUST mark those columns `sensitive: true`. Compliance is enforced by PHPStan
 rules and `tests/Audit/AuditComplianceTest.php`.
+
+
+## Mandatory Plugin Consent Compliance
+
+Any plugin that sets non-necessary cookies, uses browser storage (`localStorage`/`sessionStorage`), loads third-party scripts, or renders external embeds MUST:
+1. Declare its privacy metadata in `plugin.json` (`privacy` block) and/or implement `iikiti\CMS\Consent\ConsentDeclarationProviderInterface`.
+2. Gate server-side tracking/webhooks via `iikiti\CMS\Consent\ConsentGateInterface`.
+3. Wrap third-party embeds via `iikiti\CMS\Consent\EmbedConsentGateInterface` (strictly after any oEmbed caching) or `iikiti_consent_embed()` in Twig.
+
+Enforced by `NoUndeclaredPluginCookieRule` (PHPStan) and `tests/Consent/ConsentComplianceTest.php`.

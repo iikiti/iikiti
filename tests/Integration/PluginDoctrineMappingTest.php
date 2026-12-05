@@ -5,20 +5,19 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Integration;
 
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Tests\Support\ContainerServiceTrait;
 use iikiti\Extension\ConsentManagement\Entity\ConsentRecord;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
  * Verifies PluginBundle::prependExtension() auto-registers plugin Doctrine
- * mappings and registers ConsentRecord into DbObject's STI discriminator map.
+ * mappings for standalone ConsentRecord entity.
  */
 final class PluginDoctrineMappingTest extends KernelTestCase
 {
 	use ContainerServiceTrait;
 
-	public function testConsentRecordIsMappedInDoctrineAndDiscriminatorMap(): void
+	public function testConsentRecordIsMappedInDoctrineAsStandaloneEntity(): void
 	{
 		self::bootKernel();
 		/** @var EntityManagerInterface $em */
@@ -31,8 +30,7 @@ final class PluginDoctrineMappingTest extends KernelTestCase
 
 		self::assertContains(ConsentRecord::class, $allClasses);
 
-		$rootMeta = $em->getClassMetadata(DbObject::class);
-		self::assertArrayHasKey(ConsentRecord::TYPE, $rootMeta->discriminatorMap);
-		self::assertSame(ConsentRecord::class, $rootMeta->discriminatorMap[ConsentRecord::TYPE]);
+		$meta = $em->getClassMetadata(ConsentRecord::class);
+		self::assertSame('consent_records', $meta->getTableName());
 	}
 }

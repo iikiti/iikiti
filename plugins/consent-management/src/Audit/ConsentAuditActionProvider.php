@@ -14,6 +14,13 @@ final readonly class ConsentAuditActionProvider implements AuditActionProviderIn
 		return [
 			'consent_granted',
 			'consent_updated',
+			'consent_withdrawn',
+			'consent_merged',
+			'consent_config_updated',
+			'consent_group_updated',
+			'consent_receipt_exported',
+			'consent_leak_scan_completed',
+			'consent_retention_pruned',
 		];
 	}
 }

@@ -1,0 +1,24 @@
+{
+  "headers": [
+    { "sectionIds": [2], "expected": "DBABM" },
+    { "sectionIds": [7], "expected": "DBABL" },
+    { "sectionIds": [8], "expected": "DBABBg" },
+    { "sectionIds": [2, 7], "expected": "DBACMM" }
+  ],
+  "usNational": [
+    { "saleOptOut": 1, "sharingOptOut": 1, "targetedAdvertisingOptOut": 1, "gpc": true, "expected": "BVQVAAAAAg.Y" },
+    { "saleOptOut": 2, "sharingOptOut": 2, "targetedAdvertisingOptOut": 2, "gpc": false, "expected": "BVQqAAAAAg.Q" }
+  ],
+  "usStates": [
+    { "sectionId": 8, "saleOptOut": 1, "sharingOptOut": 1, "gpc": true, "expected": "BUUAAACA.Y" },
+    { "sectionId": 9, "saleOptOut": 2, "targetedAdvertisingOptOut": 2, "gpc": false, "expected": "BVoAACA" },
+    { "sectionId": 10, "saleOptOut": 1, "targetedAdvertisingOptOut": 1, "gpc": true, "expected": "BVUAAIA.Y" },
+    { "sectionId": 11, "saleOptOut": 2, "targetedAdvertisingOptOut": 2, "gpc": false, "expected": "BVKAAAg" },
+    { "sectionId": 12, "saleOptOut": 1, "targetedAdvertisingOptOut": 1, "gpc": true, "expected": "BVUAAAIA.Y" }
+  ],
+  "usp": [
+    { "applicable": false, "optedOut": false, "expected": "1---" },
+    { "applicable": true, "optedOut": false, "expected": "1YNN" },
+    { "applicable": true, "optedOut": true, "expected": "1YYN" }
+  ]
+}

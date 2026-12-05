@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Plugin;
 
+use iikiti\CMS\Consent\ConsentCategory;
 use iikiti\CMS\Plugin\Exception\InvalidManifestException;
 
 /**
@@ -65,6 +66,8 @@ final class PluginManifest
 		public readonly string $scope = self::SCOPE_SITE,
 		/** @var list<string> dependent Symfony bundle FQCNs */
 		public readonly array $requiredBundles = [],
+		/** @var array<string,mixed> declared privacy/consent metadata */
+		public readonly array $privacy = [],
 	) {
 	}
 
@@ -151,6 +154,7 @@ final class PluginManifest
 		$activationMode = self::parseActivationMode($data['activation_mode'] ?? null);
 		$scope = self::parseScope($data['scope'] ?? null);
 		$requiredBundles = self::parseRequiredBundles($data['required_bundles'] ?? null);
+		$privacy = self::parsePrivacy($data['privacy'] ?? null);
 
 		return new self(
 			name: trim($data['name']),
@@ -174,7 +178,81 @@ final class PluginManifest
 			activationMode: $activationMode,
 			scope: $scope,
 			requiredBundles: $requiredBundles,
+			privacy: $privacy,
 		);
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private static function parsePrivacy(mixed $value): array
+	{
+		if (null === $value) {
+			return [];
+		}
+		if (!is_array($value) || (array_is_list($value) && [] !== $value)) {
+			throw new InvalidManifestException('Plugin "privacy" must be an object.');
+		}
+
+		$normalized = [
+			'handles_personal_data' => (bool) ($value['handles_personal_data'] ?? false),
+			'categories' => [],
+			'cookies' => [],
+			'external_domains' => [],
+			'embed_providers' => [],
+		];
+
+		if (isset($value['categories'])) {
+			if (!is_array($value['categories']) || !array_is_list($value['categories'])) {
+				throw new InvalidManifestException('Plugin "privacy.categories" must be a list of category slugs.');
+			}
+			foreach ($value['categories'] as $category) {
+				if (!is_string($category) || !ConsentCategory::isValid($category)) {
+					throw new InvalidManifestException(sprintf('Invalid privacy category slug "%s".', is_scalar($category) ? (string) $category : gettype($category)));
+				}
+				$normalized['categories'][] = $category;
+			}
+		}
+
+		if (isset($value['cookies'])) {
+			if (!is_array($value['cookies']) || !array_is_list($value['cookies'])) {
+				throw new InvalidManifestException('Plugin "privacy.cookies" must be a list of cookie declaration objects.');
+			}
+			foreach ($value['cookies'] as $cookie) {
+				if (!is_array($cookie) || !is_string($cookie['name'] ?? null) || '' === trim($cookie['name'])) {
+					throw new InvalidManifestException('Each entry in "privacy.cookies" must have a non-empty string "name".');
+				}
+				$category = $cookie['category'] ?? null;
+				if (!is_string($category) || !ConsentCategory::isValid($category)) {
+					throw new InvalidManifestException(sprintf('Cookie "%s" has an invalid consent category.', $cookie['name']));
+				}
+				$normalized['cookies'][] = [
+					'name' => trim($cookie['name']),
+					'category' => $category,
+					'purpose' => is_string($cookie['purpose'] ?? null) ? trim($cookie['purpose']) : '',
+					'duration' => is_string($cookie['duration'] ?? null) ? trim($cookie['duration']) : 'session',
+					'http_only' => (bool) ($cookie['http_only'] ?? false),
+					'same_site' => is_string($cookie['same_site'] ?? null) ? $cookie['same_site'] : 'Lax',
+				];
+			}
+		}
+
+		foreach (['external_domains', 'embed_providers'] as $listKey) {
+			if (!isset($value[$listKey])) {
+				continue;
+			}
+			if (!is_array($value[$listKey]) || !array_is_list($value[$listKey])) {
+				throw new InvalidManifestException(sprintf('Plugin "privacy.%s" must be a list of strings.', $listKey));
+			}
+			foreach ($value[$listKey] as $item) {
+				if (!is_string($item) || '' === trim($item)) {
+					throw new InvalidManifestException(sprintf('Entries in "privacy.%s" must be non-empty strings.', $listKey));
+				}
+				$normalized[$listKey][] = trim($item);
+			}
+		}
+
+		return $normalized;
 	}
 
 	private static function parseActivationMode(mixed $value): string
@@ -353,6 +431,7 @@ final class PluginManifest
 			'activation_mode' => $this->activationMode,
 			'scope' => $this->scope,
 			'required_bundles' => $this->requiredBundles,
+			'privacy' => $this->privacy,
 		];
 	}
 

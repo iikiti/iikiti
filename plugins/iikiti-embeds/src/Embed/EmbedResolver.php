@@ -6,6 +6,7 @@ namespace iikiti\Extension\Embeds\Embed;
 
 use iikiti\CMS\Async\FiberHttpClient;
 use iikiti\CMS\Async\FiberTaskRunner;
+use iikiti\CMS\Consent\EmbedConsentGateInterface;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Web\BlockEditor\Embed\EmbedProviderInterface;
 use iikiti\CMS\Web\BlockEditor\Embed\EmbedResolverInterface;
@@ -42,6 +43,7 @@ final class EmbedResolver implements EmbedResolverInterface
 		private readonly CacheItemPoolInterface $cache,
 		private readonly ?FiberTaskRunner $fiberTaskRunner = null,
 		private readonly ?PluginActivationChecker $activationChecker = null,
+		private readonly ?EmbedConsentGateInterface $embedConsentGate = null,
 	) {
 	}
 
@@ -61,20 +63,30 @@ final class EmbedResolver implements EmbedResolverInterface
 
 		foreach ($this->providers as $provider) {
 			if ($provider->supports($sanitized)) {
-				return $provider->render($sanitized, $options);
+				$html = $provider->render($sanitized, $options);
+				$shortName = strtolower((new \ReflectionClass($provider))->getShortName());
+				$stripped = str_replace('provider', '', $shortName);
+				$providerKey = '' !== $stripped ? $stripped : 'video';
+
+				return null !== $this->embedConsentGate ?
+					$this->embedConsentGate->wrapEmbedHtml($html, $providerKey, $sanitized) :
+					$html;
 			}
 		}
 
-		// oEmbed-backed social providers.
+		// oEmbed-backed social providers (gate strictly AFTER cache retrieval).
 		$host = parse_url($sanitized, PHP_URL_HOST);
 		$host = is_string($host) ? $host : '';
 		foreach (self::HOSTS as $oembedTemplate => $knownHost) {
 			if ($this->hostMatches($host, $knownHost)) {
-				if (null !== $this->fiberTaskRunner && [] === $options) {
-					return $this->prefetchOembeds([$sanitized], $this->fiberTaskRunner)[$sanitized] ?? $this->linkCard($url);
-				}
+				$html = (null !== $this->fiberTaskRunner && [] === $options) ?
+					($this->prefetchOembeds([$sanitized], $this->fiberTaskRunner)[$sanitized] ?? $this->linkCard($url)) :
+					$this->oembed($sanitized, $oembedTemplate, $host, $options);
+				$providerKey = explode('.', $knownHost)[0];
 
-				return $this->oembed($sanitized, $oembedTemplate, $host, $options);
+				return null !== $this->embedConsentGate ?
+					$this->embedConsentGate->wrapEmbedHtml($html, $providerKey, $sanitized) :
+					$html;
 			}
 		}
 
@@ -127,7 +139,13 @@ final class EmbedResolver implements EmbedResolverInterface
 		$resolved = $this->completeOembeds($prefetch, $execution['tasks']);
 		$deferred = [];
 		foreach ($tokens as $url => $token) {
-			$deferred[$token] = $resolved[$url] ?? $this->linkCard($url);
+			$html = $resolved[$url] ?? $this->linkCard($url);
+			$host = (string) (parse_url($url, PHP_URL_HOST) ?? '');
+			$cleanHost = preg_replace('/^www\./i', '', strtolower($host));
+			$providerKey = explode('.', is_string($cleanHost) && '' !== $cleanHost ? $cleanHost : 'embed')[0];
+			$deferred[$token] = null !== $this->embedConsentGate ?
+				$this->embedConsentGate->wrapEmbedHtml($html, $providerKey, $url) :
+				$html;
 		}
 
 		return $deferred;
