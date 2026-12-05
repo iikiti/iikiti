@@ -10,9 +10,9 @@ use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Plugin\PluginRegistry;
-use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
+use iikiti\CMS\Telemetry\RuntimeMetrics;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderer;
 use iikiti\CMS\Web\BlockEditor\Render\RenderCacheTagCollector;
@@ -50,7 +50,7 @@ final class TemplateRenderer
 		private readonly ?ShellResolver $shellResolver = null,
 		private readonly ?ShellProvider $shellProvider = null,
 		private readonly ?FiberTaskRunner $fiberTaskRunner = null,
-		private readonly ?AsyncResponseDataCollector $profiler = null,
+		private readonly RuntimeMetrics $metrics = new RuntimeMetrics(),
 		private readonly ?RenderedFragmentCache $renderedFragmentCache = null,
 		#[AutowireIterator('iikiti.cms.template_render_prefetch')]
 		private readonly iterable $renderPrefetchers = [],
@@ -209,7 +209,7 @@ final class TemplateRenderer
 				return;
 			}
 			$composer->insertIntoPlaceholder($pagePlaceholderSelector, $layout);
-			$this->profiler?->recordComposition('html-dom', count($regionSlots) + array_sum(array_map('count', $shellSlots)));
+			$this->metrics->recordComposition('html-dom', count($regionSlots) + array_sum(array_map('count', $shellSlots)));
 
 			foreach ($renderedRegions as $regionId => $html) {
 				if (!isset($regionSlots[$regionId])) {

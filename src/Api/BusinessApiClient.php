@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace iikiti\CMS\Api;
 
 use iikiti\CMS\Async\FiberHttpClient;
-use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
 use iikiti\CMS\Profiler\RemoteDoctrineDataCollector;
+use iikiti\CMS\Telemetry\RuntimeMetrics;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Profiler\Profiler;
 use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
@@ -24,7 +24,7 @@ final readonly class BusinessApiClient
 		private string $baseUrl,
 		#[Autowire('%kernel.environment%')]
 		private string $environment,
-		private ?AsyncResponseDataCollector $profiler = null,
+		private RuntimeMetrics $metrics = new RuntimeMetrics(),
 		#[Autowire('%internal_api_resolve%')]
 		private array $resolve = [],
 		private ?ProfilerQueryDiagnostics $queryDiagnostics = null,
@@ -315,17 +315,14 @@ final readonly class BusinessApiClient
 	/** @param array<array-key,mixed> $query */
 	private function recordApiSubrequest(string $method, string $url, ?int $status, int $startedAt, bool $failed, array $query): void
 	{
-		try {
-			$this->profiler?->recordApiSubrequest(
-				$method,
-				$url,
-				$status,
-				(hrtime(true) - $startedAt) / 1_000_000,
-				$failed,
-				$query,
-			);
-		} catch (\Throwable) {
-		}
+		$this->metrics->recordApiSubrequest(
+			$method,
+			$url,
+			$status,
+			(hrtime(true) - $startedAt) / 1_000_000,
+			$failed,
+			$query,
+		);
 	}
 
 	private function assertBaseUrl(string $baseUrl): void

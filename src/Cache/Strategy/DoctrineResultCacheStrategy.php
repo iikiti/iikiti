@@ -6,7 +6,9 @@ namespace iikiti\CMS\Cache\Strategy;
 
 use Doctrine\ORM\AbstractQuery;
 use iikiti\CMS\Cache\CachingStrategyInterface;
+use iikiti\CMS\Cache\MeteredResultCachePool;
 use iikiti\CMS\Service\CacheState;
+use iikiti\CMS\Telemetry\RuntimeMetrics;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -25,13 +27,17 @@ class DoctrineResultCacheStrategy implements CachingStrategyInterface
 {
 	public const NAME = 'doctrine_result_cache';
 
+	private readonly MeteredResultCachePool $resultCachePool;
+
 	public function __construct(
 		#[Autowire(service: 'cache.database')]
 		private readonly CacheItemPoolInterface $cachePool,
 		private readonly CacheState $cacheState,
 		#[Autowire('%iikiti_cache.default_ttl%')]
 		private readonly int $defaultTTL = 300,
+		RuntimeMetrics $metrics = new RuntimeMetrics(),
 	) {
+		$this->resultCachePool = new MeteredResultCachePool($cachePool, $metrics);
 	}
 
 	public function getName(): string
@@ -69,7 +75,7 @@ class DoctrineResultCacheStrategy implements CachingStrategyInterface
 	 */
 	public function decorateQuery(AbstractQuery $query, string $cacheKey, ?int $ttl): void
 	{
-		$query->setResultCache($this->cachePool);
+		$query->setResultCache($this->resultCachePool);
 		$query->enableResultCache($ttl ?? $this->defaultTTL, $cacheKey);
 	}
 

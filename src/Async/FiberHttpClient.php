@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Async;
 
 use Fiber;
-use iikiti\CMS\Profiler\AsyncResponseDataCollector;
+use iikiti\CMS\Telemetry\RuntimeMetrics;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -16,7 +16,7 @@ final class FiberHttpClient
 		private readonly HttpClientInterface $client,
 		private readonly float $deadline,
 		private readonly FiberTaskRunner $fiberTaskRunner,
-		private readonly ?AsyncResponseDataCollector $profiler = null,
+		private readonly RuntimeMetrics $metrics = new RuntimeMetrics(),
 	) {
 	}
 
@@ -75,7 +75,7 @@ final class FiberHttpClient
 				min((float) $callerLimit, $remaining) :
 				$remaining;
 		}
-		$this->profiler?->recordHttpRequest();
+		$this->metrics->recordHttpRequest();
 		$startedAt = hrtime(true);
 		$response = null;
 		$status = null;
@@ -102,7 +102,7 @@ final class FiberHttpClient
 				}
 			}
 			try {
-				$this->profiler?->recordAsyncRequest(
+				$this->metrics->recordAsyncRequest(
 					$method,
 					$url,
 					$status,

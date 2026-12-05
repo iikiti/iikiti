@@ -6,13 +6,14 @@ namespace iikiti\CMS\Profiler;
 
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\ResponseFragmentFormat;
+use iikiti\CMS\Telemetry\RuntimeMetricsSinkInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\DataCollector\DataCollector;
 
 /** Profiler data for Fiber HTTP requests, API calls and composed controller responses. */
-final class AsyncResponseDataCollector extends DataCollector
+final class AsyncResponseDataCollector extends DataCollector implements RuntimeMetricsSinkInterface
 {
 	private const SENSITIVE_QUERY_COMPONENTS = ['token', 'auth', 'authorization', 'authentication', 'password', 'passwd', 'secret', 'signature', 'sig', 'key', 'credential', 'credentials', 'csrf', 'session'];
 
@@ -44,7 +45,7 @@ final class AsyncResponseDataCollector extends DataCollector
 		$this->data = $data;
 	}
 
-	public function recordFiberGroup(int $taskCount, float $workTimeMs, float $waitTimeMs, int $failures): void
+	public function recordFiberGroup(int $taskCount, float $workTimeMs, float $waitTimeMs, int $failures, int $capacity = 32): void
 	{
 		$data = $this->currentData();
 		$data['fiber_groups'][] = [
@@ -66,12 +67,29 @@ final class AsyncResponseDataCollector extends DataCollector
 		$this->data = $data;
 	}
 
+	public function recordCacheLookup(string $cache, bool $hit): void
+	{
+		if ('rendered_fragments' === $cache) {
+			$this->recordRenderedFragmentCache($hit);
+		}
+	}
+
 	public function recordRenderedFragmentCache(bool $hit): void
 	{
 		$data = $this->currentData();
 		$key = $hit ? 'render_cache_hits' : 'render_cache_misses';
 		$data[$key] = ($data[$key] ?? 0) + 1;
 		$this->data = $data;
+	}
+
+	/** @param array<string,int|float|bool|string> $attributes */
+	public function recordPluginCounter(string $pluginSlug, string $metric, int|float $value = 1, array $attributes = []): void
+	{
+	}
+
+	/** @param array<string,int|float|bool|string> $attributes */
+	public function recordPluginHistogram(string $pluginSlug, string $metric, float $value, array $attributes = []): void
+	{
 	}
 
 	public function collect(Request $request, Response $response, ?\Throwable $exception = null): void

@@ -150,7 +150,7 @@ final readonly class FirewallRequestSubscriber
 		}
 		$metadata['ip_action'] = $ipAction;
 		if ('block' === $ipAction) {
-			$this->denyStageOne($event, $request, $siteId, $clientIp, [new FirewallFinding('core:ip-block', 'Client IP matched a block rule.', FirewallAction::Deny)], $metadata, 'ip_block', Response::HTTP_FORBIDDEN, 'Request blocked by security policy.');
+			$this->denyStageOne($event, $request, $siteId, $clientIp, [new FirewallFinding('core:ip-block', 'Client IP matched a block rule.', FirewallAction::Deny)], $metadata, FirewallBlockReason::IpBlock, Response::HTTP_FORBIDDEN, 'Request blocked by security policy.');
 
 			return null;
 		}
@@ -161,12 +161,12 @@ final readonly class FirewallRequestSubscriber
 			$metadata['bot'] = $this->botSummary($bot);
 			if ('block' === $bot->action) {
 				$this->recordStrike($services, $clientIp, 'bot_block', $dos, $siteId);
-				$this->denyStageOne($event, $request, $siteId, $clientIp, $bot->findings, $metadata, 'bot_block', Response::HTTP_FORBIDDEN, 'Request blocked by security policy.');
+				$this->denyStageOne($event, $request, $siteId, $clientIp, $bot->findings, $metadata, FirewallBlockReason::BotBlock, Response::HTTP_FORBIDDEN, 'Request blocked by security policy.');
 
 				return null;
 			}
 			if ('challenge' === $bot->action && !$services->challenges->hasValidClearance($request, $policy->bots)) {
-				$this->dispatchSecurityEvent($request, $siteId, $clientIp, $bot->findings, FirewallAction::Deny, $metadata);
+				$this->dispatchSecurityEvent($request, $siteId, $clientIp, $bot->findings, FirewallAction::Deny, $metadata, null, FirewallBlockReason::BotChallenge);
 				$event->setResponse($services->challenges->challenge($request, $policy->bots, 'bot_challenge') ?? $this->denyResponse($request, 'Request blocked by security policy.', Response::HTTP_FORBIDDEN));
 
 				return null;
@@ -185,7 +185,7 @@ final readonly class FirewallRequestSubscriber
 			);
 			$this->recordStrike($services, $clientIp, 'dos', $dos, $siteId);
 			$message = Response::HTTP_REQUEST_ENTITY_TOO_LARGE === $structural->statusCode ? 'Request entity too large.' : 'Bad request.';
-			$this->denyStageOne($event, $request, $siteId, $clientIp, $findings, $metadata, 'dos_block', $structural->statusCode, $message);
+			$this->denyStageOne($event, $request, $siteId, $clientIp, $findings, $metadata, FirewallBlockReason::DosBlock, $structural->statusCode, $message);
 
 			return null;
 		}
@@ -210,7 +210,7 @@ final readonly class FirewallRequestSubscriber
 			$this->denyStageOne(
 				$event, $request, $siteId, $clientIp,
 				[new FirewallFinding($rejected->ruleId, 'Rate limit exceeded.', FirewallAction::Deny)],
-				$metadata, 'rate_limit', Response::HTTP_TOO_MANY_REQUESTS, 'Too many requests.', $rejected->toHeaders(),
+				$metadata, FirewallBlockReason::RateLimit, Response::HTTP_TOO_MANY_REQUESTS, 'Too many requests.', $rejected->toHeaders(),
 			);
 
 			return null;
@@ -221,7 +221,7 @@ final readonly class FirewallRequestSubscriber
 			$this->denyStageOne(
 				$event, $request, $siteId, $clientIp,
 				[new FirewallFinding('core:concurrency', 'Expensive route concurrency limit reached.', FirewallAction::Deny)],
-				$metadata, 'concurrency', Response::HTTP_TOO_MANY_REQUESTS, 'Too many requests.',
+				$metadata, FirewallBlockReason::Concurrency, Response::HTTP_TOO_MANY_REQUESTS, 'Too many requests.',
 				['Retry-After' => (string) self::RETRY_AFTER_SECONDS],
 			);
 
@@ -260,7 +260,7 @@ final readonly class FirewallRequestSubscriber
 			$this->dispatchSecurityEvent(
 				$request, $siteId, null,
 				[new FirewallFinding('core:inspection-limit', 'Request could not be fully inspected.', FirewallAction::Deny)],
-				FirewallAction::Deny, [],
+				FirewallAction::Deny, [], null, FirewallBlockReason::InspectionLimit,
 			);
 			$event->setResponse(new Response('Request could not be fully inspected.', Response::HTTP_REQUEST_ENTITY_TOO_LARGE));
 
@@ -275,7 +275,7 @@ final readonly class FirewallRequestSubscriber
 			$this->dispatchSecurityEvent(
 				$request, $siteId, null,
 				[new FirewallFinding('core:evaluation-failed', 'Firewall evaluation failed.', FirewallAction::Deny)],
-				FirewallAction::Deny, [],
+				FirewallAction::Deny, [], null, FirewallBlockReason::EvaluationFailed,
 			);
 			$event->setResponse(new Response('Request security inspection is unavailable.', Response::HTTP_SERVICE_UNAVAILABLE));
 
@@ -286,6 +286,7 @@ final readonly class FirewallRequestSubscriber
 		$this->dispatchSecurityEvent(
 			$request, $siteId, null,
 			$result->findings, $result->getAction(), $stage, $context->getSafeSummary(),
+			FirewallAction::Deny === $result->getAction() ? FirewallBlockReason::Rule : null,
 		);
 
 		if (FirewallAction::Deny === $result->getAction()) {
@@ -308,13 +309,13 @@ final readonly class FirewallRequestSubscriber
 		string $clientIp,
 		array $findings,
 		array $metadata,
-		string $reason,
+		FirewallBlockReason $reason,
 		int $status,
 		string $message,
 		array $headers = [],
 	): void {
-		$metadata['denied_by'] = $reason;
-		$this->dispatchSecurityEvent($request, $siteId, $clientIp, $findings, FirewallAction::Deny, $metadata);
+		$metadata['denied_by'] = $reason->value;
+		$this->dispatchSecurityEvent($request, $siteId, $clientIp, $findings, FirewallAction::Deny, $metadata, null, $reason);
 
 		$response = $this->denyResponse($request, $message, $status);
 		foreach ($headers as $name => $value) {
@@ -347,6 +348,7 @@ final readonly class FirewallRequestSubscriber
 		FirewallAction $action,
 		array $metadata,
 		?array $summary = null,
+		?FirewallBlockReason $reason = null,
 	): void {
 		$requestSummary = $summary ?? [
 			'method' => $request->getMethod(),
@@ -357,7 +359,7 @@ final readonly class FirewallRequestSubscriber
 
 		try {
 			$this->eventDispatcher->dispatch(
-				new FirewallSecurityEvent($findings, $action, $requestSummary, $metadata),
+				new FirewallSecurityEvent($findings, $action, $requestSummary, $metadata, $reason),
 				FirewallSecurityEvent::NAME,
 			);
 		} catch (\Throwable $exception) {

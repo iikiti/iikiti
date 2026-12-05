@@ -9,6 +9,7 @@ use iikiti\CMS\Async\FiberHttpClient;
 use iikiti\CMS\Async\FiberTaskRunner;
 use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
+use iikiti\CMS\Telemetry\RuntimeMetrics;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -121,7 +122,7 @@ final class AsyncResponseDataCollectorTest extends TestCase
 	{
 		$collector = new AsyncResponseDataCollector();
 		$client = new MockHttpClient(static fn (string $method, string $url): MockResponse => new MockResponse('ok'));
-		$runner = new FiberTaskRunner($client, $collector);
+		$runner = new FiberTaskRunner($client, new RuntimeMetrics([$collector]));
 
 		$runner->runDuring([
 			'header' => static fn (FiberHttpClient $http): string => $http->request('GET', 'https://example.test/header')->getContent(),
@@ -142,7 +143,7 @@ final class AsyncResponseDataCollectorTest extends TestCase
 		$client = new MockHttpClient(static function (): never {
 			throw new \Symfony\Component\HttpClient\Exception\TransportException('secret transport details');
 		});
-		$runner = new FiberTaskRunner($client, $collector);
+		$runner = new FiberTaskRunner($client, new RuntimeMetrics([$collector]));
 
 		try {
 			$runner->run([

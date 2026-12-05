@@ -10,6 +10,7 @@ use iikiti\CMS\Async\FiberTaskRunner;
 use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Security\GuestApiTokenManager;
+use iikiti\CMS\Telemetry\RuntimeMetrics;
 use iikiti\CMS\Tests\Support\Async\ControllableHttpClient;
 use iikiti\CMS\Tests\Support\Async\ControllableResponse;
 use iikiti\CMS\Web\BlockEditor\PublicPageApiProxy;
@@ -521,13 +522,14 @@ final class PublicPageApiProxyTest extends TestCase
 			return new MockResponse(self::fragment('@main' === $id ? '<p>Main region</p>' : '<header>Site header</header>', [], '@main' === $id ? 'main' : (string) $id));
 		});
 		$profiler = new AsyncResponseDataCollector();
-		$api = new BusinessApiClient($client, 'https://api.example.test', 'test', $profiler);
+		$metrics = new RuntimeMetrics([$profiler]);
+		$api = new BusinessApiClient($client, 'https://api.example.test', 'test', $metrics);
 		$proxy = new PublicPageApiProxy(
 			$api,
 			new ApiSessionTokenProvider($api),
-			new FiberTaskRunner($client, $profiler),
+			new FiberTaskRunner($client, $metrics),
 			new GuestApiTokenManager('test-secret'),
-			$profiler,
+			$metrics,
 		);
 
 		$response = $proxy->home(Request::create('https://www.example.test/'));

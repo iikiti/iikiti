@@ -11,6 +11,7 @@ use iikiti\CMS\Async\FiberTaskRunner;
 use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
 use iikiti\CMS\Profiler\RemoteDoctrineDataCollector;
+use iikiti\CMS\Telemetry\RuntimeMetrics;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -74,8 +75,9 @@ final class BusinessApiClientTest extends TestCase
 	{
 		$client = new MockHttpClient(static fn (): MockResponse => new MockResponse('{"id":9}'));
 		$profiler = new AsyncResponseDataCollector();
-		$api = new BusinessApiClient($client, 'https://api.example.test', 'test', $profiler);
-		$runner = new FiberTaskRunner($client, $profiler);
+		$metrics = new RuntimeMetrics([$profiler]);
+		$api = new BusinessApiClient($client, 'https://api.example.test', 'test', $metrics);
+		$runner = new FiberTaskRunner($client, $metrics);
 		$result = $runner->run([
 			'object' => static fn (FiberHttpClient $http): array => $api->requestAsync($http, 'GET', '/api/objects/9', 'token', query: ['page' => 2, 'access_token' => 'not-for-profiler']),
 		]);
@@ -117,12 +119,12 @@ final class BusinessApiClientTest extends TestCase
 			$client,
 			'https://api.example.test',
 			'dev',
-			$httpProfiler,
+			new RuntimeMetrics([$httpProfiler]),
 			queryDiagnostics: $diagnostics,
 			remoteDoctrineProfiler: $remoteProfiler,
 			symfonyProfiler: $symfonyProfiler,
 		);
-		$runner = new FiberTaskRunner($client, $httpProfiler);
+		$runner = new FiberTaskRunner($client, new RuntimeMetrics([$httpProfiler]));
 		$result = $runner->run([
 			'page' => static fn (FiberHttpClient $http): array => $api->requestAsync(
 				$http,
@@ -149,12 +151,12 @@ final class BusinessApiClientTest extends TestCase
 			$client,
 			'https://api.example.test',
 			'dev',
-			$httpProfiler,
+			new RuntimeMetrics([$httpProfiler]),
 			queryDiagnostics: new ProfilerQueryDiagnostics('shared-dev-secret'),
 			remoteDoctrineProfiler: $remoteProfiler,
 			symfonyProfiler: $symfonyProfiler,
 		);
-		$runner = new FiberTaskRunner($client, $httpProfiler);
+		$runner = new FiberTaskRunner($client, new RuntimeMetrics([$httpProfiler]));
 		$result = $runner->run([
 			'page' => static fn (FiberHttpClient $http): array => $api->requestAsync(
 				$http,
@@ -172,7 +174,7 @@ final class BusinessApiClientTest extends TestCase
 	{
 		$client = new MockHttpClient(static fn (): MockResponse => new MockResponse('{"items":[]}', ['http_code' => 201]));
 		$profiler = new AsyncResponseDataCollector();
-		$api = new BusinessApiClient($client, 'https://api.example.test', 'test', $profiler);
+		$api = new BusinessApiClient($client, 'https://api.example.test', 'test', new RuntimeMetrics([$profiler]));
 
 		$api->request('GET', '/api/objects', 'user-token', query: ['site' => 4, 'auth_token' => 'query-secret']);
 
@@ -196,7 +198,7 @@ final class BusinessApiClientTest extends TestCase
 	public function testNonSuccessResponseDoesNotExposeItsBody(): void
 	{
 		$profiler = new AsyncResponseDataCollector();
-		$api = new BusinessApiClient(new MockHttpClient(static fn (): MockResponse => new MockResponse('secret', ['http_code' => 403])), 'https://api.example.test', 'test', $profiler);
+		$api = new BusinessApiClient(new MockHttpClient(static fn (): MockResponse => new MockResponse('secret', ['http_code' => 403])), 'https://api.example.test', 'test', new RuntimeMetrics([$profiler]));
 
 		try {
 			$api->request('GET', '/api/admin/users', 'token');

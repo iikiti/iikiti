@@ -1,0 +1,18 @@
+parameters:
+    telemetry_default_false: false
+    telemetry_default_empty: ''
+    telemetry_default_otlp_endpoint: 'http://127.0.0.1:4318'
+    telemetry_default_timeout_ms: 250
+    telemetry_default_queue_interval: 30
+    telemetry_default_flush_interval: 15
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\Telemetry\:
+        resource: '../src/'
+        exclude:
+            - '../src/TelemetryBundle.php'
+            - '../src/Entity/'

@@ -20,6 +20,7 @@ final class FirewallSecurityEvent extends Event
 		public readonly FirewallAction $action,
 		public readonly array $requestSummary,
 		public readonly array $stageMetadata = [],
+		public readonly ?FirewallBlockReason $reason = null,
 	) {
 	}
 }

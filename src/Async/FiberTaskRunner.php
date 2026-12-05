@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Async;
 
 use Fiber;
-use iikiti\CMS\Profiler\AsyncResponseDataCollector;
+use iikiti\CMS\Telemetry\RuntimeMetrics;
 use Symfony\Component\HttpClient\Exception\TimeoutException;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -19,7 +19,7 @@ final class FiberTaskRunner
 
 	public function __construct(
 		private readonly HttpClientInterface $httpClient,
-		private readonly ?AsyncResponseDataCollector $profiler = null,
+		private readonly RuntimeMetrics $metrics = new RuntimeMetrics(),
 	) {
 	}
 
@@ -145,7 +145,7 @@ final class FiberTaskRunner
 			throw new \InvalidArgumentException('The Fiber task group timeout must be positive.');
 		}
 		$deadline = microtime(true) + $timeoutSeconds;
-		$client = new FiberHttpClient($this->httpClient, $deadline, $this, $this->profiler);
+		$client = new FiberHttpClient($this->httpClient, $deadline, $this, $this->metrics);
 		/** @var array<string,\Fiber<mixed,mixed,mixed,mixed>> $fibers */
 		$fibers = [];
 		/** @var array<string,ResponseInterface> $pending */
@@ -368,7 +368,7 @@ final class FiberTaskRunner
 			$pendingByObjectId = [];
 			$pendingPromises = [];
 		}
-		$this->profiler?->recordFiberGroup(count($tasks), $workTimeMs, $primeTimeMs + ((hrtime(true) - $waitStartedAt) / 1_000_000), count($errors));
+		$this->metrics->recordFiberGroup(count($tasks), $workTimeMs, $primeTimeMs + ((hrtime(true) - $waitStartedAt) / 1_000_000), count($errors), self::MAX_TASKS);
 
 		if (null !== $workException) {
 			throw $workException;

@@ -6,7 +6,7 @@ namespace iikiti\CMS\Response\Composition;
 
 use Dom\DocumentFragment;
 use iikiti\CMS\Async\FiberTaskRunner;
-use iikiti\CMS\Profiler\AsyncResponseDataCollector;
+use iikiti\CMS\Telemetry\RuntimeMetrics;
 use Jimbo2150\CssIndexedDom\IndexedDocumentFragment;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,7 +16,7 @@ final class ControllerResponseComposer
 {
 	public function __construct(
 		private readonly FiberTaskRunner $fiberTaskRunner,
-		private readonly ?AsyncResponseDataCollector $profiler = null,
+		private readonly RuntimeMetrics $metrics = new RuntimeMetrics(),
 	) {
 	}
 
@@ -36,7 +36,7 @@ final class ControllerResponseComposer
 
 			return 0 !== $cmp ? $cmp : $left['sequence'] <=> $right['sequence'];
 		});
-		$this->profiler?->recordComposition($plan->format, count($fragments));
+		$this->metrics->recordComposition($plan->format, count($fragments));
 
 		return match ($plan->format) {
 			ResponseFragmentFormat::Html => $this->htmlResponse($plan, $fragments),

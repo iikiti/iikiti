@@ -13,13 +13,13 @@ use iikiti\CMS\Async\Promise;
 use iikiti\CMS\Cache\Tag\EdgeCacheMetadata;
 use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Filters\InlineAssetMinificationOptions;
-use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use iikiti\CMS\Registry\RouteContextClassifier;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
 use iikiti\CMS\Security\GuestApiTokenManager;
 use iikiti\CMS\Security\IntranetLoginRedirectResolver;
 use iikiti\CMS\Security\TargetPathStorage;
+use iikiti\CMS\Telemetry\RuntimeMetrics;
 use iikiti\CMS\Web\Template\HttpErrorPageRenderer;
 use Jimbo2150\CssIndexedDom\IndexedHtmlDocument;
 use Psr\Log\LoggerInterface;
@@ -40,7 +40,7 @@ final readonly class PublicPageApiProxy
 		private ApiSessionTokenProvider $sessionTokens,
 		private FiberTaskRunner $tasks,
 		private GuestApiTokenManager $guestTokens,
-		private ?AsyncResponseDataCollector $profiler = null,
+		private RuntimeMetrics $metrics = new RuntimeMetrics(),
 		private ?LoggerInterface $logger = null,
 		private ?HttpErrorPageRenderer $errorPages = null,
 		?RouteContextClassifier $routeClassifier = null,
@@ -269,7 +269,7 @@ final readonly class PublicPageApiProxy
 				}
 			}
 			try {
-				$this->profiler?->recordComposition('html-dom', count($manifest['fragments']));
+				$this->metrics->recordComposition('html-dom', count($manifest['fragments']));
 			} catch (\Throwable) {
 			}
 

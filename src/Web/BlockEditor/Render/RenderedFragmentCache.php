@@ -10,7 +10,7 @@ use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Object\UserGroup;
-use iikiti\CMS\Profiler\AsyncResponseDataCollector;
+use iikiti\CMS\Telemetry\RuntimeMetrics;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -29,7 +29,7 @@ final class RenderedFragmentCache
 		private readonly Security $security,
 		#[Autowire('%iikiti_cache.rendered_fragment_ttl%')]
 		private readonly int $ttl = 300,
-		private readonly ?AsyncResponseDataCollector $profiler = null,
+		private readonly RuntimeMetrics $metrics = new RuntimeMetrics(),
 		private readonly ?LoggerInterface $logger = null,
 		private readonly ?PublishedContentContext $publishedContext = null,
 		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
@@ -87,7 +87,7 @@ final class RenderedFragmentCache
 			});
 
 			if (null !== $attempt->result) {
-				$this->profiler?->recordRenderedFragmentCache(false);
+				$this->metrics->recordCacheLookup('rendered_fragments', false);
 				$this->requestCacheTags?->merge(EdgeCacheMetadata::fromArray($value['edge']));
 
 				return $attempt->result;
@@ -95,7 +95,7 @@ final class RenderedFragmentCache
 
 			$cached = $this->validValue($value);
 			if (null !== $cached) {
-				$this->profiler?->recordRenderedFragmentCache(true);
+				$this->metrics->recordCacheLookup('rendered_fragments', true);
 				$this->requestCacheTags?->merge($cached['edge']);
 
 				return ['html' => $cached['html'], 'styles' => $cached['styles']];
@@ -108,7 +108,7 @@ final class RenderedFragmentCache
 			}
 			if (null !== $attempt->result) {
 				$this->logger?->warning('Rendered fragment cache write failed; using rendered output.', ['exception' => $exception]);
-				$this->profiler?->recordRenderedFragmentCache(false);
+				$this->metrics->recordCacheLookup('rendered_fragments', false);
 				if (null !== $attempt->tags) {
 					$this->requestCacheTags?->merge($attempt->tags);
 				}
@@ -118,7 +118,7 @@ final class RenderedFragmentCache
 			$this->logger?->warning('Rendered fragment cache read failed; rendering without cache.', ['exception' => $exception]);
 		}
 
-		$this->profiler?->recordRenderedFragmentCache(false);
+		$this->metrics->recordCacheLookup('rendered_fragments', false);
 		$tags = new RenderCacheTagCollector();
 		$result = $render($tags);
 		$this->requestCacheTags?->merge($tags);
