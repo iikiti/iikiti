@@ -129,9 +129,6 @@ class PermissionChecker
 		$groups = $groupRepo->findBy(['id' => $groupIds], null, null, null, ['filterBySite' => false]);
 
 		foreach ($groups as $group) {
-			if (!$group instanceof UserGroup) {
-				continue;
-			}
 			$groupSiteId = (int) $group->getSiteId();
 			// Site-scoped groups can only grant permissions within their own site
 			// and can never grant permissions on global-protected entity types.

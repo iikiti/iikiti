@@ -208,7 +208,7 @@ class UserGroupMembershipService implements ResetInterface
 				$this->auditLogger?->log('joined_group', 'UserGroup', $groupId, extraContext: [
 					'user_id' => $userId,
 					'source' => self::SOURCE_MANUAL,
-				]);
+				], summary: sprintf('Added user #%d to group #%d', $userId, $groupId));
 			}
 		}
 
@@ -243,7 +243,7 @@ class UserGroupMembershipService implements ResetInterface
 			$this->auditLogger?->log('left_group', 'UserGroup', $groupId, extraContext: [
 				'user_id' => $userId,
 				'source' => self::SOURCE_MANUAL,
-			]);
+			], summary: sprintf('Removed user #%d from group #%d', $userId, $groupId));
 		}
 
 		$remaining = (int) $this->connection->fetchOne(

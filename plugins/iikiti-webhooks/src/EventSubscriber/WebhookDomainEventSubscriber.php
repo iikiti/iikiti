@@ -173,8 +173,13 @@ final class WebhookDomainEventSubscriber implements EventSubscriberInterface
 		$this->dispatchWorkflowEvent('workflow.initialized', $event);
 	}
 
-	public function onWorkflowCompleted(WorkflowEvent $event): void
+	public function onWorkflowCompleted(object $event): void
 	{
+		// Symfony's workflow component also dispatches CompletedEvent under 'workflow.completed'.
+		if (!$event instanceof WorkflowEvent) {
+			return;
+		}
+
 		$this->dispatchWorkflowEvent('workflow.completed', $event);
 	}
 

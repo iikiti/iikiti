@@ -26,7 +26,7 @@ final class BusinessApiException extends \RuntimeException
 		$safe = [];
 		foreach ($headers as $name => $values) {
 			$name = strtolower($name);
-			if (!in_array($name, ['allow', 'retry-after'], true)) {
+			if (!in_array($name, ['allow', 'retry-after', 'x-iikiti-login-url'], true)) {
 				continue;
 			}
 			$value = implode(', ', array_filter($values, 'is_string'));

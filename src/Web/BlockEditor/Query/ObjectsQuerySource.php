@@ -160,6 +160,30 @@ final class ObjectsQuerySource implements QuerySourceInterface
 				setParameter('site', $siteId);
 		}
 
+		// Pre-LIMIT section access filter for Page queries so restricted pages
+		// do not truncate LIMIT N results or cause per-row N+1 checks.
+		if ('page' === strtolower($objType) && null !== $this->sectionAccessEvaluator) {
+			$currentSite = SiteRegistry::hasCurrent() ?
+				SiteRegistry::getCurrent() :
+				(null !== $siteId && $siteId > 0 ? $this->em->find(\iikiti\CMS\Entity\Object\Site::class, $siteId) : null);
+			$viewer = $this->principalResolver?->resolveAuthenticatedUser();
+			$accessFilter = $this->sectionAccessEvaluator->getPageAccessFilterForDql(
+				$viewer,
+				$currentSite instanceof \iikiti\CMS\Entity\Object\Site ? $currentSite : null,
+				$siteId,
+			);
+			if ('allow_list' === $accessFilter['mode']) {
+				if ([] === $accessFilter['ids']) {
+					return [];
+				}
+				$qb->andWhere('o.id IN (:iikiti_sec_allowed)')->
+					setParameter('iikiti_sec_allowed', $accessFilter['ids']);
+			} elseif ('deny_list' === $accessFilter['mode'] && [] !== $accessFilter['ids']) {
+				$qb->andWhere('o.id NOT IN (:iikiti_sec_denied)')->
+					setParameter('iikiti_sec_denied', $accessFilter['ids']);
+			}
+		}
+
 		// Whitelisted column + taxonomy filters.
 		$param = 0;
 		foreach ($definition->getFilters() as $filter) {

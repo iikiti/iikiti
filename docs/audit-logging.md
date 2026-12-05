@@ -180,6 +180,12 @@ The Audit Log screen lists top-level events. Clicking a row opens the detail
 dialog with the initiating user (name and id), the time, the action and object,
 and every sub-event step.
 
+## Streaming Export & Tenant Isolation
+
+- `audit_log_entries.site_id` records the active site (`0` = global); site-scoped `ROLE_ADMIN` users can view and export only their current site's rows, while global admins (`ROLE_SUPER_ADMIN` / `ROLE_SYSTEM`) can query and export across all sites.
+- **Admin API**: `GET /api/admin/audit-logs/export?format=ndjson|csv&bundle=1&from=...&to=...` (requires `ROLE_ADMIN` + Sudo Mode, rate-limited at 10/min, concurrency-locked, 100k sync row cap, SHA-256 manifest `.tar.gz` bundle, CSV formula neutralization, and sensitive URI/key redaction).
+- **CLI**: `php bin/console iikiti:audit:export --format=ndjson --output=/path/audit.ndjson --manifest=/path/audit.manifest.json`. See [`intranet.md`](intranet.md).
+
 ## Non-DbObject Entities & Registered Tables
 
 - **Doctrine ORM entities**: `AuditSubscriber` extracts numeric IDs (or non-numeric/composite keys into `context.record_key`) and redacted, size-capped (4 KB) field snapshots/changesets for standalone non-`DbObject` entities. Tables with `TableAuditPolicy::DISABLED` in `TableRegistry` are skipped in O(1).

@@ -16,10 +16,13 @@ use iikiti\CMS\Registry\RouteContextClassifier;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
 use iikiti\CMS\Security\GuestApiTokenManager;
+use iikiti\CMS\Security\IntranetLoginRedirectResolver;
+use iikiti\CMS\Security\TargetPathStorage;
 use iikiti\CMS\Web\Template\HttpErrorPageRenderer;
 use Jimbo2150\CssIndexedDom\IndexedHtmlDocument;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -39,6 +42,8 @@ final readonly class PublicPageApiProxy
 		private ?LoggerInterface $logger = null,
 		private ?HttpErrorPageRenderer $errorPages = null,
 		?RouteContextClassifier $routeClassifier = null,
+		private ?TargetPathStorage $targetPathStorage = null,
+		private ?IntranetLoginRedirectResolver $loginRedirectResolver = null,
 	) {
 		$this->routeClassifier = $routeClassifier ?? new RouteContextClassifier();
 	}
@@ -259,6 +264,8 @@ final readonly class PublicPageApiProxy
 				];
 			} elseif (true === ($rawManifest['restricted'] ?? false)) {
 				$request->attributes->set('_iikiti_restricted_response', true);
+				$responseHeaders['CDN-Cache-Control'] = 'private, no-store';
+				$responseHeaders['Vary'] = 'Cookie, Authorization, X-AUTH-TOKEN';
 				$responseHeaders['X-Robots-Tag'] = 'noindex, nofollow';
 			}
 
@@ -276,7 +283,7 @@ final readonly class PublicPageApiProxy
 				'api_host' => parse_url($this->api->getBaseUrl(), PHP_URL_HOST),
 			]);
 
-			return $this->failureResponse($exception);
+			return $this->failureResponse($exception, $request);
 		}
 	}
 
@@ -837,11 +844,30 @@ final readonly class PublicPageApiProxy
 		return $html;
 	}
 
-	private function failureResponse(\Throwable $exception): Response
+	private function failureResponse(\Throwable $exception, ?Request $request = null): Response
 	{
 		for ($failure = $exception; null !== $failure; $failure = $failure->getPrevious()) {
 			if ($failure instanceof BusinessApiException && $failure->statusCode >= 400 && $failure->statusCode <= 599) {
-				return $this->renderError($failure->statusCode, $failure->responseHeaders);
+				$headers = $failure->responseHeaders;
+				$loginUrl = $headers['x-iikiti-login-url'] ?? null;
+				unset($headers['x-iikiti-login-url']);
+
+				if (
+					Response::HTTP_UNAUTHORIZED === $failure->statusCode &&
+					\is_string($loginUrl) &&
+					true === $this->loginRedirectResolver?->isSafeInternalLoginUrl($loginUrl)
+				) {
+					if (null !== $request && $request->hasSession()) {
+						$this->targetPathStorage?->store($request->getRequestUri());
+					}
+
+					return new RedirectResponse($loginUrl, Response::HTTP_FOUND, [
+						'Cache-Control' => 'private, no-store',
+						'Vary' => 'Cookie, Authorization, X-AUTH-TOKEN',
+					]);
+				}
+
+				return $this->renderError($failure->statusCode, $headers);
 			}
 		}
 

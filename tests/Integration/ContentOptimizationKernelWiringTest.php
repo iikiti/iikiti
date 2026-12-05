@@ -101,8 +101,10 @@ final class ContentOptimizationKernelWiringTest extends KernelTestCase
 		$connection = \Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
 		$connection->executeStatement('CREATE TABLE object_lookup (id INTEGER PRIMARY KEY, type TEXT NOT NULL, site_id INTEGER NOT NULL, page_path TEXT NULL, is_published BOOLEAN NULL, unpublish_at TEXT NULL)');
 		$connection->executeStatement('CREATE TABLE object_properties (object_id INTEGER NOT NULL, name TEXT NOT NULL, value TEXT, secret BOOLEAN NOT NULL DEFAULT 0)');
-		$connection->executeStatement("INSERT INTO object_lookup (id, type, site_id) VALUES (1, 'page', 5), (2, 'page', 5), (3, 'page', 9), (4, 'template', 5)");
-		$connection->executeStatement("INSERT INTO object_properties (object_id, name, value, secret) VALUES (1, 'slug', '\"about\"', 0), (1, 'settings', '{\"iikiti_content_optimization_robots_index\":\"index\"}', 0), (2, 'slug', '\"secret-page\"', 1), (2, 'slug', '\"contact\"', 0), (3, 'slug', '\"other-site\"', 0)");
+		$connection->executeStatement('CREATE TABLE section_effective_access (object_id INTEGER PRIMARY KEY, effective_mode TEXT NOT NULL)');
+		$connection->executeStatement("INSERT INTO object_lookup (id, type, site_id) VALUES (1, 'page', 5), (2, 'page', 5), (3, 'page', 9), (4, 'template', 5), (5, 'page', 5)");
+		$connection->executeStatement("INSERT INTO section_effective_access (object_id, effective_mode) VALUES (5, 'restricted')");
+		$connection->executeStatement("INSERT INTO object_properties (object_id, name, value, secret) VALUES (1, 'slug', '\"about\"', 0), (1, 'settings', '{\"iikiti_content_optimization_robots_index\":\"index\"}', 0), (2, 'slug', '\"secret-page\"', 1), (2, 'slug', '\"contact\"', 0), (3, 'slug', '\"other-site\"', 0), (5, 'slug', '\"intranet-only\"', 0)");
 
 		$em = self::createStub(\Doctrine\ORM\EntityManagerInterface::class);
 		$em->method('getConnection')->willReturn($connection);

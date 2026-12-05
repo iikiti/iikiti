@@ -106,7 +106,7 @@ final readonly class SiteIntranetConfigController
 			$this->sectionAccessManager->rebuildAllForSite((int) $site->getId());
 		}
 
-		$this->auditLogger?->log('intranet_config_updated', 'Site', $site->getId(), $before->toArray(), $after->toArray());
+		$this->auditLogger?->log('intranet_config_updated', 'Site', $site->getId(), $before->toArray(), $after->toArray(), summary: sprintf('Updated intranet settings for site #%d', (int) $site->getId()));
 
 		return new JsonResponse($after->toArray());
 	}

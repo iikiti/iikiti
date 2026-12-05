@@ -51,7 +51,7 @@ final readonly class IntranetLocalLoginListener
 			$this->auditLogger?->log('break_glass_login', 'User', $user->getId(), extraContext: [
 				'site_id' => $site->getId(),
 				'username' => $user->getUserIdentifier(),
-			]);
+			], summary: sprintf('Break-glass local login by %s on site #%d', $user->getUserIdentifier(), (int) $site->getId()));
 
 			return;
 		}

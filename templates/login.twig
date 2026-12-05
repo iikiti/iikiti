@@ -78,7 +78,7 @@
 				{% endif %}
 				{% if option.scriptUrl and option.scriptUrl not in loaded_scripts %}
 					{% set loaded_scripts = loaded_scripts|merge([option.scriptUrl]) %}
-					<script type="module" src="{{ option.scriptUrl }}" nonce="{{ csp_nonce() }}"></script>
+					<script type="module" src="{{ option.scriptUrl }}"></script>
 				{% endif %}
 			{% endfor %}
 		</section>

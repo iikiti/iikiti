@@ -60,7 +60,8 @@ class TargetPathStorage
 			return false;
 		}
 
-		$pathOnly = strtolower((string) (parse_url($path, PHP_URL_PATH) ?: $path));
+		$parsedPath = parse_url($path, PHP_URL_PATH);
+		$pathOnly = strtolower(is_string($parsedPath) && '' !== $parsedPath ? $parsedPath : $path);
 		foreach (['/login', '/logout', '/api/auth/'] as $disallowedPrefix) {
 			if ($pathOnly === rtrim($disallowedPrefix, '/') || str_starts_with($pathOnly, $disallowedPrefix)) {
 				return false;

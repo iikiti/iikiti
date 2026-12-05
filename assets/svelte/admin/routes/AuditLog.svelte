@@ -23,6 +23,15 @@
 	let loading = $state(true);
 	let error: string | null = $state(null);
 
+	let filterFrom = $state('');
+	let filterTo = $state('');
+	let filterAction = $state('');
+	let filterSearch = $state('');
+	let exportFormat = $state<'ndjson' | 'csv'>('ndjson');
+	let exportBundle = $state(true);
+	let exporting = $state(false);
+	let exportError: string | null = $state(null);
+
 	const columns = [
 		{ key: 'summary', label: 'Event' },
 		{ key: 'username', label: 'User' },
@@ -83,8 +92,57 @@
 		window.location.hash = LIST_PATH;
 	}
 
+	function activeFilterParams(): Record<string, string> {
+		const params: Record<string, string> = {};
+		if (filterFrom.trim()) params.from = filterFrom.trim();
+		if (filterTo.trim()) params.to = filterTo.trim();
+		if (filterAction.trim()) params.action = filterAction.trim();
+		if (filterSearch.trim()) params.search = filterSearch.trim();
+		return params;
+	}
+
 	async function loadList() {
-		logs = await api.getAuditLogs();
+		logs = await api.getAuditLogs(activeFilterParams());
+	}
+
+	async function exportAuditLog() {
+		exporting = true;
+		exportError = null;
+		try {
+			const url = api.buildAuditLogExportUrl({
+				...activeFilterParams(),
+				format: exportFormat,
+				bundle: exportBundle ? '1' : '0',
+			});
+			const headers: Record<string, string> = typeof api.getHeaders === 'function' ? api.getHeaders() : {};
+			delete headers['Content-Type'];
+			if (!headers['X-AUTH-TOKEN'] && api.token) {
+				headers['X-AUTH-TOKEN'] = api.token;
+			}
+			const resp = await fetch(url, { headers });
+			if (!resp.ok) {
+				const body = await resp.json().catch(() => ({}));
+				if (resp.status === 403 && (body?.code === 'reauthentication_required' || body?.reauthUrl)) {
+					if (typeof api.handleReauthenticationRequired === 'function') {
+						api.handleReauthenticationRequired(body);
+					}
+				}
+				throw new Error(body?.error ?? body?.title ?? body?.message ?? `Export failed (HTTP ${resp.status})`);
+			}
+			const blob = await resp.blob();
+			const dlUrl = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = dlUrl;
+			a.download = exportBundle ? `audit-log.tar.gz` : `audit-log.${exportFormat}`;
+			document.body.appendChild(a);
+			a.click();
+			a.remove();
+			URL.revokeObjectURL(dlUrl);
+		} catch (e: any) {
+			exportError = e.message ?? 'Audit log export failed';
+		} finally {
+			exporting = false;
+		}
 	}
 
 	async function loadEntry(entryId: string) {
@@ -175,5 +233,40 @@
 		{/if}
 	</section>
 {:else if logs}
+	<div class="admin-card p-4 mb-4 flex flex-wrap items-end gap-3">
+		<label class="flex flex-col text-xs gap-1">
+			<span>From (ISO)</span>
+			<input type="text" class="admin-input" placeholder="2026-12-01T00:00:00Z" bind:value={filterFrom} />
+		</label>
+		<label class="flex flex-col text-xs gap-1">
+			<span>To (ISO)</span>
+			<input type="text" class="admin-input" placeholder="2026-12-31T23:59:59Z" bind:value={filterTo} />
+		</label>
+		<label class="flex flex-col text-xs gap-1">
+			<span>Action</span>
+			<input type="text" class="admin-input" placeholder="e.g. logged_in" bind:value={filterAction} />
+		</label>
+		<label class="flex flex-col text-xs gap-1">
+			<span>Search</span>
+			<input type="text" class="admin-input" placeholder="Summary or username" bind:value={filterSearch} />
+		</label>
+		<button type="button" class="admin-btn" onclick={load}>Filter</button>
+		<div class="ml-auto flex items-center gap-2">
+			<select class="admin-input" bind:value={exportFormat} aria-label="Export format">
+				<option value="ndjson">NDJSON</option>
+				<option value="csv">CSV</option>
+			</select>
+			<label class="flex items-center gap-1 text-xs">
+				<input type="checkbox" bind:checked={exportBundle} />
+				<span>SHA-256 bundle (.tar.gz)</span>
+			</label>
+			<button type="button" class="admin-btn admin-btn-primary" disabled={exporting} onclick={exportAuditLog}>
+				{exporting ? 'Exporting…' : 'Export'}
+			</button>
+		</div>
+	</div>
+	{#if exportError}
+		<div class="mb-4 text-sm text-danger">{exportError}</div>
+	{/if}
 	<DataTable data={logs} {columns} onRowClick={openEntry} />
 {/if}

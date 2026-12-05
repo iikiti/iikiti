@@ -62,7 +62,7 @@ final readonly class PublicPageRenderController
 		}
 		$renderRequest = $this->renderRequest($request, '/');
 
-		return $this->response($this->pageRendering->render($renderRequest, home: true));
+		return $this->response($this->pageRendering->render($renderRequest, home: true), $this->isCurrentSiteIntranet());
 	}
 
 	#[Route('/api/public/render/pages/{slug}', name: 'api_public_render_page', requirements: ['slug' => '[\w\d_-]+'], methods: ['GET', 'HEAD'])]
@@ -70,6 +70,9 @@ final readonly class PublicPageRenderController
 	{
 		$this->assertPublicRenderAccess($request);
 		$page = $this->loadAuthorizedPage($slug);
+		if ($page instanceof JsonResponse) {
+			return $page;
+		}
 
 		$renderRequest = $this->renderRequest($request, '/'.$slug);
 
@@ -80,7 +83,11 @@ final readonly class PublicPageRenderController
 	public function byPath(Request $request): JsonResponse
 	{
 		$this->assertPublicRenderAccess($request);
-		[$rawPath, $object] = $this->loadAuthorizedByPath($request);
+		$resolved = $this->loadAuthorizedByPath($request);
+		if ($resolved instanceof JsonResponse) {
+			return $resolved;
+		}
+		[$rawPath, $object] = $resolved;
 
 		return $this->response(
 			$this->pageRendering->render($this->renderRequest($request, '/'.$rawPath, stripByPathParam: true), $object),
@@ -92,7 +99,11 @@ final readonly class PublicPageRenderController
 	public function byPathManifest(Request $request): JsonResponse
 	{
 		$this->assertPublicRenderAccess($request);
-		[$rawPath, $object] = $this->loadAuthorizedByPath($request);
+		$resolved = $this->loadAuthorizedByPath($request);
+		if ($resolved instanceof JsonResponse) {
+			return $resolved;
+		}
+		[$rawPath, $object] = $resolved;
 
 		return $this->manifest($request, '/'.$rawPath, $object, stripByPathParam: true);
 	}
@@ -101,7 +112,11 @@ final readonly class PublicPageRenderController
 	public function byPathFragment(Request $request, string $kind): JsonResponse
 	{
 		$this->assertPublicRenderAccess($request);
-		[$rawPath, $object] = $this->loadAuthorizedByPath($request);
+		$resolved = $this->loadAuthorizedByPath($request);
+		if ($resolved instanceof JsonResponse) {
+			return $resolved;
+		}
+		[$rawPath, $object] = $resolved;
 
 		return $this->fragment($request, '/'.$rawPath, $kind, $object, stripByPathParam: true);
 	}
@@ -122,6 +137,9 @@ final readonly class PublicPageRenderController
 	{
 		$this->assertPublicRenderAccess($request);
 		$page = $this->loadAuthorizedPage($slug);
+		if ($page instanceof JsonResponse) {
+			return $page;
+		}
 
 		return $this->manifest($request, '/'.$slug, $page);
 	}
@@ -142,6 +160,9 @@ final readonly class PublicPageRenderController
 	{
 		$this->assertPublicRenderAccess($request);
 		$page = $this->loadAuthorizedPage($slug);
+		if ($page instanceof JsonResponse) {
+			return $page;
+		}
 
 		return $this->fragment($request, '/'.$slug, $kind, $page);
 	}
@@ -301,11 +322,12 @@ final readonly class PublicPageRenderController
 	{
 		$renderRequest = $this->renderRequest($request, $path, stripByPathParam: $stripByPathParam);
 		$manifest = $this->pageRendering->renderManifest($renderRequest, $page, $home);
-		$restricted = null !== $page && $this->isRestrictedPage($page);
+		$restricted = null !== $page ? $this->isRestrictedPage($page) : $this->isCurrentSiteIntranet();
 		$manifest['restricted'] = $restricted;
 		$this->copyRenderProfilerContext($renderRequest, $request);
 		$headers = ['Cache-Control' => 'private, no-store'];
 		if ($restricted) {
+			$headers['Vary'] = 'Cookie, Authorization, X-AUTH-TOKEN';
 			$headers['X-Robots-Tag'] = 'noindex, nofollow';
 		}
 
@@ -364,6 +386,7 @@ final readonly class PublicPageRenderController
 	{
 		$headers = ['Cache-Control' => 'private, no-store'];
 		if ($restricted) {
+			$headers['Vary'] = 'Cookie, Authorization, X-AUTH-TOKEN';
 			$headers['X-Robots-Tag'] = 'noindex, nofollow';
 		}
 
@@ -376,35 +399,111 @@ final readonly class PublicPageRenderController
 		);
 	}
 
-	private function loadAuthorizedPage(string $slug): DbObject
+	private function loadAuthorizedPage(string $slug): DbObject|JsonResponse
 	{
 		$page = null !== $this->routeResolver ?
 			$this->routeResolver->resolve($slug) :
 			$this->pages->findOneByProperty('slug', $slug);
 		if (!$page instanceof DbObject) {
+			if (null !== ($loginDenied = $this->checkIntranetUnauthenticatedMiss())) {
+				return $loginDenied;
+			}
 			throw new NotFoundHttpException(sprintf('Page "%s" not found.', $slug));
 		}
-		$user = $this->security->getUser();
-		$this->accessGuard?->assertCanViewOrNotFound($user instanceof User ? $user : null, $page);
+		if (null !== ($denied = $this->checkObjectAccess($page))) {
+			return $denied;
+		}
 
 		return $page;
 	}
 
 	/**
-	 * @return array{0:string,1:DbObject}
+	 * @return array{0:string,1:DbObject}|JsonResponse
 	 */
-	private function loadAuthorizedByPath(Request $request): array
+	private function loadAuthorizedByPath(Request $request): array|JsonResponse
 	{
 		$rawPath = trim($request->query->get('path', ''), '/');
 		$object = '' !== $rawPath ? $this->routeResolver?->resolve($rawPath) : null;
 		if (!$object instanceof DbObject) {
+			if (null !== ($loginDenied = $this->checkIntranetUnauthenticatedMiss())) {
+				return $loginDenied;
+			}
 			throw new NotFoundHttpException(sprintf('Content at "%s" not found.', $rawPath));
 		}
-
-		$user = $this->security->getUser();
-		$this->accessGuard?->assertCanViewOrNotFound($user instanceof User ? $user : null, $object);
+		if (null !== ($denied = $this->checkObjectAccess($object))) {
+			return $denied;
+		}
 
 		return [$rawPath, $object];
+	}
+
+	private function checkObjectAccess(DbObject $object): ?JsonResponse
+	{
+		$user = $this->security->getUser();
+		$authenticatedUser = $user instanceof User ? $user : null;
+		$site = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
+
+		if (null !== $this->accessGuard) {
+			if ($this->accessGuard->isPublishedAt($object)) {
+				$decision = $this->accessGuard->evaluateSectionAccess($authenticatedUser, $object, $site);
+				if (SectionAccessDecision::REQUIRE_LOGIN === $decision) {
+					return $this->buildLoginRequiredResponse($site);
+				}
+				if (SectionAccessDecision::DENY_FORBIDDEN === $decision) {
+					return new JsonResponse(
+						['message' => 'You do not have access to this section.'],
+						Response::HTTP_FORBIDDEN,
+						['Cache-Control' => 'private, no-store', 'Vary' => 'Cookie, Authorization, X-AUTH-TOKEN'],
+					);
+				}
+
+				return null;
+			}
+
+			if (null !== ($loginDenied = $this->checkIntranetUnauthenticatedMiss())) {
+				return $loginDenied;
+			}
+			$this->accessGuard->assertCanViewOrNotFound($authenticatedUser, $object, $site);
+		}
+
+		return null;
+	}
+
+	private function checkIntranetUnauthenticatedMiss(): ?JsonResponse
+	{
+		$user = $this->security->getUser();
+		if ($user instanceof User) {
+			return null;
+		}
+		$site = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
+		$config = \iikiti\CMS\Value\IntranetSiteConfig::fromSite($site);
+		if ($config->isIntranetMode() && $config->requireLoginRedirect) {
+			return $this->buildLoginRequiredResponse($site);
+		}
+
+		return null;
+	}
+
+	private function buildLoginRequiredResponse(?\iikiti\CMS\Entity\Object\Site $site): JsonResponse
+	{
+		$loginUrl = $this->loginRedirectResolver?->resolveLoginUrl($site) ?? '/login';
+
+		return new JsonResponse(
+			['message' => 'Authentication required.', 'loginUrl' => $loginUrl],
+			Response::HTTP_UNAUTHORIZED,
+			[
+				'Cache-Control' => 'private, no-store',
+				'Vary' => 'Cookie, Authorization, X-AUTH-TOKEN',
+				'X-Iikiti-Login-Url' => $loginUrl,
+			],
+		);
+	}
+
+	private function isCurrentSiteIntranet(): bool
+	{
+		$site = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
+
+		return \iikiti\CMS\Value\IntranetSiteConfig::fromSite($site)->isIntranetMode();
 	}
 
 	private function checkSiteDefaultAccess(): ?JsonResponse
@@ -418,17 +517,7 @@ final readonly class PublicPageRenderController
 		$decision = $this->sectionAccessEvaluator->evaluateSiteDefault($authenticatedUser, $site);
 
 		if (SectionAccessDecision::REQUIRE_LOGIN === $decision) {
-			$loginUrl = $this->loginRedirectResolver?->resolveLoginUrl($site) ?? '/login';
-
-			return new JsonResponse(
-				['message' => 'Authentication required.', 'loginUrl' => $loginUrl],
-				Response::HTTP_UNAUTHORIZED,
-				[
-					'Cache-Control' => 'private, no-store',
-					'Vary' => 'Cookie, Authorization, X-AUTH-TOKEN',
-					'X-Iikiti-Login-Url' => $loginUrl,
-				],
-			);
+			return $this->buildLoginRequiredResponse($site);
 		}
 		if (SectionAccessDecision::DENY_FORBIDDEN === $decision) {
 			return new JsonResponse(

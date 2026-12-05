@@ -109,27 +109,42 @@ class AuditLogExporter
 			$parentIds = array_map(static fn (array $r): int => (int) $r['id'], $rows);
 			$subEventsByParent = [];
 			if ($filter->includeSubEvents) {
-				/** @var list<array<string, mixed>> $subs */
-				$subs = $this->connection->fetchAllAssociative(
-					sprintf(
-						'SELECT id, parent_id, site_id, created_at, actor_type, user_id, username_snapshot, action, object_type, object_id, summary, ip_address, request_uri, before_state, after_state, context
-						FROM %s
-						WHERE parent_id IN (:parentIds)
-						ORDER BY id ASC',
-						$table,
-					),
-					['parentIds' => $parentIds],
-					['parentIds' => ArrayParameterType::INTEGER],
-				);
-				foreach ($subs as $sub) {
-					$pid = (int) $sub['parent_id'];
-					$subEventsByParent[$pid][] = $this->normalizeRow($sub);
+				$lastSubId = 0;
+				while (true) {
+					/** @var list<array<string, mixed>> $subs */
+					$subs = $this->connection->fetchAllAssociative(
+						sprintf(
+							'SELECT id, parent_id, site_id, created_at, actor_type, user_id, username_snapshot, action, object_type, object_id, summary, ip_address, request_uri, before_state, after_state, context
+							FROM %s
+							WHERE parent_id IN (:parentIds) AND id > :lastSubId
+							ORDER BY id ASC
+							LIMIT 5000',
+							$table,
+						),
+						['parentIds' => $parentIds, 'lastSubId' => $lastSubId],
+						['parentIds' => ArrayParameterType::INTEGER],
+					);
+					if ([] === $subs) {
+						break;
+					}
+					foreach ($subs as $sub) {
+						$lastSubId = (int) $sub['id'];
+						$pid = (int) $sub['parent_id'];
+						$subEventsByParent[$pid][] = $this->normalizeRow($sub);
+						++$subEventCount;
+						if (null !== $maxRows && ($rowCount + $subEventCount) > $maxRows) {
+							throw new \OverflowException(sprintf('Audit log export exceeded the synchronous limit of %d total rows (including sub-events). Use the CLI command `iikiti:audit:export` for larger ranges.', $maxRows));
+						}
+					}
+					if (\count($subs) < 5000) {
+						break;
+					}
 				}
 			}
 
 			foreach ($rows as $rawRow) {
 				++$rowCount;
-				if (null !== $maxRows && $rowCount > $maxRows) {
+				if (null !== $maxRows && ($rowCount + $subEventCount) > $maxRows) {
 					throw new \OverflowException(sprintf('Audit log export exceeded the synchronous limit of %d rows. Use the CLI command `iikiti:audit:export` for larger ranges.', $maxRows));
 				}
 
@@ -137,7 +152,6 @@ class AuditLogExporter
 				$lastId = $rowId;
 				$normalized = $this->normalizeRow($rawRow);
 				$subs = $subEventsByParent[$rowId] ?? [];
-				$subEventCount += \count($subs);
 
 				if (self::FORMAT_NDJSON === $format) {
 					if ($filter->includeSubEvents) {

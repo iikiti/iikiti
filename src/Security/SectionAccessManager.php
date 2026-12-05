@@ -15,6 +15,7 @@ use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Repository\Object\UserGroupRepository;
 use iikiti\CMS\Service\DatabaseCacheManager;
 use iikiti\CMS\Value\IntranetSiteConfig;
+use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
 use iikiti\CMS\Web\Page\PagePathManager;
 
 /**
@@ -44,6 +45,7 @@ class SectionAccessManager
 		private readonly SiteRepository $sites,
 		private readonly ?AuditLogger $auditLogger = null,
 		private readonly ?DatabaseCacheManager $cacheManager = null,
+		private readonly ?RenderedFragmentCache $renderedFragmentCache = null,
 	) {
 	}
 
@@ -112,6 +114,7 @@ class SectionAccessManager
 		});
 
 		$this->cacheManager?->invalidate(DbObject::class);
+		$this->renderedFragmentCache?->invalidateTags([RenderedFragmentCache::CMS_DEPENDENCY_TAG]);
 
 		$this->auditLogger?->log('section_access_updated', $objectType, $objectId, extraContext: [
 			'site_id' => $siteId,
@@ -220,6 +223,8 @@ class SectionAccessManager
 					$count += $this->recomputePageSubtreeInternal((int) $pid, $siteId);
 				}
 			});
+			$this->cacheManager?->invalidate(DbObject::class);
+			$this->renderedFragmentCache?->invalidateTags([RenderedFragmentCache::CMS_DEPENDENCY_TAG]);
 
 			return $count;
 		}
@@ -253,8 +258,38 @@ class SectionAccessManager
 		$site = $siteId > 0 ? $this->sites->find($siteId, null, null, ['filterBySite' => false]) : null;
 		$siteConfig = IntranetSiteConfig::fromSite($site instanceof Site ? $site : null);
 
-		// Resolve inherited baseline from ancestors above $rootPageId
-		$parentEffective = $this->resolvePageAncestorEffective($rootPageId, $siteConfig);
+		// Batch-load the site's page hierarchy and explicit rules in 3 queries (eliminating O(5N) N+1 SQL).
+		/** @var list<array{id: int|string, page_parent_id: int|string|null}> $pageRows */
+		$pageRows = $this->connection->fetchAllAssociative(
+			sprintf("SELECT id, page_parent_id FROM %s WHERE type = 'page' AND site_id = :siteId", $objectLookup),
+			['siteId' => $siteId],
+		);
+		$parentById = [];
+		$childrenByParent = [];
+		foreach ($pageRows as $row) {
+			$id = (int) $row['id'];
+			$pid = null !== $row['page_parent_id'] ? (int) $row['page_parent_id'] : null;
+			$parentById[$id] = $pid;
+			if (null !== $pid) {
+				$childrenByParent[$pid][] = $id;
+			}
+		}
+
+		$rulesByObject = $this->fetchAllExplicitRulesForScope('page', $siteId);
+
+		// Resolve inherited baseline from ancestors above $rootPageId in memory.
+		$parentEffective = $this->resolveAncestorEffectiveInMemory(
+			$rootPageId,
+			$parentById,
+			$rulesByObject,
+			[
+				'mode' => $siteConfig->defaultAccessMode,
+				'inheritedFrom' => null,
+				'groups' => IntranetSiteConfig::MODE_RESTRICTED === $siteConfig->defaultAccessMode ? $siteConfig->defaultAllowedGroupIds : [],
+				'revision' => 1,
+			],
+			PagePathManager::MAX_DEPTH + 2,
+		);
 
 		$count = 0;
 		$queue = [[$rootPageId, $parentEffective, 0]];
@@ -267,22 +302,26 @@ class SectionAccessManager
 			}
 			$visited[$pageId] = true;
 
-			[$effective, $hasExplicitRule] = $this->computeNodeEffective($pageId, $inherited);
+			$rule = $rulesByObject[$pageId] ?? null;
+			if (null !== $rule && self::MODE_INHERIT !== $rule['mode']) {
+				$effective = [
+					'mode' => $rule['mode'],
+					'inheritedFrom' => null,
+					'groups' => $rule['groups'],
+					'revision' => $rule['revision'],
+				];
+				$childInherited = $effective;
+				$childInherited['inheritedFrom'] = $pageId;
+			} else {
+				$effective = $inherited;
+				$childInherited = $inherited;
+			}
+
 			$this->upsertEffectiveAccess($pageId, 'page', $siteId, $effective);
 			++$count;
 
-			$childInherited = $effective;
-			if ($hasExplicitRule) {
-				$childInherited['inheritedFrom'] = $pageId;
-			}
-
-			/** @var list<int|string> $children */
-			$children = $this->connection->fetchFirstColumn(
-				sprintf("SELECT id FROM %s WHERE type = 'page' AND site_id = :siteId AND page_parent_id = :parentId", $objectLookup),
-				['siteId' => $siteId, 'parentId' => $pageId],
-			);
-			foreach ($children as $childId) {
-				$queue[] = [(int) $childId, $childInherited, $depth + 1];
+			foreach ($childrenByParent[$pageId] ?? [] as $childId) {
+				$queue[] = [$childId, $childInherited, $depth + 1];
 			}
 		}
 
@@ -293,9 +332,35 @@ class SectionAccessManager
 	{
 		$objectLookup = $this->tableNames->resolve('object_lookup');
 
-		// Global folders materialize strictly from explicit folder/ancestor rules;
-		// when no ancestor sets a rule, effective_mode = 'inherit' (resolved per current site at runtime).
-		$parentEffective = $this->resolveFolderAncestorEffective($rootFolderId);
+		/** @var list<array{id: int|string, folder_parent_id: int|string|null}> $folderRows */
+		$folderRows = $this->connection->fetchAllAssociative(
+			sprintf("SELECT id, folder_parent_id FROM %s WHERE type = 'digitalassetfolder'", $objectLookup),
+		);
+		$parentById = [];
+		$childrenByParent = [];
+		foreach ($folderRows as $row) {
+			$id = (int) $row['id'];
+			$pid = null !== $row['folder_parent_id'] ? (int) $row['folder_parent_id'] : null;
+			$parentById[$id] = $pid;
+			if (null !== $pid) {
+				$childrenByParent[$pid][] = $id;
+			}
+		}
+
+		$rulesByObject = $this->fetchAllExplicitRulesForScope('digitalassetfolder', 0);
+
+		$parentEffective = $this->resolveAncestorEffectiveInMemory(
+			$rootFolderId,
+			$parentById,
+			$rulesByObject,
+			[
+				'mode' => self::MODE_INHERIT,
+				'inheritedFrom' => null,
+				'groups' => [],
+				'revision' => 1,
+			],
+			32,
+		);
 
 		$count = 0;
 		$queue = [[$rootFolderId, $parentEffective, 0]];
@@ -308,22 +373,26 @@ class SectionAccessManager
 			}
 			$visited[$folderId] = true;
 
-			[$effective, $hasExplicitRule] = $this->computeNodeEffective($folderId, $inherited);
+			$rule = $rulesByObject[$folderId] ?? null;
+			if (null !== $rule && self::MODE_INHERIT !== $rule['mode']) {
+				$effective = [
+					'mode' => $rule['mode'],
+					'inheritedFrom' => null,
+					'groups' => $rule['groups'],
+					'revision' => $rule['revision'],
+				];
+				$childInherited = $effective;
+				$childInherited['inheritedFrom'] = $folderId;
+			} else {
+				$effective = $inherited;
+				$childInherited = $inherited;
+			}
+
 			$this->upsertEffectiveAccess($folderId, 'digitalassetfolder', 0, $effective);
 			++$count;
 
-			$childInherited = $effective;
-			if ($hasExplicitRule) {
-				$childInherited['inheritedFrom'] = $folderId;
-			}
-
-			/** @var list<int|string> $children */
-			$children = $this->connection->fetchFirstColumn(
-				sprintf("SELECT id FROM %s WHERE type = 'digitalassetfolder' AND folder_parent_id = :parentId", $objectLookup),
-				['parentId' => $folderId],
-			);
-			foreach ($children as $childId) {
-				$queue[] = [(int) $childId, $childInherited, $depth + 1];
+			foreach ($childrenByParent[$folderId] ?? [] as $childId) {
+				$queue[] = [$childId, $childInherited, $depth + 1];
 			}
 		}
 
@@ -331,142 +400,86 @@ class SectionAccessManager
 	}
 
 	/**
-	 * @return array{mode: string, inheritedFrom: ?int, groups: list<int>, revision: int}
+	 * @return array<int, array{mode: string, groups: list<int>, revision: int}>
 	 */
-	private function resolvePageAncestorEffective(int $pageId, IntranetSiteConfig $siteConfig): array
-	{
-		$objectLookup = $this->tableNames->resolve('object_lookup');
-		$parentId = $this->connection->fetchOne(
-			sprintf("SELECT page_parent_id FROM %s WHERE id = :id AND type = 'page'", $objectLookup),
-			['id' => $pageId],
-		);
-
-		$cursor = null !== $parentId && false !== $parentId ? (int) $parentId : null;
-		$visited = [$pageId => true];
-		$depth = 0;
-
-		while (null !== $cursor && !isset($visited[$cursor]) && $depth <= PagePathManager::MAX_DEPTH + 2) {
-			$visited[$cursor] = true;
-			++$depth;
-
-			$rule = $this->fetchExplicitRule($cursor);
-			if (null !== $rule && self::MODE_INHERIT !== $rule['mode']) {
-				return [
-					'mode' => $rule['mode'],
-					'inheritedFrom' => $cursor,
-					'groups' => $rule['groups'],
-					'revision' => $rule['revision'],
-				];
-			}
-
-			$nextParent = $this->connection->fetchOne(
-				sprintf("SELECT page_parent_id FROM %s WHERE id = :id AND type = 'page'", $objectLookup),
-				['id' => $cursor],
-			);
-			$cursor = null !== $nextParent && false !== $nextParent ? (int) $nextParent : null;
-		}
-
-		return [
-			'mode' => $siteConfig->defaultAccessMode,
-			'inheritedFrom' => null,
-			'groups' => IntranetSiteConfig::MODE_RESTRICTED === $siteConfig->defaultAccessMode ? $siteConfig->defaultAllowedGroupIds : [],
-			'revision' => 1,
-		];
-	}
-
-	/**
-	 * @return array{mode: string, inheritedFrom: ?int, groups: list<int>, revision: int}
-	 */
-	private function resolveFolderAncestorEffective(int $folderId): array
-	{
-		$objectLookup = $this->tableNames->resolve('object_lookup');
-		$parentId = $this->connection->fetchOne(
-			sprintf("SELECT folder_parent_id FROM %s WHERE id = :id AND type = 'digitalassetfolder'", $objectLookup),
-			['id' => $folderId],
-		);
-
-		$cursor = null !== $parentId && false !== $parentId ? (int) $parentId : null;
-		$visited = [$folderId => true];
-		$depth = 0;
-
-		while (null !== $cursor && !isset($visited[$cursor]) && $depth <= 32) {
-			$visited[$cursor] = true;
-			++$depth;
-
-			$rule = $this->fetchExplicitRule($cursor);
-			if (null !== $rule && self::MODE_INHERIT !== $rule['mode']) {
-				return [
-					'mode' => $rule['mode'],
-					'inheritedFrom' => $cursor,
-					'groups' => $rule['groups'],
-					'revision' => $rule['revision'],
-				];
-			}
-
-			$nextParent = $this->connection->fetchOne(
-				sprintf("SELECT folder_parent_id FROM %s WHERE id = :id AND type = 'digitalassetfolder'", $objectLookup),
-				['id' => $cursor],
-			);
-			$cursor = null !== $nextParent && false !== $nextParent ? (int) $nextParent : null;
-		}
-
-		return [
-			'mode' => self::MODE_INHERIT,
-			'inheritedFrom' => null,
-			'groups' => [],
-			'revision' => 1,
-		];
-	}
-
-	/**
-	 * @param array{mode: string, inheritedFrom: ?int, groups: list<int>, revision: int} $inherited
-	 *
-	 * @return array{0: array{mode: string, inheritedFrom: ?int, groups: list<int>, revision: int}, 1: bool}
-	 */
-	private function computeNodeEffective(int $objectId, array $inherited): array
-	{
-		$rule = $this->fetchExplicitRule($objectId);
-		if (null !== $rule && self::MODE_INHERIT !== $rule['mode']) {
-			return [[
-				'mode' => $rule['mode'],
-				'inheritedFrom' => null,
-				'groups' => $rule['groups'],
-				'revision' => $rule['revision'],
-			], true];
-		}
-
-		return [$inherited, false];
-	}
-
-	/**
-	 * @return array{mode: string, groups: list<int>, revision: int}|null
-	 */
-	private function fetchExplicitRule(int $objectId): ?array
+	private function fetchAllExplicitRulesForScope(string $objectType, int $siteId): array
 	{
 		$rulesTable = $this->tableNames->resolve('section_access_rules');
 		$ruleGroupsTable = $this->tableNames->resolve('section_access_rule_groups');
 
-		$row = $this->connection->fetchAssociative(
-			sprintf('SELECT access_mode, rule_revision FROM %s WHERE object_id = :id', $rulesTable),
-			['id' => $objectId],
+		/** @var list<array{object_id: int|string, access_mode: string, rule_revision: int|string}> $ruleRows */
+		$ruleRows = $this->connection->fetchAllAssociative(
+			sprintf('SELECT object_id, access_mode, rule_revision FROM %s WHERE object_type = :type AND site_id = :siteId', $rulesTable),
+			['type' => $objectType, 'siteId' => $siteId],
 		);
-		if (!\is_array($row)) {
-			return null;
+		if ([] === $ruleRows) {
+			return [];
 		}
 
-		$groups = array_map(
-			static fn (int|string $v): int => (int) $v,
-			$this->connection->fetchFirstColumn(
-				sprintf('SELECT group_id FROM %s WHERE object_id = :id ORDER BY group_id ASC', $ruleGroupsTable),
-				['id' => $objectId],
-			),
-		);
+		$rules = [];
+		$ruleIds = [];
+		foreach ($ruleRows as $row) {
+			$oid = (int) $row['object_id'];
+			$ruleIds[] = $oid;
+			$rules[$oid] = [
+				'mode' => $row['access_mode'],
+				'groups' => [],
+				'revision' => (int) $row['rule_revision'],
+			];
+		}
 
-		return [
-			'mode' => (string) $row['access_mode'],
-			'groups' => $groups,
-			'revision' => (int) $row['rule_revision'],
-		];
+		/** @var list<array{object_id: int|string, group_id: int|string}> $groupRows */
+		$groupRows = $this->connection->fetchAllAssociative(
+			sprintf('SELECT object_id, group_id FROM %s WHERE object_id IN (:ids) ORDER BY group_id ASC', $ruleGroupsTable),
+			['ids' => $ruleIds],
+			['ids' => \Doctrine\DBAL\ArrayParameterType::INTEGER],
+		);
+		foreach ($groupRows as $gRow) {
+			$oid = (int) $gRow['object_id'];
+			if (isset($rules[$oid])) {
+				$rules[$oid]['groups'][] = (int) $gRow['group_id'];
+			}
+		}
+
+		return $rules;
+	}
+
+	/**
+	 * @param array<int, ?int>                                                           $parentById
+	 * @param array<int, array{mode: string, groups: list<int>, revision: int}>          $rulesByObject
+	 * @param array{mode: string, inheritedFrom: ?int, groups: list<int>, revision: int} $defaultEffective
+	 *
+	 * @return array{mode: string, inheritedFrom: ?int, groups: list<int>, revision: int}
+	 */
+	private function resolveAncestorEffectiveInMemory(
+		int $objectId,
+		array $parentById,
+		array $rulesByObject,
+		array $defaultEffective,
+		int $maxDepth,
+	): array {
+		$cursor = $parentById[$objectId] ?? null;
+		$visited = [$objectId => true];
+		$depth = 0;
+
+		while (null !== $cursor && !isset($visited[$cursor]) && $depth <= $maxDepth) {
+			$visited[$cursor] = true;
+			++$depth;
+
+			$rule = $rulesByObject[$cursor] ?? null;
+			if (null !== $rule && self::MODE_INHERIT !== $rule['mode']) {
+				return [
+					'mode' => $rule['mode'],
+					'inheritedFrom' => $cursor,
+					'groups' => $rule['groups'],
+					'revision' => $rule['revision'],
+				];
+			}
+
+			$cursor = $parentById[$cursor] ?? null;
+		}
+
+		return $defaultEffective;
 	}
 
 	/**

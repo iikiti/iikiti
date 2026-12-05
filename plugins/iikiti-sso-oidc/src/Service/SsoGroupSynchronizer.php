@@ -46,7 +46,7 @@ class SsoGroupSynchronizer
 				'provider_id' => $providerId,
 				'added_group_ids' => $result['added'],
 				'removed_group_ids' => $result['removed'],
-			]);
+			], summary: sprintf('Synchronized SSO groups for user #%d from provider #%d', (int) $userId, $providerId));
 		}
 
 		return $result;

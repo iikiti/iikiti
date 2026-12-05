@@ -102,7 +102,7 @@ final class AuditLogExportCommand extends Command
 			'rowCount' => $stats['rowCount'],
 			'subEventCount' => $stats['subEventCount'],
 			'sha256' => $stats['sha256'],
-		]);
+		], summary: sprintf('Exported %d audit log event(s) via CLI as %s', $stats['rowCount'], $format));
 		$this->entityManager->flush();
 
 		if ($closeStream) {

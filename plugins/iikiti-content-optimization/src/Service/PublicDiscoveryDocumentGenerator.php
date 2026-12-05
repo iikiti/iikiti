@@ -104,19 +104,22 @@ final class PublicDiscoveryDocumentGenerator
 			$urls = [];
 
 			if ('unconditional_noindex' !== $robotsHeaderState['mode']) {
-				$this->appendUrl(
-					$urls,
-					$origin.'/',
-					$origin,
-					$defaultIndex,
-					$this->editorSettings->publishedSettings($site),
-					$robotsHeaderState,
-				);
+				$isIntranet = \iikiti\CMS\Value\IntranetSiteConfig::fromSite($site)->isIntranetMode();
+				if (!$isIntranet) {
+					$this->appendUrl(
+						$urls,
+						$origin.'/',
+						$origin,
+						$defaultIndex,
+						$this->editorSettings->publishedSettings($site),
+						$robotsHeaderState,
+					);
+				}
 
 				$siteId = (int) ($site->getId() ?? 0);
 				$afterId = 0;
 				do {
-					$batch = $this->pages->findSitemapBatchForSite($siteId, $afterId, self::SITEMAP_BATCH_SIZE);
+					$batch = $this->pages->findSitemapBatchForSite($siteId, $afterId, self::SITEMAP_BATCH_SIZE, !$isIntranet);
 					foreach ($batch as $row) {
 						$afterId = max($afterId, $row['id']);
 						if (count($urls) >= self::MAX_SITEMAP_URLS) {

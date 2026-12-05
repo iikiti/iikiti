@@ -13,6 +13,8 @@ use iikiti\CMS\Content\Publishing\ContentPublishingTypeRegistry;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubject;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubjectResolver;
 use iikiti\CMS\Content\Publishing\CoreContentPublishingTypeProvider;
+use iikiti\CMS\Content\Publishing\Event\ContentPublishingEvent;
+use iikiti\CMS\Content\Publishing\Event\ContentPublishingEvents;
 use iikiti\CMS\Content\Publishing\ScheduledContentProcessor;
 use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\DigitalAsset\Publish\DigitalAssetPublishGuardInterface;
@@ -139,10 +141,14 @@ final class ScheduledContentProcessorTest extends TestCase
 		$em->method('getRepository')->willReturn($assetRepo);
 		$em->method('find')->willReturn($state);
 
+		$dispatched = [];
 		$dispatcher = $this->createMock(EventDispatcherInterface::class);
-		$dispatcher->expects(self::once())->method('dispatch')->with(
-			self::isInstanceOf(DigitalAssetEvent::class),
-			DigitalAssetEvents::UPDATED,
+		$dispatcher->expects(self::exactly(2))->method('dispatch')->willReturnCallback(
+			static function (object $event, ?string $eventName = null) use (&$dispatched): object {
+				$dispatched[] = [$event, $eventName];
+
+				return $event;
+			},
 		);
 
 		$processor = $this->buildProcessor($em, $connection, $clock, eventDispatcher: $dispatcher);
@@ -152,6 +158,14 @@ final class ScheduledContentProcessorTest extends TestCase
 		self::assertFalse($state->isLive());
 		self::assertNull($state->getUnpublishAt());
 		self::assertSame(AbstractDigitalAsset::VISIBILITY_PRIVATE, $asset->getVisibility());
+		self::assertCount(2, $dispatched);
+		self::assertInstanceOf(DigitalAssetEvent::class, $dispatched[0][0]);
+		self::assertSame(DigitalAssetEvents::UPDATED, $dispatched[0][1]);
+		self::assertInstanceOf(ContentPublishingEvent::class, $dispatched[1][0]);
+		self::assertSame(ContentPublishingEvents::UNPUBLISHED, $dispatched[1][1]);
+		self::assertSame('digital_asset', $dispatched[1][0]->objectType);
+		self::assertSame(99, $dispatched[1][0]->objectId);
+		self::assertTrue($dispatched[1][0]->wasScheduled);
 	}
 
 	public function testDigitalAssetPublishGuardBlocksPublishingBeforeVisibilityMutation(): void

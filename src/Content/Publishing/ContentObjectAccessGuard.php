@@ -103,12 +103,12 @@ final readonly class ContentObjectAccessGuard
 		?Site $site = null,
 		?\DateTimeImmutable $at = null,
 	): bool {
+		$resolvedSite = $site ?? (SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null);
 		$type = $this->types->forObject($object);
 		if (null === $type) {
-			return true;
+			return SectionAccessDecision::ALLOW === $this->evaluateSectionAccess($user, $object, $resolvedSite);
 		}
 
-		$resolvedSite = $site ?? (SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null);
 		$objectSiteId = (int) $object->getSiteId();
 		if (null !== $resolvedSite && null !== $resolvedSite->getId() && 0 !== $objectSiteId && $objectSiteId !== (int) $resolvedSite->getId()) {
 			if (!$user instanceof User || !$this->workflowAccess->isGlobalAdmin($user)) {

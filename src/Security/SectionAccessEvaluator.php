@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Security;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DbObject;
@@ -95,6 +96,105 @@ class SectionAccessEvaluator
 		);
 
 		return false !== $rev && null !== $rev ? (int) $rev : 1;
+	}
+
+	/**
+	 * Computes a single-query pre-LIMIT DQL filter for `Page` queries (used by
+	 * `ObjectsQuerySource` so restricted pages do not truncate `LIMIT N` blocks).
+	 *
+	 * @return array{mode: 'allow_all'|'deny_list'|'allow_list', ids: list<int>}
+	 */
+	public function getPageAccessFilterForDql(?User $user, ?Site $site, ?int $fallbackSiteId = null): array
+	{
+		if ($user instanceof User) {
+			if ($this->siteAccessPolicy->isGlobalAdmin($user)) {
+				return ['mode' => 'allow_all', 'ids' => []];
+			}
+			if (null !== $site && $this->siteAccessPolicy->canManageSite($user, $site, ['ROLE_SITE_MANAGER', 'ROLE_ADMIN', 'ROLE_SYSTEM'])) {
+				return ['mode' => 'allow_all', 'ids' => []];
+			}
+		}
+
+		$siteId = null !== $site?->getId() ? (int) $site->getId() : ($fallbackSiteId ?? 0);
+		if ($siteId <= 0) {
+			return ['mode' => 'allow_list', 'ids' => []];
+		}
+
+		$siteConfig = IntranetSiteConfig::fromSite($site);
+		$viewerAuth = $user instanceof User;
+		$viewerGroups = $viewerAuth && null !== $user->getId() ?
+			$this->memberships->getEffectiveGroupIdsForUser((int) $user->getId()) :
+			[];
+
+		$effectiveTable = $this->tableNames->resolve('section_effective_access');
+		$effectiveGroupsTable = $this->tableNames->resolve('section_effective_access_groups');
+
+		$siteDefaultAllows = IntranetSiteConfig::MODE_PUBLIC === $siteConfig->defaultAccessMode ||
+			(IntranetSiteConfig::MODE_AUTHENTICATED === $siteConfig->defaultAccessMode && $viewerAuth) ||
+			(IntranetSiteConfig::MODE_RESTRICTED === $siteConfig->defaultAccessMode && $viewerAuth && [] !== array_intersect($viewerGroups, $siteConfig->defaultAllowedGroupIds));
+
+		$params = [
+			'siteId' => $siteId,
+			'viewerAuth' => $viewerAuth,
+			'groupIds' => '{'.implode(',', $viewerGroups).'}',
+		];
+		$types = [
+			'siteId' => ParameterType::INTEGER,
+			'viewerAuth' => ParameterType::BOOLEAN,
+			'groupIds' => ParameterType::STRING,
+		];
+
+		if ($siteDefaultAllows) {
+			$rows = $this->connection->fetchFirstColumn(
+				sprintf(
+					"SELECT sea.object_id FROM %s sea
+					WHERE sea.object_type = 'page' AND sea.site_id = :siteId
+					AND (
+						(sea.effective_mode = 'authenticated' AND :viewerAuth = FALSE)
+						OR (sea.effective_mode = 'restricted' AND (
+							:viewerAuth = FALSE
+							OR NOT EXISTS (
+								SELECT 1 FROM %s seag
+								WHERE seag.object_id = sea.object_id AND seag.group_id = ANY(CAST(:groupIds AS bigint[]))
+							)
+						))
+					)",
+					$effectiveTable,
+					$effectiveGroupsTable,
+				),
+				$params,
+				$types,
+			);
+
+			return [
+				'mode' => 'deny_list',
+				'ids' => array_map(static fn (int|string $id): int => (int) $id, $rows),
+			];
+		}
+
+		$rows = $this->connection->fetchFirstColumn(
+			sprintf(
+				"SELECT sea.object_id FROM %s sea
+				WHERE sea.object_type = 'page' AND sea.site_id = :siteId
+				AND (
+					sea.effective_mode = 'public'
+					OR (sea.effective_mode = 'authenticated' AND :viewerAuth = TRUE)
+					OR (sea.effective_mode = 'restricted' AND :viewerAuth = TRUE AND EXISTS (
+						SELECT 1 FROM %s seag
+						WHERE seag.object_id = sea.object_id AND seag.group_id = ANY(CAST(:groupIds AS bigint[]))
+					))
+				)",
+				$effectiveTable,
+				$effectiveGroupsTable,
+			),
+			$params,
+			$types,
+		);
+
+		return [
+			'mode' => 'allow_list',
+			'ids' => array_map(static fn (int|string $id): int => (int) $id, $rows),
+		];
 	}
 
 	/**

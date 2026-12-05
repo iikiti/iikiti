@@ -15,8 +15,8 @@ final class SsoGroupSynchronizerTest extends TestCase
 {
 	public function testSiteScopedProviderRejectsCrossSiteGlobalSystemAndAclGroups(): void
 	{
-		$repo = $this->createStub(UserGroupRepository::class);
-		$memberships = $this->createStub(UserGroupMembershipService::class);
+		$repo = self::createStub(UserGroupRepository::class);
+		$memberships = self::createStub(UserGroupMembershipService::class);
 		$sync = new SsoGroupSynchronizer($repo, $memberships);
 
 		$siteProvider = new SsoProvider(10, 'okta', 'Okta', SsoProvider::PROTOCOL_OIDC);
