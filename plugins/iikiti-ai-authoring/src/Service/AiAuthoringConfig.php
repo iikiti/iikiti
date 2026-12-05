@@ -132,9 +132,9 @@ final readonly class AiAuthoringConfig
 		$this->endpoint = $normalizedEndpoint;
 		$this->model = $normalizedModel;
 		$this->apiKey = trim($apiKey);
-		$this->apiKeySource = '' !== $this->apiKey && in_array($apiKeySource, ['secret', 'env'], true)
-			? $apiKeySource
-			: ('' !== $this->apiKey ? 'env' : 'none');
+		$this->apiKeySource = '' !== $this->apiKey && in_array($apiKeySource, ['secret', 'env'], true) ?
+			$apiKeySource :
+			('' !== $this->apiKey ? 'env' : 'none');
 		$this->timeoutSeconds = $timeoutSeconds;
 		$this->maxBlocksPerGeneration = $maxBlocksPerGeneration;
 		$this->maxTreeDepth = $maxTreeDepth;

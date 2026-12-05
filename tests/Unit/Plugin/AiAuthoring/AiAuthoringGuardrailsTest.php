@@ -7,7 +7,6 @@ namespace iikiti\CMS\Tests\Unit\Plugin\AiAuthoring;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\Object\Application;
-use iikiti\CMS\Secrets\SecretsApi;
 use iikiti\CMS\Web\BlockEditor\BlockType\BlockTypeRegistry;
 use iikiti\CMS\Web\BlockEditor\BlockType\CoreBlockTypeProvider;
 use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
@@ -86,11 +85,11 @@ final class AiAuthoringGuardrailsTest extends TestCase
 		$prevEnv = $_ENV['OPENAI_API_KEY'] ?? null;
 		$_ENV['OPENAI_API_KEY'] = 'sk-existing-env-secret';
 
-		$repo = $this->createStub(\iikiti\CMS\Repository\Object\ApplicationRepository::class);
+		$repo = self::createStub(\iikiti\CMS\Repository\Object\ApplicationRepository::class);
 		$repo->method('findBy')->willReturn([$app]);
 
 		$resolver = new AiAuthoringConfigResolver(
-			$this->createStub(EntityManagerInterface::class),
+			self::createStub(EntityManagerInterface::class),
 			null,
 			$repo,
 			null,

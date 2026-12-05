@@ -21,14 +21,14 @@ final class ReusableBlockCatalogBuilderTest extends TestCase
 		$blockC = $this->makeBlock(30, 'Button C');
 		$blockD = $this->makeBlock(40, 'Footer D');
 
-		$repo = $this->createStub(ReusableBlockRepository::class);
+		$repo = self::createStub(ReusableBlockRepository::class);
 		$repo->method('findAvailableForSite')->willReturn([$blockA, $blockB, $blockC, $blockD]);
 
 		$usageBusesC = new ReusableBlockUsage(30, 'reusable_block', 20, 1, false, 'main.0');
 		$usageAusesB = new ReusableBlockUsage(20, 'reusable_block', 10, 1, false, 'main.0');
 		$usagePageUsesC = new ReusableBlockUsage(30, 'object', 99, 1, false, 'main.0');
 
-		$usageRepo = $this->createStub(ReusableBlockUsageRepository::class);
+		$usageRepo = self::createStub(ReusableBlockUsageRepository::class);
 		$usageRepo->method('findByReusableBlockId')->willReturnCallback(
 			static fn (int $id): array => match ($id) {
 				30 => [$usageBusesC, $usagePageUsesC],

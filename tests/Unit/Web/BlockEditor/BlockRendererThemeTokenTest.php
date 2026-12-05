@@ -31,8 +31,8 @@ final class BlockRendererThemeTokenTest extends TestCase
 			$registry,
 			$twig,
 			new QueryExecutor([]),
-			new QueryFieldCatalog($this->createStub(EntityManagerInterface::class)),
-			$this->createStub(CustomCssCompilerInterface::class),
+			new QueryFieldCatalog(self::createStub(EntityManagerInterface::class)),
+			self::createStub(CustomCssCompilerInterface::class),
 		);
 	}
 

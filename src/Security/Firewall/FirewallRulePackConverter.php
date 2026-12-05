@@ -372,7 +372,7 @@ final class SecLangRuleConverter
 			}
 			$token .= $character;
 		}
-		if (null !== $quote || $escaped) {
+		if (null !== $quote) {
 			throw new \InvalidArgumentException('SecLang rule contains an unterminated quoted token.');
 		}
 		if ('' !== $token) {
@@ -417,7 +417,7 @@ final class SecLangRuleConverter
 				$part .= $character;
 			}
 		}
-		if (null !== $quote || $escaped) {
+		if (null !== $quote) {
 			throw new \InvalidArgumentException('SecLang action list contains an unterminated quoted value.');
 		}
 		$parts[] = trim($part);

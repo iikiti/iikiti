@@ -1117,8 +1117,8 @@ final class BlockRenderer
 		if ('' === $value || strlen($value) > 256 || 1 === preg_match('/[;{}<>\\\\"\'\x00-\x1F\x7F]/', $value)) {
 			return null;
 		}
-		$isThemeTokenProperty = in_array($property, ['color', 'background-color', 'border-color'], true)
-			|| in_array($property, self::CSS_LENGTH_PROPERTIES, true);
+		$isThemeTokenProperty = in_array($property, ['color', 'background-color', 'border-color'], true) ||
+			in_array($property, self::CSS_LENGTH_PROPERTIES, true);
 		if ($isThemeTokenProperty && 1 === preg_match('/^var\(--(?:forma|ik)-[a-z0-9-]{1,64}\)$/', $value)) {
 			return $value;
 		}

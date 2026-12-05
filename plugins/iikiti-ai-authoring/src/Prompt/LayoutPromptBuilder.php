@@ -20,11 +20,11 @@ final readonly class LayoutPromptBuilder
 	private const MAX_EXISTING_JSON_BYTES = 65_536;
 
 	/**
-	 * @param list<array<string,mixed>> $blockSchemas
+	 * @param list<array<string,mixed>>  $blockSchemas
 	 * @param array<string,list<string>> $themeTokens
-	 * @param list<array<string,mixed>> $reusableBlocks
-	 * @param array<string,mixed>|null  $targetNode
-	 * @param list<string>|null         $parentAllowedChildTypes
+	 * @param list<array<string,mixed>>  $reusableBlocks
+	 * @param array<string,mixed>|null   $targetNode
+	 * @param list<string>|null          $parentAllowedChildTypes
 	 */
 	public function build(
 		string $mode,

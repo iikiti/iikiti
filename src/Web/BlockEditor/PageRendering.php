@@ -338,7 +338,7 @@ final class PageRendering
 					$this->settingsManager->publishedSettings($object)) :
 				[]);
 		$publishedPageSettings = !$forFragment && $object instanceof Page && !$editorMode ? $pageSettings : [];
-		$publishedHomeSettings = null !== $preview && $home && null === $object && null !== $site ?
+		$publishedHomeSettings = null !== $preview && $home && null === $object ?
 			($preview->homeSettingsOverride ?? $this->settingsManager->publishedSettings($site)) :
 			(!$forFragment && $home && null === $object && null !== $site && !$editorMode ?
 				$this->settingsManager->publishedSettings($site) :

@@ -308,10 +308,11 @@ final class AsyncDatabaseConcurrencyIntegrationTest extends TestCase
 
 	private function insertProperty(int $objectId, string $name, mixed $value): void
 	{
-		self::assertNotNull($this->connection);
+		$connection = $this->connection;
+		self::assertNotNull($connection);
 		// ObjectProperty::$creator is a OneToOne to User, so each property needs its own creator row.
 		$creatorId = $this->insertObject(0, 'user');
-		$this->connection->executeStatement(
+		$connection->executeStatement(
 			'INSERT INTO iikiti_iikiti.object_properties (object_id, name, value, created, creator_id) VALUES (:object_id, :name, :value, NOW(), :creator_id)',
 			[
 				'object_id' => $objectId,

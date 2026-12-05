@@ -48,7 +48,7 @@ final readonly class RequiresPluginSubscriber implements EventSubscriberInterfac
 		[$target, $methodName] = is_array($controller) ?
 			[$controller[0], $controller[1]] :
 			(is_object($controller) && method_exists($controller, '__invoke') ? [$controller, '__invoke'] : [null, null]);
-		if (null !== $target && is_string($methodName) && (is_object($target) || class_exists($target))) {
+		if (null !== $target && (is_object($target) || class_exists($target))) {
 			$classRef = new \ReflectionClass($target);
 			foreach ($classRef->getAttributes(RequiresPlugin::class) as $attr) {
 				$requirements[] = $attr->newInstance();

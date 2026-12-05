@@ -39,9 +39,9 @@ final readonly class AiAuthoringConfigResolver
 			}
 		}
 
-		$provider = is_string($stored['provider'] ?? null) && '' !== trim($stored['provider'])
-			? strtolower(trim($stored['provider']))
-			: AiAuthoringConfig::PROVIDER_OPENAI;
+		$provider = is_string($stored['provider'] ?? null) && '' !== trim($stored['provider']) ?
+			strtolower(trim($stored['provider'])) :
+			AiAuthoringConfig::PROVIDER_OPENAI;
 		if (!in_array($provider, AiAuthoringConfig::ALLOWED_PROVIDERS, true)) {
 			$provider = AiAuthoringConfig::PROVIDER_OPENAI;
 		}
@@ -104,9 +104,9 @@ final readonly class AiAuthoringConfigResolver
 		$maxRepair = is_numeric($payload['maxRepairAttempts'] ?? null) ? (int) $payload['maxRepairAttempts'] : $current->maxRepairAttempts;
 		$rateLimit = is_numeric($payload['rateLimitPerMinute'] ?? null) ? (int) $payload['rateLimitPerMinute'] : $current->rateLimitPerMinute;
 		$includeSynced = array_key_exists('includeSyncedComponents', $payload) ? (bool) $payload['includeSyncedComponents'] : $current->includeSyncedComponents;
-		$customInstructions = array_key_exists('customInstructions', $payload) && is_string($payload['customInstructions'])
-			? $payload['customInstructions']
-			: $current->customInstructions;
+		$customInstructions = array_key_exists('customInstructions', $payload) && is_string($payload['customInstructions']) ?
+			$payload['customInstructions'] :
+			$current->customInstructions;
 
 		$clearApiKey = (bool) ($payload['clearApiKey'] ?? false);
 		$incomingKey = is_string($payload['apiKey'] ?? null) ? trim($payload['apiKey']) : '';

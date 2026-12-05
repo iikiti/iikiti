@@ -225,6 +225,7 @@ final class ObjectsQuerySource implements QuerySourceInterface
 
 		return array_values(array_filter(
 			$qb->getQuery()->getResult(),
+			/** @phpstan-ignore instanceof.alwaysFalse */
 			static fn (DbObject $row): bool => !$row instanceof UnknownDbObject,
 		));
 	}

@@ -86,13 +86,13 @@ final readonly class BlockTreeNormalizer
 	}
 
 	/**
-	 * @param array<string,mixed>       $raw
-	 * @param array<string,BlockType>   $activeTypes
-	 * @param list<string>|null         $parentAllowedChildTypes
-	 * @param array<string,true>        $existingIds
-	 * @param array<string,mixed>       $existingImageSources
-	 * @param array<string,true>        $usedIds
-	 * @param list<string>              $warnings
+	 * @param array<string,mixed>     $raw
+	 * @param array<string,BlockType> $activeTypes
+	 * @param list<string>|null       $parentAllowedChildTypes
+	 * @param array<string,true>      $existingIds
+	 * @param array<string,mixed>     $existingImageSources
+	 * @param array<string,true>      $usedIds
+	 * @param list<string>            $warnings
 	 *
 	 * @return array<string,mixed>
 	 */

@@ -14,7 +14,6 @@ use iikiti\CMS\Content\Revision\RevisionSnapshot;
 use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Page;
-use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\SiteAccessPolicy;
@@ -35,7 +34,6 @@ use iikiti\Extension\AiAuthoring\Prompt\ReusableBlockCatalogBuilder;
 use iikiti\Extension\AiAuthoring\Prompt\ThemeTokenCatalogBuilder;
 use iikiti\Extension\AiAuthoring\Provider\AiLayoutProviderRegistry;
 use Psr\Cache\CacheItemPoolInterface;
-use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -43,6 +41,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Symfony\Component\Lock\LockFactory;
 
 /**
  * API-first orchestration service for AI Prompt Page & Block Authoring.
@@ -145,9 +144,9 @@ final readonly class AiAuthoringService
 
 		$blockSchemas = $this->schemaCatalog->build($site, $normalizedType, $req->allowedRegionTypes);
 		$tokens = $this->themeTokens->build();
-		$reusableBlocks = $config->includeSyncedComponents
-			? $this->reusableCatalog->build($targetSiteId, $normalizedType, $req->contextId)
-			: [];
+		$reusableBlocks = $config->includeSyncedComponents ?
+			$this->reusableCatalog->build($targetSiteId, $normalizedType, $req->contextId) :
+			[];
 
 		$layoutPrompt = $this->promptBuilder->build(
 			mode: $req->mode,
@@ -286,11 +285,11 @@ final readonly class AiAuthoringService
 			// Strict binding verification to prevent cross-user, cross-site, or cross-target replay.
 			$actorId = (int) ($actor->getId() ?? 0);
 			if (
-				(int) ($proposal['userId'] ?? -1) !== $actorId
-				|| (int) ($proposal['siteId'] ?? -1) !== $targetSiteId
-				|| (string) ($proposal['contextType'] ?? '') !== $normalizedType
-				|| (int) ($proposal['contextId'] ?? -1) !== $req->contextId
-				|| ($proposal['contentLocale'] ?? null) !== $contentLocale
+				(int) ($proposal['userId'] ?? -1) !== $actorId ||
+				(int) ($proposal['siteId'] ?? -1) !== $targetSiteId ||
+				(string) ($proposal['contextType'] ?? '') !== $normalizedType ||
+				(int) ($proposal['contextId'] ?? -1) !== $req->contextId ||
+				($proposal['contentLocale'] ?? null) !== $contentLocale
 			) {
 				throw new AccessDeniedHttpException('AI authoring proposal does not match the current user or target.');
 			}
@@ -299,9 +298,9 @@ final readonly class AiAuthoringService
 			$this->enforceExclusiveLock($normalizedType, $req->contextId, $target, $actor, $contentLocale, $req->lockToken, $req->tabId);
 
 			$currentVersion = $this->readDraftVersion($target, $normalizedType);
-			$effectiveIfMatch = null !== $req->ifMatchVersion && '' !== trim($req->ifMatchVersion)
-				? trim($req->ifMatchVersion)
-				: (string) ($proposal['baseVersion'] ?? '');
+			$effectiveIfMatch = null !== $req->ifMatchVersion && '' !== trim($req->ifMatchVersion) ?
+				trim($req->ifMatchVersion) :
+				(string) ($proposal['baseVersion'] ?? '');
 			if ((string) $currentVersion !== $effectiveIfMatch) {
 				throw new ConflictHttpException('Draft has changed since this AI proposal was generated.');
 			}
@@ -332,18 +331,15 @@ final readonly class AiAuthoringService
 
 			// Persist to DRAFT ONLY via SaveWorkflowRegistry — never publish().
 			$workflow = $this->saveWorkflows->default();
-			$saveResult = $workflow instanceof LocaleAwareSaveWorkflowInterface && null !== $contentLocale
-				? $workflow->saveForLocale($normalizedType, $req->contextId, $sanitizedTree, $effectiveIfMatch, $actor, $contentLocale)
-				: $workflow->save($normalizedType, $req->contextId, $sanitizedTree, $effectiveIfMatch, $actor);
+			$saveResult = $workflow instanceof LocaleAwareSaveWorkflowInterface && null !== $contentLocale ?
+				$workflow->saveForLocale($normalizedType, $req->contextId, $sanitizedTree, $effectiveIfMatch, $actor, $contentLocale) :
+				$workflow->save($normalizedType, $req->contextId, $sanitizedTree, $effectiveIfMatch, $actor);
 
 			if (true === $saveResult['conflict']) {
 				throw new ConflictHttpException('Draft version conflict while applying AI proposal.');
 			}
 			if (true !== $saveResult['ok']) {
-				throw new AiLayoutValidationException(
-					isset($saveResult['error']) ? $saveResult['error'] : 'Failed to save AI draft.',
-					isset($saveResult['violations']) ? $saveResult['violations'] : [],
-				);
+				throw new AiLayoutValidationException(isset($saveResult['error']) ? $saveResult['error'] : 'Failed to save AI draft.', isset($saveResult['violations']) ? $saveResult['violations'] : []);
 			}
 
 			$this->publishingManager?->onDraftSaved($normalizedType, $req->contextId, $actor);
@@ -502,9 +498,9 @@ final readonly class AiAuthoringService
 		}
 
 		$keys = BlockContentKeys::forContext($normalizedType);
-		$raw = $target->getProperties()->get($keys->draftKey)?->getValue()
-			?? $target->getProperties()->get($keys->publishedKey)?->getValue()
-			?? [];
+		$raw = $target->getProperties()->get($keys->draftKey)?->getValue() ??
+			$target->getProperties()->get($keys->publishedKey)?->getValue() ??
+			[];
 
 		/** @var array<string,list<array<string,mixed>>> $tree */
 		$tree = is_array($raw) ? $raw : [];

@@ -59,10 +59,7 @@ final class BlockTreeValidationPipeline
 	{
 		$rootViolations = RootContainerRule::violations($tree);
 		if ([] !== $rootViolations) {
-			throw new AiLayoutValidationException(
-				'Only container blocks may be placed at the root of a region.',
-				$rootViolations,
-			);
+			throw new AiLayoutValidationException('Only container blocks may be placed at the root of a region.', $rootViolations);
 		}
 
 		foreach ($this->treeValidators as $validator) {
