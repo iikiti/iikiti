@@ -42,7 +42,11 @@ final readonly class ConnectedAccountHeadTagContributor implements PageRenderCon
 			return null;
 		}
 
-		$links = $this->siteLinks->findEnabledForSite((int) $site->getId(), headTagOnly: true);
+		try {
+			$links = $this->siteLinks->findEnabledForSite((int) $site->getId(), headTagOnly: true);
+		} catch (\Doctrine\DBAL\Exception\TableNotFoundException) {
+			return null;
+		}
 		if ([] === $links) {
 			return null;
 		}
