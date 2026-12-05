@@ -50,6 +50,7 @@ Monorepo plugins share root `composer.json` PSR-4 autoloading and `package.json`
 | `iikiti-forms` | `default_on` | `site` | Form block family (`form`, `fieldset`, `legend`, controls), hierarchy rules, multi-step workflow engine. |
 | `iikiti-semantic-search` | `opt_in` | `application` | Optional `pgvector` + PostgreSQL FTS hybrid RRF search engine (`postgresql_hybrid`), pluggable embedding providers, opt-in DAM image captioning, and admin dashboard. |
 | `iikiti-redirects` | `default_on` | `site` | Site-scoped URL redirect registry (`301`/`302`/`410`, exact/prefix/regex), automatic 301 creation on Page path changes, bounded 404 monitor, Admin UI, and CLI. |
+| `iikiti-webhooks` | `default_on` | `site` | Site-scoped Standard Webhooks HMAC-SHA256 signed outbound webhooks, encrypted `SecretsApi` dual-secret rotation, Messenger backoff/circuit breaker, delivery history & dead-letter replay UI, and CLI. |
 
 *(Additional subsystems such as Asset Minification, WAF/Firewall, MCP API Server, and Search Engines follow the same pattern in dedicated roadmap phases.)*
 
@@ -80,6 +81,7 @@ Plugins extend core cleanly without modifying `src/` through the following autoc
 | **Workflow Flows** | `FlowProviderInterface` | `iikiti.workflow.flow_provider` | Exposes interactive session flows under `/flow/{flow}/step`. |
 | **Admin Menu / Screens** | `AdminExtensionInterface` + `PluginOwnedAdminExtensionInterface` | `iikiti.admin_extension` | Automatically hides menu items & screens when `getPluginSlug()` is disabled. |
 | **Search & Embeddings** | `SearchEngineInterface`, `ContextAwareAutocompleteInterface`, `EmbeddingProviderInterface`, `ImageCaptionerInterface` | `iikiti.search_engine`, `iikiti.semantic_search.embedding_provider`, `iikiti.semantic_search.image_captioner` | Pluggable search backends, site-scoped autocomplete, and semantic embedding / vision captioning adapters. |
+| **Outbound Webhooks** | `WebhookEventProviderInterface` + `WebhookEventDescriptor` | `iikiti.webhook.event_provider` | Allows core and plugins to advertise outbound webhook event types in the `iikiti-webhooks` catalog without coupling to the plugin. |
 
 ---
 

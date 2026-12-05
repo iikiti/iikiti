@@ -18,6 +18,7 @@ parameters:
 		- plugins/iikiti-semantic-search/src
 		- plugins/iikiti-dam-enrichment/src
 		- plugins/iikiti-redirects/src
+		- plugins/iikiti-webhooks/src
 		- tests
 	scanFiles:
 		- migrations/Version20261114170000.php

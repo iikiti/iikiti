@@ -40,8 +40,15 @@ parameters:
     background_runner_max_messages: '%env(int:default:background_runner_max_messages_default:BACKGROUND_RUNNER_MAX_MESSAGES)%'
     background_runner_time_limit_default: 2
     background_runner_time_limit_seconds: '%env(float:default:background_runner_time_limit_default:BACKGROUND_RUNNER_TIME_LIMIT_SECONDS)%'
+    # Production deployments running dedicated webhook workers should set
+    # BACKGROUND_RUNNER_EXCLUDED_RECEIVERS=failed,webhooks and run
+    # `php bin/console messenger:consume webhooks`.
     background_runner_excluded_receivers_default: 'failed'
     background_runner_excluded_receivers: '%env(csv:default:background_runner_excluded_receivers_default:BACKGROUND_RUNNER_EXCLUDED_RECEIVERS)%'
+    iikiti_webhooks_allow_http_default: false
+    iikiti_webhooks_allow_http: '%env(bool:default:iikiti_webhooks_allow_http_default:IIKITI_WEBHOOKS_ALLOW_HTTP)%'
+    iikiti_webhooks_allow_private_network_default: false
+    iikiti_webhooks_allow_private_network: '%env(bool:default:iikiti_webhooks_allow_private_network_default:IIKITI_WEBHOOKS_ALLOW_PRIVATE_NETWORK)%'
     firewall_enabled_default: true
     firewall_enabled: '%env(bool:default:firewall_enabled_default:FIREWALL_ENABLED)%'
     firewall_max_inspection_bytes_default: 8388608

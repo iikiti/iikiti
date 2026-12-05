@@ -1,0 +1,12 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\Webhooks\:
+        resource: '../src/'
+        exclude:
+            - '../src/WebhooksBundle.php'
+            - '../src/Entity/'
+            - '../src/Dto/'
+            - '../src/Message/'

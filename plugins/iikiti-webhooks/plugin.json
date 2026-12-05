@@ -1,0 +1,22 @@
+{
+  "name": "Signed Outbound Webhooks",
+  "slug": "iikiti-webhooks",
+  "namespace": "iikiti\\Extension\\Webhooks",
+  "bundle_class": "iikiti\\Extension\\Webhooks\\WebhooksBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "default_on",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Site-scoped HMAC-SHA256 signed outbound webhooks (Standard Webhooks) with Messenger exponential backoff, circuit breaking, delivery history, and dead-letter replay.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  }
+}

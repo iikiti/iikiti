@@ -18,6 +18,7 @@ use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Plugin\PluginManifest;
 use iikiti\CMS\Plugin\PluginRegistry;
 use iikiti\CMS\Service\DigitalAssetProcessorRegistry;
+use iikiti\CMS\Workflow\Action\PostCommitWorkflowActionInterface;
 use iikiti\CMS\Workflow\Action\PreTransactionWorkflowActionInterface;
 use iikiti\CMS\Workflow\Action\WorkflowActionContext;
 use iikiti\CMS\Workflow\Action\WorkflowTransitionActionRegistry;
@@ -114,6 +115,7 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 		}
 
 		$connection = $this->entityManager->getConnection();
+		$postCommitActions = [];
 		$connection->beginTransaction();
 		$instance->setRuntimeContext($actor, $subject);
 		try {
@@ -124,21 +126,36 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 			$result = $this->runtime->settleInitialMarking($instance, actor: $actor, subject: $subject);
 			$this->applyTransitionBookkeeping($instance, $result, null);
 			$this->tasks->synchronize($instance, $result, $actor, $subject);
-			$this->executeActions($version, $instance, $result, $actor, $subject);
+			$postCommitActions = $this->executeActions($version, $instance, $result, $actor, $subject);
 			$this->recordEvent($instance, 'started', $actor, null, [], $result->toMarking);
 			$this->recordTransitions($instance, $result, $actor);
 			$this->entityManager->flush();
 			$connection->commit();
-
-			return $instance;
 		} catch (\Throwable $exception) {
-			$connection->rollBack();
+			if ($connection->isTransactionActive()) {
+				$connection->rollBack();
+			}
 			$this->entityManager->clear();
+			foreach ($postCommitActions as $postCommitAction) {
+				$postCommitAction->clearPendingPostCommit();
+			}
 
 			throw $exception;
 		} finally {
 			$instance->setRuntimeContext(null, null);
 		}
+
+		try {
+			foreach ($postCommitActions as $postCommitAction) {
+				$postCommitAction->afterCommit();
+			}
+		} finally {
+			foreach ($postCommitActions as $postCommitAction) {
+				$postCommitAction->clearPendingPostCommit();
+			}
+		}
+
+		return $instance;
 	}
 
 	/** @return list<string> */
@@ -274,6 +291,7 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 			}
 		}
 		$connection = $this->entityManager->getConnection();
+		$postCommitActions = [];
 		$connection->beginTransaction();
 		try {
 			$this->entityManager->lock($instance, LockMode::OPTIMISTIC, $instance->getLockVersion());
@@ -311,20 +329,35 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 			$result = $this->runtime->applyTransition($instance, $transitionName, $context, $actor, $subject);
 			$this->applyTransitionBookkeeping($instance, $result, $errorMessage);
 			$this->tasks->synchronize($instance, $result, $actor, $subject);
-			$this->executeActions($version, $instance, $result, $actor, $subject);
+			$postCommitActions = $this->executeActions($version, $instance, $result, $actor, $subject);
 			$this->recordTransitions($instance, $result, $actor);
 			$this->entityManager->flush();
 			$connection->commit();
-
-			return $result;
 		} catch (\Throwable $exception) {
-			$connection->rollBack();
+			if ($connection->isTransactionActive()) {
+				$connection->rollBack();
+			}
 			$this->entityManager->clear();
+			foreach ($postCommitActions as $postCommitAction) {
+				$postCommitAction->clearPendingPostCommit();
+			}
 
 			throw $exception;
 		} finally {
 			$instance->setRuntimeContext(null, null);
 		}
+
+		try {
+			foreach ($postCommitActions as $postCommitAction) {
+				$postCommitAction->afterCommit();
+			}
+		} finally {
+			foreach ($postCommitActions as $postCommitAction) {
+				$postCommitAction->clearPendingPostCommit();
+			}
+		}
+
+		return $result;
 	}
 
 	public function claimTask(WorkflowTask $task, User $actor): void
@@ -701,8 +734,10 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 		return null;
 	}
 
-	private function executeActions(WorkflowDefinitionVersion $version, WorkflowInstance $instance, WorkflowTransitionResult $result, ?User $actor, ?object $subject): void
+	/** @return list<PostCommitWorkflowActionInterface> */
+	private function executeActions(WorkflowDefinitionVersion $version, WorkflowInstance $instance, WorkflowTransitionResult $result, ?User $actor, ?object $subject): array
 	{
+		$postCommit = [];
 		foreach ($result->transitions as $transition) {
 			$actionKey = $transition->metadata['actionKey'] ?? null;
 			if (!is_string($actionKey)) {
@@ -713,7 +748,12 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 				throw new \LogicException(sprintf('Workflow action "%s" is unavailable.', $actionKey));
 			}
 			$action->execute(new WorkflowActionContext($version, $instance, $transition, $actor, $subject));
+			if ($action instanceof PostCommitWorkflowActionInterface) {
+				$postCommit[] = $action;
+			}
 		}
+
+		return $postCommit;
 	}
 
 	private function applyTransitionBookkeeping(WorkflowInstance $instance, WorkflowTransitionResult $result, ?string $errorMessage): void

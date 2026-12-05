@@ -28,6 +28,16 @@ messenger:
             priority: 0
             cooldown_strategy:
                 enabled: true
+        webhooks:
+            dsn: 'doctrine://default?queue_name=webhooks'
+            sign: true
+            priority: 3
+            retry_strategy:
+                max_retries: 2
+                delay: 5000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
         failed:
             dsn: 'doctrine://default?queue_name=failed'
             sign: true
@@ -37,6 +47,7 @@ messenger:
         'iikiti\Extension\MediaAv\Message\TranscodeMediaAsset': media_transcoding
         'iikiti\Extension\SemanticSearch\Message\EmbedSearchObject': semantic_search
         'iikiti\Extension\SemanticSearch\Message\BackfillSearchEmbeddings': semantic_search
+        'iikiti\Extension\Webhooks\Message\DeliverWebhook': webhooks
     buses:
         messenger.bus.default:
             middleware:
@@ -55,6 +66,9 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             semantic_search:
+                dsn: 'in-memory://'
+                sign: false
+            webhooks:
                 dsn: 'in-memory://'
                 sign: false
             failed:

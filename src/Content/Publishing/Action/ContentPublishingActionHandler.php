@@ -8,6 +8,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Content\Publishing\ContentPublishingStateSynchronizer;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubject;
+use iikiti\CMS\Content\Publishing\Event\ContentPublishingEvent;
+use iikiti\CMS\Content\Publishing\Event\ContentPublishingEvents;
 use iikiti\CMS\Content\Revision\RestoreScope;
 use iikiti\CMS\Content\Revision\RevisionKind;
 use iikiti\CMS\Content\Revision\RevisionRecorder;
@@ -34,25 +36,42 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 /**
  * Shared transactional handler for all `core.content_publishing.*` workflow actions.
  */
-final readonly class ContentPublishingActionHandler
+final class ContentPublishingActionHandler
 {
+	/** @var list<array{event: ContentPublishingEvent, name: string}> */
+	private array $pendingPostCommitEvents = [];
+
 	/** @param iterable<DigitalAssetPublishGuardInterface> $digitalAssetPublishGuards */
 	public function __construct(
-		private EntityManagerInterface $entityManager,
-		private ContentPublishingStateSynchronizer $synchronizer,
-		private SitePartitionManager $partitions,
-		private DatabaseTableNameResolver $tableNames,
-		private ?RevisionRecorder $revisionRecorder = null,
-		private ?ContentRevisionRepository $revisions = null,
-		private ?PresenceStore $presence = null,
-		private ?RenderedFragmentCache $fragmentCache = null,
-		private ?DatabaseCacheManager $dbCache = null,
-		private ?IndexManager $searchIndex = null,
-		private ?AuditRecorder $auditRecorder = null,
+		private readonly EntityManagerInterface $entityManager,
+		private readonly ContentPublishingStateSynchronizer $synchronizer,
+		private readonly SitePartitionManager $partitions,
+		private readonly DatabaseTableNameResolver $tableNames,
+		private readonly ?RevisionRecorder $revisionRecorder = null,
+		private readonly ?ContentRevisionRepository $revisions = null,
+		private readonly ?PresenceStore $presence = null,
+		private readonly ?RenderedFragmentCache $fragmentCache = null,
+		private readonly ?DatabaseCacheManager $dbCache = null,
+		private readonly ?IndexManager $searchIndex = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 		#[AutowireIterator('iikiti.digital_asset_publish_guard')]
-		private iterable $digitalAssetPublishGuards = [],
-		private ?EventDispatcherInterface $eventDispatcher = null,
+		private readonly iterable $digitalAssetPublishGuards = [],
+		private readonly ?EventDispatcherInterface $eventDispatcher = null,
 	) {
+	}
+
+	public function afterCommit(): void
+	{
+		$events = $this->pendingPostCommitEvents;
+		$this->pendingPostCommitEvents = [];
+		foreach ($events as $entry) {
+			$this->eventDispatcher?->dispatch($entry['event'], $entry['name']);
+		}
+	}
+
+	public function clearPendingPostCommit(): void
+	{
+		$this->pendingPostCommitEvents = [];
 	}
 
 	public function prepareBeforeTransaction(WorkflowInstance $instance, ?object $subject): void
@@ -94,7 +113,7 @@ final readonly class ContentPublishingActionHandler
 			'core.content_publishing.publish_scheduled' => $this->onPublish($subject, $state, $instance, $context, $targetPlace, $now, 'core.content_publishing.publish_scheduled' === $actionKey),
 			'core.content_publishing.start_new_draft' => $this->onStartNewDraft($subject, $state, $instance, $targetPlace),
 			'core.content_publishing.unpublish',
-			'core.content_publishing.unpublish_scheduled' => $this->onUnpublish($subject, $state, $instance, $context, $targetPlace, $now),
+			'core.content_publishing.unpublish_scheduled' => $this->onUnpublish($subject, $state, $instance, $context, $targetPlace, $now, 'core.content_publishing.unpublish_scheduled' === $actionKey),
 			'core.content_publishing.archive' => $this->onArchive($subject, $state, $instance, $context, $targetPlace, $now),
 			default => $this->onGenericStateChange($subject, $state, $instance, $targetPlace),
 		};
@@ -226,6 +245,7 @@ final readonly class ContentPublishingActionHandler
 		$instance->setContext($ctx);
 
 		$this->synchronizer->syncProjection($subject, $state, $instance);
+		$this->queuePublishingEvent(ContentPublishingEvents::SCHEDULED, $subject, $targetPlace, $scheduledRev, $publishAt, $context->actor?->getId(), false);
 	}
 
 	private function onCancelSchedule(
@@ -359,6 +379,7 @@ final readonly class ContentPublishingActionHandler
 			objectId: $subject->objectId,
 			details: ['objectType' => $subject->objectType, 'revisionNumber' => $publishedRevNumber],
 		);
+		$this->queuePublishingEvent(ContentPublishingEvents::PUBLISHED, $subject, $targetPlace, $publishedRevNumber, null, $context->actor?->getId(), $isScheduled);
 	}
 
 	private function onStartNewDraft(
@@ -382,6 +403,7 @@ final readonly class ContentPublishingActionHandler
 		WorkflowActionContext $context,
 		string $targetPlace,
 		\DateTimeImmutable $now,
+		bool $isScheduled = false,
 	): void {
 		if (!$subject->typeDefinition->supportsUnpublish) {
 			throw new UnprocessableEntityHttpException(sprintf('Content type "%s" cannot be unpublished.', $subject->objectType));
@@ -418,6 +440,7 @@ final readonly class ContentPublishingActionHandler
 			objectId: $subject->objectId,
 			details: ['objectType' => $subject->objectType],
 		);
+		$this->queuePublishingEvent(ContentPublishingEvents::UNPUBLISHED, $subject, $targetPlace, $state->getLastPublishedRevisionNumber(), null, $context->actor?->getId(), $isScheduled);
 	}
 
 	private function onArchive(
@@ -467,6 +490,38 @@ final readonly class ContentPublishingActionHandler
 			objectId: $subject->objectId,
 			details: ['objectType' => $subject->objectType],
 		);
+		$this->queuePublishingEvent(ContentPublishingEvents::ARCHIVED, $subject, $targetPlace, $state->getLastPublishedRevisionNumber(), null, $context->actor?->getId(), false);
+	}
+
+	private function queuePublishingEvent(
+		string $eventName,
+		ContentWorkflowSubject $subject,
+		string $lifecycleState,
+		?int $revisionNumber,
+		?\DateTimeImmutable $scheduledAt,
+		int|string|null $actorId,
+		bool $wasScheduled,
+	): void {
+		$slug = method_exists($subject->object, 'getSlug') ? $subject->object->getSlug() : null;
+		$title = method_exists($subject->object, 'getTitle')
+			? $subject->object->getTitle()
+			: (method_exists($subject->object, 'getName') ? $subject->object->getName() : null);
+
+		$this->pendingPostCommitEvents[] = [
+			'name' => $eventName,
+			'event' => new ContentPublishingEvent(
+				objectType: $subject->objectType,
+				objectId: $subject->objectId,
+				siteId: (int) $subject->object->getSiteId(),
+				lifecycleState: $lifecycleState,
+				slug: is_string($slug) ? $slug : null,
+				title: is_string($title) ? $title : null,
+				revisionNumber: $revisionNumber,
+				scheduledAt: $scheduledAt,
+				actorId: null !== $actorId ? (int) $actorId : null,
+				wasScheduled: $wasScheduled,
+			),
+		];
 	}
 
 	private function onGenericStateChange(

@@ -125,7 +125,8 @@
             "iikiti\\Extension\\MediaAv\\": "plugins/iikiti-media-av/src/",
             "iikiti\\Extension\\SemanticSearch\\": "plugins/iikiti-semantic-search/src/",
             "iikiti\\Extension\\DamEnrichment\\": "plugins/iikiti-dam-enrichment/src/",
-            "iikiti\\Extension\\Redirects\\": "plugins/iikiti-redirects/src/"
+            "iikiti\\Extension\\Redirects\\": "plugins/iikiti-redirects/src/",
+            "iikiti\\Extension\\Webhooks\\": "plugins/iikiti-webhooks/src/"
         },
 		"classmap": ["config/"]
     },

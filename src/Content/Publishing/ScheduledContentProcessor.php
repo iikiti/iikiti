@@ -7,6 +7,8 @@ namespace iikiti\CMS\Content\Publishing;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\Publishing\Event\ContentPublishingEvent;
+use iikiti\CMS\Content\Publishing\Event\ContentPublishingEvents;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Doctrine\SitePartitionManager;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
@@ -274,6 +276,25 @@ final readonly class ScheduledContentProcessor
 			$this->fragmentCache?->invalidateCmsDependencies();
 			$this->dbCache?->invalidate($subject->object::class);
 			$this->searchIndex?->removeFromIndexes($subject->object, $subject->objectType, $subject->objectId);
+			$slug = method_exists($subject->object, 'getSlug') ? $subject->object->getSlug() : null;
+			$title = method_exists($subject->object, 'getTitle')
+				? $subject->object->getTitle()
+				: (method_exists($subject->object, 'getName') ? $subject->object->getName() : null);
+			$this->eventDispatcher?->dispatch(
+				new ContentPublishingEvent(
+					objectType: $subject->objectType,
+					objectId: $subject->objectId,
+					siteId: (int) $subject->object->getSiteId(),
+					lifecycleState: $state->getLifecycleState(),
+					slug: is_string($slug) ? $slug : null,
+					title: is_string($title) ? $title : null,
+					revisionNumber: $state->getLastPublishedRevisionNumber(),
+					scheduledAt: null,
+					actorId: null,
+					wasScheduled: true,
+				),
+				ContentPublishingEvents::UNPUBLISHED,
+			);
 			$this->auditRecorder?->record(
 				summary: sprintf('Scheduled-unpublished %s #%d', $subject->objectType, $subject->objectId),
 				action: 'unpublished',
