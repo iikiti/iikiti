@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor;
 
 use Doctrine\Common\Collections\ArrayCollection;
+use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Content\Preview\PreviewRenderContext;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Page;
@@ -21,6 +22,7 @@ use iikiti\CMS\Web\BlockEditor\Collaboration\EditingModeResolver;
 use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
 use iikiti\CMS\Web\BlockEditor\Render\CustomCssCollector;
+use iikiti\CMS\Web\BlockEditor\Render\RenderCacheTagCollector;
 use iikiti\CMS\Web\Fragment\PageFragmentResult;
 use iikiti\CMS\Web\Template\TemplateRenderer;
 use iikiti\CMS\Web\Template\TemplateResolutionContext;
@@ -61,6 +63,7 @@ final class PageRendering
 		#[AutowireIterator('iikiti.cms.editor_settings_contributor')]
 		private readonly iterable $settingsContributors = [],
 		private readonly ?EditingModeResolver $editingModeResolver = null,
+		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
 	) {
 	}
 
@@ -90,6 +93,9 @@ final class PageRendering
 		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="icon-font"]', $iconFont);
 
 		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="custom-css"]', $this->customCssHtml($customCss, $state['editor_mode']));
+		if (null !== $renderContext->renderCacheTags) {
+			$this->requestCacheTags?->merge($renderContext->renderCacheTags);
+		}
 
 		return new DomHtmlResponse($composer->indexedDocument());
 	}
@@ -189,6 +195,9 @@ final class PageRendering
 			'iikiti_icon_font' => [] !== $fontPaths,
 			'iikiti_icon_font_paths' => $fontPaths,
 		]);
+		if (null !== $state['render_context']->renderCacheTags) {
+			$this->requestCacheTags?->merge($state['render_context']->renderCacheTags);
+		}
 
 		return [
 			'html' => $html,
@@ -215,7 +224,7 @@ final class PageRendering
 	{
 		$state = $this->prepareRenderState($request, $object, $home, includePageStyles: false, forFragment: true);
 
-		return $this->templateRenderer->renderFragment(
+		$result = $this->templateRenderer->renderFragment(
 			$state['template'],
 			$state['render_context'],
 			$state['region_trees'],
@@ -224,6 +233,11 @@ final class PageRendering
 			$state['resolution_context'],
 			$expectedRevision,
 		);
+		if (null !== $state['render_context']->renderCacheTags) {
+			$this->requestCacheTags?->merge($state['render_context']->renderCacheTags);
+		}
+
+		return $result;
 	}
 
 	/**
@@ -367,6 +381,24 @@ final class PageRendering
 			}
 		}
 
+		$renderCacheTags = new RenderCacheTagCollector();
+		if (null !== $site && null !== $site->getId()) {
+			$this->requestCacheTags?->addSite($site->getId());
+		}
+		if (null !== $object && null !== $object->getId()) {
+			$this->requestCacheTags?->addObject($object->getId());
+			$unpublishAt = $object->getUnpublishAt();
+			if (null !== $unpublishAt) {
+				$remaining = $unpublishAt->getTimestamp() - time();
+				if ($remaining > 0) {
+					$this->requestCacheTags?->capMaxAge(max(1, $remaining));
+				}
+			}
+		}
+		if (null !== $template->getId()) {
+			$this->requestCacheTags?->addObject($template->getId());
+		}
+
 		$renderContext = new BlockRenderContext(
 			editorMode: $editorMode,
 			canEdit: $canEdit,
@@ -377,6 +409,7 @@ final class PageRendering
 				$preview->objectBlocksOverride :
 				$this->dynamicBlocksFor($object, $editorMode, $contentLocale),
 			customCssCollector: $customCss,
+			renderCacheTags: $renderCacheTags,
 			previewMode: null !== $preview,
 			previewAt: $preview?->previewAt,
 		);

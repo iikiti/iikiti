@@ -18,6 +18,7 @@ use iikiti\CMS\State\Provider\AdminScreenProvider;
  * on-demand plugin bundle imports.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new GetCollection(
 			uriTemplate: '/admin/screens',

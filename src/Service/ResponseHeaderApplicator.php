@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Service;
 
+use iikiti\CMS\Cache\Edge\CspHashModeProcessor;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -26,13 +27,16 @@ final readonly class ResponseHeaderApplicator
 	];
 
 	private readonly CspNonceProvider $nonces;
+	private readonly CspHashModeProcessor $cspHashMode;
 
 	public function __construct(
 		private SecurityHeaderPolicy $security,
 		#[Autowire('%iikiti_security_headers%')] private string $envMode,
 		?CspNonceProvider $nonces = null,
+		?CspHashModeProcessor $cspHashMode = null,
 	) {
 		$this->nonces = $nonces ?? new CspNonceProvider();
+		$this->cspHashMode = $cspHashMode ?? new CspHashModeProcessor();
 	}
 
 	/** @param array<string,array{name:string,action:string,value?:string}> $rules */
@@ -71,10 +75,18 @@ final readonly class ResponseHeaderApplicator
 			$response->headers->set('Referrer-Policy', 'no-referrer');
 		} elseif (true === $request->attributes->get('_iikiti_restricted_response')) {
 			$response->headers->set('Cache-Control', 'private, no-store');
+			$response->headers->set('CDN-Cache-Control', 'no-store');
 			$response->headers->set('X-Robots-Tag', 'noindex, nofollow');
 		}
 
 		if (null !== $nonce && !$response instanceof StreamedResponse && !$response instanceof BinaryFileResponse && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
+			if (true === $request->attributes->get('_iikiti_edge_csp_hash_mode')) {
+				if ($this->cspHashMode->apply($response, $nonce)) {
+					return;
+				}
+				$request->attributes->set('_iikiti_edge_csp_hash_failed', true);
+			}
+
 			$html = $response->getContent();
 			if (is_string($html) && '' !== $html) {
 				$html = preg_replace_callback('/<(script|style)\b([^>]*?)\/?>/i', static function (array $matches) use ($nonce): string {

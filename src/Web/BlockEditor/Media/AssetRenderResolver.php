@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Web\BlockEditor\Media;
 
+use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DigitalAssetVariant;
 use iikiti\CMS\Entity\Object\Site;
@@ -32,6 +33,7 @@ final class AssetRenderResolver
 		private readonly ?DigitalAssetRepository $assets = null,
 		private readonly ?DigitalAssetVariantRepository $variants = null,
 		private readonly ?LocalizedPropertyResolver $localizedProperties = null,
+		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
 	) {
 	}
 
@@ -228,8 +230,20 @@ final class AssetRenderResolver
 			];
 		}
 
+		$assetId = self::normalizePositiveInt($asset->getId());
+		if (null !== $assetId) {
+			$this->requestCacheTags?->addObject($assetId);
+		}
+		$expiresAt = $asset->getExpiresAt();
+		if (null !== $expiresAt) {
+			$remaining = $expiresAt->getTimestamp() - time();
+			if ($remaining > 0) {
+				$this->requestCacheTags?->capMaxAge(max(1, $remaining));
+			}
+		}
+
 		return [
-			'id' => self::normalizePositiveInt($asset->getId()),
+			'id' => $assetId,
 			'publicToken' => $asset->getPublicToken(),
 			'mimeType' => $asset->getMimeType(),
 			'checksum' => $asset->getChecksum(),

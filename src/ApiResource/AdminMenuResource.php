@@ -16,6 +16,7 @@ use iikiti\CMS\State\Provider\AdminMenuProvider;
  * Plugins contribute menu items through tagged services.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new GetCollection(
 			uriTemplate: '/admin/menu',

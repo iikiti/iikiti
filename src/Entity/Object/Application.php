@@ -18,7 +18,7 @@ use iikiti\CMS\Trait\MfaConfigurableTrait;
  */
 #[ORM\Entity(repositoryClass: ApplicationRepository::class)]
 #[ORM\Table(name: 'object_lookup')]
-#[ApiResource]
+#[ApiResource(graphQlOperations: [])]
 class Application extends DbObject
 {
 	use MfaConfigurableTrait;

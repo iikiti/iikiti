@@ -14,6 +14,7 @@ use iikiti\CMS\State\Provider\FirewallEventProvider;
  * headers, cookies, or secrets.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
 		new GetCollection(

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor\Workflow;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Cache\Tag\CacheTag;
 use iikiti\CMS\Content\Revision\BlockContentKeys;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
@@ -246,7 +247,8 @@ final class DraftPublishWorkflow implements LocaleAwareSaveWorkflowInterface
 		$this->em->flush();
 
 		if ($object instanceof ReusableBlock && null !== $object->getId()) {
-			$this->renderedFragmentCache?->invalidateTags(['reusable_block_'.$object->getId()]);
+			$objectId = $object->getId();
+			$this->renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($objectId), CacheTag::legacyReusableBlock($objectId)]);
 		}
 
 		return ['ok' => true, 'version' => $version];

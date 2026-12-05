@@ -17,7 +17,7 @@ use iikiti\CMS\Repository\Object\PageRepository;
  */
 #[ORM\Entity(repositoryClass: PageRepository::class)]
 #[ORM\Table(name: 'object_lookup')]
-#[ApiResource]
+#[ApiResource(graphQlOperations: [])]
 #[PublishableObject(supportsUnpublish: true, publishOnCreate: false)]
 class Page extends DbObject
 {

@@ -12,6 +12,7 @@ use iikiti\CMS\State\Provider\AuditLogItemProvider;
 use iikiti\CMS\State\Provider\AuditLogProvider;
 
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new GetCollection(
 			uriTemplate: '/admin/audit-logs',

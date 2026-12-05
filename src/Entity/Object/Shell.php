@@ -19,7 +19,7 @@ use iikiti\CMS\Repository\Object\ShellRepository;
  */
 #[ORM\Entity(repositoryClass: ShellRepository::class)]
 #[ORM\Table(name: 'object_lookup')]
-#[ApiResource]
+#[ApiResource(graphQlOperations: [])]
 #[PublishableObject(supportsUnpublish: true, publishOnCreate: false)]
 class Shell extends DbObject
 {

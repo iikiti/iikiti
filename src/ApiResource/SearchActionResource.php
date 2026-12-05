@@ -18,6 +18,7 @@ use iikiti\CMS\Search\State\Provider\SearchActionProvider;
  * the PluginOperation pattern.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new Post(
 			uriTemplate: '/admin/search/indexes/{id}/create',

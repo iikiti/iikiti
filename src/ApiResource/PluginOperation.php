@@ -16,6 +16,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  * on the operation name and populates the result fields.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new Post(
 			uriTemplate: '/admin/plugins/install',

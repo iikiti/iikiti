@@ -13,6 +13,7 @@ use iikiti\CMS\State\Provider\FirewallBotCatalogProvider;
  * Read-only directory of known bots, AI agents, and their verification methods.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
 		new GetCollection(

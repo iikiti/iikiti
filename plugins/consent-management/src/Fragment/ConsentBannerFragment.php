@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\ConsentManagement\Fragment;
 
+use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Web\Fragment\FragmentContext;
 use iikiti\CMS\Web\Fragment\FragmentProviderInterface;
 use iikiti\CMS\Web\Fragment\FragmentResult;
@@ -19,6 +20,7 @@ final class ConsentBannerFragment implements FragmentProviderInterface
 	public function __construct(
 		private readonly Environment $twig,
 		private readonly ?ConsentService $consentService = null,
+		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
 	) {
 	}
 
@@ -29,6 +31,13 @@ final class ConsentBannerFragment implements FragmentProviderInterface
 
 	public function render(FragmentContext $context): FragmentResult
 	{
+		if (null !== $this->consentService && null !== $context->site) {
+			// ConsentService::publicConfig() inspects geo (X-Geo-Country) and/or
+			// Sec-GPC / DNT headers; framework_override only removes the geo
+			// dependency, so the rendered banner remains uncacheable until
+			// GPC/DNT handling moves client-side.
+			$this->requestCacheTags?->markUncacheable('consent-headers');
+		}
 		$config = (null !== $this->consentService && null !== $context->site) ?
 			$this->consentService->publicConfig($context->site) :
 			[

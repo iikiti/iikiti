@@ -21,6 +21,7 @@ use iikiti\CMS\State\Provider\TemplateStateProvider;
  *             template save workflow.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new GetCollection(
 			uriTemplate: '/admin/templates',

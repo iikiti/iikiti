@@ -38,6 +38,16 @@ messenger:
                 multiplier: 2
             cooldown_strategy:
                 enabled: true
+        cdn_purge:
+            dsn: 'doctrine://default?queue_name=cdn_purge'
+            sign: true
+            priority: 4
+            retry_strategy:
+                max_retries: 3
+                delay: 2000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
         failed:
             dsn: 'doctrine://default?queue_name=failed'
             sign: true
@@ -48,6 +58,7 @@ messenger:
         'iikiti\Extension\SemanticSearch\Message\EmbedSearchObject': semantic_search
         'iikiti\Extension\SemanticSearch\Message\BackfillSearchEmbeddings': semantic_search
         'iikiti\Extension\Webhooks\Message\DeliverWebhook': webhooks
+        'iikiti\CMS\Message\PurgeCacheTagsMessage': cdn_purge
     buses:
         messenger.bus.default:
             middleware:
@@ -69,6 +80,9 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             webhooks:
+                dsn: 'in-memory://'
+                sign: false
+            cdn_purge:
                 dsn: 'in-memory://'
                 sign: false
             failed:

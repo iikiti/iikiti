@@ -22,6 +22,7 @@ use iikiti\CMS\Search\State\Provider\SearchIndexProvider;
  * for system-locked configurations.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new GetCollection(
 			uriTemplate: '/admin/search/indexes',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Controller\Api;
 
+use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Content\Preview\PreviewContextBuilder;
 use iikiti\CMS\Content\Preview\PreviewLinkResolver;
 use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
@@ -50,6 +51,7 @@ final readonly class PublicPageRenderController
 		private ?PublicContentRouteResolver $routeResolver = null,
 		private ?SectionAccessEvaluator $sectionAccessEvaluator = null,
 		private ?IntranetLoginRedirectResolver $loginRedirectResolver = null,
+		private ?RequestCacheTagCollector $requestCacheTags = null,
 	) {
 	}
 
@@ -266,7 +268,14 @@ final readonly class PublicPageRenderController
 			return new JsonResponse(['message' => 'The requested fragment could not be rendered.'], Response::HTTP_INTERNAL_SERVER_ERROR, ['Cache-Control' => 'private, no-store']);
 		}
 
-		return new JsonResponse($result->toArray(), Response::HTTP_OK, ['Cache-Control' => 'private, no-store']);
+		$payload = $result->toArray();
+		$payload['edge'] = $this->requestCacheTags?->snapshot()->toArray() ?? [
+			'cacheable' => false,
+			'tags' => [],
+			'maxAge' => null,
+		];
+
+		return new JsonResponse($payload, Response::HTTP_OK, ['Cache-Control' => 'private, no-store']);
 	}
 
 	private function assertPublicRenderAccess(Request $request): void
@@ -324,6 +333,17 @@ final readonly class PublicPageRenderController
 		$manifest = $this->pageRendering->renderManifest($renderRequest, $page, $home);
 		$restricted = null !== $page ? $this->isRestrictedPage($page) : $this->isCurrentSiteIntranet();
 		$manifest['restricted'] = $restricted;
+		$snapshot = $this->requestCacheTags?->snapshot();
+		$manifestCacheable = null !== $snapshot &&
+			$snapshot->cacheable &&
+			!$restricted &&
+			!$manifest['editor_mode'] &&
+			(null === $this->publishedContext || $this->publishedContext->isLive());
+		$manifest['edge'] = [
+			'cacheable' => $manifestCacheable,
+			'tags' => null !== $snapshot ? $snapshot->tags : [],
+			'maxAge' => $snapshot?->maxAge,
+		];
 		$this->copyRenderProfilerContext($renderRequest, $request);
 		$headers = ['Cache-Control' => 'private, no-store'];
 		if ($restricted) {
@@ -375,8 +395,14 @@ final readonly class PublicPageRenderController
 			throw new NotFoundHttpException('The requested page fragment does not exist.');
 		}
 
+		$edge = $this->requestCacheTags?->snapshot()->toArray() ?? [
+			'cacheable' => false,
+			'tags' => [],
+			'maxAge' => null,
+		];
+
 		return new JsonResponse(
-			['found' => true, 'id' => $metadata['id'], 'revision' => $metadata['revision'], 'html' => $fragment->fragment->html, 'styles' => $fragment->fragment->styles],
+			['found' => true, 'id' => $metadata['id'], 'revision' => $metadata['revision'], 'html' => $fragment->fragment->html, 'styles' => $fragment->fragment->styles, 'edge' => $edge],
 			Response::HTTP_OK,
 			['Cache-Control' => 'private, no-store'],
 		);

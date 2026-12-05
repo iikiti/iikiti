@@ -14,7 +14,14 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ## [Unreleased]
 
+### Security
+- 2026-12-05: Disabled API Platform GraphQL entrypoint, GraphiQL, and introspection by default (`max_query_depth: 10`, `max_query_complexity: 250`), tightened `api_platform.defaults.security` to deny-by-default (`'false'`), set `graphQlOperations: []` on all existing `#[ApiResource]` classes, and added `ApiPlatformExposureTest`.
+
 ### Added
+- 2026-12-05: Read-only Headless Delivery API (`/api/delivery/v1/{site,content,assets,taxonomies}` + read-only Delivery GraphQL queries with zero mutations), site-scoped `DeliveryToken` (`dlv_*`, `DeliveryApiUser` with `ROLE_NON_MEMBER` only, `DeliveryAccessVoter`, `SiteDeliveryTokenController`), `DeliveryBlockTreeNormalizer` (`#[AsDeliveryBlockSerializer]`), `DeliveryAssetManifestBuilder`, and docs (`docs/edge-caching.md`, `docs/delivery-api.md`, `docs/plugins/cdn-purgers.md`).
+- 2026-12-05: Opt-in CDN provider plugins (`iikiti-cdn-webhook`, `iikiti-cdn-cloudflare`, `iikiti-cdn-fastly`, `iikiti-cdn-varnish`) plus shared core `StandardWebhookSigner` and `PublicHttpUrlValidator`.
+- 2026-12-05: Core edge/CDN caching policy, headers, and purge pipeline (`CdnPurgerInterface`, `#[AsCdnPurger]`, `CdnPurgerRegistry`, `LogCdnPurger`, `EdgeCacheSettings`, `CspHashModeProcessor`, `EdgeCacheResponseSubscriber`, `SiteEdgeCacheController` at `/api/site/{siteId}/edge-cache`, `CacheTagInvalidationResolver`, `CacheTagInvalidator`, `EdgeCacheDomainEventSubscriber`, `PurgeCacheTagsMessage` on `cdn_purge` Doctrine transport, and `PurgeCacheTagsHandler` with pre-purge fragment re-invalidation and global fan-out).
+- 2026-12-05: Core cache-tag model and collection (`CacheTag`, `EdgeCacheMetadata`, `RequestCacheTagCollector`, `IIKITI_EDGE_TAG_PREFIX`), edge-metadata persistence and replay in `RenderedFragmentCache` (fail-closed for legacy entries), tag/TTL contributors across `PageRendering`, `BlockRenderer`, `AssetRenderResolver`, and `ConsentBannerFragment` (`markUncacheable`), and fail-closed `edge` metadata propagation across the Consumer/API fragment boundary (`PublicPageRenderController`, `PublicPageApiProxy`).
 - 2026-12-05: Opt-in `iikiti-ai-authoring` plugin for AI Prompt Page & Block Authoring (OpenAI, Google Gemini, Anthropic Claude with forced tool-use JSON, and Ollama), grounded in active `BlockTypeRegistry` schemas, `--forma-*`/`--ik-*` theme tokens, and site-accessible Synced Reusable Blocks, with server-side validation, bounded self-repair, sandboxed preview + `BlockTreeDiffer` diff, automatic pre-apply `RevisionKind::Checkpoint`, and draft-only apply (never auto-publishing).
 - 2026-12-05: Strict flat theme-token allowlist (`var(--forma-*)` / `var(--ik-*)`) in `BlockRenderer::normalizeCssValue()` and reusable `window.iikiti.editor.toolbar` + `window.iikiti.editor.document` (`applyServerDraftTree()` with Yjs convergence) front-end editor plugin hooks.
 

@@ -6,6 +6,7 @@ namespace iikiti\CMS\Web\BlockEditor\Reusable;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Cache\Tag\CacheTag;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Revision\BlockContentKeys;
 use iikiti\CMS\Entity\DbObject;
@@ -245,7 +246,7 @@ final readonly class ReusableBlockService
 		foreach ($replacedNotices as [$revType, $contextId, $newEpoch]) {
 			$this->presence?->setContentReplaced($revType, $contextId, $newEpoch, 0, null);
 		}
-		$this->renderedFragmentCache?->invalidateTags(['reusable_block_'.$blockId]);
+		$this->renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($blockId), CacheTag::legacyReusableBlock($blockId)]);
 
 		return $detachedCount;
 	}
@@ -294,7 +295,7 @@ final readonly class ReusableBlockService
 		$this->entityManager->flush();
 
 		if ($id > 0) {
-			$this->renderedFragmentCache?->invalidateTags(['reusable_block_'.$id]);
+			$this->renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($id), CacheTag::legacyReusableBlock($id)]);
 		}
 
 		return $block;

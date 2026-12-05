@@ -16,6 +16,7 @@ use iikiti\CMS\State\Processor\UserGroupProcessor;
 use iikiti\CMS\State\Provider\UserGroupProvider;
 
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new GetCollection(
 			uriTemplate: '/admin/user-groups',

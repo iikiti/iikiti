@@ -18,7 +18,7 @@ use iikiti\CMS\Repository\Object\TemplateRepository;
  */
 #[ORM\Entity(repositoryClass: TemplateRepository::class)]
 #[ORM\Table(name: 'object_lookup')]
-#[ApiResource]
+#[ApiResource(graphQlOperations: [])]
 #[PublishableObject(supportsUnpublish: false, publishOnCreate: true)]
 class Template extends DbObject
 {

@@ -83,6 +83,9 @@ class HomeController extends AppController
 			}
 		}
 
+		if (!$intranetConfig->isIntranetMode()) {
+			$request->attributes->set('_iikiti_edge_candidate', true);
+		}
 		$response = ($this->pageRendering)()->render($request, home: true);
 		if ($intranetConfig->isIntranetMode()) {
 			$response->headers->set('Cache-Control', 'private, no-store');

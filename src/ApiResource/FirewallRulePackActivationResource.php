@@ -10,6 +10,7 @@ use ApiPlatform\Metadata\Post;
 use iikiti\CMS\State\Processor\FirewallRulePackActivationProcessor;
 
 #[ApiResource(
+	graphQlOperations: [],
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
 		new Post(

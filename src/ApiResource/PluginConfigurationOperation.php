@@ -13,6 +13,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /** Narrow administrative actions for per-site plugin configuration. */
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new Post(
 			uriTemplate: '/admin/plugins/configure',

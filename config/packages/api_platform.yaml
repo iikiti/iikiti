@@ -4,10 +4,19 @@ api_platform:
     mcp:
         enabled: false
 
+    graphql:
+        enabled: true
+        graphiql:
+            enabled: false
+        introspection:
+            enabled: false
+        max_query_depth: 10
+        max_query_complexity: 250
+
     title: Hello API Platform
     version: 1.0.0
     defaults:
         stateless: true
         cache_headers:
             vary: ['Content-Type', 'Authorization', 'Origin']
-        security: "is_granted('IS_AUTHENTICATED_FULLY') or request.getMethod() in ['GET', 'HEAD']"
+        security: 'false'

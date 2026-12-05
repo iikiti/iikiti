@@ -1,0 +1,19 @@
+{
+  "name": "CDN Purge Webhook",
+  "slug": "iikiti-cdn-webhook",
+  "namespace": "iikiti\\Extension\\CdnWebhook",
+  "bundle_class": "iikiti\\Extension\\CdnWebhook\\CdnWebhookBundle",
+  "version": "1.0.0",
+  "iikiti_version": ">=1.0.0",
+  "activation_mode": "opt_in",
+  "scope": "site",
+  "description": "Generic HMAC-SHA256 signed HTTP webhook purger for custom CDNs and reverse proxies.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "edition": "standard",
+  "capabilities": {
+    "services": true,
+    "routes": false,
+    "doctrine_mappings": false
+  }
+}

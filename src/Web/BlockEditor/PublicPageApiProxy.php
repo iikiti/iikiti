@@ -10,6 +10,8 @@ use iikiti\CMS\Api\BusinessApiException;
 use iikiti\CMS\Async\FiberHttpClient;
 use iikiti\CMS\Async\FiberTaskRunner;
 use iikiti\CMS\Async\Promise;
+use iikiti\CMS\Cache\Tag\EdgeCacheMetadata;
+use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Filters\InlineAssetMinificationOptions;
 use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use iikiti\CMS\Registry\RouteContextClassifier;
@@ -44,6 +46,7 @@ final readonly class PublicPageApiProxy
 		?RouteContextClassifier $routeClassifier = null,
 		private ?TargetPathStorage $targetPathStorage = null,
 		private ?IntranetLoginRedirectResolver $loginRedirectResolver = null,
+		private ?RequestCacheTagCollector $requestCacheTags = null,
 	) {
 		$this->routeClassifier = $routeClassifier ?? new RouteContextClassifier();
 	}
@@ -249,6 +252,22 @@ final readonly class PublicPageApiProxy
 			);
 
 			$document = $this->composeDocument($manifest, $renderedFragments, $siteHost);
+			if (null !== $this->requestCacheTags) {
+				$this->requestCacheTags->merge(EdgeCacheMetadata::fromArray($rawManifest['edge'] ?? null));
+				foreach ($renderedFragments as $renderedFragment) {
+					$fragmentEdge = $renderedFragment['edge'] ?? null;
+					$this->requestCacheTags->merge(
+						$fragmentEdge instanceof EdgeCacheMetadata ? $fragmentEdge : EdgeCacheMetadata::fromArray($fragmentEdge),
+					);
+				}
+				if ($previewMode) {
+					$this->requestCacheTags->markUncacheable('preview-mode');
+				} elseif (true === ($rawManifest['restricted'] ?? false)) {
+					$this->requestCacheTags->markUncacheable('restricted-response');
+				} elseif ($this->requestCacheTags->snapshot()->cacheable) {
+					$request->attributes->set('_iikiti_edge_candidate', true);
+				}
+			}
 			try {
 				$this->profiler?->recordComposition('html-dom', count($manifest['fragments']));
 			} catch (\Throwable) {
@@ -724,10 +743,10 @@ final readonly class PublicPageApiProxy
 			return null;
 		}
 
-		return ['found' => true, 'id' => $fragment['id'], 'revision' => $fragment['revision'], 'html' => $fragment['html'], 'styles' => $styles];
+		return ['found' => true, 'id' => $fragment['id'], 'revision' => $fragment['revision'], 'html' => $fragment['html'], 'styles' => $styles, 'edge' => EdgeCacheMetadata::fromArray($fragment['edge'] ?? null)];
 	}
 
-	/** @return array{found:true,id:string,revision:null,html:string,styles:list<array{id:?string,css:string}>}|null */
+	/** @return array{found:true,id:string,revision:null,html:string,styles:list<array{id:?string,css:string}>,edge:EdgeCacheMetadata}|null */
 	private function normalizeProviderResult(mixed $fragment, string $provider, bool $editorMode): ?array
 	{
 		if (!is_array($fragment) || !is_string($fragment['html'] ?? null)) {
@@ -738,7 +757,7 @@ final readonly class PublicPageApiProxy
 			return null;
 		}
 
-		return ['found' => true, 'id' => $provider, 'revision' => null, 'html' => $fragment['html'], 'styles' => $styles];
+		return ['found' => true, 'id' => $provider, 'revision' => null, 'html' => $fragment['html'], 'styles' => $styles, 'edge' => EdgeCacheMetadata::fromArray($fragment['edge'] ?? null)];
 	}
 
 	/**

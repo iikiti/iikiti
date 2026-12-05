@@ -9,14 +9,16 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\GetCollection;
 use iikiti\CMS\State\Provider\FirewallRulePackStatusProvider;
 
-#[ApiResource(operations: [
-	new GetCollection(
-		uriTemplate: '/admin/security/firewall/packs',
-		name: 'admin_firewall_pack_status',
-		provider: FirewallRulePackStatusProvider::class,
-		security: 'is_granted("ROLE_ADMIN")',
-	),
-])]
+#[ApiResource(
+	graphQlOperations: [],
+	operations: [
+		new GetCollection(
+			uriTemplate: '/admin/security/firewall/packs',
+			name: 'admin_firewall_pack_status',
+			provider: FirewallRulePackStatusProvider::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
+	])]
 final class FirewallRulePackResource
 {
 	/** @param list<string> $versions */

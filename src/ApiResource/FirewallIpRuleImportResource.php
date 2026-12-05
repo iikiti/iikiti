@@ -14,6 +14,7 @@ use iikiti\CMS\State\Processor\FirewallIpRuleImportProcessor;
  * Atomic bulk import of up to 500 global IP/CIDR rules.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	output: FirewallIpRuleImportOutput::class,
 	operations: [

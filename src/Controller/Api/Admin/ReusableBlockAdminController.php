@@ -6,6 +6,7 @@ namespace iikiti\CMS\Controller\Api\Admin;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Cache\Tag\CacheTag;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\ReusableBlock;
@@ -262,7 +263,7 @@ class ReusableBlockAdminController extends AppController
 
 		$entityManager->remove($block);
 		$entityManager->flush();
-		$renderedFragmentCache?->invalidateTags(['reusable_block_'.$id]);
+		$renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($id), CacheTag::legacyReusableBlock($id)]);
 
 		$auditRecorder?->record(
 			summary: sprintf('Deleted reusable block #%d', $id),
@@ -372,7 +373,7 @@ class ReusableBlockAdminController extends AppController
 		$block->setPublishState('published');
 		$entityManager->persist($block);
 		$entityManager->flush();
-		$renderedFragmentCache?->invalidateTags(['reusable_block_'.$id]);
+		$renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($id), CacheTag::legacyReusableBlock($id)]);
 
 		$auditRecorder?->record(
 			summary: sprintf('Published reusable block #%d', $id),
@@ -423,7 +424,7 @@ class ReusableBlockAdminController extends AppController
 		$block->setPublishState('draft');
 		$entityManager->persist($block);
 		$entityManager->flush();
-		$renderedFragmentCache?->invalidateTags(['reusable_block_'.$id]);
+		$renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($id), CacheTag::legacyReusableBlock($id)]);
 
 		$auditRecorder?->record(
 			summary: sprintf('Unpublished reusable block #%d', $id),

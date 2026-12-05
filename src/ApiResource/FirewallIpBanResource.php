@@ -17,6 +17,7 @@ use iikiti\CMS\State\Provider\FirewallIpBanProvider;
  * Active temporary or permanent IP/CIDR bans created by auto-ban escalation or an operator.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
 		new GetCollection(

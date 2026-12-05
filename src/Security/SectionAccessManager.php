@@ -6,6 +6,8 @@ namespace iikiti\CMS\Security;
 
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Cache\Edge\CacheTagInvalidator;
+use iikiti\CMS\Cache\Tag\CacheTag;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\DigitalAssetFolder;
@@ -46,6 +48,8 @@ class SectionAccessManager
 		private readonly ?AuditLogger $auditLogger = null,
 		private readonly ?DatabaseCacheManager $cacheManager = null,
 		private readonly ?RenderedFragmentCache $renderedFragmentCache = null,
+		private readonly ?CacheTagInvalidator $cacheTagInvalidator = null,
+		private readonly ?CacheTag $cacheTag = null,
 	) {
 	}
 
@@ -114,7 +118,12 @@ class SectionAccessManager
 		});
 
 		$this->cacheManager?->invalidate(DbObject::class);
-		$this->renderedFragmentCache?->invalidateTags([RenderedFragmentCache::CMS_DEPENDENCY_TAG]);
+		if (null !== $this->renderedFragmentCache) {
+			$this->renderedFragmentCache->invalidateTags([RenderedFragmentCache::CMS_DEPENDENCY_TAG]);
+		}
+		if (null !== $this->cacheTagInvalidator && $siteId > 0) {
+			$this->cacheTagInvalidator->invalidate($siteId, [($this->cacheTag ?? new CacheTag(''))->site($siteId)], highPriority: true);
+		}
 
 		$this->auditLogger?->log('section_access_updated', $objectType, $objectId, extraContext: [
 			'site_id' => $siteId,
@@ -224,7 +233,12 @@ class SectionAccessManager
 				}
 			});
 			$this->cacheManager?->invalidate(DbObject::class);
-			$this->renderedFragmentCache?->invalidateTags([RenderedFragmentCache::CMS_DEPENDENCY_TAG]);
+			if (null !== $this->renderedFragmentCache) {
+				$this->renderedFragmentCache->invalidateTags([RenderedFragmentCache::CMS_DEPENDENCY_TAG]);
+			}
+			if (null !== $this->cacheTagInvalidator && $siteId > 0) {
+				$this->cacheTagInvalidator->invalidate($siteId, [($this->cacheTag ?? new CacheTag(''))->site($siteId)], highPriority: true);
+			}
 
 			return $count;
 		}

@@ -1,0 +1,13 @@
+parameters:
+    iikiti_varnish_purge_endpoints_default: ''
+    iikiti_varnish_purge_endpoints: '%env(default:iikiti_varnish_purge_endpoints_default:IIKITI_VARNISH_PURGE_ENDPOINTS)%'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\CdnVarnish\:
+        resource: '../src/'
+        exclude:
+            - '../src/CdnVarnishBundle.php'

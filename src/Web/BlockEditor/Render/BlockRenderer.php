@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Web\BlockEditor\Render;
 
+use iikiti\CMS\Cache\Tag\CacheTag;
+use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Web\BlockEditor\BlockType\BlockType;
@@ -72,6 +74,8 @@ final class BlockRenderer
 		private readonly ?AssetRenderResolver $assetRenderResolver = null,
 		private readonly ?SyncedComponentResolver $syncedComponentResolver = null,
 		private readonly ?RichTextSanitizer $richTextSanitizer = null,
+		private readonly ?CacheTag $cacheTag = null,
+		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
 	) {
 		$this->fragmentPlanner = $fragmentPlanner ?? new WidgetFragmentPlanner($registry);
 	}
@@ -244,6 +248,12 @@ final class BlockRenderer
 		// query's row loop) fall back to the legacy rendering to bound the work.
 		$extraVars = [];
 		if ('query' === $type && $blockType->acceptsChildren && [] !== $childNodes && 0 === $context->queryDepth) {
+			if (null !== $context->site && null !== $context->site->getId()) {
+				$rawSource = is_string($node['props']['source'] ?? null) ? $node['props']['source'] : 'objects';
+				$listingTag = ($this->cacheTag ?? new CacheTag(''))->listing($context->site->getId(), $rawSource);
+				$context->renderCacheTags?->add($listingTag);
+				$this->requestCacheTags?->add($listingTag);
+			}
 			$extraVars = $this->queryRowVars($node, $content, $childNodes, $context, $rules, $fragmentPlan, $path, $fragmentTargetPath);
 		} elseif ('synced_component' === $type) {
 			$extraVars = $this->syncedComponentVars($content, $context, $rules);
@@ -358,7 +368,9 @@ final class BlockRenderer
 			return ['synced_html' => '', 'synced_component' => null];
 		}
 
-		$context->renderCacheTags?->add('reusable_block_'.$componentId);
+		$objectTag = ($this->cacheTag ?? new CacheTag(''))->object($componentId);
+		$context->renderCacheTags?->add($objectTag);
+		$this->requestCacheTags?->add($objectTag);
 
 		$this->activeSyncedComponentIds[$componentId] = true;
 		$rules['syncedExpansions'] = $expansions + 1;

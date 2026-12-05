@@ -19,6 +19,7 @@ use iikiti\CMS\State\Provider\ShellStateProvider;
  * Global layout shells (header, footer, sidebar, dialog). Admin-only.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new GetCollection(
 			uriTemplate: '/admin/shells',

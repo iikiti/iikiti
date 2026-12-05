@@ -116,7 +116,7 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 		$request->attributes->set(SecurityRequestAttributes::UNSUPPORTED_REASONS, $reasons);
 
 		self::assertFalse($authenticator->supports($request));
-		self::assertSame(['the request has no X-AUTH-TOKEN header'], $reasons->all());
+		self::assertSame(['the request has no X-AUTH-TOKEN or delivery Bearer header'], $reasons->all());
 	}
 
 	public function testCreateTokenRestoresAuthenticationProofsFromApiToken(): void

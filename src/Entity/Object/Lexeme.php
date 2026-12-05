@@ -15,7 +15,7 @@ use iikiti\CMS\Repository\Object\LexemeRepository;
  */
 #[ORM\Entity(repositoryClass: LexemeRepository::class)]
 #[ORM\Table(name: 'object_lookup')]
-#[ApiResource]
+#[ApiResource(graphQlOperations: [])]
 #[PublishableObject(supportsUnpublish: true, publishOnCreate: false)]
 class Lexeme extends DbObject
 {

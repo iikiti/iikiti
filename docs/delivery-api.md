@@ -1,0 +1,22 @@
+# Headless Delivery API
+
+The Headless Delivery API provides read-only REST/JSON-LD (`/api/delivery/v1/*`) and read-only GraphQL (`/api/graphql`) access to publicly live content, normalized block trees, responsive DAM asset manifests, and taxonomies.
+
+## Authentication & Scoping
+
+- **Site-scoped Delivery Tokens (`dlv_*`)**: managed by `ROLE_SITE_MANAGER` via `GET|POST /api/site/{siteId}/delivery-tokens` and `DELETE /api/site/{siteId}/delivery-tokens/{tokenId}`. Only the SHA-256 hash is stored; the raw token is shown once on creation.
+- Send as `Authorization: Bearer dlv_...`. `ApiTokenAuthenticator` restricts `dlv_*` tokens to `GET`/`HEAD` on `/api/delivery/v1/*` and `GET`/`HEAD`/`POST` on `/api/graphql` for the matching site only, and assigns `DeliveryApiUser` with `ROLE_NON_MEMBER` only.
+- **Anonymous access**: off by default; enable per site via `PUT /api/site/{siteId}/delivery-settings` (`{"anonymousAccess": true}`). Intranet sites are always denied.
+
+## Resources
+
+- `GET /api/delivery/v1/site` — site metadata and supported content locales.
+- `GET /api/delivery/v1/content` & `GET /api/delivery/v1/content/{id}` — publicly live content (`ContentObjectAccessGuard::isPubliclyLive()`), normalized block trees (`DeliveryBlockTreeNormalizer` allowlists declared block controls and supports `#[AsDeliveryBlockSerializer('type')]`), and included asset IDs.
+- `GET /api/delivery/v1/assets/{id}` — public DAM asset metadata and responsive image manifest (`sources[]`, `srcset`, `sizes`, immutable `?v=` URLs).
+- `GET /api/delivery/v1/taxonomies` & `GET /api/delivery/v1/taxonomies/{slug}` — site taxonomies.
+
+## Locales, GraphQL & Caching
+
+- Pass `?locale=<BCP-47>` (validated against the site's supported content locales); `Accept-Language` is never used.
+- GraphQL exposes **only** read-only Delivery queries (zero mutations, zero non-Delivery resources; GraphiQL and introspection disabled; `max_query_depth: 10`, `max_query_complexity: 250`).
+- Anonymous REST delivery responses using allowlisted query params (`locale`, `cursor`, `path`, `type`, `parent`, `term`, `updatedSince`) are edge-cacheable with the same cache tags. Token-authenticated and GraphQL responses are never edge-cached.

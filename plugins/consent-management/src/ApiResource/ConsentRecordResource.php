@@ -15,6 +15,7 @@ use iikiti\Extension\ConsentManagement\State\Provider\ConsentRecordProvider;
  */
 #[RequiresPlugin('consent-management')]
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new GetCollection(
 			uriTemplate: '/admin/privacy/consent-log',

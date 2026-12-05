@@ -113,6 +113,8 @@ class ObjectController extends AppController
 		$restricted = null !== $this->accessGuard && !$this->accessGuard->isPubliclyLive($object);
 		if ($restricted) {
 			$request->attributes->set('_iikiti_restricted_response', true);
+		} else {
+			$request->attributes->set('_iikiti_edge_candidate', true);
 		}
 
 		$response = ($this->pageRendering)()->render($request, $object);

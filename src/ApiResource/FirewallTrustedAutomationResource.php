@@ -22,6 +22,7 @@ use iikiti\CMS\State\Provider\FirewallTrustedAutomationProvider;
  * returned. Output exposes only `hasSecret`.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
 		new GetCollection(

@@ -15,6 +15,7 @@ use iikiti\CMS\State\Processor\RoleProcessor;
 use iikiti\CMS\State\Provider\RoleProvider;
 
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new GetCollection(
 			uriTemplate: '/admin/roles',

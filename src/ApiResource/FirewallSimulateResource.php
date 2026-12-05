@@ -15,6 +15,7 @@ use iikiti\CMS\State\Processor\FirewallSimulateProcessor;
  * live counters, strikes, bans, or audit records.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	output: FirewallSimulateOutput::class,
 	operations: [

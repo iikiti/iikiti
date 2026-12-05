@@ -20,6 +20,7 @@ use iikiti\CMS\State\Provider\FirewallIpRuleProvider;
  * site rules are scoped to the request-host site and manageable by site managers.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
 		new GetCollection(

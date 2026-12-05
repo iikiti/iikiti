@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\CdnFastly\:
+        resource: '../src/'
+        exclude:
+            - '../src/CdnFastlyBundle.php'

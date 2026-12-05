@@ -27,7 +27,7 @@ use iikiti\CMS\Trait\PropertiedTrait;
 #[ORM\Table(name: 'object_lookup')]
 #[ORM\InheritanceType('SINGLE_TABLE')]
 #[ORM\DiscriminatorColumn(name: 'type', type: 'string')]
-#[ApiResource]
+#[ApiResource(graphQlOperations: [])]
 class DbObject implements SitePartitionedInterface
 {
 	use PropertiedTrait;

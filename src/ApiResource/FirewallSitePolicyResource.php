@@ -12,6 +12,7 @@ use iikiti\CMS\State\Processor\FirewallSitePolicyProcessor;
 use iikiti\CMS\State\Provider\FirewallSitePolicyProvider;
 
 #[ApiResource(
+	graphQlOperations: [],
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
 		new Get(

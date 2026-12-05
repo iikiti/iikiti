@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace iikiti\CMS\Security;
 
 use iikiti\CMS\Entity\Object\ApiToken;
+use iikiti\CMS\Entity\Object\DeliveryToken;
 use iikiti\CMS\Registry\RouteContextClassifier;
+use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\ApiTokenRepository;
+use iikiti\CMS\Repository\Object\DeliveryTokenRepository;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,6 +31,7 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 		private ApiTokenRepository $apiTokenRepository,
 		private GuestApiTokenManager $guestTokens,
 		?RouteContextClassifier $routeClassifier = null,
+		private ?DeliveryTokenRepository $deliveryTokenRepository = null,
 	) {
 		$this->routeClassifier = $routeClassifier ?? new RouteContextClassifier();
 	}
@@ -37,17 +41,28 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 		if ($request->headers->has('X-AUTH-TOKEN')) {
 			return true;
 		}
+		if (null !== $this->extractBearerDeliveryToken($request)) {
+			return true;
+		}
 
-		$request->attributes->get(SecurityRequestAttributes::UNSUPPORTED_REASONS)?->add('the request has no X-AUTH-TOKEN header');
+		$request->attributes->get(SecurityRequestAttributes::UNSUPPORTED_REASONS)?->add('the request has no X-AUTH-TOKEN or delivery Bearer header');
 
 		return false;
 	}
 
 	public function authenticate(Request $request): Passport
 	{
+		$bearerDelivery = $this->extractBearerDeliveryToken($request);
+		if (null !== $bearerDelivery) {
+			return $this->authenticateDeliveryToken($request, $bearerDelivery);
+		}
+
 		$apiToken = $request->headers->get('X-AUTH-TOKEN');
 		if (null === $apiToken) {
 			throw new CustomUserMessageAuthenticationException('No API token provided');
+		}
+		if (str_starts_with($apiToken, DeliveryToken::TOKEN_PREFIX)) {
+			return $this->authenticateDeliveryToken($request, $apiToken);
 		}
 		if (str_starts_with($apiToken, 'guest1.') || str_starts_with($apiToken, 'guest2.')) {
 			$guest = $this->guestTokens->decode($apiToken);
@@ -109,5 +124,55 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 		];
 
 		return new JsonResponse($data, Response::HTTP_UNAUTHORIZED);
+	}
+
+	private function extractBearerDeliveryToken(Request $request): ?string
+	{
+		$auth = $request->headers->get('Authorization');
+		if (!is_string($auth) || !str_starts_with($auth, 'Bearer ')) {
+			return null;
+		}
+		$token = trim(substr($auth, 7));
+
+		return str_starts_with($token, DeliveryToken::TOKEN_PREFIX) ? $token : null;
+	}
+
+	private function authenticateDeliveryToken(Request $request, string $rawToken): Passport
+	{
+		$path = $request->getPathInfo();
+		$method = $request->getMethod();
+		$isDeliveryPath = str_starts_with($path, '/api/delivery/v1/');
+		$isGraphQlPath = '/api/graphql' === $path;
+
+		$allowed = ($isDeliveryPath && in_array($method, ['GET', 'HEAD'], true)) ||
+			($isGraphQlPath && in_array($method, ['GET', 'HEAD', 'POST'], true));
+		if (!$allowed) {
+			throw new CustomUserMessageAuthenticationException('Delivery API token is not permitted for this route or method.');
+		}
+
+		if (null === $this->deliveryTokenRepository || !SiteRegistry::isInitialized() || !SiteRegistry::hasCurrent()) {
+			throw new CustomUserMessageAuthenticationException('Site context is unavailable for delivery token authentication.');
+		}
+
+		$site = SiteRegistry::getCurrent();
+		$siteId = (int) ($site->getId() ?? 0);
+		if ($siteId <= 0) {
+			throw new CustomUserMessageAuthenticationException('Invalid site context for delivery token.');
+		}
+
+		$token = $this->deliveryTokenRepository->findActiveByHash(hash('sha256', $rawToken), $siteId);
+		if (!$token instanceof DeliveryToken) {
+			throw new CustomUserMessageAuthenticationException('Invalid, expired, or revoked delivery API token.');
+		}
+
+		$deliveryUser = new DeliveryApiUser(
+			$siteId,
+			$request->getHost(),
+			(int) ($token->getId() ?? 0),
+		);
+
+		return new SelfValidatingPassport(
+			new UserBadge($deliveryUser->getUserIdentifier(), static fn (): DeliveryApiUser => $deliveryUser),
+		);
 	}
 }

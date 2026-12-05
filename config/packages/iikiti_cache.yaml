@@ -4,3 +4,5 @@ parameters:
     iikiti_cache.rendered_fragment_ttl: '%env(int:CACHE_RENDERED_FRAGMENT_TTL)%'
     iikiti_cache.enabled: '%env(bool:CACHE_DATABASE_ENABLED)%'
     iikiti_cache.batch_route_pattern: '%env(string:CACHE_DATABASE_BATCH_PATTERN)%'
+    iikiti_cache.edge_tag_prefix: '%env(default::string:IIKITI_EDGE_TAG_PREFIX)%'
+    iikiti_cache.targeted_invalidation: true

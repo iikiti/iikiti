@@ -21,7 +21,7 @@ use iikiti\CMS\Entity\DbObject;
  */
 #[ORM\Entity(repositoryClass: \iikiti\CMS\Repository\Object\SiteGroupRepository::class)]
 #[ORM\Table(name: 'object_lookup')]
-#[ApiResource]
+#[ApiResource(graphQlOperations: [])]
 class SiteGroup extends DbObject
 {
 	public const SITE_SPECIFIC = false;

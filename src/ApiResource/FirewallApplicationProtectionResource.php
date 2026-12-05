@@ -16,6 +16,7 @@ use iikiti\CMS\State\Provider\FirewallApplicationProtectionProvider;
  * Entries marked `required` cannot be weakened by any site policy.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
 		new Get(

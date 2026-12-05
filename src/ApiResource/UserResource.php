@@ -14,6 +14,7 @@ use iikiti\CMS\Manager\UserRoleManager;
 use iikiti\CMS\State\Provider\UserProvider;
 
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new GetCollection(
 			uriTemplate: '/admin/users',

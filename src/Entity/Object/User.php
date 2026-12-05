@@ -23,7 +23,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
  */
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\Table(name: 'object_lookup')]
-#[ApiResource]
+#[ApiResource(graphQlOperations: [])]
 class User extends DbObject implements
 	PasswordAuthenticatedUserInterface,
 	UserInterface

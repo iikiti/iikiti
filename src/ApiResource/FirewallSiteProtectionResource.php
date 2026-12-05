@@ -15,6 +15,7 @@ use iikiti\CMS\State\Provider\FirewallSiteProtectionProvider;
  * Site-level firewall protection overrides plus the merged `effective` policy for UI visibility.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
 		new Get(

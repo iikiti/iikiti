@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor\Render;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Cache\Tag\EdgeCacheMetadata;
+use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Object\UserGroup;
@@ -30,6 +32,7 @@ final class RenderedFragmentCache
 		private readonly ?AsyncResponseDataCollector $profiler = null,
 		private readonly ?LoggerInterface $logger = null,
 		private readonly ?PublishedContentContext $publishedContext = null,
+		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
 	) {
 	}
 
@@ -43,7 +46,11 @@ final class RenderedFragmentCache
 	{
 		$scope = $this->scopeFor($node, $context);
 		if (null === $scope) {
-			return $render(new RenderCacheTagCollector());
+			$tags = new RenderCacheTagCollector();
+			$result = $render($tags);
+			$this->requestCacheTags?->merge($tags);
+
+			return $result;
 		}
 
 		$siteId = (string) $context->site?->getId();
@@ -60,6 +67,7 @@ final class RenderedFragmentCache
 		try {
 			$value = $this->cache->get($key, function (ItemInterface $item) use ($render, $attempt): array {
 				$tags = new RenderCacheTagCollector();
+				$attempt->tags = $tags;
 				try {
 					$result = $render($tags);
 					$attempt->result = $result;
@@ -71,11 +79,16 @@ final class RenderedFragmentCache
 				$item->expiresAfter(max(1, $this->ttl));
 				$item->tag(array_values(array_unique([self::CMS_DEPENDENCY_TAG, ...$tags->all()])));
 
-				return $result;
+				return [
+					'html' => $result['html'],
+					'styles' => $result['styles'],
+					'edge' => $tags->toEdgeMetadata()->toArray(),
+				];
 			});
 
 			if (null !== $attempt->result) {
 				$this->profiler?->recordRenderedFragmentCache(false);
+				$this->requestCacheTags?->merge(EdgeCacheMetadata::fromArray($value['edge']));
 
 				return $attempt->result;
 			}
@@ -83,8 +96,9 @@ final class RenderedFragmentCache
 			$cached = $this->validValue($value);
 			if (null !== $cached) {
 				$this->profiler?->recordRenderedFragmentCache(true);
+				$this->requestCacheTags?->merge($cached['edge']);
 
-				return $cached;
+				return ['html' => $cached['html'], 'styles' => $cached['styles']];
 			}
 
 			$this->cache->delete($key);
@@ -95,6 +109,9 @@ final class RenderedFragmentCache
 			if (null !== $attempt->result) {
 				$this->logger?->warning('Rendered fragment cache write failed; using rendered output.', ['exception' => $exception]);
 				$this->profiler?->recordRenderedFragmentCache(false);
+				if (null !== $attempt->tags) {
+					$this->requestCacheTags?->merge($attempt->tags);
+				}
 
 				return $attempt->result;
 			}
@@ -102,8 +119,11 @@ final class RenderedFragmentCache
 		}
 
 		$this->profiler?->recordRenderedFragmentCache(false);
+		$tags = new RenderCacheTagCollector();
+		$result = $render($tags);
+		$this->requestCacheTags?->merge($tags);
 
-		return $render(new RenderCacheTagCollector());
+		return $result;
 	}
 
 	public function invalidateCmsDependencies(): void
@@ -188,7 +208,7 @@ final class RenderedFragmentCache
 		return false;
 	}
 
-	/** @return array{html:string,styles:list<array{id:?string,css:string}>}|null */
+	/** @return array{html:string,styles:list<array{id:?string,css:string}>,edge:EdgeCacheMetadata}|null */
 	private function validValue(mixed $value): ?array
 	{
 		if (!is_array($value) || !is_string($value['html'] ?? null) || !is_array($value['styles'] ?? null) || !array_is_list($value['styles'])) {
@@ -206,6 +226,12 @@ final class RenderedFragmentCache
 			$styles[] = ['id' => $style['id'], 'css' => $style['css']];
 		}
 
-		return ['html' => $value['html'], 'styles' => $styles];
+		// Legacy cached entries without 'edge' metadata fail closed (cacheable: false)
+		// until they expire within the fragment TTL.
+		$edge = array_key_exists('edge', $value) ?
+			EdgeCacheMetadata::fromArray($value['edge']) :
+			new EdgeCacheMetadata([], false, null, ['legacy-fragment-cache-entry']);
+
+		return ['html' => $value['html'], 'styles' => $styles, 'edge' => $edge];
 	}
 }

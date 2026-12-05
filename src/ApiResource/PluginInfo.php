@@ -13,6 +13,7 @@ use iikiti\CMS\State\Provider\PluginProvider;
  * Read model describing an installed plugin for the admin API.
  */
 #[ApiResource(
+	graphQlOperations: [],
 	operations: [
 		new GetCollection(
 			uriTemplate: '/admin/plugins',
