@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\Extension\SsoOidc\Security;
+
+use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Authentication\AuthPassportAttributes;
+use iikiti\CMS\Authentication\Token\AuthenticationToken;
+use iikiti\CMS\Plugin\PluginActivationChecker;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\TargetPathStorage;
+use iikiti\Extension\SsoOidc\Entity\SsoProvider;
+use iikiti\Extension\SsoOidc\Repository\SsoProviderRepository;
+use iikiti\Extension\SsoOidc\Service\OidcClientService;
+use iikiti\Extension\SsoOidc\Service\SamlClientService;
+use iikiti\Extension\SsoOidc\Service\SsoRoleSynchronizer;
+use iikiti\Extension\SsoOidc\Service\SsoUserProvisioner;
+use iikiti\Extension\SsoOidc\SsoOidcBundle;
+use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Core\Authentication\AuthenticationMethod;
+use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
+use Symfony\Component\Security\Http\Authenticator\AbstractAuthenticator;
+use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
+use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
+use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
+use Symfony\Component\Security\Http\SecurityRequestAttributes;
+
+/**
+ * Symfony Security authenticator handling OIDC callback and SAML 2.0 ACS requests.
+ */
+#[AutoconfigureTag('iikiti.main_firewall_authenticator')]
+final class SsoAuthenticator extends AbstractAuthenticator
+{
+	public function __construct(
+		private readonly SsoProviderRepository $providers,
+		private readonly OidcClientService $oidc,
+		private readonly SamlClientService $saml,
+		private readonly SsoUserProvisioner $provisioner,
+		private readonly SsoRoleSynchronizer $roleSync,
+		private readonly UrlGeneratorInterface $urlGenerator,
+		private readonly TargetPathStorage $targetPathStorage,
+		private readonly ?PluginActivationChecker $activationChecker = null,
+		private readonly ?AuditLogger $auditLogger = null,
+	) {
+	}
+
+	public function supports(Request $request): bool
+	{
+		if (null !== $this->activationChecker && !$this->activationChecker->isActive(SsoOidcBundle::PLUGIN_SLUG)) {
+			return false;
+		}
+
+		$path = $request->getPathInfo();
+
+		return ($request->isMethod(Request::METHOD_GET) && 1 === preg_match('#^/api/auth/sso/oidc/([a-z0-9_-]+)/callback$#', $path))
+			|| ($request->isMethod(Request::METHOD_POST) && 1 === preg_match('#^/api/auth/sso/saml/([a-z0-9_-]+)/acs$#', $path));
+	}
+
+	public function authenticate(Request $request): Passport
+	{
+		$path = $request->getPathInfo();
+		$isOidc = 1 === preg_match('#^/api/auth/sso/oidc/([a-z0-9_-]+)/callback$#', $path, $oidcMatch);
+		$isSaml = !$isOidc && 1 === preg_match('#^/api/auth/sso/saml/([a-z0-9_-]+)/acs$#', $path, $samlMatch);
+		$slug = $isOidc ? $oidcMatch[1] : ($samlMatch[1] ?? '');
+
+		$siteId = $this->resolveCurrentSiteId();
+		$provider = $this->providers->findEnabledBySlugForSite($slug, $siteId);
+		if (null === $provider) {
+			throw new CustomUserMessageAuthenticationException('SSO provider is not available.');
+		}
+
+		try {
+			if ($isOidc && SsoProvider::PROTOCOL_OIDC === $provider->getProtocol()) {
+				$callbackUrl = $this->urlGenerator->generate('api_auth_sso_oidc_callback', ['slug' => $slug], UrlGeneratorInterface::ABSOLUTE_URL);
+				$assertion = $this->oidc->handleCallback($provider, $request, $callbackUrl);
+			} elseif ($isSaml && SsoProvider::PROTOCOL_SAML === $provider->getProtocol()) {
+				$acsUrl = $this->urlGenerator->generate('api_auth_sso_saml_acs', ['slug' => $slug], UrlGeneratorInterface::ABSOLUTE_URL);
+				$metadataUrl = $this->urlGenerator->generate('api_auth_sso_saml_metadata', ['slug' => $slug], UrlGeneratorInterface::ABSOLUTE_URL);
+				$assertion = $this->saml->handleAcs($provider, $request, $acsUrl, $metadataUrl);
+			} else {
+				throw new \InvalidArgumentException('SSO protocol mismatch for provider.');
+			}
+
+			['user' => $user, 'identity' => $identity] = $this->provisioner->resolveOrProvision($provider, $assertion);
+			$this->roleSync->synchronize($provider, $identity, $user, $assertion, $siteId ?? 0);
+		} catch (\Throwable $exception) {
+			$this->auditLogger?->log('sso_login_failed', 'sso_provider', $provider->getId(), extraContext: [
+				'slug' => $slug,
+				'reason' => $exception->getMessage(),
+			]);
+			throw new CustomUserMessageAuthenticationException('Single Sign-On authentication failed.', [], 0, $exception);
+		}
+
+		$mfaSatisfied = match ($provider->getMfaBypassMode()) {
+			SsoProvider::MFA_BYPASS_ALWAYS => true,
+			SsoProvider::MFA_BYPASS_WHEN_IDP_ASSERTS => $assertion->idpAssertedMfa,
+			default => false,
+		};
+
+		$now = time();
+		// Always record a baseline proof so Sudo Mode (IS_AUTHENTICATED_RECENTLY) works after SSO login.
+		$proofs = [
+			AuthenticationMethod::UNSPECIFIED => $now,
+		];
+		if ($assertion->idpAssertedMfa) {
+			$proofs[AuthenticationMethod::MULTIPLE_FACTORS] = $now;
+		}
+
+		$passport = new SelfValidatingPassport(new UserBadge(
+			$user->getUserIdentifier(),
+			static fn () => $user,
+		));
+		$passport->setAttribute(AuthPassportAttributes::INTERACTIVE_AUTH, true);
+		$passport->setAttribute(AuthPassportAttributes::MFA_SATISFIED_BY_PRIMARY, $mfaSatisfied);
+		$passport->setAttribute(AuthPassportAttributes::AUTH_PROOFS, $proofs);
+
+		$this->auditLogger?->log('sso_login_succeeded', 'sso_provider', $provider->getId(), extraContext: [
+			'user_id' => $user->getId(),
+			'protocol' => $provider->getProtocol(),
+			'idp_asserted_mfa' => $assertion->idpAssertedMfa,
+			'mfa_satisfied' => $mfaSatisfied,
+		]);
+
+		return $passport;
+	}
+
+	public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): Response
+	{
+		if ($token instanceof AuthenticationToken && !$token->isAuthenticated()) {
+			return new RedirectResponse($this->urlGenerator->generate('mfa_challenge'));
+		}
+
+		$target = $this->targetPathStorage->pull() ?? '/';
+
+		return new RedirectResponse($target);
+	}
+
+	public function onAuthenticationFailure(Request $request, AuthenticationException $exception): Response
+	{
+		if ($request->hasSession()) {
+			$request->getSession()->set(SecurityRequestAttributes::AUTHENTICATION_ERROR, $exception);
+		}
+
+		return new RedirectResponse($this->urlGenerator->generate('html_login'));
+	}
+
+	private function resolveCurrentSiteId(): ?int
+	{
+		try {
+			$id = SiteRegistry::getCurrent()->getId();
+
+			return null !== $id ? (int) $id : null;
+		} catch (\Throwable) {
+			return null;
+		}
+	}
+}

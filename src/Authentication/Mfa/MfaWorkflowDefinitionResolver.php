@@ -83,12 +83,22 @@ final class MfaWorkflowDefinitionResolver
 		}
 
 		$email = $user->getEmails()[0] ?? null;
+		$factorPolicyMaterial = [];
+		foreach ($methods as $method) {
+			$provider = $this->factors->get($method);
+			if ($provider instanceof MfaFactorContextContributorInterface) {
+				$factorPolicyMaterial[$method] = $provider->contributePolicyMaterial($user);
+			}
+		}
+		ksort($factorPolicyMaterial);
+
 		$policyMaterial = [
 			'graphVersion' => $versionKey,
 			'methods' => $methods,
 			'factorVersions' => $this->factors->versionsFor($methods),
 			'email' => is_string($email) ? $email : null,
 			'totpSecret' => $configuration->getTotpSecret(),
+			'factorMaterial' => $factorPolicyMaterial,
 		];
 		$fingerprint = hash('sha256', json_encode($policyMaterial, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
 
@@ -98,7 +108,7 @@ final class MfaWorkflowDefinitionResolver
 	/** @return array<string,mixed> */
 	public function createSessionContext(User $user, MfaWorkflowSnapshot $snapshot): array
 	{
-		return [
+		$context = [
 			'user_id' => $user->getId(),
 			MfaStepProvider::CONTEXT_METHODS => $snapshot->methods,
 			MfaStepProvider::CONTEXT_EMAIL => $snapshot->email,
@@ -110,6 +120,19 @@ final class MfaWorkflowDefinitionResolver
 			MfaStepProvider::CONTEXT_POLICY_FINGERPRINT => $snapshot->policyFingerprint,
 			MfaStepProvider::CONTEXT_REQUIRED_PROOFS => $snapshot->requiredProofs,
 		];
+
+		foreach ($snapshot->methods as $method) {
+			$provider = $this->factors->get($method);
+			if ($provider instanceof MfaFactorContextContributorInterface) {
+				foreach ($provider->contributeSessionContext($user) as $key => $value) {
+					if (!array_key_exists($key, $context)) {
+						$context[$key] = $value;
+					}
+				}
+			}
+		}
+
+		return $context;
 	}
 
 	private function findAssignedDefinition(User $user): ?WorkflowDefinitionVersion

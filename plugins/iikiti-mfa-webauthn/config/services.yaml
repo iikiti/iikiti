@@ -1,0 +1,12 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\MfaWebauthn\:
+        resource: '../src/'
+        exclude:
+            - '../src/MfaWebauthnBundle.php'
+            - '../src/Entity/'
+            - '../src/Dto/'
+            - '../src/Step/'

@@ -36,5 +36,9 @@
 				Verify
 			</button>
 		{{ form_end(form) }}
+
+		{% if form.vars.script_url is defined and form.vars.script_url %}
+			<script type="module" src="{{ form.vars.script_url }}" nonce="{{ csp_nonce() }}"></script>
+		{% endif %}
 	</main>
 {% endblock %}

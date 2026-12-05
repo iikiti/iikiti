@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Page;
 
 use iikiti\CMS\Api\AuthenticationApi;
+use iikiti\CMS\Authentication\Login\LoginOptionRegistry;
 use iikiti\CMS\Controller\AppController;
+use iikiti\CMS\Registry\SiteRegistry;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
@@ -24,6 +26,7 @@ class AuthenticationController extends AppController
 		Request $request,
 		SessionInterface $session,
 		AuthenticationApi $authApi,
+		?LoginOptionRegistry $loginOptions = null,
 	): Response {
 		$authInfo = $authApi->getAuthenticationInfo();
 		$siteHost = $request->query->get('siteHost');
@@ -33,6 +36,13 @@ class AuthenticationController extends AppController
 		$siteHost = strtolower((string) $siteHost);
 		$session->set('auth_site_host', $siteHost);
 
+		$currentSite = null;
+		try {
+			$currentSite = SiteRegistry::getCurrent();
+		} catch (\Throwable) {
+			$currentSite = null;
+		}
+
 		return $this->render(
 			'login.twig',
 			[
@@ -41,6 +51,7 @@ class AuthenticationController extends AppController
 				'error' => $authInfo->error,
 				'site_host' => $siteHost,
 				'site_scheme' => $request->getScheme(),
+				'login_options' => $loginOptions?->getOptions($request, $currentSite) ?? [],
 			]
 		);
 	}

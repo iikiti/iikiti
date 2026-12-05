@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\Extension\SsoOidc\Service;
+
+use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Entity\ObjectProperty;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\Object\UserRepository;
+use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\Extension\SsoOidc\Dto\SsoAssertion;
+use iikiti\Extension\SsoOidc\Entity\SsoProvider;
+use iikiti\Extension\SsoOidc\Entity\SsoUserIdentity;
+use iikiti\Extension\SsoOidc\Repository\SsoUserIdentityRepository;
+
+/**
+ * Resolves, auto-links (when enabled), or JIT-provisions a CMS {@see User}
+ * for a verified {@see SsoAssertion}.
+ */
+class SsoUserProvisioner
+{
+	public function __construct(
+		private readonly SsoUserIdentityRepository $identities,
+		private readonly UserRepository $users,
+		private readonly EntityManagerInterface $entityManager,
+		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
+		private readonly ?AuditLogger $auditLogger = null,
+	) {
+	}
+
+	/**
+	 * @return array{user: User, identity: SsoUserIdentity}
+	 */
+	public function resolveOrProvision(SsoProvider $provider, SsoAssertion $assertion): array
+	{
+		$providerId = $provider->getId();
+		if (null === $providerId) {
+			throw new \LogicException('SsoProvider must be persisted before provisioning users.');
+		}
+
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+
+		$existing = $this->identities->findByProviderAndSubject($providerId, $assertion->subject);
+		if ($existing instanceof SsoUserIdentity) {
+			$user = $this->users->find($existing->getUserId());
+			if (!$user instanceof User) {
+				throw new \InvalidArgumentException('Linked CMS user account no longer exists.');
+			}
+			$existing->setExternalEmail($assertion->email);
+			$existing->setLastLoginAt($now);
+			$this->entityManager->flush();
+
+			return ['user' => $user, 'identity' => $existing];
+		}
+
+		if ($provider->isAllowEmailAutoLink() && null !== $assertion->email && '' !== $assertion->email) {
+			if (!$provider->isRequireVerifiedEmail() || $assertion->emailVerified) {
+				$matchedUser = $this->findUniqueUserByEmail($assertion->email);
+				if ($matchedUser instanceof User && null !== $matchedUser->getId()) {
+					// Never allow a site-scoped provider to auto-link a global admin account.
+					if ($provider->getSiteId() > 0 && true === $this->siteAccessPolicy?->isGlobalAdmin($matchedUser)) {
+						throw new \InvalidArgumentException('Site-scoped SSO providers cannot automatically link global administrator accounts.');
+					}
+
+					$identity = new SsoUserIdentity($providerId, (int) $matchedUser->getId(), $assertion->subject, $assertion->email, $now);
+					$identity->setLastLoginAt($now);
+					$this->entityManager->persist($identity);
+					$this->entityManager->flush();
+					$this->auditLogger?->log('sso_identity_linked', 'sso_user_identity', $identity->getId(), extraContext: [
+						'provider_id' => $providerId,
+						'user_id' => $matchedUser->getId(),
+						'method' => 'email_auto_link',
+					]);
+
+					return ['user' => $matchedUser, 'identity' => $identity];
+				}
+			}
+		}
+
+		if (!$provider->isAllowJitProvisioning()) {
+			$this->auditLogger?->log('sso_login_failed', 'sso_provider', $providerId, extraContext: [
+				'reason' => 'unprovisioned_user',
+			]);
+			throw new \InvalidArgumentException('No CMS account is linked to this SSO identity and JIT provisioning is disabled.');
+		}
+
+		$user = $this->createJitUser($assertion);
+		$this->entityManager->persist($user);
+		$this->entityManager->flush();
+
+		$userId = $user->getId();
+		if (null === $userId) {
+			throw new \RuntimeException('Failed to persist JIT-provisioned user.');
+		}
+
+		$identity = new SsoUserIdentity($providerId, (int) $userId, $assertion->subject, $assertion->email, $now);
+		$identity->setLastLoginAt($now);
+		$this->entityManager->persist($identity);
+		$this->entityManager->flush();
+
+		$this->auditLogger?->log('sso_user_jit_provisioned', 'user', $userId, extraContext: [
+			'provider_id' => $providerId,
+			'username' => $user->getUsername(),
+		]);
+
+		return ['user' => $user, 'identity' => $identity];
+	}
+
+	private function findUniqueUserByEmail(string $email): ?User
+	{
+		$needle = strtolower(trim($email));
+		$conn = $this->entityManager->getConnection();
+		$tableName = $conn->quoteSingleIdentifier('object_properties');
+		$schema = $_ENV['DB_SCHEMA'] ?? $_SERVER['DB_SCHEMA'] ?? getenv('DB_SCHEMA');
+		if (\is_string($schema) && '' !== trim($schema) && 1 === preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', trim($schema))) {
+			$tableName = $conn->quoteSingleIdentifier(trim($schema)).'.'.$tableName;
+		}
+
+		/** @var list<array{object_id: int|string}> $rows */
+		$rows = $conn->fetchAllAssociative(
+			sprintf(
+				"SELECT DISTINCT object_id FROM %s WHERE name = 'emails' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(value::jsonb) = 'array' THEN value::jsonb ELSE '[]'::jsonb END) AS elem WHERE lower(trim(elem)) = :email) LIMIT 2",
+				$tableName,
+			),
+			['email' => $needle],
+		);
+
+		if (\count($rows) > 1) {
+			throw new \InvalidArgumentException('Multiple CMS accounts share this email address; automatic SSO linking refused.');
+		}
+		if (0 === \count($rows)) {
+			return null;
+		}
+
+		$user = $this->users->find((int) $rows[0]['object_id']);
+
+		return $user instanceof User ? $user : null;
+	}
+
+	private function createJitUser(SsoAssertion $assertion): User
+	{
+		$baseUsername = $assertion->username ?? $assertion->email ?? ('sso_'.substr(hash('sha256', $assertion->subject), 0, 12));
+		$baseUsername = preg_replace('/[^a-zA-Z0-9._@-]/', '_', trim($baseUsername)) ?? 'sso_user';
+		$username = $baseUsername;
+		$suffix = 1;
+		while (null !== $this->users->loadUserByUsername($username)) {
+			$username = $baseUsername.'_'.$suffix;
+			++$suffix;
+		}
+
+		$user = new User();
+		$user->setSiteId(0);
+		try {
+			$user->setCurrentSite(SiteRegistry::getCurrent());
+		} catch (\Throwable) {
+			// No active site in context.
+		}
+		$this->setProperty($user, 'username', $username);
+		if (null !== $assertion->email && '' !== $assertion->email) {
+			$this->setProperty($user, 'emails', [$assertion->email]);
+		}
+		// Explicitly leave password null so local password login is disabled for SSO-only accounts.
+		$this->setProperty($user, 'roles', []);
+
+		return $user;
+	}
+
+	private function setProperty(User $user, string $name, mixed $value): void
+	{
+		$prop = $user->getProperties()->get($name);
+		if (!$prop instanceof ObjectProperty) {
+			$prop = new ObjectProperty();
+			$prop->setName($name);
+			$prop->setObject($user);
+			$user->getProperties()->set($name, $prop);
+		}
+		$prop->setValue($value);
+	}
+}

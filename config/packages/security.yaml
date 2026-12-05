@@ -25,6 +25,8 @@ security:
         main:
             provider: user
             lazy: true
+            custom_authenticators:
+                - iikiti\CMS\Security\PluginMainFirewallAuthenticator
             form_login:
                 login_path: html_login
                 check_path: api_auth_login
@@ -80,6 +82,9 @@ security:
         - { path: ^/api/auth/login$, roles: PUBLIC_ACCESS }
         - { path: ^/api/auth/logout$, roles: PUBLIC_ACCESS }
         - { path: ^/api/auth/mfa/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/auth/webauthn/login/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/auth/webauthn/mfa/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/auth/sso/, roles: PUBLIC_ACCESS }
         - { path: ^/api/auth/session-token$, roles: PUBLIC_ACCESS }
         - { path: ^/api/forms/, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/mcp$, roles: IS_AUTHENTICATED_FULLY }

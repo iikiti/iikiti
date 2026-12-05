@@ -47,4 +47,40 @@
 			Sign in
 		</button>
     </form>
+
+	{% if login_options is defined and login_options|length > 0 %}
+		<section class="login-options mt-6" aria-label="Alternative sign-in options">
+			{% set loaded_scripts = [] %}
+			{% for option in login_options %}
+				{% if option.kind == 'sso' %}
+					<a
+						href="{{ option.actionUrl }}"
+						class="btn btn-secondary login-option-btn"
+						data-login-option="{{ option.id }}"
+						{% for attrKey, attrVal in option.dataAttributes %}
+							data-{{ attrKey }}="{{ attrVal }}"
+						{% endfor %}
+					>
+						{{ option.label }}
+					</a>
+				{% else %}
+					<button
+						type="button"
+						class="btn btn-secondary login-option-btn"
+						data-login-option="{{ option.id }}"
+						data-action-url="{{ option.actionUrl }}"
+						{% for attrKey, attrVal in option.dataAttributes %}
+							data-{{ attrKey }}="{{ attrVal }}"
+						{% endfor %}
+					>
+						{{ option.label }}
+					</button>
+				{% endif %}
+				{% if option.scriptUrl and option.scriptUrl not in loaded_scripts %}
+					{% set loaded_scripts = loaded_scripts|merge([option.scriptUrl]) %}
+					<script type="module" src="{{ option.scriptUrl }}" nonce="{{ csp_nonce() }}"></script>
+				{% endif %}
+			{% endfor %}
+		</section>
+	{% endif %}
 {% endblock %}

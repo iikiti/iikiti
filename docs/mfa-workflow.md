@@ -158,6 +158,9 @@ legacy `/forms/{workflow}?steps=...` query definition is no longer accepted.
 
 - **New factor:** add a `MfaFactorProviderInterface` service (tagged
   `mfa.factor_provider`) that builds a form step and records a unique proof key.
+  Optionally implement `MfaFactorContextContributorInterface` to mix credential
+  state into the MFA policy fingerprint, seed session context, or declare
+  RFC 8176 `AuthenticationMethod` proofs (as `iikiti-mfa-webauthn` does).
   Add the factor key to the effective preference policy; graph definitions may
   reference only registered keys. Do not let a plugin or graph set the proof
   key directly.

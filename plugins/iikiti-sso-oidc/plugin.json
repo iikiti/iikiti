@@ -1,0 +1,22 @@
+{
+  "name": "iikiti Enterprise SSO (OIDC & SAML 2.0)",
+  "slug": "iikiti-sso-oidc",
+  "namespace": "iikiti\\Extension\\SsoOidc",
+  "bundle_class": "iikiti\\Extension\\SsoOidc\\SsoOidcBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "default_on",
+  "scope": "both",
+  "edition": "standard",
+  "description": "Enterprise Single Sign-On supporting OIDC (Authorization Code + PKCE + JWKS) and SAML 2.0 with JIT provisioning and reconciled group-to-role mapping.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  }
+}

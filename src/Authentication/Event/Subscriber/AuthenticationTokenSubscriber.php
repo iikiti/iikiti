@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Authentication\Event\Subscriber;
 
+use iikiti\CMS\Authentication\AuthPassportAttributes;
 use iikiti\CMS\Authentication\MfaPreferenceResolver;
 use iikiti\CMS\Authentication\Token\AuthenticationToken;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\Security\Core\Authentication\Token\AbstractToken;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
 use Symfony\Component\Security\Http\Event\AuthenticationTokenCreatedEvent;
 
@@ -33,13 +35,37 @@ class AuthenticationTokenSubscriber implements EventSubscriberInterface
 
 	public function onAuthenticationTokenCreated(AuthenticationTokenCreatedEvent $event): void
 	{
-		// Credential-less authentication (for example the stateless API token
-		// authenticator) is not an interactive login and must keep its token.
-		if ($event->getPassport() instanceof SelfValidatingPassport) {
-			return;
+		$passport = $event->getPassport();
+		$token = $event->getAuthenticatedToken();
+
+		// Propagate RFC 8176 authentication proofs from the passport onto the
+		// token before any early return (e.g. passwordless Passkey or SSO).
+		$passportProofs = $passport->getAttribute(AuthPassportAttributes::AUTH_PROOFS);
+		if ($token instanceof AbstractToken && \is_array($passportProofs) && [] !== $passportProofs) {
+			$normalizedProofs = [];
+			foreach ($passportProofs as $method => $timestamp) {
+				if (\is_string($method) && \is_int($timestamp)) {
+					$normalizedProofs[$method] = $timestamp;
+				}
+			}
+			if ([] !== $normalizedProofs) {
+				$token->setAuthenticationProofs($normalizedProofs);
+			}
 		}
 
-		$token = $event->getAuthenticatedToken();
+		// Non-interactive credential-less authentication (for example the
+		// stateless API token authenticator) keeps its token. Interactive
+		// SelfValidatingPassports (Passkey / SSO) opt into MFA evaluation via
+		// INTERACTIVE_AUTH and only skip MFA when MFA_SATISFIED_BY_PRIMARY is true.
+		if ($passport instanceof SelfValidatingPassport) {
+			if (true !== $passport->getAttribute(AuthPassportAttributes::INTERACTIVE_AUTH)) {
+				return;
+			}
+			if (true === $passport->getAttribute(AuthPassportAttributes::MFA_SATISFIED_BY_PRIMARY)) {
+				return;
+			}
+		}
+
 		$user = $token->getUser();
 
 		if (null === $user || $token instanceof AuthenticationToken) {

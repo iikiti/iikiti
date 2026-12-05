@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Controller\Page;
 
+use iikiti\CMS\Authentication\Mfa\MfaFactorContextContributorInterface;
+use iikiti\CMS\Authentication\Mfa\MfaFactorProviderRegistry;
 use iikiti\CMS\Authentication\Mfa\MfaProofPolicy;
 use iikiti\CMS\Authentication\Mfa\MfaWorkflowDefinitionResolver;
 use iikiti\CMS\Authentication\Mfa\MfaWorkflowSnapshot;
@@ -55,6 +57,7 @@ class MfaChallengeController extends AppController
 		private readonly TokenStorageInterface $tokenStorage,
 		private readonly TargetPathStorage $targetPathStorage,
 		private readonly MfaAttemptLimiter $attemptLimiter,
+		private readonly ?MfaFactorProviderRegistry $factorProviders = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -102,7 +105,7 @@ class MfaChallengeController extends AppController
 			if ($currentSnapshot->versionKey === $snapshot->versionKey &&
 				$currentSnapshot->policyFingerprint === $snapshot->policyFingerprint &&
 				$this->proofPolicy->isSatisfied($currentSnapshot->requiredProofs, $workflow->getContext())) {
-				return $this->completeChallenge($token, $userIdentifier, $currentSnapshot->methods);
+				return $this->completeChallenge($token, $userIdentifier, $currentSnapshot->methods, $workflow->getContext());
 			}
 			if ($currentSnapshot->versionKey !== $snapshot->versionKey || $currentSnapshot->policyFingerprint !== $snapshot->policyFingerprint) {
 				return $this->restartChallenge($token);
@@ -264,7 +267,7 @@ class MfaChallengeController extends AppController
 					return $this->redirectToRoute('html_login');
 				}
 
-				return $this->completeChallenge($token, $userIdentifier, $currentSnapshot->methods);
+				return $this->completeChallenge($token, $userIdentifier, $currentSnapshot->methods, $workflow->getContext());
 			}
 
 			return $this->redirectToRoute(self::ROUTE);
@@ -284,9 +287,10 @@ class MfaChallengeController extends AppController
 	}
 
 	/**
-	 * @param list<string> $completedFactors
+	 * @param list<string>        $completedFactors
+	 * @param array<string,mixed> $workflowContext
 	 */
-	private function completeChallenge(AuthenticationToken $token, string $userIdentifier, array $completedFactors = []): Response
+	private function completeChallenge(AuthenticationToken $token, string $userIdentifier, array $completedFactors = [], array $workflowContext = []): Response
 	{
 		$this->runner->remove(self::SESSION_KEY);
 		$this->attemptLimiter->reset($userIdentifier);
@@ -296,6 +300,15 @@ class MfaChallengeController extends AppController
 		$proofs = $token->getAuthenticationProofs();
 		$proofs[AuthenticationMethod::MULTIPLE_FACTORS] = $now;
 		foreach ($completedFactors as $factorKey) {
+			$provider = $this->factorProviders?->get($factorKey);
+			if ($provider instanceof MfaFactorContextContributorInterface) {
+				foreach ($provider->getAuthenticationMethods($workflowContext) as $amr) {
+					$proofs[$amr] = $now;
+				}
+
+				continue;
+			}
+
 			$amr = match ($factorKey) {
 				'totp', 'backup_code' => AuthenticationMethod::ONE_TIME_PASSWORD,
 				'email' => AuthenticationMethod::MULTIPLE_CHANNELS,

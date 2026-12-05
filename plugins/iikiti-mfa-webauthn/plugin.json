@@ -1,0 +1,22 @@
+{
+  "name": "iikiti MFA WebAuthn (Passkeys)",
+  "slug": "iikiti-mfa-webauthn",
+  "namespace": "iikiti\\Extension\\MfaWebauthn",
+  "bundle_class": "iikiti\\Extension\\MfaWebauthn\\MfaWebauthnBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "default_on",
+  "scope": "both",
+  "edition": "standard",
+  "description": "WebAuthn / FIDO2 Passkeys and hardware security keys supporting both MFA second-factor and passwordless discoverable sign-in.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  }
+}
