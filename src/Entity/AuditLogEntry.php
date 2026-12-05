@@ -57,6 +57,10 @@ class AuditLogEntry
 		'firewall_automation_created',
 		'firewall_automation_updated',
 		'firewall_automation_deleted',
+		'audit_exported',
+		'intranet_config_updated',
+		'section_access_updated',
+		'break_glass_login',
 	];
 
 	/** @var list<string> */
@@ -85,6 +89,9 @@ class AuditLogEntry
 
 	#[ORM\Column(name: 'object_id', type: Types::BIGINT, options: ['unsigned' => true], nullable: true)]
 	private int|string|null $objectId = null;
+
+	#[ORM\Column(name: 'site_id', type: Types::BIGINT, nullable: true)]
+	private int|string|null $siteId = null;
 
 	/** @var array<string,mixed>|null */
 	#[ORM\Column(name: 'before_state', type: Types::JSON, nullable: true)]
@@ -137,6 +144,18 @@ class AuditLogEntry
 	public function getSummary(): ?string
 	{
 		return $this->summary;
+	}
+
+	public function getSiteId(): ?int
+	{
+		return null !== $this->siteId ? (int) $this->siteId : null;
+	}
+
+	public function setSiteId(?int $siteId): static
+	{
+		$this->siteId = $siteId;
+
+		return $this;
 	}
 
 	public function setSummary(?string $summary): static

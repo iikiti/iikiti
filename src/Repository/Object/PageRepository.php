@@ -53,14 +53,20 @@ class PageRepository extends ObjectRepository
 	 *
 	 * @return list<array{id:int,slug:?string,settings:array<string,mixed>}>
 	 */
-	public function findSitemapBatchForSite(int $siteId, int $afterId, int $limit): array
+	public function findSitemapBatchForSite(int $siteId, int $afterId, int $limit, bool $siteDefaultIsPublic = true): array
 	{
 		if ($siteId < 1 || $limit < 1) {
 			return [];
 		}
 
 		$connection = $this->getEntityManager()->getConnection();
-		$sqlIds = 'SELECT o.id, o.page_path FROM object_lookup o WHERE o.site_id = :siteId AND o.type = :type AND (o.is_published IS NULL OR (o.is_published = true AND (o.unpublish_at IS NULL OR o.unpublish_at > CURRENT_TIMESTAMP))) AND o.id > :afterId ORDER BY o.id ASC LIMIT :limit';
+		$accessClause = $siteDefaultIsPublic ?
+			"(sea.effective_mode IS NULL OR sea.effective_mode = 'public')" :
+			"sea.effective_mode = 'public'";
+		$sqlIds = sprintf(
+			'SELECT o.id, o.page_path FROM object_lookup o LEFT JOIN section_effective_access sea ON sea.object_id = o.id WHERE o.site_id = :siteId AND o.type = :type AND (o.is_published IS NULL OR (o.is_published = true AND (o.unpublish_at IS NULL OR o.unpublish_at > CURRENT_TIMESTAMP))) AND %s AND o.id > :afterId ORDER BY o.id ASC LIMIT :limit',
+			$accessClause,
+		);
 		$rawRows = $connection->fetchAllAssociative(
 			null !== $this->tableNames ? $this->tableNames->qualifySql($sqlIds) : $sqlIds,
 			[

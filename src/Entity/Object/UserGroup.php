@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Entity\Object;
 
-use ApiPlatform\Metadata\ApiResource;
 use Doctrine\ORM\Mapping as ORM;
 use iikiti\CMS\Entity\DbObject;
 
@@ -20,7 +19,6 @@ use iikiti\CMS\Entity\DbObject;
  */
 #[ORM\Entity(repositoryClass: \iikiti\CMS\Repository\Object\UserGroupRepository::class)]
 #[ORM\Table(name: 'object_lookup')]
-#[ApiResource]
 class UserGroup extends DbObject
 {
 	public const SITE_SPECIFIC = false;

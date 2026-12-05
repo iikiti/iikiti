@@ -14,6 +14,7 @@ use iikiti\Extension\SsoOidc\Entity\SsoProvider;
 use iikiti\Extension\SsoOidc\Repository\SsoProviderRepository;
 use iikiti\Extension\SsoOidc\Service\OidcClientService;
 use iikiti\Extension\SsoOidc\Service\SamlClientService;
+use iikiti\Extension\SsoOidc\Service\SsoGroupSynchronizer;
 use iikiti\Extension\SsoOidc\Service\SsoRoleSynchronizer;
 use iikiti\Extension\SsoOidc\Service\SsoUserProvisioner;
 use iikiti\Extension\SsoOidc\SsoOidcBundle;
@@ -48,6 +49,7 @@ final class SsoAuthenticator extends AbstractAuthenticator
 		private readonly TargetPathStorage $targetPathStorage,
 		private readonly ?PluginActivationChecker $activationChecker = null,
 		private readonly ?AuditLogger $auditLogger = null,
+		private readonly ?SsoGroupSynchronizer $groupSync = null,
 	) {
 	}
 
@@ -59,8 +61,8 @@ final class SsoAuthenticator extends AbstractAuthenticator
 
 		$path = $request->getPathInfo();
 
-		return ($request->isMethod(Request::METHOD_GET) && 1 === preg_match('#^/api/auth/sso/oidc/([a-z0-9_-]+)/callback$#', $path))
-			|| ($request->isMethod(Request::METHOD_POST) && 1 === preg_match('#^/api/auth/sso/saml/([a-z0-9_-]+)/acs$#', $path));
+		return ($request->isMethod(Request::METHOD_GET) && 1 === preg_match('#^/api/auth/sso/oidc/([a-z0-9_-]+)/callback$#', $path)) ||
+			($request->isMethod(Request::METHOD_POST) && 1 === preg_match('#^/api/auth/sso/saml/([a-z0-9_-]+)/acs$#', $path));
 	}
 
 	public function authenticate(Request $request): Passport
@@ -90,6 +92,7 @@ final class SsoAuthenticator extends AbstractAuthenticator
 
 			['user' => $user, 'identity' => $identity] = $this->provisioner->resolveOrProvision($provider, $assertion);
 			$this->roleSync->synchronize($provider, $identity, $user, $assertion, $siteId ?? 0);
+			$this->groupSync?->synchronize($provider, $user, $assertion);
 		} catch (\Throwable $exception) {
 			$this->auditLogger?->log('sso_login_failed', 'sso_provider', $provider->getId(), extraContext: [
 				'slug' => $slug,

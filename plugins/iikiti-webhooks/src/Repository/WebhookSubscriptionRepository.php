@@ -23,14 +23,14 @@ class WebhookSubscriptionRepository extends ServiceEntityRepository
 	 */
 	public function findBySite(int $siteId, ?bool $enabled = null): array
 	{
-		$qb = $this->createQueryBuilder('s')
-			->andWhere('s.siteId = :siteId')
-			->setParameter('siteId', $siteId)
-			->orderBy('s.id', 'DESC');
+		$qb = $this->createQueryBuilder('s')->
+			andWhere('s.siteId = :siteId')->
+			setParameter('siteId', $siteId)->
+			orderBy('s.id', 'DESC');
 
 		if (null !== $enabled) {
-			$qb->andWhere('s.enabled = :enabled')
-				->setParameter('enabled', $enabled);
+			$qb->andWhere('s.enabled = :enabled')->
+				setParameter('enabled', $enabled);
 		}
 
 		/** @var list<WebhookSubscription> $result */
@@ -42,13 +42,13 @@ class WebhookSubscriptionRepository extends ServiceEntityRepository
 	public function findOneBySiteAndId(int $siteId, int $id): ?WebhookSubscription
 	{
 		/** @var ?WebhookSubscription $result */
-		$result = $this->createQueryBuilder('s')
-			->andWhere('s.siteId = :siteId')
-			->andWhere('s.id = :id')
-			->setParameter('siteId', $siteId)
-			->setParameter('id', $id)
-			->getQuery()
-			->getOneOrNullResult();
+		$result = $this->createQueryBuilder('s')->
+			andWhere('s.siteId = :siteId')->
+			andWhere('s.id = :id')->
+			setParameter('siteId', $siteId)->
+			setParameter('id', $id)->
+			getQuery()->
+			getOneOrNullResult();
 
 		return $result;
 	}

@@ -67,8 +67,8 @@ class WebauthnService
 
 		$rpId = $this->rpResolver->resolveRpId($request);
 		$rpName = $this->rpResolver->resolveRpName($request);
-		$userHandle = $this->credentials->findUserHandleForUser($userId)
-			?? bin2hex(random_bytes(32));
+		$userHandle = $this->credentials->findUserHandleForUser($userId) ??
+			bin2hex(random_bytes(32));
 		$challenge = $this->challengeStore->issue(WebauthnChallengeStore::PURPOSE_REGISTER, $rpId, $userId, $userHandle);
 
 		$exclude = [];
@@ -216,9 +216,9 @@ class WebauthnService
 			challenge: $challenge,
 			rpId: $rpId,
 			allowCredentials: $allowCredentials,
-			userVerification: $passwordless
-				? PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_REQUIRED
-				: PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_PREFERRED,
+			userVerification: $passwordless ?
+				PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_REQUIRED :
+				PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_PREFERRED,
 			timeout: 60000,
 		);
 
@@ -290,9 +290,9 @@ class WebauthnService
 		$requestOptions = PublicKeyCredentialRequestOptions::create(
 			challenge: $consumed['challenge'],
 			rpId: $rpId,
-			userVerification: $requireUserVerification
-				? PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_REQUIRED
-				: PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_PREFERRED,
+			userVerification: $requireUserVerification ?
+				PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_REQUIRED :
+				PublicKeyCredentialRequestOptions::USER_VERIFICATION_REQUIREMENT_PREFERRED,
 		);
 
 		$csmFactory = new CeremonyStepManagerFactory();
@@ -347,21 +347,21 @@ class WebauthnService
 
 		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 		if ($previousCount > 0 || $newCount > 0) {
-			$updatedRows = $this->entityManager->createQueryBuilder()
-				->update(WebauthnCredential::class, 'c')
-				->set('c.signCount', ':newCount')
-				->set('c.backupState', ':backupState')
-				->set('c.lastUsedAt', ':lastUsedAt')
-				->where('c.id = :id')
-				->andWhere('c.signCount = :prevCount')
-				->andWhere('c.revokedAt IS NULL')
-				->setParameter('newCount', $newCount)
-				->setParameter('backupState', $updatedRecord->backupStatus ?? $stored->isBackupState())
-				->setParameter('lastUsedAt', $now)
-				->setParameter('id', $stored->getId())
-				->setParameter('prevCount', $previousCount)
-				->getQuery()
-				->execute();
+			$updatedRows = $this->entityManager->createQueryBuilder()->
+				update(WebauthnCredential::class, 'c')->
+				set('c.signCount', ':newCount')->
+				set('c.backupState', ':backupState')->
+				set('c.lastUsedAt', ':lastUsedAt')->
+				where('c.id = :id')->
+				andWhere('c.signCount = :prevCount')->
+				andWhere('c.revokedAt IS NULL')->
+				setParameter('newCount', $newCount)->
+				setParameter('backupState', $updatedRecord->backupStatus ?? $stored->isBackupState())->
+				setParameter('lastUsedAt', $now)->
+				setParameter('id', $stored->getId())->
+				setParameter('prevCount', $previousCount)->
+				getQuery()->
+				execute();
 
 			if (1 !== $updatedRows) {
 				$this->audit('webauthn_clone_detected', [

@@ -200,6 +200,55 @@ final class PostgreSQLSearchSqlHelper
 			}
 		}
 
+		// Enforce per-section / intranet access control for pages and DAM assets
+		if (!$params->viewerIsSiteAdmin) {
+			$boundParams['sec_viewer_auth'] = $params->viewerAuthenticated;
+
+			$viewerGroupMatchSql = 'FALSE';
+			if ($params->viewerAuthenticated && [] !== $params->viewerGroupIds) {
+				$vgPlaceholders = [];
+				foreach ($params->viewerGroupIds as $i => $gid) {
+					$k = 'sec_vg_'.$i;
+					$vgPlaceholders[] = ':'.$k;
+					$boundParams[$k] = $gid;
+				}
+				$vgIn = implode(', ', $vgPlaceholders);
+				$viewerGroupMatchSql = sprintf(
+					'EXISTS (SELECT 1 FROM %ssection_effective_access_groups seag WHERE seag.object_id = sea.object_id AND seag.group_id IN (%s))',
+					$prefix,
+					$vgIn,
+				);
+			}
+
+			$siteDefaultAllows = 'public' === $params->siteDefaultAccessMode ||
+				('authenticated' === $params->siteDefaultAccessMode && $params->viewerAuthenticated) ||
+				('restricted' === $params->siteDefaultAccessMode && $params->viewerAuthenticated && [] !== array_intersect($params->viewerGroupIds, $params->siteDefaultGroupIds));
+			$siteDefaultSql = $siteDefaultAllows ? 'TRUE' : 'FALSE';
+
+			$pageAccessSql = sprintf(
+				"(CASE WHEN lower(%s.object_type) = 'page' THEN COALESCE((SELECT CASE WHEN sea.effective_mode = 'public' THEN TRUE WHEN sea.effective_mode = 'authenticated' THEN :sec_viewer_auth WHEN sea.effective_mode = 'restricted' THEN (:sec_viewer_auth AND %s) ELSE %s END FROM %ssection_effective_access sea WHERE sea.object_id = %s.object_id), %s) ELSE TRUE END)",
+				$indexedAlias,
+				$viewerGroupMatchSql,
+				$siteDefaultSql,
+				$prefix,
+				$indexedAlias,
+				$siteDefaultSql,
+			);
+			$clauses[] = $pageAccessSql;
+
+			$assetFolderAccessSql = sprintf(
+				"(CASE WHEN lower(%s.object_type) IN ('uploadeddigitalasset', 'externaldigitalasset') THEN COALESCE((SELECT CASE WHEN sea.effective_mode = 'public' THEN TRUE WHEN sea.effective_mode = 'authenticated' THEN :sec_viewer_auth WHEN sea.effective_mode = 'restricted' THEN (:sec_viewer_auth AND %s) ELSE %s END FROM %sobject_lookup ao LEFT JOIN %ssection_effective_access sea ON sea.object_id = ao.asset_folder_id WHERE ao.id = %s.object_id), %s) ELSE TRUE END)",
+				$indexedAlias,
+				$viewerGroupMatchSql,
+				$siteDefaultSql,
+				$prefix,
+				$prefix,
+				$indexedAlias,
+				$siteDefaultSql,
+			);
+			$clauses[] = $assetFolderAccessSql;
+		}
+
 		$filterIndex = 0;
 		foreach ($params->filters as $filterName => $filterValue) {
 			if ('' === trim($filterName) || !is_scalar($filterValue)) {

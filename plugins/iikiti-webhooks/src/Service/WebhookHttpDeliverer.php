@@ -105,9 +105,9 @@ final readonly class WebhookHttpDeliverer implements ResetInterface
 
 			$durationMs = (int) round((hrtime(true) - $startedAt) / 1_000_000);
 			$sanitizedBody = '' !== $bodyBuffer ? $this->sanitizeUtf8($bodyBuffer) : null;
-			$error = ($statusCode >= 200 && $statusCode < 300)
-				? null
-				: sprintf('Remote endpoint responded with HTTP %d.', $statusCode);
+			$error = ($statusCode >= 200 && $statusCode < 300) ?
+				null :
+				sprintf('Remote endpoint responded with HTTP %d.', $statusCode);
 
 			return new WebhookHttpResult(
 				httpStatus: $statusCode,
@@ -121,9 +121,9 @@ final readonly class WebhookHttpDeliverer implements ResetInterface
 		} catch (TransportExceptionInterface $exception) {
 			$durationMs = (int) round((hrtime(true) - $startedAt) / 1_000_000);
 			$message = $exception->getMessage();
-			$isSsrf = str_contains(strtolower($message), 'private')
-				|| str_contains(strtolower($message), 'reserved')
-				|| str_contains(strtolower($message), 'blocked');
+			$isSsrf = str_contains(strtolower($message), 'private') ||
+				str_contains(strtolower($message), 'reserved') ||
+				str_contains(strtolower($message), 'blocked');
 
 			return new WebhookHttpResult(
 				httpStatus: null,

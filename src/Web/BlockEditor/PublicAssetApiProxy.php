@@ -37,6 +37,7 @@ final readonly class PublicAssetApiProxy
 		'accept-ranges',
 		'content-range',
 		'vary',
+		'x-robots-tag',
 	];
 
 	public function __construct(

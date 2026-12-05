@@ -134,9 +134,9 @@ final class WebhookSubscriptionAdminController extends AbstractController
 		try {
 			$subscription = $this->manager->update($site, $id, $payload);
 		} catch (\InvalidArgumentException $exception) {
-			$status = str_contains($exception->getMessage(), 'not found')
-				? Response::HTTP_NOT_FOUND
-				: Response::HTTP_UNPROCESSABLE_ENTITY;
+			$status = str_contains($exception->getMessage(), 'not found') ?
+				Response::HTTP_NOT_FOUND :
+				Response::HTTP_UNPROCESSABLE_ENTITY;
 
 			return $this->json(['error' => $exception->getMessage()], $status);
 		}

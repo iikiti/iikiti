@@ -40,9 +40,9 @@ final class WebhooksListCommand extends Command
 		}
 
 		/** @var list<WebhookSubscription> $items */
-		$items = null !== $siteOpt
-			? $this->subscriptions->findBySite((int) $siteOpt)
-			: $this->subscriptions->findBy([], ['siteId' => 'ASC', 'id' => 'DESC']);
+		$items = null !== $siteOpt ?
+			$this->subscriptions->findBySite((int) $siteOpt) :
+			$this->subscriptions->findBy([], ['siteId' => 'ASC', 'id' => 'DESC']);
 
 		if ([] === $items) {
 			$io->info('No webhook subscriptions found.');
@@ -52,9 +52,9 @@ final class WebhooksListCommand extends Command
 
 		$rows = [];
 		foreach ($items as $sub) {
-			$status = !$sub->isEnabled()
-				? 'disabled'
-				: ($sub->isCircuitOpen() ? 'circuit_open' : 'active');
+			$status = !$sub->isEnabled() ?
+				'disabled' :
+				($sub->isCircuitOpen() ? 'circuit_open' : 'active');
 			$rows[] = [
 				(string) $sub->getId(),
 				(string) $sub->getSiteId(),

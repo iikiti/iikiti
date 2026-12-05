@@ -11,7 +11,6 @@ use iikiti\CMS\Secrets\SecretsApi;
 use iikiti\CMS\Secrets\SecretsKeyring;
 use iikiti\CMS\Secrets\SiteMasterKeyManager;
 use iikiti\Extension\Webhooks\MessageHandler\DeliverWebhookHandler;
-use iikiti\Extension\Webhooks\Repository\WebhookDeliveryRepository;
 use iikiti\Extension\Webhooks\Repository\WebhookSubscriptionRepository;
 use iikiti\Extension\Webhooks\Service\WebhookHttpDeliverer;
 use iikiti\Extension\Webhooks\Service\WebhookSecretStore;

@@ -11,7 +11,12 @@ use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Entity\UnknownDbObject;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\IntranetPrincipalResolver;
+use iikiti\CMS\Security\SectionAccessDecision;
+use iikiti\CMS\Security\SectionAccessEvaluator;
 use iikiti\CMS\Service\DatabaseCacheManager;
+use iikiti\CMS\Value\IntranetSiteConfig;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -29,6 +34,8 @@ final class ObjectsQuerySource implements QuerySourceInterface
 		private readonly ?LocalizedPropertyIndexQuery $localizedQueries = null,
 		private readonly ?PublishedContentContext $publishedContext = null,
 		private readonly ?DatabaseTableNameResolver $tableNames = null,
+		private readonly ?IntranetPrincipalResolver $principalResolver = null,
+		private readonly ?SectionAccessEvaluator $sectionAccessEvaluator = null,
 	) {
 	}
 
@@ -40,8 +47,16 @@ final class ObjectsQuerySource implements QuerySourceInterface
 	#[\Override]
 	public function execute(QueryDefinition $definition, ?int $siteId): array
 	{
-		if (null !== $this->publishedContext && ($this->publishedContext->isAsOf() || $this->publishedContext->isUserScoped())) {
-			return $this->runQuery($definition, $siteId);
+		$currentSite = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
+		$viewer = $this->principalResolver?->resolveAuthenticatedUser();
+		$isIntranetSite = IntranetSiteConfig::fromSite($currentSite)->isIntranetMode();
+
+		if (
+			null !== $viewer ||
+			$isIntranetSite ||
+			(null !== $this->publishedContext && ($this->publishedContext->isAsOf() || $this->publishedContext->isUserScoped()))
+		) {
+			return $this->filterBySectionAccess($this->runQuery($definition, $siteId), $viewer, $currentSite);
 		}
 
 		$cacheKey = 'iikiti_query_'.md5(serialize([
@@ -64,12 +79,34 @@ final class ObjectsQuerySource implements QuerySourceInterface
 			return is_array($cached) ? array_values($cached) : [];
 		}
 
-		$results = $this->runQuery($definition, $siteId);
+		$results = $this->filterBySectionAccess($this->runQuery($definition, $siteId), null, $currentSite);
 		$item->set($results);
 		$item->expiresAfter(300);
 		$this->cache->save($item);
 
 		return $results;
+	}
+
+	/**
+	 * @param list<DbObject> $objects
+	 *
+	 * @return list<DbObject>
+	 */
+	private function filterBySectionAccess(array $objects, ?\iikiti\CMS\Entity\Object\User $viewer, ?\iikiti\CMS\Entity\Object\Site $site): array
+	{
+		if (null === $this->sectionAccessEvaluator || [] === $objects) {
+			return $objects;
+		}
+
+		$filtered = [];
+		foreach ($objects as $obj) {
+			if (SectionAccessDecision::ALLOW !== $this->sectionAccessEvaluator->evaluate($viewer, $obj, $site)) {
+				continue;
+			}
+			$filtered[] = $obj;
+		}
+
+		return $filtered;
 	}
 
 	/**

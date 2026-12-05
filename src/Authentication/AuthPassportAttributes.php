@@ -8,7 +8,7 @@ namespace iikiti\CMS\Authentication;
  * Shared Symfony Passport attribute keys used by interactive primary
  * authenticators (such as passwordless Passkeys and Enterprise SSO) to
  * communicate MFA satisfaction and RFC 8176 authentication proofs to
- * {@see \iikiti\CMS\Authentication\Event\Subscriber\AuthenticationTokenSubscriber}.
+ * {@see Event\Subscriber\AuthenticationTokenSubscriber}.
  */
 final class AuthPassportAttributes
 {

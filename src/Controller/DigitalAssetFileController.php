@@ -14,6 +14,8 @@ use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\DigitalAssetVariantRepository;
 use iikiti\CMS\Repository\DigitalAssetVersionRepository;
 use iikiti\CMS\Security\MfaAuthenticationGate;
+use iikiti\CMS\Security\SectionAccessDecision;
+use iikiti\CMS\Security\SectionAccessEvaluator;
 use iikiti\CMS\Service\AssetSignedUrlService;
 use iikiti\CMS\Service\AssetStreamResponseFactory;
 use iikiti\CMS\Web\BlockEditor\PublicAssetApiProxy;
@@ -23,6 +25,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class DigitalAssetFileController extends AbstractController
@@ -36,6 +39,7 @@ final class DigitalAssetFileController extends AbstractController
 		private readonly AssetStreamResponseFactory $responseFactory,
 		private readonly AssetSignedUrlService $signedUrls,
 		private readonly ?DigitalAssetVersionRepository $versions = null,
+		private readonly ?SectionAccessEvaluator $sectionAccessEvaluator = null,
 	) {
 	}
 
@@ -128,6 +132,34 @@ final class DigitalAssetFileController extends AbstractController
 			AbstractDigitalAsset::VISIBILITY_PRIVATE :
 			$asset->getVisibility();
 
+		$folderRestricted = false;
+		if (null !== $this->sectionAccessEvaluator) {
+			$user = $this->security->getUser();
+			$authenticatedUser = ($user instanceof User && $this->mfaGate->allowsFullyAuthenticatedUser()) ? $user : null;
+			$folder = $asset->getFolder();
+			$currentSite = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
+			$decision = null !== $folder ?
+				$this->sectionAccessEvaluator->evaluate($authenticatedUser, $folder, $currentSite) :
+				$this->sectionAccessEvaluator->evaluateSiteDefault($authenticatedUser, $currentSite);
+
+			if (!$isSigned) {
+				if (SectionAccessDecision::REQUIRE_LOGIN === $decision) {
+					throw new UnauthorizedHttpException('Bearer', 'Authentication required to access this asset.');
+				}
+				if (SectionAccessDecision::DENY_FORBIDDEN === $decision) {
+					throw new AccessDeniedHttpException('You do not have access to this asset folder.');
+				}
+			}
+
+			$isPublic = null !== $folder ?
+				$this->sectionAccessEvaluator->isPubliclyAccessible($folder, $currentSite) :
+				!\iikiti\CMS\Value\IntranetSiteConfig::fromSite($currentSite)->isIntranetMode();
+			if (!$isPublic) {
+				$folderRestricted = true;
+				$effectiveVisibility = AbstractDigitalAsset::VISIBILITY_PRIVATE;
+			}
+		}
+
 		if ($asset instanceof ExternalDigitalAsset) {
 			if (null === $asset->getExternalUri()) {
 				throw $this->createNotFoundException();
@@ -135,6 +167,11 @@ final class DigitalAssetFileController extends AbstractController
 			$redirect = $this->redirect($asset->getExternalUri(), Response::HTTP_FOUND);
 			if ($isSigned || AbstractDigitalAsset::VISIBILITY_PRIVATE === $effectiveVisibility) {
 				$redirect->headers->set('Cache-Control', 'private, no-store');
+			}
+			if ($folderRestricted) {
+				$redirect->headers->set('CDN-Cache-Control', 'private, no-store');
+				$redirect->headers->set('Vary', 'Cookie, Authorization, X-AUTH-TOKEN');
+				$redirect->headers->set('X-Robots-Tag', 'noindex, nofollow');
 			}
 
 			return $redirect;
@@ -151,7 +188,7 @@ final class DigitalAssetFileController extends AbstractController
 			}
 
 			if ('original' === $variant) {
-				return $this->responseFactory->createResponse(
+				$response = $this->responseFactory->createResponse(
 					$request,
 					$versionRecord->getStorageKey(),
 					$versionRecord->getMimeType(),
@@ -162,6 +199,13 @@ final class DigitalAssetFileController extends AbstractController
 					$forcedDisposition,
 					$isSigned,
 				);
+				if ($folderRestricted) {
+					$response->headers->set('CDN-Cache-Control', 'private, no-store');
+					$response->headers->set('Vary', 'Cookie, Authorization, X-AUTH-TOKEN');
+					$response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+				}
+
+				return $response;
 			}
 		}
 
@@ -188,7 +232,7 @@ final class DigitalAssetFileController extends AbstractController
 			throw $this->createNotFoundException();
 		}
 
-		return $this->responseFactory->createResponse(
+		$response = $this->responseFactory->createResponse(
 			$request,
 			$key,
 			$mimeType,
@@ -199,5 +243,12 @@ final class DigitalAssetFileController extends AbstractController
 			$forcedDisposition,
 			$isSigned,
 		);
+		if ($folderRestricted) {
+			$response->headers->set('CDN-Cache-Control', 'private, no-store');
+			$response->headers->set('Vary', 'Cookie, Authorization, X-AUTH-TOKEN');
+			$response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+		}
+
+		return $response;
 	}
 }

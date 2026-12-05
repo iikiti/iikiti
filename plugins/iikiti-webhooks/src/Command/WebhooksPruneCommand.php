@@ -25,9 +25,9 @@ final class WebhooksPruneCommand extends Command
 	#[\Override]
 	protected function configure(): void
 	{
-		$this
-			->addOption('days', null, InputOption::VALUE_OPTIONAL, 'Retention window in days (1-365)', (string) WebhookDeliveryPruneTaskProvider::DEFAULT_RETENTION_DAYS)
-			->addOption('site', null, InputOption::VALUE_OPTIONAL, 'Optional site ID');
+		$this->
+			addOption('days', null, InputOption::VALUE_OPTIONAL, 'Retention window in days (1-365)', (string) WebhookDeliveryPruneTaskProvider::DEFAULT_RETENTION_DAYS)->
+			addOption('site', null, InputOption::VALUE_OPTIONAL, 'Optional site ID');
 	}
 
 	#[\Override]

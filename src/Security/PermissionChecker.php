@@ -31,10 +31,21 @@ use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
  */
 class PermissionChecker
 {
+	/** @var list<string> */
+	private const array GLOBAL_PROTECTED_OBJECT_TYPES = [
+		'user',
+		'site',
+		'role',
+		'application',
+		'plugin',
+		'*',
+	];
+
 	public function __construct(
 		private readonly RoleRepository $roleRepository,
 		private readonly EntityManagerInterface $entityManager,
 		private readonly RoleHierarchyInterface $roleHierarchy,
+		private readonly ?UserGroupMembershipService $membershipService = null,
 	) {
 	}
 
@@ -95,17 +106,47 @@ class PermissionChecker
 
 	private function checkGroupPermissions(User $user, string $objectType, string $action, mixed $object = null): bool
 	{
-		$groupIds = $this->getUserGroupIds($user);
+		$userId = $user->getId();
+		if (null === $userId) {
+			return false;
+		}
+
+		$groupIds = null !== $this->membershipService ?
+			$this->membershipService->getEffectiveGroupIdsForUser((int) $userId) :
+			array_values(array_filter(array_map(static fn (string $v): int => (int) $v, $this->getUserGroupIds($user)), static fn (int $id): bool => $id > 0));
+
 		if ([] === $groupIds) {
 			return false;
 		}
 
+		$currentSiteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+		$normalizedType = strtolower($objectType);
+		$objectId = $object instanceof DbObject ? $object->getId() : null;
+		$objectSiteId = $object instanceof DbObject ? (int) $object->getSiteId() : null;
+
 		/** @var UserGroupRepository $groupRepo */
 		$groupRepo = $this->entityManager->getRepository(UserGroup::class);
-		$groups = $groupRepo->findByProperty('groups', $groupIds);
+		$groups = $groupRepo->findBy(['id' => $groupIds], null, null, null, ['filterBySite' => false]);
 
 		foreach ($groups as $group) {
-			$objectId = $object instanceof DbObject ? $object->getId() : null;
+			if (!$group instanceof UserGroup) {
+				continue;
+			}
+			$groupSiteId = (int) $group->getSiteId();
+			// Site-scoped groups can only grant permissions within their own site
+			// and can never grant permissions on global-protected entity types.
+			if ($groupSiteId > 0) {
+				if ($groupSiteId !== $currentSiteId) {
+					continue;
+				}
+				if (in_array($normalizedType, self::GLOBAL_PROTECTED_OBJECT_TYPES, true)) {
+					continue;
+				}
+				if (null !== $objectSiteId && $objectSiteId !== $groupSiteId) {
+					continue;
+				}
+			}
+
 			$canAccess = $group->can($objectType, $action, null !== $objectId ? (string) $objectId : null);
 			if ($canAccess) {
 				return true;

@@ -24,26 +24,26 @@ class WebauthnCredentialRepository extends ServiceEntityRepository
 	public function findActiveByUserId(int $userId): array
 	{
 		/** @var list<WebauthnCredential> $results */
-		$results = $this->createQueryBuilder('c')
-			->andWhere('c.userId = :userId')
-			->andWhere('c.revokedAt IS NULL')
-			->setParameter('userId', $userId)
-			->orderBy('c.createdAt', 'ASC')
-			->getQuery()
-			->getResult();
+		$results = $this->createQueryBuilder('c')->
+			andWhere('c.userId = :userId')->
+			andWhere('c.revokedAt IS NULL')->
+			setParameter('userId', $userId)->
+			orderBy('c.createdAt', 'ASC')->
+			getQuery()->
+			getResult();
 
 		return $results;
 	}
 
 	public function countActiveByUserId(int $userId): int
 	{
-		return (int) $this->createQueryBuilder('c')
-			->select('COUNT(c.id)')
-			->andWhere('c.userId = :userId')
-			->andWhere('c.revokedAt IS NULL')
-			->setParameter('userId', $userId)
-			->getQuery()
-			->getSingleScalarResult();
+		return (int) $this->createQueryBuilder('c')->
+			select('COUNT(c.id)')->
+			andWhere('c.userId = :userId')->
+			andWhere('c.revokedAt IS NULL')->
+			setParameter('userId', $userId)->
+			getQuery()->
+			getSingleScalarResult();
 	}
 
 	public function findActiveByCredentialId(string $credentialId): ?WebauthnCredential

@@ -14,7 +14,10 @@ use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\PageRepository;
 use iikiti\CMS\Security\GuestApiUser;
+use iikiti\CMS\Security\IntranetLoginRedirectResolver;
 use iikiti\CMS\Security\MfaAuthenticationGate;
+use iikiti\CMS\Security\SectionAccessDecision;
+use iikiti\CMS\Security\SectionAccessEvaluator;
 use iikiti\CMS\Web\BlockEditor\PageRendering;
 use iikiti\CMS\Web\Fragment\FragmentContext;
 use iikiti\CMS\Web\Fragment\FragmentRuntime;
@@ -45,6 +48,8 @@ final readonly class PublicPageRenderController
 		private ?PreviewContextBuilder $previewContextBuilder = null,
 		private ?PublishedContentContext $publishedContext = null,
 		private ?PublicContentRouteResolver $routeResolver = null,
+		private ?SectionAccessEvaluator $sectionAccessEvaluator = null,
+		private ?IntranetLoginRedirectResolver $loginRedirectResolver = null,
 	) {
 	}
 
@@ -52,6 +57,9 @@ final readonly class PublicPageRenderController
 	public function home(Request $request): JsonResponse
 	{
 		$this->assertPublicRenderAccess($request);
+		if (null !== ($denied = $this->checkSiteDefaultAccess())) {
+			return $denied;
+		}
 		$renderRequest = $this->renderRequest($request, '/');
 
 		return $this->response($this->pageRendering->render($renderRequest, home: true));
@@ -102,6 +110,9 @@ final readonly class PublicPageRenderController
 	public function homeManifest(Request $request): JsonResponse
 	{
 		$this->assertPublicRenderAccess($request);
+		if (null !== ($denied = $this->checkSiteDefaultAccess())) {
+			return $denied;
+		}
 
 		return $this->manifest($request, '/', home: true);
 	}
@@ -119,6 +130,9 @@ final readonly class PublicPageRenderController
 	public function homeFragment(Request $request, string $kind): JsonResponse
 	{
 		$this->assertPublicRenderAccess($request);
+		if (null !== ($denied = $this->checkSiteDefaultAccess())) {
+			return $denied;
+		}
 
 		return $this->fragment($request, '/', $kind, home: true);
 	}
@@ -198,6 +212,9 @@ final readonly class PublicPageRenderController
 	public function provider(Request $request, string $provider, FragmentRuntime $fragments): JsonResponse
 	{
 		$this->assertPublicRenderAccess($request);
+		if (null !== ($denied = $this->checkSiteDefaultAccess())) {
+			return $denied;
+		}
 		if (true === $this->queryDiagnostics?->isTrustedRequest($request)) {
 			$request->attributes->set(ProfilerQueryDiagnostics::RENDER_CONTEXT_ATTRIBUTE, sprintf('Fragment provider "%s"', $provider));
 		}
@@ -388,6 +405,40 @@ final readonly class PublicPageRenderController
 		$this->accessGuard?->assertCanViewOrNotFound($user instanceof User ? $user : null, $object);
 
 		return [$rawPath, $object];
+	}
+
+	private function checkSiteDefaultAccess(): ?JsonResponse
+	{
+		if (null === $this->sectionAccessEvaluator) {
+			return null;
+		}
+		$site = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
+		$user = $this->security->getUser();
+		$authenticatedUser = $user instanceof User ? $user : null;
+		$decision = $this->sectionAccessEvaluator->evaluateSiteDefault($authenticatedUser, $site);
+
+		if (SectionAccessDecision::REQUIRE_LOGIN === $decision) {
+			$loginUrl = $this->loginRedirectResolver?->resolveLoginUrl($site) ?? '/login';
+
+			return new JsonResponse(
+				['message' => 'Authentication required.', 'loginUrl' => $loginUrl],
+				Response::HTTP_UNAUTHORIZED,
+				[
+					'Cache-Control' => 'private, no-store',
+					'Vary' => 'Cookie, Authorization, X-AUTH-TOKEN',
+					'X-Iikiti-Login-Url' => $loginUrl,
+				],
+			);
+		}
+		if (SectionAccessDecision::DENY_FORBIDDEN === $decision) {
+			return new JsonResponse(
+				['message' => 'You do not have access to this site.'],
+				Response::HTTP_FORBIDDEN,
+				['Cache-Control' => 'private, no-store', 'Vary' => 'Cookie, Authorization, X-AUTH-TOKEN'],
+			);
+		}
+
+		return null;
 	}
 
 	private function isRestrictedPage(DbObject $page): bool

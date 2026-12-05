@@ -94,9 +94,9 @@ final class SsoUrlValidator
 			throw new \InvalidArgumentException('SSO endpoint URL cannot target loopback, link-local, or metadata addresses.');
 		}
 
-		$flags = $allowPrivate
-			? FILTER_FLAG_NO_RES_RANGE
-			: (FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+		$flags = $allowPrivate ?
+			FILTER_FLAG_NO_RES_RANGE :
+			(FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
 
 		if (false === filter_var($normalized, FILTER_VALIDATE_IP, $flags)) {
 			throw new \InvalidArgumentException(sprintf('SSO endpoint host "%s" resolves to a disallowed private/reserved IP address.', $host));

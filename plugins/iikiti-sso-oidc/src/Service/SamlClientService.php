@@ -82,9 +82,9 @@ class SamlClientService
 		$pending = $item->isHit() ? $item->get() : null;
 		$this->cache->deleteItem($cacheKey);
 
-		if (!\is_array($pending)
-			|| ($pending['expires_at'] ?? 0) < time()
-			|| ($pending['provider_id'] ?? null) !== $provider->getId()) {
+		if (!\is_array($pending) ||
+			($pending['expires_at'] ?? 0) < time() ||
+			($pending['provider_id'] ?? null) !== $provider->getId()) {
 			throw new \InvalidArgumentException('SAML InResponseTo does not match an active AuthnRequest.');
 		}
 
@@ -126,9 +126,9 @@ class SamlClientService
 			$username = $this->firstAttributeString($attributes, $usernameAttr);
 			$groups = $this->attributeStringList($attributes, $groupsAttr);
 
-			$trustedMfa = [] !== $provider->getTrustedIdpMfaValues()
-				? $provider->getTrustedIdpMfaValues()
-				: self::DEFAULT_MFA_AUTHN_CONTEXTS;
+			$trustedMfa = [] !== $provider->getTrustedIdpMfaValues() ?
+				$provider->getTrustedIdpMfaValues() :
+				self::DEFAULT_MFA_AUTHN_CONTEXTS;
 
 			$xml = $auth->getLastResponseXML() ?? '';
 			$authnContexts = self::extractAssertionAuthnContextClassRefs($xml);
@@ -202,9 +202,9 @@ class SamlClientService
 	private function loadSpPrivateKeyIfNeeded(SsoProvider $provider, bool $isAuthnRequest): string
 	{
 		$config = $provider->getConfig();
-		$needed = $isAuthnRequest
-			? (bool) ($config['authnRequestsSigned'] ?? false)
-			: (bool) ($config['wantAssertionsEncrypted'] ?? false);
+		$needed = $isAuthnRequest ?
+			(bool) ($config['authnRequestsSigned'] ?? false) :
+			(bool) ($config['wantAssertionsEncrypted'] ?? false);
 
 		return $needed ? ($this->secrets->getSpPrivateKey($provider) ?? '') : '';
 	}
@@ -225,9 +225,9 @@ class SamlClientService
 		}
 
 		$certs = $config['idpX509Certs'] ?? [];
-		$certList = \is_array($certs)
-			? array_values(array_filter($certs, static fn (mixed $c): bool => \is_string($c) && '' !== trim($c)))
-			: [];
+		$certList = \is_array($certs) ?
+			array_values(array_filter($certs, static fn (mixed $c): bool => \is_string($c) && '' !== trim($c))) :
+			[];
 		if ([] === $certList) {
 			throw new \InvalidArgumentException('SAML provider must configure at least one IdP X.509 signing certificate.');
 		}

@@ -24,13 +24,13 @@ class WebhookDeliveryAttemptRepository extends ServiceEntityRepository
 	public function findByDelivery(int $deliveryId): array
 	{
 		/** @var list<WebhookDeliveryAttempt> $result */
-		$result = $this->createQueryBuilder('a')
-			->andWhere('a.deliveryId = :deliveryId')
-			->setParameter('deliveryId', $deliveryId)
-			->orderBy('a.attemptNumber', 'ASC')
-			->addOrderBy('a.id', 'ASC')
-			->getQuery()
-			->getResult();
+		$result = $this->createQueryBuilder('a')->
+			andWhere('a.deliveryId = :deliveryId')->
+			setParameter('deliveryId', $deliveryId)->
+			orderBy('a.attemptNumber', 'ASC')->
+			addOrderBy('a.id', 'ASC')->
+			getQuery()->
+			getResult();
 
 		return $result;
 	}

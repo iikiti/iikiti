@@ -45,17 +45,31 @@ final readonly class SearchParams
 		/** @var list<string>|null */
 		public ?array $allowedTypes = null,
 		public bool $includeAllSites = false,
+		public bool $viewerAuthenticated = false,
+		public bool $viewerIsSiteAdmin = false,
+		/** @var list<int> */
+		public array $viewerGroupIds = [],
+		public string $siteDefaultAccessMode = 'public',
+		/** @var list<int> */
+		public array $siteDefaultGroupIds = [],
 	) {
 	}
 
 	/**
 	 * @param list<string>|null $allowedTypes
+	 * @param list<int>         $viewerGroupIds
+	 * @param list<int>         $siteDefaultGroupIds
 	 */
 	public function withAssetAccess(
 		int|string|null $siteId,
 		bool $includePrivate,
 		bool $includeAllSites = false,
 		?array $allowedTypes = null,
+		bool $viewerAuthenticated = false,
+		bool $viewerIsSiteAdmin = false,
+		array $viewerGroupIds = [],
+		string $siteDefaultAccessMode = 'public',
+		array $siteDefaultGroupIds = [],
 	): self {
 		return new self(
 			limit: $this->limit,
@@ -75,6 +89,11 @@ final readonly class SearchParams
 			includeScoreDetails: $this->includeScoreDetails,
 			allowedTypes: $allowedTypes ?? $this->allowedTypes,
 			includeAllSites: $includeAllSites,
+			viewerAuthenticated: $viewerAuthenticated,
+			viewerIsSiteAdmin: $viewerIsSiteAdmin,
+			viewerGroupIds: $viewerGroupIds,
+			siteDefaultAccessMode: $siteDefaultAccessMode,
+			siteDefaultGroupIds: $siteDefaultGroupIds,
 		);
 	}
 

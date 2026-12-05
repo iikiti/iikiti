@@ -100,6 +100,13 @@ final class CoreTableProvider implements TableProviderInterface
 			new TableDefinition(name: 'custom_content_route_paths', label: 'Custom Content Route Paths', primaryKeyColumns: ['site_id', 'path'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'editor_locks', label: 'Editor Locks', primaryKeyColumns: ['lock_key'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 
+			// Intranet groups & section access control
+			new TableDefinition(name: 'user_group_memberships', label: 'User Group Memberships', primaryKeyColumns: ['group_id', 'user_id', 'source_key'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::ENABLED),
+			new TableDefinition(name: 'section_access_rules', label: 'Section Access Rules', primaryKeyColumns: ['object_id'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::ENABLED),
+			new TableDefinition(name: 'section_access_rule_groups', label: 'Section Access Rule Groups', primaryKeyColumns: ['object_id', 'group_id'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::ENABLED),
+			new TableDefinition(name: 'section_effective_access', label: 'Section Effective Access', primaryKeyColumns: ['object_id'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'section_effective_access_groups', label: 'Section Effective Access Groups', primaryKeyColumns: ['object_id', 'group_id'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
+
 			// Workflows
 			new TableDefinition(name: 'workflow_definitions', label: 'Workflow Definitions', entityClass: WorkflowDefinition::class),
 			new TableDefinition(name: 'workflow_definition_versions', label: 'Workflow Definition Versions', entityClass: WorkflowDefinitionVersion::class),

@@ -45,9 +45,9 @@ final class WebhookDeliveryAdminController extends AbstractController
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
-		$subscriptionId = $request->query->has('subscriptionId') && '' !== $request->query->getString('subscriptionId')
-			? $request->query->getInt('subscriptionId')
-			: null;
+		$subscriptionId = $request->query->has('subscriptionId') && '' !== $request->query->getString('subscriptionId') ?
+			$request->query->getInt('subscriptionId') :
+			null;
 		$eventType = $request->query->getString('eventType');
 		$status = $request->query->getString('status');
 		$fromRaw = $request->query->getString('from');

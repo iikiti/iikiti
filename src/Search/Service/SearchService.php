@@ -17,7 +17,10 @@ use iikiti\CMS\Search\Repository\SearchIndexRepository;
 use iikiti\CMS\Search\Strategy\ContextAwareAutocompleteInterface;
 use iikiti\CMS\Search\Strategy\SearchEngineRegistry;
 use iikiti\CMS\Search\Strategy\SearchFilterRegistry;
+use iikiti\CMS\Security\IntranetPrincipalResolver;
 use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\CMS\Security\UserGroupMembershipService;
+use iikiti\CMS\Value\IntranetSiteConfig;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -57,6 +60,8 @@ final class SearchService
 		#[Autowire('%iikiti_search.enabled%')]
 		private readonly bool $enabled = true,
 		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
+		private readonly ?IntranetPrincipalResolver $principalResolver = null,
+		private readonly ?UserGroupMembershipService $membershipService = null,
 	) {
 	}
 
@@ -158,7 +163,31 @@ final class SearchService
 			$allowedTypes = $this->resolvePublicAllowedTypes($index, $allowedTypes);
 		}
 
-		$params = $params->withAssetAccess($siteId, $includePrivateAssets, $includeAllSites, $allowedTypes);
+		$currentSite = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
+		$intranetConfig = IntranetSiteConfig::fromSite($currentSite);
+		$viewer = null !== $this->principalResolver ?
+			$this->principalResolver->resolveAuthenticatedUser() :
+			(($u = $this->security->getUser()) instanceof User ? $u : null);
+		$viewerAuthenticated = $viewer instanceof User;
+		$viewerIsSiteAdmin = $includePrivateAssets || ($viewer instanceof User && (
+			true === $this->siteAccessPolicy?->isGlobalAdmin($viewer) ||
+			(null !== $currentSite && true === $this->siteAccessPolicy?->canManageSite($viewer, $currentSite, ['ROLE_SITE_MANAGER', 'ROLE_ADMIN', 'ROLE_SYSTEM']))
+		));
+		$viewerGroupIds = $viewer instanceof User && null !== $viewer->getId() && null !== $this->membershipService ?
+			$this->membershipService->getEffectiveGroupIdsForUser((int) $viewer->getId()) :
+			[];
+
+		$params = $params->withAssetAccess(
+			$siteId,
+			$includePrivateAssets,
+			$includeAllSites,
+			$allowedTypes,
+			$viewerAuthenticated,
+			$viewerIsSiteAdmin,
+			$viewerGroupIds,
+			$intranetConfig->defaultAccessMode,
+			$intranetConfig->defaultAllowedGroupIds,
+		);
 
 		// Resolve active filters for this index + user context
 		$filters = $this->filterRepository->findEnabledByIndex($index->getId() ?? 0);
@@ -203,11 +232,30 @@ final class SearchService
 		}
 
 		$siteId = $this->resolveCurrentSiteId();
+		$currentSite = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
+		$intranetConfig = IntranetSiteConfig::fromSite($currentSite);
+		$viewer = null !== $this->principalResolver ?
+			$this->principalResolver->resolveAuthenticatedUser() :
+			(($u = $this->security->getUser()) instanceof User ? $u : null);
+		$viewerAuthenticated = $viewer instanceof User;
+		$viewerIsSiteAdmin = $viewer instanceof User && (
+			true === $this->siteAccessPolicy?->isGlobalAdmin($viewer) ||
+			(null !== $currentSite && true === $this->siteAccessPolicy?->canManageSite($viewer, $currentSite, ['ROLE_SITE_MANAGER', 'ROLE_ADMIN', 'ROLE_SYSTEM']))
+		);
+		$viewerGroupIds = $viewer instanceof User && null !== $viewer->getId() && null !== $this->membershipService ?
+			$this->membershipService->getEffectiveGroupIdsForUser((int) $viewer->getId()) :
+			[];
+
 		$params = (new SearchParams(limit: $limit))->withAssetAccess(
 			$siteId,
 			false,
 			false,
 			$this->resolvePublicAllowedTypes($index, null),
+			$viewerAuthenticated,
+			$viewerIsSiteAdmin,
+			$viewerGroupIds,
+			$intranetConfig->defaultAccessMode,
+			$intranetConfig->defaultAllowedGroupIds,
 		);
 
 		$engine = $this->engineRegistry->resolveForConfig($index);

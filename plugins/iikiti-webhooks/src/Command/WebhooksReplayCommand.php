@@ -27,11 +27,11 @@ final class WebhooksReplayCommand extends Command
 	#[\Override]
 	protected function configure(): void
 	{
-		$this
-			->addOption('delivery', null, InputOption::VALUE_OPTIONAL, 'Specific delivery ID to replay')
-			->addOption('subscription', null, InputOption::VALUE_OPTIONAL, 'Subscription ID for dead-letter replay')
-			->addOption('dead-letter', null, InputOption::VALUE_NONE, 'Replay dead-letter deliveries for the subscription')
-			->addOption('limit', null, InputOption::VALUE_OPTIONAL, 'Maximum deliveries to replay', '50');
+		$this->
+			addOption('delivery', null, InputOption::VALUE_OPTIONAL, 'Specific delivery ID to replay')->
+			addOption('subscription', null, InputOption::VALUE_OPTIONAL, 'Subscription ID for dead-letter replay')->
+			addOption('dead-letter', null, InputOption::VALUE_NONE, 'Replay dead-letter deliveries for the subscription')->
+			addOption('limit', null, InputOption::VALUE_OPTIONAL, 'Maximum deliveries to replay', '50');
 	}
 
 	#[\Override]

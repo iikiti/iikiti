@@ -134,10 +134,10 @@ final readonly class WebhookUrlValidator
 	private function assertPublicHost(string $host): void
 	{
 		if (
-			'localhost' === $host
-			|| str_ends_with($host, '.localhost')
-			|| str_ends_with($host, '.local')
-			|| str_ends_with($host, '.internal')
+			'localhost' === $host ||
+			str_ends_with($host, '.localhost') ||
+			str_ends_with($host, '.local') ||
+			str_ends_with($host, '.internal')
 		) {
 			throw new \InvalidArgumentException('Webhook target host cannot be a local or internal hostname.');
 		}

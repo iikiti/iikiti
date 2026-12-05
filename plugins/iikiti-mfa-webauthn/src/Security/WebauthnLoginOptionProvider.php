@@ -25,9 +25,9 @@ final readonly class WebauthnLoginOptionProvider implements LoginOptionProviderI
 	public function getLoginOptions(Request $request, ?Site $site): array
 	{
 		if (null !== $this->activationChecker) {
-			$active = null !== $site
-				? $this->activationChecker->isActiveForSite(MfaWebauthnBundle::PLUGIN_SLUG, $site)
-				: $this->activationChecker->isActive(MfaWebauthnBundle::PLUGIN_SLUG);
+			$active = null !== $site ?
+				$this->activationChecker->isActiveForSite(MfaWebauthnBundle::PLUGIN_SLUG, $site) :
+				$this->activationChecker->isActive(MfaWebauthnBundle::PLUGIN_SLUG);
 			if (!$active) {
 				return [];
 			}

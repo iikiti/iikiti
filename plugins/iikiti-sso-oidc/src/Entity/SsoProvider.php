@@ -74,6 +74,14 @@ class SsoProvider
 	#[ORM\Column(name: 'default_roles', type: Types::JSON, options: ['jsonb' => true])]
 	private array $defaultRoles = [];
 
+	/** @var list<array{idpGroup: string, targetGroupId: int}> */
+	#[ORM\Column(name: 'group_mappings', type: Types::JSON, options: ['jsonb' => true])]
+	private array $groupMappings = [];
+
+	/** @var list<int> */
+	#[ORM\Column(name: 'default_group_ids', type: Types::JSON, options: ['jsonb' => true])]
+	private array $defaultGroupIds = [];
+
 	#[ORM\Column(name: 'allow_privileged_role_mapping', type: Types::BOOLEAN, options: ['default' => false])]
 	private bool $allowPrivilegedRoleMapping = false;
 
@@ -173,9 +181,9 @@ class SsoProvider
 
 	public function setButtonLabel(?string $buttonLabel): void
 	{
-		$this->buttonLabel = null !== $buttonLabel && '' !== trim($buttonLabel)
-			? mb_substr(trim($buttonLabel), 0, 120)
-			: null;
+		$this->buttonLabel = null !== $buttonLabel && '' !== trim($buttonLabel) ?
+			mb_substr(trim($buttonLabel), 0, 120) :
+			null;
 	}
 
 	/** @return array<string, mixed> */
@@ -269,6 +277,30 @@ class SsoProvider
 		$this->defaultRoles = array_values(array_filter($roles, static fn (string $r): bool => '' !== trim($r)));
 	}
 
+	/** @return list<array{idpGroup: string, targetGroupId: int}> */
+	public function getGroupMappings(): array
+	{
+		return $this->groupMappings;
+	}
+
+	/** @param list<array{idpGroup: string, targetGroupId: int}> $mappings */
+	public function setGroupMappings(array $mappings): void
+	{
+		$this->groupMappings = $mappings;
+	}
+
+	/** @return list<int> */
+	public function getDefaultGroupIds(): array
+	{
+		return $this->defaultGroupIds;
+	}
+
+	/** @param list<int> $groupIds */
+	public function setDefaultGroupIds(array $groupIds): void
+	{
+		$this->defaultGroupIds = array_values(array_unique(array_filter($groupIds, static fn (int $id): bool => $id > 0)));
+	}
+
 	public function isAllowPrivilegedRoleMapping(): bool
 	{
 		return $this->allowPrivilegedRoleMapping;
@@ -306,6 +338,8 @@ class SsoProvider
 			'trustedIdpMfaValues' => $this->trustedIdpMfaValues,
 			'roleMappings' => $this->roleMappings,
 			'defaultRoles' => $this->defaultRoles,
+			'groupMappings' => $this->groupMappings,
+			'defaultGroupIds' => $this->defaultGroupIds,
 			'allowPrivilegedRoleMapping' => $this->allowPrivilegedRoleMapping,
 			'hasClientSecret' => $hasClientSecret,
 			'hasSpPrivateKey' => $hasSpPrivateKey,

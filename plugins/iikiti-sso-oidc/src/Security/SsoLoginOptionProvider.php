@@ -25,9 +25,9 @@ final readonly class SsoLoginOptionProvider implements LoginOptionProviderInterf
 	public function getLoginOptions(Request $request, ?Site $site): array
 	{
 		if (null !== $this->activationChecker) {
-			$active = null !== $site
-				? $this->activationChecker->isActiveForSite(SsoOidcBundle::PLUGIN_SLUG, $site)
-				: $this->activationChecker->isActive(SsoOidcBundle::PLUGIN_SLUG);
+			$active = null !== $site ?
+				$this->activationChecker->isActiveForSite(SsoOidcBundle::PLUGIN_SLUG, $site) :
+				$this->activationChecker->isActive(SsoOidcBundle::PLUGIN_SLUG);
 			if (!$active) {
 				return [];
 			}

@@ -503,9 +503,9 @@ final class ContentPublishingActionHandler
 		bool $wasScheduled,
 	): void {
 		$slug = method_exists($subject->object, 'getSlug') ? $subject->object->getSlug() : null;
-		$title = method_exists($subject->object, 'getTitle')
-			? $subject->object->getTitle()
-			: (method_exists($subject->object, 'getName') ? $subject->object->getName() : null);
+		$title = method_exists($subject->object, 'getTitle') ?
+			$subject->object->getTitle() :
+			(method_exists($subject->object, 'getName') ? $subject->object->getName() : null);
 
 		$this->pendingPostCommitEvents[] = [
 			'name' => $eventName,

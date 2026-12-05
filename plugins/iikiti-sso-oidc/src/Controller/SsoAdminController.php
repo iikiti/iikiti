@@ -51,6 +51,9 @@ final readonly class SsoAdminController
 		private Security $security,
 		private ?PluginActivationChecker $activationChecker = null,
 		private ?AuditLogger $auditLogger = null,
+		private ?\iikiti\CMS\Repository\Object\UserGroupRepository $userGroups = null,
+		private ?\iikiti\CMS\Security\UserGroupMembershipService $memberships = null,
+		private ?\iikiti\Extension\SsoOidc\Service\SsoGroupSynchronizer $groupSync = null,
 	) {
 	}
 
@@ -64,9 +67,9 @@ final readonly class SsoAdminController
 			$list = $this->providers->findBy([], ['siteId' => 'ASC', 'priority' => 'ASC']);
 		} else {
 			$manageableIds = array_map('intval', $this->siteAccessPolicy->getManageableSiteIds($actor, self::SITE_MANAGE_ROLES));
-			$list = [] === $manageableIds
-				? []
-				: $this->providers->findBy(['siteId' => $manageableIds], ['siteId' => 'ASC', 'priority' => 'ASC']);
+			$list = [] === $manageableIds ?
+				[] :
+				$this->providers->findBy(['siteId' => $manageableIds], ['siteId' => 'ASC', 'priority' => 'ASC']);
 		}
 
 		return new JsonResponse([
@@ -172,6 +175,7 @@ final readonly class SsoAdminController
 		$this->assertCanManageSiteId($actor, $provider->getSiteId());
 
 		$this->secrets->deleteAllSecrets($provider);
+		$this->memberships?->removeAllForProvider($id);
 		$this->entityManager->remove($provider);
 		$this->entityManager->flush();
 		$this->auditLogger?->log('sso_provider_deleted', 'sso_provider', $id);
@@ -357,10 +361,51 @@ final readonly class SsoAdminController
 			}
 			$provider->setDefaultRoles($roles);
 		}
-		if (\is_bool($data['allowPrivilegedRoleMapping'] ?? null)
-			&& 0 === $provider->getSiteId()
-			&& $isGlobalAdmin) {
+		if (\is_bool($data['allowPrivilegedRoleMapping'] ?? null) &&
+			0 === $provider->getSiteId() &&
+			$isGlobalAdmin) {
 			$provider->setAllowPrivilegedRoleMapping($data['allowPrivilegedRoleMapping']);
+		}
+		if (\is_array($data['groupMappings'] ?? null)) {
+			$groupMappings = [];
+			foreach ($data['groupMappings'] as $entry) {
+				if (!\is_array($entry) || !\is_string($entry['idpGroup'] ?? null) || !is_numeric($entry['targetGroupId'] ?? null)) {
+					throw new \InvalidArgumentException('Each group mapping must specify string idpGroup and integer targetGroupId.');
+				}
+				$gid = (int) $entry['targetGroupId'];
+				$this->assertGroupAllowedForProvider($provider, $gid);
+				$groupMappings[] = [
+					'idpGroup' => trim($entry['idpGroup']),
+					'targetGroupId' => $gid,
+				];
+			}
+			$provider->setGroupMappings($groupMappings);
+		}
+		if (\is_array($data['defaultGroupIds'] ?? null)) {
+			$defaultGroupIds = [];
+			foreach ($data['defaultGroupIds'] as $rawGid) {
+				if (!is_numeric($rawGid) || (int) $rawGid <= 0) {
+					throw new \InvalidArgumentException('Each defaultGroupIds entry must be a positive integer.');
+				}
+				$gid = (int) $rawGid;
+				$this->assertGroupAllowedForProvider($provider, $gid);
+				$defaultGroupIds[] = $gid;
+			}
+			$provider->setDefaultGroupIds($defaultGroupIds);
+		}
+	}
+
+	private function assertGroupAllowedForProvider(SsoProvider $provider, int $groupId): void
+	{
+		if (null === $this->userGroups || null === $this->groupSync) {
+			return;
+		}
+		$group = $this->userGroups->find($groupId, null, null, ['filterBySite' => false]);
+		if (null === $group) {
+			throw new \InvalidArgumentException(sprintf('User group #%d does not exist.', $groupId));
+		}
+		if (!$this->groupSync->isGroupAllowedForProvider($provider, $group)) {
+			throw new \InvalidArgumentException(sprintf('User group #%d is not permitted for this SSO provider.', $groupId));
 		}
 	}
 

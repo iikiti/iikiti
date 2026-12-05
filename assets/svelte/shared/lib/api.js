@@ -352,6 +352,62 @@ export class ApiClient {
 		return this.request(`/admin/audit-logs/${id}`);
 	}
 
+	buildAuditLogExportUrl(params = {}) {
+		const query = new URLSearchParams(
+			Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== ''),
+		).toString();
+		return `${this.baseUrl}/admin/audit-logs/export${query ? `?${query}` : ''}`;
+	}
+
+	async getUserGroupMembers(groupId, params = {}) {
+		const query = new URLSearchParams(params).toString();
+		return this.request(`/admin/user-groups/${groupId}/members${query ? `?${query}` : ''}`);
+	}
+
+	async addUserGroupMembers(groupId, userIds) {
+		return this.request(`/admin/user-groups/${groupId}/members`, {
+			method: 'POST',
+			body: JSON.stringify({ userIds }),
+		});
+	}
+
+	async removeUserGroupMember(groupId, userId) {
+		return this.request(`/admin/user-groups/${groupId}/members/${userId}`, { method: 'DELETE' });
+	}
+
+	async getSiteIntranetConfig(siteId) {
+		return this.request(`/admin/sites/${siteId}/intranet`);
+	}
+
+	async updateSiteIntranetConfig(siteId, config) {
+		return this.request(`/admin/sites/${siteId}/intranet`, {
+			method: 'PUT',
+			body: JSON.stringify(config),
+		});
+	}
+
+	async getPageAccessPolicy(pageId) {
+		return this.request(`/admin/pages/${pageId}/access`);
+	}
+
+	async updatePageAccessPolicy(pageId, policy) {
+		return this.request(`/admin/pages/${pageId}/access`, {
+			method: 'PUT',
+			body: JSON.stringify(policy),
+		});
+	}
+
+	async getFolderAccessPolicy(folderId) {
+		return this.request(`/admin/dam/folders/${folderId}/access`);
+	}
+
+	async updateFolderAccessPolicy(folderId, policy) {
+		return this.request(`/admin/dam/folders/${folderId}/access`, {
+			method: 'PUT',
+			body: JSON.stringify(policy),
+		});
+	}
+
 	async getApplications(params) {
 		const query = new URLSearchParams(params || {}).toString();
 		const path = query ? `/applications?${query}` : '/applications';

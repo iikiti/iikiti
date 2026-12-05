@@ -97,9 +97,9 @@ final readonly class WebhookSigner
 
 	private function decodeSecretKey(string $secret): string
 	{
-		$encoded = str_starts_with($secret, WebhookSecretStore::SECRET_PREFIX)
-			? substr($secret, strlen(WebhookSecretStore::SECRET_PREFIX))
-			: $secret;
+		$encoded = str_starts_with($secret, WebhookSecretStore::SECRET_PREFIX) ?
+			substr($secret, strlen(WebhookSecretStore::SECRET_PREFIX)) :
+			$secret;
 
 		$decoded = base64_decode($encoded, true);
 		if (false === $decoded || '' === $decoded) {

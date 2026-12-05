@@ -47,8 +47,8 @@ final class WebauthnPasskeyAuthenticator extends AbstractAuthenticator
 			return false;
 		}
 
-		return $request->isMethod(Request::METHOD_POST)
-			&& '/api/auth/webauthn/login/verify' === $request->getPathInfo();
+		return $request->isMethod(Request::METHOD_POST) &&
+			'/api/auth/webauthn/login/verify' === $request->getPathInfo();
 	}
 
 	public function authenticate(Request $request): Passport

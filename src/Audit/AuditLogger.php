@@ -165,6 +165,10 @@ class AuditLogger
 		$entry->setAction($action);
 		$entry->setObjectType($objectType);
 		$entry->setObjectId($objectId);
+		$siteId = isset($extraContext['site_id']) && is_numeric($extraContext['site_id']) ?
+			(int) $extraContext['site_id'] :
+			(\iikiti\CMS\Registry\SiteRegistry::hasCurrent() ? (int) (\iikiti\CMS\Registry\SiteRegistry::getCurrent()->getId() ?? 0) : 0);
+		$entry->setSiteId($siteId);
 		$entry->setBeforeState($beforeState);
 		$entry->setAfterState($afterState);
 		$entry->setContext($context);

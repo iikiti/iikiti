@@ -9,8 +9,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Content\Publishing\Event\ContentPublishingEvent;
 use iikiti\CMS\Content\Publishing\Event\ContentPublishingEvents;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
-use iikiti\CMS\Doctrine\SitePartitionManager;
-use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Secrets\SecretsApi;
 use iikiti\Extension\Webhooks\Batch\WebhookDeliveryPruneBatchHandler;

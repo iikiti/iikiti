@@ -21,6 +21,7 @@ final readonly class SsoAuditActionProvider implements AuditActionProviderInterf
 			'sso_identity_linked',
 			'sso_identity_unlinked',
 			'sso_roles_synced',
+			'sso_groups_synced',
 		];
 	}
 }

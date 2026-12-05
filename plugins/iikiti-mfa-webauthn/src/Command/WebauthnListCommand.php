@@ -35,9 +35,9 @@ final class WebauthnListCommand extends Command
 
 			return Command::FAILURE;
 		}
-		$list = \is_string($userIdOpt)
-			? $this->credentials->findActiveByUserId((int) $userIdOpt)
-			: $this->credentials->findBy(['revokedAt' => null], ['createdAt' => 'ASC']);
+		$list = \is_string($userIdOpt) ?
+			$this->credentials->findActiveByUserId((int) $userIdOpt) :
+			$this->credentials->findBy(['revokedAt' => null], ['createdAt' => 'ASC']);
 
 		if ([] === $list) {
 			$io->info('No active WebAuthn credentials found.');

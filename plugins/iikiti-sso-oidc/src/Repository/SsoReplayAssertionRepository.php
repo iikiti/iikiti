@@ -46,11 +46,11 @@ class SsoReplayAssertionRepository extends ServiceEntityRepository
 	{
 		$cutoff = $now ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 
-		return $this->createQueryBuilder('r')
-			->delete()
-			->andWhere('r.expiresAt < :now')
-			->setParameter('now', $cutoff)
-			->getQuery()
-			->execute();
+		return $this->createQueryBuilder('r')->
+			delete()->
+			andWhere('r.expiresAt < :now')->
+			setParameter('now', $cutoff)->
+			getQuery()->
+			execute();
 	}
 }

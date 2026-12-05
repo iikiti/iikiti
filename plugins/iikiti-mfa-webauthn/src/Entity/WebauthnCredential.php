@@ -92,7 +92,7 @@ class WebauthnCredential
 		$this->credentialIdHash = hash('sha256', $credentialId);
 		$this->publicKeyCose = $publicKeyCose;
 		$this->userHandle = $userHandle;
-		$this->label = mb_substr(trim($label) !== '' ? trim($label) : 'Passkey', 0, 120);
+		$this->label = mb_substr('' !== trim($label) ? trim($label) : 'Passkey', 0, 120);
 		$this->signCount = max(0, $signCount);
 		$this->aaguid = $aaguid;
 		$this->transports = array_values(array_filter($transports, static fn (string $t): bool => '' !== $t));

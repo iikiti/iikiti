@@ -39,9 +39,9 @@ final readonly class WebhookDeliveryPruneBatchHandler implements BatchMessageHan
 	public function handle(BatchMessage $message, BatchMessageContext $context): void
 	{
 		$payload = $message->payload;
-		$days = isset($payload['retentionDays']) && is_int($payload['retentionDays'])
-			? max(1, min(365, $payload['retentionDays']))
-			: WebhookDeliveryPruneTaskProvider::DEFAULT_RETENTION_DAYS;
+		$days = isset($payload['retentionDays']) && is_int($payload['retentionDays']) ?
+			max(1, min(365, $payload['retentionDays'])) :
+			WebhookDeliveryPruneTaskProvider::DEFAULT_RETENTION_DAYS;
 		$siteId = isset($payload['siteId']) && is_numeric($payload['siteId']) ? (int) $payload['siteId'] : null;
 
 		$this->pruneDeliveries($days, $siteId);
@@ -109,10 +109,10 @@ final readonly class WebhookDeliveryPruneBatchHandler implements BatchMessageHan
 	public function clearExpiredPreviousSecrets(?int $siteId = null): int
 	{
 		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
-		$qb = $this->subscriptions->createQueryBuilder('s')
-			->andWhere('s.previousSecretExpiresAt IS NOT NULL')
-			->andWhere('s.previousSecretExpiresAt <= :now')
-			->setParameter('now', $now);
+		$qb = $this->subscriptions->createQueryBuilder('s')->
+			andWhere('s.previousSecretExpiresAt IS NOT NULL')->
+			andWhere('s.previousSecretExpiresAt <= :now')->
+			setParameter('now', $now);
 
 		if (null !== $siteId && $siteId > 0) {
 			$qb->andWhere('s.siteId = :siteId')->setParameter('siteId', $siteId);

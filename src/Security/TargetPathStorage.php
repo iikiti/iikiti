@@ -44,14 +44,30 @@ class TargetPathStorage
 	}
 
 	/**
-	 * Rejects values that browsers would treat as another origin, such as
-	 * protocol-relative ("//host") or backslash variants.
+	 * Rejects values that browsers would treat as another origin (protocol-relative
+	 * "//host", backslashes, control characters) or auth routes that would cause
+	 * redirect/logout loops.
 	 */
 	private function isInternalPath(string $path): bool
 	{
-		return str_starts_with($path, '/') &&
-			!str_starts_with($path, '//') &&
-			!str_starts_with($path, '/\\');
+		if (
+			!str_starts_with($path, '/') ||
+			str_starts_with($path, '//') ||
+			str_starts_with($path, '/\\') ||
+			str_contains($path, '\\') ||
+			1 === preg_match('/[\x00-\x1f\x7f]/', $path)
+		) {
+			return false;
+		}
+
+		$pathOnly = strtolower((string) (parse_url($path, PHP_URL_PATH) ?: $path));
+		foreach (['/login', '/logout', '/api/auth/'] as $disallowedPrefix) {
+			if ($pathOnly === rtrim($disallowedPrefix, '/') || str_starts_with($pathOnly, $disallowedPrefix)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	private function key(): string

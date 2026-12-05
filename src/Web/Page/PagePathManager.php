@@ -10,6 +10,7 @@ use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Event\PagePathsChangedEvent;
 use iikiti\CMS\Repository\Object\PageRepository;
+use iikiti\CMS\Security\SectionAccessManager;
 use iikiti\CMS\Web\Routing\ReservedRoutePrefixRegistry;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -28,6 +29,7 @@ final readonly class PagePathManager
 		private ReservedRoutePrefixRegistry $reservedPrefixes,
 		private DatabaseTableNameResolver $tableNames,
 		private ?EventDispatcherInterface $eventDispatcher = null,
+		private ?SectionAccessManager $sectionAccessManager = null,
 	) {
 	}
 
@@ -123,6 +125,8 @@ final readonly class PagePathManager
 			$this->syncChildren($pageId, $fullPath, $siteId, $pageDepth + 1, $changes);
 			$this->entityManager->flush();
 		});
+
+		$this->sectionAccessManager?->recomputeSubtreeForPage($page);
 
 		if ($emitEvents && [] !== $changes) {
 			$this->eventDispatcher?->dispatch(new PagePathsChangedEvent($siteId, $changes));

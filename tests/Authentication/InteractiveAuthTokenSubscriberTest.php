@@ -73,9 +73,9 @@ final class InteractiveAuthTokenSubscriberTest extends TestCase
 		$configService = new class implements MfaConfigurationServiceInterface {
 			public function getMultifactorPreferences(ConfigurationTypeEnum $type, UserInterface $user): array
 			{
-				return ConfigurationTypeEnum::USER === $type
-					? ['enabled' => true, 'methods' => ['totp']]
-					: [];
+				return ConfigurationTypeEnum::USER === $type ?
+					['enabled' => true, 'methods' => ['totp']] :
+					[];
 			}
 
 			public function setMultifactorPreferences(ConfigurationTypeEnum $type, array $preferences): void

@@ -21,31 +21,31 @@ use iikiti\CMS\State\Provider\UserGroupProvider;
 			uriTemplate: '/admin/user-groups',
 			name: 'admin_user_groups_list',
 			provider: UserGroupProvider::class,
-			security: 'is_granted("ROLE_ADMIN")',
+			security: 'is_granted("ROLE_SITE_MANAGER")',
 		),
 		new Get(
 			uriTemplate: '/admin/user-groups/{id}',
 			name: 'admin_user_group_get',
 			provider: UserGroupProvider::class,
-			security: 'is_granted("ROLE_ADMIN")',
+			security: 'is_granted("ROLE_SITE_MANAGER")',
 		),
 		new Post(
 			uriTemplate: '/admin/user-groups',
 			name: 'admin_user_group_create',
 			processor: UserGroupProcessor::class,
-			security: 'is_granted("ROLE_ADMIN")',
+			security: 'is_granted("ROLE_SITE_MANAGER")',
 		),
 		new Put(
 			uriTemplate: '/admin/user-groups/{id}',
 			name: 'admin_user_group_update',
 			processor: UserGroupProcessor::class,
-			security: 'is_granted("ROLE_ADMIN")',
+			security: 'is_granted("ROLE_SITE_MANAGER")',
 		),
 		new Delete(
 			uriTemplate: '/admin/user-groups/{id}',
 			name: 'admin_user_group_delete',
 			processor: UserGroupProcessor::class,
-			security: 'is_granted("ROLE_ADMIN")',
+			security: 'is_granted("ROLE_SITE_MANAGER")',
 		),
 	],
 )]
@@ -54,6 +54,7 @@ class UserGroupResource
 	public function __construct(
 		#[ApiProperty(identifier: true)]
 		public ?int $id = null,
+		public int $siteId = 0,
 		public string $name = '',
 		public string $label = '',
 		public ?string $description = null,
@@ -65,7 +66,7 @@ class UserGroupResource
 	) {
 	}
 
-	public static function fromEntity(UserGroup $group): self
+	public static function fromEntity(UserGroup $group, ?int $userCount = null): self
 	{
 		$id = $group->getId();
 		$perms = [];
@@ -79,13 +80,14 @@ class UserGroupResource
 
 		return new self(
 			id: null !== $id ? (int) $id : null,
+			siteId: (int) $group->getSiteId(),
 			name: $group->getName() ?? '',
 			label: $group->getLabel() ?? '',
 			description: $group->getDescription(),
 			isSystem: $group->isSystem(),
 			isHidden: $group->isHidden(),
 			permissions: $perms,
-			userCount: null,
+			userCount: $userCount,
 		);
 	}
 }

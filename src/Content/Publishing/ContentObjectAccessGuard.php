@@ -15,6 +15,8 @@ use iikiti\CMS\Manager\UserRoleManager;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Content\ContentPublishingStateRepository;
 use iikiti\CMS\Security\PermissionChecker;
+use iikiti\CMS\Security\SectionAccessDecision;
+use iikiti\CMS\Security\SectionAccessEvaluator;
 use iikiti\CMS\Workflow\Policy\WorkflowAccessPolicy;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
@@ -35,6 +37,7 @@ final readonly class ContentObjectAccessGuard
 		private WorkflowAccessPolicy $workflowAccess,
 		private RoleHierarchyInterface $roleHierarchy,
 		private EntityManagerInterface $entityManager,
+		private ?SectionAccessEvaluator $sectionAccessEvaluator = null,
 	) {
 	}
 
@@ -50,6 +53,15 @@ final readonly class ContentObjectAccessGuard
 	}
 
 	public function isPubliclyLive(DbObject $object, ?\DateTimeImmutable $at = null): bool
+	{
+		if (null !== $this->sectionAccessEvaluator && !$this->sectionAccessEvaluator->isPubliclyAccessible($object)) {
+			return false;
+		}
+
+		return $this->isPublishedAt($object, $at);
+	}
+
+	public function isPublishedAt(DbObject $object, ?\DateTimeImmutable $at = null): bool
 	{
 		$type = $this->types->forObject($object);
 		if (null === $type) {
@@ -76,6 +88,15 @@ final readonly class ContentObjectAccessGuard
 		return null !== $at && null !== $publishAt && $publishAt <= $at;
 	}
 
+	public function evaluateSectionAccess(?User $user, DbObject $object, ?Site $site = null): SectionAccessDecision
+	{
+		if (null === $this->sectionAccessEvaluator) {
+			return SectionAccessDecision::ALLOW;
+		}
+
+		return $this->sectionAccessEvaluator->evaluate($user, $object, $site);
+	}
+
 	public function canView(
 		?User $user,
 		DbObject $object,
@@ -95,9 +116,9 @@ final readonly class ContentObjectAccessGuard
 			}
 		}
 
-		// Publicly live objects are visible to everyone unless restricted by object ACL.
-		if ($this->isPubliclyLive($object, $at)) {
-			return true;
+		// Published objects must also pass per-section/intranet access control.
+		if ($this->isPublishedAt($object, $at)) {
+			return SectionAccessDecision::ALLOW === $this->evaluateSectionAccess($user, $object, $resolvedSite);
 		}
 
 		if (!$user instanceof User) {

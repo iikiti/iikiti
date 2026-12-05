@@ -57,9 +57,9 @@ class SsoRoleSynchronizer
 
 			$desired = $desiredByScope[$scopeSiteId] ?? [];
 			$previousManaged = $identity->getManagedRolesForScope($scopeSiteId);
-			$current = \is_array($allRoles[$scopeSiteId] ?? null)
-				? array_values(array_filter($allRoles[$scopeSiteId], 'is_string'))
-				: [];
+			$current = \is_array($allRoles[$scopeSiteId] ?? null) ?
+				array_values(array_filter($allRoles[$scopeSiteId], 'is_string')) :
+				[];
 
 			$toRemove = array_diff($previousManaged, $desired);
 			$kept = array_values(array_diff($current, $toRemove));

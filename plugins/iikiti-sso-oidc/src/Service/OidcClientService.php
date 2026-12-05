@@ -144,11 +144,11 @@ class OidcClientService
 		$stored = $session->get(self::SESSION_KEY);
 		$session->remove(self::SESSION_KEY);
 
-		if (!\is_array($stored)
-			|| ($stored['expires_at'] ?? 0) < time()
-			|| ($stored['provider_id'] ?? null) !== $provider->getId()
-			|| !\is_string($stored['state'] ?? null)
-			|| !hash_equals($stored['state'], $state)) {
+		if (!\is_array($stored) ||
+			($stored['expires_at'] ?? 0) < time() ||
+			($stored['provider_id'] ?? null) !== $provider->getId() ||
+			!\is_string($stored['state'] ?? null) ||
+			!hash_equals($stored['state'], $state)) {
 			throw new \InvalidArgumentException('Invalid or expired OIDC state.');
 		}
 
@@ -339,9 +339,9 @@ class OidcClientService
 			}
 		}
 
-		$trustedMfa = [] !== $provider->getTrustedIdpMfaValues()
-			? $provider->getTrustedIdpMfaValues()
-			: self::DEFAULT_MFA_AMR_VALUES;
+		$trustedMfa = [] !== $provider->getTrustedIdpMfaValues() ?
+			$provider->getTrustedIdpMfaValues() :
+			self::DEFAULT_MFA_AMR_VALUES;
 
 		$idpAssertedMfa = false;
 		if (\is_array($claims['amr'] ?? null)) {

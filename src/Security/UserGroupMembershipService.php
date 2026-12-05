@@ -1,0 +1,336 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\CMS\Security;
+
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use iikiti\CMS\Audit\AuditLogger;
+use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Entity\Object\UserGroup;
+use Symfony\Contracts\Service\ResetInterface;
+
+/**
+ * Manages normalized user-to-group memberships in `user_group_memberships`
+ * with provenance tracking (`manual` vs `sso:<provider_id>`).
+ */
+class UserGroupMembershipService implements ResetInterface
+{
+	public const string SOURCE_MANUAL = 'manual';
+	public const string SOURCE_SSO_PREFIX = 'sso:';
+
+	/** @var array<int, list<int>> */
+	private array $userGroupsCache = [];
+
+	public function __construct(
+		private readonly Connection $connection,
+		private readonly DatabaseTableNameResolver $tableNames,
+		private readonly ?AuditLogger $auditLogger = null,
+	) {
+	}
+
+	public static function ssoSourceKey(int $providerId): string
+	{
+		return self::SOURCE_SSO_PREFIX.$providerId;
+	}
+
+	/**
+	 * @return list<int>
+	 */
+	public function getEffectiveGroupIdsForUser(int $userId): array
+	{
+		if (isset($this->userGroupsCache[$userId])) {
+			return $this->userGroupsCache[$userId];
+		}
+
+		$table = $this->tableNames->resolve('user_group_memberships');
+		/** @var list<int|string> $rows */
+		$rows = $this->connection->fetchFirstColumn(
+			sprintf('SELECT DISTINCT group_id FROM %s WHERE user_id = :userId ORDER BY group_id ASC', $table),
+			['userId' => $userId],
+		);
+
+		$groupIds = array_map(static fn (int|string $id): int => (int) $id, $rows);
+		$this->userGroupsCache[$userId] = $groupIds;
+
+		return $groupIds;
+	}
+
+	public function getGroupSetHashForUser(int $userId): string
+	{
+		$groupIds = $this->getEffectiveGroupIdsForUser($userId);
+		if ([] === $groupIds) {
+			return 'none';
+		}
+
+		return substr(hash('sha256', implode(',', $groupIds)), 0, 16);
+	}
+
+	/**
+	 * @param list<int> $groupIds
+	 *
+	 * @return array<int, int>
+	 */
+	public function getMemberCountsForGroups(array $groupIds): array
+	{
+		if ([] === $groupIds) {
+			return [];
+		}
+
+		$table = $this->tableNames->resolve('user_group_memberships');
+		/** @var list<array{group_id: int|string, member_count: int|string}> $rows */
+		$rows = $this->connection->fetchAllAssociative(
+			sprintf('SELECT group_id, COUNT(DISTINCT user_id) AS member_count FROM %s WHERE group_id IN (:groupIds) GROUP BY group_id', $table),
+			['groupIds' => array_values(array_unique($groupIds))],
+			['groupIds' => ArrayParameterType::INTEGER],
+		);
+
+		$counts = [];
+		foreach ($groupIds as $id) {
+			$counts[$id] = 0;
+		}
+		foreach ($rows as $row) {
+			$counts[(int) $row['group_id']] = (int) $row['member_count'];
+		}
+
+		return $counts;
+	}
+
+	/**
+	 * @return array{items: list<array{userId: int, username: ?string, sources: list<string>, joinedAt: string}>, total: int, page: int, itemsPerPage: int}
+	 */
+	public function listMembers(UserGroup $group, int $page = 1, int $itemsPerPage = 25, ?string $search = null): array
+	{
+		$groupId = (int) ($group->getId() ?? 0);
+		$page = max(1, $page);
+		$itemsPerPage = max(1, min(100, $itemsPerPage));
+		$offset = ($page - 1) * $itemsPerPage;
+
+		$membershipsTable = $this->tableNames->resolve('user_group_memberships');
+		$propsTable = $this->tableNames->resolve('object_properties');
+
+		$whereSearch = '';
+		$params = ['groupId' => $groupId];
+		if (null !== $search && '' !== trim($search)) {
+			$escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], strtolower(trim($search)));
+			$whereSearch = ' AND LOWER(COALESCE(up.value #>> \'{}\', \'\')) LIKE :search';
+			$params['search'] = '%'.$escaped.'%';
+		}
+
+		$total = (int) $this->connection->fetchOne(
+			sprintf(
+				"SELECT COUNT(DISTINCT m.user_id)
+				FROM %s m
+				LEFT JOIN %s up ON up.object_id = m.user_id AND up.name = 'username'
+				WHERE m.group_id = :groupId%s",
+				$membershipsTable,
+				$propsTable,
+				$whereSearch,
+			),
+			$params,
+		);
+
+		/** @var list<array{user_id: int|string, username: ?string, sources_json: string, joined_at: string}> $rows */
+		$rows = $this->connection->fetchAllAssociative(
+			sprintf(
+				"SELECT m.user_id,
+					MAX(up.value #>> '{}') AS username,
+					json_agg(DISTINCT m.source_key ORDER BY m.source_key)::text AS sources_json,
+					MIN(m.created_at)::text AS joined_at
+				FROM %s m
+				LEFT JOIN %s up ON up.object_id = m.user_id AND up.name = 'username'
+				WHERE m.group_id = :groupId%s
+				GROUP BY m.user_id
+				ORDER BY m.user_id ASC
+				LIMIT %d OFFSET %d",
+				$membershipsTable,
+				$propsTable,
+				$whereSearch,
+				$itemsPerPage,
+				$offset,
+			),
+			$params,
+		);
+
+		$items = [];
+		foreach ($rows as $row) {
+			$decodedSources = json_decode($row['sources_json'], true);
+			/** @var list<string> $sources */
+			$sources = \is_array($decodedSources) ? array_values(array_filter($decodedSources, 'is_string')) : [];
+			$items[] = [
+				'userId' => (int) $row['user_id'],
+				'username' => $row['username'],
+				'sources' => $sources,
+				'joinedAt' => $row['joined_at'],
+			];
+		}
+
+		return [
+			'items' => $items,
+			'total' => $total,
+			'page' => $page,
+			'itemsPerPage' => $itemsPerPage,
+		];
+	}
+
+	/**
+	 * @param list<int> $userIds
+	 */
+	public function addManualMembers(UserGroup $group, array $userIds): int
+	{
+		$groupId = (int) ($group->getId() ?? 0);
+		if ($groupId <= 0 || [] === $userIds) {
+			return 0;
+		}
+
+		$table = $this->tableNames->resolve('user_group_memberships');
+		$added = 0;
+
+		foreach (array_values(array_unique($userIds)) as $userId) {
+			if ($userId <= 0) {
+				continue;
+			}
+			$affected = $this->connection->executeStatement(
+				sprintf(
+					'INSERT INTO %s (group_id, user_id, source_key, created_at) VALUES (:groupId, :userId, :sourceKey, NOW()) ON CONFLICT (group_id, user_id, source_key) DO NOTHING',
+					$table,
+				),
+				[
+					'groupId' => $groupId,
+					'userId' => $userId,
+					'sourceKey' => self::SOURCE_MANUAL,
+				],
+			);
+			if ($affected > 0) {
+				++$added;
+				unset($this->userGroupsCache[$userId]);
+				$this->auditLogger?->log('joined_group', 'UserGroup', $groupId, extraContext: [
+					'user_id' => $userId,
+					'source' => self::SOURCE_MANUAL,
+				]);
+			}
+		}
+
+		return $added;
+	}
+
+	/**
+	 * Removes the manual membership for a user from a group.
+	 *
+	 * @return array{removed: bool, retainedViaSso: bool}
+	 */
+	public function removeManualMember(UserGroup $group, int $userId): array
+	{
+		$groupId = (int) ($group->getId() ?? 0);
+		if ($groupId <= 0 || $userId <= 0) {
+			return ['removed' => false, 'retainedViaSso' => false];
+		}
+
+		$table = $this->tableNames->resolve('user_group_memberships');
+		$affected = $this->connection->executeStatement(
+			sprintf('DELETE FROM %s WHERE group_id = :groupId AND user_id = :userId AND source_key = :sourceKey', $table),
+			[
+				'groupId' => $groupId,
+				'userId' => $userId,
+				'sourceKey' => self::SOURCE_MANUAL,
+			],
+		);
+
+		unset($this->userGroupsCache[$userId]);
+
+		if ($affected > 0) {
+			$this->auditLogger?->log('left_group', 'UserGroup', $groupId, extraContext: [
+				'user_id' => $userId,
+				'source' => self::SOURCE_MANUAL,
+			]);
+		}
+
+		$remaining = (int) $this->connection->fetchOne(
+			sprintf('SELECT COUNT(*) FROM %s WHERE group_id = :groupId AND user_id = :userId', $table),
+			['groupId' => $groupId, 'userId' => $userId],
+		);
+
+		return [
+			'removed' => $affected > 0,
+			'retainedViaSso' => $remaining > 0,
+		];
+	}
+
+	/**
+	 * Reconciles SSO-managed group memberships for a user and provider without
+	 * touching manual memberships or memberships managed by other providers.
+	 *
+	 * @param list<int> $desiredGroupIds
+	 *
+	 * @return array{added: list<int>, removed: list<int>}
+	 */
+	public function reconcileProviderMemberships(int $providerId, int $userId, array $desiredGroupIds): array
+	{
+		$sourceKey = self::ssoSourceKey($providerId);
+		$desired = array_values(array_unique(array_filter($desiredGroupIds, static fn (int $id): bool => $id > 0)));
+		sort($desired);
+
+		$table = $this->tableNames->resolve('user_group_memberships');
+
+		/** @var array{added: list<int>, removed: list<int>} $result */
+		$result = $this->connection->transactional(function () use ($table, $userId, $sourceKey, $desired): array {
+			/** @var list<int|string> $currentRaw */
+			$currentRaw = $this->connection->fetchFirstColumn(
+				sprintf('SELECT group_id FROM %s WHERE user_id = :userId AND source_key = :sourceKey', $table),
+				['userId' => $userId, 'sourceKey' => $sourceKey],
+			);
+			$current = array_map(static fn (int|string $id): int => (int) $id, $currentRaw);
+
+			$toAdd = array_values(array_diff($desired, $current));
+			$toRemove = array_values(array_diff($current, $desired));
+
+			foreach ($toAdd as $groupId) {
+				$this->connection->executeStatement(
+					sprintf(
+						'INSERT INTO %s (group_id, user_id, source_key, created_at) VALUES (:groupId, :userId, :sourceKey, NOW()) ON CONFLICT (group_id, user_id, source_key) DO NOTHING',
+						$table,
+					),
+					['groupId' => $groupId, 'userId' => $userId, 'sourceKey' => $sourceKey],
+				);
+			}
+
+			if ([] !== $toRemove) {
+				$this->connection->executeStatement(
+					sprintf('DELETE FROM %s WHERE user_id = :userId AND source_key = :sourceKey AND group_id IN (:groupIds)', $table),
+					['userId' => $userId, 'sourceKey' => $sourceKey, 'groupIds' => $toRemove],
+					['groupIds' => ArrayParameterType::INTEGER],
+				);
+			}
+
+			return ['added' => $toAdd, 'removed' => $toRemove];
+		});
+
+		unset($this->userGroupsCache[$userId]);
+
+		return $result;
+	}
+
+	/**
+	 * Purges all SSO-managed memberships owned by a deleted SSO provider.
+	 */
+	public function removeAllForProvider(int $providerId): int
+	{
+		if ($providerId <= 0) {
+			return 0;
+		}
+		$table = $this->tableNames->resolve('user_group_memberships');
+		$affected = (int) $this->connection->executeStatement(
+			sprintf('DELETE FROM %s WHERE source_key = :sourceKey', $table),
+			['sourceKey' => self::ssoSourceKey($providerId)],
+		);
+		$this->userGroupsCache = [];
+
+		return $affected;
+	}
+
+	public function reset(): void
+	{
+		$this->userGroupsCache = [];
+	}
+}

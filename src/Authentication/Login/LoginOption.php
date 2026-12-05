@@ -11,8 +11,8 @@ namespace iikiti\CMS\Authentication\Login;
 final readonly class LoginOption
 {
 	/**
-	 * @param 'webauthn'|'sso'       $kind
-	 * @param array<string, string>  $dataAttributes
+	 * @param 'webauthn'|'sso'      $kind
+	 * @param array<string, string> $dataAttributes
 	 */
 	public function __construct(
 		public string $id,

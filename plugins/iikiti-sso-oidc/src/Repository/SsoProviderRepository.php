@@ -28,14 +28,14 @@ class SsoProviderRepository extends ServiceEntityRepository
 		$siteIds = null !== $siteId && $siteId > 0 ? [$siteId, 0] : [0];
 
 		/** @var list<SsoProvider> $results */
-		$results = $this->createQueryBuilder('p')
-			->andWhere('p.enabled = true')
-			->andWhere('p.siteId IN (:siteIds)')
-			->setParameter('siteIds', $siteIds)
-			->orderBy('p.priority', 'ASC')
-			->addOrderBy('p.name', 'ASC')
-			->getQuery()
-			->getResult();
+		$results = $this->createQueryBuilder('p')->
+			andWhere('p.enabled = true')->
+			andWhere('p.siteId IN (:siteIds)')->
+			setParameter('siteIds', $siteIds)->
+			orderBy('p.priority', 'ASC')->
+			addOrderBy('p.name', 'ASC')->
+			getQuery()->
+			getResult();
 
 		return $results;
 	}
