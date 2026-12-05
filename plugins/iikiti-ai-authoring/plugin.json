@@ -1,0 +1,24 @@
+{
+  "name": "AI Prompt Page & Block Authoring",
+  "slug": "iikiti-ai-authoring",
+  "namespace": "iikiti\\Extension\\AiAuthoring",
+  "bundle_class": "iikiti\\Extension\\AiAuthoring\\AiAuthoringBundle",
+  "version": "1.0.0",
+  "iikiti_version": ">=1.0.0",
+  "activation_mode": "opt_in",
+  "scope": "application",
+  "edition": "standard",
+  "description": "Opt-in AI layout authoring plugin that generates or refactors valid block trees from natural-language prompts directly into a draft with preview, diff, and pre-apply revision checkpoints.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "GPL-3.0-or-later",
+  "capabilities": {
+    "services": true,
+    "routes": true
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  },
+  "editor_ui": {
+    "entry": "dist/editor.js"
+  }
+}

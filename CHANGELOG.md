@@ -14,6 +14,10 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ## [Unreleased]
 
+### Added
+- 2026-12-05: Opt-in `iikiti-ai-authoring` plugin for AI Prompt Page & Block Authoring (OpenAI, Google Gemini, Anthropic Claude with forced tool-use JSON, and Ollama), grounded in active `BlockTypeRegistry` schemas, `--forma-*`/`--ik-*` theme tokens, and site-accessible Synced Reusable Blocks, with server-side validation, bounded self-repair, sandboxed preview + `BlockTreeDiffer` diff, automatic pre-apply `RevisionKind::Checkpoint`, and draft-only apply (never auto-publishing).
+- 2026-12-05: Strict flat theme-token allowlist (`var(--forma-*)` / `var(--ik-*)`) in `BlockRenderer::normalizeCssValue()` and reusable `window.iikiti.editor.toolbar` + `window.iikiti.editor.document` (`applyServerDraftTree()` with Yjs convergence) front-end editor plugin hooks.
+
 > Last updated: 2026-12-04
 
 ### Added

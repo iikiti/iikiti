@@ -72,5 +72,15 @@
 		"entry": "./plugins/iikiti-webhooks/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-webhooks/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ai-authoring/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ai-authoring/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ai-authoring/assets/editor/index.js",
+		"outputPath": "plugins/iikiti-ai-authoring/public/dist",
+		"filename": "editor.js"
 	}
 ]

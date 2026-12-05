@@ -218,6 +218,43 @@ export function bootstrapYDoc(ydoc, initialTree, initialVersion = 0, settingsVer
 }
 
 /**
+ * Replaces the entire normalized Y.Doc block tree in a single local transaction
+ * (used when adopting a server-validated draft tree such as AI authoring apply).
+ *
+ * @param {Y.Doc} ydoc
+ * @param {Record<string, any[]>} nextTree
+ */
+export function yReplaceTree(ydoc, nextTree) {
+	if (!ydoc) return;
+	ydoc.transact(() => {
+		const regionsMap = getRegionsMap(ydoc);
+		const blocksMap = getBlocksMap(ydoc);
+
+		for (const key of Array.from(blocksMap.keys())) {
+			blocksMap.delete(key);
+		}
+		for (const key of Array.from(regionsMap.keys())) {
+			regionsMap.delete(key);
+		}
+
+		for (const [regionId, nodes] of Object.entries(nextTree ?? {})) {
+			const yRegion = new Y.Array();
+			const rootIds = [];
+			for (const node of Array.isArray(nodes) ? nodes : []) {
+				if (node && typeof node.id === 'string' && node.id) {
+					rootIds.push(node.id);
+					writeNodeRecursive(blocksMap, node, regionId, null);
+				}
+			}
+			if (rootIds.length > 0) {
+				yRegion.insert(0, rootIds);
+			}
+			regionsMap.set(regionId, yRegion);
+		}
+	}, ORIGIN_LOCAL);
+}
+
+/**
  * Converts a Y.Map into a plain JS object.
  *
  * @param {unknown} maybeMap

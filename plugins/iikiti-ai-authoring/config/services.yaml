@@ -1,0 +1,18 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\AiAuthoring\:
+        resource: '../src/'
+        exclude:
+            - '../src/AiAuthoringBundle.php'
+            - '../src/Service/AiAuthoringConfig.php'
+            - '../src/Service/AiAuthoringGenerateRequest.php'
+            - '../src/Service/AiAuthoringGenerateResult.php'
+            - '../src/Service/AiAuthoringApplyRequest.php'
+            - '../src/Service/AiAuthoringApplyResult.php'
+            - '../src/Provider/LayoutPrompt.php'
+            - '../src/Provider/ProviderResponse.php'
+            - '../src/Pipeline/NormalizedNodesResult.php'
+            - '../src/Exception/'

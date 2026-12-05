@@ -19,6 +19,8 @@
 	import { registerCoreSidebar } from './coreSidebar.js';
 	import { setActiveSection } from './extensions.js';
 	import { registerCoreBlockActions, handleDeleteKey } from './coreBlockActions.js';
+	import { installToolbarApi } from './toolbarActions.js';
+	import { installDocumentApi } from './state';
 	import { connectCollab, disconnectCollab, leaveCollabRoom, retryRoomConnection, takeoverEditorLock, lockState, isEditorReadOnly } from './collab.js';
 
 	export interface Props {
@@ -162,6 +164,8 @@
 		mountSidebar(sidebarSide);
 		// Core block actions (copy / paste / delete) use the same registry plugins do.
 		registerCoreBlockActions();
+		installToolbarApi();
+		installDocumentApi();
 
 		// Delete removes the selected block (see coreBlockActions.handleDeleteKey).
 		window.addEventListener('keydown', handleDeleteKey);

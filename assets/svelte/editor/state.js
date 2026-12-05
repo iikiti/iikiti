@@ -1,5 +1,6 @@
 import { derived, get, writable } from 'svelte/store';
 import { notifications } from '../../js/iikiti/notifications.js';
+import { markReady } from '../../js/iikiti/ready.js';
 import { cloneForPaste, duplicateUserIds, pasteTarget } from './blockClipboard.js';
 import { canPlaceBlock } from './layerDrop.js';
 import { setSidebarMode } from './extensions.js';
@@ -24,6 +25,7 @@ import {
 	yDeleteBlock,
 	yMoveBlock,
 	yReplaceNode,
+	yReplaceTree,
 	yUpdateNode,
 } from './yjsTree.js';
 
@@ -1772,4 +1774,86 @@ export async function detachSyncedComponent(nodeId) {
 	} finally {
 		detachingNodes.delete(nodeId);
 	}
+}
+
+/**
+ * Adopts a server-saved draft tree (e.g. from AI authoring apply) into local
+ * state, Yjs CRDT (if active), and peer version broadcasts without triggering
+ * a redundant autosave.
+ *
+ * @param {Record<string, BlockNode[]>} nextTree
+ * @param {number} nextVersion
+ */
+export function applyServerDraftTree(nextTree, nextVersion) {
+	cancelAutosave();
+	const clonedTree = structuredClone(nextTree ?? {});
+	const parsedVersion = Number(nextVersion) || 0;
+	const treeHash = hashTree(clonedTree);
+
+	if (isCollabYjsActive()) {
+		yReplaceTree(getYDoc(), clonedTree);
+	}
+
+	state.update((s) => {
+		const prevSelected = s.selected;
+		const stillExists = prevSelected ? Boolean(findNode(Object.values(clonedTree).flat(), prevSelected)) : true;
+		if (isCollabYjsActive()) {
+			return {
+				...s,
+				tree: clonedTree,
+				selected: stillExists ? prevSelected : null,
+				version: Math.max(s.version, parsedVersion),
+				dirty: false,
+			};
+		}
+		const baseHistory = Array.isArray(s.history) ? s.history.slice(0, (s.historyPos ?? -1) + 1) : [];
+		const nextHistory = [...baseHistory.slice(-49), clonedTree];
+		return {
+			...s,
+			tree: clonedTree,
+			selected: stillExists ? prevSelected : null,
+			version: Math.max(s.version, parsedVersion),
+			dirty: false,
+			history: nextHistory,
+			historyPos: nextHistory.length - 1,
+		};
+	});
+
+	broadcastSavedVersion(Math.max(get(state).version, parsedVersion), treeHash);
+}
+
+/**
+ * Expose a narrow document facade on `window.iikiti.editor.document` so opt-in
+ * editor plugins can read context and apply server-validated draft trees.
+ */
+export function installDocumentApi() {
+	if (typeof window === 'undefined') return;
+	const w = /** @type {any} */ (window);
+	w.iikiti = w.iikiti || {};
+	w.iikiti.editor = w.iikiti.editor || {};
+	w.iikiti.editor.document = {
+		getContext: () => {
+			const s = get(state);
+			const cfg = s.config ?? {};
+			const token = typeof cfg['apiToken'] === 'string' ? cfg['apiToken'] : '';
+			return {
+				contextType: String(cfg['contextType'] ?? 'template'),
+				contextId: Number(cfg['contextId'] ?? 0),
+				contentLocale: typeof cfg['contentLocale'] === 'string' && cfg['contentLocale'] ? cfg['contentLocale'] : null,
+				version: s.version,
+				apiBase: String(cfg['apiBase'] ?? '/api'),
+				apiToken: token,
+				authHeaders: authHeader(token),
+				lockHeaders: getLockHeaders(),
+				readOnly: get(isEditorReadOnly),
+			};
+		},
+		getTree: () => structuredClone(get(state).tree),
+		getActiveRegion: () => get(activeRegion),
+		getSelected: () => get(state).selected,
+		getRegions: () => structuredClone(get(state).regions),
+		applyServerDraftTree,
+		reloadLatest: () => void reloadEditorLatest(),
+	};
+	markReady('editor.document');
 }

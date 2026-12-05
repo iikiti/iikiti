@@ -26,6 +26,7 @@
 		autosaveStatus,
 	} from './state';
 	import { setSidebarMode, sidebarMode } from './extensions.js';
+	import { toolbarActionsVersion, getToolbarActions, runToolbarAction } from './toolbarActions.js';
 	import { collabPeers, collabStatus, editingMode, lockState, isEditorReadOnly } from './collab.js';
 	import { addBlockTarget } from './blockClipboard';
 	import Icon from '$components/Icon.svelte';
@@ -46,6 +47,15 @@
 	const settingsLabel = $derived(String($editorConfig['settingsLabel'] ?? 'Template Settings'));
 	const supportedLocales = $derived(Array.isArray($editorConfig['supportedLocales']) ? ($editorConfig['supportedLocales'] as string[]) : []);
 	const activeContentLocale = $derived(typeof $editorConfig['contentLocale'] === 'string' ? $editorConfig['contentLocale'] : '');
+	const pluginToolbarActions = $derived.by(() => {
+		void $toolbarActionsVersion;
+		return getToolbarActions({
+			activeRegion: $activeRegion,
+			selected: $selected,
+			readOnly: $isEditorReadOnly,
+			config: $editorConfig,
+		});
+	});
 
 	function switchContentLocale(nextLocale: string, selectEl?: HTMLSelectElement) {
 		if (nextLocale === activeContentLocale) return;
@@ -269,6 +279,31 @@
 	{/if}
 
 	<span class="iikiti-editor-toolbar__divider" aria-hidden="true"></span>
+
+	{#each pluginToolbarActions as action (action.id)}
+		<Tooltip content={action.label}>
+			<button
+				type="button"
+				class="iikiti-editor-btn"
+				disabled={$isEditorReadOnly && !action.allowReadOnly}
+				onclick={() =>
+					runToolbarAction(action, {
+						activeRegion: $activeRegion,
+						selected: $selected,
+						readOnly: $isEditorReadOnly,
+						config: $editorConfig,
+					})}
+				data-plugin-toolbar-action={action.id}
+				aria-label={action.label}
+			>
+				{#if action.icon}
+					<Icon name={action.icon} size={18} />
+				{:else}
+					<span>{action.label}</span>
+				{/if}
+			</button>
+		</Tooltip>
+	{/each}
 
 	<Tooltip content="Layers (page structure)">
 		<button

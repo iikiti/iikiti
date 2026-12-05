@@ -353,7 +353,9 @@ sidebar.patchSettingsSection('advanced', (nodes) => [
 - Block types via `BlockTypeInterface` (`iikiti.cms.block_type`), now with
   `elementFields` and a `source` slug.
 - Manifest `editor_ui` entries are loaded by the editor on mount and may call
-  the sidebar/tour APIs above.
+  the sidebar, toolbar (`window.iikiti.editor.toolbar`), block-action
+  (`window.iikiti.editor.blockActions`), document
+  (`window.iikiti.editor.document`), and tour APIs above.
 - `iikiti.plugins.register(...)` for plugin front-end bundles.
 
 ## Follow-ups
