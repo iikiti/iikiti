@@ -31,6 +31,7 @@ final class SsoTableProvider implements TableProviderInterface
 				siteColumn: 'site_id',
 				auditPolicy: TableAuditPolicy::ENABLED,
 				columns: [
+					new TableColumnDefinition(name: 'site_id', type: 'bigint'),
 					new TableColumnDefinition(name: 'config', type: 'json', sensitive: true),
 				],
 			),

@@ -24,6 +24,7 @@ final class CaptchaTableProvider implements TableProviderInterface
 				siteColumn: 'site_id',
 				auditPolicy: TableAuditPolicy::ENABLED,
 				columns: [
+					new TableColumnDefinition(name: 'site_id', type: 'bigint'),
 					new TableColumnDefinition(name: 'provider_options', type: 'json', sensitive: true),
 				],
 			),

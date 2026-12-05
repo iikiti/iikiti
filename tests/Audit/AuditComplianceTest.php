@@ -6,6 +6,7 @@ namespace iikiti\CMS\Tests\Audit;
 
 use iikiti\CMS\Audit\AuditActionProviderInterface;
 use iikiti\CMS\Audit\AuditActionRegistry;
+use iikiti\CMS\Query\Table\TableProviderInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -86,6 +87,27 @@ final class AuditComplianceTest extends TestCase
 		}
 
 		self::assertSame([], $violations, 'All AuditRecorder actions must match ^[a-z][a-z0-9_]{1,31}$ and be registered in AuditLogEntry::ACTIONS or an AuditActionProviderInterface.');
+	}
+
+	public function testAllTableProvidersConstructValidTableDefinitions(): void
+	{
+		$checked = 0;
+		foreach ($this->collectPhpFiles() as $file) {
+			$content = file_get_contents($file);
+			if (false === $content || !str_contains($content, 'implements TableProviderInterface')) {
+				continue;
+			}
+			if (1 === preg_match('/namespace\s+([^;]+);/', $content, $ns) && 1 === preg_match('/class\s+([A-Za-z0-9_]+)/', $content, $cls)) {
+				$fqcn = trim($ns[1]).'\\'.trim($cls[1]);
+				if (class_exists($fqcn) && is_subclass_of($fqcn, TableProviderInterface::class)) {
+					$tables = $fqcn::getTables();
+					self::assertNotEmpty($tables, sprintf('%s::getTables() returned no table definitions.', $fqcn));
+					++$checked;
+				}
+			}
+		}
+
+		self::assertGreaterThan(0, $checked, 'Expected at least one TableProviderInterface implementation.');
 	}
 
 	/**
