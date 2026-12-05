@@ -7,6 +7,14 @@
   "iikiti_version": "^1.0",
   "activation_mode": "default_on",
   "scope": "site",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  },
   "editor_ui": {
     "entry": "/admin-plugins/iikiti-forms/dist/editor.js"
   },

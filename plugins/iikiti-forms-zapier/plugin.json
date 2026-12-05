@@ -1,0 +1,20 @@
+{
+  "name": "iikiti Forms Zapier Integration",
+  "slug": "iikiti-forms-zapier",
+  "namespace": "iikiti\\Extension\\FormsZapier",
+  "bundle_class": "iikiti\\Extension\\FormsZapier\\FormsZapierBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "dependencies": {
+    "iikiti-forms": "^1.0"
+  },
+  "activation_mode": "default_off",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Global and per-form Zapier Catch Hook integration for iikiti Forms with SSRF-safe delivery and field overrides.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true
+  }
+}

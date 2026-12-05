@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\MarketingAttribution\:
+        resource: '../src/'
+        exclude:
+            - '../src/MarketingAttributionBundle.php'

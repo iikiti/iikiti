@@ -1,0 +1,20 @@
+{
+  "name": "iikiti Forms Constant Contact Integration",
+  "slug": "iikiti-forms-constant-contact",
+  "namespace": "iikiti\\Extension\\FormsConstantContact",
+  "bundle_class": "iikiti\\Extension\\FormsConstantContact\\FormsConstantContactBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "dependencies": {
+    "iikiti-forms": "^1.0"
+  },
+  "activation_mode": "default_off",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Constant Contact v3 OAuth Connected Account provider and global/per-form contact list sync for iikiti Forms.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true
+  }
+}

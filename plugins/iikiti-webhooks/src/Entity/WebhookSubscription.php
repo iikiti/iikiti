@@ -36,6 +36,10 @@ class WebhookSubscription
 	#[ORM\Column(name: 'event_types', type: Types::JSON, options: ['jsonb' => true])]
 	private array $eventTypes = [];
 
+	/** @var array<string,list<string>|string> */
+	#[ORM\Column(name: 'event_filters', type: Types::JSON, options: ['jsonb' => true])]
+	private array $eventFilters = [];
+
 	/** @var array<string,string> */
 	#[ORM\Column(name: 'custom_headers', type: Types::JSON, options: ['jsonb' => true])]
 	private array $customHeaders = [];
@@ -161,6 +165,21 @@ class WebhookSubscription
 	public function setEventTypes(array $eventTypes): self
 	{
 		$this->eventTypes = $eventTypes;
+		$this->touch();
+
+		return $this;
+	}
+
+	/** @return array<string,list<string>|string> */
+	public function getEventFilters(): array
+	{
+		return $this->eventFilters;
+	}
+
+	/** @param array<string,list<string>|string> $eventFilters */
+	public function setEventFilters(array $eventFilters): self
+	{
+		$this->eventFilters = $eventFilters;
 		$this->touch();
 
 		return $this;
@@ -328,6 +347,7 @@ class WebhookSubscription
 			'description' => $this->description,
 			'targetUrl' => $this->targetUrl,
 			'eventTypes' => $this->getEventTypes(),
+			'eventFilters' => $this->eventFilters,
 			'customHeaders' => $this->customHeaders,
 			'enabled' => $this->enabled,
 			'maxRetries' => $this->maxRetries,

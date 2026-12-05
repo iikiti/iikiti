@@ -54,6 +54,16 @@
 		"filename": "workflow.js"
 	},
 	{
+		"entry": "./plugins/iikiti-forms/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-forms/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-forms/assets/frontend/index.ts",
+		"outputPath": "plugins/iikiti-forms/public/dist",
+		"filename": "frontend.js"
+	},
+	{
 		"entry": "./plugins/iikiti-semantic-search/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-semantic-search/public/dist",
 		"filename": "admin.js"

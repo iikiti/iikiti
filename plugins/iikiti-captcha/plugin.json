@@ -1,0 +1,19 @@
+{
+  "name": "iikiti CAPTCHA Protection",
+  "slug": "iikiti-captcha",
+  "namespace": "iikiti\\Extension\\Captcha",
+  "bundle_class": "iikiti\\Extension\\Captcha\\CaptchaBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "default_off",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Extensible CAPTCHA protection supporting Cloudflare Turnstile, Google reCAPTCHA v2/v3, and hCaptcha with encrypted SecretsApi keys and Security Firewall strike integration.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  }
+}

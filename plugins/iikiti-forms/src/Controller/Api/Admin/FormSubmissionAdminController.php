@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\Extension\Forms\Controller\Api\Admin;
+
+use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Controller\AppController;
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\Extension\Forms\Entity\FormDefinition;
+use iikiti\Extension\Forms\Entity\FormSubmission;
+use iikiti\Extension\Forms\Repository\FormDefinitionRepository;
+use iikiti\Extension\Forms\Repository\FormSubmissionRepository;
+use iikiti\Extension\Forms\Service\FormWebhookDispatcher;
+use iikiti\Extension\Forms\Webhook\FormWebhookEventProvider;
+use Psr\Container\ContainerInterface;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+#[AsController]
+#[RequiresPlugin('iikiti-forms')]
+#[Route('/api/admin/plugins/iikiti-forms/submissions')]
+#[IsGranted('ROLE_EDITOR')]
+final class FormSubmissionAdminController extends AppController
+{
+	public function __construct(
+		Security $security,
+		ContainerInterface $container,
+		private readonly EntityManagerInterface $entityManager,
+		private readonly FormSubmissionRepository $submissions,
+		private readonly FormDefinitionRepository $forms,
+		private readonly FormWebhookDispatcher $webhookDispatcher,
+		private readonly SiteAccessPolicy $siteAccessPolicy,
+		private readonly AuditRecorder $audit,
+	) {
+		parent::__construct($security, $container);
+	}
+
+	#[Route('', name: 'api_admin_forms_submissions_list', methods: ['GET'])]
+	public function list(Request $request): JsonResponse
+	{
+		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
+			return $denied;
+		}
+		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
+		$criteria = ['siteId' => $siteId];
+		if ('' !== ($status = $request->query->getString('status'))) {
+			$criteria['status'] = $status;
+		}
+		if (($formId = $request->query->getInt('formId')) > 0) {
+			$criteria['formId'] = $formId;
+		}
+
+		$limit = max(1, min(100, $request->query->getInt('limit', 25)));
+		$offset = max(0, $request->query->getInt('offset', 0));
+		$rows = $this->submissions->findBy($criteria, ['createdAt' => 'DESC'], $limit, $offset);
+
+		return $this->json([
+			'submissions' => array_map(static fn (FormSubmission $s): array => $s->toArray(), $rows),
+			'total' => $this->submissions->count($criteria),
+		]);
+	}
+
+	#[Route('/{id}', name: 'api_admin_forms_submissions_detail', methods: ['GET'], requirements: ['id' => '\d+'])]
+	public function detail(int $id): JsonResponse
+	{
+		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
+			return $denied;
+		}
+		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
+		$submission = $this->submissions->findOneBy(['id' => $id, 'siteId' => $siteId]);
+		if (!$submission instanceof FormSubmission) {
+			return $this->json(['error' => 'Submission not found.'], Response::HTTP_NOT_FOUND);
+		}
+		$user = $this->getUser();
+		$submission->markRead(($user instanceof User && null !== $user->getId()) ? (int) $user->getId() : null);
+		$this->entityManager->flush();
+
+		return $this->json(['submission' => $submission->toArray()]);
+	}
+
+	#[Route('/{id}/status', name: 'api_admin_forms_submissions_status', methods: ['PATCH'], requirements: ['id' => '\d+'])]
+	public function updateStatus(int $id, Request $request): JsonResponse
+	{
+		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
+			return $denied;
+		}
+		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
+		$submission = $this->submissions->findOneBy(['id' => $id, 'siteId' => $siteId]);
+		if (!$submission instanceof FormSubmission) {
+			return $this->json(['error' => 'Submission not found.'], Response::HTTP_NOT_FOUND);
+		}
+		$decoded = json_decode($request->getContent(), true);
+		$newStatus = is_array($decoded) && is_string($decoded['status'] ?? null) ? trim($decoded['status']) : '';
+		if (!in_array($newStatus, [FormSubmission::STATUS_NEW, FormSubmission::STATUS_READ, FormSubmission::STATUS_SPAM, FormSubmission::STATUS_ARCHIVED], true)) {
+			return $this->json(['error' => 'Invalid status.'], Response::HTTP_BAD_REQUEST);
+		}
+
+		$oldStatus = $submission->getStatus();
+		$submission->setStatus($newStatus);
+		$this->entityManager->flush();
+
+		$form = $this->forms->find($submission->getFormId());
+		if ($form instanceof FormDefinition) {
+			$user = $this->getUser();
+			$this->webhookDispatcher->dispatch($form, FormWebhookEventProvider::SUBMISSION_STATUS_CHANGED, [
+				'submission_id' => $submission->getId(),
+				'submission_uuid' => $submission->getSubmissionUuid(),
+				'form_id' => $form->getId(),
+				'form_slug' => $form->getSlug(),
+				'old_status' => $oldStatus,
+				'new_status' => $newStatus,
+				'actor_id' => $user instanceof User ? $user->getId() : null,
+			], (int) $submission->getId());
+		}
+
+		$this->audit->record(sprintf('Changed form submission #%d status from %s to %s', $id, $oldStatus, $newStatus), 'form_submission_status_changed', 'form_submissions', $id);
+
+		return $this->json(['submission' => $submission->toArray()]);
+	}
+
+	#[Route('/export', name: 'api_admin_forms_submissions_export', methods: ['GET'])]
+	public function export(Request $request): Response
+	{
+		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
+			return $denied;
+		}
+		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
+		$this->audit->record(sprintf('Exported form submissions CSV for site #%d', $siteId), 'form_submissions_exported', 'form_submissions', null);
+		$criteria = ['siteId' => $siteId];
+		if (($formId = $request->query->getInt('formId')) > 0) {
+			$criteria['formId'] = $formId;
+		}
+		$rows = $this->submissions->findBy($criteria, ['createdAt' => 'DESC'], 5000);
+		$format = strtolower($request->query->getString('format', 'csv'));
+
+		if ('json' === $format) {
+			return $this->json(['submissions' => array_map(static fn (FormSubmission $s): array => $s->toArray(), $rows)]);
+		}
+
+		$response = new StreamedResponse(function () use ($rows): void {
+			$out = fopen('php://output', 'w');
+			if (false === $out) {
+				return;
+			}
+			fputcsv($out, ['ID', 'UUID', 'Form', 'Status', 'Created At', 'Payload'], ',', '"', '\\');
+			foreach ($rows as $row) {
+				fputcsv($out, [
+					(string) $row->getId(),
+					$this->neutralizeCsvCell($row->getSubmissionUuid()),
+					$this->neutralizeCsvCell($row->getFormSlug()),
+					$this->neutralizeCsvCell($row->getStatus()),
+					$row->getCreatedAt()->format(\DateTimeInterface::ATOM),
+					$this->neutralizeCsvCell((string) json_encode($row->getPayload(), JSON_UNESCAPED_SLASHES)),
+				], ',', '"', '\\');
+			}
+			fclose($out);
+		});
+		$response->headers->set('Content-Type', 'text/csv; charset=utf-8');
+		$response->headers->set('Content-Disposition', 'attachment; filename="form-submissions.csv"');
+		$response->headers->set('X-Content-Type-Options', 'nosniff');
+
+		return $response;
+	}
+
+	#[Route('/{id}', name: 'api_admin_forms_submissions_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
+	#[IsGranted('ROLE_SITE_MANAGER')]
+	public function delete(int $id): JsonResponse
+	{
+		if (null !== ($denied = $this->requireCurrentSiteAccess(['ROLE_SITE_MANAGER', 'ROLE_ADMIN', 'ROLE_SYSTEM']))) {
+			return $denied;
+		}
+		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
+		$submission = $this->submissions->findOneBy(['id' => $id, 'siteId' => $siteId]);
+		if (!$submission instanceof FormSubmission) {
+			return $this->json(['error' => 'Submission not found.'], Response::HTTP_NOT_FOUND);
+		}
+		$this->entityManager->remove($submission);
+		$this->entityManager->flush();
+		$this->audit->record(sprintf('Deleted form submission #%d', $id), 'form_submission_deleted', 'form_submissions', $id);
+
+		return $this->json(['deleted' => true]);
+	}
+
+	/**
+	 * @param list<string> $allowedRoles
+	 */
+	private function requireCurrentSiteAccess(array $allowedRoles = ['ROLE_EDITOR', 'ROLE_SITE_MANAGER', 'ROLE_ADMIN', 'ROLE_SYSTEM']): ?JsonResponse
+	{
+		$user = $this->getUser();
+		$site = SiteRegistry::getCurrent();
+		if (!$user instanceof User || !$this->siteAccessPolicy->canManageSite($user, $site, $allowedRoles)) {
+			return $this->json(['error' => 'Access denied for this site.'], Response::HTTP_FORBIDDEN);
+		}
+
+		return null;
+	}
+
+	/** Neutralizes CSV formula injection (OWASP) for leading =, +, -, @, tab, or CR. */
+	public function neutralizeCsvCell(string $value): string
+	{
+		if ('' !== $value && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+			return "'".$value;
+		}
+
+		return $value;
+	}
+}

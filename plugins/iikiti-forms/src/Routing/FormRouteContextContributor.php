@@ -15,6 +15,7 @@ final class FormRouteContextContributor extends AbstractRouteContextContributor
 	#[\Override]
 	public function getSessionFormPathPrefixes(): array
 	{
-		return ['/api/forms/'];
+		// Keep public form endpoints (/api/forms/public/, /api/forms/submit/) stateless for edge caching.
+		return ['/api/forms/db/'];
 	}
 }

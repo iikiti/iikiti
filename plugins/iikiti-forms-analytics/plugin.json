@@ -1,0 +1,22 @@
+{
+  "name": "iikiti Forms Analytics",
+  "slug": "iikiti-forms-analytics",
+  "namespace": "iikiti\\Extension\\FormsAnalytics",
+  "bundle_class": "iikiti\\Extension\\FormsAnalytics\\FormsAnalyticsBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "dependencies": {
+    "iikiti-forms": "^1.0"
+  },
+  "activation_mode": "default_off",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Consent-aware GA4 and Google Tag Manager form event tracking powered by Core Connected Accounts with global/local scoping, per-form overrides, and PII guardrails.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  }
+}

@@ -18,6 +18,7 @@ use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Search\Event\IndexLifecycleEvent;
 use iikiti\CMS\Search\Event\SearchEvents;
 use iikiti\CMS\Security\Firewall\FirewallSecurityEvent;
+use iikiti\CMS\Webhook\OutboundWebhookEvent;
 use iikiti\CMS\Workflow\WorkflowEvent;
 use iikiti\CMS\Workflow\WorkflowEvents;
 use iikiti\CMS\Workflow\WorkflowStepEvent;
@@ -82,6 +83,8 @@ final class WebhookDomainEventSubscriber implements EventSubscriberInterface
 			PluginEvents::DEACTIVATE => 'onPluginDeactivate',
 			PluginEvents::UPDATE => 'onPluginUpdate',
 			PluginEvents::UNINSTALL => 'onPluginUninstall',
+
+			OutboundWebhookEvent::class => 'onOutboundWebhookEvent',
 		];
 	}
 
@@ -352,11 +355,33 @@ final class WebhookDomainEventSubscriber implements EventSubscriberInterface
 		]);
 	}
 
-	/**
-	 * @param array<string,mixed> $data
-	 */
-	private function safeDispatch(int $siteId, string $eventType, array $data): void
+	public function onOutboundWebhookEvent(OutboundWebhookEvent $event): void
 	{
+		$this->safeDispatch(
+			$event->siteId,
+			$event->eventType,
+			$event->data,
+			$event->idempotencyKey,
+			$event->filterAttributes,
+			$event->targetSubscriptionId,
+			$event->excludeSubscriptionIds,
+		);
+	}
+
+	/**
+	 * @param array<string,mixed>  $data
+	 * @param array<string,string> $filterAttributes
+	 * @param list<int>            $excludeSubscriptionIds
+	 */
+	private function safeDispatch(
+		int $siteId,
+		string $eventType,
+		array $data,
+		?string $idempotencyKey = null,
+		array $filterAttributes = [],
+		?int $targetSubscriptionId = null,
+		array $excludeSubscriptionIds = [],
+	): void {
 		if ($siteId <= 0) {
 			return;
 		}
@@ -370,7 +395,15 @@ final class WebhookDomainEventSubscriber implements EventSubscriberInterface
 				return;
 			}
 
-			$this->dispatcher->dispatchEvent($siteId, $eventType, $data);
+			$this->dispatcher->dispatchEvent(
+				$siteId,
+				$eventType,
+				$data,
+				$idempotencyKey,
+				$filterAttributes,
+				$targetSubscriptionId,
+				$excludeSubscriptionIds,
+			);
 		} catch (\Throwable $exception) {
 			$this->logger?->error('Failed to enqueue outbound webhook delivery.', [
 				'siteId' => $siteId,

@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\FormsConstantContact\:
+        resource: '../src/'
+        exclude:
+            - '../src/FormsConstantContactBundle.php'

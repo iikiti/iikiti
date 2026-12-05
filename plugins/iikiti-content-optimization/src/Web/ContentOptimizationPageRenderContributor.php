@@ -13,6 +13,7 @@ use iikiti\CMS\Registry\ApplicationRegistry;
 use iikiti\CMS\Service\LocalizedPropertyResolver;
 use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsManager;
+use iikiti\CMS\Web\BlockEditor\HeadTagRegistry;
 use iikiti\CMS\Web\BlockEditor\PageRenderContribution;
 use iikiti\CMS\Web\BlockEditor\PageRenderContributorInterface;
 use iikiti\CMS\Web\Fragment\FragmentRuntime;
@@ -38,6 +39,7 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 		private readonly ?LocalizedPropertyResolver $localizedPropertyResolver = null,
 		private readonly ?PluginActivationChecker $activationChecker = null,
 		private readonly ?FragmentRuntime $fragmentRuntime = null,
+		private readonly ?HeadTagRegistry $headTagRegistry = null,
 	) {
 	}
 
@@ -163,6 +165,13 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 				$editorMode,
 			);
 			if ([] !== $analyticsConfig['connectors']) {
+				if (null !== $this->headTagRegistry) {
+					foreach ($analyticsConfig['connectors'] as $connector) {
+						if ('ga4' === $connector['adapter'] && is_string($connector['parameters']['measurementId'] ?? null)) {
+							$this->headTagRegistry->claim('ga4', $connector['parameters']['measurementId']);
+						}
+					}
+				}
 				$jsonBlocks['iikiti-analytics-config'] = $analyticsConfig;
 				$headHtml[] = '<script type="module" src="/plugin-assets/iikiti-content-optimization/dist/analytics-loader.js"></script>';
 			}

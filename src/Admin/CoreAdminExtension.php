@@ -33,6 +33,8 @@ class CoreAdminExtension implements AdminExtensionInterface
 			AdminMenuItem::create('Batch Jobs', '/batches', 'activity', 54),
 			AdminMenuItem::create('Schedules', '/schedules', 'clock', 53),
 			AdminMenuItem::create('Site Transfer', '/site-transfer', 'arrow-right-left', 52),
+			AdminMenuItem::create('Connected Accounts', '/connected-accounts', 'link', 51, permission: 'ROLE_SITE_MANAGER'),
+			AdminMenuItem::create('Outbound Registry', '/outbound-registry', 'send', 50, permission: 'ROLE_EDITOR'),
 			AdminMenuItem::create('Firewall', '/security/firewall', 'shield-alert', 25),
 			AdminMenuItem::create('Pages', '/content/pages', 'file-text', 38, permission: 'Page:read'),
 			AdminMenuItem::create('Taxonomies', '/content/taxonomies', 'tags', 37, permission: 'Taxonomy:read'),

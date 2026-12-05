@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\Extension\Forms\Service;
+
+use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Secrets\SecretsApi;
+use Psr\Cache\CacheItemPoolInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+
+/**
+ * Issues and verifies stateless HMAC-SHA256 submission tokens and partial tokens
+ * keyed per-site via SecretsApi (`forms.token_hmac_key`), preserving edge caching.
+ */
+final readonly class FormSubmissionTokenService
+{
+	private const SECRET_KEY_NAME = 'forms.token_hmac_key';
+	private const REPLAY_CACHE_PREFIX = 'forms_jti_used_';
+	private const DEFAULT_TTL_SECONDS = 3600;
+
+	public function __construct(
+		private SecretsApi $secretsApi,
+		private EntityManagerInterface $entityManager,
+		#[Autowire(service: 'cache.app')]
+		private CacheItemPoolInterface $cache,
+	) {
+	}
+
+	/**
+	 * @param array<string,mixed> $extraClaims
+	 */
+	public function issueToken(int $siteId, string $formSlug, string $purpose = 'submit', int $ttlSeconds = self::DEFAULT_TTL_SECONDS, array $extraClaims = []): string
+	{
+		$now = time();
+		$claims = array_merge($extraClaims, [
+			'sid' => $siteId,
+			'slug' => $formSlug,
+			'pur' => $purpose,
+			'iat' => $now,
+			'exp' => $now + max(60, $ttlSeconds),
+			'jti' => bin2hex(random_bytes(12)),
+		]);
+		$encoded = $this->base64UrlEncode(json_encode($claims, JSON_THROW_ON_ERROR));
+		$sig = $this->sign($siteId, $encoded);
+
+		return $encoded.'.'.$sig;
+	}
+
+	/**
+	 * @return array<string,mixed>|null
+	 */
+	public function verifyToken(int $siteId, string $formSlug, string $token, string $purpose = 'submit', bool $consumeReplay = true): ?array
+	{
+		$parts = explode('.', trim($token), 2);
+		if (2 !== count($parts)) {
+			return null;
+		}
+		[$encoded, $sig] = $parts;
+		$expected = $this->sign($siteId, $encoded);
+		if (!hash_equals($expected, $sig)) {
+			return null;
+		}
+
+		$raw = $this->base64UrlDecode($encoded);
+		if (null === $raw) {
+			return null;
+		}
+		try {
+			$claims = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
+		} catch (\JsonException) {
+			return null;
+		}
+		if (!is_array($claims)) {
+			return null;
+		}
+		if ((int) ($claims['sid'] ?? 0) !== $siteId || ($claims['slug'] ?? '') !== $formSlug || ($claims['pur'] ?? '') !== $purpose) {
+			return null;
+		}
+		$now = time();
+		$exp = (int) ($claims['exp'] ?? 0);
+		if ($exp < $now) {
+			return null;
+		}
+
+		if ($consumeReplay) {
+			$jti = is_string($claims['jti'] ?? null) ? $claims['jti'] : '';
+			if ('' === $jti) {
+				return null;
+			}
+			$cacheKey = self::REPLAY_CACHE_PREFIX.$jti;
+			$item = $this->cache->getItem($cacheKey);
+			if ($item->isHit()) {
+				return null;
+			}
+			$item->set(true);
+			$item->expiresAfter(max(60, $exp - $now));
+			$this->cache->save($item);
+		}
+
+		return $claims;
+	}
+
+	public function hashIp(int $siteId, string $clientIp): string
+	{
+		return hash_hmac('sha256', $clientIp, $this->getOrCreateHmacKey($siteId));
+	}
+
+	private function sign(int $siteId, string $payload): string
+	{
+		return $this->base64UrlEncode(hash_hmac('sha256', $payload, $this->getOrCreateHmacKey($siteId), true));
+	}
+
+	private function getOrCreateHmacKey(int $siteId): string
+	{
+		$site = $this->entityManager->find(Site::class, $siteId);
+		if (!$site instanceof Site) {
+			throw new \RuntimeException(sprintf('Cannot derive form submission HMAC key: site #%d not found.', $siteId));
+		}
+		$existing = $this->secretsApi->get($site, self::SECRET_KEY_NAME);
+		if (is_string($existing) && '' !== $existing) {
+			return $existing;
+		}
+		$key = bin2hex(random_bytes(32));
+		$this->secretsApi->set($site, self::SECRET_KEY_NAME, $key);
+		$this->entityManager->flush();
+
+		return $key;
+	}
+
+	private function base64UrlEncode(string $data): string
+	{
+		return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+	}
+
+	private function base64UrlDecode(string $data): ?string
+	{
+		$padded = str_pad(strtr($data, '-_', '+/'), (int) (ceil(strlen($data) / 4) * 4), '=');
+		$decoded = base64_decode($padded, true);
+
+		return false === $decoded ? null : $decoded;
+	}
+}

@@ -33,7 +33,9 @@ final readonly class WebhookDispatcher
 	/**
 	 * Dispatches a domain event to all matching enabled subscriptions for the site.
 	 *
-	 * @param array<string,mixed> $data
+	 * @param array<string,mixed>  $data
+	 * @param array<string,string> $filterAttributes
+	 * @param list<int>            $excludeSubscriptionIds
 	 *
 	 * @return list<int> Created delivery IDs
 	 */
@@ -42,36 +44,53 @@ final readonly class WebhookDispatcher
 		string $eventType,
 		array $data,
 		?string $idempotencyKey = null,
+		array $filterAttributes = [],
+		?int $targetSubscriptionId = null,
+		array $excludeSubscriptionIds = [],
 	): array {
 		if ($siteId <= 0) {
 			return [];
 		}
 
 		$subsTable = $this->tableNames->resolve('webhook_subscriptions');
+		$params = ['siteId' => $siteId];
+		$extraWhere = '';
+		if (null !== $targetSubscriptionId && $targetSubscriptionId > 0) {
+			$extraWhere = ' AND id = :targetSubId';
+			$params['targetSubId'] = $targetSubscriptionId;
+		}
 		$rows = $this->connection->fetchAllAssociative(
 			sprintf(
-				'SELECT id, event_types, max_retries
+				'SELECT id, event_types, event_filters, max_retries
 				 FROM %s
 				 WHERE site_id = :siteId
 				   AND enabled = TRUE
-				   AND (circuit_open_until IS NULL OR circuit_open_until <= NOW())
+				   AND (circuit_open_until IS NULL OR circuit_open_until <= NOW())%s
 				 ORDER BY id ASC',
 				$subsTable,
+				$extraWhere,
 			),
-			['siteId' => $siteId],
+			$params,
 		);
 
 		if ([] === $rows) {
 			return [];
 		}
 
+		$excludedSet = array_flip($excludeSubscriptionIds);
 		$deliveryIds = [];
 		foreach ($rows as $row) {
-			$patterns = $this->decodeEventTypes($row['event_types'] ?? '[]');
-			if (!$this->catalog->matches($patterns, $eventType)) {
+			$subscriptionId = (int) $row['id'];
+			if (null === $targetSubscriptionId && isset($excludedSet[$subscriptionId])) {
 				continue;
 			}
-			$subscriptionId = (int) $row['id'];
+			$patterns = $this->decodeEventTypes($row['event_types'] ?? '[]');
+			if (null === $targetSubscriptionId && !$this->catalog->matches($patterns, $eventType)) {
+				continue;
+			}
+			if (null === $targetSubscriptionId && !$this->matchesEventFilters($this->decodeEventFilters($row['event_filters'] ?? '{}'), $filterAttributes)) {
+				continue;
+			}
 			$maxAttempts = max(1, min(11, 1 + (int) ($row['max_retries'] ?? 5)));
 			$deliveryId = $this->enqueueDelivery(
 				siteId: $siteId,
@@ -199,5 +218,50 @@ final readonly class WebhookDispatcher
 		}
 
 		return is_array($decoded) ? array_values(array_filter($decoded, 'is_string')) : [];
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private function decodeEventFilters(mixed $raw): array
+	{
+		if (is_array($raw)) {
+			return $raw;
+		}
+		if (!is_string($raw) || '' === $raw) {
+			return [];
+		}
+		try {
+			$decoded = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
+		} catch (\JsonException) {
+			return [];
+		}
+
+		return is_array($decoded) ? $decoded : [];
+	}
+
+	/**
+	 * @param array<string,mixed>  $filters
+	 * @param array<string,string> $attributes
+	 */
+	private function matchesEventFilters(array $filters, array $attributes): bool
+	{
+		foreach ($filters as $key => $allowed) {
+			if ('' === $key) {
+				continue;
+			}
+			$allowedList = is_array($allowed) ?
+				array_values(array_filter($allowed, static fn (mixed $v): bool => is_string($v) && '' !== trim($v))) :
+				(is_string($allowed) && '' !== trim($allowed) ? [trim($allowed)] : []);
+			if ([] === $allowedList) {
+				continue;
+			}
+			$actual = $attributes[$key] ?? null;
+			if (null === $actual || !in_array($actual, $allowedList, true)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 }

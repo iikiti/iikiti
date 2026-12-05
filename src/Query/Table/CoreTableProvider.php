@@ -139,6 +139,13 @@ final class CoreTableProvider implements TableProviderInterface
 			new TableDefinition(name: 'search_analyzer_layers', label: 'Search Analyzer Layers', entityClass: SearchAnalyzerLayer::class),
 			new TableDefinition(name: 'search_config_groups', label: 'Search Config Groups', entityClass: SearchConfigGroup::class),
 			new TableDefinition(name: 'search_site_groups', label: 'Search Site Groups', entityClass: SearchSiteGroup::class),
+
+			// Connected Accounts & Global Outbound Registry
+			new TableDefinition(name: 'connected_account_site_links', label: 'Connected Account Site Links', auditPolicy: TableAuditPolicy::ENABLED),
+			new TableDefinition(name: 'connected_account_usages', label: 'Connected Account Usages', auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'connected_account_sync_states', label: 'Connected Account Sync States', auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'outbound_channel_registrations', label: 'Outbound Channel Registrations', auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'outbound_channel_assignments', label: 'Outbound Channel Assignments', auditPolicy: TableAuditPolicy::DISABLED),
 		];
 	}
 }

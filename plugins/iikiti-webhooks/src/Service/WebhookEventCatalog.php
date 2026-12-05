@@ -117,7 +117,7 @@ final readonly class WebhookEventCatalog
 				return true;
 			}
 			if ('*' === $pattern) {
-				if ('firewall.security_event' !== $eventType) {
+				if (!in_array($eventType, ['firewall.security_event', 'form.submission.marked_spam', 'form.submission.partial_abandoned', 'delivery.permanently_failed'], true)) {
 					return true;
 				}
 				continue;

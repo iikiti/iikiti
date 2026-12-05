@@ -1,0 +1,19 @@
+{
+  "name": "iikiti Marketing Attribution",
+  "slug": "iikiti-marketing-attribution",
+  "namespace": "iikiti\\Extension\\MarketingAttribution",
+  "bundle_class": "iikiti\\Extension\\MarketingAttribution\\MarketingAttributionBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "default_off",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Consent-aware landing-page marketing attribution capture (localStorage with TTL), built-in and custom URL parameters, consolidated Source classifier, and Forms/Webhooks/Integrations hook-in.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  }
+}

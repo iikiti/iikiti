@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\FormsPartial\:
+        resource: '../src/'
+        exclude:
+            - '../src/FormsPartialBundle.php'

@@ -48,6 +48,22 @@ messenger:
                 multiplier: 2
             cooldown_strategy:
                 enabled: true
+        forms_notifications:
+            dsn: 'doctrine://default?queue_name=forms_notifications'
+            sign: true
+            priority: 3
+            retry_strategy:
+                max_retries: 0
+            cooldown_strategy:
+                enabled: true
+        forms_integrations:
+            dsn: 'doctrine://default?queue_name=forms_integrations'
+            sign: true
+            priority: 3
+            retry_strategy:
+                max_retries: 0
+            cooldown_strategy:
+                enabled: true
         failed:
             dsn: 'doctrine://default?queue_name=failed'
             sign: true
@@ -59,6 +75,8 @@ messenger:
         'iikiti\Extension\SemanticSearch\Message\BackfillSearchEmbeddings': semantic_search
         'iikiti\Extension\Webhooks\Message\DeliverWebhook': webhooks
         'iikiti\CMS\Message\PurgeCacheTagsMessage': cdn_purge
+        'iikiti\Extension\Forms\Message\SendFormNotification': forms_notifications
+        'iikiti\Extension\Forms\Message\DispatchFormIntegration': forms_integrations
     buses:
         messenger.bus.default:
             middleware:
@@ -83,6 +101,12 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             cdn_purge:
+                dsn: 'in-memory://'
+                sign: false
+            forms_notifications:
+                dsn: 'in-memory://'
+                sign: false
+            forms_integrations:
                 dsn: 'in-memory://'
                 sign: false
             failed:

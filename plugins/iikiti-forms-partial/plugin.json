@@ -1,0 +1,22 @@
+{
+  "name": "iikiti Forms Partial Submissions",
+  "slug": "iikiti-forms-partial",
+  "namespace": "iikiti\\Extension\\FormsPartial",
+  "bundle_class": "iikiti\\Extension\\FormsPartial\\FormsPartialBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "dependencies": {
+    "iikiti-forms": "^1.0"
+  },
+  "activation_mode": "default_off",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Periodic stateless partial form capture with configurable abandonment timers that optionally dispatch form notifications, webhooks, and integrations.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  }
+}

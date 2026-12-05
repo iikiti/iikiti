@@ -60,6 +60,11 @@ Business logic should be handled by API methods. For instance, a controller for 
   `docs/plugin-api.md`.
 - When changing behaviour here, update the relevant plugin documentation and add
   a `CHANGELOG.md` entry.
+- **Outbound Channel Registration:** Any plugin that creates email notifications,
+  webhooks, or third-party integrations MUST register them with the core global
+  Outbound Registry (`iikiti\CMS\OutboundRegistry\OutboundChannelProviderInterface`
+  / `OutboundChannelRegistrar`) so administrators, managers, and marketers can
+  track all outbound channels and where they are assigned.
 
 ## YAML Configuration
 
