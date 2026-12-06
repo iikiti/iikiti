@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace iikiti\Extension\Forms\Spam;
 
 use iikiti\CMS\Forms\Spam\FormSpamContext;
+use iikiti\CMS\Forms\Spam\FormSpamLayerDescriptorInterface;
 use iikiti\CMS\Forms\Spam\FormSpamLayerInterface;
 use iikiti\CMS\Forms\Spam\FormSpamLayerResult;
 
-final readonly class HoneypotSpamLayer implements FormSpamLayerInterface
+final readonly class HoneypotSpamLayer implements FormSpamLayerInterface, FormSpamLayerDescriptorInterface
 {
 	public const DEFAULT_FIELD = '_hp_website';
 
@@ -22,6 +23,36 @@ final readonly class HoneypotSpamLayer implements FormSpamLayerInterface
 	public function getPriority(): int
 	{
 		return 100;
+	}
+
+	#[\Override]
+	public function getLabel(): string
+	{
+		return 'Honeypot Field';
+	}
+
+	#[\Override]
+	public function getDescription(): string
+	{
+		return 'Silently rejects automated bots that fill hidden honeypot form fields.';
+	}
+
+	#[\Override]
+	public function isRemote(): bool
+	{
+		return false;
+	}
+
+	#[\Override]
+	public function getPluginSlug(): string
+	{
+		return 'iikiti-forms';
+	}
+
+	#[\Override]
+	public function isConfiguredForSite(int $siteId): bool
+	{
+		return true;
 	}
 
 	#[\Override]

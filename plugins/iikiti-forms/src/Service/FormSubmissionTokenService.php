@@ -104,12 +104,32 @@ final readonly class FormSubmissionTokenService
 
 	public function hashIp(int $siteId, string $clientIp): string
 	{
-		return hash_hmac('sha256', $clientIp, $this->getOrCreateHmacKey($siteId));
+		$key = $this->getOrCreateHmacKey($siteId);
+		try {
+			return hash_hmac('sha256', 'forms:ip:v1:'.$clientIp, $key);
+		} finally {
+			sodium_memzero($key);
+		}
+	}
+
+	public function hashIdentifier(int $siteId, string $kind, string $normalizedValue): string
+	{
+		$key = $this->getOrCreateHmacKey($siteId);
+		try {
+			return hash_hmac('sha256', 'forms:spam-id:v1:'.$kind.':'.$normalizedValue, $key);
+		} finally {
+			sodium_memzero($key);
+		}
 	}
 
 	private function sign(int $siteId, string $payload): string
 	{
-		return $this->base64UrlEncode(hash_hmac('sha256', $payload, $this->getOrCreateHmacKey($siteId), true));
+		$key = $this->getOrCreateHmacKey($siteId);
+		try {
+			return $this->base64UrlEncode(hash_hmac('sha256', 'forms:token:v1:'.$payload, $key, true));
+		} finally {
+			sodium_memzero($key);
+		}
 	}
 
 	private function getOrCreateHmacKey(int $siteId): string

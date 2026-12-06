@@ -90,6 +90,8 @@ final class FormsTableProvider implements TableProviderInterface
 			new TableDefinition(name: 'form_submission_notes', owner: 'iikiti-forms', label: 'Form Submission Notes', exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id', auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'form_notification_deliveries', owner: 'iikiti-forms', label: 'Form Notification Deliveries', exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id', auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'form_integration_deliveries', owner: 'iikiti-forms', label: 'Form Integration Deliveries', exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id', auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'form_spam_identifiers', owner: 'iikiti-forms', label: 'Form Spam Identifiers', exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id', auditPolicy: TableAuditPolicy::ENABLED),
+			new TableDefinition(name: 'form_spam_identifier_submissions', owner: 'iikiti-forms', label: 'Form Spam Identifier Submissions', exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
 		];
 	}
 }

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace iikiti\Extension\Forms\Spam;
 
 use iikiti\CMS\Forms\Spam\FormSpamContext;
+use iikiti\CMS\Forms\Spam\FormSpamLayerDescriptorInterface;
 use iikiti\CMS\Forms\Spam\FormSpamLayerInterface;
 use iikiti\CMS\Forms\Spam\FormSpamLayerResult;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 final readonly class FormSpamPipeline
@@ -21,6 +23,7 @@ final readonly class FormSpamPipeline
 		#[AutowireIterator('iikiti.forms.spam_layer')]
 		iterable $layers,
 		private FormFirewallBridge $firewallBridge,
+		private ?LoggerInterface $logger = null,
 	) {
 		$list = [];
 		foreach ($layers as $layer) {
@@ -28,6 +31,39 @@ final readonly class FormSpamPipeline
 		}
 		usort($list, static fn (FormSpamLayerInterface $a, FormSpamLayerInterface $b): int => $b->getPriority() <=> $a->getPriority());
 		$this->layers = $list;
+	}
+
+	/**
+	 * @return list<array{key:string,priority:int,label:string,description:string,isRemote:bool,pluginSlug:?string,configured:bool}>
+	 */
+	public function describeLayers(int $siteId): array
+	{
+		$out = [];
+		foreach ($this->layers as $layer) {
+			if ($layer instanceof FormSpamLayerDescriptorInterface) {
+				$out[] = [
+					'key' => $layer->getKey(),
+					'priority' => $layer->getPriority(),
+					'label' => $layer->getLabel(),
+					'description' => $layer->getDescription(),
+					'isRemote' => $layer->isRemote(),
+					'pluginSlug' => $layer->getPluginSlug(),
+					'configured' => $layer->isConfiguredForSite($siteId),
+				];
+			} else {
+				$out[] = [
+					'key' => $layer->getKey(),
+					'priority' => $layer->getPriority(),
+					'label' => ucwords(str_replace('_', ' ', $layer->getKey())),
+					'description' => '',
+					'isRemote' => false,
+					'pluginSlug' => null,
+					'configured' => true,
+				];
+			}
+		}
+
+		return $out;
 	}
 
 	/**
@@ -44,7 +80,24 @@ final readonly class FormSpamPipeline
 		$firewallEnabled = false !== ($context->formSpamConfig['firewallStrikesEnabled'] ?? true);
 
 		foreach ($this->layers as $layer) {
-			$result = $layer->evaluate($context);
+			try {
+				$result = $layer->evaluate($context);
+			} catch (\Throwable $e) {
+				$this->logger?->warning('Form spam layer threw an exception and failed open.', [
+					'layer' => $layer->getKey(),
+					'siteId' => $context->siteId,
+					'formSlug' => $context->formSlug,
+					'exception' => $e->getMessage(),
+				]);
+				$signals[] = [
+					'layer' => $layer->getKey(),
+					'action' => FormSpamLayerResult::ACTION_PASS,
+					'score' => 0,
+					'code' => 'layer_error',
+					'detail' => 'Layer failed open due to runtime error.',
+				];
+				continue;
+			}
 			if (FormSpamLayerResult::ACTION_PASS !== $result->action || $result->score > 0) {
 				$totalScore += $result->score;
 				$signals[] = $result->toSignalArray();

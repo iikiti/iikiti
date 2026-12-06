@@ -109,5 +109,10 @@
 				"pattern": "\\.css$"
 			}
 		]
+	},
+	{
+		"entry": "./plugins/iikiti-spam-akismet/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-spam-akismet/public/dist",
+		"filename": "admin.js"
 	}
 ]

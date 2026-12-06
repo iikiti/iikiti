@@ -9,8 +9,10 @@ use Symfony\Component\HttpFoundation\Request;
 final readonly class FormSpamContext
 {
 	/**
-	 * @param array<string,mixed> $formSpamConfig
-	 * @param array<string,mixed> $normalizedPayload
+	 * @param array<string,mixed>       $formSpamConfig
+	 * @param array<string,mixed>       $normalizedPayload
+	 * @param list<array<string,mixed>> $fieldsSchema
+	 * @param array<string,mixed>       $meta
 	 */
 	public function __construct(
 		public int $siteId,
@@ -23,6 +25,8 @@ final readonly class FormSpamContext
 		public ?string $rawSubmissionToken = null,
 		public ?string $contentHash = null,
 		public ?string $ipHash = null,
+		public array $fieldsSchema = [],
+		public array $meta = [],
 	) {
 	}
 }

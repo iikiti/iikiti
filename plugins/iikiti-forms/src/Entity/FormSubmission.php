@@ -238,11 +238,21 @@ class FormSubmission
 		return $this;
 	}
 
+	public function getUserAgent(): ?string
+	{
+		return $this->userAgent;
+	}
+
 	public function setRefererUrl(?string $refererUrl): self
 	{
 		$this->refererUrl = null !== $refererUrl ? mb_substr($refererUrl, 0, 2048) : null;
 
 		return $this;
+	}
+
+	public function getRefererUrl(): ?string
+	{
+		return $this->refererUrl;
 	}
 
 	public function setPageUrl(?string $pageUrl): self
@@ -286,6 +296,11 @@ class FormSubmission
 		$this->touch();
 
 		return $this;
+	}
+
+	public function isAnonymized(): bool
+	{
+		return null !== $this->anonymizedAt;
 	}
 
 	public function markAnonymized(): self

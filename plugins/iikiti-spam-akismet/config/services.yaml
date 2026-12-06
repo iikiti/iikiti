@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\SpamAkismet\:
+        resource: '../src/'
+        exclude:
+            - '../src/SpamAkismetBundle.php'

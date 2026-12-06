@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace iikiti\Extension\Forms\Spam;
 
 use iikiti\CMS\Forms\Spam\FormSpamContext;
+use iikiti\CMS\Forms\Spam\FormSpamLayerDescriptorInterface;
 use iikiti\CMS\Forms\Spam\FormSpamLayerInterface;
 use iikiti\CMS\Forms\Spam\FormSpamLayerResult;
 use iikiti\Extension\Forms\Repository\FormSubmissionRepository;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
-final readonly class DuplicateBurstSpamLayer implements FormSpamLayerInterface
+final readonly class DuplicateBurstSpamLayer implements FormSpamLayerInterface, FormSpamLayerDescriptorInterface
 {
 	public function __construct(
 		private FormSubmissionRepository $submissions,
@@ -37,6 +38,36 @@ final readonly class DuplicateBurstSpamLayer implements FormSpamLayerInterface
 	public function getPriority(): int
 	{
 		return 80;
+	}
+
+	#[\Override]
+	public function getLabel(): string
+	{
+		return 'Duplicate Burst Detection';
+	}
+
+	#[\Override]
+	public function getDescription(): string
+	{
+		return 'Flags repeated identical submissions sent within a short time window.';
+	}
+
+	#[\Override]
+	public function isRemote(): bool
+	{
+		return false;
+	}
+
+	#[\Override]
+	public function getPluginSlug(): string
+	{
+		return 'iikiti-forms';
+	}
+
+	#[\Override]
+	public function isConfiguredForSite(int $siteId): bool
+	{
+		return true;
 	}
 
 	#[\Override]

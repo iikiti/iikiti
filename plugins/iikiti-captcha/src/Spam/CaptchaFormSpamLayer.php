@@ -11,6 +11,7 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Forms\Event\CaptchaScoreEvent;
 use iikiti\CMS\Forms\Spam\FormSpamChallengeProviderInterface;
 use iikiti\CMS\Forms\Spam\FormSpamContext;
+use iikiti\CMS\Forms\Spam\FormSpamLayerDescriptorInterface;
 use iikiti\CMS\Forms\Spam\FormSpamLayerInterface;
 use iikiti\CMS\Forms\Spam\FormSpamLayerResult;
 use iikiti\CMS\Plugin\PluginActivationChecker;
@@ -19,7 +20,7 @@ use iikiti\Extension\Captcha\Driver\CaptchaDriverInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
-final readonly class CaptchaFormSpamLayer implements FormSpamLayerInterface, FormSpamChallengeProviderInterface
+final readonly class CaptchaFormSpamLayer implements FormSpamLayerInterface, FormSpamChallengeProviderInterface, FormSpamLayerDescriptorInterface
 {
 	public const PLUGIN_SLUG = 'iikiti-captcha';
 
@@ -56,6 +57,36 @@ final readonly class CaptchaFormSpamLayer implements FormSpamLayerInterface, For
 	public function getPriority(): int
 	{
 		return 60;
+	}
+
+	#[\Override]
+	public function getLabel(): string
+	{
+		return 'CAPTCHA Verification';
+	}
+
+	#[\Override]
+	public function getDescription(): string
+	{
+		return 'Verifies Cloudflare Turnstile, Google reCAPTCHA, or hCaptcha challenge tokens.';
+	}
+
+	#[\Override]
+	public function isRemote(): bool
+	{
+		return true;
+	}
+
+	#[\Override]
+	public function getPluginSlug(): string
+	{
+		return self::PLUGIN_SLUG;
+	}
+
+	#[\Override]
+	public function isConfiguredForSite(int $siteId): bool
+	{
+		return null !== $this->loadActiveConfig($siteId);
 	}
 
 	#[\Override]

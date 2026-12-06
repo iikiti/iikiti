@@ -11,6 +11,7 @@ use iikiti\CMS\Forms\Spam\FormSpamContext;
 use iikiti\CMS\Forms\Spam\FormSpamLayerResult;
 use iikiti\Extension\Forms\Spam\DuplicateBurstSpamLayer;
 use iikiti\Extension\Forms\Spam\FormFirewallBridge;
+use iikiti\Extension\Forms\Spam\FormSpamConfigResolver;
 use iikiti\Extension\Forms\Spam\FormSpamPipeline;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -45,6 +46,7 @@ final readonly class FormRuntimeService
 		private RateLimiterFactory $formLimiter,
 		#[Autowire(service: 'cache.app')]
 		private CacheItemPoolInterface $cache,
+		private ?FormSpamConfigResolver $spamConfigResolver = null,
 	) {
 		$providers = [];
 		foreach ($challengeProviders as $provider) {
@@ -69,10 +71,14 @@ final readonly class FormRuntimeService
 	 */
 	public function buildBootstrap(FormSpec $spec): array
 	{
-		$timeTrapEnabled = false !== ($spec->spamConfig['timeTrapEnabled'] ?? true);
-		$honeypotEnabled = false !== ($spec->spamConfig['honeypotEnabled'] ?? true);
-		$honeypotField = is_string($spec->spamConfig['honeypotField'] ?? null) && '' !== $spec->spamConfig['honeypotField'] ?
-			$spec->spamConfig['honeypotField'] :
+		$effectiveSpamConfig = null !== $this->spamConfigResolver ?
+			$this->spamConfigResolver->resolve($spec->siteId, $spec->spamConfig) :
+			$spec->spamConfig;
+
+		$timeTrapEnabled = false !== ($effectiveSpamConfig['timeTrapEnabled'] ?? true);
+		$honeypotEnabled = false !== ($effectiveSpamConfig['honeypotEnabled'] ?? true);
+		$honeypotField = is_string($effectiveSpamConfig['honeypotField'] ?? null) && '' !== $effectiveSpamConfig['honeypotField'] ?
+			$effectiveSpamConfig['honeypotField'] :
 			'_hp_website';
 
 		$token = $timeTrapEnabled ?
@@ -81,7 +87,7 @@ final readonly class FormRuntimeService
 
 		$challenges = [];
 		foreach ($this->challengeProviders as $provider) {
-			$descriptor = $provider->getClientDescriptor($spec->siteId, $spec->spamConfig);
+			$descriptor = $provider->getClientDescriptor($spec->siteId, $effectiveSpamConfig);
 			if (null !== $descriptor) {
 				$challenges[] = $descriptor;
 			}
@@ -114,9 +120,12 @@ final readonly class FormRuntimeService
 		bool $allowUnknownFields = false,
 	): FormScreenResult {
 		$clientIp = $request->getClientIp() ?? '127.0.0.1';
-		$firewallEnabled = false !== ($spec->spamConfig['firewallStrikesEnabled'] ?? true);
+		$effectiveSpamConfig = null !== $this->spamConfigResolver ?
+			$this->spamConfigResolver->resolve($spec->siteId, $spec->spamConfig) :
+			$spec->spamConfig;
+		$firewallEnabled = false !== ($effectiveSpamConfig['firewallStrikesEnabled'] ?? true);
 
-		if (false !== ($spec->spamConfig['rateLimitEnabled'] ?? true)) {
+		if (false !== ($effectiveSpamConfig['rateLimitEnabled'] ?? true)) {
 			$ipLimit = $this->ipLimiter->create($spec->siteId.':'.$clientIp)->consume();
 			$formLimit = $this->formLimiter->create($spec->siteId.':'.$spec->slug)->consume();
 			if (!$ipLimit->isAccepted() || !$formLimit->isAccepted()) {
@@ -183,13 +192,18 @@ final readonly class FormRuntimeService
 			siteId: $spec->siteId,
 			formId: 0,
 			formSlug: $spec->slug,
-			formSpamConfig: $spec->spamConfig,
+			formSpamConfig: $effectiveSpamConfig,
 			request: $request,
 			normalizedPayload: $validated['normalized'],
 			clientIp: $clientIp,
 			rawSubmissionToken: $rawToken,
 			contentHash: $resolvedHash,
 			ipHash: $ipHash,
+			fieldsSchema: $spec->fieldsSchema,
+			meta: [
+				'commentType' => str_contains($spec->slug, 'comment') ? 'comment' : 'contact-form',
+				'locale' => $request->getLocale(),
+			],
 		);
 
 		$spamResult = $this->spamPipeline->evaluate($context);
@@ -214,12 +228,16 @@ final readonly class FormRuntimeService
 	 */
 	public function recordDuplicateFingerprint(FormSpec $spec, string $contentHash): void
 	{
-		if (false === ($spec->spamConfig['duplicateCheckEnabled'] ?? true) || '' === $contentHash) {
+		$effectiveSpamConfig = null !== $this->spamConfigResolver ?
+			$this->spamConfigResolver->resolve($spec->siteId, $spec->spamConfig) :
+			$spec->spamConfig;
+
+		if (false === ($effectiveSpamConfig['duplicateCheckEnabled'] ?? true) || '' === $contentHash) {
 			return;
 		}
 
-		$window = is_numeric($spec->spamConfig['duplicateWindowSeconds'] ?? null) ?
-			max(1, (int) $spec->spamConfig['duplicateWindowSeconds']) :
+		$window = is_numeric($effectiveSpamConfig['duplicateWindowSeconds'] ?? null) ?
+			max(1, (int) $effectiveSpamConfig['duplicateWindowSeconds']) :
 			600;
 
 		$cacheKey = DuplicateBurstSpamLayer::buildEphemeralCacheKey($spec->siteId, $spec->slug, $contentHash);

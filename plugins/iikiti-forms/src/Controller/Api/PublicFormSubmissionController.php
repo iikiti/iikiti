@@ -16,6 +16,7 @@ use iikiti\CMS\Forms\Spam\FormSpamContext;
 use iikiti\CMS\Forms\Spam\FormSpamLayerResult;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\Forms\Entity\FormDefinition;
 use iikiti\Extension\Forms\Entity\FormSubmission;
 use iikiti\Extension\Forms\Repository\FormDefinitionRepository;
@@ -28,6 +29,8 @@ use iikiti\Extension\Forms\Service\FormQuizGrader;
 use iikiti\Extension\Forms\Service\FormSubmissionTokenService;
 use iikiti\Extension\Forms\Service\FormWebhookDispatcher;
 use iikiti\Extension\Forms\Spam\FormFirewallBridge;
+use iikiti\Extension\Forms\Spam\FormSpamConfigResolver;
+use iikiti\Extension\Forms\Spam\FormSpamIdentifierService;
 use iikiti\Extension\Forms\Spam\FormSpamPipeline;
 use iikiti\Extension\Forms\Webhook\FormWebhookEventProvider;
 use Psr\Container\ContainerInterface;
@@ -80,6 +83,8 @@ final class PublicFormSubmissionController extends AppController
 		private readonly iterable $challengeProviders = [],
 		#[AutowireIterator('iikiti.forms.frontend_config_provider')]
 		private readonly iterable $frontendConfigProviders = [],
+		private readonly ?FormSpamConfigResolver $spamConfigResolver = null,
+		private readonly ?FormSpamIdentifierService $spamIdentifierService = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -94,9 +99,13 @@ final class PublicFormSubmissionController extends AppController
 			return $this->json(['error' => 'Form not found.'], Response::HTTP_NOT_FOUND);
 		}
 
+		$effectiveSpamConfig = null !== $this->spamConfigResolver ?
+			$this->spamConfigResolver->resolve($siteId, $form->getSpamConfig()) :
+			$form->getSpamConfig();
+
 		$challenges = [];
 		foreach ($this->challengeProviders as $provider) {
-			$desc = $provider->getClientDescriptor($siteId, $form->getSpamConfig());
+			$desc = $provider->getClientDescriptor($siteId, $effectiveSpamConfig);
 			if (null !== $desc) {
 				$challenges[] = $desc;
 			}
@@ -176,17 +185,32 @@ final class PublicFormSubmissionController extends AppController
 		$contentHash = hash('sha256', $form->getId().'|'.json_encode($normalized, JSON_UNESCAPED_SLASHES));
 		$ipHash = $this->tokens->hashIp($siteId, $clientIp);
 
+		$effectiveSpamConfig = null !== $this->spamConfigResolver ?
+			$this->spamConfigResolver->resolve($siteId, $form->getSpamConfig()) :
+			$form->getSpamConfig();
+
+		$rawPageUrl = is_string($rawInput['_iikiti_page_url'] ?? null) ? $rawInput['_iikiti_page_url'] : ($request->headers->get('Referer') ?? '');
+		$safePageUrl = '' !== trim($rawPageUrl) ?
+			UriHelper::parseAbsoluteAuthorityUrl($rawPageUrl, ['http', 'https'], allowCredentials: false)?->toAsciiString() :
+			null;
+
 		$spam = $this->spamPipeline->evaluate(new FormSpamContext(
 			siteId: $siteId,
 			formId: (int) $form->getId(),
 			formSlug: $form->getSlug(),
-			formSpamConfig: $form->getSpamConfig(),
+			formSpamConfig: $effectiveSpamConfig,
 			request: $request,
 			normalizedPayload: $normalized,
 			clientIp: $clientIp,
 			rawSubmissionToken: $rawToken,
 			contentHash: $contentHash,
 			ipHash: $ipHash,
+			fieldsSchema: $form->getFieldsSchema(),
+			meta: [
+				'commentType' => 'contact-form',
+				'locale' => $request->getLocale(),
+				'pageUrl' => $safePageUrl,
+			],
 		));
 
 		if (FormSpamLayerResult::ACTION_REJECT === $spam['decision']) {
@@ -225,7 +249,7 @@ final class PublicFormSubmissionController extends AppController
 				setIpHash($ipHash)->
 				setUserAgent($request->headers->get('User-Agent'))->
 				setRefererUrl($request->headers->get('Referer'))->
-				setPageUrl(is_string($rawInput['_iikiti_page_url'] ?? null) ? $rawInput['_iikiti_page_url'] : $request->headers->get('Referer'))->
+				setPageUrl($safePageUrl)->
 				setLocale($request->getLocale())->
 				setSubmitterUserId($creatorId > 0 ? $creatorId : null)->
 				setMetaJson($meta);
@@ -237,6 +261,9 @@ final class PublicFormSubmissionController extends AppController
 		}
 
 		if ($isSpam) {
+			if (null !== $this->spamIdentifierService) {
+				$this->spamIdentifierService->recordFromSubmission($siteId, $submissionId, $normalized, $form->getFieldsSchema(), strictFieldsOnly: true);
+			}
 			$this->webhookDispatcher->dispatch($form, FormWebhookEventProvider::SUBMISSION_MARKED_SPAM, [
 				'submission_id' => $submissionId,
 				'submission_uuid' => $submissionUuid,

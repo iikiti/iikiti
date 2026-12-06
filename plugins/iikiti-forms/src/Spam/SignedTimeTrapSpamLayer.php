@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace iikiti\Extension\Forms\Spam;
 
 use iikiti\CMS\Forms\Spam\FormSpamContext;
+use iikiti\CMS\Forms\Spam\FormSpamLayerDescriptorInterface;
 use iikiti\CMS\Forms\Spam\FormSpamLayerInterface;
 use iikiti\CMS\Forms\Spam\FormSpamLayerResult;
 use iikiti\Extension\Forms\Service\FormSubmissionTokenService;
 
-final readonly class SignedTimeTrapSpamLayer implements FormSpamLayerInterface
+final readonly class SignedTimeTrapSpamLayer implements FormSpamLayerInterface, FormSpamLayerDescriptorInterface
 {
 	public function __construct(
 		private FormSubmissionTokenService $tokens,
@@ -26,6 +27,36 @@ final readonly class SignedTimeTrapSpamLayer implements FormSpamLayerInterface
 	public function getPriority(): int
 	{
 		return 95;
+	}
+
+	#[\Override]
+	public function getLabel(): string
+	{
+		return 'Signed Time Trap';
+	}
+
+	#[\Override]
+	public function getDescription(): string
+	{
+		return 'Verifies signed single-use submission tokens and flags impossibly fast submissions.';
+	}
+
+	#[\Override]
+	public function isRemote(): bool
+	{
+		return false;
+	}
+
+	#[\Override]
+	public function getPluginSlug(): string
+	{
+		return 'iikiti-forms';
+	}
+
+	#[\Override]
+	public function isConfiguredForSite(int $siteId): bool
+	{
+		return true;
 	}
 
 	#[\Override]

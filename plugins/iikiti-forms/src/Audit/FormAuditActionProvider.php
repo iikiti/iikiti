@@ -26,6 +26,9 @@ final readonly class FormAuditActionProvider implements AuditActionProviderInter
 			'form_package_exported',
 			'form_package_imported',
 			'form_submission_imported',
+			'form_spam_settings_updated',
+			'form_spam_identifier_added',
+			'form_spam_identifier_removed',
 		];
 	}
 }

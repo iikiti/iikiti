@@ -133,6 +133,8 @@
             "iikiti\\Extension\\CustomCss\\": "plugins/iikiti-custom-css/src/",
             "iikiti\\Extension\\Forms\\": "plugins/iikiti-forms/src/",
             "iikiti\\Extension\\Captcha\\": "plugins/iikiti-captcha/src/",
+            "iikiti\\Extension\\SpamAkismet\\": "plugins/iikiti-spam-akismet/src/",
+            "iikiti\\Extension\\SpamAkismet\\Migrations\\": "plugins/iikiti-spam-akismet/migrations/",
             "iikiti\\Extension\\FormsAnalytics\\": "plugins/iikiti-forms-analytics/src/",
             "iikiti\\Extension\\FormsPartial\\": "plugins/iikiti-forms-partial/src/",
             "iikiti\\Extension\\FormsZapier\\": "plugins/iikiti-forms-zapier/src/",

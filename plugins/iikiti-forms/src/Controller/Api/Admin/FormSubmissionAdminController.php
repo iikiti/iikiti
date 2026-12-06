@@ -13,9 +13,11 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\Extension\Forms\Entity\FormDefinition;
 use iikiti\Extension\Forms\Entity\FormSubmission;
+use iikiti\Extension\Forms\Message\DispatchSpamFeedback;
 use iikiti\Extension\Forms\Repository\FormDefinitionRepository;
 use iikiti\Extension\Forms\Repository\FormSubmissionRepository;
 use iikiti\Extension\Forms\Service\FormWebhookDispatcher;
+use iikiti\Extension\Forms\Spam\FormSpamIdentifierService;
 use iikiti\Extension\Forms\Webhook\FormWebhookEventProvider;
 use Psr\Container\ContainerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -24,6 +26,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -42,6 +45,8 @@ final class FormSubmissionAdminController extends AppController
 		private readonly FormWebhookDispatcher $webhookDispatcher,
 		private readonly SiteAccessPolicy $siteAccessPolicy,
 		private readonly AuditRecorder $audit,
+		private readonly ?FormSpamIdentifierService $spamIdentifierService = null,
+		private readonly ?MessageBusInterface $messageBus = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -53,21 +58,38 @@ final class FormSubmissionAdminController extends AppController
 			return $denied;
 		}
 		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
-		$criteria = ['siteId' => $siteId];
-		if ('' !== ($status = $request->query->getString('status'))) {
-			$criteria['status'] = $status;
-		}
-		if (($formId = $request->query->getInt('formId')) > 0) {
-			$criteria['formId'] = $formId;
-		}
+		$status = $request->query->getString('status');
+		$excludeStatus = $request->query->getString('excludeStatus');
+		$formId = $request->query->getInt('formId');
 
 		$limit = max(1, min(100, $request->query->getInt('limit', 25)));
 		$offset = max(0, $request->query->getInt('offset', 0));
-		$rows = $this->submissions->findBy($criteria, ['createdAt' => 'DESC'], $limit, $offset);
+
+		$qb = $this->submissions->createQueryBuilder('s')->
+			andWhere('s.siteId = :siteId')->
+			setParameter('siteId', $siteId);
+
+		if ('' !== $status) {
+			$qb->andWhere('s.status = :status')->setParameter('status', $status);
+		} elseif ('' !== $excludeStatus) {
+			$qb->andWhere('s.status != :excludeStatus')->setParameter('excludeStatus', $excludeStatus);
+		}
+		if ($formId > 0) {
+			$qb->andWhere('s.formId = :formId')->setParameter('formId', $formId);
+		}
+
+		$countQb = clone $qb;
+		$total = (int) $countQb->select('COUNT(s.id)')->getQuery()->getSingleScalarResult();
+		/** @var list<FormSubmission> $rows */
+		$rows = $qb->orderBy('s.createdAt', 'DESC')->
+			setMaxResults($limit)->
+			setFirstResult($offset)->
+			getQuery()->
+			getResult();
 
 		return $this->json([
 			'submissions' => array_map(static fn (FormSubmission $s): array => $s->toArray(), $rows),
-			'total' => $this->submissions->count($criteria),
+			'total' => $total,
 		]);
 	}
 
@@ -107,10 +129,23 @@ final class FormSubmissionAdminController extends AppController
 		}
 
 		$oldStatus = $submission->getStatus();
+		if ($oldStatus === $newStatus) {
+			return $this->json(['submission' => $submission->toArray()]);
+		}
+
 		$submission->setStatus($newStatus);
 		$this->entityManager->flush();
 
 		$form = $this->forms->find($submission->getFormId());
+		$fieldsSchema = $form instanceof FormDefinition ? $form->getFieldsSchema() : [];
+		if (FormSubmission::STATUS_SPAM === $newStatus) {
+			$this->spamIdentifierService?->recordFromSubmission($siteId, (int) $submission->getId(), $submission->getPayload(), $fieldsSchema);
+			$this->messageBus?->dispatch(new DispatchSpamFeedback($siteId, (int) $submission->getId(), DispatchSpamFeedback::TYPE_SPAM));
+		} elseif (FormSubmission::STATUS_SPAM === $oldStatus) {
+			$this->spamIdentifierService?->removeForSubmission($siteId, (int) $submission->getId());
+			$this->messageBus?->dispatch(new DispatchSpamFeedback($siteId, (int) $submission->getId(), DispatchSpamFeedback::TYPE_HAM));
+		}
+
 		if ($form instanceof FormDefinition) {
 			$user = $this->getUser();
 			$this->webhookDispatcher->dispatch($form, FormWebhookEventProvider::SUBMISSION_STATUS_CHANGED, [
@@ -124,7 +159,7 @@ final class FormSubmissionAdminController extends AppController
 			], (int) $submission->getId());
 		}
 
-		$this->audit->record(sprintf('Changed form submission #%d status from %s to %s', $id, $oldStatus, $newStatus), 'form_submission_status_changed', 'form_submissions', $id);
+		$this->audit->record(sprintf('Changed form submission #%d status from %s to %s', $id, $oldStatus, $newStatus), 'form_submission_status_changed', 'form_submissions', $id, siteId: $siteId);
 
 		return $this->json(['submission' => $submission->toArray()]);
 	}
@@ -136,7 +171,7 @@ final class FormSubmissionAdminController extends AppController
 			return $denied;
 		}
 		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
-		$this->audit->record(sprintf('Exported form submissions CSV for site #%d', $siteId), 'form_submission_exported', 'form_submissions', null);
+		$this->audit->record(sprintf('Exported form submissions CSV for site #%d', $siteId), 'form_submission_exported', 'form_submissions', null, siteId: $siteId);
 		$criteria = ['siteId' => $siteId];
 		if (($formId = $request->query->getInt('formId')) > 0) {
 			$criteria['formId'] = $formId;
@@ -187,7 +222,7 @@ final class FormSubmissionAdminController extends AppController
 		}
 		$this->entityManager->remove($submission);
 		$this->entityManager->flush();
-		$this->audit->record(sprintf('Deleted form submission #%d', $id), 'form_submission_deleted', 'form_submissions', $id);
+		$this->audit->record(sprintf('Deleted form submission #%d', $id), 'form_submission_deleted', 'form_submissions', $id, siteId: $siteId);
 
 		return $this->json(['deleted' => true]);
 	}

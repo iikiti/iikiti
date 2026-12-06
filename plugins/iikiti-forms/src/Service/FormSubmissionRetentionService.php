@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\Extension\Forms\Repository\FormDefinitionRepository;
+use iikiti\Extension\Forms\Spam\FormSpamIdentifierService;
 
 /**
  * Enforces privacy/law-compliance retention policies: deletes expired spam,
@@ -20,6 +21,7 @@ final readonly class FormSubmissionRetentionService
 		private DatabaseTableNameResolver $tableNames,
 		private FormDefinitionRepository $forms,
 		private ?AuditRecorder $auditRecorder = null,
+		private ?FormSpamIdentifierService $spamIdentifierService = null,
 	) {
 	}
 
@@ -88,6 +90,8 @@ final readonly class FormSubmissionRetentionService
 				}
 			}
 		}
+
+		$this->spamIdentifierService?->pruneOrphaned($siteId, 180, $dryRun);
 
 		if (!$dryRun) {
 			$totalDeleted = $spamDeleted + $expiredDeleted;
