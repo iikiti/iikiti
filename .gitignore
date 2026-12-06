@@ -53,3 +53,5 @@ bun.lock
 /config/secrets/
 !/config/secrets/*list.php
 !/config/secrets/*public.php
+
+/.antigravity/
