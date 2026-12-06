@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Profiler;
 
+use iikiti\CMS\Kernel;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\ResponseFragmentFormat;
 use iikiti\CMS\Telemetry\RuntimeMetricsSinkInterface;
@@ -11,12 +12,20 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\DataCollector\DataCollector;
+use Symfony\Component\HttpKernel\KernelInterface;
 use Uri\Rfc3986\Uri;
 
 /** Profiler data for Fiber HTTP requests, API calls and composed controller responses. */
 final class AsyncResponseDataCollector extends DataCollector implements RuntimeMetricsSinkInterface
 {
 	private const SENSITIVE_QUERY_COMPONENTS = ['token', 'auth', 'authorization', 'authentication', 'password', 'passwd', 'secret', 'signature', 'sig', 'key', 'credential', 'credentials', 'csrf', 'session'];
+	private const MAX_REMOTE_TIMING_REQUESTS = 64;
+	private const MAX_REMOTE_TIMINGS_PER_REQUEST = 32;
+
+	public function __construct(
+		private readonly ?KernelInterface $kernel = null,
+	) {
+	}
 
 	public function getName(): string
 	{
@@ -106,7 +115,78 @@ final class AsyncResponseDataCollector extends DataCollector implements RuntimeM
 		$data['async_used'] = [] !== ($data['fiber_groups'] ?? []) || (int) ($data['http_requests'] ?? 0) > 0;
 		$data['dom_document_reused'] = $response instanceof DomHtmlResponse;
 		$data['response_path_used'] = $data['async_used'] || $data['dom_document_reused'] || [] !== ($data['compositions'] ?? []);
+		if ($this->kernel instanceof Kernel) {
+			$data['plugin_boot'] = $this->kernel->getPluginBootMetrics();
+		}
 		$this->data = $data;
+	}
+
+	/**
+	 * @param list<mixed> $timings
+	 */
+	public function recordRemoteTimings(string $path, ?string $context, array $timings): void
+	{
+		$data = $this->currentData();
+		$existing = is_array($data['remote_timings'] ?? null) ? $data['remote_timings'] : [];
+		if (count($existing) >= self::MAX_REMOTE_TIMING_REQUESTS) {
+			return;
+		}
+
+		$normalized = [];
+		foreach ($timings as $entry) {
+			if (count($normalized) >= self::MAX_REMOTE_TIMINGS_PER_REQUEST) {
+				break;
+			}
+			if (!is_array($entry)) {
+				continue;
+			}
+			$name = $entry['name'] ?? null;
+			$category = $entry['category'] ?? 'default';
+			$duration = $entry['duration_ms'] ?? null;
+			if (!is_string($name) || '' === trim($name) || !is_numeric($duration)) {
+				continue;
+			}
+			$durationFloat = (float) $duration;
+			if (!is_finite($durationFloat) || $durationFloat < 0.0) {
+				continue;
+			}
+			$normalized[] = [
+				'name' => substr(preg_replace('/[\x00-\x1F\x7F]+/', ' ', $name) ?? '', 0, 128),
+				'category' => is_string($category) && '' !== trim($category) ? substr(preg_replace('/[\x00-\x1F\x7F]+/', ' ', $category) ?? '', 0, 64) : 'default',
+				'duration_ms' => round($durationFloat, 3),
+			];
+		}
+
+		$existing[] = [
+			'path' => substr(preg_replace('/[\x00-\x1F\x7F]+/', ' ', $path) ?? '', 0, 256),
+			'context' => is_string($context) && '' !== trim($context) ? substr(preg_replace('/[\x00-\x1F\x7F]+/', ' ', $context) ?? '', 0, 256) : null,
+			'timings' => $normalized,
+		];
+		$data['remote_timings'] = $existing;
+		$this->data = $data;
+	}
+
+	/** @return array{duration_ms:float,cached:bool,count:int}|null */
+	public function getPluginBootMetrics(): ?array
+	{
+		$boot = $this->currentData()['plugin_boot'] ?? null;
+		if (!is_array($boot)) {
+			return null;
+		}
+
+		return [
+			'duration_ms' => is_numeric($boot['duration_ms'] ?? null) ? (float) $boot['duration_ms'] : 0.0,
+			'cached' => (bool) ($boot['cached'] ?? false),
+			'count' => is_int($boot['count'] ?? null) ? $boot['count'] : 0,
+		];
+	}
+
+	/** @return list<array{path:string,context:?string,timings:list<array{name:string,category:string,duration_ms:float}>}> */
+	public function getRemoteTimings(): array
+	{
+		$timings = $this->currentData()['remote_timings'] ?? [];
+
+		return array_values(is_array($timings) ? $timings : []);
 	}
 
 	public function isAsyncUsed(): bool

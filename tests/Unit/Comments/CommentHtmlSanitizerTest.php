@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace iikiti\Tests\Unit\Comments;
+namespace iikiti\CMS\Tests\Unit\Comments;
 
 use iikiti\Extension\Comments\Sanitize\CommentHtmlSanitizer;
 use PHPUnit\Framework\TestCase;

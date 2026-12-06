@@ -174,8 +174,9 @@ final readonly class PublicPageRenderController
 	{
 		$this->assertPublicRenderAccess($request);
 		$preview = $this->resolvePreviewContext($request, $tokenId, countView: true);
+		$inlineMain = '1' === (string) $request->query->get('_iikiti_inline_main');
 		$renderRequest = $this->renderRequest($request, '/_preview/'.$tokenId);
-		$runner = fn (): array => $this->pageRendering->renderPreviewManifest($renderRequest, $preview);
+		$runner = fn (): array => $this->pageRendering->renderPreviewManifest($renderRequest, $preview, inlineMain: $inlineMain);
 		$manifest = null !== $preview->previewAt && null !== $this->publishedContext ?
 			$this->publishedContext->runAsOf($preview->previewAt, $runner) :
 			$runner();
@@ -305,6 +306,7 @@ final readonly class PublicPageRenderController
 		}
 		$uri = $scheme.'://'.$host.$path;
 		$query = $request->query->all();
+		unset($query['_iikiti_inline_main']);
 		if ($stripFragmentParameters) {
 			unset($query['_iikiti_fragment_id'], $query['_iikiti_render_revision']);
 		}
@@ -329,8 +331,9 @@ final readonly class PublicPageRenderController
 
 	private function manifest(Request $request, string $path, ?DbObject $page = null, bool $home = false, bool $stripByPathParam = false): JsonResponse
 	{
+		$inlineMain = '1' === (string) $request->query->get('_iikiti_inline_main');
 		$renderRequest = $this->renderRequest($request, $path, stripByPathParam: $stripByPathParam);
-		$manifest = $this->pageRendering->renderManifest($renderRequest, $page, $home);
+		$manifest = $this->pageRendering->renderManifest($renderRequest, $page, $home, inlineMain: $inlineMain);
 		$restricted = null !== $page ? $this->isRestrictedPage($page) : $this->isCurrentSiteIntranet();
 		$manifest['restricted'] = $restricted;
 		$snapshot = $this->requestCacheTags?->snapshot();

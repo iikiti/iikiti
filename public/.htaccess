@@ -12,6 +12,31 @@ DirectoryIndex index.php
     AddType text/javascript .mjs
 </IfModule>
 
+# Compress text-based HTTP responses (prefer Brotli, fall back to gzip).
+# Excludes already-compressed formats such as woff/woff2 and raster images.
+<IfModule mod_brotli.c>
+    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/javascript application/javascript application/json application/xml text/xml image/svg+xml font/ttf font/otf application/vnd.ms-fontobject
+    <IfModule mod_headers.c>
+        Header merge Vary Accept-Encoding
+    </IfModule>
+</IfModule>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json application/xml text/xml image/svg+xml font/ttf font/otf application/vnd.ms-fontobject
+    <IfModule mod_headers.c>
+        Header merge Vary Accept-Encoding
+    </IfModule>
+</IfModule>
+
+# Immutable caching for content-hashed build assets (excludes un-hashed files such as /build/images/favicon.png).
+<IfModule mod_headers.c>
+    <If "%{REQUEST_URI} =~ m#^/build/.*\.[0-9a-f]{8}\.(js|mjs|css|woff2?|png|jpe?g|webp|avif|svg)$#">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+    <If "%{REQUEST_URI} =~ m#^/build/(?:esm/)?(?:entrypoints|manifest|importmap)\.json$#">
+        Header set Cache-Control "no-cache"
+    </If>
+</IfModule>
+
 # By default, Apache does not evaluate symbolic links if you did not enable this
 # feature in your server configuration. Uncomment the following line if you
 # install assets as symlinks or if you experience problems related to symlinks

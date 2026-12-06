@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Plugin;
 
+use iikiti\CMS\Event\Listener\DynamicDiscriminatorMapListener;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Process\Process;
@@ -30,12 +31,14 @@ class PluginContainerRebuilder
 		#[Autowire('%iikiti.plugin.auto_rebuild%')]
 		private readonly bool $enabled = true,
 		private readonly ?LoggerInterface $logger = null,
+		private readonly ?DynamicDiscriminatorMapListener $discriminatorListener = null,
 	) {
 	}
 
 	public function schedule(): void
 	{
 		$this->scheduled = true;
+		$this->invalidateBootCaches();
 	}
 
 	/**
@@ -63,6 +66,7 @@ class PluginContainerRebuilder
 	public function rebuild(): bool
 	{
 		$this->lastRebuildSuccessful = true;
+		$this->invalidateBootCaches();
 
 		if (!$this->enabled) {
 			return false;
@@ -89,5 +93,19 @@ class PluginContainerRebuilder
 		}
 
 		return true;
+	}
+
+	private function invalidateBootCaches(): void
+	{
+		$baseCacheDir = $this->projectDir.'/var/cache/'.$this->environment;
+		foreach ([$baseCacheDir.'/iikiti_plugin_boot.php', $baseCacheDir.'/consumer/iikiti_plugin_boot.php'] as $path) {
+			if (is_file($path)) {
+				@unlink($path);
+			}
+			if (function_exists('opcache_invalidate')) {
+				@opcache_invalidate($path, true);
+			}
+		}
+		$this->discriminatorListener?->invalidateRetainedDiscriminatorCache();
 	}
 }

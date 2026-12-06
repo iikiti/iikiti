@@ -7,6 +7,7 @@ namespace iikiti\CMS\Registry;
 use Doctrine\Persistence\ManagerRegistry;
 use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Profiler\ProfilerTimer;
 use iikiti\CMS\Security\GuestApiTokenManager;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -37,6 +38,7 @@ class SiteRegistry
 		#[Autowire('%public_page_render_via_api%')]
 		private readonly bool $publicPageRenderViaApi = false,
 		?RouteContextClassifier $routeClassifier = null,
+		private readonly ?ProfilerTimer $timer = null,
 	) {
 		$this->routeClassifier = $routeClassifier ?? new RouteContextClassifier();
 		self::initialize();
@@ -61,6 +63,13 @@ class SiteRegistry
 		static::$siteStack = new \SplStack();
 		static::$initialized = true;
 		static::$populated = false;
+		if (null !== $this->timer) {
+			$this->timer->measure('iikiti.site_registry.populate', function (): void {
+				static::populate($this->requestStack, $this->registry, $this->guestTokens, $this->applicationRole, $this->publicPageRenderViaApi, $this->routeClassifier);
+			}, 'iikiti.request');
+
+			return;
+		}
 		static::populate($this->requestStack, $this->registry, $this->guestTokens, $this->applicationRole, $this->publicPageRenderViaApi, $this->routeClassifier);
 	}
 

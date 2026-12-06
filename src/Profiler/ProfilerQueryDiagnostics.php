@@ -16,6 +16,7 @@ final readonly class ProfilerQueryDiagnostics
 	public const SIGNATURE_HEADER = 'X-IIKITI-Profiler-Query-Signature';
 
 	private const MAX_QUERIES_PER_RESPONSE = 50;
+	private const MAX_TIMINGS_PER_RESPONSE = 32;
 	private const MAX_RESPONSE_BYTES = 65_536;
 	private const MAX_SQL_BYTES = 8192;
 
@@ -59,10 +60,11 @@ final readonly class ProfilerQueryDiagnostics
 
 	/**
 	 * @param array<string,list<array<string,mixed>>> $queriesByConnection
+	 * @param list<array<string,mixed>>               $timings
 	 *
-	 * @return array{queries:list<array{connection:string,sql:string,params:array<mixed>,types:array<mixed>,execution_ms:float}>,omitted:int,context:?string}
+	 * @return array{queries:list<array{connection:string,sql:string,params:array<mixed>,types:array<mixed>,execution_ms:float}>,omitted:int,context:?string,timings:list<array{name:string,category:string,duration_ms:float}>}
 	 */
-	public function snapshot(array $queriesByConnection, ?string $context = null): array
+	public function snapshot(array $queriesByConnection, ?string $context = null, array $timings = []): array
 	{
 		$queries = [];
 		$omitted = 0;
@@ -96,10 +98,33 @@ final readonly class ProfilerQueryDiagnostics
 			}
 		}
 
+		$boundedTimings = [];
+		foreach ($timings as $timing) {
+			if (count($boundedTimings) >= self::MAX_TIMINGS_PER_RESPONSE) {
+				break;
+			}
+			$name = $timing['name'] ?? null;
+			$category = $timing['category'] ?? 'default';
+			$duration = $timing['duration_ms'] ?? null;
+			if (!is_string($name) || '' === trim($name) || !is_numeric($duration)) {
+				continue;
+			}
+			$durationFloat = (float) $duration;
+			if (!is_finite($durationFloat) || $durationFloat < 0.0) {
+				continue;
+			}
+			$boundedTimings[] = [
+				'name' => substr($name, 0, 128),
+				'category' => is_string($category) && '' !== trim($category) ? substr($category, 0, 64) : 'default',
+				'duration_ms' => round($durationFloat, 3),
+			];
+		}
+
 		return [
 			'queries' => $queries,
 			'omitted' => $omitted,
 			'context' => $this->normalizeContext($context),
+			'timings' => $boundedTimings,
 		];
 	}
 

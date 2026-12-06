@@ -1,6 +1,8 @@
 parameters:
     iikiti_cache.strategy: '%env(string:CACHE_STRATEGY)%'
     iikiti_cache.default_ttl: '%env(int:CACHE_DATABASE_TTL)%'
+    iikiti_cache.bootstrap_ttl_default: 3600
+    iikiti_cache.bootstrap_ttl: '%env(int:default:iikiti_cache.bootstrap_ttl_default:CACHE_BOOTSTRAP_TTL)%'
     iikiti_cache.rendered_fragment_ttl: '%env(int:CACHE_RENDERED_FRAGMENT_TTL)%'
     iikiti_cache.enabled: '%env(bool:CACHE_DATABASE_ENABLED)%'
     iikiti_cache.batch_route_pattern: '%env(string:CACHE_DATABASE_BATCH_PATTERN)%'

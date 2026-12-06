@@ -102,6 +102,7 @@ class SiteRepository extends ObjectRepository
 			'operation' => 'findByDomain',
 			'domain' => $domain,
 			'dependentClasses' => [ObjectProperty::class],
+			'options' => ['cacheTTL' => $this->getBootstrapCacheTtl()],
 		]);
 	}
 

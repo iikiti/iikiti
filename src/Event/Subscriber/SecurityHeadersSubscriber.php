@@ -23,6 +23,8 @@ final readonly class SecurityHeadersSubscriber implements EventSubscriberInterfa
 		private LoggerInterface $logger,
 		#[Autowire('%application_role%')]
 		private string $applicationRole,
+		#[Autowire('%kernel.environment%')]
+		private string $environment = 'prod',
 	) {
 	}
 
@@ -34,6 +36,9 @@ final readonly class SecurityHeadersSubscriber implements EventSubscriberInterfa
 	public function onKernelResponse(ResponseEvent $event): void
 	{
 		$request = $event->getRequest();
+		if ('dev' === $this->environment && $this->isProfilerRequest($request)) {
+			return;
+		}
 		$internal = RemoteResponseHeaderResolver::PATH === $request->getPathInfo();
 		if ($internal && 'consumer' === $this->applicationRole) {
 			return;
@@ -64,5 +69,25 @@ final readonly class SecurityHeadersSubscriber implements EventSubscriberInterfa
 			}
 			$event->setResponse(new Response('Response header configuration unavailable.', Response::HTTP_SERVICE_UNAVAILABLE, ['Cache-Control' => 'no-store']));
 		}
+	}
+
+	private function isProfilerRequest(\Symfony\Component\HttpFoundation\Request $request): bool
+	{
+		$route = $request->attributes->get('_route');
+		if (is_string($route) && (
+			'_profiler' === $route ||
+			str_starts_with($route, '_profiler_') ||
+			'_wdt' === $route ||
+			str_starts_with($route, '_wdt_')
+		)) {
+			return true;
+		}
+
+		$path = $request->getPathInfo();
+
+		return '/_profiler' === $path ||
+			str_starts_with($path, '/_profiler/') ||
+			'/_wdt' === $path ||
+			str_starts_with($path, '/_wdt/');
 	}
 }

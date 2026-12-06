@@ -10,6 +10,7 @@ use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Object\UserGroup;
+use iikiti\CMS\Profiler\ProfilerTimer;
 use iikiti\CMS\Telemetry\RuntimeMetrics;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -33,6 +34,7 @@ final class RenderedFragmentCache
 		private readonly ?LoggerInterface $logger = null,
 		private readonly ?PublishedContentContext $publishedContext = null,
 		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
+		private readonly ?ProfilerTimer $timer = null,
 	) {
 	}
 
@@ -43,6 +45,21 @@ final class RenderedFragmentCache
 	 * @return array{html:string,styles:list<array{id:?string,css:string}>}
 	 */
 	public function remember(array $node, BlockRenderContext $context, string $revision, string $fragmentId, callable $render): array
+	{
+		$run = fn (): array => $this->doRemember($node, $context, $revision, $fragmentId, $render);
+
+		return null !== $this->timer ?
+			$this->timer->measure('iikiti.render.fragment_cache', $run, 'iikiti.render') :
+			$run();
+	}
+
+	/**
+	 * @param array<string,mixed>                                                                            $node
+	 * @param callable(RenderCacheTagCollector):array{html:string,styles:list<array{id:?string,css:string}>} $render
+	 *
+	 * @return array{html:string,styles:list<array{id:?string,css:string}>}
+	 */
+	private function doRemember(array $node, BlockRenderContext $context, string $revision, string $fragmentId, callable $render): array
 	{
 		$scope = $this->scopeFor($node, $context);
 		if (null === $scope) {

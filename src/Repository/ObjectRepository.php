@@ -327,6 +327,11 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		return $this->cacheManager->isCachingEnabled($options);
 	}
 
+	protected function getBootstrapCacheTtl(): int
+	{
+		return $this->cacheManager->getBootstrapTtl();
+	}
+
 	/**
 	 * Resolve the per-query cache TTL from options (null means default).
 	 *

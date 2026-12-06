@@ -10,15 +10,18 @@ use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Web\BlockEditor\PageRenderContribution;
 use iikiti\CMS\Web\BlockEditor\PageRenderContributorInterface;
+use Symfony\Component\Asset\Packages;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Adds Forma-2026 theme body classes when a page renders with the Forma theme active.
+ * Adds Forma-2026 theme body classes and fingerprinted static stylesheet link
+ * when a page renders with the Forma theme active.
  */
 final class Forma2026PageRenderContributor implements PageRenderContributorInterface
 {
 	public function __construct(
 		private readonly ?PluginActivationChecker $activationChecker = null,
+		private readonly ?Packages $assets = null,
 	) {
 	}
 
@@ -38,6 +41,18 @@ final class Forma2026PageRenderContributor implements PageRenderContributorInter
 			return null;
 		}
 
-		return new PageRenderContribution(bodyClasses: ['forma-theme']);
+		$headHtml = [];
+		if (null !== $this->assets) {
+			try {
+				$href = $this->assets->getUrl('build/forma-2026.css');
+				if ('' !== $href) {
+					$headHtml[] = sprintf('<link rel="stylesheet" href="%s">', htmlspecialchars($href, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+				}
+			} catch (\Throwable) {
+				// Asset manifest may not be built yet in isolated test environments.
+			}
+		}
+
+		return new PageRenderContribution(headHtml: $headHtml, bodyClasses: ['forma-theme']);
 	}
 }

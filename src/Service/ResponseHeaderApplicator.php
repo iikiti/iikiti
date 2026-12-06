@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Service;
 
 use iikiti\CMS\Cache\Edge\CspHashModeProcessor;
+use iikiti\CMS\Profiler\ProfilerTimer;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -35,6 +36,7 @@ final readonly class ResponseHeaderApplicator
 		private string $envMode,
 		?CspNonceProvider $nonces = null,
 		?CspHashModeProcessor $cspHashMode = null,
+		private ?ProfilerTimer $timer = null,
 	) {
 		$this->nonces = $nonces ?? new CspNonceProvider();
 		$this->cspHashMode = $cspHashMode ?? new CspHashModeProcessor();
@@ -42,6 +44,17 @@ final readonly class ResponseHeaderApplicator
 
 	/** @param array<string,array{name:string,action:string,value?:string}> $rules */
 	public function apply(Request $request, Response $response, array $rules, string $siteMode): void
+	{
+		if (null !== $this->timer) {
+			$this->timer->measure('iikiti.security_headers.apply', fn () => $this->doApply($request, $response, $rules, $siteMode), 'security');
+
+			return;
+		}
+		$this->doApply($request, $response, $rules, $siteMode);
+	}
+
+	/** @param array<string,array{name:string,action:string,value?:string}> $rules */
+	private function doApply(Request $request, Response $response, array $rules, string $siteMode): void
 	{
 		$mode = $this->security->effectiveMode($this->envMode, $siteMode, $request->isSecure(), $response->isSuccessful());
 		$nonce = 'on' === $mode ? $this->nonces->getNonce($request) : null;

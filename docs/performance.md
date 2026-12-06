@@ -1,0 +1,80 @@
+# Loading Performance & Profiling Guide
+
+## Repeatable Multi-Regime Benchmarking
+
+Run the local/staging benchmark runner to capture p50/p95 across warm steady-state, periodic `cache.database` TTL expiry, and post-`cache:clear` cold regimes:
+
+```bash
+php tools/perf/benchmark.php --origin=http://iikiti.localhost --warm-runs=10
+```
+
+For production-like baselines, run against an `APP_ENV=prod` host with warm metadata/query caches, reverse-proxy/Apache compression enabled, and no Web Debug Toolbar:
+
+```bash
+php tools/perf/benchmark.php --origin=https://your-site.example --warm-runs=10 --skip-cold
+```
+
+## Symfony Profiler Timing (`Stopwatch`)
+
+`iikiti\CMS\Profiler\ProfilerTimer` wraps Symfony's `Stopwatch` (`@?debug.stopwatch`) and degrades to a direct no-op when `symfony/stopwatch` is not installed (`composer install --no-dev`).
+
+Instrumented `iikiti.*` spans in Symfony's Performance Timeline:
+- `iikiti.doctrine.discriminator_map`, `iikiti.doctrine.discriminator_retained`
+- `iikiti.site_registry.populate`
+- `iikiti.firewall.plugin_authenticators`
+- `iikiti.security_headers.resolve`, `iikiti.security_headers.apply`
+- `iikiti.proxy.resolve_token`, `iikiti.proxy.wave1`, `iikiti.proxy.wave2_fragments`, `iikiti.proxy.compose_document`
+- `iikiti.render.prepare_state`, `iikiti.render.contributors`, `iikiti.render.connected_accounts`, `iikiti.render.template_manifest`, `iikiti.render.template_fragment`, `iikiti.render.template_document`, `iikiti.render.shells`, `iikiti.render.base_layout`, `iikiti.render.fragment_cache`
+- `iikiti.filter.inline_css`, `iikiti.filter.inline_js`, `iikiti.filter.custom_responses`, `iikiti.filter.flush_dom`
+
+In `dev`, `AsyncResponseDataCollector` also records `Kernel::getPluginBootMetrics()` and bounded HMAC-authenticated remote API subrequest `timings` from `/api/public/render/*`.
+
+## Site-Aware Post-Deploy Cache Warmup
+
+Repository cache keys include the active `site_id` and `PublishedContentContext` (`live` vs `unfiltered`). After `cache:clear` or deployment (before opening traffic), run:
+
+```bash
+php bin/console iikiti:cache:warm
+# Optional: also issue anonymous homepage smoke GETs per site
+php bin/console iikiti:cache:warm --http-origin=https://your-site.example
+```
+
+## Cache TTLs & Optional Backends
+
+- `CACHE_DATABASE_TTL=300` (default content queries)
+- `CACHE_BOOTSTRAP_TTL=3600` (stable bootstrap queries: `Site::findByDomain`, `Application`, `Template`, `Shell`, `ResponseHeaderResolver`, `ConnectedAccountHeadTagContributor`, all invalidated immediately on ORM writes)
+- `cache.database` does not enable `tags: true` (invalidation uses per-entity generation numbers); `cache.rendered_fragments` retains `tags: true`.
+- For multi-worker production deployments, consider configuring `cache.app` with `cache.adapter.redis` or `cache.adapter.apcu` in `config/packages/cache.yaml`.
+
+## PostgreSQL Index & Partition Notes
+
+- `object_properties` carries composite indexes `idx_object_properties_object_name (object_id, name)` and `idx_object_properties_name_object (name, object_id)` (migration `Version20261206130000`).
+- `objects` uses LIST-per-site / RANGE-per-quarter partitioning. In local dev, `pg_stat_user_indexes` reported 588 total indexes across `objects*` partitions (508 with `idx_scan = 0` under light dev traffic). Keep the partition topology intact and only drop redundant subtype indexes via a reversible migration after auditing `pg_stat_user_indexes` under representative production traffic.
+
+## PHP-FPM / OPcache / Xdebug Recommendations (Host Config)
+
+The workspace contains >22,000 PHP files (`src/`, `plugins/`, `vendor/`, `var/cache/`). Recommended `php.ini` / PHP-FPM settings:
+
+```ini
+opcache.enable=1
+opcache.max_accelerated_files=32531
+opcache.interned_strings_buffer=32
+opcache.memory_consumption=256
+realpath_cache_size=8192K
+realpath_cache_ttl=600
+; Production only:
+opcache.validate_timestamps=0
+
+; Disable always-on Xdebug in PHP-FPM (use trigger mode if needed):
+xdebug.mode=off
+```
+
+In development, consider Monolog `rotating_file` to prevent `var/log/dev.log` from growing unbounded.
+
+## Optional Shared-Page Edge Caching (`edge_cache`) Rollout Checklist
+
+When deploying behind a CDN, Varnish, or reverse shared cache (see `docs/edge-caching.md`):
+1. Verify CSP hash mode (`CspHashModeProcessor`) and cookie-free anonymous responses.
+2. Confirm query-string allowlists, consent/GPC behavior, publication purge webhooks, and authenticated/preview bypass.
+3. Enable `edge_cache` per anonymous public site and monitor CDN hit ratio / origin offload.
+4. If no shared cache sits in front of PHP, leave `edge_cache` disabled rather than setting browser `max-age` on dynamic HTML.

@@ -4,36 +4,6 @@
 	import { findScreenByPath, getRouteId } from '$lib/router';
 	import AdminLayout from '$components/AdminLayout.svelte';
 	import DashboardRoute from './routes/Dashboard.svelte';
-	import UsersRoute from './routes/Users.svelte';
-	import UserGroupsRoute from './routes/UserGroups.svelte';
-	import RolesRoute from './routes/Roles.svelte';
-	import ApplicationsRoute from './routes/Applications.svelte';
-	import SitesRoute from './routes/Sites.svelte';
-	import AssetsRoute from './routes/Assets.svelte';
-	import BatchesRoute from './routes/Batches.svelte';
-	import SchedulesRoute from './routes/Schedules.svelte';
-	import SiteTransferRoute from './routes/SiteTransfer.svelte';
-	import PagesRoute from './routes/Pages.svelte';
-	import TaxonomiesRoute from './routes/Taxonomies.svelte';
-	import MenusRoute from './routes/Menus.svelte';
-	import ContentTypesRoute from './routes/ContentTypes.svelte';
-	import CustomContentEntriesRoute from './routes/CustomContentEntries.svelte';
-	import ContentRevisionsRoute from './routes/ContentRevisions.svelte';
-	import ReusableBlocksRoute from './routes/ReusableBlocks.svelte';
-	import TemplatesRoute from './routes/Templates.svelte';
-	import LayoutsRoute from './routes/Layouts.svelte';
-	import SearchReplaceRoute from './routes/SearchReplace.svelte';
-	import WorkflowDefinitionsRoute from './routes/WorkflowDefinitions.svelte';
-	import WorkflowTasksRoute from './routes/WorkflowTasks.svelte';
-	import EditorialPublishingRoute from './routes/EditorialPublishing.svelte';
-	import SiteGroupsRoute from './routes/SiteGroups.svelte';
-	import AuditLogRoute from './routes/AuditLog.svelte';
-	import FirewallRoute from './routes/Firewall.svelte';
-	import PluginsRoute from './routes/Plugins.svelte';
-	import PluginStoreRoute from './routes/PluginStore.svelte';
-	import SearchIndexesRoute from './routes/SearchIndexes.svelte';
-	import SearchFiltersRoute from './routes/SearchFilters.svelte';
-	import SearchSiteGroupsRoute from './routes/SearchSiteGroups.svelte';
 	import GenericListPage from './routes/GenericListPage.svelte';
 	import GenericDetailPage from './routes/GenericDetailPage.svelte';
 	import GenericFormPage from './routes/GenericFormPage.svelte';
@@ -69,36 +39,39 @@
 	 */
 	const CORE_COMPONENTS: Record<string, any> = {
 		Dashboard: DashboardRoute,
-		Users: UsersRoute,
-		UserGroups: UserGroupsRoute,
-		Roles: RolesRoute,
-		Applications: ApplicationsRoute,
-		Sites: SitesRoute,
-		Assets: AssetsRoute,
-		Batches: BatchesRoute,
-		Schedules: SchedulesRoute,
-		SiteTransfer: SiteTransferRoute,
-		Pages: PagesRoute,
-		Taxonomies: TaxonomiesRoute,
-		Menus: MenusRoute,
-		ContentTypes: ContentTypesRoute,
-		CustomContentEntries: CustomContentEntriesRoute,
-		ContentRevisions: ContentRevisionsRoute,
-		ReusableBlocks: ReusableBlocksRoute,
-		Templates: TemplatesRoute,
-		Layouts: LayoutsRoute,
-		SearchReplace: SearchReplaceRoute,
-		WorkflowDefinitions: WorkflowDefinitionsRoute,
-		WorkflowTasks: WorkflowTasksRoute,
-		EditorialPublishing: EditorialPublishingRoute,
-		SiteGroups: SiteGroupsRoute,
-		AuditLog: AuditLogRoute,
-		Plugins: PluginsRoute,
-		PluginStore: PluginStoreRoute,
-		SearchIndexes: SearchIndexesRoute,
-		SearchFilters: SearchFiltersRoute,
-		SearchSiteGroups: SearchSiteGroupsRoute,
-		Firewall: FirewallRoute,
+	};
+
+	const CORE_COMPONENT_LOADERS: Record<string, () => Promise<{ default: any }>> = {
+		Users: () => import('./routes/Users.svelte'),
+		UserGroups: () => import('./routes/UserGroups.svelte'),
+		Roles: () => import('./routes/Roles.svelte'),
+		Applications: () => import('./routes/Applications.svelte'),
+		Sites: () => import('./routes/Sites.svelte'),
+		Assets: () => import('./routes/Assets.svelte'),
+		Batches: () => import('./routes/Batches.svelte'),
+		Schedules: () => import('./routes/Schedules.svelte'),
+		SiteTransfer: () => import('./routes/SiteTransfer.svelte'),
+		Pages: () => import('./routes/Pages.svelte'),
+		Taxonomies: () => import('./routes/Taxonomies.svelte'),
+		Menus: () => import('./routes/Menus.svelte'),
+		ContentTypes: () => import('./routes/ContentTypes.svelte'),
+		CustomContentEntries: () => import('./routes/CustomContentEntries.svelte'),
+		ContentRevisions: () => import('./routes/ContentRevisions.svelte'),
+		ReusableBlocks: () => import('./routes/ReusableBlocks.svelte'),
+		Templates: () => import('./routes/Templates.svelte'),
+		Layouts: () => import('./routes/Layouts.svelte'),
+		SearchReplace: () => import('./routes/SearchReplace.svelte'),
+		WorkflowDefinitions: () => import('./routes/WorkflowDefinitions.svelte'),
+		WorkflowTasks: () => import('./routes/WorkflowTasks.svelte'),
+		EditorialPublishing: () => import('./routes/EditorialPublishing.svelte'),
+		SiteGroups: () => import('./routes/SiteGroups.svelte'),
+		AuditLog: () => import('./routes/AuditLog.svelte'),
+		Plugins: () => import('./routes/Plugins.svelte'),
+		PluginStore: () => import('./routes/PluginStore.svelte'),
+		SearchIndexes: () => import('./routes/SearchIndexes.svelte'),
+		SearchFilters: () => import('./routes/SearchFilters.svelte'),
+		SearchSiteGroups: () => import('./routes/SearchSiteGroups.svelte'),
+		Firewall: () => import('./routes/Firewall.svelte'),
 	};
 
 	// Match against the pathname only so dynamic-id screens (e.g.
@@ -113,14 +86,19 @@
 			return NotFoundRoute;
 		}
 
-		// Plugin-provided custom component (loaded via dynamic import)
-		if (screen.bundle && componentCache[screen.path]) {
+		// Plugin-provided or lazy core component (loaded via dynamic import)
+		if (componentCache[screen.path]) {
 			return componentCache[screen.path];
 		}
 
-		// Core static component resolved by name
+		// Eager core component resolved by name
 		if (!screen.bundle && screen.component && CORE_COMPONENTS[screen.component]) {
 			return CORE_COMPONENTS[screen.component];
+		}
+
+		// Lazy core component still loading
+		if (!screen.bundle && screen.component && CORE_COMPONENT_LOADERS[screen.component]) {
+			return LoadingRoute;
 		}
 
 		// Generic metadata-driven component based on screen type
@@ -139,22 +117,36 @@
 	});
 
 	let componentErrors = $state<Record<string, boolean>>({});
+	const inFlightLoads = new Set<string>();
 
 	async function resolveScreen(screen: AdminScreen): Promise<void> {
-		if (!screen.bundle || !screen.component) {
+		if (!screen.component) {
 			return;
 		}
 
-		if (componentCache[screen.path] || componentErrors[screen.path]) {
+		if (componentCache[screen.path] || componentErrors[screen.path] || inFlightLoads.has(screen.path)) {
 			return;
 		}
 
+		inFlightLoads.add(screen.path);
 		try {
+			if (!screen.bundle) {
+				const loader = CORE_COMPONENT_LOADERS[screen.component];
+				if (!loader) {
+					return;
+				}
+				const mod = await loader();
+				componentCache[screen.path] = mod.default;
+				return;
+			}
+
 			const mod = await import(/* webpackIgnore: true */ screen.bundle);
 			componentCache[screen.path] = mod[screen.component];
 		} catch {
 			componentErrors[screen.path] = true;
 			componentCache[screen.path] = null;
+		} finally {
+			inFlightLoads.delete(screen.path);
 		}
 	}
 
@@ -165,6 +157,8 @@
 	}
 
 	async function refreshNavigation(): Promise<void> {
+		componentCache = {};
+		componentErrors = {};
 		try {
 			menu = await api.getMenu();
 		} catch {
@@ -217,10 +211,11 @@
 		};
 	});
 
-	// When the path changes, kick off the dynamic import for custom screens
+	// When the path changes, kick off dynamic imports for lazy core and plugin screens
 	$effect(() => {
 		const screen = currentScreen;
-		if (screen && screen.bundle && !componentCache[screen.path] && !componentErrors[screen.path]) {
+		const isLazy = Boolean(screen && (screen.bundle || (screen.component && CORE_COMPONENT_LOADERS[screen.component])));
+		if (screen && isLazy && !componentCache[screen.path] && !componentErrors[screen.path]) {
 			resolveScreen(screen);
 		}
 	});
@@ -248,7 +243,7 @@
 			}} />
 		{:else if CurrentComponent === GenericFormPage || CurrentComponent === GenericDetailPage}
 			<CurrentComponent {api} {debug} screen={currentScreen} id={currentId} />
-		{:else if CurrentComponent === AuditLogRoute}
+		{:else if currentScreen?.component === 'AuditLog' && CurrentComponent !== LoadingRoute}
 			<CurrentComponent {api} {debug} {currentPath} id={currentId} />
 		{:else}
 			<CurrentComponent {api} {debug} screen={currentScreen} />

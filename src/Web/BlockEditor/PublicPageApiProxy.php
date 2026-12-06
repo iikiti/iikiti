@@ -13,6 +13,7 @@ use iikiti\CMS\Async\Promise;
 use iikiti\CMS\Cache\Tag\EdgeCacheMetadata;
 use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Filters\InlineAssetMinificationOptions;
+use iikiti\CMS\Profiler\ProfilerTimer;
 use iikiti\CMS\Registry\RouteContextClassifier;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
@@ -24,6 +25,7 @@ use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Web\Template\HttpErrorPageRenderer;
 use Jimbo2150\CssIndexedDom\IndexedHtmlDocument;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -48,6 +50,9 @@ final readonly class PublicPageApiProxy
 		private ?TargetPathStorage $targetPathStorage = null,
 		private ?IntranetLoginRedirectResolver $loginRedirectResolver = null,
 		private ?RequestCacheTagCollector $requestCacheTags = null,
+		private ?ProfilerTimer $timer = null,
+		#[Autowire('%public_page_inline_main%')]
+		private bool $inlineMain = false,
 	) {
 		$this->routeClassifier = $routeClassifier ?? new RouteContextClassifier();
 	}
@@ -159,7 +164,9 @@ final readonly class PublicPageApiProxy
 			// Preview requests must ALWAYS authenticate as GuestApiUser (never forward session/user tokens).
 			$tokenInfo = $previewMode ?
 				['token' => $guestToken, 'from_session_cache' => false] :
-				$this->resolveApiToken($request, $siteHost, $guestToken, $forceTokenRefresh);
+				(null !== $this->timer ?
+					$this->timer->measure('iikiti.proxy.resolve_token', fn (): array => $this->resolveApiToken($request, $siteHost, $guestToken, $forceTokenRefresh), 'iikiti.proxy') :
+					$this->resolveApiToken($request, $siteHost, $guestToken, $forceTokenRefresh));
 			$apiToken = $tokenInfo['token'];
 			$rawQuery = array_merge($request->query->all(), $extraQuery);
 			$baseQuery = [];
@@ -173,10 +180,26 @@ final readonly class PublicPageApiProxy
 					));
 				}
 			}
-			$mainQuery = $baseQuery;
-			$mainQuery['_iikiti_fragment_id'] = '@main';
-			$bootstrap = $this->tasks->runUntil([
-				'manifest' => function (FiberHttpClient $http) use ($path, $apiToken, $headers, $baseQuery): array {
+			unset($baseQuery['_iikiti_inline_main']);
+			$manifestQuery = $baseQuery;
+			$wave1Tasks = [];
+			if ($this->inlineMain) {
+				$manifestQuery['_iikiti_inline_main'] = '1';
+				$wave1Tasks['manifest'] = function (FiberHttpClient $http) use ($path, $apiToken, $headers, $manifestQuery): array {
+					return $this->api->requestAsync(
+						$http,
+						'GET',
+						$path.'/manifest',
+						$apiToken,
+						query: $manifestQuery,
+						headers: $headers,
+						collectDoctrineQueries: true,
+					);
+				};
+			} else {
+				$mainQuery = $baseQuery;
+				$mainQuery['_iikiti_fragment_id'] = '@main';
+				$wave1Tasks['manifest'] = function (FiberHttpClient $http) use ($path, $apiToken, $headers, $baseQuery): array {
 					return $this->api->requestAsync(
 						$http,
 						'GET',
@@ -186,8 +209,8 @@ final readonly class PublicPageApiProxy
 						headers: $headers,
 						collectDoctrineQueries: true,
 					);
-				},
-				'main' => function (FiberHttpClient $http) use ($path, $apiToken, $headers, $mainQuery): array {
+				};
+				$wave1Tasks['main'] = function (FiberHttpClient $http) use ($path, $apiToken, $headers, $mainQuery): array {
 					return $this->api->requestAsync(
 						$http,
 						'GET',
@@ -197,8 +220,12 @@ final readonly class PublicPageApiProxy
 						headers: $headers,
 						collectDoctrineQueries: true,
 					);
-				},
-			], static fn (array $_results, array $errors): bool => [] !== $errors, 5.0);
+				};
+			}
+			$runWave1 = fn (): array => $this->tasks->runUntil($wave1Tasks, static fn (array $_results, array $errors): bool => [] !== $errors, 5.0);
+			$bootstrap = null !== $this->timer ?
+				$this->timer->measure('iikiti.proxy.wave1', $runWave1, 'iikiti.proxy') :
+				$runWave1();
 			$rawManifest = $bootstrap['manifest'] ?? null;
 			$manifest = $this->normalizeManifest($rawManifest);
 			if (null === $manifest) {
@@ -224,24 +251,36 @@ final readonly class PublicPageApiProxy
 					break;
 				}
 			}
+			$resolvedMain = false;
 			if (null !== $mainDescriptor) {
-				$mainFragment = $this->normalizeFragmentResult($bootstrap['main'] ?? null, $manifest['editor_mode']);
-				if (null === $mainFragment) {
-					return new Response('', Response::HTTP_BAD_GATEWAY);
+				$rawMain = null;
+				if ($this->inlineMain) {
+					if (is_array($rawManifest) && array_key_exists('main_fragment', $rawManifest)) {
+						$rawMain = $rawManifest['main_fragment'];
+					}
+				} else {
+					$rawMain = $bootstrap['main'] ?? null;
 				}
-				if (!$mainFragment['found'] ||
-					$mainFragment['id'] !== $mainDescriptor['id'] ||
-					$mainFragment['revision'] !== $manifest['revision']) {
-					throw new BusinessApiException(Response::HTTP_CONFLICT);
+				if (null !== $rawMain || !$this->inlineMain) {
+					$mainFragment = $this->normalizeFragmentResult($rawMain, $manifest['editor_mode']);
+					if (null === $mainFragment) {
+						return new Response('', Response::HTTP_BAD_GATEWAY);
+					}
+					if (!$mainFragment['found'] ||
+						$mainFragment['id'] !== $mainDescriptor['id'] ||
+						$mainFragment['revision'] !== $manifest['revision']) {
+						throw new BusinessApiException(Response::HTTP_CONFLICT);
+					}
+					$renderedFragments[$mainDescriptor['slot']] = $mainFragment;
+					$resolvedMain = true;
 				}
-				$renderedFragments[$mainDescriptor['slot']] = $mainFragment;
 			}
 
 			$remainingFragments = array_values(array_filter(
 				$manifest['fragments'],
-				static fn (array $fragment): bool => null === $mainDescriptor || $fragment['slot'] !== $mainDescriptor['slot'],
+				static fn (array $fragment): bool => !$resolvedMain || $fragment['slot'] !== $mainDescriptor['slot'],
 			));
-			$renderedFragments = $this->fetchRemainingFragments(
+			$runWave2 = fn (): array => $this->fetchRemainingFragments(
 				$path,
 				$apiToken,
 				$headers,
@@ -251,8 +290,13 @@ final readonly class PublicPageApiProxy
 				$renderedFragments,
 				$extraQuery,
 			);
+			$renderedFragments = null !== $this->timer ?
+				$this->timer->measure('iikiti.proxy.wave2_fragments', $runWave2, 'iikiti.proxy') :
+				$runWave2();
 
-			$document = $this->composeDocument($manifest, $renderedFragments, $siteHost);
+			$document = null !== $this->timer ?
+				$this->timer->measure('iikiti.proxy.compose_document', fn (): IndexedHtmlDocument => $this->composeDocument($manifest, $renderedFragments, $siteHost), 'iikiti.proxy') :
+				$this->composeDocument($manifest, $renderedFragments, $siteHost);
 			if (null !== $this->requestCacheTags) {
 				$this->requestCacheTags->merge(EdgeCacheMetadata::fromArray($rawManifest['edge'] ?? null));
 				foreach ($renderedFragments as $renderedFragment) {

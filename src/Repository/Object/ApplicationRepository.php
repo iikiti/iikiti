@@ -53,6 +53,29 @@ class ApplicationRepository extends ObjectRepository
 			'operation' => 'findByIdWithProperties',
 			'id' => (string) $id,
 			'dependentClasses' => [ObjectProperty::class],
+			'options' => ['cacheTTL' => $this->getBootstrapCacheTtl()],
+		]);
+
+		return $results[0] ?? null;
+	}
+
+	/**
+	 * Loads the first Application (ordered by ID ascending) with its properties
+	 * eager-fetched in a single cached query (no LIMIT 1 so the joined OneToMany
+	 * collection is never truncated).
+	 */
+	public function findFirstWithProperties(): ?Application
+	{
+		$qb = $this->createQueryBuilder('o')->
+			leftJoin('o.properties', 'all_props')->
+			addSelect('all_props')->
+			orderBy('o.id', 'ASC');
+
+		/** @var list<Application> $results */
+		$results = $this->_executeAndCache($qb, [
+			'operation' => 'findFirstWithProperties',
+			'dependentClasses' => [ObjectProperty::class],
+			'options' => ['cacheTTL' => $this->getBootstrapCacheTtl()],
 		]);
 
 		return $results[0] ?? null;

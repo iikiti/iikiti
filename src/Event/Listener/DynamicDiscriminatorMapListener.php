@@ -6,6 +6,7 @@ namespace iikiti\CMS\Event\Listener;
 
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\Event\LoadClassMetadataEventArgs;
 use Doctrine\ORM\Events;
@@ -17,12 +18,21 @@ use iikiti\CMS\Entity\Attribute\DbObjectDiscriminator;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\UnknownDbObject;
 use iikiti\CMS\Plugin\DbObjectSubtypeProviderInterface;
+use iikiti\CMS\Profiler\ProfilerTimer;
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
+use Symfony\Contracts\Service\ResetInterface;
 
 #[AsDoctrineListener(event: Events::loadClassMetadata)]
-class DynamicDiscriminatorMapListener
+class DynamicDiscriminatorMapListener implements ResetInterface
 {
+	private const string CACHE_KEY_PREFIX = 'iikiti_retained_discriminators_v1_';
+	private const string CACHE_GEN_KEY = 'iikiti_retained_discriminators_gen_v1';
+
+	/** @var array<string,list<string>> */
+	private array $inProcessRetained = [];
+
 	/**
 	 * @param iterable<DbObjectSubtypeProviderInterface> $subtypeProviders
 	 */
@@ -34,7 +44,33 @@ class DynamicDiscriminatorMapListener
 		#[Autowire('%application_role%')]
 		private readonly string $applicationRole = 'api',
 		private readonly ?DatabaseTableNameResolver $tableNames = null,
+		private readonly ?ProfilerTimer $timer = null,
+		#[Autowire(service: 'cache.app')]
+		private readonly ?CacheItemPoolInterface $cache = null,
+		#[Autowire('%kernel.environment%')]
+		private readonly string $environment = 'prod',
 	) {
+	}
+
+	public function reset(): void
+	{
+		$this->inProcessRetained = [];
+	}
+
+	public function invalidateRetainedDiscriminatorCache(): void
+	{
+		$this->inProcessRetained = [];
+		if (null === $this->cache || 'test' === $this->environment) {
+			return;
+		}
+		try {
+			$item = $this->cache->getItem(self::CACHE_GEN_KEY);
+			$next = ($item->isHit() ? max(1, (int) $item->get()) : 1) + 1;
+			$item->set($next);
+			$this->cache->save($item);
+		} catch (\Throwable) {
+			// Best-effort invalidation.
+		}
 	}
 
 	public function loadClassMetadata(LoadClassMetadataEventArgs $args): void
@@ -46,6 +82,12 @@ class DynamicDiscriminatorMapListener
 		}
 
 		if (!$metadata->isRootEntity()) {
+			return;
+		}
+
+		if (null !== $this->timer) {
+			$this->timer->measure('iikiti.doctrine.discriminator_map', fn () => $this->buildDiscriminatorMap($metadata), 'doctrine');
+
 			return;
 		}
 
@@ -105,7 +147,10 @@ class DynamicDiscriminatorMapListener
 			}
 		}
 
-		foreach ($this->discoverRetainedUnknownDiscriminators($em, $map) as $unknownType) {
+		$unknownTypes = null !== $this->timer ?
+			$this->timer->measure('iikiti.doctrine.discriminator_retained', fn (): array => $this->discoverRetainedUnknownDiscriminators($em, $map), 'doctrine') :
+			$this->discoverRetainedUnknownDiscriminators($em, $map);
+		foreach ($unknownTypes as $unknownType) {
 			if (null === $this->unknownClassGenerator) {
 				break;
 			}
@@ -166,15 +211,43 @@ class DynamicDiscriminatorMapListener
 			return [];
 		}
 
-		$discovered = [];
 		$connection = $em->getConnection();
+		$cacheKey = $this->buildRetainedCacheKey($em, $connection, $knownMap);
+		if (isset($this->inProcessRetained[$cacheKey])) {
+			return $this->inProcessRetained[$cacheKey];
+		}
+
+		$usePersistentCache = null !== $this->cache && 'test' !== $this->environment;
+		if ($usePersistentCache) {
+			try {
+				$item = $this->cache->getItem($cacheKey);
+				if ($item->isHit()) {
+					$cached = $item->get();
+					if (is_array($cached)) {
+						/** @var list<string> $valid */
+						$valid = array_values(array_filter($cached, fn (mixed $v): bool => $this->isValidRetainedDiscriminator($v)));
+						$this->inProcessRetained[$cacheKey] = $valid;
+
+						return $valid;
+					}
+				}
+			} catch (\Throwable) {
+				// Fall through to live discovery.
+			}
+		}
+
+		$discovered = [];
+		$allQueriesSucceeded = true;
 
 		$registryTable = $this->resolveTableName($em, 'plugin_registry');
-		$rows = $this->fetchFirstColumnSafely(
+		$registryResult = $this->fetchFirstColumnSafely(
 			$connection,
 			sprintf('SELECT discriminators FROM %s WHERE discriminators IS NOT NULL', $registryTable),
 		);
-		foreach ($rows as $raw) {
+		if (!$registryResult['ok']) {
+			$allQueriesSucceeded = false;
+		}
+		foreach ($registryResult['rows'] as $raw) {
 			if (!is_string($raw) || '' === $raw) {
 				continue;
 			}
@@ -189,25 +262,90 @@ class DynamicDiscriminatorMapListener
 			}
 		}
 
-		$lookupTable = $this->resolveTableName($em, 'object_lookup');
-		$types = $this->fetchFirstColumnSafely(
-			$connection,
-			sprintf('SELECT DISTINCT type FROM %s WHERE type IS NOT NULL', $lookupTable),
-		);
-		foreach ($types as $type) {
+		// On PostgreSQL, query `objects` directly to avoid the `object_lookup` view join
+		// across object_identity and all partitions; fall back to `object_lookup` for
+		// SchemaTool test databases that only materialize the mapped view/table name.
+		$typesResult = ['ok' => false, 'rows' => []];
+		if ($connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+			$objectsTable = $this->resolveTableName($em, 'objects');
+			$typesResult = $this->fetchFirstColumnSafely(
+				$connection,
+				sprintf('SELECT DISTINCT type FROM %s WHERE type IS NOT NULL', $objectsTable),
+			);
+		}
+		if (!$typesResult['ok']) {
+			$lookupTable = $this->resolveTableName($em, 'object_lookup');
+			$typesResult = $this->fetchFirstColumnSafely(
+				$connection,
+				sprintf('SELECT DISTINCT type FROM %s WHERE type IS NOT NULL', $lookupTable),
+			);
+		}
+		if (!$typesResult['ok']) {
+			$allQueriesSucceeded = false;
+		}
+		foreach ($typesResult['rows'] as $type) {
 			if ($this->isValidRetainedDiscriminator($type) && !isset($knownMap[$type])) {
 				$discovered[$type] = true;
 			}
 		}
 
-		return array_slice(array_keys($discovered), 0, 256);
+		$result = array_slice(array_keys($discovered), 0, 256);
+		if ($allQueriesSucceeded) {
+			$this->inProcessRetained[$cacheKey] = $result;
+			if ($usePersistentCache) {
+				try {
+					$item = $this->cache->getItem($cacheKey);
+					$item->set($result);
+					$item->expiresAfter('dev' === $this->environment ? 300 : 3600);
+					$this->cache->save($item);
+				} catch (\Throwable) {
+					// Best-effort cache write.
+				}
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * @param array<string, string> $knownMap
+	 */
+	private function buildRetainedCacheKey(EntityManager $em, Connection $connection, array $knownMap): string
+	{
+		$gen = 1;
+		if (null !== $this->cache && 'test' !== $this->environment) {
+			try {
+				$item = $this->cache->getItem(self::CACHE_GEN_KEY);
+				if ($item->isHit()) {
+					$gen = max(1, (int) $item->get());
+				} else {
+					$item->set(1);
+					$this->cache->save($item);
+				}
+			} catch (\Throwable) {
+				$gen = 1;
+			}
+		}
+
+		$params = $connection->getParams();
+		$dbName = is_string($params['dbname'] ?? null) ? $params['dbname'] : '';
+		$schema = $this->resolveTableName($em, 'objects');
+		$knownKeys = array_keys($knownMap);
+		sort($knownKeys);
+
+		return self::CACHE_KEY_PREFIX.$gen.'_'.hash('sha256', implode('|', [
+			$this->environment,
+			$dbName,
+			$schema,
+			implode(',', $knownKeys),
+		]));
 	}
 
 	/**
 	 * Executes a speculative metadata discovery query without aborting an active
 	 * SQL transaction on PostgreSQL when the schema has not yet migrated.
 	 *
-	 * @return list<mixed>
+	 * @return array{ok:bool,rows:list<mixed>}
 	 */
 	private function fetchFirstColumnSafely(Connection $connection, string $sql): array
 	{
@@ -226,7 +364,7 @@ class DynamicDiscriminatorMapListener
 				$connection->releaseSavepoint($savepoint);
 			}
 
-			return $rows;
+			return ['ok' => true, 'rows' => $rows];
 		} catch (\Throwable) {
 			if ($useSavepoint && '' !== $savepoint) {
 				try {
@@ -236,7 +374,7 @@ class DynamicDiscriminatorMapListener
 				}
 			}
 
-			return [];
+			return ['ok' => false, 'rows' => []];
 		}
 	}
 
@@ -254,7 +392,7 @@ class DynamicDiscriminatorMapListener
 			return $this->tableNames->resolve($table);
 		}
 
-		if (!$em->getConnection()->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform) {
+		if (!$em->getConnection()->getDatabasePlatform() instanceof PostgreSQLPlatform) {
 			return $table;
 		}
 

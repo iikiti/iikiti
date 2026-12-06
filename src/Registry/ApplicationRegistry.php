@@ -40,6 +40,11 @@ class ApplicationRegistry
 		return null !== $this->__getCurrent();
 	}
 
+	public function findCurrent(): ?Application
+	{
+		return $this->__getCurrent();
+	}
+
 	private function __getCurrent(): ?Application
 	{
 		$siteRep = $this->em->getRepository(Site::class);

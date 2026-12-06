@@ -11,6 +11,7 @@ use iikiti\CMS\Security\TargetPathStorage;
 use iikiti\Extension\MfaWebauthn\MfaWebauthnBundle;
 use iikiti\Extension\MfaWebauthn\Service\WebauthnService;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -32,8 +33,10 @@ use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPasspor
 #[AutoconfigureTag('iikiti.main_firewall_authenticator')]
 final class WebauthnPasskeyAuthenticator extends AbstractAuthenticator
 {
+	/** @param WebauthnService|\Closure():WebauthnService $webauthn */
 	public function __construct(
-		private readonly WebauthnService $webauthn,
+		#[AutowireServiceClosure(WebauthnService::class)]
+		private readonly WebauthnService|\Closure $webauthn,
 		private readonly CsrfTokenManagerInterface $csrfTokens,
 		private readonly TargetPathStorage $targetPathStorage,
 		private readonly UrlGeneratorInterface $urlGenerator,
@@ -43,12 +46,12 @@ final class WebauthnPasskeyAuthenticator extends AbstractAuthenticator
 
 	public function supports(Request $request): bool
 	{
-		if (null !== $this->activationChecker && !$this->activationChecker->isActive(MfaWebauthnBundle::PLUGIN_SLUG)) {
+		if (!$request->isMethod(Request::METHOD_POST) ||
+			'/api/auth/webauthn/login/verify' !== $request->getPathInfo()) {
 			return false;
 		}
 
-		return $request->isMethod(Request::METHOD_POST) &&
-			'/api/auth/webauthn/login/verify' === $request->getPathInfo();
+		return null === $this->activationChecker || $this->activationChecker->isActive(MfaWebauthnBundle::PLUGIN_SLUG);
 	}
 
 	public function authenticate(Request $request): Passport
@@ -74,7 +77,8 @@ final class WebauthnPasskeyAuthenticator extends AbstractAuthenticator
 		}
 
 		try {
-			$result = $this->webauthn->verifyAssertion($assertion, null, $request, true);
+			$webauthn = $this->webauthn instanceof \Closure ? ($this->webauthn)() : $this->webauthn;
+			$result = $webauthn->verifyAssertion($assertion, null, $request, true);
 		} catch (\Throwable $exception) {
 			throw new CustomUserMessageAuthenticationException('Passkey authentication failed.', [], 0, $exception);
 		}

@@ -19,6 +19,7 @@ use iikiti\Extension\SsoOidc\Service\SsoRoleSynchronizer;
 use iikiti\Extension\SsoOidc\Service\SsoUserProvisioner;
 use iikiti\Extension\SsoOidc\SsoOidcBundle;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -39,30 +40,46 @@ use Symfony\Component\Security\Http\SecurityRequestAttributes;
 #[AutoconfigureTag('iikiti.main_firewall_authenticator')]
 final class SsoAuthenticator extends AbstractAuthenticator
 {
+	/**
+	 * @param SsoProviderRepository|\Closure():SsoProviderRepository     $providers
+	 * @param OidcClientService|\Closure():OidcClientService             $oidc
+	 * @param SamlClientService|\Closure():SamlClientService             $saml
+	 * @param SsoUserProvisioner|\Closure():SsoUserProvisioner           $provisioner
+	 * @param SsoRoleSynchronizer|\Closure():SsoRoleSynchronizer         $roleSync
+	 * @param AuditRecorder|\Closure():?AuditRecorder|null               $auditRecorder
+	 * @param SsoGroupSynchronizer|\Closure():?SsoGroupSynchronizer|null $groupSync
+	 */
 	public function __construct(
-		private readonly SsoProviderRepository $providers,
-		private readonly OidcClientService $oidc,
-		private readonly SamlClientService $saml,
-		private readonly SsoUserProvisioner $provisioner,
-		private readonly SsoRoleSynchronizer $roleSync,
+		#[AutowireServiceClosure(SsoProviderRepository::class)]
+		private readonly SsoProviderRepository|\Closure $providers,
+		#[AutowireServiceClosure(OidcClientService::class)]
+		private readonly OidcClientService|\Closure $oidc,
+		#[AutowireServiceClosure(SamlClientService::class)]
+		private readonly SamlClientService|\Closure $saml,
+		#[AutowireServiceClosure(SsoUserProvisioner::class)]
+		private readonly SsoUserProvisioner|\Closure $provisioner,
+		#[AutowireServiceClosure(SsoRoleSynchronizer::class)]
+		private readonly SsoRoleSynchronizer|\Closure $roleSync,
 		private readonly UrlGeneratorInterface $urlGenerator,
 		private readonly TargetPathStorage $targetPathStorage,
 		private readonly ?PluginActivationChecker $activationChecker = null,
-		private readonly ?AuditRecorder $auditRecorder = null,
-		private readonly ?SsoGroupSynchronizer $groupSync = null,
+		#[AutowireServiceClosure(AuditRecorder::class)]
+		private readonly AuditRecorder|\Closure|null $auditRecorder = null,
+		#[AutowireServiceClosure(SsoGroupSynchronizer::class)]
+		private readonly SsoGroupSynchronizer|\Closure|null $groupSync = null,
 	) {
 	}
 
 	public function supports(Request $request): bool
 	{
-		if (null !== $this->activationChecker && !$this->activationChecker->isActive(SsoOidcBundle::PLUGIN_SLUG)) {
+		$path = $request->getPathInfo();
+		$matches = ($request->isMethod(Request::METHOD_GET) && 1 === preg_match('#^/api/auth/sso/oidc/([a-z0-9_-]+)/callback$#', $path)) ||
+			($request->isMethod(Request::METHOD_POST) && 1 === preg_match('#^/api/auth/sso/saml/([a-z0-9_-]+)/acs$#', $path));
+		if (!$matches) {
 			return false;
 		}
 
-		$path = $request->getPathInfo();
-
-		return ($request->isMethod(Request::METHOD_GET) && 1 === preg_match('#^/api/auth/sso/oidc/([a-z0-9_-]+)/callback$#', $path)) ||
-			($request->isMethod(Request::METHOD_POST) && 1 === preg_match('#^/api/auth/sso/saml/([a-z0-9_-]+)/acs$#', $path));
+		return null === $this->activationChecker || $this->activationChecker->isActive(SsoOidcBundle::PLUGIN_SLUG);
 	}
 
 	public function authenticate(Request $request): Passport
@@ -73,7 +90,8 @@ final class SsoAuthenticator extends AbstractAuthenticator
 		$slug = $isOidc ? $oidcMatch[1] : ($samlMatch[1] ?? '');
 
 		$siteId = $this->resolveCurrentSiteId();
-		$provider = $this->providers->findEnabledBySlugForSite($slug, $siteId);
+		$providers = $this->providers instanceof \Closure ? ($this->providers)() : $this->providers;
+		$provider = $providers->findEnabledBySlugForSite($slug, $siteId);
 		if (null === $provider) {
 			throw new CustomUserMessageAuthenticationException('SSO provider is not available.');
 		}
@@ -81,20 +99,26 @@ final class SsoAuthenticator extends AbstractAuthenticator
 		try {
 			if ($isOidc && SsoProvider::PROTOCOL_OIDC === $provider->getProtocol()) {
 				$callbackUrl = $this->urlGenerator->generate('api_auth_sso_oidc_callback', ['slug' => $slug], UrlGeneratorInterface::ABSOLUTE_URL);
-				$assertion = $this->oidc->handleCallback($provider, $request, $callbackUrl);
+				$oidc = $this->oidc instanceof \Closure ? ($this->oidc)() : $this->oidc;
+				$assertion = $oidc->handleCallback($provider, $request, $callbackUrl);
 			} elseif ($isSaml && SsoProvider::PROTOCOL_SAML === $provider->getProtocol()) {
 				$acsUrl = $this->urlGenerator->generate('api_auth_sso_saml_acs', ['slug' => $slug], UrlGeneratorInterface::ABSOLUTE_URL);
 				$metadataUrl = $this->urlGenerator->generate('api_auth_sso_saml_metadata', ['slug' => $slug], UrlGeneratorInterface::ABSOLUTE_URL);
-				$assertion = $this->saml->handleAcs($provider, $request, $acsUrl, $metadataUrl);
+				$saml = $this->saml instanceof \Closure ? ($this->saml)() : $this->saml;
+				$assertion = $saml->handleAcs($provider, $request, $acsUrl, $metadataUrl);
 			} else {
 				throw new \InvalidArgumentException('SSO protocol mismatch for provider.');
 			}
 
-			['user' => $user, 'identity' => $identity] = $this->provisioner->resolveOrProvision($provider, $assertion);
-			$this->roleSync->synchronize($provider, $identity, $user, $assertion, $siteId ?? 0);
-			$this->groupSync?->synchronize($provider, $user, $assertion);
+			$provisioner = $this->provisioner instanceof \Closure ? ($this->provisioner)() : $this->provisioner;
+			['user' => $user, 'identity' => $identity] = $provisioner->resolveOrProvision($provider, $assertion);
+			$roleSync = $this->roleSync instanceof \Closure ? ($this->roleSync)() : $this->roleSync;
+			$roleSync->synchronize($provider, $identity, $user, $assertion, $siteId ?? 0);
+			$groupSync = $this->groupSync instanceof \Closure ? ($this->groupSync)() : $this->groupSync;
+			$groupSync?->synchronize($provider, $user, $assertion);
 		} catch (\Throwable $exception) {
-			$this->auditRecorder?->record(
+			$auditRecorder = $this->auditRecorder instanceof \Closure ? ($this->auditRecorder)() : $this->auditRecorder;
+			$auditRecorder?->record(
 				sprintf('SSO login failed for provider "%s"', $slug),
 				'sso_login_failed',
 				'sso_provider',
@@ -131,7 +155,8 @@ final class SsoAuthenticator extends AbstractAuthenticator
 		$passport->setAttribute(AuthPassportAttributes::MFA_SATISFIED_BY_PRIMARY, $mfaSatisfied);
 		$passport->setAttribute(AuthPassportAttributes::AUTH_PROOFS, $proofs);
 
-		$this->auditRecorder?->record(
+		$auditRecorder = $this->auditRecorder instanceof \Closure ? ($this->auditRecorder)() : $this->auditRecorder;
+		$auditRecorder?->record(
 			sprintf('SSO login succeeded for provider "%s"', $slug),
 			'sso_login_succeeded',
 			'sso_provider',

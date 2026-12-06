@@ -57,6 +57,15 @@ final readonly class BlockRenderContext
 	}
 
 	#[\NoDiscard]
+	public function withCollectors(?CustomCssCollector $customCssCollector, ?RenderCacheTagCollector $renderCacheTags): self
+	{
+		return clone($this, [
+			'customCssCollector' => $customCssCollector,
+			'renderCacheTags' => $renderCacheTags,
+		]);
+	}
+
+	#[\NoDiscard]
 	public function withUseDrafts(bool $useDrafts): self
 	{
 		return clone($this, ['useDrafts' => $useDrafts]);

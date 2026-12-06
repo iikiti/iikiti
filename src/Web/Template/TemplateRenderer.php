@@ -11,6 +11,7 @@ use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Plugin\PluginRegistry;
 use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
+use iikiti\CMS\Profiler\ProfilerTimer;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
 use iikiti\CMS\Telemetry\RuntimeMetrics;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
@@ -57,6 +58,7 @@ final class TemplateRenderer
 		private readonly ?PluginActivationChecker $activationChecker = null,
 		private readonly ?PluginRegistry $pluginRegistry = null,
 		private readonly ?SyncedComponentResolver $syncedComponentResolver = null,
+		private readonly ?ProfilerTimer $timer = null,
 	) {
 	}
 
@@ -128,6 +130,27 @@ final class TemplateRenderer
 	 * @param array<string,mixed>                     $settings
 	 */
 	public function renderIntoDocument(
+		Template $template,
+		BlockRenderContext $context,
+		array $regionTrees,
+		HtmlFragmentComposer $composer,
+		string $pagePlaceholderSelector,
+		array $settings = [],
+		?TemplateResolutionContext $resolutionContext = null,
+	): void {
+		if (null !== $this->timer) {
+			$this->timer->measure('iikiti.render.template_document', fn () => $this->doRenderIntoDocument($template, $context, $regionTrees, $composer, $pagePlaceholderSelector, $settings, $resolutionContext), 'iikiti.render');
+
+			return;
+		}
+		$this->doRenderIntoDocument($template, $context, $regionTrees, $composer, $pagePlaceholderSelector, $settings, $resolutionContext);
+	}
+
+	/**
+	 * @param array<string,list<array<string,mixed>>> $regionTrees
+	 * @param array<string,mixed>                     $settings
+	 */
+	private function doRenderIntoDocument(
 		Template $template,
 		BlockRenderContext $context,
 		array $regionTrees,
@@ -277,6 +300,24 @@ final class TemplateRenderer
 		array $regionTrees,
 		?TemplateResolutionContext $resolutionContext = null,
 	): array {
+		$run = fn (): array => $this->doRenderManifest($template, $context, $regionTrees, $resolutionContext);
+
+		return null !== $this->timer ?
+			$this->timer->measure('iikiti.render.template_manifest', $run, 'iikiti.render') :
+			$run();
+	}
+
+	/**
+	 * @param array<string,list<array<string,mixed>>> $regionTrees
+	 *
+	 * @return array{html:string,revision:string,fragments:list<array<string,mixed>>}
+	 */
+	private function doRenderManifest(
+		Template $template,
+		BlockRenderContext $context,
+		array $regionTrees,
+		?TemplateResolutionContext $resolutionContext = null,
+	): array {
 		$regions = $template->getRegions();
 		$shells = $this->resolveShells($resolutionContext);
 		$revision = $this->renderRevision($template, $context, $regionTrees, $shells);
@@ -406,6 +447,25 @@ final class TemplateRenderer
 	 * @param array<string,list<array<string,mixed>>> $regionTrees
 	 */
 	public function renderFragment(
+		Template $template,
+		BlockRenderContext $context,
+		array $regionTrees,
+		string $kind,
+		string $id,
+		?TemplateResolutionContext $resolutionContext = null,
+		?string $expectedRevision = null,
+	): ?PageFragmentResult {
+		$run = fn (): ?PageFragmentResult => $this->doRenderFragment($template, $context, $regionTrees, $kind, $id, $resolutionContext, $expectedRevision);
+
+		return null !== $this->timer ?
+			$this->timer->measure('iikiti.render.template_fragment', $run, 'iikiti.render') :
+			$run();
+	}
+
+	/**
+	 * @param array<string,list<array<string,mixed>>> $regionTrees
+	 */
+	private function doRenderFragment(
 		Template $template,
 		BlockRenderContext $context,
 		array $regionTrees,
@@ -650,6 +710,20 @@ final class TemplateRenderer
 	 * @return array<string,list<string>>
 	 */
 	private function renderShells(BlockRenderContext $context, array $shells): array
+	{
+		$run = fn (): array => $this->doRenderShells($context, $shells);
+
+		return null !== $this->timer ?
+			$this->timer->measure('iikiti.render.shells', $run, 'iikiti.render') :
+			$run();
+	}
+
+	/**
+	 * @param array<string,list<array<string,mixed>>> $shells
+	 *
+	 * @return array<string,list<string>>
+	 */
+	private function doRenderShells(BlockRenderContext $context, array $shells): array
 	{
 		$byRole = [];
 		foreach ($shells as $role => $roleShells) {

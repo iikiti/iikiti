@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Security;
 
+use iikiti\CMS\Profiler\ProfilerTimer;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -27,20 +28,27 @@ final class PluginMainFirewallAuthenticator extends AbstractAuthenticator
 	public function __construct(
 		#[AutowireIterator('iikiti.main_firewall_authenticator')]
 		private readonly iterable $authenticators = [],
+		private readonly ?ProfilerTimer $timer = null,
 	) {
 	}
 
 	public function supports(Request $request): bool
 	{
-		foreach ($this->authenticators as $authenticator) {
-			if (true === $authenticator->supports($request)) {
-				$request->attributes->set(self::REQUEST_ATTR, $authenticator);
+		$check = function () use ($request): bool {
+			foreach ($this->authenticators as $authenticator) {
+				if (true === $authenticator->supports($request)) {
+					$request->attributes->set(self::REQUEST_ATTR, $authenticator);
 
-				return true;
+					return true;
+				}
 			}
-		}
 
-		return false;
+			return false;
+		};
+
+		return null !== $this->timer ?
+			$this->timer->measure('iikiti.firewall.plugin_authenticators', $check, 'security') :
+			$check();
 	}
 
 	public function authenticate(Request $request): Passport

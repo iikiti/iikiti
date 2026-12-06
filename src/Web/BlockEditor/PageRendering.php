@@ -14,6 +14,7 @@ use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Filters\InlineAssetMinificationOptionsResolver;
 use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
+use iikiti\CMS\Profiler\ProfilerTimer;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Response\Composition\HtmlFragmentComposer;
@@ -64,6 +65,7 @@ final class PageRendering
 		private readonly iterable $settingsContributors = [],
 		private readonly ?EditingModeResolver $editingModeResolver = null,
 		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
+		private readonly ?ProfilerTimer $timer = null,
 	) {
 	}
 
@@ -122,7 +124,7 @@ final class PageRendering
 	}
 
 	/** @return array<string,mixed> */
-	public function renderPreviewManifest(Request $request, PreviewRenderContext $preview): array
+	public function renderPreviewManifest(Request $request, PreviewRenderContext $preview, bool $inlineMain = false): array
 	{
 		$object = 'template' === $preview->objectType || 'site_home' === $preview->objectType ? null : $preview->targetObject;
 		$home = 'site_home' === $preview->objectType;
@@ -141,7 +143,7 @@ final class PageRendering
 			'iikiti_icon_font_paths' => [],
 		]);
 
-		return [
+		$result = [
 			'html' => $html,
 			'styles' => $state['custom_css']->fragments(false),
 			'editor_mode' => false,
@@ -150,6 +152,14 @@ final class PageRendering
 			'fragments' => $manifest['fragments'],
 			'inline_asset_minification' => $this->inlineAssetOptions->resolve($request, $preview->site)->toArray(),
 		];
+		if ($inlineMain) {
+			$inlined = $this->renderInlineMainFragment($state, $manifest, $manifest['revision'], previewMode: true);
+			if (null !== $inlined) {
+				$result['main_fragment'] = $inlined;
+			}
+		}
+
+		return $result;
 	}
 
 	public function renderPreviewFragment(Request $request, PreviewRenderContext $preview, string $kind, string $id, ?string $expectedRevision = null): ?PageFragmentResult
@@ -174,7 +184,7 @@ final class PageRendering
 	 *
 	 * @return array{html:string,styles:list<array{id:?string,css:string}>,editor_mode:bool,revision:string,fragments:list<array{kind:string,id:string,role:string,slot:string}>,inline_asset_minification:array{css_minify:bool,js_minify:bool,js_uglify:bool}}
 	 */
-	public function renderManifest(Request $request, ?DbObject $object = null, bool $home = false): array
+	public function renderManifest(Request $request, ?DbObject $object = null, bool $home = false, bool $inlineMain = false): array
 	{
 		$state = $this->prepareRenderState($request, $object, $home);
 		$manifest = $this->templateRenderer->renderManifest(
@@ -199,7 +209,7 @@ final class PageRendering
 			$this->requestCacheTags?->merge($state['render_context']->renderCacheTags);
 		}
 
-		return [
+		$result = [
 			'html' => $html,
 			'styles' => $state['custom_css']->fragments($state['editor_mode']),
 			'editor_mode' => $state['editor_mode'],
@@ -217,6 +227,74 @@ final class PageRendering
 				$request,
 				SiteRegistry::isInitialized() && SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null,
 			)->toArray(),
+		];
+		if ($inlineMain) {
+			$inlined = $this->renderInlineMainFragment($state, $manifest, $manifest['revision'], previewMode: false);
+			if (null !== $inlined) {
+				$result['main_fragment'] = $inlined;
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Renders `@main` inline using the already-prepared state when the manifest
+	 * contains a `region` descriptor with role `main` (respecting widget-split
+	 * `@main` where no `region` descriptor is emitted). Uses isolated CSS and
+	 * edge-tag collectors so manifest styles are never duplicated.
+	 *
+	 * @param array<string,mixed>                                                    $state
+	 * @param array{html:string,revision:string,fragments:list<array<string,mixed>>} $manifest
+	 *
+	 * @return array<string,mixed>|null
+	 */
+	private function renderInlineMainFragment(array $state, array $manifest, string $revision, bool $previewMode): ?array
+	{
+		$hasMainRegion = false;
+		foreach ($manifest['fragments'] as $fragment) {
+			if (($fragment['kind'] ?? null) === 'region' && ($fragment['role'] ?? null) === 'main') {
+				$hasMainRegion = true;
+				break;
+			}
+		}
+		if (!$hasMainRegion) {
+			return null;
+		}
+
+		/** @var BlockRenderContext $baseContext */
+		$baseContext = $state['render_context'];
+		$mainCss = new CustomCssCollector();
+		$mainTags = new RenderCacheTagCollector();
+		$mainContext = $baseContext->withCollectors($mainCss, $mainTags);
+
+		$fragment = $this->templateRenderer->renderFragment(
+			$state['template'],
+			$mainContext,
+			$state['region_trees'],
+			'region',
+			'@main',
+			$state['resolution_context'],
+			$revision,
+		);
+		if (null === $fragment || false === ($fragment->metadata['found'] ?? true)) {
+			return null;
+		}
+
+		$edge = ($previewMode || $baseContext->editorMode) ?
+			['cacheable' => false, 'tags' => [], 'maxAge' => null] :
+			$mainTags->toEdgeMetadata()->toArray();
+		if (!$previewMode && !$baseContext->editorMode) {
+			$this->requestCacheTags?->merge($mainTags);
+		}
+
+		return [
+			'found' => true,
+			'id' => $fragment->metadata['id'],
+			'revision' => $fragment->metadata['revision'],
+			'html' => $fragment->fragment->html,
+			'styles' => $fragment->fragment->styles,
+			'edge' => $edge,
 		];
 	}
 
@@ -249,16 +327,39 @@ final class PageRendering
 	 *   custom_css:CustomCssCollector,
 	 *   editor_mode:bool,
 	 *   can_edit:bool,
-	 *   config:mixed,
-	 *   site:?Site,
-	 *   object:?DbObject,
-	 *   home:bool,
-	 *   published_page_settings:array<string,mixed>,
-	 *   published_home_settings:array<string,mixed>,
-	 *   scope_classes:list<string>
+	 *   config:array<string,mixed>|null,
+	 *   site:Site|null,
+	 *   object:DbObject|null,
+	 *   scope_classes:list<string>,
+	 *   preview_context?:PreviewRenderContext|null,
 	 * }
 	 */
 	private function prepareRenderState(Request $request, ?DbObject $object, bool $home, bool $includePageStyles = true, bool $forFragment = false, ?PreviewRenderContext $preview = null): array
+	{
+		$run = fn (): array => $this->doPrepareRenderState($request, $object, $home, $includePageStyles, $forFragment, $preview);
+
+		return null !== $this->timer ?
+			$this->timer->measure('iikiti.render.prepare_state', $run, 'iikiti.render') :
+			$run();
+	}
+
+	/**
+	 * @return array{
+	 *   template:Template,
+	 *   resolution_context:TemplateResolutionContext,
+	 *   render_context:BlockRenderContext,
+	 *   region_trees:array<string,list<array<string,mixed>>>,
+	 *   custom_css:CustomCssCollector,
+	 *   editor_mode:bool,
+	 *   can_edit:bool,
+	 *   config:array<string,mixed>|null,
+	 *   site:Site|null,
+	 *   object:DbObject|null,
+	 *   scope_classes:list<string>,
+	 *   preview_context?:PreviewRenderContext|null,
+	 * }
+	 */
+	private function doPrepareRenderState(Request $request, ?DbObject $object, bool $home, bool $includePageStyles = true, bool $forFragment = false, ?PreviewRenderContext $preview = null): array
 	{
 		$site = null !== $preview ? $preview->site : (SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null);
 		$resolutionContext = new TemplateResolutionContext(
@@ -456,6 +557,19 @@ final class PageRendering
 	 */
 	private function baseLayout(Request $request, array $state, array $overrides = []): string
 	{
+		$run = fn (): string => $this->doBaseLayout($request, $state, $overrides);
+
+		return null !== $this->timer ?
+			$this->timer->measure('iikiti.render.base_layout', $run, 'iikiti.render') :
+			$run();
+	}
+
+	/**
+	 * @param array<string,mixed> $state
+	 * @param array<string,mixed> $overrides
+	 */
+	private function doBaseLayout(Request $request, array $state, array $overrides = []): string
+	{
 		$config = $state['config'];
 		$previewContext = $state['preview_context'] ?? null;
 		$pageLocale = $this->publicLocale($request);
@@ -489,40 +603,47 @@ final class PageRendering
 		$jsonBlocks = [];
 		$extraTemplateVars = [];
 		$contributorState = $state;
-		foreach ($this->renderContributors as $contributor) {
-			$contribution = $contributor->contribute(
-				$request,
-				$state['site'],
-				$state['object'],
-				$state['template'],
-				(bool) $state['editor_mode'],
-				$contributorState,
-			);
-			if (null === $contribution) {
-				continue;
-			}
-			if (null !== $contribution->title && '' !== trim($contribution->title)) {
-				$context['doc']['title'] = $contribution->title;
-			}
-			array_push($headHtml, ...$contribution->headHtml);
-			array_push($bodyClasses, ...$contribution->bodyClasses);
-			array_push($bodyBefore, ...$contribution->bodyBefore);
-			array_push($bodyAfter, ...$contribution->bodyAfter);
-			foreach ($contribution->jsonBlocks as $blockId => $payload) {
-				if (is_string($payload)) {
-					$jsonBlocks[$blockId] = $payload;
-				} else {
-					$jsonBlocks[$blockId] = json_encode(
-						$payload,
-						JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT,
-					);
+		$runContributors = function () use ($request, $state, &$contributorState, &$context, &$headHtml, &$bodyClasses, &$bodyBefore, &$bodyAfter, &$jsonBlocks, &$extraTemplateVars): void {
+			foreach ($this->renderContributors as $contributor) {
+				$contribution = $contributor->contribute(
+					$request,
+					$state['site'],
+					$state['object'],
+					$state['template'],
+					(bool) $state['editor_mode'],
+					$contributorState,
+				);
+				if (null === $contribution) {
+					continue;
 				}
+				if (null !== $contribution->title && '' !== trim($contribution->title)) {
+					$context['doc']['title'] = $contribution->title;
+				}
+				array_push($headHtml, ...$contribution->headHtml);
+				array_push($bodyClasses, ...$contribution->bodyClasses);
+				array_push($bodyBefore, ...$contribution->bodyBefore);
+				array_push($bodyAfter, ...$contribution->bodyAfter);
+				foreach ($contribution->jsonBlocks as $blockId => $payload) {
+					if (is_string($payload)) {
+						$jsonBlocks[$blockId] = $payload;
+					} else {
+						$jsonBlocks[$blockId] = json_encode(
+							$payload,
+							JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT,
+						);
+					}
+				}
+				foreach ($contribution->templateVars as $key => $value) {
+					$extraTemplateVars[$key] = $value;
+					$contributorState[$key] = $value;
+				}
+				$contributorState['body_before'] = $bodyBefore;
 			}
-			foreach ($contribution->templateVars as $key => $value) {
-				$extraTemplateVars[$key] = $value;
-				$contributorState[$key] = $value;
-			}
-			$contributorState['body_before'] = $bodyBefore;
+		};
+		if (null !== $this->timer) {
+			$this->timer->measure('iikiti.render.contributors', $runContributors, 'iikiti.render');
+		} else {
+			$runContributors();
 		}
 
 		$context['iikiti_head_html'] = $headHtml;

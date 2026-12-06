@@ -3,6 +3,8 @@ parameters:
     application_role: '%env(default:application_role_default:APPLICATION_ROLE)%'
     public_page_render_via_api_default: false
     public_page_render_via_api: '%env(bool:default:public_page_render_via_api_default:PUBLIC_PAGE_RENDER_VIA_API)%'
+    public_page_inline_main_default: false
+    public_page_inline_main: '%env(bool:default:public_page_inline_main_default:PUBLIC_PAGE_INLINE_MAIN)%'
     inline_css_minify_default: true
     inline_css_minify: '%env(bool:default:inline_css_minify_default:INLINE_CSS_MINIFY)%'
     inline_js_minify_default: true
@@ -234,7 +236,13 @@ services:
     # profile.getCollector('iikiti.database_cache') (getName()). dev/test only.
     iikiti\CMS\Profiler\DatabaseCacheDataCollector: ~
 
-    iikiti\CMS\Profiler\AsyncResponseDataCollector: ~
+    iikiti\CMS\Profiler\ProfilerTimer:
+        arguments:
+            $stopwatch: '@?debug.stopwatch'
+
+    iikiti\CMS\Profiler\AsyncResponseDataCollector:
+        arguments:
+            $kernel: '@kernel'
 
     # Tabless collector; its safe request snapshot is rendered inside Security.
     # Subscribe to firewall events only where the profiler is enabled.
@@ -405,11 +413,15 @@ when@dev:
             arguments:
                 $debugDataHolder: '@doctrine.debug_data_holder'
                 $profiler: '@profiler'
+                $timer: '@iikiti\CMS\Profiler\ProfilerTimer'
+                $stopwatch: '@?debug.stopwatch'
+                $kernel: '@kernel'
 
         iikiti\CMS\Api\BusinessApiClient:
             autowire: true
             arguments:
                 $symfonyProfiler: '@profiler'
+                $asyncProfiler: '@iikiti\CMS\Profiler\AsyncResponseDataCollector'
 
         iikiti\CMS\Profiler\FirewallDataCollector:
             autowire: true

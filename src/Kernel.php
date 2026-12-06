@@ -62,6 +62,22 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 
 	private bool $pluginsDiscovered = false;
 
+	private float $pluginBootDurationMs = 0.0;
+
+	private bool $pluginBootCached = false;
+
+	/**
+	 * @return array{duration_ms:float,cached:bool,count:int}
+	 */
+	public function getPluginBootMetrics(): array
+	{
+		return [
+			'duration_ms' => round($this->pluginBootDurationMs, 3),
+			'cached' => $this->pluginBootCached,
+			'count' => count($this->discoveredPlugins),
+		];
+	}
+
 	/**
 	 * Load configurations.
 	 */
@@ -236,8 +252,11 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 		}
 	}
 
+	private const string PLUGIN_BOOT_CACHE_FILE = 'iikiti_plugin_boot.php';
+
 	/**
 	 * Discover active plugins once per kernel boot, tolerating broken plugins.
+	 * Uses a compiled PHP boot cache file for OPcache-backed fast startup.
 	 */
 	private function discoverPlugins(): void
 	{
@@ -245,6 +264,18 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 			return;
 		}
 		$this->pluginsDiscovered = true;
+		$startedAt = hrtime(true);
+
+		$cacheFile = $this->getCacheDir().'/'.self::PLUGIN_BOOT_CACHE_FILE;
+		$loaded = $this->tryLoadPluginBootCache($cacheFile);
+		if (null !== $loaded) {
+			$this->discoveredPlugins = $loaded;
+			$this->pluginErrors = [];
+			$this->pluginBootCached = true;
+			$this->pluginBootDurationMs = (hrtime(true) - $startedAt) / 1_000_000;
+
+			return;
+		}
 
 		$loader = new PluginLoader(
 			$this->getProjectDir(),
@@ -254,11 +285,172 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 		try {
 			$this->discoveredPlugins = $loader->discover();
 			$this->pluginErrors = $loader->getErrors();
+			if ([] === $this->pluginErrors) {
+				$this->writePluginBootCache($cacheFile, $this->discoveredPlugins);
+			}
 		} catch (\Throwable $exception) {
 			// A single broken plugin must never take down the host site. Record
 			// the problem so admins can see it, and boot without the plugins.
 			$this->discoveredPlugins = [];
 			$this->pluginErrors = array_merge($this->pluginErrors, [$exception->getMessage()]);
+		} finally {
+			$this->pluginBootDurationMs = (hrtime(true) - $startedAt) / 1_000_000;
 		}
+	}
+
+	/**
+	 * @return list<array{manifest: PluginManifest, path: string, installInfo: PluginInstallInfo, allowReservedNamespace: bool}>|null
+	 */
+	private function tryLoadPluginBootCache(string $cacheFile): ?array
+	{
+		if (!is_file($cacheFile)) {
+			return null;
+		}
+
+		try {
+			$cached = require $cacheFile;
+			if (!is_array($cached) || !is_array($cached['plugins'] ?? null)) {
+				return null;
+			}
+
+			// Skip filesystem fingerprint checks only in non-debug prod builds.
+			if ($this->debug || 'prod' !== $this->environment) {
+				$fingerprint = $cached['fingerprint'] ?? null;
+				if (!is_array($fingerprint) || !$this->matchesPluginBootFingerprint($fingerprint)) {
+					return null;
+				}
+			}
+
+			$plugins = [];
+			foreach ($cached['plugins'] as $entry) {
+				if (!is_array($entry) ||
+					!is_array($entry['manifest'] ?? null) ||
+					!is_string($entry['path'] ?? null) ||
+					!is_array($entry['installInfo'] ?? null)) {
+					return null;
+				}
+				$manifest = PluginManifest::fromArray($entry['manifest']);
+				$installInfo = PluginInstallInfo::fromArray($entry['installInfo']);
+				$path = $entry['path'];
+				$plugins[] = [
+					'manifest' => $manifest,
+					'path' => $path,
+					'installInfo' => $installInfo,
+					'allowReservedNamespace' => (bool) ($entry['allowReservedNamespace'] ?? false),
+				];
+			}
+
+			foreach ($plugins as $plugin) {
+				PluginAutoloader::registerPlugin($plugin['manifest'], $plugin['path']);
+			}
+
+			return $plugins;
+		} catch (\Throwable) {
+			return null;
+		}
+	}
+
+	/**
+	 * @param list<array{manifest: PluginManifest, path: string, installInfo: PluginInstallInfo, allowReservedNamespace: bool}> $plugins
+	 */
+	private function writePluginBootCache(string $cacheFile, array $plugins): void
+	{
+		$cacheDir = dirname($cacheFile);
+		if (!is_dir($cacheDir) && !@mkdir($cacheDir, 0o775, true) && !is_dir($cacheDir)) {
+			return;
+		}
+
+		$serialized = [];
+		$files = [];
+		foreach ($plugins as $plugin) {
+			$path = $plugin['path'];
+			$resolvedPath = realpath($path);
+			$realPath = false !== $resolvedPath ? $resolvedPath : $path;
+			$manifestPath = $path.'/'.PluginManifest::FILENAME;
+			$installInfoPath = $path.'/'.PluginLoader::INSTALL_INFO_FILE;
+			$files[$path] = [
+				'real' => $realPath,
+				'manifest_mtime' => is_file($manifestPath) ? (int) filemtime($manifestPath) : 0,
+				'install_mtime' => is_file($installInfoPath) ? (int) filemtime($installInfoPath) : 0,
+			];
+			$serialized[] = [
+				'manifest' => $plugin['manifest']->toArray(),
+				'path' => $path,
+				'installInfo' => $plugin['installInfo']->toArray(),
+				'allowReservedNamespace' => $plugin['allowReservedNamespace'],
+			];
+		}
+
+		$builtinDir = $this->getProjectDir().'/'.PluginLoader::BUILTIN_DIR;
+		$activeDir = $this->getProjectDir().'/'.PluginLoader::ACTIVE_DIR;
+		$payload = [
+			'fingerprint' => [
+				'builtin_dir_mtime' => is_dir($builtinDir) ? (int) filemtime($builtinDir) : 0,
+				'active_dir_mtime' => is_dir($activeDir) ? (int) filemtime($activeDir) : 0,
+				'files' => $files,
+			],
+			'plugins' => $serialized,
+		];
+
+		$tmp = @tempnam($cacheDir, 'iikiti_plugin_boot_');
+		if (false === $tmp) {
+			return;
+		}
+		$content = "<?php\n\ndeclare(strict_types=1);\n\nreturn ".var_export($payload, true).";\n";
+		if (false === @file_put_contents($tmp, $content)) {
+			@unlink($tmp);
+
+			return;
+		}
+		@chmod($tmp, 0o664);
+		if (!@rename($tmp, $cacheFile)) {
+			@unlink($tmp);
+
+			return;
+		}
+		if (function_exists('opcache_invalidate')) {
+			@opcache_invalidate($cacheFile, true);
+		}
+	}
+
+	/**
+	 * @param array<string,mixed> $fingerprint
+	 */
+	private function matchesPluginBootFingerprint(array $fingerprint): bool
+	{
+		$builtinDir = $this->getProjectDir().'/'.PluginLoader::BUILTIN_DIR;
+		$activeDir = $this->getProjectDir().'/'.PluginLoader::ACTIVE_DIR;
+		$builtinMtime = is_dir($builtinDir) ? (int) filemtime($builtinDir) : 0;
+		$activeMtime = is_dir($activeDir) ? (int) filemtime($activeDir) : 0;
+		if (($fingerprint['builtin_dir_mtime'] ?? null) !== $builtinMtime ||
+			($fingerprint['active_dir_mtime'] ?? null) !== $activeMtime) {
+			return false;
+		}
+
+		$files = $fingerprint['files'] ?? null;
+		if (!is_array($files)) {
+			return false;
+		}
+
+		foreach ($files as $path => $meta) {
+			if (!is_string($path) || !is_array($meta)) {
+				return false;
+			}
+			$resolved = realpath($path);
+			$real = false !== $resolved ? $resolved : $path;
+			if (($meta['real'] ?? null) !== $real) {
+				return false;
+			}
+			$manifestPath = $path.'/'.PluginManifest::FILENAME;
+			$installInfoPath = $path.'/'.PluginLoader::INSTALL_INFO_FILE;
+			$manifestMtime = is_file($manifestPath) ? (int) filemtime($manifestPath) : 0;
+			$installMtime = is_file($installInfoPath) ? (int) filemtime($installInfoPath) : 0;
+			if (($meta['manifest_mtime'] ?? null) !== $manifestMtime ||
+				($meta['install_mtime'] ?? null) !== $installMtime) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 }

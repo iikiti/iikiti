@@ -9,6 +9,7 @@ use iikiti\CMS\Filters\HtmlFilter;
 use iikiti\CMS\Filters\InlineCssFilter;
 use iikiti\CMS\Filters\InlineJavaScriptFilter;
 use iikiti\CMS\Filters\ResponseFilterInterface;
+use iikiti\CMS\Profiler\ProfilerTimer;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -36,6 +37,7 @@ class OutputParser implements EventSubscriberInterface
 		private readonly ?InlineJavaScriptFilter $inlineJavaScriptFilter = null,
 		#[AutowireIterator('iikiti.cms.response_filter')]
 		iterable $responseFilters = [],
+		private readonly ?ProfilerTimer $timer = null,
 	) {
 		$filters = [];
 		foreach ($responseFilters as $filter) {
@@ -83,14 +85,39 @@ class OutputParser implements EventSubscriberInterface
 		$request->attributes->set(AbstractFilter::DEFER_HTML_SAVE_ATTRIBUTE, true);
 		try {
 			HtmlFilter::filterHtml($event, $this->stopwatch);
-			$this->inlineCssFilter?->filter($event);
-			$this->inlineJavaScriptFilter?->filter($event);
-			foreach ($this->responseFilters as $responseFilter) {
-				$responseFilter->filter($event);
+			if (null !== $this->inlineCssFilter) {
+				if (null !== $this->timer) {
+					$this->timer->measure('iikiti.filter.inline_css', fn () => $this->inlineCssFilter->filter($event), 'iikiti.filter');
+				} else {
+					$this->inlineCssFilter->filter($event);
+				}
+			}
+			if (null !== $this->inlineJavaScriptFilter) {
+				if (null !== $this->timer) {
+					$this->timer->measure('iikiti.filter.inline_js', fn () => $this->inlineJavaScriptFilter->filter($event), 'iikiti.filter');
+				} else {
+					$this->inlineJavaScriptFilter->filter($event);
+				}
+			}
+			if ([] !== $this->responseFilters) {
+				$runCustom = function () use ($event): void {
+					foreach ($this->responseFilters as $responseFilter) {
+						$responseFilter->filter($event);
+					}
+				};
+				if (null !== $this->timer) {
+					$this->timer->measure('iikiti.filter.custom_responses', $runCustom, 'iikiti.filter');
+				} else {
+					$runCustom();
+				}
 			}
 		} finally {
 			$request->attributes->remove(AbstractFilter::DEFER_HTML_SAVE_ATTRIBUTE);
-			AbstractFilter::flushHtmlDocument($event);
+			if (null !== $this->timer) {
+				$this->timer->measure('iikiti.filter.flush_dom', static fn () => AbstractFilter::flushHtmlDocument($event), 'iikiti.filter');
+			} else {
+				AbstractFilter::flushHtmlDocument($event);
+			}
 		}
 
 		foreach (static::$filters as $filter) {

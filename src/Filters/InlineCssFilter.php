@@ -17,7 +17,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
 final class InlineCssFilter extends AbstractFilter
 {
-	private const string CACHE_PREFIX = 'inline_css_min_v2_';
+	private const string CACHE_PREFIX = 'inline_css_min_v3_';
 	private const int CACHE_TTL_SECONDS = 86_400;
 	private const int MAX_CACHEABLE_BYTES = 262_144;
 
@@ -64,7 +64,7 @@ final class InlineCssFilter extends AbstractFilter
 		if ($canCache) {
 			try {
 				$siteId = SiteRegistry::isInitialized() && SiteRegistry::hasCurrent() ?
-					(string) SiteRegistry::getCurrent()->getId() :
+					(string) (SiteRegistry::getCurrent()->getId() ?? 0) :
 					'0';
 				$cacheItem = $this->cache->getItem(self::CACHE_PREFIX.$siteId.'_'.hash('sha256', $source));
 				if ($cacheItem->isHit()) {
@@ -121,7 +121,7 @@ final class InlineCssFilter extends AbstractFilter
 		try {
 			$stylesheet = CSSStyleSheet::parse($source);
 			if ([] !== $stylesheet->getParseErrors()) {
-				return null;
+				return $this->minifyWithSafeFallback($source);
 			}
 
 			return CSSRenderer::render($stylesheet, new CSSRenderOptions(
@@ -136,9 +136,39 @@ final class InlineCssFilter extends AbstractFilter
 				},
 			));
 		} catch (\Throwable) {
-			return null;
+			return $this->minifyWithSafeFallback($source);
 		} finally {
 			restore_error_handler();
+		}
+	}
+
+	/**
+	 * Locked-down MatthiasMullie\Minify\CSS fallback for modern CSS selectors
+	 * (e.g. `:where(...)`, `:has(...)`) when php-css-typed-om fails.
+	 * Disables all local file/import loading to prevent LFI.
+	 */
+	private function minifyWithSafeFallback(string $source): ?string
+	{
+		try {
+			$minifier = new class extends \MatthiasMullie\Minify\CSS {
+				protected function canImportFile($path): bool
+				{
+					return false;
+				}
+
+				protected function canImportByPath($path): bool
+				{
+					return false;
+				}
+			};
+			$minifier->setMaxImportSize(0);
+			$minifier->setImportExtensions([]);
+			$minifier->add($source);
+			$minified = $minifier->minify();
+
+			return '' !== $minified && self::isSafeInlineStyle($minified) ? $minified : null;
+		} catch (\Throwable) {
+			return null;
 		}
 	}
 }

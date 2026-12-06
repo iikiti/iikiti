@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace iikiti\Tests\Unit\Forms;
+namespace iikiti\CMS\Tests\Unit\Forms;
 
 use iikiti\CMS\Forms\Spam\FormSpamContext;
 use iikiti\CMS\Forms\Spam\FormSpamLayerResult;

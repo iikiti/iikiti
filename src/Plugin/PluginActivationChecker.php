@@ -10,13 +10,18 @@ use iikiti\CMS\Registry\ApplicationRegistry;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\ApplicationRepository;
 use iikiti\CMS\Service\Configuration;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Authoritative runtime checker for plugin activation across site and
  * application scopes.
  */
-final class PluginActivationChecker
+final class PluginActivationChecker implements ResetInterface
 {
+	private bool $fallbackAppResolved = false;
+
+	private ?Application $fallbackApp = null;
+
 	/** @phpstan-ignore constructor.unusedParameter */
 	public function __construct(
 		private readonly PluginRegistry $registry,
@@ -75,17 +80,11 @@ final class PluginActivationChecker
 		}
 
 		$resolvedApp = $application;
-		if (null === $resolvedApp && null !== $this->applicationRegistry && $this->hasCurrentSite() && $this->applicationRegistry->hasCurrentApplication()) {
-			$resolvedApp = $this->applicationRegistry->getCurrent();
-		} elseif (null === $resolvedApp && null !== $this->applicationRepository) {
-			try {
-				$fallbackApp = $this->applicationRepository->findOneBy([], ['id' => 'ASC']);
-				if ($fallbackApp instanceof Application) {
-					$resolvedApp = $fallbackApp;
-				}
-			} catch (\Throwable) {
-				// Leave $resolvedApp null when database context is unavailable.
-			}
+		if (null === $resolvedApp && null !== $this->applicationRegistry && $this->hasCurrentSite()) {
+			$resolvedApp = $this->applicationRegistry->findCurrent();
+		}
+		if (null === $resolvedApp && null !== $this->applicationRepository) {
+			$resolvedApp = $this->resolveFallbackApplication();
 		}
 
 		if (null === $resolvedApp) {
@@ -118,6 +117,30 @@ final class PluginActivationChecker
 		return $this->hasCurrentSite() ?
 			$this->isActiveForSite($slug) :
 			PluginManifest::ACTIVATION_OPT_IN !== $manifest->activationMode;
+	}
+
+	public function reset(): void
+	{
+		$this->fallbackAppResolved = false;
+		$this->fallbackApp = null;
+	}
+
+	private function resolveFallbackApplication(): ?Application
+	{
+		if ($this->fallbackAppResolved) {
+			return $this->fallbackApp;
+		}
+		$this->fallbackAppResolved = true;
+		if (null === $this->applicationRepository) {
+			return null;
+		}
+		try {
+			$this->fallbackApp = $this->applicationRepository->findFirstWithProperties();
+		} catch (\Throwable) {
+			$this->fallbackApp = null;
+		}
+
+		return $this->fallbackApp;
 	}
 
 	private function hasCurrentSite(): bool

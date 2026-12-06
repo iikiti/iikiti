@@ -49,6 +49,7 @@ class TemplateRepository extends ObjectRepository
 			'operation' => 'findBySiteWithProperties',
 			'site_id' => $site->getId(),
 			'dependentClasses' => [ObjectProperty::class],
+			'options' => ['cacheTTL' => $this->getBootstrapCacheTtl()],
 		]);
 
 		return $templates;

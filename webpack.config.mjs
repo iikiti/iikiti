@@ -44,6 +44,7 @@ Encore
     // Encore compiles the admin CSS bundle and base runtime entries here.
     .addStyleEntry('admin', './assets/styles/admin.css')
     .addStyleEntry('editor', './assets/svelte/editor/editor.css')
+    .addStyleEntry('forma-2026', './plugins/forma-2026/assets/theme.css')
 
     // When enabled, Webpack "splits" your files into smaller pieces for greater optimization.
     .splitEntryChunks()

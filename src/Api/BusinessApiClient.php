@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Api;
 
 use iikiti\CMS\Async\FiberHttpClient;
+use iikiti\CMS\Profiler\AsyncResponseDataCollector;
 use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
 use iikiti\CMS\Profiler\RemoteDoctrineDataCollector;
 use iikiti\CMS\Telemetry\RuntimeMetrics;
@@ -32,6 +33,7 @@ final readonly class BusinessApiClient
 		private ?ProfilerQueryDiagnostics $queryDiagnostics = null,
 		private ?RemoteDoctrineDataCollector $remoteDoctrineProfiler = null,
 		private ?Profiler $symfonyProfiler = null,
+		private ?AsyncResponseDataCollector $asyncProfiler = null,
 	) {
 		$this->assertBaseUrl($baseUrl);
 		$this->assertResolveMap($resolve);
@@ -281,6 +283,10 @@ final readonly class BusinessApiClient
 		unset($data[ProfilerQueryDiagnostics::QUERY_DATA_KEY]);
 		if ($collect) {
 			$this->remoteDoctrineProfiler?->record($path, is_array($diagnostics) ? $diagnostics : null);
+			if (is_array($diagnostics) && is_array($diagnostics['timings'] ?? null)) {
+				$context = is_string($diagnostics['context'] ?? null) ? $diagnostics['context'] : null;
+				$this->asyncProfiler?->recordRemoteTimings($path, $context, array_values($diagnostics['timings']));
+			}
 		}
 	}
 

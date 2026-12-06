@@ -43,6 +43,7 @@ class ShellRepository extends ObjectRepository
 		$shells = $this->_executeAndCache($qb, [
 			'operation' => 'findAllWithProperties',
 			'dependentClasses' => [ObjectProperty::class],
+			'options' => ['cacheTTL' => $this->getBootstrapCacheTtl()],
 		]);
 
 		return $shells;

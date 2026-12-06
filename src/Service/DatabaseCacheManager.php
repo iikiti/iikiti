@@ -14,6 +14,7 @@ use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Registry\SiteRegistry;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Coordinates query result caching for repositories and the API Platform
@@ -24,12 +25,15 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * class so that cache keys change whenever an entity type is written,
  * invalidating previously cached results.
  */
-class DatabaseCacheManager
+class DatabaseCacheManager implements ResetInterface
 {
 	private const GENERATION_KEY_PREFIX = 'db_cache_generation_';
 	private const CACHE_KEY_PREFIX = 'db_cache';
 
 	private readonly NoCacheStrategy $fallbackStrategy;
+
+	/** @var array<string,int> */
+	private array $generationCache = [];
 
 	public function __construct(
 		#[Autowire(service: 'cache.database')]
@@ -39,8 +43,20 @@ class DatabaseCacheManager
 		#[Autowire('%iikiti_cache.default_ttl%')]
 		private readonly int $defaultTTL = 300,
 		private readonly ?PublishedContentContext $publishedContext = null,
+		#[Autowire('%iikiti_cache.bootstrap_ttl%')]
+		private readonly int $bootstrapTTL = 3600,
 	) {
 		$this->fallbackStrategy = new NoCacheStrategy();
+	}
+
+	public function getBootstrapTtl(): int
+	{
+		return max(1, $this->bootstrapTTL);
+	}
+
+	public function reset(): void
+	{
+		$this->generationCache = [];
 	}
 
 	/**
@@ -148,12 +164,23 @@ class DatabaseCacheManager
 
 	public function getGeneration(string $entityClass): int
 	{
-		$item = $this->cachePool->getItem(self::GENERATION_KEY_PREFIX.str_replace('\\', '_', $entityClass));
-		if (!$item->isHit()) {
-			return 1;
+		if (isset($this->generationCache[$entityClass])) {
+			return $this->generationCache[$entityClass];
 		}
 
-		return max(1, (int) $item->get());
+		$item = $this->cachePool->getItem(self::GENERATION_KEY_PREFIX.str_replace('\\', '_', $entityClass));
+		if (!$item->isHit()) {
+			try {
+				$item->set(1);
+				$this->cachePool->save($item);
+			} catch (\Throwable) {
+				// Best-effort persistence so read-only/mocked pools never break reads.
+			}
+
+			return $this->generationCache[$entityClass] = 1;
+		}
+
+		return $this->generationCache[$entityClass] = max(1, (int) $item->get());
 	}
 
 	public function bumpGeneration(string $entityClass): void
@@ -161,8 +188,12 @@ class DatabaseCacheManager
 		$item = $this->cachePool->getItem(
 			self::GENERATION_KEY_PREFIX.str_replace('\\', '_', $entityClass)
 		);
-		$item->set($this->getGeneration($entityClass) + 1);
+		$stored = $item->isHit() ? max(1, (int) $item->get()) : 1;
+		$memoized = $this->generationCache[$entityClass] ?? 1;
+		$next = max($stored + 1, $memoized + 1);
+		$item->set($next);
 		$this->cachePool->save($item);
+		$this->generationCache[$entityClass] = $next;
 	}
 
 	/**
@@ -177,6 +208,7 @@ class DatabaseCacheManager
 
 	public function clear(): void
 	{
+		$this->generationCache = [];
 		$this->cachePool->clear();
 		$this->getStrategy()->clear();
 	}

@@ -20,6 +20,8 @@ use iikiti\CMS\Value\LocalizedValue;
  */
 #[ORM\Entity(repositoryClass: ObjectPropertyRepository::class)]
 #[ORM\Table(name: 'object_properties')]
+#[ORM\Index(name: 'idx_object_properties_object_name', columns: ['object_id', 'name'])]
+#[ORM\Index(name: 'idx_object_properties_name_object', columns: ['name', 'object_id'])]
 class ObjectProperty
 {
 	#[ORM\Id()]

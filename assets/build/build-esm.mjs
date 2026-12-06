@@ -289,11 +289,9 @@ async function build() {
 	// Pass 3: Monorepo plugin ESM bundles (externalizing svelte/* and @iikiti/ui)
 	const pluginEntriesPath = path.join(rootDir, 'assets/build/esm-entries.json');
 	const pluginEntries = JSON.parse(fs.readFileSync(pluginEntriesPath, 'utf8'));
-	const builtBundles = [
-		path.join(esmOutputDir, adminAsset),
-		path.join(esmOutputDir, editorAsset),
-		path.join(esmOutputDir, uiAsset),
-	];
+	const builtBundles = fs.readdirSync(esmOutputDir)
+		.filter((file) => file.endsWith('.mjs'))
+		.map((file) => path.join(esmOutputDir, file));
 	let bundledCount = 0;
 	for (const spec of pluginEntries) {
 		if (spec.entry && spec.outputPath && spec.filename) {

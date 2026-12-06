@@ -98,3 +98,36 @@ See `docs/audit-logging.md` and `docs/plugin-api.md`.
 ## YAML Configuration
 
 Use PHP Attributes where possible then fall back to YAML configuration where it is not.
+
+## Security & Performance Standards
+
+Security and performance are first-class engineering requirements, not afterthoughts. Every new feature, plugin, endpoint, or refactor must satisfy the following invariants:
+
+### Security First
+- **Fail closed everywhere:** Caching (edge/fragment/policy), authorization, intranet mode, preview links, and response-header resolution must fail closed on missing context, malformed cache payloads, or errors.
+- **Multi-tenant & scope isolation:** Cache keys must never mix sites or publishing scopes. Key site-scoped caches by `site_id` when `SiteRegistry::hasCurrent()` is active (honoring forwarded `X-SITE-HOST` / `_site_host`) and by normalized `host` only when no site context is active; include `PublishedContentContext` (`live` vs `as_of` vs `unfiltered`) and bypass caching for transient (`id === null`), personalized, or preview responses.
+- **Security headers & profiler boundaries:** Never bypass `SecurityHeadersSubscriber` outside `APP_ENV=dev` internal Symfony profiler/WDT routes (`_profiler*`, `_wdt*`). Never expose profiler diagnostics or remote timings outside `dev` + HMAC-authenticated trusted requests.
+- **Safe parsing & asset minification:** Any HTML/CSS/JS parser or minifier (e.g., `InlineCssFilter` fallback) must disable all local filesystem/import reads (`canImportFile() => false`, `canImportByPath() => false`, `setMaxImportSize(0)`) and enforce output safety guards (`</style` / `</script` escape checks).
+- **Outbound URL & secret hygiene:** Validate all external, webhook, and warmup URLs via `iikiti\CMS\Url\UriHelper` (require HTTPS in `prod`, `max_redirects: 0`, bounded timeouts, no embedded credentials). Never log, index, or embed secrets in cache keys; mark secret/credential columns `sensitive: true` in `TableProviderInterface`.
+
+### Performance First
+- **Cheap firewall `supports()` & lazy DI:** Main-firewall authenticators (`iikiti.main_firewall_authenticator`) must check HTTP method and path *first* before calling `PluginActivationChecker::isActive()` or touching the database. Inject `authenticate()`-only heavy dependencies via `#[AutowireServiceClosure]` so anonymous page requests never instantiate unused services.
+- **Database & Doctrine discipline:**
+  - Never use `LIMIT 1` (`setMaxResults(1)`) on a `LEFT JOIN` against a `OneToMany` collection (e.g., `DbObject::$properties`), as it truncates the hydrated collection.
+  - Index all foreign keys and hot lookup pairs (such as `object_properties(object_id, name)` and `(name, object_id)`).
+  - Avoid uncached full-view scans over `object_lookup` on hot paths; query `objects` directly when appropriate (with `object_lookup` fallback for `SchemaTool` test schemas) and keep the LIST-per-site / RANGE-per-quarter partition topology intact.
+  - Batch-load related entities (`findBy(['id' => $ids])`, casting PostgreSQL `BIGINT` keys to `(int)`) instead of querying inside loops (no N+1s).
+- **Caching & invalidation discipline:**
+  - Use `DatabaseCacheManager` generation-based invalidation; do not enable `tags: true` on a cache pool unless callers actually use `TagAwareCacheInterface` / `invalidateTags()`.
+  - Keep `DatabaseCacheManager::bumpGeneration()` race-safe across concurrent workers (read the shared pool directly before incrementing) and implement `ResetInterface` on any service holding in-request memoized state.
+  - Use `CACHE_BOOTSTRAP_TTL` (`options.cacheTTL => getBootstrapTtl()`) only for stable bootstrap lookups whose ORM and direct-DBAL write paths are audited for invalidation.
+  - When mutating plugins or compiled boot caches, unlink both API and `/consumer` cache files and call `opcache_invalidate(..., true)`.
+  - Warm post-deploy caches with site-aware `php bin/console iikiti:cache:warm` (`siteId = 0` for domain lookup, `SiteRegistry::pushSite()` + `PublishedContentContext::runLiveOnly()` for per-site queries).
+- **Symfony Profiler timing & benchmarking:**
+  - Instrument new hot paths with `--no-dev`-safe `iikiti\CMS\Profiler\ProfilerTimer::measure('iikiti.<area>.<op>', ..., '<category>')` so regressions appear immediately in Symfony's Performance Timeline with zero production overhead.
+  - Measure performance changes with `php tools/perf/benchmark.php` across all three regimes (warm steady-state p50/p95, periodic TTL expiry, and post-`cache:clear` cold) rather than relying on single cold outliers. See `docs/performance.md`.
+- **Frontend & HTTP delivery:**
+  - Lazy-split heavy SPA routes via dynamic `import()` and verify all emitted ESM chunks against the importmap (`assets/build/build-esm.mjs`).
+  - Serve static theme stylesheets as content-hashed external assets under `/build/` rather than unminified inline `<style>` blocks.
+  - Keep Brotli/gzip compression and `Cache-Control: public, max-age=31536000, immutable` on content-hashed `/build/*` assets (excluding un-hashed files such as `/build/images/favicon.png` and JSON manifests) in `public/.htaccess`.
+
