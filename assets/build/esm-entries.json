@@ -92,5 +92,22 @@
 		"entry": "./plugins/iikiti-ai-authoring/assets/editor/index.js",
 		"outputPath": "plugins/iikiti-ai-authoring/public/dist",
 		"filename": "editor.js"
+	},
+	{
+		"entry": "./plugins/iikiti-comments/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-comments/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-comments/assets/site/index.ts",
+		"outputPath": "plugins/iikiti-comments/public/dist",
+		"filename": "site.js",
+		"copy": [
+			{
+				"from": "./plugins/iikiti-comments/assets/site",
+				"to": "plugins/iikiti-comments/public/dist",
+				"pattern": "\\.css$"
+			}
+		]
 	}
 ]

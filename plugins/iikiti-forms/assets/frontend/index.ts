@@ -14,7 +14,162 @@ export interface IikitiFormBootstrap {
 }
 
 const initializedForms = new WeakSet<HTMLFormElement>();
+const loadedScripts = new Map<string, Promise<void>>();
 const PENDING_ANALYTICS_KEY = 'iikiti_pending_form_analytics';
+
+interface CaptchaChallengeDescriptor {
+	provider?: string;
+	siteKey?: string;
+	scriptUrl?: string;
+	responseField?: string;
+	theme?: string;
+	action?: string;
+}
+
+function loadExternalScript(src: string): Promise<void> {
+	const existing = loadedScripts.get(src);
+	if (existing) {
+		return existing;
+	}
+	const promise = new Promise<void>((resolve, reject) => {
+		const script = document.createElement('script');
+		script.src = src;
+		script.async = true;
+		script.defer = true;
+		script.onload = () => resolve();
+		script.onerror = () => reject(new Error(`Failed to load script: ${src}`));
+		document.head.appendChild(script);
+	});
+	loadedScripts.set(src, promise);
+	return promise;
+}
+
+function ensureHiddenInput(form: HTMLFormElement, name: string): HTMLInputElement {
+	let input = form.querySelector<HTMLInputElement>(`input[name="${CSS.escape(name)}"]`);
+	if (!input) {
+		input = document.createElement('input');
+		input.type = 'hidden';
+		input.name = name;
+		form.appendChild(input);
+	}
+	return input;
+}
+
+async function mountCaptchaChallenges(
+	form: HTMLFormElement,
+	challenges: Array<Record<string, unknown>> | undefined,
+): Promise<() => Promise<void>> {
+	const mountEl = form.querySelector<HTMLElement>('[data-iikiti-captcha-mount]');
+	if (!mountEl || !Array.isArray(challenges) || challenges.length === 0) {
+		return async () => {};
+	}
+
+	const preSubmitHooks: Array<() => Promise<void>> = [];
+
+	for (const raw of challenges) {
+		const challenge = raw as CaptchaChallengeDescriptor;
+		const provider = challenge.provider || '';
+		const siteKey = challenge.siteKey || '';
+		const scriptUrl = challenge.scriptUrl || '';
+		const responseField = challenge.responseField || '';
+		if (!provider || !siteKey || !scriptUrl || !responseField) {
+			continue;
+		}
+
+		const responseInput = ensureHiddenInput(form, responseField);
+		const widgetContainer = document.createElement('div');
+		widgetContainer.className = 'ik-captcha-widget';
+		widgetContainer.dataset.iikitiCaptchaProvider = provider;
+		mountEl.appendChild(widgetContainer);
+
+		try {
+			await loadExternalScript(scriptUrl);
+			const w = window as unknown as Record<string, any>;
+
+			if (provider === 'recaptcha_v2' && w.grecaptcha?.ready) {
+				w.grecaptcha.ready(() => {
+					const widgetId = w.grecaptcha.render(widgetContainer, {
+						sitekey: siteKey,
+						theme: challenge.theme || 'light',
+						callback: (token: string) => {
+							responseInput.value = token;
+						},
+						'expired-callback': () => {
+							responseInput.value = '';
+						},
+					});
+					const resetWidget = () => {
+						responseInput.value = '';
+						w.grecaptcha?.reset?.(widgetId);
+					};
+					form.addEventListener('iikiti:form:submit-failed', resetWidget);
+					form.addEventListener('iikiti:form:submit-success', resetWidget);
+				});
+			} else if (provider === 'recaptcha_v3' && w.grecaptcha?.execute) {
+				const action = challenge.action || 'form_submit';
+				preSubmitHooks.push(async () => {
+					await new Promise<void>((resolve) => {
+						w.grecaptcha.ready(() => {
+							w.grecaptcha.execute(siteKey, { action })
+								.then((token: string) => {
+									responseInput.value = token;
+									resolve();
+								})
+								.catch(() => resolve());
+						});
+					});
+				});
+			} else if (provider === 'turnstile' && w.turnstile?.render) {
+				const widgetId = w.turnstile.render(widgetContainer, {
+					sitekey: siteKey,
+					theme: challenge.theme || 'auto',
+					callback: (token: string) => {
+						responseInput.value = token;
+					},
+					'expired-callback': () => {
+						responseInput.value = '';
+					},
+				});
+				const resetWidget = () => {
+					responseInput.value = '';
+					w.turnstile?.reset?.(widgetId);
+				};
+				form.addEventListener('iikiti:form:submit-failed', resetWidget);
+				form.addEventListener('iikiti:form:submit-success', resetWidget);
+			} else if (provider === 'hcaptcha' && w.hcaptcha?.render) {
+				const widgetId = w.hcaptcha.render(widgetContainer, {
+					sitekey: siteKey,
+					theme: challenge.theme || 'light',
+					callback: (token: string) => {
+						responseInput.value = token;
+					},
+					'expired-callback': () => {
+						responseInput.value = '';
+					},
+				});
+				const resetWidget = () => {
+					responseInput.value = '';
+					w.hcaptcha?.reset?.(widgetId);
+				};
+				form.addEventListener('iikiti:form:submit-failed', resetWidget);
+				form.addEventListener('iikiti:form:submit-success', resetWidget);
+			}
+
+			emitFormEvent(form, 'iikiti:form:captcha-ready', { provider });
+		} catch (error) {
+			emitFormEvent(form, 'iikiti:form:captcha-error', {
+				provider,
+				message: error instanceof Error ? error.message : 'CAPTCHA failed to load.',
+			});
+		}
+	}
+
+	return async () => {
+		for (const hook of preSubmitHooks) {
+			await hook();
+		}
+	};
+}
 
 function emitFormEvent(form: HTMLFormElement, name: string, detail: Record<string, unknown> = {}): void {
 	form.dispatchEvent(new CustomEvent(name, {
@@ -77,16 +232,33 @@ async function enhanceForm(form: HTMLFormElement): Promise<void> {
 	form.addEventListener('change', onFirstInput, { once: true });
 
 	let bootstrap: IikitiFormBootstrap | null = null;
+	const rawBootstrapUrl = form.dataset.iikitiBootstrapUrl || '';
+	const bootstrapUrl = rawBootstrapUrl.startsWith('/') && !rawBootstrapUrl.startsWith('//')
+		? rawBootstrapUrl
+		: `/api/forms/public/${encodeURIComponent(slug)}/bootstrap`;
 	try {
-		const res = await fetch(`/api/forms/public/${encodeURIComponent(slug)}/bootstrap`, {
+		const res = await fetch(bootstrapUrl, {
 			headers: { Accept: 'application/json' },
 		});
 		if (res.ok) {
 			bootstrap = (await res.json()) as IikitiFormBootstrap;
+			const tokenInput = form.querySelector<HTMLInputElement>('input[name="_iikiti_form_token"]');
+			if (tokenInput && bootstrap.submissionToken) {
+				tokenInput.value = bootstrap.submissionToken;
+			}
 			emitFormEvent(form, 'iikiti:form:bootstrap', { bootstrap });
 		}
 	} catch {
 		// Fall back gracefully to native form POST.
+	}
+
+	const prepareCaptcha = await mountCaptchaChallenges(form, bootstrap?.challenges);
+	(form as unknown as { __iikitiPrepareCaptcha?: () => Promise<void> }).__iikitiPrepareCaptcha = prepareCaptcha;
+
+	// Custom-managed programmatic forms (e.g. iikiti-comments with Tiptap + X-AUTH-TOKEN)
+	// own their own submit handler; stop here after bootstrap & CAPTCHA mounting.
+	if (form.dataset.iikitiFormManaged === 'custom') {
+		return;
 	}
 
 	const ajaxDisabled = form.dataset.iikitiAjax === 'false' || bootstrap?.ajaxEnabled === false;
@@ -101,6 +273,7 @@ async function enhanceForm(form: HTMLFormElement): Promise<void> {
 	form.addEventListener('submit', async (event) => {
 		event.preventDefault();
 		emitFormEvent(form, 'iikiti:form:submit-attempt');
+		await prepareCaptcha();
 
 		const statusEl = form.querySelector<HTMLElement>('[data-iikiti-form-status]');
 		const formData = new FormData(form);

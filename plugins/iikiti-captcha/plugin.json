@@ -5,7 +5,7 @@
   "bundle_class": "iikiti\\Extension\\Captcha\\CaptchaBundle",
   "version": "1.0.0",
   "iikiti_version": "^1.0",
-  "activation_mode": "default_off",
+  "activation_mode": "opt_in",
   "scope": "site",
   "edition": "standard",
   "description": "Extensible CAPTCHA protection supporting Cloudflare Turnstile, Google reCAPTCHA v2/v3, and hCaptcha with encrypted SecretsApi keys and Security Firewall strike integration.",
@@ -15,5 +15,17 @@
     "services": true,
     "routes": true,
     "doctrine_mappings": true
+  },
+  "privacy": {
+    "handles_personal_data": true,
+    "categories": ["necessary", "functional"],
+    "cookies": [],
+    "external_domains": [
+      "www.google.com",
+      "www.gstatic.com",
+      "challenges.cloudflare.com",
+      "js.hcaptcha.com"
+    ],
+    "embed_providers": []
   }
 }

@@ -1,0 +1,36 @@
+{
+  "name": "iikiti Comments",
+  "slug": "iikiti-comments",
+  "namespace": "iikiti\\Extension\\Comments",
+  "bundle_class": "iikiti\\Extension\\Comments\\CommentsBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "opt_in",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Threaded user-generated comments with durable moderation workflow, Tiptap rich-text composer, programmatic iikiti-forms spam/CAPTCHA protection, and OutboundRegistry-backed notifications, webhooks, and third-party integrations.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "dependencies": {
+    "iikiti-forms": "^1.0"
+  },
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  },
+  "site_ui": {
+    "entry": "dist/site.js",
+    "css": ["dist/site.css"]
+  },
+  "privacy": {
+    "handles_personal_data": true,
+    "categories": ["necessary"],
+    "cookies": [],
+    "external_domains": [],
+    "embed_providers": []
+  }
+}

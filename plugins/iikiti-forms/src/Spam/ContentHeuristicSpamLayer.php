@@ -25,6 +25,10 @@ final readonly class ContentHeuristicSpamLayer implements FormSpamLayerInterface
 	#[\Override]
 	public function evaluate(FormSpamContext $context): FormSpamLayerResult
 	{
+		if (false === ($context->formSpamConfig['contentHeuristicsEnabled'] ?? true)) {
+			return FormSpamLayerResult::pass($this->getKey());
+		}
+
 		$flatText = $this->flattenValues($context->normalizedPayload);
 		if ('' === $flatText) {
 			return FormSpamLayerResult::pass($this->getKey());
@@ -33,20 +37,24 @@ final readonly class ContentHeuristicSpamLayer implements FormSpamLayerInterface
 		$score = 0;
 		$reasons = [];
 
-		$maxLinks = is_numeric($context->formSpamConfig['maxLinks'] ?? null) ? (int) $context->formSpamConfig['maxLinks'] : 3;
-		$linkCount = (int) preg_match_all('~https?://[^\s]+~i', $flatText);
-		if ($linkCount > $maxLinks) {
-			$score += 35;
-			$reasons[] = sprintf('excessive_links(%d)', $linkCount);
+		if (false !== ($context->formSpamConfig['linkCheckEnabled'] ?? true)) {
+			$maxLinks = is_numeric($context->formSpamConfig['maxLinks'] ?? null) ? (int) $context->formSpamConfig['maxLinks'] : 3;
+			$linkCount = (int) preg_match_all('~https?://[^\s]+~i', $flatText);
+			if ($linkCount > $maxLinks) {
+				$score += 35;
+				$reasons[] = sprintf('excessive_links(%d)', $linkCount);
+			}
 		}
 
-		$blocklist = is_array($context->formSpamConfig['blockedKeywords'] ?? null) ? $context->formSpamConfig['blockedKeywords'] : [];
-		$lower = mb_strtolower($flatText);
-		foreach ($blocklist as $kw) {
-			if (is_string($kw) && '' !== trim($kw) && str_contains($lower, mb_strtolower(trim($kw)))) {
-				$score += 50;
-				$reasons[] = 'blocked_keyword';
-				break;
+		if (false !== ($context->formSpamConfig['keywordCheckEnabled'] ?? true)) {
+			$blocklist = is_array($context->formSpamConfig['blockedKeywords'] ?? null) ? $context->formSpamConfig['blockedKeywords'] : [];
+			$lower = mb_strtolower($flatText);
+			foreach ($blocklist as $kw) {
+				if (is_string($kw) && '' !== trim($kw) && str_contains($lower, mb_strtolower(trim($kw)))) {
+					$score += 50;
+					$reasons[] = 'blocked_keyword';
+					break;
+				}
 			}
 		}
 

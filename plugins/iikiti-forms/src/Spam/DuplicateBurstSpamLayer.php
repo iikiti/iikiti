@@ -8,12 +8,23 @@ use iikiti\CMS\Forms\Spam\FormSpamContext;
 use iikiti\CMS\Forms\Spam\FormSpamLayerInterface;
 use iikiti\CMS\Forms\Spam\FormSpamLayerResult;
 use iikiti\Extension\Forms\Repository\FormSubmissionRepository;
+use Psr\Cache\CacheItemPoolInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class DuplicateBurstSpamLayer implements FormSpamLayerInterface
 {
 	public function __construct(
 		private FormSubmissionRepository $submissions,
+		#[Autowire(service: 'cache.app')]
+		private ?CacheItemPoolInterface $cache = null,
 	) {
+	}
+
+	public static function buildEphemeralCacheKey(int $siteId, string $formSlug, string $contentHash): string
+	{
+		$safeSlug = preg_replace('/[^a-zA-Z0-9._-]/', '_', $formSlug) ?? 'form';
+
+		return sprintf('forms.dup.%d.%s.%s', $siteId, $safeSlug, hash('sha256', $contentHash));
 	}
 
 	#[\Override]
@@ -36,6 +47,29 @@ final readonly class DuplicateBurstSpamLayer implements FormSpamLayerInterface
 		}
 
 		$window = is_numeric($context->formSpamConfig['duplicateWindowSeconds'] ?? null) ? (int) $context->formSpamConfig['duplicateWindowSeconds'] : 600;
+
+		// Programmatic/ephemeral forms (formId === 0) are not persisted to form_submissions.
+		// Perform a strictly read-only cache lookup here; callers record the fingerprint
+		// only after spam screening and persistence succeed so failed retries are not poisoned.
+		if (0 === $context->formId) {
+			if (null === $this->cache) {
+				return FormSpamLayerResult::pass($this->getKey());
+			}
+			$cacheKey = self::buildEphemeralCacheKey($context->siteId, $context->formSlug, $context->contentHash);
+			if ($this->cache->hasItem($cacheKey)) {
+				return new FormSpamLayerResult(
+					layer: $this->getKey(),
+					action: FormSpamLayerResult::ACTION_FLAG_SPAM,
+					score: 40,
+					code: 'duplicate_submission',
+					detail: sprintf('Matched identical ephemeral submission within %ds.', $window),
+					firewallStrikeWeight: 1,
+				);
+			}
+
+			return FormSpamLayerResult::pass($this->getKey());
+		}
+
 		$count = $this->submissions->countRecentByContentHash($context->siteId, $context->contentHash, $window);
 		if ($count > 0) {
 			return new FormSpamLayerResult(

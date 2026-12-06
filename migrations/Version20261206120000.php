@@ -6,6 +6,7 @@ namespace DoctrineMigrations;
 
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
+use iikiti\CMS\Doctrine\ObjectLookupViewBuilder;
 
 final class Version20261206120000 extends AbstractMigration
 {
@@ -16,11 +17,26 @@ final class Version20261206120000 extends AbstractMigration
 
 	public function up(Schema $schema): void
 	{
-		$this->addSql('CREATE INDEX IF NOT EXISTS idx_audit_parent_action ON audit_log_entries (parent_id, action)');
+		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$table = $this->qualifiedName($schemaName, 'audit_log_entries');
+
+		$this->addSql(sprintf('CREATE INDEX IF NOT EXISTS idx_audit_parent_action ON %s (parent_id, action)', $table));
 	}
 
 	public function down(Schema $schema): void
 	{
-		$this->addSql('DROP INDEX IF EXISTS idx_audit_parent_action');
+		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$index = $this->qualifiedName($schemaName, 'idx_audit_parent_action');
+
+		$this->addSql(sprintf('DROP INDEX IF EXISTS %s', $index));
+	}
+
+	private function qualifiedName(string $schemaName, string $identifier): string
+	{
+		return sprintf(
+			'%s.%s',
+			$this->connection->quoteSingleIdentifier($schemaName),
+			$this->connection->quoteSingleIdentifier($identifier),
+		);
 	}
 }

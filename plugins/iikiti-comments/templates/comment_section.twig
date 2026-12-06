@@ -1,0 +1,34 @@
+<section
+	class="ik-comments-section"
+	data-iikiti-comments
+	data-target-id="{{ target_id }}"
+	data-logged-in="{{ is_logged_in ? 'true' : 'false' }}"
+	data-max-depth="{{ max_thread_depth }}"
+>
+	<header class="ik-comments-header">
+		<h2 class="ik-comments-title">Comments</h2>
+		<span class="ik-comments-count" data-iikiti-comments-count></span>
+	</header>
+
+	<div class="ik-comments-list" data-iikiti-comments-list aria-live="polite">
+		<p class="ik-comments-loading">Loading comments…</p>
+	</div>
+
+	{% if can_post %}
+		<div class="ik-comments-composer" data-iikiti-comments-composer>
+			<div class="ik-comments-reply-banner" data-iikiti-reply-banner hidden>
+				<span>Replying to <strong data-iikiti-reply-author></strong></span>
+				<button type="button" class="ik-btn ik-btn-ghost" data-iikiti-cancel-reply>Cancel reply</button>
+			</div>
+			{{ iikiti_programmatic_form(form_spec, {
+				managed: 'custom',
+				submitLabel: 'Post Comment',
+				csrfToken: csrf_token,
+				redirectTo: redirect_to,
+				class: 'ik-comment-form'
+			}) }}
+		</div>
+	{% else %}
+		<p class="ik-comments-closed-notice">{{ post_message ?? 'Comments are closed.' }}</p>
+	{% endif %}
+</section>

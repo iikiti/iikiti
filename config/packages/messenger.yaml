@@ -64,6 +64,22 @@ messenger:
                 max_retries: 0
             cooldown_strategy:
                 enabled: true
+        comments_notifications:
+            dsn: 'doctrine://default?queue_name=comments_notifications'
+            sign: true
+            priority: 3
+            retry_strategy:
+                max_retries: 0
+            cooldown_strategy:
+                enabled: true
+        comments_integrations:
+            dsn: 'doctrine://default?queue_name=comments_integrations'
+            sign: true
+            priority: 3
+            retry_strategy:
+                max_retries: 0
+            cooldown_strategy:
+                enabled: true
         failed:
             dsn: 'doctrine://default?queue_name=failed'
             sign: true
@@ -77,6 +93,8 @@ messenger:
         'iikiti\CMS\Message\PurgeCacheTagsMessage': cdn_purge
         'iikiti\Extension\Forms\Message\SendFormNotification': forms_notifications
         'iikiti\Extension\Forms\Message\DispatchFormIntegration': forms_integrations
+        'iikiti\Extension\Comments\Message\SendCommentNotification': comments_notifications
+        'iikiti\Extension\Comments\Message\DispatchCommentIntegration': comments_integrations
     buses:
         messenger.bus.default:
             middleware:
@@ -107,6 +125,12 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             forms_integrations:
+                dsn: 'in-memory://'
+                sign: false
+            comments_notifications:
+                dsn: 'in-memory://'
+                sign: false
+            comments_integrations:
                 dsn: 'in-memory://'
                 sign: false
             failed:

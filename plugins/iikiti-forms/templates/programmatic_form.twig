@@ -1,0 +1,76 @@
+<form
+	class="ik-programmatic-form {{ extra_class }}"
+	action="{{ spec.submitUrl ?? ('/api/forms/submit/' ~ spec.slug) }}"
+	method="post"
+	data-iikiti-form="{{ spec.slug }}"
+	data-iikiti-form-instance="{{ instance_id }}"
+	{% if spec.bootstrapUrl %}data-iikiti-bootstrap-url="{{ spec.bootstrapUrl }}"{% endif %}
+	data-iikiti-form-managed="{{ managed }}"
+	data-iikiti-ajax="{{ spec.ajaxEnabled ? 'true' : 'false' }}"
+>
+	<input type="hidden" name="_iikiti_form_token" value="" data-iikiti-form-token />
+	{% if csrf_token %}
+		<input type="hidden" name="_csrf_token" value="{{ csrf_token }}" />
+	{% endif %}
+	{% if redirect_to %}
+		<input type="hidden" name="_redirect_to" value="{{ redirect_to }}" />
+	{% endif %}
+
+	{% if honeypot_enabled %}
+		<div style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;" aria-hidden="true">
+			<label for="{{ instance_id }}_{{ honeypot_field }}">Leave this field blank</label>
+			<input
+				type="text"
+				id="{{ instance_id }}_{{ honeypot_field }}"
+				name="{{ honeypot_field }}"
+				value=""
+				tabindex="-1"
+				autocomplete="off"
+			/>
+		</div>
+	{% endif %}
+
+	{% for field in spec.fieldsSchema %}
+		{% set field_name = field.name ?? '' %}
+		{% set field_type = field.type ?? 'text' %}
+		{% set field_id = instance_id ~ '_' ~ field_name %}
+		{% if field_type == 'hidden' %}
+			<input type="hidden" name="{{ field_name }}" value="{{ field.default ?? '' }}" data-iikiti-field="{{ field_name }}" />
+		{% else %}
+			<div class="ik-form-field" data-iikiti-field-wrapper="{{ field_name }}">
+				<label for="{{ field_id }}" class="ik-form-label">
+					{{ field.label ?? field_name }}
+					{% if field.required ?? false %}<span aria-hidden="true">*</span>{% endif %}
+				</label>
+				{% if field_type == 'textarea' or field_type == 'richtext' %}
+					<textarea
+						id="{{ field_id }}"
+						name="{{ field_name }}"
+						class="ik-form-textarea"
+						rows="{{ field.rows ?? 4 }}"
+						{% if field.required ?? false %}required{% endif %}
+						{% if field.placeholder ?? false %}placeholder="{{ field.placeholder }}"{% endif %}
+						{% if field_type == 'richtext' %}data-iikiti-richtext-input="true"{% endif %}
+					></textarea>
+				{% else %}
+					<input
+						type="{{ field_type }}"
+						id="{{ field_id }}"
+						name="{{ field_name }}"
+						class="ik-form-input"
+						{% if field.required ?? false %}required{% endif %}
+						{% if field.placeholder ?? false %}placeholder="{{ field.placeholder }}"{% endif %}
+					/>
+				{% endif %}
+			</div>
+		{% endif %}
+	{% endfor %}
+
+	<div class="ik-form-captcha-mount" data-iikiti-captcha-mount></div>
+
+	<div class="ik-form-actions">
+		<button type="submit" class="ik-btn ik-btn-primary">{{ submit_label }}</button>
+	</div>
+
+	<div class="ik-form-status" data-iikiti-form-status aria-live="polite"></div>
+</form>
