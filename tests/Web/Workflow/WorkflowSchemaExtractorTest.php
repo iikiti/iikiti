@@ -26,7 +26,7 @@ final class WorkflowSchemaExtractorTest extends TestCase
 	public function testExtractProducesFieldSchema(): void
 	{
 		$form = $this->factory->create(StubWorkflowType::class);
-		$fields = (new WorkflowSchemaExtractor())->extract($form);
+		$fields = new WorkflowSchemaExtractor()->extract($form);
 
 		$byKey = [];
 		foreach ($fields as $f) {
@@ -49,7 +49,7 @@ final class WorkflowSchemaExtractorTest extends TestCase
 	public function testPopulateSubmitsData(): void
 	{
 		$form = $this->factory->create(StubWorkflowType::class);
-		(new WorkflowSchemaExtractor())->populate($form, ['name' => 'Tester']);
+		new WorkflowSchemaExtractor()->populate($form, ['name' => 'Tester']);
 
 		self::assertSame('Tester', $form->get('name')->getData());
 	}

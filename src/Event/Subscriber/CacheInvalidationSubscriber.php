@@ -89,7 +89,7 @@ class CacheInvalidationSubscriber
 			if (null === $owner) {
 				continue;
 			}
-			$classes[] = get_class($owner);
+			$classes[] = $owner::class;
 			if ($owner instanceof DbObject) {
 				$classes[] = DbObject::class;
 				$this->renderedFragmentsAffected = true;
@@ -141,6 +141,6 @@ class CacheInvalidationSubscriber
 	 */
 	private function extractClasses(array $entities): array
 	{
-		return array_map(static fn (object $entity): string => get_class($entity), $entities);
+		return array_map(static fn (object $entity): string => $entity::class, $entities);
 	}
 }

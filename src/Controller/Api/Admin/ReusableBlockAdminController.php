@@ -263,7 +263,7 @@ class ReusableBlockAdminController extends AppController
 
 		$entityManager->remove($block);
 		$entityManager->flush();
-		$renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($id), CacheTag::legacyReusableBlock($id)]);
+		$renderedFragmentCache?->invalidateTags([new CacheTag('')->object($id), CacheTag::legacyReusableBlock($id)]);
 
 		$auditRecorder?->record(
 			summary: sprintf('Deleted reusable block #%d', $id),
@@ -373,7 +373,7 @@ class ReusableBlockAdminController extends AppController
 		$block->setPublishState('published');
 		$entityManager->persist($block);
 		$entityManager->flush();
-		$renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($id), CacheTag::legacyReusableBlock($id)]);
+		$renderedFragmentCache?->invalidateTags([new CacheTag('')->object($id), CacheTag::legacyReusableBlock($id)]);
 
 		$auditRecorder?->record(
 			summary: sprintf('Published reusable block #%d', $id),
@@ -424,7 +424,7 @@ class ReusableBlockAdminController extends AppController
 		$block->setPublishState('draft');
 		$entityManager->persist($block);
 		$entityManager->flush();
-		$renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($id), CacheTag::legacyReusableBlock($id)]);
+		$renderedFragmentCache?->invalidateTags([new CacheTag('')->object($id), CacheTag::legacyReusableBlock($id)]);
 
 		$auditRecorder?->record(
 			summary: sprintf('Unpublished reusable block #%d', $id),

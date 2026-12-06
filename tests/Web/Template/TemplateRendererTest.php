@@ -92,7 +92,7 @@ final class TemplateRendererTest extends TestCase
 	private function template(array $regions, string $layout = 'layout.twig'): Template
 	{
 		$t = new Template();
-		$i = (new \ReflectionClass(DbObject::class))->getProperty('properties');
+		$i = new \ReflectionClass(DbObject::class)->getProperty('properties');
 		$i->setValue($t, new ArrayCollection());
 		$t->setLayout($layout);
 		$t->setRegions($regions);
@@ -553,7 +553,7 @@ final class TemplateRendererTest extends TestCase
 		);
 
 		$shell = new Shell();
-		(new \ReflectionClass(DbObject::class))->getProperty('properties')->setValue($shell, new ArrayCollection());
+		new \ReflectionClass(DbObject::class)->getProperty('properties')->setValue($shell, new ArrayCollection());
 		$shell->setRole('footer');
 		$shell->setName('Site Footer');
 		$shell->setEnabled(true);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Telemetry\Config;
 
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -53,16 +54,7 @@ final readonly class TelemetryConfig
 
 	public function getRedactedOtlpEndpoint(): string
 	{
-		$parts = parse_url($this->otlpEndpoint);
-		if (!is_array($parts)) {
-			return '[invalid]';
-		}
-
-		$scheme = strtolower($parts['scheme'] ?? 'http');
-		$host = $parts['host'] ?? '';
-		$port = isset($parts['port']) ? ':'.$parts['port'] : '';
-
-		return sprintf('%s://%s%s', $scheme, $host, $port);
+		return UriHelper::extractOrigin($this->otlpEndpoint, ['http', 'https']) ?? '[invalid]';
 	}
 
 	/** @return array<string,string> */
@@ -102,21 +94,12 @@ final readonly class TelemetryConfig
 	private function validateOtlpEndpoint(string $raw, bool $hasHeaders): string
 	{
 		$trimmed = trim($raw);
-		$parts = parse_url($trimmed);
-		$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
-		$host = is_array($parts) ? strtolower($parts['host'] ?? '') : '';
-
-		if (
-			!is_array($parts) ||
-			!in_array($scheme, ['http', 'https'], true) ||
-			'' === $host ||
-			isset($parts['user']) ||
-			isset($parts['pass']) ||
-			isset($parts['query']) ||
-			isset($parts['fragment'])
-		) {
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($trimmed, ['http', 'https'], allowCredentials: false, allowQuery: false, allowFragment: false);
+		if (null === $parsed) {
 			throw new \InvalidArgumentException('TELEMETRY_OTLP_ENDPOINT must be a valid http(s) URL without userinfo, query, or fragment.');
 		}
+		$scheme = $parsed->getScheme();
+		$host = strtolower((string) $parsed->getAsciiHost());
 
 		if ($hasHeaders && 'http' === $scheme && !in_array($host, self::LOOPBACK_HOSTS, true)) {
 			throw new \InvalidArgumentException('TELEMETRY_OTLP_HEADERS cannot be sent over plain HTTP to a non-loopback host.');
@@ -132,21 +115,12 @@ final readonly class TelemetryConfig
 			return null;
 		}
 
-		$parts = parse_url($trimmed);
-		$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
-		$host = is_array($parts) ? strtolower($parts['host'] ?? '') : '';
-
-		if (
-			!is_array($parts) ||
-			!in_array($scheme, ['http', 'https'], true) ||
-			'' === $host ||
-			isset($parts['user']) ||
-			isset($parts['pass']) ||
-			isset($parts['query']) ||
-			isset($parts['fragment'])
-		) {
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($trimmed, ['http', 'https'], allowCredentials: false, allowQuery: false, allowFragment: false);
+		if (null === $parsed) {
 			throw new \InvalidArgumentException('TELEMETRY_REMOTE_REPORT_ENDPOINT must be a valid HTTPS URL without userinfo, query, or fragment.');
 		}
+		$scheme = $parsed->getScheme();
+		$host = strtolower((string) $parsed->getAsciiHost());
 
 		if ('https' !== $scheme && !in_array($host, self::LOOPBACK_HOSTS, true)) {
 			throw new \InvalidArgumentException('TELEMETRY_REMOTE_REPORT_ENDPOINT must use HTTPS for non-loopback hosts.');

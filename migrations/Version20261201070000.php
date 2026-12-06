@@ -38,15 +38,15 @@ final class Version20261201070000 extends AbstractMigration
 		// 1. Collision-guarded lowercase normalization for page_route_paths and objects.page_path.
 		$this->addSql(sprintf(
 			<<<'SQL'
-			DELETE FROM %s prp
-			WHERE prp.path <> LOWER(prp.path)
-			  AND EXISTS (
-				SELECT 1 FROM %s other
-				WHERE other.site_id = prp.site_id
-				  AND LOWER(other.path) = LOWER(prp.path)
-				  AND (other.path = LOWER(other.path) OR other.page_id < prp.page_id)
-			  )
-			SQL,
+				DELETE FROM %s prp
+				WHERE prp.path <> LOWER(prp.path)
+				  AND EXISTS (
+					SELECT 1 FROM %s other
+					WHERE other.site_id = prp.site_id
+					  AND LOWER(other.path) = LOWER(prp.path)
+					  AND (other.path = LOWER(other.path) OR other.page_id < prp.page_id)
+				  )
+				SQL,
 			$pageRoutes,
 			$pageRoutes,
 		));
@@ -56,22 +56,22 @@ final class Version20261201070000 extends AbstractMigration
 		));
 		$this->addSql(sprintf(
 			<<<'SQL'
-			UPDATE %s o
-			SET page_path = prp.path
-			FROM %s prp
-			WHERE prp.page_id = o.id
-			  AND (o.page_path IS DISTINCT FROM prp.path)
-			SQL,
+				UPDATE %s o
+				SET page_path = prp.path
+				FROM %s prp
+				WHERE prp.page_id = o.id
+				  AND (o.page_path IS DISTINCT FROM prp.path)
+				SQL,
 			$objects,
 			$pageRoutes,
 		));
 		$this->addSql(sprintf(
 			<<<'SQL'
-			UPDATE %s o
-			SET page_path = NULL
-			WHERE o.page_path IS NOT NULL
-			  AND NOT EXISTS (SELECT 1 FROM %s prp WHERE prp.page_id = o.id)
-			SQL,
+				UPDATE %s o
+				SET page_path = NULL
+				WHERE o.page_path IS NOT NULL
+				  AND NOT EXISTS (SELECT 1 FROM %s prp WHERE prp.page_id = o.id)
+				SQL,
 			$objects,
 			$pageRoutes,
 		));
@@ -83,10 +83,10 @@ final class Version20261201070000 extends AbstractMigration
 		));
 		$this->addSql(sprintf(
 			<<<'SQL'
-			UPDATE %s reg
-			SET site_id = COALESCE((SELECT oi.site_id FROM %s oi WHERE oi.id = reg.content_type_id), 0)
-			WHERE reg.site_id IS NULL
-			SQL,
+				UPDATE %s reg
+				SET site_id = COALESCE((SELECT oi.site_id FROM %s oi WHERE oi.id = reg.content_type_id), 0)
+				WHERE reg.site_id IS NULL
+				SQL,
 			$ctRegistry,
 			$identity,
 		));

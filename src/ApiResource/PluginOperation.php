@@ -65,20 +65,14 @@ class PluginOperation
 	public function __construct(
 		#[Assert\NotBlank(message: 'A plugin slug is required.')]
 		public string $slug = '',
-
 		public ?string $version = null,
 
 		/** @var list<string> */
 		public array $sites = [],
-
 		public ?string $storeUrl = null,
-
 		public bool $dryRun = false,
-
 		public bool $activate = true,
-
 		public bool $forceConflicts = false,
-
 		public bool $success = false,
 		public ?string $message = null,
 		public array $result = [],

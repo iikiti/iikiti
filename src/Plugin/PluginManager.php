@@ -1102,7 +1102,7 @@ class PluginManager
 				'version' => $manifest->version,
 				'source' => $package->source->value,
 				'state' => $package->state->value,
-				'installed_at' => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
+				'installed_at' => new \DateTimeImmutable()->format('Y-m-d H:i:s'),
 			];
 
 			if (false !== $existing) {

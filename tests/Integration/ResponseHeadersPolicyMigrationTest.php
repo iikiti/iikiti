@@ -91,7 +91,7 @@ final class ResponseHeadersPolicyMigrationTest extends KernelTestCase
 			$invalid = ['version' => 1, 'headers' => [['name' => 'X-Frame-Options', 'mode' => 'on', 'value' => "DENY\r\nInjected: value"]]];
 			$connection->executeStatement("INSERT INTO {$schema}.object_properties (object_id, name, value, created) VALUES (8, 'security_headers_policy', ?, CURRENT_TIMESTAMP)", [json_encode($invalid, JSON_THROW_ON_ERROR)]);
 			try {
-				(new Version20261114170000($connection, new NullLogger()))->up(new Schema());
+				new Version20261114170000($connection, new NullLogger())->up(new Schema());
 				self::fail('Invalid legacy policy should stop migration.');
 			} catch (\UnexpectedValueException $exception) {
 				self::assertStringContainsString('site 8', $exception->getMessage());

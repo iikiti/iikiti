@@ -32,8 +32,10 @@ final readonly class FirewallResolveController
 		private FirewallProtectionPolicyResolverInterface $policyResolver,
 		private EntityManagerInterface $entityManager,
 		private FirewallIpRuleStore $ipRules,
-		#[Autowire('%kernel.secret%')] private string $secret,
-		#[Autowire('%iikiti_consumer_hosts%')] private array $consumerHosts,
+		#[Autowire('%kernel.secret%')]
+		private string $secret,
+		#[Autowire('%iikiti_consumer_hosts%')]
+		private array $consumerHosts,
 	) {
 	}
 

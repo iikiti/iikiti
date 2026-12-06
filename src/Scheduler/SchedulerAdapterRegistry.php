@@ -14,7 +14,8 @@ final class SchedulerAdapterRegistry
 
 	/** @param iterable<SchedulerAdapterInterface> $adapters */
 	public function __construct(
-		#[AutowireIterator('iikiti.scheduler_adapter')] iterable $adapters = [],
+		#[AutowireIterator('iikiti.scheduler_adapter')]
+		iterable $adapters = [],
 		private readonly string $selected = 'symfony',
 	) {
 		foreach ($adapters as $adapter) {

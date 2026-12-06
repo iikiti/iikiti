@@ -28,7 +28,9 @@ final class BatchScheduleAdminController extends AppController
 			return $this->forbidden();
 		}
 		$siteIds = $access->getManageableSiteIds($user);
-		$definitions = array_values(array_filter($providers->describe(), fn (array $provider): bool => 'global' === $provider['scope'] ? $access->isGlobalAdmin($user) : [] !== $siteIds
+		$definitions = array_values(array_filter(
+			$providers->describe(),
+			fn (array $provider): bool => 'global' === $provider['scope'] ? $access->isGlobalAdmin($user) : [] !== $siteIds
 		));
 		$manageableSites = [];
 		foreach ($siteIds as $siteId) {

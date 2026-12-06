@@ -37,7 +37,7 @@ final class LocaleResolver
 
 		ksort($available, SORT_STRING);
 
-		return $available[array_key_first($available)];
+		return array_first($available);
 	}
 
 	public function resolveUiLocale(
@@ -90,7 +90,7 @@ final class LocaleResolver
 
 		ksort($matches, SORT_STRING);
 
-		return $matches[array_key_first($matches)];
+		return array_first($matches);
 	}
 
 	/** An explicit base-language declaration covers its regional variants. */

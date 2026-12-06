@@ -77,7 +77,7 @@ final class ScheduledContentTaskProvider implements ScheduledTaskProviderInterfa
 				self::MESSAGE_TYPE,
 				['limit' => $limit],
 				'Process due scheduled content',
-				'sched-content:'.(new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d-H-i'),
+				'sched-content:'.new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format('Y-m-d-H-i'),
 			),
 		];
 	}

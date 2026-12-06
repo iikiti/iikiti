@@ -35,7 +35,7 @@ final class StateMachineFactory
 		$class = new \ReflectionClass($machine);
 		$attributes = $class->getAttributes(AsWorkflow::class, \ReflectionAttribute::IS_INSTANCEOF);
 		$attribute = $attributes[0] ?? throw new \LogicException($class->name.' is missing #[AsWorkflow].');
-		$configs = (new AttributeReader())->read($attribute->newInstance(), $class);
+		$configs = new AttributeReader()->read($attribute->newInstance(), $class);
 		\assert(1 === \count($configs));
 		$config = $configs[array_key_first($configs)];
 

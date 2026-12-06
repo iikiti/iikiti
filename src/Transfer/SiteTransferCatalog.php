@@ -22,6 +22,7 @@ use iikiti\CMS\Query\QueryBuilderFactory;
 use iikiti\CMS\Query\Table\TableDefinition;
 use iikiti\CMS\Query\Table\TableExportPolicy;
 use iikiti\CMS\Query\Table\TableRegistry;
+use iikiti\CMS\Url\UriHelper;
 
 final class SiteTransferCatalog
 {
@@ -37,7 +38,7 @@ final class SiteTransferCatalog
 		$base = $entityManager->getClassMetadata(DbObject::class);
 		$hasAssetGrants = $this->tableNames->hasAssetGrantTable();
 		foreach ($base->discriminatorMap as $discriminator => $class) {
-			if (DbObject::class === $class || !is_subclass_of($class, DbObject::class) || (new \ReflectionClass($class))->isAbstract() || $this->isExcludedType($class)) {
+			if (DbObject::class === $class || !is_subclass_of($class, DbObject::class) || new \ReflectionClass($class)->isAbstract() || $this->isExcludedType($class)) {
 				continue;
 			}
 			if (!$hasAssetGrants && is_subclass_of($class, AbstractDigitalAsset::class)) {
@@ -63,7 +64,7 @@ final class SiteTransferCatalog
 				' SELECT DISTINCT property.name FROM object_properties property INNER JOIN objects object ON object.id = property.object_id WHERE property.secret = FALSE AND object.type = :type AND (object.site_id = :site OR (object.type = :siteType AND object.id = :site)) ORDER BY property.name';
 			$properties = $this->entityManager->getConnection()->fetchFirstColumn($this->sql($sql), ['type' => $discriminator, 'site' => $siteId, 'siteType' => 'site']);
 			$properties = array_values(array_filter($properties, static fn (string $property): bool => !self::isSensitiveName($property)));
-			$shortName = (new \ReflectionClass($class))->getShortName();
+			$shortName = new \ReflectionClass($class)->getShortName();
 			$types[] = [
 				'type' => $class,
 				'label' => $shortName,
@@ -378,7 +379,7 @@ final class SiteTransferCatalog
 			return null !== $table ? $table->label : $name;
 		}
 		if (class_exists($type)) {
-			return (new \ReflectionClass($type))->getShortName();
+			return new \ReflectionClass($type)->getShortName();
 		}
 
 		return $type;
@@ -507,8 +508,7 @@ final class SiteTransferCatalog
 
 	private static function safeExternalUri(mixed $value): ?string
 	{
-		$parts = is_string($value) ? parse_url($value) : false;
-		if (!is_array($parts) || 'https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || '' === $parts['host'] || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+		if (!is_string($value) || null === UriHelper::parseAbsoluteAuthorityUrl($value, ['https'], allowCredentials: false, allowQuery: false, allowFragment: false)) {
 			return null;
 		}
 
@@ -521,7 +521,7 @@ final class SiteTransferCatalog
 			return null;
 		}
 		if (str_contains($type, 'datetime') || str_contains($type, 'date')) {
-			return $value instanceof \DateTimeInterface ? $value->format(DATE_ATOM) : (new \DateTimeImmutable((string) $value))->format(DATE_ATOM);
+			return $value instanceof \DateTimeInterface ? $value->format(DATE_ATOM) : new \DateTimeImmutable((string) $value)->format(DATE_ATOM);
 		}
 		if (Types::JSON === $type) {
 			return self::decodeJson($value);

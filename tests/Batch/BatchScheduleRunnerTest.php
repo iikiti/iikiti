@@ -26,7 +26,7 @@ final class BatchScheduleRunnerTest extends TestCase
 		$runner = new BatchScheduleRunner(
 			new BusinessApiClient($client, 'https://api.example.test', 'test'),
 			'trigger-secret',
-			(new \ReflectionClass(\iikiti\CMS\Batch\BatchScheduleManager::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(\iikiti\CMS\Batch\BatchScheduleManager::class)->newInstanceWithoutConstructor(),
 			new RequestStack(),
 		);
 
@@ -38,7 +38,7 @@ final class BatchScheduleRunnerTest extends TestCase
 		$runner = new BatchScheduleRunner(
 			new BusinessApiClient(new MockHttpClient(), 'https://api.example.test', 'test'),
 			'',
-			(new \ReflectionClass(\iikiti\CMS\Batch\BatchScheduleManager::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(\iikiti\CMS\Batch\BatchScheduleManager::class)->newInstanceWithoutConstructor(),
 			new RequestStack(),
 		);
 		$this->expectException(\LogicException::class);

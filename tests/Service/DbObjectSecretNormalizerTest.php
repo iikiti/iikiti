@@ -22,9 +22,9 @@ final class DbObjectSecretNormalizerTest extends TestCase
 		$secret->setName('integration_config');
 		$secret->setObject($object);
 		$secret->writeEncryptedSecretPayload(['version' => 1, 'nonce' => base64_encode(random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES)), 'ciphertext' => 'ciphertext-only']);
-		(new \ReflectionProperty(ObjectProperty::class, 'id'))->setValue($secret, 2);
+		new \ReflectionProperty(ObjectProperty::class, 'id')->setValue($secret, 2);
 		$object->getProperties()->set('integration_config', $secret);
-		(new \ReflectionProperty(ObjectProperty::class, 'id'))->setValue($object->getProperties()->get('title'), 1);
+		new \ReflectionProperty(ObjectProperty::class, 'id')->setValue($object->getProperties()->get('title'), 1);
 
 		$serializer = new Serializer([new DbObjectSecretNormalizer(), new ObjectNormalizer()]);
 		$json = json_encode($serializer->normalize($object, 'json', [

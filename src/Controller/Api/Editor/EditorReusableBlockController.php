@@ -103,7 +103,7 @@ class EditorReusableBlockController extends AppController
 			return $this->json(['error' => 'Block node payload is required.'], Response::HTTP_BAD_REQUEST);
 		}
 
-		$canPublish = (new ContentAccessPolicy($permissionChecker, $siteAccessPolicy))->canAccessContext($user, 'reusable_block', 'publish');
+		$canPublish = new ContentAccessPolicy($permissionChecker, $siteAccessPolicy)->canAccessContext($user, 'reusable_block', 'publish');
 		$publish = $canPublish && (bool) ($payload['publish'] ?? true);
 
 		try {

@@ -129,7 +129,7 @@ final class PluginManagerActionConflictTest extends TestCase
 		foreach ($manifests as $manifest) {
 			$installed[$manifest->slug] = ['manifest' => $manifest, 'path' => '', 'installInfo' => null];
 		}
-		(new \ReflectionProperty($manager, 'installedCache'))->setValue($manager, $installed);
+		new \ReflectionProperty($manager, 'installedCache')->setValue($manager, $installed);
 
 		return $manager;
 	}

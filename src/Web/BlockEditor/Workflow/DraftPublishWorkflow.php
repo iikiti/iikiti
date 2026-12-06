@@ -248,7 +248,7 @@ final class DraftPublishWorkflow implements LocaleAwareSaveWorkflowInterface
 
 		if ($object instanceof ReusableBlock && null !== $object->getId()) {
 			$objectId = $object->getId();
-			$this->renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($objectId), CacheTag::legacyReusableBlock($objectId)]);
+			$this->renderedFragmentCache?->invalidateTags([new CacheTag('')->object($objectId), CacheTag::legacyReusableBlock($objectId)]);
 		}
 
 		return ['ok' => true, 'version' => $version];

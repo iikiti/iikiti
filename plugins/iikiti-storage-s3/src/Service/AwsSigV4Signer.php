@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\StorageS3\Service;
 
+use Uri\Rfc3986\Uri;
+use Uri\WhatWg\Url;
+
 /**
  * Pure-PHP AWS Signature Version 4 request signer and query-string presigner
  * for S3-compatible object storage backends (AWS S3, Cloudflare R2, MinIO,
@@ -234,6 +237,7 @@ final class AwsSigV4Signer
 	}
 
 	private function calculateSignature(
+		#[\SensitiveParameter]
 		string $secretKey,
 		string $dateStamp,
 		string $region,
@@ -253,18 +257,29 @@ final class AwsSigV4Signer
 	 */
 	private function parseUrlParts(string $url): array
 	{
-		$parts = parse_url($url);
-		if (!is_array($parts)) {
-			throw new \InvalidArgumentException('Invalid S3 request URL.');
+		$uri = Uri::parse($url);
+		if (null !== $uri) {
+			$scheme = strtolower((string) $uri->getScheme());
+			$host = strtolower((string) $uri->getHost());
+			$port = $uri->getPort();
+			$rawPath = $uri->getRawPath();
+			$rawQuery = $uri->getRawQuery() ?? '';
+		} else {
+			$whatWg = Url::parse($url);
+			if (null === $whatWg) {
+				throw new \InvalidArgumentException('Invalid S3 request URL.');
+			}
+			$scheme = $whatWg->getScheme();
+			$host = strtolower((string) $whatWg->getAsciiHost());
+			$port = $whatWg->getPort();
+			$rawPath = $whatWg->getPath();
+			$rawQuery = $whatWg->getQuery() ?? '';
 		}
 
-		$scheme = strtolower($parts['scheme'] ?? '');
-		$host = strtolower($parts['host'] ?? '');
 		if (!in_array($scheme, ['http', 'https'], true) || '' === $host) {
 			throw new \InvalidArgumentException('S3 request URL must include an HTTP(S) scheme and host.');
 		}
 
-		$port = $parts['port'] ?? null;
 		$includePort = is_int($port) &&
 			!(('http' === $scheme && 80 === $port) || ('https' === $scheme && 443 === $port));
 		$hostHeader = $includePort ? $host.':'.$port : $host;
@@ -272,8 +287,8 @@ final class AwsSigV4Signer
 		return [
 			'scheme' => $scheme,
 			'hostHeader' => $hostHeader,
-			'path' => $parts['path'] ?? '/',
-			'query' => $parts['query'] ?? '',
+			'path' => '' !== $rawPath ? $rawPath : '/',
+			'query' => $rawQuery,
 		];
 	}
 
@@ -346,7 +361,7 @@ final class AwsSigV4Signer
 		return is_string($collapsed) ? $collapsed : trim($value);
 	}
 
-	private function assertCredentials(string $accessKey, string $secretKey, string $region): void
+	private function assertCredentials(#[\SensitiveParameter] string $accessKey, #[\SensitiveParameter] string $secretKey, string $region): void
 	{
 		if ('' === trim($accessKey) || '' === trim($secretKey)) {
 			throw new \InvalidArgumentException('AWS SigV4 access key and secret key must be non-empty.');

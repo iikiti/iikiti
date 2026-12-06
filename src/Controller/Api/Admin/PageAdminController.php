@@ -39,7 +39,7 @@ class PageAdminController extends AppController
 		PermissionChecker $permissionChecker,
 	): JsonResponse {
 		$user = $this->getUser();
-		if (!$user instanceof User || !(new ContentAccessPolicy($permissionChecker))->canAccessContext($user, 'page', 'read')) {
+		if (!$user instanceof User || !new ContentAccessPolicy($permissionChecker)->canAccessContext($user, 'page', 'read')) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
@@ -80,7 +80,7 @@ class PageAdminController extends AppController
 		?AuditRecorder $auditRecorder = null,
 	): JsonResponse {
 		$user = $this->getUser();
-		if (!$user instanceof User || !(new ContentAccessPolicy($permissionChecker))->canAccessContext($user, 'page', 'write')) {
+		if (!$user instanceof User || !new ContentAccessPolicy($permissionChecker)->canAccessContext($user, 'page', 'write')) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
@@ -158,7 +158,7 @@ class PageAdminController extends AppController
 		if (!$page instanceof Page) {
 			return $this->json(['error' => 'Page not found'], Response::HTTP_NOT_FOUND);
 		}
-		if (!$user instanceof User || !(new ContentAccessPolicy($permissionChecker, $siteAccessPolicy))->canAccessTarget($user, 'page', 'write', $page)) {
+		if (!$user instanceof User || !new ContentAccessPolicy($permissionChecker, $siteAccessPolicy)->canAccessTarget($user, 'page', 'write', $page)) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
@@ -223,7 +223,7 @@ class PageAdminController extends AppController
 		if (!$page instanceof Page) {
 			return $this->json(['error' => 'Page not found'], Response::HTTP_NOT_FOUND);
 		}
-		if (!$user instanceof User || !(new ContentAccessPolicy($permissionChecker, $siteAccessPolicy))->canAccessTarget($user, 'page', 'write', $page)) {
+		if (!$user instanceof User || !new ContentAccessPolicy($permissionChecker, $siteAccessPolicy)->canAccessTarget($user, 'page', 'write', $page)) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
@@ -264,7 +264,7 @@ class PageAdminController extends AppController
 		if (!$source instanceof Page) {
 			return $this->json(['error' => 'Page not found'], Response::HTTP_NOT_FOUND);
 		}
-		if (!$user instanceof User || !(new ContentAccessPolicy($permissionChecker, $siteAccessPolicy))->canAccessTarget($user, 'page', 'write', $source)) {
+		if (!$user instanceof User || !new ContentAccessPolicy($permissionChecker, $siteAccessPolicy)->canAccessTarget($user, 'page', 'write', $source)) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
@@ -314,7 +314,7 @@ class PageAdminController extends AppController
 		if (!$page instanceof Page) {
 			return $this->json(['error' => 'Page not found'], Response::HTTP_NOT_FOUND);
 		}
-		if (!$user instanceof User || !(new ContentAccessPolicy($permissionChecker, $siteAccessPolicy))->canAccessTarget($user, 'page', 'write', $page)) {
+		if (!$user instanceof User || !new ContentAccessPolicy($permissionChecker, $siteAccessPolicy)->canAccessTarget($user, 'page', 'write', $page)) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
@@ -357,7 +357,7 @@ class PageAdminController extends AppController
 		if (!$page instanceof Page) {
 			return $this->json(['error' => 'Page not found'], Response::HTTP_NOT_FOUND);
 		}
-		if (!$user instanceof User || !(new ContentAccessPolicy($permissionChecker, $siteAccessPolicy))->canAccessTarget($user, 'page', 'publish', $page)) {
+		if (!$user instanceof User || !new ContentAccessPolicy($permissionChecker, $siteAccessPolicy)->canAccessTarget($user, 'page', 'publish', $page)) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
@@ -382,7 +382,7 @@ class PageAdminController extends AppController
 		if (!$page instanceof Page) {
 			return $this->json(['error' => 'Page not found'], Response::HTTP_NOT_FOUND);
 		}
-		if (!$user instanceof User || !(new ContentAccessPolicy($permissionChecker, $siteAccessPolicy))->canAccessTarget($user, 'page', 'delete', $page)) {
+		if (!$user instanceof User || !new ContentAccessPolicy($permissionChecker, $siteAccessPolicy)->canAccessTarget($user, 'page', 'delete', $page)) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 

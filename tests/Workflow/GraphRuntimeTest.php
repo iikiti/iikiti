@@ -46,7 +46,7 @@ final class GraphRuntimeTest extends TestCase
 				$this->marking = $marking;
 			}
 		};
-		$workflow = (new RuntimeWorkflowFactory(new EventDispatcher()))->create(
+		$workflow = new RuntimeWorkflowFactory(new EventDispatcher())->create(
 			'parallel_test',
 			$graph,
 			new MethodMarkingStore(false, 'marking'),
@@ -97,7 +97,7 @@ final class GraphRuntimeTest extends TestCase
 
 	public function testCompilerNormalizesSafeAdminGraphData(): void
 	{
-		$graph = (new WorkflowGraphCompiler())->compile([
+		$graph = new WorkflowGraphCompiler()->compile([
 			'type' => 'workflow',
 			'places' => [
 				['id' => 'review', 'metadata' => ['label' => 'Review']],
@@ -121,7 +121,7 @@ final class GraphRuntimeTest extends TestCase
 
 	public function testCompilerAcceptsMigratedAssetProcessorGraphMetadata(): void
 	{
-		$graph = (new WorkflowGraphCompiler())->compile([
+		$graph = new WorkflowGraphCompiler()->compile([
 			'places' => ['pending', 'running', 'complete', 'failed', 'skipped'],
 			'transitions' => [
 				['name' => 'start', 'from' => ['pending', 'running', 'failed', 'skipped'], 'to' => 'running', 'metadata' => ['incrementAttempts' => true, 'clearLastError' => true]],
@@ -152,7 +152,7 @@ final class GraphRuntimeTest extends TestCase
 	{
 		$this->expectException(\InvalidArgumentException::class);
 
-		(new WorkflowGraphCompiler())->compile([
+		new WorkflowGraphCompiler()->compile([
 			'places' => [['id' => 'form', 'metadata' => ['form' => ['fields' => [['name' => 'value', 'type' => 'App\\Form\\CustomType']]]]], 'complete'],
 			'transitions' => [['name' => 'finish', 'from' => 'form', 'to' => 'complete']],
 			'initialPlaces' => ['form'],
@@ -165,7 +165,7 @@ final class GraphRuntimeTest extends TestCase
 	{
 		$this->expectException(\InvalidArgumentException::class);
 
-		(new WorkflowGraphCompiler())->compile([
+		new WorkflowGraphCompiler()->compile([
 			'places' => [['id' => 'form', 'metadata' => ['form' => ['fields' => [['name' => $fieldName]]]]], 'complete'],
 			'transitions' => [['name' => 'finish', 'from' => 'form', 'to' => 'complete']],
 			'initialPlaces' => ['form'],

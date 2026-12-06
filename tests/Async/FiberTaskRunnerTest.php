@@ -86,7 +86,7 @@ final class FiberTaskRunnerTest extends TestCase
 				});
 		});
 
-		$execution = (new FiberTaskRunner($client))->runDuring(
+		$execution = new FiberTaskRunner($client)->runDuring(
 			['header' => static fn (FiberHttpClient $http): string => $http->request('GET', 'https://example.test/header')->getContent()],
 			static function () use ($client, &$localRendered): string {
 				$localRendered = true;
@@ -113,7 +113,7 @@ final class FiberTaskRunnerTest extends TestCase
 		});
 		$client->whenUrlContains('/fast', static fn (): ControllableResponse => ControllableResponse::ok('fast-body', key: 'fast'));
 
-		$result = (new FiberTaskRunner($client))->run([
+		$result = new FiberTaskRunner($client)->run([
 			'slow' => static function (FiberHttpClient $http) use ($client): string {
 				$content = $http->request('GET', 'https://example.test/slow')->getContent();
 				$client->recordEvent('render:slow');
@@ -190,7 +190,7 @@ final class FiberTaskRunnerTest extends TestCase
 		});
 		$client->whenUrlContains('/fast', static fn (): ControllableResponse => ControllableResponse::ok('winner', key: 'fast'));
 
-		$results = (new FiberTaskRunner($client))->runUntil(
+		$results = new FiberTaskRunner($client)->runUntil(
 			[
 				'slow' => static fn (FiberHttpClient $http): string => $http->request('GET', 'https://example.test/slow')->getContent(),
 				'fast' => static fn (FiberHttpClient $http): string => $http->request('GET', 'https://example.test/fast')->getContent(),
@@ -214,7 +214,7 @@ final class FiberTaskRunnerTest extends TestCase
 		});
 
 		try {
-			(new FiberTaskRunner($http))->runUntil(
+			new FiberTaskRunner($http)->runUntil(
 				[
 					'waiter' => static fn (FiberHttpClient $client): mixed => $resolvers->promise->execute($client),
 					'failing' => static fn (FiberHttpClient $client): string => $client->request('GET', 'https://example.test/fail')->getContent(),
@@ -247,7 +247,7 @@ final class FiberTaskRunnerTest extends TestCase
 
 	public function testEmptyTaskGroupReturnsImmediately(): void
 	{
-		self::assertSame([], (new FiberTaskRunner(new MockHttpClient()))->run([]));
+		self::assertSame([], new FiberTaskRunner(new MockHttpClient())->run([]));
 	}
 
 	public function testUnresolvablePendingPromiseTerminatesWithLogicExceptionInsteadOfLooping(): void
@@ -312,7 +312,7 @@ final class FiberTaskRunnerTest extends TestCase
 			return $transport->stream($responses, $timeout);
 		});
 
-		$results = (new FiberTaskRunner($http))->run([
+		$results = new FiberTaskRunner($http)->run([
 			'chained' => static function (FiberHttpClient $client): string {
 				$first = $client->request('GET', 'https://example.test/first')->getContent();
 				$second = $client->request('GET', 'https://example.test/second')->getContent();

@@ -6,6 +6,7 @@ namespace iikiti\Extension\ContentOptimization\Service;
 
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\ContentOptimization\Analytics\AnalyticsConnectorRegistry;
 use iikiti\Extension\ContentOptimization\Analytics\BuiltInAnalyticsConnectorInterface;
 
@@ -578,22 +579,14 @@ final class ContentOptimizationSettings
 		if (1 === preg_match('/\s/u', $value) || str_contains($value, '\\') || 1 === preg_match('/%(?![A-F0-9]{2})/i', $value)) {
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be a safe URL.', $field));
 		}
-		try {
-			$parts = parse_url($value);
-		} catch (\ValueError) {
-			throw new \InvalidArgumentException(sprintf('Field "%s" must be a safe URL.', $field));
-		}
-		if (false === $parts || array_key_exists('user', $parts) || array_key_exists('pass', $parts)) {
-			throw new \InvalidArgumentException(sprintf('Field "%s" must be a safe URL.', $field));
-		}
 		if (str_starts_with($value, '/')) {
-			if (str_starts_with($value, '//') || isset($parts['scheme']) || isset($parts['host'])) {
+			if (!UriHelper::isSafeInternalPath($value)) {
 				throw new \InvalidArgumentException(sprintf('Field "%s" must be HTTPS or root-relative.', $field));
 			}
 
 			return $value;
 		}
-		if ('https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || '' === $parts['host'] || false === filter_var($value, FILTER_VALIDATE_URL)) {
+		if (null === UriHelper::parseAbsoluteAuthorityUrl($value, ['https'], allowCredentials: false)) {
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be HTTPS or root-relative.', $field));
 		}
 

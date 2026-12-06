@@ -39,9 +39,9 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 {
 	protected function tearDown(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
 
 		parent::tearDown();
 	}
@@ -53,10 +53,10 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 		$workflow = $this->globalAdminPolicy();
 
 		$noPublish = $this->permissionChecker(static fn (string $type, string $action): bool => false);
-		self::assertFalse((new HomepageSeoAccessPolicy($noPublish, $workflow))->canEdit($user, $site));
+		self::assertFalse(new HomepageSeoAccessPolicy($noPublish, $workflow)->canEdit($user, $site));
 
 		$templatePublisher = $this->permissionChecker(static fn (string $type, string $action): bool => 'Template' === $type && 'publish' === $action);
-		self::assertTrue((new HomepageSeoAccessPolicy($templatePublisher, $workflow))->canEdit($user, $site));
+		self::assertTrue(new HomepageSeoAccessPolicy($templatePublisher, $workflow)->canEdit($user, $site));
 
 		// Unpersisted default template (id === null) must normalize to null for object-level ACL checks
 		$observedObject = 'unset';
@@ -72,13 +72,13 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 				return false;
 			},
 		);
-		self::assertTrue((new HomepageSeoAccessPolicy($objectAwareChecker, $workflow))->canEdit($user, $site, new Template()));
+		self::assertTrue(new HomepageSeoAccessPolicy($objectAwareChecker, $workflow)->canEdit($user, $site, new Template()));
 		self::assertNull($observedObject);
 
 		$configuration = $site->getConfiguration();
 		$configuration->disablePlugin(ContentOptimizationSettings::PLUGIN_SLUG);
 		$site->setConfiguration($configuration);
-		self::assertFalse((new HomepageSeoAccessPolicy($templatePublisher, $workflow))->canEdit($user, $site));
+		self::assertFalse(new HomepageSeoAccessPolicy($templatePublisher, $workflow)->canEdit($user, $site));
 	}
 
 	public function testSiteHomeSeoSaveNormalizesValuesAndPreservesExistingSettings(): void
@@ -217,7 +217,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 		$this->currentSite();
 		$page = new Page();
 		$page->setSiteId(42);
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($page, 77);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($page, 77);
 		$page->setProperty('settings_draft', [
 			'customCss' => '.hero { color: blue; }',
 			'iikiti_content_optimization_title' => '  Legacy untrimmed title  ',
@@ -248,7 +248,7 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 		// Invalid legacy draft fails with 400
 		$badPage = new Page();
 		$badPage->setSiteId(42);
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($badPage, 78);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($badPage, 78);
 		$badPage->setProperty('settings_draft', [
 			'iikiti_content_optimization_canonical_url' => 'javascript:alert(1)',
 		]);
@@ -297,10 +297,10 @@ final class EditorStateControllerSiteHomeTest extends TestCase
 	private function currentSite(): Site
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, 42);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, 42);
 		$site->getConfiguration()->enablePlugin(ContentOptimizationSettings::PLUGIN_SLUG);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
 		SiteRegistry::pushSite($site);
 
 		return $site;

@@ -12,7 +12,7 @@ final class SvgSanitizerTest extends TestCase
 {
 	private function sanitize(string $svg): string
 	{
-		return (new SvgSanitizer())->sanitize($svg);
+		return new SvgSanitizer()->sanitize($svg);
 	}
 
 	public function testAcceptsCleanIconAndKeepsGeometry(): void

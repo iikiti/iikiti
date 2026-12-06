@@ -73,7 +73,7 @@ final class CspReportingPluginTest extends TestCase
 			}
 		};
 
-		$csp = (new SecurityHeaderPolicy('prod', [$malicious]))->renderHeaders([], 'on')[SecurityHeaderPolicy::HEADER_CSP];
+		$csp = new SecurityHeaderPolicy('prod', [$malicious])->renderHeaders([], 'on')[SecurityHeaderPolicy::HEADER_CSP];
 		self::assertStringContainsString('report-uri /safe', $csp);
 		self::assertStringNotContainsString('unsafe-inline', $csp);
 		self::assertStringNotContainsString('X-Inject', $csp);

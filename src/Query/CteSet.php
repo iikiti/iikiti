@@ -53,13 +53,7 @@ final class CteSet
 
 	public function isRecursive(): bool
 	{
-		foreach ($this->ctes as $cte) {
-			if ($cte->recursive) {
-				return true;
-			}
-		}
-
-		return false;
+		return array_any($this->ctes, static fn (Cte $cte): bool => $cte->recursive);
 	}
 
 	/**

@@ -137,7 +137,7 @@ final class WorkflowAdminController extends AppController
 			return $this->json($this->serializeDefinition($definition, $site, $accessPolicy, $user, $entityManager, true));
 		} catch (AccessDeniedHttpException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
-		} catch (OptimisticLockException $exception) {
+		} catch (OptimisticLockException) {
 			return $this->staleUpdate();
 		}
 	}
@@ -180,7 +180,7 @@ final class WorkflowAdminController extends AppController
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (AccessDeniedHttpException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
-		} catch (OptimisticLockException $exception) {
+		} catch (OptimisticLockException) {
 			return $this->staleUpdate();
 		}
 	}
@@ -215,7 +215,7 @@ final class WorkflowAdminController extends AppController
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (AccessDeniedHttpException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
-		} catch (OptimisticLockException $exception) {
+		} catch (OptimisticLockException) {
 			return $this->staleUpdate();
 		}
 	}
@@ -237,7 +237,7 @@ final class WorkflowAdminController extends AppController
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
 		} catch (\LogicException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_CONFLICT);
-		} catch (OptimisticLockException $exception) {
+		} catch (OptimisticLockException) {
 			return $this->staleUpdate();
 		}
 	}
@@ -268,7 +268,7 @@ final class WorkflowAdminController extends AppController
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (AccessDeniedHttpException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
-		} catch (OptimisticLockException $exception) {
+		} catch (OptimisticLockException) {
 			return $this->staleUpdate();
 		}
 	}
@@ -291,7 +291,7 @@ final class WorkflowAdminController extends AppController
 			return $this->json(['archived' => true]);
 		} catch (AccessDeniedHttpException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
-		} catch (OptimisticLockException $exception) {
+		} catch (OptimisticLockException) {
 			return $this->staleUpdate();
 		} catch (\InvalidArgumentException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -368,7 +368,7 @@ final class WorkflowAdminController extends AppController
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
 		} catch (\LogicException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_CONFLICT);
-		} catch (OptimisticLockException $exception) {
+		} catch (OptimisticLockException) {
 			return $this->staleUpdate();
 		}
 	}
@@ -412,7 +412,7 @@ final class WorkflowAdminController extends AppController
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (\LogicException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_CONFLICT);
-		} catch (OptimisticLockException $exception) {
+		} catch (OptimisticLockException) {
 			return $this->staleUpdate();
 		}
 	}
@@ -441,7 +441,7 @@ final class WorkflowAdminController extends AppController
 			}, $tasks), 'siteId' => $site?->getId()]);
 		} catch (AccessDeniedHttpException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
-		} catch (OptimisticLockException $exception) {
+		} catch (OptimisticLockException) {
 			return $this->staleUpdate();
 		}
 	}
@@ -462,7 +462,7 @@ final class WorkflowAdminController extends AppController
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
 		} catch (\LogicException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_CONFLICT);
-		} catch (OptimisticLockException $exception) {
+		} catch (OptimisticLockException) {
 			return $this->staleUpdate();
 		}
 	}
@@ -483,7 +483,7 @@ final class WorkflowAdminController extends AppController
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
 		} catch (\LogicException $exception) {
 			return $this->json(['error' => $exception->getMessage()], Response::HTTP_CONFLICT);
-		} catch (OptimisticLockException $exception) {
+		} catch (OptimisticLockException) {
 			return $this->staleUpdate();
 		}
 	}

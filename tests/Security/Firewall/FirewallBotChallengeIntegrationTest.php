@@ -352,7 +352,7 @@ final class FirewallBotChallengeIntegrationTest extends TestCase
 
 	private function clearCurrentSite(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 	}
 
 	private function removeDirectory(string $path): void

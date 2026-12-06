@@ -34,7 +34,9 @@ final class WorkflowInteractiveDefinitionResolver
 	{
 		$definitions = $this->entityManager->getRepository(WorkflowDefinition::class)->findAssignedToSite($site, true);
 		$definitions = array_values(array_filter($definitions, static fn (WorkflowDefinition $definition): bool => $definition->getKey() === $key));
-		$definitions = array_values(array_filter($definitions, fn (WorkflowDefinition $definition): bool => $this->ownerIsAvailable($definition, $site) &&
+		$definitions = array_values(array_filter(
+			$definitions,
+			fn (WorkflowDefinition $definition): bool => $this->ownerIsAvailable($definition, $site) &&
 			null !== ($version = $this->versionFor($definition)) &&
 			$this->isInteractiveVersion($version)
 		));

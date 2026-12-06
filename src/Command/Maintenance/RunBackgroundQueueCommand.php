@@ -22,7 +22,7 @@ final class RunBackgroundQueueCommand extends Command
 	protected function execute(InputInterface $input, OutputInterface $output): int
 	{
 		$processed = $this->runner->run();
-		(new SymfonyStyle($input, $output))->success(sprintf('Maintenance tick finished; handled %d queued message(s).', $processed));
+		new SymfonyStyle($input, $output)->success(sprintf('Maintenance tick finished; handled %d queued message(s).', $processed));
 
 		return Command::SUCCESS;
 	}

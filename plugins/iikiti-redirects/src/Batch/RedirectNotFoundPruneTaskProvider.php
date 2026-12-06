@@ -87,7 +87,7 @@ final class RedirectNotFoundPruneTaskProvider implements ScheduledTaskProviderIn
 				self::MESSAGE_TYPE,
 				['siteId' => $resolvedSiteId, 'retentionDays' => $days],
 				'Prune expired 404 monitor logs',
-				'redirects-404-prune:'.(new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d'),
+				'redirects-404-prune:'.new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format('Y-m-d'),
 			),
 		];
 	}

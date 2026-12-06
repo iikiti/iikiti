@@ -300,8 +300,8 @@ final class EditorRoomControllerTest extends TestCase
 	private function templateWithEpoch(int $epoch): Template
 	{
 		$t = new Template();
-		(new \ReflectionProperty(DbObject::class, 'properties'))->setValue($t, new ArrayCollection());
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($t, 5);
+		new \ReflectionProperty(DbObject::class, 'properties')->setValue($t, new ArrayCollection());
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($t, 5);
 		$t->setProperty(RoomChannel::EPOCH_PROPERTY, $epoch);
 
 		return $t;

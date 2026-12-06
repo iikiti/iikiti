@@ -146,7 +146,7 @@ final class PostgreSQLSearchSqlHelper
 		$prefix = $this->resolveSchemaPrefix($schema);
 		$clauses = [];
 
-		$nowIso = (new \DateTimeImmutable())->format('Y-m-d H:i:s');
+		$nowIso = new \DateTimeImmutable()->format('Y-m-d H:i:s');
 		$assetVisibilityClause = "(:include_private_assets = TRUE OR (asset_object.asset_visibility = 'public' AND NOT (asset_object.asset_expires_at IS NOT NULL AND asset_object.asset_expires_at <= :asset_now AND asset_object.asset_expiry_action = 'make_private')))";
 
 		if (!$params->includeAllSites) {

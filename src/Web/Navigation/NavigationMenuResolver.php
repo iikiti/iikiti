@@ -1043,13 +1043,7 @@ final readonly class NavigationMenuResolver
 	/** @param list<ResolvedNavigationMenuItem> $children */
 	private function anyChildActive(array $children): bool
 	{
-		foreach ($children as $child) {
-			if ($child->active || $child->activeTrail) {
-				return true;
-			}
-		}
-
-		return false;
+		return array_any($children, static fn (ResolvedNavigationMenuItem $child): bool => $child->active || $child->activeTrail);
 	}
 
 	private function buildRel(string $rel, bool $openInNewTab): string

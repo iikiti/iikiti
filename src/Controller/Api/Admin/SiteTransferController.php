@@ -22,6 +22,7 @@ use iikiti\CMS\Storage\AssetStorageInterface;
 use iikiti\CMS\Transfer\SiteTransferCatalog;
 use iikiti\CMS\Transfer\SiteTransferExportService;
 use iikiti\CMS\Transfer\SiteTransferImportService;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -183,8 +184,7 @@ final class SiteTransferController extends AppController
 		}
 		if ($asset instanceof ExternalDigitalAsset) {
 			$uri = $asset->getExternalUri();
-			$parts = is_string($uri) ? parse_url($uri) : false;
-			if (!is_array($parts) || 'https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || '' === $parts['host'] || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+			if (!is_string($uri) || null === UriHelper::parseAbsoluteAuthorityUrl($uri, ['https'], allowCredentials: false, allowQuery: false, allowFragment: false)) {
 				return $this->json(['error' => 'External asset URL is invalid.'], Response::HTTP_NOT_FOUND);
 			}
 			$response = $this->redirect($uri, Response::HTTP_FOUND);
@@ -408,7 +408,7 @@ final class SiteTransferController extends AppController
 	{
 		$name = trim((string) ($data['name'] ?? ''));
 		$domain = strtolower(trim((string) ($data['domain'] ?? '')));
-		if ('' === $name || mb_strlen($name) > 255 || '' === $domain || str_contains($domain, '/') || str_contains($domain, '@') || false === filter_var('https://'.$domain, FILTER_VALIDATE_URL)) {
+		if ('' === $name || mb_strlen($name) > 255 || !UriHelper::isValidHost($domain)) {
 			throw new \InvalidArgumentException('New destination site requires a valid name and domain.');
 		}
 		$site = new Site();

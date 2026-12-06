@@ -145,7 +145,7 @@ class SearchIndexListener implements ResetInterface
 			}
 		}
 
-		return strtolower((new \ReflectionClass($object))->getShortName());
+		return strtolower(new \ReflectionClass($object)->getShortName());
 	}
 
 	private function processPending(): void

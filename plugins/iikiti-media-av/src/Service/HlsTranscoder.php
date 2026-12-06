@@ -125,7 +125,7 @@ final class HlsTranscoder
 				throw new \RuntimeException('Materialized media asset file could not be read.');
 			}
 
-			$this->filesystem->mkdir($workDir, 0700);
+			$this->filesystem->mkdir($workDir, 0o700);
 
 			$existingMetadata = $asset->getMediaMetadata();
 			$metadata = is_array($existingMetadata) ? $existingMetadata : [];
@@ -173,10 +173,14 @@ final class HlsTranscoder
 					}
 					array_push(
 						$args,
-						'-f', 'hls',
-						'-hls_time', (string) self::SEGMENT_DURATION_SECONDS,
-						'-hls_playlist_type', 'vod',
-						'-hls_segment_filename', $segmentPattern,
+						'-f',
+						'hls',
+						'-hls_time',
+						(string) self::SEGMENT_DURATION_SECONDS,
+						'-hls_playlist_type',
+						'vod',
+						'-hls_segment_filename',
+						$segmentPattern,
 						$playlistFile,
 					);
 

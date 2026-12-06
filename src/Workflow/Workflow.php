@@ -460,7 +460,7 @@ class Workflow implements RuntimeWorkflowInterface
 
 		$previousMarking = $this->marking;
 		$this->graph = $graph;
-		$this->runtimeWorkflow = (new RuntimeWorkflowFactory($this->eventDispatcher))->create(
+		$this->runtimeWorkflow = new RuntimeWorkflowFactory($this->eventDispatcher)->create(
 			$this->name,
 			$graph,
 			new MethodMarkingStore(false, 'marking'),

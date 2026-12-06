@@ -144,7 +144,7 @@ final readonly class SiteMasterKeyManager
 	}
 
 	/** @return array{string,string} wrapped key, key ID */
-	private function wrap(string $keyBytes, string $scopeKey): array
+	private function wrap(#[\SensitiveParameter] string $keyBytes, string $scopeKey): array
 	{
 		$keyId = $this->keyring->getActiveKeyId();
 

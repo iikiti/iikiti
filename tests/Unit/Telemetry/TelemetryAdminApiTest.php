@@ -28,7 +28,7 @@ final class TelemetryAdminApiTest extends TestCase
 			otlpEndpoint: 'https://collector.example.com:4318',
 			otlpHeadersRaw: 'Authorization=Bearer super-secret-token',
 		);
-		$settings = (new TelemetrySettings())->
+		$settings = new TelemetrySettings()->
 			setInstallId('11111111-2222-4333-8444-555555555555')->
 			setAnonymousReportEnabled(false)->
 			setReportCadence(TelemetrySettings::CADENCE_DAILY);
@@ -73,7 +73,7 @@ final class TelemetryAdminApiTest extends TestCase
 
 	public function testUpdateSettingsEnforcesAllowlistAndRejectsInvalidInput(): void
 	{
-		$settings = (new TelemetrySettings())->
+		$settings = new TelemetrySettings()->
 			setInstallId('11111111-2222-4333-8444-555555555555')->
 			setAnonymousReportEnabled(false)->
 			setReportCadence(TelemetrySettings::CADENCE_DAILY);

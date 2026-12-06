@@ -82,7 +82,7 @@ final class BatchAdminController extends AppController
 			'state' => $item->getState(),
 			'attempts' => $item->getAttempts(),
 			'error' => $item->getLastError(),
-		], $items), 'nextAfter' => [] === $items ? null : (string) end($items)->getId()]);
+		], $items), 'nextAfter' => null === ($lastItem = array_last($items)) ? null : (string) $lastItem->getId()]);
 	}
 
 	#[Route('/{id}/events', name: 'events', requirements: ['id' => '\\d+'], methods: ['GET'])]

@@ -93,7 +93,7 @@ final readonly class ConstantContactConnectedAccountProvider implements Connecte
 		return new ConnectedAccountTokenSet(
 			accessToken: (string) ($data['access_token'] ?? ''),
 			refreshToken: is_string($data['refresh_token'] ?? null) ? $data['refresh_token'] : null,
-			expiresAt: (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('+%d seconds', max(60, $expiresIn))),
+			expiresAt: new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d seconds', max(60, $expiresIn))),
 			label: 'Constant Contact',
 			scopes: $this->getRequiredScopes(),
 		);
@@ -118,7 +118,7 @@ final readonly class ConstantContactConnectedAccountProvider implements Connecte
 		return new ConnectedAccountTokenSet(
 			accessToken: (string) ($data['access_token'] ?? ''),
 			refreshToken: is_string($data['refresh_token'] ?? null) ? $data['refresh_token'] : null,
-			expiresAt: (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('+%d seconds', max(60, $expiresIn))),
+			expiresAt: new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d seconds', max(60, $expiresIn))),
 		);
 	}
 

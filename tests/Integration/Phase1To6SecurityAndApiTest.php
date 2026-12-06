@@ -83,9 +83,9 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		if ([] !== $this->createdSiteIds) {
 			TestPartitionManager::dropSitePartitions($this->connection, $this->tables, $this->createdSiteIds);
 		}
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 		parent::tearDown();
 	}
 
@@ -402,9 +402,9 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		self::assertInstanceOf(\Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface::class, $tokenStorage);
 		$tokenStorage->setToken(null);
 		self::getService(PublishedContentContext::class)->reset();
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 		$this->client->request(
 			$method,
 			$uri,

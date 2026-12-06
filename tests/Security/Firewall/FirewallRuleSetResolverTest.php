@@ -64,7 +64,7 @@ final class FirewallRuleSetResolverTest extends TestCase
 		$packStore->activate('test-pack', '1.0.0', str_repeat('a', 64), [$packRule]);
 		$sitePolicies = new FirewallSitePolicyStore();
 		$site = new Site();
-		(new \ReflectionProperty(Site::class, 'id'))->setValue($site, 9);
+		new \ReflectionProperty(Site::class, 'id')->setValue($site, 9);
 		$site->setProperties(new ArrayCollection());
 		$sitePolicies->setRules($site, [$this->rule('site-only:deny', 'deny')]);
 		$resolver = new FirewallRuleSetResolver(

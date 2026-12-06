@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\DataCollector\DataCollector;
+use Uri\Rfc3986\Uri;
 
 /** Profiler data for Fiber HTTP requests, API calls and composed controller responses. */
 final class AsyncResponseDataCollector extends DataCollector implements RuntimeMetricsSinkInterface
@@ -233,27 +234,27 @@ final class AsyncResponseDataCollector extends DataCollector implements RuntimeM
 	/** @param array<array-key,mixed> $query */
 	private function sanitizeUrl(string $url, array $query): string
 	{
-		$parts = parse_url($url);
-		if (!is_array($parts)) {
+		$parsed = Uri::parse($url);
+		if (null === $parsed) {
 			return '[invalid URL]';
 		}
 
 		$sanitized = '';
-		if (isset($parts['scheme'])) {
-			$sanitized .= strtolower($parts['scheme']).'://';
+		if (null !== $parsed->getScheme()) {
+			$sanitized .= strtolower($parsed->getScheme()).'://';
 		}
-		if (isset($parts['host'])) {
-			$sanitized .= $parts['host'];
+		if (null !== $parsed->getHost()) {
+			$sanitized .= $parsed->getHost();
 		}
-		if (isset($parts['port'])) {
-			$sanitized .= ':'.$parts['port'];
+		if (null !== $parsed->getPort()) {
+			$sanitized .= ':'.$parsed->getPort();
 		}
 
-		$path = $parts['path'] ?? '';
+		$path = $parsed->getPath();
 		$path = preg_replace('#(/api/public/(?:assets/|sites/[^/?]+/assets/))[^/?]+(?=/|$)#i', '$1[redacted]', $path) ?? $path;
 		$sanitized .= $path;
 
-		$queryString = $parts['query'] ?? '';
+		$queryString = $parsed->getRawQuery() ?? '';
 		if ([] !== $query) {
 			$additionalQuery = http_build_query($query, '', '&', PHP_QUERY_RFC3986);
 			if ('' !== $additionalQuery) {

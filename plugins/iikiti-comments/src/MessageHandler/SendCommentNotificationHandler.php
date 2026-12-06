@@ -34,7 +34,7 @@ final readonly class SendCommentNotificationHandler
 		}
 
 		try {
-			$email = (new Email())->
+			$email = new Email()->
 				to($safeRecipient)->
 				subject('' !== $safeSubject ? $safeSubject : 'Comment Notification')->
 				text($message->bodyText);

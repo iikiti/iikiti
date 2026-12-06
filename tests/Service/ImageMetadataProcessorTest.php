@@ -23,7 +23,7 @@ final class ImageMetadataProcessorTest extends TestCase
 	{
 		$this->directory = dirname(__DIR__, 2).'/var/test-image-metadata-'.bin2hex(random_bytes(8));
 		$this->filesystem = new Filesystem();
-		$this->filesystem->mkdir($this->directory, 0700);
+		$this->filesystem->mkdir($this->directory, 0o700);
 	}
 
 	protected function tearDown(): void
@@ -51,46 +51,46 @@ final class ImageMetadataProcessorTest extends TestCase
 		$storage = new LocalAssetStorage($this->directory, $this->filesystem);
 		$key = 'ab/'.str_repeat('1', 64).'.jpg';
 		$path = $storage->pathFor($key);
-		$this->filesystem->mkdir(dirname($path), 0700);
+		$this->filesystem->mkdir(dirname($path), 0o700);
 
 		$xmp = <<<'XML'
-<x:xmpmeta xmlns:x="adobe:ns:meta/">
-	<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-			 xmlns:dc="http://purl.org/dc/elements/1.1/"
-			 xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/">
-		<rdf:Description photoshop:Headline="Mountain Dawn">
-			<dc:description>
-				<rdf:Alt>
-					<rdf:li xml:lang="x-default">Sunrise over misty alpine peaks</rdf:li>
-					<rdf:li xml:lang="en">Sunrise over misty alpine peaks</rdf:li>
-					<rdf:li xml:lang="fr">Lever de soleil sur les sommets alpins</rdf:li>
-				</rdf:Alt>
-			</dc:description>
-			<dc:title>
-				<rdf:Alt>
-					<rdf:li xml:lang="x-default">Alpine Sunrise</rdf:li>
-				</rdf:Alt>
-			</dc:title>
-			<dc:creator>
-				<rdf:Seq>
-					<rdf:li>Jane Photographer</rdf:li>
-				</rdf:Seq>
-			</dc:creator>
-			<dc:rights>
-				<rdf:Alt>
-					<rdf:li xml:lang="x-default">CC-BY-4.0</rdf:li>
-				</rdf:Alt>
-			</dc:rights>
-			<dc:subject>
-				<rdf:Bag>
-					<rdf:li>mountains</rdf:li>
-					<rdf:li>sunrise</rdf:li>
-				</rdf:Bag>
-			</dc:subject>
-		</rdf:Description>
-	</rdf:RDF>
-</x:xmpmeta>
-XML;
+			<x:xmpmeta xmlns:x="adobe:ns:meta/">
+				<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+						 xmlns:dc="http://purl.org/dc/elements/1.1/"
+						 xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/">
+					<rdf:Description photoshop:Headline="Mountain Dawn">
+						<dc:description>
+							<rdf:Alt>
+								<rdf:li xml:lang="x-default">Sunrise over misty alpine peaks</rdf:li>
+								<rdf:li xml:lang="en">Sunrise over misty alpine peaks</rdf:li>
+								<rdf:li xml:lang="fr">Lever de soleil sur les sommets alpins</rdf:li>
+							</rdf:Alt>
+						</dc:description>
+						<dc:title>
+							<rdf:Alt>
+								<rdf:li xml:lang="x-default">Alpine Sunrise</rdf:li>
+							</rdf:Alt>
+						</dc:title>
+						<dc:creator>
+							<rdf:Seq>
+								<rdf:li>Jane Photographer</rdf:li>
+							</rdf:Seq>
+						</dc:creator>
+						<dc:rights>
+							<rdf:Alt>
+								<rdf:li xml:lang="x-default">CC-BY-4.0</rdf:li>
+							</rdf:Alt>
+						</dc:rights>
+						<dc:subject>
+							<rdf:Bag>
+								<rdf:li>mountains</rdf:li>
+								<rdf:li>sunrise</rdf:li>
+							</rdf:Bag>
+						</dc:subject>
+					</rdf:Description>
+				</rdf:RDF>
+			</x:xmpmeta>
+			XML;
 
 		$jpeg = $this->createJpegWithAppSegments(120, 80, [40, 160, 90], [
 			$this->buildXmpApp1Segment($xmp),
@@ -141,7 +141,7 @@ XML;
 		$storage = new LocalAssetStorage($this->directory, $this->filesystem);
 		$key = 'cd/'.str_repeat('2', 64).'.jpg';
 		$path = $storage->pathFor($key);
-		$this->filesystem->mkdir(dirname($path), 0700);
+		$this->filesystem->mkdir(dirname($path), 0o700);
 
 		$xmp = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"><rdf:Description photoshop:Headline="Embedded Headline"/></rdf:RDF></x:xmpmeta>';
 		file_put_contents($path, $this->createJpegWithAppSegments(64, 64, [200, 100, 50], [$this->buildXmpApp1Segment($xmp)]));
@@ -170,7 +170,7 @@ XML;
 		$storage = new LocalAssetStorage($this->directory, $this->filesystem);
 		$key = 'ef/'.str_repeat('3', 64).'.jpg';
 		$path = $storage->pathFor($key);
-		$this->filesystem->mkdir(dirname($path), 0700);
+		$this->filesystem->mkdir(dirname($path), 0o700);
 
 		// Raw image is 160x100 with EXIF Orientation=6 (90° CW) and a GPS IFD.
 		$exifSegment = $this->buildExifApp1Segment(orientation: 6, includeGps: true);
@@ -210,7 +210,7 @@ XML;
 		$storage = new LocalAssetStorage($this->directory, $this->filesystem);
 		$key = '12/'.str_repeat('4', 64).'.jpg';
 		$path = $storage->pathFor($key);
-		$this->filesystem->mkdir(dirname($path), 0700);
+		$this->filesystem->mkdir(dirname($path), 0o700);
 
 		$maliciousXmp = '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"><rdf:Description photoshop:Headline="&xxe;"/></rdf:RDF></x:xmpmeta>';
 		file_put_contents($path, $this->createJpegWithAppSegments(40, 40, [10, 20, 30], [$this->buildXmpApp1Segment($maliciousXmp)]));

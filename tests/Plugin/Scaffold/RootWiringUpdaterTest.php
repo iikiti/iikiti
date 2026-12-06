@@ -15,7 +15,7 @@ final class RootWiringUpdaterTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->tempDir = sys_get_temp_dir().'/iikiti-scaffold-wiring-'.bin2hex(random_bytes(6));
-		mkdir($this->tempDir.'/assets/build', 0755, true);
+		mkdir($this->tempDir.'/assets/build', 0o755, true);
 	}
 
 	protected function tearDown(): void
@@ -26,43 +26,49 @@ final class RootWiringUpdaterTest extends TestCase
 	private function writeFixtures(): void
 	{
 		// Deliberately mixes spaces and tabs (like the real root composer.json)
-		file_put_contents($this->tempDir.'/composer.json', <<<'JSON'
-{
-    "autoload": {
-        "psr-4": {
-            "iikiti\\CMS\\": "src/",
-            "iikiti\\Extension\\CustomCss\\": "plugins/iikiti-custom-css/src/",
-            "iikiti\\Extension\\SemanticSearch\\": "plugins/iikiti-semantic-search/src/"
-        },
-		"classmap": ["config/"]
-    }
-}
+		file_put_contents(
+			$this->tempDir.'/composer.json',
+			<<<'JSON'
+				{
+				    "autoload": {
+				        "psr-4": {
+				            "iikiti\\CMS\\": "src/",
+				            "iikiti\\Extension\\CustomCss\\": "plugins/iikiti-custom-css/src/",
+				            "iikiti\\Extension\\SemanticSearch\\": "plugins/iikiti-semantic-search/src/"
+				        },
+						"classmap": ["config/"]
+				    }
+				}
 
-JSON
+				JSON
 		);
 
-		file_put_contents($this->tempDir.'/phpstan.neon', <<<'NEON'
-parameters:
-	level: 8
-	paths:
-		- src
-		- plugins/iikiti-custom-css/src
-		- plugins/iikiti-semantic-search/src
-		- tests
+		file_put_contents(
+			$this->tempDir.'/phpstan.neon',
+			<<<'NEON'
+				parameters:
+					level: 8
+					paths:
+						- src
+						- plugins/iikiti-custom-css/src
+						- plugins/iikiti-semantic-search/src
+						- tests
 
-NEON
+				NEON
 		);
 
-		file_put_contents($this->tempDir.'/assets/build/esm-entries.json', <<<'JSON'
-[
-	{
-		"entry": "./plugins/iikiti-custom-css/assets/editor/index.js",
-		"outputPath": "plugins/iikiti-custom-css/public/dist",
-		"filename": "editor.js"
-	}
-]
+		file_put_contents(
+			$this->tempDir.'/assets/build/esm-entries.json',
+			<<<'JSON'
+				[
+					{
+						"entry": "./plugins/iikiti-custom-css/assets/editor/index.js",
+						"outputPath": "plugins/iikiti-custom-css/public/dist",
+						"filename": "editor.js"
+					}
+				]
 
-JSON
+				JSON
 		);
 	}
 
@@ -166,17 +172,19 @@ JSON
 
 	public function testHandlesMidListComposerAnchorWithTrailingCommaAndEmptyEsmEntries(): void
 	{
-		file_put_contents($this->tempDir.'/composer.json', <<<'JSON'
-{
-    "autoload": {
-        "psr-4": {
-            "iikiti\\Extension\\CustomCss\\": "plugins/iikiti-custom-css/src/",
-            "iikiti\\CMS\\": "src/"
-        }
-    }
-}
+		file_put_contents(
+			$this->tempDir.'/composer.json',
+			<<<'JSON'
+				{
+				    "autoload": {
+				        "psr-4": {
+				            "iikiti\\Extension\\CustomCss\\": "plugins/iikiti-custom-css/src/",
+				            "iikiti\\CMS\\": "src/"
+				        }
+				    }
+				}
 
-JSON
+				JSON
 		);
 		file_put_contents($this->tempDir.'/phpstan.neon', "parameters:\n\tpaths:\n\t\t- plugins/iikiti-custom-css/src\n");
 		file_put_contents($this->tempDir.'/assets/build/esm-entries.json', "[]\n");

@@ -75,7 +75,7 @@ final class Version20261012233000 extends AbstractMigration
 
 	private function addDefaultWorkflows(string $table): void
 	{
-		$now = (new \DateTimeImmutable())->format('Y-m-d H:i:s');
+		$now = new \DateTimeImmutable()->format('Y-m-d H:i:s');
 		$rules = [
 			['image-thumbnails', 'Image thumbnails', 'image_thumbnail', 'image/*', '{}', '{"variants":[{"name":"thumbnail","width":320,"height":320},{"name":"preview","width":1280,"height":1280}]}'],
 			['pdf-text', 'PDF text extraction', 'text_extract', 'application/pdf', '{}', '{"max_pages":200,"max_text_bytes":1000000}'],

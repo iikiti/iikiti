@@ -21,7 +21,7 @@ final class TemplateResolverTest extends TestCase
 	private function template(string $title, array $assignments): Template
 	{
 		$t = new Template();
-		$i = (new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class))->getProperty('properties');
+		$i = new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class)->getProperty('properties');
 		$i->setValue($t, new \Doctrine\Common\Collections\ArrayCollection());
 		$t->setProperty('title', $title);
 		$t->setProperty('assignments', $assignments);

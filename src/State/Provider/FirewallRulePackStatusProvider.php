@@ -23,7 +23,11 @@ final readonly class FirewallRulePackStatusProvider implements ProviderInterface
 	{
 		return array_map(
 			static fn (array $status): FirewallRulePackResource => new FirewallRulePackResource(
-				$status['key'], $status['name'], $status['activeVersion'], $status['checksum'], $status['versions'],
+				$status['key'],
+				$status['name'],
+				$status['activeVersion'],
+				$status['checksum'],
+				$status['versions'],
 			),
 			$this->packs->getStatuses(),
 		);

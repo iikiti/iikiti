@@ -171,25 +171,17 @@ final readonly class DigitalAssetFilterCriteria
 	 * Returns a copy with the specified facet dimension cleared, useful for
 	 * computing multi-select facet counts without collapsing peer buckets.
 	 */
+	#[\NoDiscard]
 	public function withoutFacet(string $dimension): self
 	{
-		return new self(
-			query: $this->query,
-			mimeCategory: 'mimeCategory' === $dimension ? null : $this->mimeCategory,
-			mimeType: 'mimeCategory' === $dimension ? null : $this->mimeType,
-			siteId: 'siteId' === $dimension ? null : $this->siteId,
-			visibility: 'visibility' === $dimension ? null : $this->visibility,
-			processingStatus: 'processingStatus' === $dimension ? null : $this->processingStatus,
-			folderId: $this->folderId,
-			unfiledOnly: $this->unfiledOnly,
-			includeSubfolders: $this->includeSubfolders,
-			collectionId: $this->collectionId,
-			tagIds: $this->tagIds,
-			licenseStatus: 'licenseStatus' === $dimension ? null : $this->licenseStatus,
-			sort: $this->sort,
-			limit: $this->limit,
-			offset: $this->offset,
-		);
+		return match ($dimension) {
+			'mimeCategory' => clone($this, ['mimeCategory' => null, 'mimeType' => null]),
+			'siteId' => clone($this, ['siteId' => null]),
+			'visibility' => clone($this, ['visibility' => null]),
+			'processingStatus' => clone($this, ['processingStatus' => null]),
+			'licenseStatus' => clone($this, ['licenseStatus' => null]),
+			default => clone $this,
+		};
 	}
 
 	private static function nullableString(mixed $value): ?string

@@ -38,7 +38,9 @@ final class Version20261114170000 extends AbstractMigration
 		$objects = $prefix.$this->connection->quoteSingleIdentifier('objects');
 		$rows = $this->connection->iterateAssociative(sprintf(
 			"SELECT legacy.object_id, legacy.value FROM %s legacy JOIN %s object ON object.id = legacy.object_id AND object.type = 'site' WHERE legacy.name = 'security_headers_policy' AND NOT EXISTS (SELECT 1 FROM %s target WHERE target.object_id = legacy.object_id AND target.name = 'response_headers_policy')",
-			$properties, $objects, $properties,
+			$properties,
+			$objects,
+			$properties,
 		));
 		foreach ($rows as $row) {
 			$policy = json_decode((string) $row['value'], true, 512, JSON_THROW_ON_ERROR);
@@ -68,7 +70,7 @@ final class Version20261114170000 extends AbstractMigration
 				}
 			}
 			try {
-				(new ResponseHeaderPolicy())->validateRules(array_values($rules), false);
+				new ResponseHeaderPolicy()->validateRules(array_values($rules), false);
 				if (!is_numeric($policy['version']) || (int) $policy['version'] < 1) {
 					throw new \InvalidArgumentException('Invalid policy version.');
 				}
@@ -77,7 +79,8 @@ final class Version20261114170000 extends AbstractMigration
 			}
 			$this->addSql(sprintf(
 				"INSERT INTO %s (object_id, name, value, secret, created, creator_id) SELECT :object_id, 'response_headers_policy', CAST(:value AS JSON), FALSE, CURRENT_TIMESTAMP, NULL WHERE NOT EXISTS (SELECT 1 FROM %s WHERE object_id = :object_id AND name = 'response_headers_policy')",
-				$properties, $properties,
+				$properties,
+				$properties,
 			), [
 				'object_id' => $row['object_id'],
 				'value' => json_encode(['version' => (int) $policy['version'], 'rules' => array_values($rules)], JSON_THROW_ON_ERROR),

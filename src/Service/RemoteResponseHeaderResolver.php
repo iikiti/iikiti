@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Service;
 
 use iikiti\CMS\Api\BusinessApiClient;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,16 +26,17 @@ final readonly class RemoteResponseHeaderResolver
 
 	public function __construct(
 		private BusinessApiClient $api,
-		#[Autowire('%kernel.secret%')] private string $secret,
+		#[Autowire('%kernel.secret%')]
+		private string $secret,
 	) {
 	}
 
 	/** @return array{rules:array<string,array<string,mixed>>,siteMode:string,vary:list<string>} */
 	public function resolve(Request $request, Response $response): array
 	{
-		$base = parse_url($this->api->getBaseUrl());
-		if (is_array($base) && strtolower($base['host'] ?? '') === strtolower($request->getHost()) &&
-			($base['port'] ?? (($base['scheme'] ?? '') === 'https' ? 443 : 80)) === $request->getPort()) {
+		$base = UriHelper::parseAbsoluteAuthorityUrl($this->api->getBaseUrl(), ['http', 'https']);
+		if (null !== $base && strtolower((string) $base->getAsciiHost()) === strtolower($request->getHost()) &&
+			($base->getPort() ?? ('https' === $base->getScheme() ? 443 : 80)) === $request->getPort()) {
 			throw new \RuntimeException('INTERNAL_API_BASE_URL must target a separate API runtime.');
 		}
 		if ('' === trim($this->secret)) {

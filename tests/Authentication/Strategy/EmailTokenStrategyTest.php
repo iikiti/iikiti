@@ -12,7 +12,7 @@ final class EmailTokenStrategyTest extends TestCase
 {
 	public function testGenerateSecretIsSixDigits(): void
 	{
-		self::assertMatchesRegularExpression('/^\d{6}$/', (new EmailTokenStrategy())->generateSecret());
+		self::assertMatchesRegularExpression('/^\d{6}$/', new EmailTokenStrategy()->generateSecret());
 	}
 
 	public function testChallengeHashesSecretAndValidatesCorrectCode(): void
@@ -39,7 +39,7 @@ final class EmailTokenStrategyTest extends TestCase
 	{
 		$this->expectException(AuthenticationException::class);
 
-		(new EmailTokenStrategy())->generateChallenge('');
+		new EmailTokenStrategy()->generateChallenge('');
 	}
 
 	public function testEmptyInputIsRejected(): void

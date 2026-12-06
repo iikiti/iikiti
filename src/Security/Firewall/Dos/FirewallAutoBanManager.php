@@ -107,7 +107,7 @@ final class FirewallAutoBanManager
 		int $strikes = 1,
 	): FirewallIpBan {
 		$normalized = IpCidrNormalizer::normalize($cidr)['cidr'];
-		$expiresAt = null === $ttlSeconds ? null : (new \DateTimeImmutable())->modify(sprintf('+%d seconds', max(1, $ttlSeconds)));
+		$expiresAt = null === $ttlSeconds ? null : new \DateTimeImmutable()->modify(sprintf('+%d seconds', max(1, $ttlSeconds)));
 
 		$existing = $this->bans->findActiveOneByCidr($siteId, $normalized);
 		$ban = $existing ?? new FirewallIpBan();

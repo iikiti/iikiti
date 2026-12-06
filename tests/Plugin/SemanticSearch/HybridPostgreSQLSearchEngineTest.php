@@ -53,8 +53,8 @@ final class HybridPostgreSQLSearchEngineTest extends TestCase
 
 		$engine = $this->createEngine($em, $connection, $bus, active: false);
 		$page = new Page();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($page, 10);
-		(new \ReflectionProperty(DbObject::class, 'type'))->setValue($page, 'Page');
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($page, 10);
+		new \ReflectionProperty(DbObject::class, 'type')->setValue($page, 'Page');
 
 		$engine->reindexObject(new SearchIndex('frontend', 'Frontend'), $page);
 	}
@@ -92,7 +92,7 @@ final class HybridPostgreSQLSearchEngineTest extends TestCase
 
 		$engine = $this->createEngine($em, $connection, $bus, active: true);
 		$page = new Page();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($page, 10);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($page, 10);
 
 		$engine->reindexObject(new SearchIndex('frontend', 'Frontend'), $page);
 	}

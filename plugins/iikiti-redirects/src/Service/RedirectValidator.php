@@ -6,6 +6,7 @@ namespace iikiti\Extension\Redirects\Service;
 
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\Redirects\Entity\RedirectRule;
 use iikiti\Extension\Redirects\Repository\RedirectRuleRepository;
 
@@ -246,17 +247,14 @@ final readonly class RedirectValidator
 		}
 
 		if (str_starts_with($target, '/')) {
-			if (str_starts_with($target, '//') || str_starts_with($target, '/\\')) {
+			if (!UriHelper::isSafeInternalPath($target, maxLength: self::MAX_TARGET_LENGTH)) {
 				throw new \InvalidArgumentException('Protocol-relative or backslash-prefixed target URLs are not allowed.');
 			}
 
 			return $target;
 		}
 
-		$parsed = parse_url($target);
-		$scheme = is_array($parsed) && is_string($parsed['scheme'] ?? null) ? strtolower($parsed['scheme']) : '';
-		$host = is_array($parsed) && is_string($parsed['host'] ?? null) ? $parsed['host'] : '';
-		if (!in_array($scheme, ['http', 'https'], true) || '' === $host) {
+		if (null === UriHelper::parseAbsoluteAuthorityUrl($target, ['http', 'https'], maxLength: self::MAX_TARGET_LENGTH)) {
 			throw new \InvalidArgumentException('Target URL must be a relative path starting with "/" or a valid http(s):// URL.');
 		}
 		if (!$allowExternalTargets) {

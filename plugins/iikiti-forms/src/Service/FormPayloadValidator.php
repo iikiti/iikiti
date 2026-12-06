@@ -6,6 +6,7 @@ namespace iikiti\Extension\Forms\Service;
 
 use iikiti\CMS\Forms\Field\AddressFormatProviderInterface;
 use iikiti\CMS\Forms\Field\PhoneFormatProviderInterface;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
@@ -174,7 +175,7 @@ final readonly class FormPayloadValidator
 			} elseif ('' !== $str) {
 				if ('email' === $type && false === filter_var($str, FILTER_VALIDATE_EMAIL)) {
 					$errors[$name][] = 'Please enter a valid email address.';
-				} elseif ('url' === $type && false === filter_var($str, FILTER_VALIDATE_URL)) {
+				} elseif ('url' === $type && null === UriHelper::parseAbsoluteAuthorityUrl($str, ['http', 'https'])) {
 					$errors[$name][] = 'Please enter a valid URL.';
 				} elseif (in_array($type, ['number', 'range'], true) && !is_numeric($str)) {
 					$errors[$name][] = 'Please enter a valid number.';

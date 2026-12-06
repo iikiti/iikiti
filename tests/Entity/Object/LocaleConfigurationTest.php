@@ -40,7 +40,7 @@ final class LocaleConfigurationTest extends TestCase
 	{
 		$this->expectException(\InvalidArgumentException::class);
 
-		(new Site())->setLocaleSettings('en_US');
+		new Site()->setLocaleSettings('en_US');
 	}
 
 	public function testContentObjectStoresItsLocaleSettingsInObjectProperties(): void

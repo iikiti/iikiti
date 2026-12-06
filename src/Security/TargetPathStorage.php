@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Security;
 
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
@@ -50,17 +51,11 @@ class TargetPathStorage
 	 */
 	private function isInternalPath(string $path): bool
 	{
-		if (
-			!str_starts_with($path, '/') ||
-			str_starts_with($path, '//') ||
-			str_starts_with($path, '/\\') ||
-			str_contains($path, '\\') ||
-			1 === preg_match('/[\x00-\x1f\x7f]/', $path)
-		) {
+		if (!UriHelper::isSafeInternalPath($path)) {
 			return false;
 		}
 
-		$parsedPath = parse_url($path, PHP_URL_PATH);
+		$parsedPath = UriHelper::extractPath($path);
 		$pathOnly = strtolower(is_string($parsedPath) && '' !== $parsedPath ? $parsedPath : $path);
 		foreach (['/login', '/logout', '/api/auth/'] as $disallowedPrefix) {
 			if ($pathOnly === rtrim($disallowedPrefix, '/') || str_starts_with($pathOnly, $disallowedPrefix)) {

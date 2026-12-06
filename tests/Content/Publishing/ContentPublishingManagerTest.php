@@ -86,18 +86,18 @@ final class ContentPublishingManagerTest extends TestCase
 	private function buildManager(EntityManagerInterface $em): ContentPublishingManager
 	{
 		$types = new ContentPublishingTypeRegistry([new CoreContentPublishingTypeProvider()]);
-		$accessPolicy = (new \ReflectionClass(WorkflowAccessPolicy::class))->newInstanceWithoutConstructor();
+		$accessPolicy = new \ReflectionClass(WorkflowAccessPolicy::class)->newInstanceWithoutConstructor();
 		$subjectResolver = new ContentWorkflowSubjectResolver(
 			$em,
 			$types,
 			new RevisionTargetRegistry([]),
 			$accessPolicy,
-			(new \ReflectionClass(PermissionChecker::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(PermissionChecker::class)->newInstanceWithoutConstructor(),
 		);
-		$stateRepo = (new \ReflectionClass(ContentPublishingStateRepository::class))->newInstanceWithoutConstructor();
-		$policyResolver = (new \ReflectionClass(ContentWorkflowPolicyResolver::class))->newInstanceWithoutConstructor();
-		$wfManager = (new \ReflectionClass(WorkflowInstanceManager::class))->newInstanceWithoutConstructor();
-		$formValidator = (new \ReflectionClass(WorkflowFormValidator::class))->newInstanceWithoutConstructor();
+		$stateRepo = new \ReflectionClass(ContentPublishingStateRepository::class)->newInstanceWithoutConstructor();
+		$policyResolver = new \ReflectionClass(ContentWorkflowPolicyResolver::class)->newInstanceWithoutConstructor();
+		$wfManager = new \ReflectionClass(WorkflowInstanceManager::class)->newInstanceWithoutConstructor();
+		$formValidator = new \ReflectionClass(WorkflowFormValidator::class)->newInstanceWithoutConstructor();
 
 		return new ContentPublishingManager(
 			$em,

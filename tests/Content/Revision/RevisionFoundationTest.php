@@ -32,8 +32,8 @@ final class RevisionFoundationTest extends TestCase
 		$base = new RevisionSnapshot(['main' => [['type' => 'text']]], ['title' => 'A']);
 
 		self::assertSame($base->hash(), RevisionSnapshot::fromArray($base->toArray())->hash());
-		self::assertNotSame($base->hash(), (new RevisionSnapshot(['main' => [['type' => 'text']]], ['title' => 'B']))->hash());
-		self::assertNotSame($base->hash(), (new RevisionSnapshot(null, ['title' => 'A']))->hash());
+		self::assertNotSame($base->hash(), new RevisionSnapshot(['main' => [['type' => 'text']]], ['title' => 'B'])->hash());
+		self::assertNotSame($base->hash(), new RevisionSnapshot(null, ['title' => 'A'])->hash());
 		self::assertNull(RevisionSnapshot::fromArray(['settings' => ['a' => 1]])->blocks);
 	}
 

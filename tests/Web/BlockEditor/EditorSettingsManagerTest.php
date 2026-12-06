@@ -50,7 +50,7 @@ final class EditorSettingsManagerTest extends TestCase
 		self::assertNull($manager->findTarget('object', 10));
 
 		$site = $this->object(Site::class);
-		$id = (new \ReflectionClass(DbObject::class))->getProperty('id');
+		$id = new \ReflectionClass(DbObject::class)->getProperty('id');
 		$id->setValue($site, 12);
 		self::assertSame($site, $manager->findTarget('site_home', 12, $site));
 		self::assertNull($manager->findTarget('site_home', 13, $site));
@@ -100,7 +100,7 @@ final class EditorSettingsManagerTest extends TestCase
 	private function object(string $class): DbObject
 	{
 		$object = new $class();
-		$properties = (new \ReflectionClass(DbObject::class))->getProperty('properties');
+		$properties = new \ReflectionClass(DbObject::class)->getProperty('properties');
 		$properties->setValue($object, new ArrayCollection());
 
 		return $object;

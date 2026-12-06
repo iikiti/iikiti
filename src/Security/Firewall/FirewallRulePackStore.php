@@ -37,7 +37,7 @@ final readonly class FirewallRulePackStore
 				'source' => $source,
 				'version' => $version,
 				'checksum' => $checksum,
-				'activatedAt' => (new \DateTimeImmutable())->format(DATE_ATOM),
+				'activatedAt' => new \DateTimeImmutable()->format(DATE_ATOM),
 				'rules' => $rules,
 			], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 			if (is_file($artifactPath)) {
@@ -190,7 +190,7 @@ final readonly class FirewallRulePackStore
 
 	private function ensureDirectory(string $directory): void
 	{
-		if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
+		if (!is_dir($directory) && !@mkdir($directory, 0o700, true) && !is_dir($directory)) {
 			throw new \RuntimeException('Unable to create firewall rule-pack storage.');
 		}
 	}

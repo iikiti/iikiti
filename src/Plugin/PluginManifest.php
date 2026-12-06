@@ -208,7 +208,7 @@ final class PluginManifest
 			}
 			foreach ($value['categories'] as $category) {
 				if (!is_string($category) || !ConsentCategory::isValid($category)) {
-					throw new InvalidManifestException(sprintf('Invalid privacy category slug "%s".', is_scalar($category) ? (string) $category : gettype($category)));
+					throw new InvalidManifestException(sprintf('Invalid privacy category slug "%s".', is_scalar($category) ? (string) $category : get_debug_type($category)));
 				}
 				$normalized['categories'][] = $category;
 			}

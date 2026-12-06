@@ -235,8 +235,8 @@ final class InlineAssetMinificationFilterTest extends TestCase
 		$brokenCache->method('getItem')->willThrowException(new \RuntimeException('cache down'));
 		$fallbackResponse = new Response($html, headers: ['Content-Type' => 'text/html']);
 		$fallbackEvent = $this->responseEvent($this->requestWithOptions(new InlineAssetMinificationOptions(true, true, false)), $fallbackResponse);
-		(new InlineCssFilter($resolver, $brokenCache))->filter($fallbackEvent);
-		(new InlineJavaScriptFilter($resolver, new TerserUglifier(dirname(__DIR__, 2)), $brokenCache))->filter($fallbackEvent);
+		new InlineCssFilter($resolver, $brokenCache)->filter($fallbackEvent);
+		new InlineJavaScriptFilter($resolver, new TerserUglifier(dirname(__DIR__, 2)), $brokenCache)->filter($fallbackEvent);
 		self::assertStringContainsString('.card{color:red;}', (string) $fallbackResponse->getContent());
 		self::assertStringContainsString('function sum(a,b){return a+b}', (string) $fallbackResponse->getContent());
 	}
@@ -290,7 +290,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 		self::assertStringContainsString('<script>const  x  =  1;</script>', $content);
 
 		// A DomHtmlResponse overridden via setContent() before OutputParser must not be clobbered by its stale DOM.
-		$overridden = new DomHtmlResponse((new HtmlFragmentComposer('<!doctype html><html><body><p>Stale</p></body></html>'))->document());
+		$overridden = new DomHtmlResponse(new HtmlFragmentComposer('<!doctype html><html><body><p>Stale</p></body></html>')->document());
 		$overridden->setContent('<!doctype html><html><body><!-- gone --><p>Fresh    text</p></body></html>');
 		$overriddenRequest = $this->requestWithOptions(new InlineAssetMinificationOptions(false, false, false));
 		$parser->onKernelResponse($this->responseEvent($overriddenRequest, $overridden));
@@ -353,8 +353,8 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 		$safeResponse = new Response('<!doctype html><html><head><style>'.$cssSource.'</style><script>'.$jsSource.'</script></head><body></body></html>', headers: ['Content-Type' => 'text/html']);
 		$safeEvent = $this->responseEvent($this->requestWithOptions(new InlineAssetMinificationOptions(true, true, false)), $safeResponse);
-		(new InlineCssFilter($resolver, $poisonCache))->filter($safeEvent);
-		(new InlineJavaScriptFilter($resolver, new TerserUglifier(dirname(__DIR__, 2)), $poisonCache))->filter($safeEvent);
+		new InlineCssFilter($resolver, $poisonCache)->filter($safeEvent);
+		new InlineJavaScriptFilter($resolver, new TerserUglifier(dirname(__DIR__, 2)), $poisonCache)->filter($safeEvent);
 
 		$safeHtml = (string) $safeResponse->getContent();
 		self::assertStringNotContainsString('alert(1)', $safeHtml);

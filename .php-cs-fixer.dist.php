@@ -10,6 +10,7 @@ return (new PhpCsFixer\Config())->
 	setRiskyAllowed(true)->
 	setRules([
 		'@Symfony' => true,
+		'@PHP8x5Migration' => true,
 		'no_unused_imports' => true,
 		'operator_linebreak' => ['position' => 'end'],
 		'phpdoc_to_comment' => false,

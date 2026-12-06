@@ -7,9 +7,11 @@ namespace iikiti\Extension\ContentOptimization\Analytics;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Plugin\PluginRegistry;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\ContentOptimization\Service\ContentOptimizationSettings;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
+use Uri\Rfc3986\Uri;
 
 /** Indexes and validates plugin-provided analytics connector contracts. */
 final class AnalyticsConnectorRegistry
@@ -37,7 +39,8 @@ final class AnalyticsConnectorRegistry
 
 	/** @param iterable<mixed> $connectors */
 	public function __construct(
-		#[AutowireIterator('iikiti.analytics_connector')] iterable $connectors,
+		#[AutowireIterator('iikiti.analytics_connector')]
+		iterable $connectors,
 		?PluginRegistry $plugins = null,
 		?LoggerInterface $logger = null,
 		private readonly ?PluginActivationChecker $activationChecker = null,
@@ -380,20 +383,15 @@ final class AnalyticsConnectorRegistry
 		if (!is_string($url) || '' === $url || 1 === preg_match('/[\s\x00-\x1F\x7F;,]/', $url) || 1 === preg_match('/%(?![a-f0-9]{2})/i', $url) || str_contains($url, '\\') || str_contains($url, '*') && !$allowWildcardHost) {
 			throw new \InvalidArgumentException(sprintf('Analytics %s must be a valid HTTPS URL.', $description));
 		}
-		try {
-			$parts = parse_url($url);
-		} catch (\ValueError) {
-			$parts = false;
-		}
-		if (!is_array($parts) || 'https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+		$wildcardHost = $allowWildcardHost && str_starts_with(strtolower($url), 'https://*.');
+		$parseTarget = $wildcardHost ? 'https://wildcard.'.substr($url, strlen('https://*.')) : $url;
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($parseTarget, ['https'], allowCredentials: false, allowQuery: false, allowFragment: false);
+		if (null === $parsed) {
 			throw new \InvalidArgumentException(sprintf('Analytics %s must be credential-free HTTPS without query or fragment.', $description));
 		}
 
-		$host = strtolower($parts['host']);
-		$wildcardHost = $allowWildcardHost && str_starts_with($host, '*.');
-		if ($wildcardHost) {
-			$host = substr($host, 2);
-		}
+		$rawHost = strtolower((string) $parsed->getAsciiHost());
+		$host = $wildcardHost ? substr($rawHost, strlen('wildcard.')) : $rawHost;
 		if (
 			str_contains($host, '*') ||
 			false !== filter_var($host, FILTER_VALIDATE_IP) ||
@@ -402,15 +400,12 @@ final class AnalyticsConnectorRegistry
 		) {
 			throw new \InvalidArgumentException(sprintf('Analytics %s must declare a valid HTTPS host.', $description));
 		}
-		if (isset($parts['port']) && false === filter_var((string) $parts['port'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65_535]])) {
-			throw new \InvalidArgumentException(sprintf('Analytics %s declares an invalid port.', $description));
-		}
-		$path = $parts['path'] ?? '';
+		$path = Uri::parse($parseTarget)?->getRawPath() ?? '';
 		$decodedPath = rawurldecode($path);
 		if (str_contains($path, '\\') || str_contains($decodedPath, '//') || 1 === preg_match('/[\x00-\x1F\x7F;,]/', $decodedPath) || 1 === preg_match('#(?:^|/)\.\.?(/|$)#', $decodedPath)) {
 			throw new \InvalidArgumentException(sprintf('Analytics %s declares an unsafe path.', $description));
 		}
-		if (str_contains($url, '*') && (!$allowWildcardHost || !str_starts_with(strtolower($parts['host']), '*.') || 1 !== substr_count($url, '*'))) {
+		if (str_contains($url, '*') && (!$wildcardHost || 1 !== substr_count($url, '*'))) {
 			throw new \InvalidArgumentException(sprintf('Analytics %s uses an unsupported wildcard.', $description));
 		}
 
@@ -461,7 +456,8 @@ final class AnalyticsConnectorRegistry
 			}
 			$this->validatedHttpsUrl($source, sprintf('%s CSP source', $directive), $allowWildcardHost);
 			if ('scriptSrc' === $directive) {
-				$path = parse_url($source, PHP_URL_PATH);
+				$pathTarget = str_starts_with(strtolower($source), 'https://*.') ? 'https://wildcard.'.substr($source, strlen('https://*.')) : $source;
+				$path = Uri::parse($pathTarget)?->getRawPath();
 				if (!is_string($path) || '' === $path || ('/' === $path && !$allowRootPath)) {
 					throw new \InvalidArgumentException(sprintf('Analytics connector "%s" scriptSrc sources must be pinned to a non-root path.', $key));
 				}
@@ -475,20 +471,27 @@ final class AnalyticsConnectorRegistry
 	/** @param list<string> $rules */
 	private function scriptUrlMatchesRules(string $scriptUrl, array $rules): bool
 	{
-		$script = parse_url($scriptUrl);
-		if (!is_array($script) || !isset($script['host'])) {
+		$script = UriHelper::parseAbsoluteAuthorityUrl($scriptUrl, ['https', 'http']);
+		if (null === $script) {
 			return false;
 		}
-		$scriptPath = $script['path'] ?? '';
+		$scriptHost = strtolower((string) $script->getAsciiHost());
+		$scriptPort = $script->getPort() ?? ('https' === $script->getScheme() ? 443 : 80);
+		$scriptPath = $script->getPath();
 		foreach ($rules as $rule) {
-			$source = parse_url($rule);
-			if (!is_array($source) || !isset($source['host']) || str_contains($source['host'], '*')) {
+			if (str_contains($rule, '*')) {
 				continue;
 			}
-			if (strtolower($source['host']) !== strtolower($script['host']) || ($source['port'] ?? 443) !== ($script['port'] ?? 443)) {
+			$source = UriHelper::parseAbsoluteAuthorityUrl($rule, ['https', 'http']);
+			if (null === $source) {
 				continue;
 			}
-			$rulePath = $source['path'] ?? '';
+			$sourceHost = strtolower((string) $source->getAsciiHost());
+			$sourcePort = $source->getPort() ?? ('https' === $source->getScheme() ? 443 : 80);
+			if ($sourceHost !== $scriptHost || $sourcePort !== $scriptPort) {
+				continue;
+			}
+			$rulePath = Uri::parse($rule)?->getRawPath() ?? '';
 			if ('' === $rulePath || (str_ends_with($rulePath, '/') ? str_starts_with($scriptPath, $rulePath) : $scriptPath === $rulePath)) {
 				return true;
 			}

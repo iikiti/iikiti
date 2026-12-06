@@ -41,10 +41,10 @@ final class ResponseHeadersControllerTest extends KernelTestCase
 		self::bootKernel();
 		$this->application = new Application();
 		$this->site = new Site();
-		(new \ReflectionProperty(Site::class, 'id'))->setValue($this->site, 42);
-		(new \ReflectionProperty(Application::class, 'id'))->setValue($this->application, 7);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
+		new \ReflectionProperty(Site::class, 'id')->setValue($this->site, 42);
+		new \ReflectionProperty(Application::class, 'id')->setValue($this->application, 7);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
 		SiteRegistry::pushSite($this->site);
 		$this->store = new ResponseHeaderStore(new ResponseHeaderPolicy());
 		$this->applications = $this->createMock(ApplicationRepository::class);

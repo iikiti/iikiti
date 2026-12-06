@@ -39,7 +39,7 @@ final class ObjectPropertyLocalizedValueTest extends TestCase
 	public function testRejectsMalformedLocalizedValuesBeforePersistence(): void
 	{
 		$this->expectException(\InvalidArgumentException::class);
-		(new ObjectProperty())->setValue([
+		new ObjectProperty()->setValue([
 			'$type' => 'localized',
 			'version' => 1,
 			'translations' => ['en_US' => 'Hello'],

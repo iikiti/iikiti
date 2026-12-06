@@ -7,6 +7,7 @@ namespace iikiti\CMS\Service;
 use iikiti\CMS\Storage\AssetMimeTypeRegistry;
 use iikiti\CMS\Storage\AssetStorageInterface;
 use iikiti\CMS\Storage\CoreAssetMimeTypeProvider;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -102,7 +103,7 @@ final readonly class AssetStreamResponseFactory
 				throw new NotFoundHttpException('Asset file not found.');
 			}
 			$ttl = max(1, min(3600, $this->redirectTtlSeconds));
-			$expiresAt = (new \DateTimeImmutable())->modify(sprintf('+%d seconds', $ttl));
+			$expiresAt = new \DateTimeImmutable()->modify(sprintf('+%d seconds', $ttl));
 			$temporaryUrl = $this->storage->temporaryUrl($storageKey, $expiresAt, [
 				'mimeType' => $mimeType,
 				'filename' => $safeFilename,
@@ -419,12 +420,6 @@ final readonly class AssetStreamResponseFactory
 
 	private function isValidHttpUrl(string $url): bool
 	{
-		$parts = parse_url($url);
-		if (!is_array($parts)) {
-			return false;
-		}
-		$scheme = strtolower($parts['scheme'] ?? '');
-
-		return in_array($scheme, ['http', 'https'], true) && isset($parts['host']) && '' !== $parts['host'];
+		return null !== UriHelper::parseAbsoluteAuthorityUrl($url, ['http', 'https']);
 	}
 }

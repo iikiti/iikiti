@@ -77,9 +77,9 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 		if ([] !== $this->createdSiteIds) {
 			TestPartitionManager::dropSitePartitions($this->connection, new DatabaseTableNameResolver($this->connection, self::SCHEMA), $this->createdSiteIds);
 		}
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 		parent::tearDown();
 	}
 

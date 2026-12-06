@@ -94,7 +94,7 @@ class FirewallIpRule extends DbObject
 			return null;
 		}
 
-		return (new \DateTimeImmutable())->setTimestamp((int) $timestamp);
+		return new \DateTimeImmutable()->setTimestamp((int) $timestamp);
 	}
 
 	public function setExpiresAt(?\DateTimeImmutable $expiresAt): void

@@ -9,10 +9,10 @@ use Symfony\Component\HttpFoundation\Request;
 
 define('PSR4LOADER', require dirname(__DIR__).'/vendor/autoload.php');
 
-(new Dotenv())->bootEnv(dirname(__DIR__).'/.env');
+new Dotenv()->bootEnv(dirname(__DIR__).'/.env');
 
 if (((bool) ($_SERVER['APP_DEBUG'] ?? '0')) == false) {
-	umask(0000);
+	umask(0o000);
 
 	Debug::enable();
 }

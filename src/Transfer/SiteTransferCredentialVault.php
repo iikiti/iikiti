@@ -26,7 +26,7 @@ final class SiteTransferCredentialVault implements ApplicationKeyRotatorInterfac
 		$this->legacyKey = $allowLegacyCiphertext ? hash('sha256', $applicationSecret, true) : null;
 	}
 
-	public function store(int|string $jobId, string $token): void
+	public function store(int|string $jobId, #[\SensitiveParameter] string $token): void
 	{
 		if ('' === trim($token) || strlen($token) > 4096) {
 			throw new \InvalidArgumentException('A valid source API token is required.');
@@ -34,7 +34,7 @@ final class SiteTransferCredentialVault implements ApplicationKeyRotatorInterfac
 		$encrypted = $this->encrypt($jobId, $token);
 		$this->connection->executeStatement(
 			$this->tableNames->qualifySql('INSERT INTO site_transfer_credentials (batch_job_id, encrypted_token, updated_at) VALUES (:job, :token, :now) ON CONFLICT (batch_job_id) DO UPDATE SET encrypted_token = EXCLUDED.encrypted_token, updated_at = EXCLUDED.updated_at'),
-			['job' => $jobId, 'token' => $encrypted, 'now' => (new \DateTimeImmutable())->format('Y-m-d H:i:s')],
+			['job' => $jobId, 'token' => $encrypted, 'now' => new \DateTimeImmutable()->format('Y-m-d H:i:s')],
 		);
 	}
 
@@ -92,7 +92,7 @@ final class SiteTransferCredentialVault implements ApplicationKeyRotatorInterfac
 
 				$this->connection->executeStatement(
 					$this->tableNames->qualifySql('UPDATE site_transfer_credentials SET encrypted_token = :token, updated_at = :now WHERE batch_job_id = :job'),
-					['job' => $jobId, 'token' => $encrypted, 'now' => (new \DateTimeImmutable())->format('Y-m-d H:i:s')],
+					['job' => $jobId, 'token' => $encrypted, 'now' => new \DateTimeImmutable()->format('Y-m-d H:i:s')],
 				);
 				++$changed;
 			} finally {
@@ -103,7 +103,7 @@ final class SiteTransferCredentialVault implements ApplicationKeyRotatorInterfac
 		return $changed;
 	}
 
-	private function encrypt(int|string $jobId, string $token): string
+	private function encrypt(int|string $jobId, #[\SensitiveParameter] string $token): string
 	{
 		$keyId = $this->keyring->getActiveKeyId();
 

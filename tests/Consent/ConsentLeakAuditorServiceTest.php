@@ -39,4 +39,32 @@ final class ConsentLeakAuditorServiceTest extends TestCase
 		self::assertContains('html_iframe', $layers);
 		self::assertContains('html_preconnect', $layers);
 	}
+
+	public function testDetectsTemplateProtocolRelativeSvgScriptAndSrcdocLeaks(): void
+	{
+		$auditor = new ConsentLeakAuditorService(
+			self::createStub(EntityManagerInterface::class),
+			new ConsentDeclarationRegistry(),
+			self::createStub(AuditRecorder::class),
+		);
+
+		$response = new Response(
+			'<!doctype html><html><head><link rel="noopener preconnect" href="//cdn.tracker.example."></head><body>'.
+			'<template><script src="//analytics.tracker.example/t.js"></script><template><iframe src="https://ads.tracker.example/f"></iframe></template></template>'.
+			'<svg><script href="https://svg.tracker.example/s.js"></script></svg>'.
+			'<iframe srcdoc="&lt;script src=&quot;https://srcdoc.tracker.example/x.js&quot;&gt;&lt;/script&gt;"></iframe>'.
+			'</body></html>',
+			200,
+			['Content-Type' => 'text/html'],
+		);
+
+		$findings = $auditor->analyzeResponse($response, '/', 'example.com');
+		$ids = array_column($findings, 'identifier');
+
+		self::assertContains('//cdn.tracker.example.', $ids);
+		self::assertContains('//analytics.tracker.example/t.js', $ids);
+		self::assertContains('https://ads.tracker.example/f', $ids);
+		self::assertContains('https://svg.tracker.example/s.js', $ids);
+		self::assertContains('https://srcdoc.tracker.example/x.js', $ids);
+	}
 }

@@ -161,7 +161,7 @@ final class PostgreSQLSearchEngineTest extends TestCase
 
 		$engine->search(
 			new SearchIndex('frontend', 'Front-end Search'),
-			(new SearchParams(filters: ['category' => 'pdf']))->withAssetAccess(42, false),
+			new SearchParams(filters: ['category' => 'pdf'])->withAssetAccess(42, false),
 			'document',
 		);
 	}

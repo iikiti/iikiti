@@ -51,8 +51,8 @@ final class SearchIndexProcessorTest extends TestCase
 		$globalFrontend = new SearchIndex('frontend', 'Frontend', SearchIndexType::Frontend);
 		$systemAdmin = new SearchIndex('admin', 'Admin', SearchIndexType::Admin);
 		$systemAdmin->setSystemLocked(true);
-		$site1Index = (new SearchIndex('site1_custom', 'Site 1'))->setSiteId(1);
-		$site2Index = (new SearchIndex('site2_custom', 'Site 2'))->setSiteId(2);
+		$site1Index = new SearchIndex('site1_custom', 'Site 1')->setSiteId(1);
+		$site2Index = new SearchIndex('site2_custom', 'Site 2')->setSiteId(2);
 
 		$repo = self::createStub(SearchIndexRepository::class);
 		$repo->method('find')->willReturn($globalFrontend);
@@ -132,7 +132,7 @@ final class SearchIndexProcessorTest extends TestCase
 	private function createSite(int $id): Site
 	{
 		$site = new Site();
-		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($site, $id);
+		new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id')->setValue($site, $id);
 
 		return $site;
 	}

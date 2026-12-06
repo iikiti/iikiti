@@ -21,7 +21,7 @@ final class Version20261206080000 extends AbstractMigration
 		if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
 			throw new \RuntimeException('Outbound Registry migration requires PostgreSQL.');
 		}
-		$s = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$s = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$q = static fn (string $t): string => '' !== $s ? $s.'.'.$t : $t;
 
 		$this->addSql(sprintf(
@@ -66,7 +66,7 @@ final class Version20261206080000 extends AbstractMigration
 
 	public function down(Schema $schema): void
 	{
-		$s = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$s = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$q = static fn (string $t): string => '' !== $s ? $s.'.'.$t : $t;
 		$this->addSql(sprintf('DROP TABLE IF EXISTS %s', $q('outbound_channel_assignments')));
 		$this->addSql(sprintf('DROP TABLE IF EXISTS %s', $q('outbound_channel_registrations')));

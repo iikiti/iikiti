@@ -10,6 +10,7 @@ use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Repository\Object\SiteRepository;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\Redirects\Entity\RedirectNotFoundLog;
 use iikiti\Extension\Redirects\Entity\RedirectRule;
 use iikiti\Extension\Redirects\Repository\RedirectNotFoundLogRepository;
@@ -186,7 +187,7 @@ final readonly class NotFoundMonitorService
 			$params['status'] = $status;
 		}
 		if (null !== $olderThanDays && $olderThanDays > 0) {
-			$cutoff = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('-%d days', $olderThanDays));
+			$cutoff = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('-%d days', $olderThanDays));
 			$sql .= ' AND last_seen_at < :cutoff';
 			$params['cutoff'] = $cutoff->format('Y-m-d H:i:sP');
 		}
@@ -212,7 +213,7 @@ final readonly class NotFoundMonitorService
 	{
 		$conn = $this->entityManager->getConnection();
 		if (null !== $siteId && null !== $retentionDays) {
-			$cutoff = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('-%d days', max(1, $retentionDays)));
+			$cutoff = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('-%d days', max(1, $retentionDays)));
 
 			return (int) $conn->executeStatement(
 				$this->tableNames->qualifySql('DELETE FROM redirect_not_found_logs WHERE site_id = :siteId AND status = \'open\' AND last_seen_at < :cutoff'),
@@ -232,7 +233,7 @@ final readonly class NotFoundMonitorService
 				continue;
 			}
 			$days = $retentionDays ?? $this->settings->forSite($site)['retention_days'];
-			$cutoff = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('-%d days', max(1, $days)));
+			$cutoff = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('-%d days', max(1, $days)));
 			$totalDeleted += (int) $conn->executeStatement(
 				$this->tableNames->qualifySql('DELETE FROM redirect_not_found_logs WHERE site_id = :siteId AND status = \'open\' AND last_seen_at < :cutoff'),
 				['siteId' => (int) $sid, 'cutoff' => $cutoff->format('Y-m-d H:i:sP')],
@@ -284,18 +285,11 @@ final readonly class NotFoundMonitorService
 		if (null === $referrer || '' === trim($referrer)) {
 			return null;
 		}
-		$parsed = parse_url(trim($referrer));
-		if (!is_array($parsed) || !isset($parsed['host'])) {
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($referrer, ['http', 'https']);
+		if (null === $parsed) {
 			return null;
 		}
-		$scheme = isset($parsed['scheme']) ? strtolower($parsed['scheme']) : 'https';
-		if (!in_array($scheme, ['http', 'https'], true)) {
-			return null;
-		}
-		$port = isset($parsed['port']) ? ':'.$parsed['port'] : '';
-		$path = $parsed['path'] ?? '/';
-		$clean = sprintf('%s://%s%s%s', $scheme, $parsed['host'], $port, $path);
-		$clean = preg_replace('/[\x00-\x1F\x7F]/', '', $clean) ?? '';
+		$clean = $parsed->withUsername(null)->withPassword(null)->withQuery(null)->withFragment(null)->toAsciiString();
 
 		return '' === $clean ? null : substr($clean, 0, 512);
 	}

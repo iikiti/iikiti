@@ -32,6 +32,7 @@ use iikiti\CMS\StateMachine\AssetProcessingStateMachine;
 use iikiti\CMS\Storage\AssetMimeTypeRegistry;
 use iikiti\CMS\Storage\AssetStorageInterface;
 use iikiti\CMS\Storage\CoreAssetMimeTypeProvider;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Value\LocalizedValue;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -198,7 +199,7 @@ final class DigitalAssetManager
 			throw new \InvalidArgumentException('The uploaded file is not valid.');
 		}
 
-		$mimeType = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getPathname());
+		$mimeType = new \finfo(FILEINFO_MIME_TYPE)->file($file->getPathname());
 		if (!is_string($mimeType) || !$this->mimeRegistry->isAllowed($mimeType)) {
 			throw new \InvalidArgumentException('This file type is not supported.');
 		}
@@ -602,8 +603,7 @@ final class DigitalAssetManager
 	private function validateExternalUri(string $uri): string
 	{
 		$uri = trim($uri);
-		$parts = parse_url($uri);
-		if (strlen($uri) > 2048 || false === $parts || 'https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || '' === $parts['host'] || isset($parts['user']) || isset($parts['pass']) || false === filter_var($uri, FILTER_VALIDATE_URL)) {
+		if (null === UriHelper::parseAbsoluteAuthorityUrl($uri, ['https'], allowCredentials: false, maxLength: 2048)) {
 			throw new \InvalidArgumentException('External assets must use a valid HTTPS URI without embedded credentials.');
 		}
 

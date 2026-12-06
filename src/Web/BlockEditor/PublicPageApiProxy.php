@@ -20,6 +20,7 @@ use iikiti\CMS\Security\GuestApiTokenManager;
 use iikiti\CMS\Security\IntranetLoginRedirectResolver;
 use iikiti\CMS\Security\TargetPathStorage;
 use iikiti\CMS\Telemetry\RuntimeMetrics;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Web\Template\HttpErrorPageRenderer;
 use Jimbo2150\CssIndexedDom\IndexedHtmlDocument;
 use Psr\Log\LoggerInterface;
@@ -299,7 +300,7 @@ final readonly class PublicPageApiProxy
 				'exception_chain' => $this->exceptionChainSummary($exception),
 				'server_addr' => $request->server->get('SERVER_ADDR'),
 				'server_port' => $request->server->get('SERVER_PORT'),
-				'api_host' => parse_url($this->api->getBaseUrl(), PHP_URL_HOST),
+				'api_host' => UriHelper::extractNormalizedHost($this->api->getBaseUrl(), stripIpv6Brackets: false),
 			]);
 
 			return $this->failureResponse($exception, $request);

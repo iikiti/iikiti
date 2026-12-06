@@ -74,8 +74,8 @@ final class FirewallRuleSetCacheTest extends TestCase
 			return new FirewallCompiledRuleSet([], new FirewallConditionRegistry());
 		};
 		try {
-			(new FirewallRuleSetCache(new FilesystemAdapter('firewall-test', 0, $directory), new NullLogger()))->get(5, true, $compile);
-			(new FirewallRuleSetCache(new FilesystemAdapter('firewall-test', 0, $directory), new NullLogger()))->get(5, true, $compile);
+			new FirewallRuleSetCache(new FilesystemAdapter('firewall-test', 0, $directory), new NullLogger())->get(5, true, $compile);
+			new FirewallRuleSetCache(new FilesystemAdapter('firewall-test', 0, $directory), new NullLogger())->get(5, true, $compile);
 
 			self::assertSame(1, $compileCount);
 		} finally {

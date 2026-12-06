@@ -77,7 +77,7 @@ class DeliveryToken extends DbObject
 
 	public function revoke(): void
 	{
-		$this->setProperty('revoked_at', (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM));
+		$this->setProperty('revoked_at', new \DateTimeImmutable()->format(\DateTimeInterface::ATOM));
 	}
 
 	public function isRevoked(): bool

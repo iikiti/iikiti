@@ -22,9 +22,9 @@ final class SiteRegistryContentOptimizationTest extends TestCase
 {
 	protected function tearDown(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 		parent::tearDown();
 	}
 

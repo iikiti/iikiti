@@ -18,7 +18,8 @@ use iikiti\CMS\State\Provider\FirewallRulePackStatusProvider;
 			provider: FirewallRulePackStatusProvider::class,
 			security: 'is_granted("ROLE_ADMIN")',
 		),
-	])]
+	]
+)]
 final class FirewallRulePackResource
 {
 	/** @param list<string> $versions */

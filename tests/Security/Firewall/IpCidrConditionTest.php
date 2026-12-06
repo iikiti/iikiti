@@ -38,7 +38,7 @@ final class IpCidrConditionTest extends TestCase
 	{
 		$this->expectException(\InvalidArgumentException::class);
 
-		(new IpCidrCondition())->validateOptions($options);
+		new IpCidrCondition()->validateOptions($options);
 	}
 
 	/** @return iterable<string,array{array<string,mixed>}> */
@@ -84,7 +84,7 @@ final class IpCidrConditionTest extends TestCase
 
 	public function testSecLangIpMatchConvertsToIpCidrCondition(): void
 	{
-		$rules = (new FirewallRulePackConverter(new FirewallRuleValidator($this->registry())))->convert(
+		$rules = new FirewallRulePackConverter(new FirewallRuleValidator($this->registry()))->convert(
 			'modsecurity-seclang',
 			'SecRule REMOTE_ADDR "@ipMatch 192.0.2.0/24, 2001:db8::/32" "id:900001,phase:1,deny,msg:\'Blocked range\'"',
 		);
@@ -100,7 +100,7 @@ final class IpCidrConditionTest extends TestCase
 	{
 		$this->expectException(\InvalidArgumentException::class);
 
-		(new FirewallRulePackConverter(new FirewallRuleValidator($this->registry())))->convert(
+		new FirewallRulePackConverter(new FirewallRuleValidator($this->registry()))->convert(
 			'modsecurity-seclang',
 			'SecRule REQUEST_URI "@ipMatch 192.0.2.0/24" "id:900002,phase:1,deny"',
 		);
@@ -110,7 +110,7 @@ final class IpCidrConditionTest extends TestCase
 	{
 		$this->expectException(\InvalidArgumentException::class);
 
-		(new FirewallRulePackConverter(new FirewallRuleValidator($this->registry())))->convert(
+		new FirewallRulePackConverter(new FirewallRuleValidator($this->registry()))->convert(
 			'modsecurity-seclang',
 			'SecRule REMOTE_ADDR "@ipMatchFromFile /etc/blocklist.txt" "id:900003,phase:1,deny"',
 		);
@@ -119,12 +119,12 @@ final class IpCidrConditionTest extends TestCase
 	public function testConvertedIpRuleEvaluatesThroughEvaluator(): void
 	{
 		$registry = $this->registry();
-		$rules = (new FirewallRulePackConverter(new FirewallRuleValidator($registry)))->convert(
+		$rules = new FirewallRulePackConverter(new FirewallRuleValidator($registry))->convert(
 			'modsecurity-seclang',
 			'SecRule REMOTE_ADDR "@ipMatch 192.0.2.0/24" "id:900004,phase:1,deny,msg:\'Blocked\'"',
 		);
 
-		$result = (new FirewallRuleEvaluator(new FirewallRuleValidator($registry), $registry))->evaluate(
+		$result = new FirewallRuleEvaluator(new FirewallRuleValidator($registry), $registry)->evaluate(
 			$rules,
 			new FirewallRequestContext([], 1, 'GET', '/', '192.0.2.77'),
 		);

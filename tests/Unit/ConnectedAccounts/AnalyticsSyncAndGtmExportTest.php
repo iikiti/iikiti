@@ -30,9 +30,9 @@ final class AnalyticsSyncAndGtmExportTest extends TestCase
 			tableNames: new DatabaseTableNameResolver($conn),
 			siteLinks: self::createStub(ConnectedAccountSiteLinkRepository::class),
 			accounts: self::createStub(ConnectedAccountRepository::class),
-			tokenManager: (new \ReflectionClass(ConnectedAccountTokenManager::class))->newInstanceWithoutConstructor(),
-			ga4Provider: (new \ReflectionClass(GoogleAnalyticsConnectedAccountProvider::class))->newInstanceWithoutConstructor(),
-			gtmProvider: (new \ReflectionClass(GoogleTagManagerConnectedAccountProvider::class))->newInstanceWithoutConstructor(),
+			tokenManager: new \ReflectionClass(ConnectedAccountTokenManager::class)->newInstanceWithoutConstructor(),
+			ga4Provider: new \ReflectionClass(GoogleAnalyticsConnectedAccountProvider::class)->newInstanceWithoutConstructor(),
+			gtmProvider: new \ReflectionClass(GoogleTagManagerConnectedAccountProvider::class)->newInstanceWithoutConstructor(),
 			gtmExportGenerator: $this->gtmGenerator,
 			contributors: [],
 		);

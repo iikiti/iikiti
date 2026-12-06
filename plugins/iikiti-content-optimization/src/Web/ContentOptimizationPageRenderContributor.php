@@ -11,6 +11,7 @@ use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Registry\ApplicationRegistry;
 use iikiti\CMS\Service\LocalizedPropertyResolver;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsManager;
 use iikiti\CMS\Web\BlockEditor\HeadTagRegistry;
@@ -291,13 +292,10 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 	private function pageUrl(Request $request, Site $site): string
 	{
 		$domain = $site->getProperties()->get(Site::DOMAIN_PROPERTY_KEY)?->getValue();
-		$domainUrl = is_string($domain) ? 'https://'.$domain : '';
-		$parsedDomain = '' !== $domainUrl ? parse_url($domainUrl) : false;
 		if (
 			!is_string($domain) ||
 			1 !== preg_match('/^(?:\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::[0-9]{1,5})?$/iD', $domain) ||
-			false === $parsedDomain ||
-			false === filter_var($domainUrl, FILTER_VALIDATE_URL)
+			!UriHelper::isValidHost($domain, allowPort: true)
 		) {
 			return '';
 		}

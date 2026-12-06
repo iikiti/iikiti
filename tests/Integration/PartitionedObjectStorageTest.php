@@ -84,7 +84,7 @@ class PartitionedObjectStorageTestSiteRepository extends SiteRepository
 
 	public static function forSite(Site $site): self
 	{
-		$repo = (new \ReflectionClass(self::class))->newInstanceWithoutConstructor();
+		$repo = new \ReflectionClass(self::class)->newInstanceWithoutConstructor();
 		$repo->site = $site;
 
 		return $repo;
@@ -258,7 +258,7 @@ final class PartitionedObjectStorageTest extends TestCase
 		), ['object_id' => $objectId]);
 
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, 2);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, 2);
 		$site->setLocaleSettings('en-CA', ['en-CA', 'fr-CA'], ['en-CA', 'fr-CA']);
 		$siteRepository = PartitionedObjectStorageTestSiteRepository::forSite($site);
 		$user = new User();
@@ -283,12 +283,12 @@ final class PartitionedObjectStorageTest extends TestCase
 		);
 
 		$page = new Page();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($page, $objectId);
-		(new \ReflectionProperty(DbObject::class, 'type'))->setValue($page, 'page');
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($page, $objectId);
+		new \ReflectionProperty(DbObject::class, 'type')->setValue($page, 'page');
 		$page->setSiteId(2);
 		$page->setLocaleSettings('en-CA', null, ['en-CA', 'fr-CA']);
 		$property = new ObjectProperty();
-		(new \ReflectionProperty(ObjectProperty::class, 'id'))->setValue($property, $propertyId);
+		new \ReflectionProperty(ObjectProperty::class, 'id')->setValue($property, $propertyId);
 		$property->setName('title');
 		$property->setObject($page);
 		$property->setValue(LocalizedValue::fromTranslations(['en-CA' => 'Color', 'fr-CA' => 'Couleur']));
@@ -371,7 +371,7 @@ final class PartitionedObjectStorageTest extends TestCase
 	/** @param class-string $class */
 	private function createMigration(string $class): AbstractMigration
 	{
-		$migration = (new \ReflectionClass($class))->newInstance($this->connection(), new NullLogger());
+		$migration = new \ReflectionClass($class)->newInstance($this->connection(), new NullLogger());
 		if (!$migration instanceof AbstractMigration) {
 			throw new \RuntimeException(sprintf('Migration class %s is invalid.', $class));
 		}

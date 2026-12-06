@@ -202,8 +202,8 @@ final class ScheduledContentProcessorTest extends TestCase
 			digitalAssetPublishGuards: [$guard],
 		);
 
-		$version = (new \ReflectionClass(WorkflowDefinitionVersion::class))->newInstanceWithoutConstructor();
-		$instance = (new \ReflectionClass(WorkflowInstance::class))->newInstanceWithoutConstructor();
+		$version = new \ReflectionClass(WorkflowDefinitionVersion::class)->newInstanceWithoutConstructor();
+		$instance = new \ReflectionClass(WorkflowInstance::class)->newInstanceWithoutConstructor();
 		$instance->setContext([]);
 		$transition = new AppliedWorkflowTransition('publish_now', ['draft'], ['published'], ['actionKey' => 'core.content_publishing.publish'], ['draft' => 1], ['published' => 1]);
 		$context = new WorkflowActionContext($version, $instance, $transition, null, $subject);
@@ -233,11 +233,11 @@ final class ScheduledContentProcessorTest extends TestCase
 			$em,
 			$types,
 			new RevisionTargetRegistry([]),
-			(new \ReflectionClass(WorkflowAccessPolicy::class))->newInstanceWithoutConstructor(),
-			(new \ReflectionClass(PermissionChecker::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(WorkflowAccessPolicy::class)->newInstanceWithoutConstructor(),
+			new \ReflectionClass(PermissionChecker::class)->newInstanceWithoutConstructor(),
 		);
-		$stateRepo = (new \ReflectionClass(ContentPublishingStateRepository::class))->newInstanceWithoutConstructor();
-		$wfManager = (new \ReflectionClass(WorkflowInstanceManager::class))->newInstanceWithoutConstructor();
+		$stateRepo = new \ReflectionClass(ContentPublishingStateRepository::class)->newInstanceWithoutConstructor();
+		$wfManager = new \ReflectionClass(WorkflowInstanceManager::class)->newInstanceWithoutConstructor();
 
 		return new ScheduledContentProcessor(
 			$em,

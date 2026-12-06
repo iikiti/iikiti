@@ -26,7 +26,7 @@ final class DigitalAssetProcessorClientTest extends TestCase
 		$processor = new DigitalAssetProcessorClient(
 			new BusinessApiClient($client, 'https://api.example.test', 'test'),
 			'asset-trigger',
-			(new \ReflectionClass(\iikiti\CMS\Service\DigitalAssetWorkflowManager::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(\iikiti\CMS\Service\DigitalAssetWorkflowManager::class)->newInstanceWithoutConstructor(),
 			new RequestStack(),
 		);
 
@@ -38,7 +38,7 @@ final class DigitalAssetProcessorClientTest extends TestCase
 		$processor = new DigitalAssetProcessorClient(
 			new BusinessApiClient(new MockHttpClient(), 'https://api.example.test', 'test'),
 			'',
-			(new \ReflectionClass(\iikiti\CMS\Service\DigitalAssetWorkflowManager::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(\iikiti\CMS\Service\DigitalAssetWorkflowManager::class)->newInstanceWithoutConstructor(),
 			new RequestStack(),
 		);
 		$this->expectException(\LogicException::class);

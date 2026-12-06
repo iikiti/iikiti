@@ -66,6 +66,6 @@ final class GuestApiTokenManagerTest extends TestCase
 		$manager = new GuestApiTokenManager('legacy-secret', new GuestApiTokenKeyring(['new' => base64_encode(str_repeat('n', 32))], 'new'), true);
 
 		self::assertSame('example.test', $manager->decode('guest1.'.$payload.'.'.$signature)?->getSiteHost());
-		self::assertNull((new GuestApiTokenManager('legacy-secret', new GuestApiTokenKeyring(['new' => base64_encode(str_repeat('n', 32))], 'new')))->decode('guest1.'.$payload.'.'.$signature));
+		self::assertNull(new GuestApiTokenManager('legacy-secret', new GuestApiTokenKeyring(['new' => base64_encode(str_repeat('n', 32))], 'new'))->decode('guest1.'.$payload.'.'.$signature));
 	}
 }

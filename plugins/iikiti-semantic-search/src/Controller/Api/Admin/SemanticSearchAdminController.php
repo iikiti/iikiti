@@ -392,7 +392,7 @@ final class SemanticSearchAdminController extends AbstractController
 	{
 		$connection = $this->entityManager->getConnection();
 		$table = $this->schemaManager->getTableName();
-		if (!(new PostgreSQLSearchSqlHelper())->tableExists($connection, $table)) {
+		if (!new PostgreSQLSearchSqlHelper()->tableExists($connection, $table)) {
 			return 0;
 		}
 

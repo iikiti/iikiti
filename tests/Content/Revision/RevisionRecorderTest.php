@@ -176,8 +176,8 @@ final class RevisionRecorderTest extends TestCase
 	private function template(): Template
 	{
 		$template = new Template();
-		(new \ReflectionProperty(DbObject::class, 'properties'))->setValue($template, new ArrayCollection());
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($template, 11);
+		new \ReflectionProperty(DbObject::class, 'properties')->setValue($template, new ArrayCollection());
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($template, 11);
 		$template->setSiteId(0);
 
 		return $template;

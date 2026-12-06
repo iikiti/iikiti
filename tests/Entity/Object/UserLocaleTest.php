@@ -31,6 +31,6 @@ final class UserLocaleTest extends TestCase
 	{
 		$this->expectException(\InvalidArgumentException::class);
 
-		(new User())->setPreferredLocale('en_US');
+		new User()->setPreferredLocale('en_US');
 	}
 }

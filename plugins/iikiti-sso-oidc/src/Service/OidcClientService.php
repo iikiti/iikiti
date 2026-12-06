@@ -57,7 +57,7 @@ class OidcClientService
 			throw new \InvalidArgumentException('OIDC provider is missing issuerUrl.');
 		}
 		$discoveryUrl = $issuer.'/.well-known/openid-configuration';
-		$this->urlValidator->assertSafeUrl($discoveryUrl);
+		$discoveryUrl = $this->urlValidator->assertSafeUrl($discoveryUrl);
 
 		$cacheKey = 'iikiti_sso_oidc_disc_'.hash('sha256', $discoveryUrl);
 		$item = $this->cache->getItem($cacheKey);
@@ -91,7 +91,7 @@ class OidcClientService
 		if ('' === $authEndpoint || '' === $clientId) {
 			throw new \InvalidArgumentException('OIDC authorization_endpoint or clientId is missing.');
 		}
-		$this->urlValidator->assertSafeUrl($authEndpoint);
+		$authEndpoint = $this->urlValidator->assertSafeUrl($authEndpoint);
 
 		$state = bin2hex(random_bytes(24));
 		$nonce = bin2hex(random_bytes(24));
@@ -156,7 +156,7 @@ class OidcClientService
 		$discovery = $this->discover($provider);
 		$tokenEndpoint = (string) ($config['tokenEndpoint'] ?? $discovery['token_endpoint'] ?? '');
 		$clientId = (string) ($config['clientId'] ?? '');
-		$this->urlValidator->assertSafeUrl($tokenEndpoint);
+		$tokenEndpoint = $this->urlValidator->assertSafeUrl($tokenEndpoint);
 
 		$body = [
 			'grant_type' => 'authorization_code',
@@ -283,7 +283,7 @@ class OidcClientService
 		$jti = $claims['jti'] ?? null;
 		$providerId = $provider->getId();
 		if (\is_string($jti) && '' !== $jti && null !== $providerId) {
-			$expiresAt = (new \DateTimeImmutable('@'.($exp + $leeway)))->setTimezone(new \DateTimeZone('UTC'));
+			$expiresAt = \DateTimeImmutable::createFromTimestamp($exp + $leeway);
 			if (!$this->replayAssertions->recordIfFresh($providerId, $jti, $expiresAt)) {
 				throw new \InvalidArgumentException('OIDC ID token replay detected.');
 			}
@@ -294,7 +294,7 @@ class OidcClientService
 
 	private function fetchJwks(string $jwksUri, bool $forceRefresh): JWKSet
 	{
-		$this->urlValidator->assertSafeUrl($jwksUri);
+		$jwksUri = $this->urlValidator->assertSafeUrl($jwksUri);
 		$cacheKey = 'iikiti_sso_oidc_jwks_'.hash('sha256', $jwksUri);
 		$item = $this->cache->getItem($cacheKey);
 		if (!$forceRefresh && $item->isHit() && \is_string($item->get())) {

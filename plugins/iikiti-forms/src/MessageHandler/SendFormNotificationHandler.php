@@ -38,7 +38,7 @@ final readonly class SendFormNotificationHandler
 
 		// Strictly sanitize header values to prevent CRLF header injection.
 		$cleanSubject = preg_replace('/[\r\n]+/', ' ', trim($message->subject)) ?? 'Form Submission';
-		$email = (new Email())->
+		$email = new Email()->
 			to(new Address($message->recipientEmail))->
 			subject($cleanSubject);
 
@@ -82,7 +82,7 @@ final readonly class SendFormNotificationHandler
 			$delaySeconds = $this->cooldownPolicy->nextDelaySeconds($nextAttempt);
 
 			if (null !== $delaySeconds) {
-				$cooldownUntil = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('+%d seconds', $delaySeconds));
+				$cooldownUntil = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d seconds', $delaySeconds));
 				$this->connection->executeStatement(
 					sprintf('UPDATE %s SET status = :status, attempts = :attempts, last_error = :err, cooldown_until = :cd WHERE id = :id', $table),
 					[

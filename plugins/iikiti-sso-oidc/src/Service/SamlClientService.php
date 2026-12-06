@@ -105,7 +105,7 @@ class SamlClientService
 			$providerId = $provider->getId();
 			if ('' !== $assertionId && null !== $providerId) {
 				$notOnOrAfter = $auth->getLastAssertionNotOnOrAfter();
-				$expiresAt = (new \DateTimeImmutable('@'.($notOnOrAfter > 0 ? $notOnOrAfter : time() + 3600)))->setTimezone(new \DateTimeZone('UTC'));
+				$expiresAt = \DateTimeImmutable::createFromTimestamp($notOnOrAfter > 0 ? $notOnOrAfter : time() + 3600);
 				if (!$this->replayAssertions->recordIfFresh($providerId, $assertionId, $expiresAt)) {
 					throw new \InvalidArgumentException('SAML assertion replay detected.');
 				}
@@ -212,16 +212,16 @@ class SamlClientService
 	/**
 	 * @return array<string, mixed>
 	 */
-	private function buildSettings(SsoProvider $provider, string $acsUrl, string $metadataUrl, string $spPrivateKey): array
+	private function buildSettings(SsoProvider $provider, string $acsUrl, string $metadataUrl, #[\SensitiveParameter] string $spPrivateKey): array
 	{
 		$config = $provider->getConfig();
 		$idpSsoUrl = (string) ($config['idpSsoUrl'] ?? '');
 		if ('' !== $idpSsoUrl) {
-			$this->urlValidator->assertSafeUrl($idpSsoUrl);
+			$idpSsoUrl = $this->urlValidator->assertSafeUrl($idpSsoUrl);
 		}
 		$idpSloUrl = \is_string($config['idpSloUrl'] ?? null) ? $config['idpSloUrl'] : '';
 		if ('' !== $idpSloUrl) {
-			$this->urlValidator->assertSafeUrl($idpSloUrl);
+			$idpSloUrl = $this->urlValidator->assertSafeUrl($idpSloUrl);
 		}
 
 		$certs = $config['idpX509Certs'] ?? [];

@@ -85,7 +85,7 @@ abstract class AbstractGoogleOAuthProvider implements ConnectedAccountProviderIn
 
 		$refreshToken = is_string($data['refresh_token'] ?? null) ? $data['refresh_token'] : null;
 		$expiresIn = is_numeric($data['expires_in'] ?? null) ? (int) $data['expires_in'] : 3600;
-		$expiresAt = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('+%d seconds', max(60, $expiresIn)));
+		$expiresAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d seconds', max(60, $expiresIn)));
 		$scopes = is_string($data['scope'] ?? null) ? array_values(array_filter(explode(' ', $data['scope']), static fn (string $s): bool => '' !== $s)) : $this->getRequiredScopes();
 
 		$externalId = null;
@@ -141,7 +141,7 @@ abstract class AbstractGoogleOAuthProvider implements ConnectedAccountProviderIn
 		return new ConnectedAccountTokenSet(
 			accessToken: $accessToken,
 			refreshToken: is_string($data['refresh_token'] ?? null) ? $data['refresh_token'] : null,
-			expiresAt: (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('+%d seconds', max(60, $expiresIn))),
+			expiresAt: new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d seconds', max(60, $expiresIn))),
 		);
 	}
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\ConsentManagement\Service;
 
+use iikiti\CMS\Url\UriHelper;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -27,12 +28,12 @@ final readonly class IabGvlSyncService
 	 */
 	public function sync(string $url = self::DEFAULT_GVL_URL): array
 	{
-		$parsed = parse_url($url);
-		if (!is_array($parsed) || 'https' !== strtolower($parsed['scheme'] ?? '') || 'vendor-list.consensu.org' !== strtolower($parsed['host'] ?? '')) {
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, ['https'], allowCredentials: false);
+		if (null === $parsed || 'vendor-list.consensu.org' !== strtolower((string) $parsed->getAsciiHost())) {
 			throw new \InvalidArgumentException('GVL URL must be an HTTPS URL on vendor-list.consensu.org.');
 		}
 
-		$response = $this->httpClient->request('GET', $url, [
+		$response = $this->httpClient->request('GET', $parsed->toAsciiString(), [
 			'timeout' => 15,
 			'max_redirects' => 0,
 			'headers' => ['User-Agent' => 'iikiti-cmp/2.0'],

@@ -18,7 +18,7 @@ final class EmbedConsentTwigExtension extends AbstractExtension
 	public function getFunctions(): array
 	{
 		return [
-			new TwigFunction('iikiti_consent_embed', [$this, 'wrapEmbed'], ['is_safe' => ['html']]),
+			new TwigFunction('iikiti_consent_embed', $this->wrapEmbed(...), ['is_safe' => ['html']]),
 		];
 	}
 

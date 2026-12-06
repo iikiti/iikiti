@@ -27,8 +27,10 @@ class StringTokenGenerator extends NumericTokenGenerator
 	}
 
 	public function validate(
-		#[\SensitiveParameter] string|int $requestToken,
-		#[\SensitiveParameter] string|int $storedToken,
+		#[\SensitiveParameter]
+		string|int $requestToken,
+		#[\SensitiveParameter]
+		string|int $storedToken,
 	): ConstraintViolationListInterface {
 		$validator = Validation::createValidator();
 		$tokenValidConstraint = new IsTrue(null, 'The token is not valid.');

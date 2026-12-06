@@ -71,7 +71,7 @@ final class AuditLogExportCommand extends Command
 
 				return Command::FAILURE;
 			}
-			@chmod($outputPath, 0600);
+			@chmod($outputPath, 0o600);
 			$closeStream = true;
 			$fileName = basename($outputPath);
 		} else {
@@ -92,7 +92,7 @@ final class AuditLogExportCommand extends Command
 
 		if (\is_string($manifestPath) && '' !== trim($manifestPath)) {
 			file_put_contents($manifestPath, json_encode($manifest, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
-			@chmod($manifestPath, 0600);
+			@chmod($manifestPath, 0o600);
 		}
 
 		$this->auditRecorder?->record(

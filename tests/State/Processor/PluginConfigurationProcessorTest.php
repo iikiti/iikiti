@@ -35,7 +35,7 @@ final class PluginConfigurationProcessorTest extends TestCase
 			set: ['new=value=with=equals'],
 			unset: ['remove-me'],
 		);
-		$result = (new PluginConfigurationProcessor($manager, $entityManager))->process(
+		$result = new PluginConfigurationProcessor($manager, $entityManager)->process(
 			$operation,
 			new Post(name: 'admin_plugin_configure'),
 		);
@@ -68,7 +68,7 @@ final class PluginConfigurationProcessorTest extends TestCase
 		$entityManager->expects(self::once())->method('flush');
 
 		$operation = new PluginConfigurationOperation();
-		$result = (new PluginConfigurationProcessor($manager, $entityManager))->process(
+		$result = new PluginConfigurationProcessor($manager, $entityManager)->process(
 			$operation,
 			new Post(name: 'admin_plugin_migrate_configuration'),
 		);

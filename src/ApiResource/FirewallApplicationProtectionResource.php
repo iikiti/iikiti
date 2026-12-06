@@ -32,7 +32,8 @@ use iikiti\CMS\State\Provider\FirewallApplicationProtectionProvider;
 			processor: FirewallApplicationProtectionProcessor::class,
 			security: 'is_granted("ROLE_ADMIN")',
 		),
-	])]
+	]
+)]
 final class FirewallApplicationProtectionResource
 {
 	/**

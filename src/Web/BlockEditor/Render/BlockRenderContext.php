@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * Read-only contextual state for block rendering.
  */
-final class BlockRenderContext
+final readonly class BlockRenderContext
 {
 	/**
 	 * @param array<string,list<array<string,mixed>>> $dynamicBlocks Per-object
@@ -28,59 +28,65 @@ final class BlockRenderContext
 	 *                                                               falls back to the block's legacy rendering)
 	 */
 	public function __construct(
-		public readonly bool $editorMode,
-		public readonly bool $canEdit = false,
-		public readonly ?Site $site = null,
-		public readonly ?DbObject $object = null,
-		public readonly ?Request $request = null,
-		public readonly array $dynamicBlocks = [],
-		public readonly mixed $item = null,
-		public readonly int $queryDepth = 0,
-		public readonly ?CustomCssCollector $customCssCollector = null,
+		public bool $editorMode,
+		public bool $canEdit = false,
+		public ?Site $site = null,
+		public ?DbObject $object = null,
+		public ?Request $request = null,
+		public array $dynamicBlocks = [],
+		public mixed $item = null,
+		public int $queryDepth = 0,
+		public ?CustomCssCollector $customCssCollector = null,
 		/** @var array<string,string> */
-		public readonly array $prefetchedEmbeds = [],
-		public readonly ?RenderCacheTagCollector $renderCacheTags = null,
+		public array $prefetchedEmbeds = [],
+		public ?RenderCacheTagCollector $renderCacheTags = null,
 		/** @var array<int,array<string,mixed>> */
-		public readonly array $prefetchedAssets = [],
-		public readonly bool $previewMode = false,
-		public readonly ?\DateTimeImmutable $previewAt = null,
-		public readonly bool $useDrafts = false,
+		public array $prefetchedAssets = [],
+		public bool $previewMode = false,
+		public ?\DateTimeImmutable $previewAt = null,
+		public bool $useDrafts = false,
 		/** @var array<int, ?array{id:int,title:string,version:int,published:bool,nodes:list<array<string,mixed>>}> */
-		public readonly array $prefetchedSyncedComponents = [],
+		public array $prefetchedSyncedComponents = [],
 	) {
 	}
 
+	#[\NoDiscard]
 	public function withEditorMode(bool $editorMode): self
 	{
-		return new self($editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $this->prefetchedEmbeds, $this->renderCacheTags, $this->prefetchedAssets, $this->previewMode, $this->previewAt, $this->useDrafts, $this->prefetchedSyncedComponents);
+		return clone($this, ['editorMode' => $editorMode]);
 	}
 
+	#[\NoDiscard]
 	public function withUseDrafts(bool $useDrafts): self
 	{
-		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $this->prefetchedEmbeds, $this->renderCacheTags, $this->prefetchedAssets, $this->previewMode, $this->previewAt, $useDrafts, $this->prefetchedSyncedComponents);
+		return clone($this, ['useDrafts' => $useDrafts]);
 	}
 
 	/** @param array<int, ?array{id:int,title:string,version:int,published:bool,nodes:list<array<string,mixed>>}> $components */
+	#[\NoDiscard]
 	public function withPrefetchedSyncedComponents(array $components): self
 	{
-		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $this->prefetchedEmbeds, $this->renderCacheTags, $this->prefetchedAssets, $this->previewMode, $this->previewAt, $this->useDrafts, $components);
+		return clone($this, ['prefetchedSyncedComponents' => $components]);
 	}
 
 	/** @param array<string,string> $embeds */
+	#[\NoDiscard]
 	public function withPrefetchedEmbeds(array $embeds): self
 	{
-		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $embeds, $this->renderCacheTags, $this->prefetchedAssets, $this->previewMode, $this->previewAt, $this->useDrafts, $this->prefetchedSyncedComponents);
+		return clone($this, ['prefetchedEmbeds' => $embeds]);
 	}
 
 	/** @param array<int,array<string,mixed>> $assets */
+	#[\NoDiscard]
 	public function withPrefetchedAssets(array $assets): self
 	{
-		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $this->prefetchedEmbeds, $this->renderCacheTags, $assets, $this->previewMode, $this->previewAt, $this->useDrafts, $this->prefetchedSyncedComponents);
+		return clone($this, ['prefetchedAssets' => $assets]);
 	}
 
+	#[\NoDiscard]
 	public function withRenderCacheTags(?RenderCacheTagCollector $tags): self
 	{
-		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $this->item, $this->queryDepth, $this->customCssCollector, $this->prefetchedEmbeds, $tags, $this->prefetchedAssets, $this->previewMode, $this->previewAt, $this->useDrafts, $this->prefetchedSyncedComponents);
+		return clone($this, ['renderCacheTags' => $tags]);
 	}
 
 	/**
@@ -88,8 +94,9 @@ final class BlockRenderContext
 	 * of the query block is re-rendered once per query result, with the result
 	 * row available as `item` (and the row's field bindings resolved against it).
 	 */
+	#[\NoDiscard]
 	public function withItem(mixed $item): self
 	{
-		return new self($this->editorMode, $this->canEdit, $this->site, $this->object, $this->request, $this->dynamicBlocks, $item, $this->queryDepth + 1, $this->customCssCollector, $this->prefetchedEmbeds, $this->renderCacheTags, $this->prefetchedAssets, $this->previewMode, $this->previewAt, $this->useDrafts, $this->prefetchedSyncedComponents);
+		return clone($this, ['item' => $item, 'queryDepth' => $this->queryDepth + 1]);
 	}
 }

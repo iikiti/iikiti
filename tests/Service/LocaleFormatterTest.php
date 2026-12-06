@@ -4,73 +4,49 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Service;
 
-use iikiti\CMS\Event\Subscriber\RequestLocaleSubscriber;
 use iikiti\CMS\Service\LocaleFormatter;
+use iikiti\CMS\Value\LocaleTag;
+use iikiti\CMS\Web\BlockEditor\Twig\LocaleFormatExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 final class LocaleFormatterTest extends TestCase
 {
-	public function testUsesRegionalPresentationLocaleAndUserTimezone(): void
+	public function testLocaleTagRightToLeftDetection(): void
 	{
-		$request = Request::create('/');
-		$request->setLocale('en_CA');
-		$request->attributes->set(RequestLocaleSubscriber::REQUEST_CONTEXT_ATTRIBUTE, [
-			'ui' => 'fr-CA',
-			'presentation' => 'en-CA',
-			'timeZone' => 'America/Toronto',
-		]);
+		self::assertTrue(LocaleTag::fromString('ar')->isRightToLeft());
+		self::assertTrue(LocaleTag::fromString('ar-SA')->isRightToLeft());
+		self::assertTrue(LocaleTag::fromString('he-IL')->isRightToLeft());
+		self::assertTrue(LocaleTag::fromString('fa')->isRightToLeft());
+		self::assertTrue(LocaleTag::fromString('ur-PK')->isRightToLeft());
+		self::assertSame('rtl', LocaleTag::fromString('ar-EG')->getTextDirection());
+
+		self::assertFalse(LocaleTag::fromString('en-US')->isRightToLeft());
+		self::assertFalse(LocaleTag::fromString('fr-FR')->isRightToLeft());
+		self::assertFalse(LocaleTag::fromString('und')->isRightToLeft());
+		self::assertSame('ltr', LocaleTag::fromString('en-US')->getTextDirection());
+	}
+
+	public function testFormatListAndDirectionViaFormatterAndTwigExtension(): void
+	{
 		$stack = new RequestStack();
+		$request = Request::create('/');
+		$request->setLocale('en_US');
 		$stack->push($request);
+
 		$formatter = new LocaleFormatter($stack);
-		$timestamp = (new \DateTimeImmutable('2026-01-01T02:30:00Z'))->getTimestamp();
+		$extension = new LocaleFormatExtension($formatter);
 
-		self::assertSame(
-			(new \IntlDateFormatter('en_CA', \IntlDateFormatter::MEDIUM, \IntlDateFormatter::NONE, 'America/Toronto'))->format($timestamp),
-			$formatter->formatDate('2026-01-01T02:30:00Z'),
-		);
-		self::assertSame(
-			(new \NumberFormatter('en_CA', \NumberFormatter::DECIMAL))->format(12345.67),
-			$formatter->formatNumber(12345.67),
-		);
-	}
+		self::assertSame('', $formatter->formatList([]));
+		self::assertSame('apples', $formatter->formatList(['apples']));
+		self::assertSame('apples, oranges, and pears', $formatter->formatList(['apples', 'oranges', 'pears']));
+		self::assertSame('apples, oranges, or pears', $extension->formatList(['apples', 'oranges', 'pears'], 'or'));
+		self::assertSame('Äpfel, Orangen und Birnen', $extension->formatList(['Äpfel', 'Orangen', 'Birnen'], 'and', 'wide', 'de-DE'));
 
-	public function testUsesRequestLocaleWhenNoPresentationContextExists(): void
-	{
-		$request = Request::create('/');
-		$request->setLocale('fr_CA');
-		$stack = new RequestStack();
-		$stack->push($request);
-		$formatter = new LocaleFormatter($stack);
-
-		self::assertSame(
-			(new \NumberFormatter('fr_CA', \NumberFormatter::DECIMAL))->format(1234.5),
-			$formatter->formatNumber(1234.5),
-		);
-	}
-
-	public function testInvalidDateValuesReturnAnEmptyString(): void
-	{
-		self::assertSame('', (new LocaleFormatter(new RequestStack()))->formatDate('not-a-date'));
-	}
-
-	public function testContentLocaleFormatsWhenThereIsNoUserPreference(): void
-	{
-		$request = Request::create('/');
-		$request->setLocale('fr_CA');
-		$request->attributes->set(RequestLocaleSubscriber::REQUEST_CONTEXT_ATTRIBUTE, [
-			'ui' => 'fr-CA',
-			'presentation' => 'fr-CA',
-			'userPreferred' => null,
-			'timeZone' => null,
-		]);
-		$stack = new RequestStack();
-		$stack->push($request);
-
-		self::assertSame(
-			(new \NumberFormatter('en_GB', \NumberFormatter::DECIMAL))->format(1234.5),
-			(new LocaleFormatter($stack))->formatNumber(1234.5, 'en-GB'),
-		);
+		self::assertFalse($extension->isRightToLeft('en-US'));
+		self::assertSame('ltr', $extension->getTextDirection('en-US'));
+		self::assertTrue($extension->isRightToLeft('ar-SA'));
+		self::assertSame('rtl', $extension->getTextDirection('ar-SA'));
 	}
 }

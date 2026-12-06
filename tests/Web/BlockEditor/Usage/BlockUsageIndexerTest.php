@@ -22,9 +22,9 @@ final class BlockUsageIndexerTest extends TestCase
 	private function template(array $blocks, int $id): Template
 	{
 		$template = new Template();
-		$properties = (new \ReflectionClass(DbObject::class))->getProperty('properties');
+		$properties = new \ReflectionClass(DbObject::class)->getProperty('properties');
 		$properties->setValue($template, new ArrayCollection());
-		$idProperty = (new \ReflectionClass(DbObject::class))->getProperty('id');
+		$idProperty = new \ReflectionClass(DbObject::class)->getProperty('id');
 		$idProperty->setValue($template, $id);
 		$template->setProperty('blocks', $blocks);
 
@@ -54,7 +54,7 @@ final class BlockUsageIndexerTest extends TestCase
 		);
 
 		$registry = new BlockTypeRegistry([new CoreBlockTypeProvider()]);
-		$usage = (new BlockUsageIndexer($entityManager, $registry))->usage();
+		$usage = new BlockUsageIndexer($entityManager, $registry)->usage();
 
 		$byType = [];
 		foreach ($usage as $row) {
@@ -84,7 +84,7 @@ final class BlockUsageIndexerTest extends TestCase
 		);
 
 		$registry = new BlockTypeRegistry([new CoreBlockTypeProvider()]);
-		$usage = (new BlockUsageIndexer($entityManager, $registry))->usage();
+		$usage = new BlockUsageIndexer($entityManager, $registry)->usage();
 
 		$text = null;
 		foreach ($usage as $row) {

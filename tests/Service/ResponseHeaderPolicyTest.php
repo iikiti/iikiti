@@ -44,7 +44,7 @@ final class ResponseHeaderPolicyTest extends TestCase
 	public function testInvalidRulesAreRejected(array $rules): void
 	{
 		$this->expectException(\InvalidArgumentException::class);
-		(new ResponseHeaderPolicy())->validateRules($rules, false);
+		new ResponseHeaderPolicy()->validateRules($rules, false);
 	}
 
 	/** @return iterable<array{array<array-key,mixed>}> */

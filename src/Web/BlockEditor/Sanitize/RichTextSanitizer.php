@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Web\BlockEditor\Sanitize;
 
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Value\LocaleTag;
 
 /**
@@ -59,6 +60,7 @@ final class RichTextSanitizer
 		'noscript' => true,
 	];
 
+	#[\NoDiscard]
 	public function sanitize(string $html): string
 	{
 		$trimmed = trim($html);
@@ -169,41 +171,18 @@ final class RichTextSanitizer
 
 	private function sanitizeHref(string $raw): ?string
 	{
-		// Strip ASCII control characters and whitespace tricks (e.g. "java\tscript:").
+		// Strip ASCII control characters and whitespace tricks (e.g. "java\tscript:") before validating.
 		$cleaned = preg_replace('/[\x00-\x1F\x7F]+/', '', trim($raw));
 		if (!is_string($cleaned) || '' === $cleaned) {
 			return null;
 		}
 
-		if (
-			str_starts_with($cleaned, '//') ||
-			str_starts_with($cleaned, '/\\') ||
-			str_starts_with($cleaned, '\\')
-		) {
-			return null;
-		}
-		if (str_starts_with($cleaned, '/') || str_starts_with($cleaned, '#')) {
-			return $cleaned;
-		}
-
-		$colonPos = strpos($cleaned, ':');
-		$slashPos = strpos($cleaned, '/');
-		$queryPos = strpos($cleaned, '?');
-		$hashPos = strpos($cleaned, '#');
-		$hasScheme = false !== $colonPos &&
-			(false === $slashPos || $colonPos < $slashPos) &&
-			(false === $queryPos || $colonPos < $queryPos) &&
-			(false === $hashPos || $colonPos < $hashPos);
-
-		if (!$hasScheme) {
-			return $cleaned;
-		}
-
-		$scheme = strtolower(substr($cleaned, 0, $colonPos));
-		if (!in_array($scheme, ['http', 'https', 'mailto'], true)) {
-			return null;
-		}
-
-		return $cleaned;
+		return UriHelper::sanitizeWebUrl(
+			$cleaned,
+			['http', 'https', 'mailto'],
+			allowRootRelative: true,
+			allowFragmentOnly: true,
+			allowRelativePath: true,
+		);
 	}
 }

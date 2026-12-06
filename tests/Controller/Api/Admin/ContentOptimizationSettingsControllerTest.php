@@ -45,10 +45,10 @@ final class ContentOptimizationSettingsControllerTest extends TestCase
 	{
 		$this->application = new Application();
 		$this->site = new Site();
-		(new \ReflectionProperty(Site::class, 'id'))->setValue($this->site, 42);
-		(new \ReflectionProperty(Application::class, 'id'))->setValue($this->application, 7);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
+		new \ReflectionProperty(Site::class, 'id')->setValue($this->site, 42);
+		new \ReflectionProperty(Application::class, 'id')->setValue($this->application, 7);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
 		SiteRegistry::pushSite($this->site);
 
 		$this->applications = $this->createMock(ApplicationRepository::class);
@@ -60,9 +60,9 @@ final class ContentOptimizationSettingsControllerTest extends TestCase
 
 	protected function tearDown(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
 		parent::tearDown();
 	}
 
@@ -83,7 +83,7 @@ final class ContentOptimizationSettingsControllerTest extends TestCase
 		$this->entityManager->expects(self::once())->method('persist')->with($this->application);
 		$this->entityManager->expects(self::once())->method('flush');
 
-		$response = $this->controller(['ROLE_ADMIN'])->put($this->request('PUT', (new ContentOptimizationSettings())->defaults(), true));
+		$response = $this->controller(['ROLE_ADMIN'])->put($this->request('PUT', new ContentOptimizationSettings()->defaults(), true));
 		$content = $response->getContent();
 		self::assertIsString($content);
 		$data = json_decode($content, true, 64, JSON_THROW_ON_ERROR);

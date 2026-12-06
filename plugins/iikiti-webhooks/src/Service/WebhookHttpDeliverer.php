@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Webhooks\Service;
 
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\Webhooks\Dto\WebhookHttpResult;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
@@ -52,8 +53,9 @@ final readonly class WebhookHttpDeliverer implements ResetInterface
 	 */
 	public function send(string $url, array $headers, string $body, int $timeoutSeconds = 10): WebhookHttpResult
 	{
-		$scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
-		if ('https' !== $scheme && !($this->allowHttp && 'http' === $scheme)) {
+		$allowedSchemes = $this->allowHttp ? ['https', 'http'] : ['https'];
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, $allowedSchemes, allowCredentials: false, allowFragment: false);
+		if (null === $parsed) {
 			return new WebhookHttpResult(
 				httpStatus: null,
 				durationMs: 0,
@@ -63,6 +65,7 @@ final readonly class WebhookHttpDeliverer implements ResetInterface
 				ssrfBlocked: true,
 			);
 		}
+		$url = $parsed->toAsciiString();
 
 		$clampedTimeout = max(1, min(30, $timeoutSeconds));
 		$startedAt = hrtime(true);

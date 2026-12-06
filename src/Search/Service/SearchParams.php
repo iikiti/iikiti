@@ -60,6 +60,7 @@ final readonly class SearchParams
 	 * @param list<int>         $viewerGroupIds
 	 * @param list<int>         $siteDefaultGroupIds
 	 */
+	#[\NoDiscard]
 	public function withAssetAccess(
 		int|string|null $siteId,
 		bool $includePrivate,
@@ -71,30 +72,17 @@ final readonly class SearchParams
 		string $siteDefaultAccessMode = 'public',
 		array $siteDefaultGroupIds = [],
 	): self {
-		return new self(
-			limit: $this->limit,
-			offset: $this->offset,
-			language: $this->language,
-			queryType: $this->queryType,
-			highlight: $this->highlight,
-			filters: $this->filters,
-			extraCriteria: $this->extraCriteria,
-			sort: $this->sort,
-			direction: $this->direction,
-			analyzer: $this->analyzer,
-			minWordLength: $this->minWordLength,
-			assetSiteId: $siteId,
-			includePrivateAssets: $includePrivate,
-			mode: $this->mode,
-			includeScoreDetails: $this->includeScoreDetails,
-			allowedTypes: $allowedTypes ?? $this->allowedTypes,
-			includeAllSites: $includeAllSites,
-			viewerAuthenticated: $viewerAuthenticated,
-			viewerIsSiteAdmin: $viewerIsSiteAdmin,
-			viewerGroupIds: $viewerGroupIds,
-			siteDefaultAccessMode: $siteDefaultAccessMode,
-			siteDefaultGroupIds: $siteDefaultGroupIds,
-		);
+		return clone($this, [
+			'assetSiteId' => $siteId,
+			'includePrivateAssets' => $includePrivate,
+			'allowedTypes' => $allowedTypes ?? $this->allowedTypes,
+			'includeAllSites' => $includeAllSites,
+			'viewerAuthenticated' => $viewerAuthenticated,
+			'viewerIsSiteAdmin' => $viewerIsSiteAdmin,
+			'viewerGroupIds' => $viewerGroupIds,
+			'siteDefaultAccessMode' => $siteDefaultAccessMode,
+			'siteDefaultGroupIds' => $siteDefaultGroupIds,
+		]);
 	}
 
 	/**

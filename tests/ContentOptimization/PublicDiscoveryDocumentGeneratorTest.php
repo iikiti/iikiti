@@ -49,7 +49,7 @@ final class PublicDiscoveryDocumentGeneratorTest extends TestCase
 			SiteRegistry::popSite();
 		}
 		$this->site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($this->site, 17);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($this->site, 17);
 		$this->site->setProperty(Site::DOMAIN_PROPERTY_KEY, 'canonical.example.test:8443');
 		$this->site->setProperty('name', 'Example Site');
 		SiteRegistry::pushSite($this->site);
@@ -67,8 +67,8 @@ final class PublicDiscoveryDocumentGeneratorTest extends TestCase
 		while (SiteRegistry::hasCurrent()) {
 			SiteRegistry::popSite();
 		}
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
 		parent::tearDown();
 	}
 

@@ -130,7 +130,7 @@ final class SecretsApiTest extends TestCase
 			self::assertStringContainsString('persisted', $exception->getMessage());
 		}
 
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, 90);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, 90);
 		$api->set($site, 'acme.key', 'site-owned secret');
 		self::assertSame('site-owned secret', $api->get($site, 'acme.key'));
 		self::assertSame(3, $keys->count());
@@ -162,7 +162,7 @@ final class SecretsApiTest extends TestCase
 		$object = new Page();
 		$object->setSiteId($siteId);
 		$object->setCreatorId(1);
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($object, $id);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($object, $id);
 
 		return $object;
 	}

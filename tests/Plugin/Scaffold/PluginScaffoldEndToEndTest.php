@@ -26,9 +26,9 @@ final class PluginScaffoldEndToEndTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->tempDir = sys_get_temp_dir().'/iikiti-scaffold-e2e-'.bin2hex(random_bytes(6));
-		mkdir($this->tempDir.'/plugins', 0755, true);
-		mkdir($this->tempDir.'/tests/Plugin', 0755, true);
-		mkdir($this->tempDir.'/cms/extensions/installed', 0755, true);
+		mkdir($this->tempDir.'/plugins', 0o755, true);
+		mkdir($this->tempDir.'/tests/Plugin', 0o755, true);
+		mkdir($this->tempDir.'/cms/extensions/installed', 0o755, true);
 
 		$repoRoot = dirname(__DIR__, 3);
 		symlink($repoRoot.'/vendor', $this->tempDir.'/vendor');

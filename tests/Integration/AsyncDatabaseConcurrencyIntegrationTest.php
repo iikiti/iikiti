@@ -143,7 +143,7 @@ final class AsyncDatabaseConcurrencyIntegrationTest extends TestCase
 		$this->createdSiteId = $siteId;
 		$this->insertProperty($siteId, 'application', $applicationId);
 		$this->insertProperty($siteId, Site::DOMAIN_PROPERTY_KEY, $domain);
-		(new ObjectPartitionManager($connection, new DatabaseTableNameResolver($connection, 'iikiti_iikiti')))->
+		new ObjectPartitionManager($connection, new DatabaseTableNameResolver($connection, 'iikiti_iikiti'))->
 			ensurePartition($siteId, new \DateTimeImmutable());
 
 		$templateBlocks = [

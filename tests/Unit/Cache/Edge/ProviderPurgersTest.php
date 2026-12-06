@@ -26,7 +26,7 @@ final class ProviderPurgersTest extends TestCase
 
 		foreach (['http://cdn.example.com/purge', 'https://127.0.0.1/purge', 'https://169.254.169.254/latest', 'https://100.64.0.1/purge', 'https://[::ffff:127.0.0.1]/purge', 'https://localhost/purge'] as $bad) {
 			try {
-				$validator->assertValid($bad);
+				(void) $validator->assertValid($bad);
 				self::fail('Expected InvalidArgumentException for '.$bad);
 			} catch (\InvalidArgumentException) {
 				$this->addToAssertionCount(1);

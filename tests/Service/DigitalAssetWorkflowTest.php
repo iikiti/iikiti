@@ -21,7 +21,7 @@ final class DigitalAssetWorkflowTest extends TestCase
 	{
 		$this->directory = dirname(__DIR__, 2).'/var/test-digital-assets-'.bin2hex(random_bytes(8));
 		$this->filesystem = new Filesystem();
-		$this->filesystem->mkdir($this->directory, 0700);
+		$this->filesystem->mkdir($this->directory, 0o700);
 	}
 
 	protected function tearDown(): void
@@ -45,7 +45,7 @@ final class DigitalAssetWorkflowTest extends TestCase
 		$storage = new AssetStorage($this->directory, $this->filesystem);
 		$key = 'ab/'.str_repeat('a', 64).'.txt';
 		$path = $storage->pathFor($key);
-		$this->filesystem->mkdir(dirname($path), 0700);
+		$this->filesystem->mkdir(dirname($path), 0o700);
 		file_put_contents($path, '0123456789abcdefgh');
 		$asset = new UploadedDigitalAsset('Notes', 'text/plain', str_repeat('c', 64));
 		$asset->setStorageKey($key);

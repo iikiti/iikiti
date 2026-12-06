@@ -40,6 +40,7 @@ use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Storage\AssetMimeTypeRegistry;
 use iikiti\CMS\Storage\AssetStorageInterface;
 use iikiti\CMS\Storage\CoreAssetMimeTypeProvider;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Web\Taxonomy\TaxonomyService;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -334,7 +335,7 @@ final class SiteTransferImporter
 
 	private function storeTableRowMap(string $sourceInstanceId, string $sourceSiteId, string $tableName, string $sourceRowKey, string $destinationSiteId, string $destinationRowKey): void
 	{
-		$now = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
 		$this->connection->executeStatement(
 			$this->sql(
 				'INSERT INTO site_transfer_table_row_map (source_instance_id, source_site_id, table_name, source_row_key, destination_site_id, destination_row_key, created_at, updated_at) '.
@@ -481,8 +482,7 @@ final class SiteTransferImporter
 			throw new \InvalidArgumentException('Digital asset subtype does not match its source metadata.');
 		}
 		if (!$isUploaded) {
-			$uri = is_string($externalUri) ? parse_url($externalUri) : false;
-			if (!is_array($uri) || 'https' !== strtolower($uri['scheme'] ?? '') || !isset($uri['host']) || '' === $uri['host'] || isset($uri['user']) || isset($uri['pass']) || isset($uri['query']) || isset($uri['fragment'])) {
+			if (!is_string($externalUri) || null === UriHelper::parseAbsoluteAuthorityUrl($externalUri, ['https'], allowCredentials: false, allowQuery: false, allowFragment: false)) {
 				throw new BatchMessageSkipped('External asset URL is unavailable or contains credentials.');
 			}
 		}
@@ -530,7 +530,7 @@ final class SiteTransferImporter
 				fclose($handle);
 			}
 			try {
-				$actualMime = (new \finfo(FILEINFO_MIME_TYPE))->file($tempPath);
+				$actualMime = new \finfo(FILEINFO_MIME_TYPE)->file($tempPath);
 				if ($bytes < 1 || $actualMime !== $mimeType || (isset($assetInfo['size']) && (int) $assetInfo['size'] !== $bytes)) {
 					throw new \InvalidArgumentException('Source asset content does not match its declared size or MIME type.');
 				}
@@ -612,7 +612,7 @@ final class SiteTransferImporter
 		}
 		$this->connection->executeStatement(
 			$this->sql(' INSERT INTO site_transfer_object_map (source_instance_id, source_site_id, source_object_type, source_object_id, destination_site_id, destination_object_id, created_at, updated_at) VALUES (:instance, :sourceSite, :type, :sourceId, :destinationSite, :destinationId, :now, :now) ON CONFLICT (source_instance_id, source_site_id, source_object_type, source_object_id, destination_site_id) DO UPDATE SET destination_object_id = EXCLUDED.destination_object_id, updated_at = EXCLUDED.updated_at'),
-			['instance' => $instanceId, 'sourceSite' => $sourceSiteId, 'type' => $type, 'sourceId' => $sourceId, 'destinationSite' => $destinationSiteId, 'destinationId' => $destinationObjectId, 'now' => (new \DateTimeImmutable())->format('Y-m-d H:i:s')],
+			['instance' => $instanceId, 'sourceSite' => $sourceSiteId, 'type' => $type, 'sourceId' => $sourceId, 'destinationSite' => $destinationSiteId, 'destinationId' => $destinationObjectId, 'now' => new \DateTimeImmutable()->format('Y-m-d H:i:s')],
 		);
 	}
 

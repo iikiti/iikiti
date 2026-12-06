@@ -42,6 +42,6 @@ final class BundledPluginTest extends TestCase
 
 	public function testForma2026IsRequiredForEverySite(): void
 	{
-		self::assertContains('forma-2026', (new Site())->getEnabledPlugins());
+		self::assertContains('forma-2026', new Site()->getEnabledPlugins());
 	}
 }

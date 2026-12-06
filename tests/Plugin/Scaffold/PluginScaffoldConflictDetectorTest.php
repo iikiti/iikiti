@@ -18,7 +18,7 @@ final class PluginScaffoldConflictDetectorTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->tempDir = sys_get_temp_dir().'/iikiti-scaffold-conflict-'.bin2hex(random_bytes(6));
-		mkdir($this->tempDir, 0755, true);
+		mkdir($this->tempDir, 0o755, true);
 	}
 
 	protected function tearDown(): void
@@ -70,7 +70,7 @@ final class PluginScaffoldConflictDetectorTest extends TestCase
 	public function testDetectsDiscoveredManifestSlugAndNamespaceCollisions(): void
 	{
 		$pluginDir = $this->tempDir.'/plugins/existing-plugin';
-		mkdir($pluginDir.'/src', 0755, true);
+		mkdir($pluginDir.'/src', 0o755, true);
 		file_put_contents($pluginDir.'/plugin.json', json_encode([
 			'name' => 'Existing Plugin',
 			'slug' => 'existing-plugin',
@@ -79,19 +79,21 @@ final class PluginScaffoldConflictDetectorTest extends TestCase
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
 		], JSON_THROW_ON_ERROR));
-		file_put_contents($pluginDir.'/src/ExistingPluginBundle.php', <<<'PHP'
-<?php
+		file_put_contents(
+			$pluginDir.'/src/ExistingPluginBundle.php',
+			<<<'PHP'
+				<?php
 
-declare(strict_types=1);
+				declare(strict_types=1);
 
-namespace iikiti\Extension\ExistingPlugin;
+				namespace iikiti\Extension\ExistingPlugin;
 
-use iikiti\CMS\Plugin\PluginBundle;
+				use iikiti\CMS\Plugin\PluginBundle;
 
-final class ExistingPluginBundle extends PluginBundle
-{
-}
-PHP
+				final class ExistingPluginBundle extends PluginBundle
+				{
+				}
+				PHP
 		);
 
 		try {
@@ -117,8 +119,8 @@ PHP
 
 	public function testDetectsExistingTargetPluginDirectoryForDeveloperAndIgnoresBundledTestsDir(): void
 	{
-		mkdir($this->tempDir.'/cms/extensions/installed/acme-blog', 0755, true);
-		mkdir($this->tempDir.'/tests/Plugin/AcmeBlog', 0755, true);
+		mkdir($this->tempDir.'/cms/extensions/installed/acme-blog', 0o755, true);
+		mkdir($this->tempDir.'/tests/Plugin/AcmeBlog', 0o755, true);
 
 		$detector = $this->createDetector();
 		$request = new PluginScaffoldRequest(
@@ -134,7 +136,7 @@ PHP
 
 	public function testDetectsSymlinkAtTargetPluginDirectory(): void
 	{
-		mkdir($this->tempDir.'/plugins', 0755, true);
+		mkdir($this->tempDir.'/plugins', 0o755, true);
 		symlink($this->tempDir.'/nonexistent-target', $this->tempDir.'/plugins/iikiti-broken-link');
 
 		$detector = $this->createDetector();
@@ -147,7 +149,7 @@ PHP
 
 	public function testDetectsExistingBundledTestsDirectory(): void
 	{
-		mkdir($this->tempDir.'/tests/Plugin/Widget', 0755, true);
+		mkdir($this->tempDir.'/tests/Plugin/Widget', 0o755, true);
 
 		$detector = $this->createDetector();
 		$request = new PluginScaffoldRequest(slug: 'iikiti-widget');

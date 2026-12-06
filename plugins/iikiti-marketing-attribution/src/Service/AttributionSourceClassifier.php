@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\MarketingAttribution\Service;
 
+use iikiti\CMS\Url\UriHelper;
+
 /**
  * Deterministically classifies captured URL attribution parameters and landing
  * referrer into a consolidated human-readable marketing Source.
@@ -68,7 +70,7 @@ final readonly class AttributionSourceClassifier
 		}
 
 		$refHost = null !== $landingReferrer && '' !== trim($landingReferrer) ?
-			strtolower((string) parse_url(trim($landingReferrer), PHP_URL_HOST)) :
+			UriHelper::extractNormalizedHost($landingReferrer) ?? '' :
 			'';
 		if ('' !== $refHost && null !== $siteHost && strtolower($siteHost) === $refHost) {
 			$refHost = '';

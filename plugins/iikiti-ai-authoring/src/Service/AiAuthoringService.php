@@ -339,7 +339,7 @@ final readonly class AiAuthoringService
 				throw new ConflictHttpException('Draft version conflict while applying AI proposal.');
 			}
 			if (true !== $saveResult['ok']) {
-				throw new AiLayoutValidationException(isset($saveResult['error']) ? $saveResult['error'] : 'Failed to save AI draft.', isset($saveResult['violations']) ? $saveResult['violations'] : []);
+				throw new AiLayoutValidationException($saveResult['error'] ?? 'Failed to save AI draft.', $saveResult['violations'] ?? []);
 			}
 
 			$this->publishingManager?->onDraftSaved($normalizedType, $req->contextId, $actor);

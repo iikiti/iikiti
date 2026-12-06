@@ -89,7 +89,7 @@ final class BatchCacheDisablerSubscriberTest extends TestCase
 		$subRequest->attributes->set('_disable_db_cache', true);
 		$event = new RequestEvent($kernel, $subRequest, HttpKernelInterface::SUB_REQUEST);
 
-		(new BatchCacheDisablerSubscriber($state, 'batch_'))->onKernelRequest($event);
+		new BatchCacheDisablerSubscriber($state, 'batch_')->onKernelRequest($event);
 
 		self::assertTrue($state->isEnabled());
 	}

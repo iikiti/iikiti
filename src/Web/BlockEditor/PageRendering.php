@@ -458,9 +458,11 @@ final class PageRendering
 	{
 		$config = $state['config'];
 		$previewContext = $state['preview_context'] ?? null;
+		$pageLocale = $this->publicLocale($request);
 		$context = [
 			'doc' => ['title' => $state['template']->getTitle() ?? 'iikiti'],
-			'iikiti_page_locale' => $this->publicLocale($request),
+			'iikiti_page_locale' => $pageLocale,
+			'iikiti_page_dir' => LocaleTag::tryFromString(str_replace('_', '-', $pageLocale))?->getTextDirection() ?? 'ltr',
 			'iikiti_page_body' => '',
 			'iikiti_editor_noindex' => (bool) $state['editor_mode'] || null !== $previewContext,
 			'iikiti_use_fragment_composer' => true,
@@ -573,7 +575,7 @@ final class PageRendering
 	private function defaultTemplate(): Template
 	{
 		$template = new Template();
-		$prop = (new \ReflectionClass(DbObject::class))->getProperty('properties');
+		$prop = new \ReflectionClass(DbObject::class)->getProperty('properties');
 		$prop->setValue($template, new ArrayCollection());
 		$template->setLayout(Template::DEFAULT_LAYOUT);
 		// Only `main` is a fixed region; header, footer, sidebars and dialogs are shells.

@@ -43,7 +43,7 @@ final class CacheInvalidationSubscriberTest extends TestCase
 			self::createStub(Security::class),
 		);
 		$site = new Site();
-		(new \ReflectionClass(DbObject::class))->getProperty('id')->setValue($site, 11);
+		new \ReflectionClass(DbObject::class)->getProperty('id')->setValue($site, 11);
 		$context = new BlockRenderContext(false, site: $site, request: Request::create('/page'));
 		$renderCount = 0;
 		$render = static function () use (&$renderCount): array {
@@ -68,7 +68,7 @@ final class CacheInvalidationSubscriberTest extends TestCase
 	{
 		$asset = new \iikiti\CMS\Entity\Object\UploadedDigitalAsset('Asset', 'image/png', str_repeat('c', 64));
 		$collection = new \Doctrine\ORM\PersistentCollection(null, null, new \Doctrine\Common\Collections\ArrayCollection());
-		(new \ReflectionProperty(\Doctrine\ORM\PersistentCollection::class, 'owner'))->setValue($collection, $asset);
+		new \ReflectionProperty(\Doctrine\ORM\PersistentCollection::class, 'owner')->setValue($collection, $asset);
 
 		$unitOfWork = self::createStub(UnitOfWork::class);
 		$unitOfWork->method('getScheduledEntityInsertions')->willReturn([]);
@@ -92,7 +92,7 @@ final class CacheInvalidationSubscriberTest extends TestCase
 			self::createStub(Security::class),
 		);
 		$site = new Site();
-		(new \ReflectionClass(DbObject::class))->getProperty('id')->setValue($site, 12);
+		new \ReflectionClass(DbObject::class)->getProperty('id')->setValue($site, 12);
 		$context = new BlockRenderContext(false, site: $site, request: Request::create('/page'));
 		$renderCount = 0;
 		$render = static function () use (&$renderCount): array {

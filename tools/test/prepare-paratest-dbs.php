@@ -15,10 +15,10 @@ use Doctrine\DBAL\DriverManager;
 use Symfony\Component\Dotenv\Dotenv;
 
 if (file_exists(dirname(__DIR__, 2).'/.env')) {
-	(new Dotenv())->bootEnv(dirname(__DIR__, 2).'/.env');
+	new Dotenv()->bootEnv(dirname(__DIR__, 2).'/.env');
 }
 if (file_exists(dirname(__DIR__, 2).'/.env.test')) {
-	(new Dotenv())->overload(dirname(__DIR__, 2).'/.env.test');
+	new Dotenv()->overload(dirname(__DIR__, 2).'/.env.test');
 }
 
 $databaseUrl = $_SERVER['DATABASE_URL'] ?? $_ENV['DATABASE_URL'] ?? getenv('DATABASE_URL');

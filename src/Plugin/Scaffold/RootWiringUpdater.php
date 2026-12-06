@@ -370,7 +370,7 @@ final class RootWiringUpdater
 
 		$perms = @fileperms($realPath);
 		if (false !== $perms) {
-			@chmod($tmpPath, $perms & 0777);
+			@chmod($tmpPath, $perms & 0o777);
 		}
 
 		if (!@rename($tmpPath, $realPath)) {

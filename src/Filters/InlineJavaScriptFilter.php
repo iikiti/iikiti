@@ -85,7 +85,7 @@ final class InlineJavaScriptFilter extends AbstractFilter
 						Peast::SOURCE_TYPE_MODULE :
 						Peast::SOURCE_TYPE_SCRIPT,
 				])->parse();
-				$minified = (new JS($source))->minify();
+				$minified = new JS($source)->minify();
 			} catch (\Throwable) {
 				$this->writeCacheItem($cacheItem, null);
 				continue;

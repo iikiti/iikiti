@@ -905,7 +905,7 @@ final readonly class ContentPublishingManager
 	private function parseDateTime(string $value, string $errorMessage): \DateTimeImmutable
 	{
 		try {
-			return (new \DateTimeImmutable($value))->setTimezone(new \DateTimeZone('UTC'));
+			return new \DateTimeImmutable($value)->setTimezone(new \DateTimeZone('UTC'));
 		} catch (\Throwable) {
 			throw new \InvalidArgumentException($errorMessage);
 		}

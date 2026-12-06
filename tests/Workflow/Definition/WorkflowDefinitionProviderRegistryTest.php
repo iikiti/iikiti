@@ -20,7 +20,7 @@ final class WorkflowDefinitionProviderRegistryTest extends TestCase
 			'plugin.approval_policy',
 		)]);
 
-		$entries = (new WorkflowDefinitionProviderRegistry([$provider]))->getDefinitions();
+		$entries = new WorkflowDefinitionProviderRegistry([$provider])->getDefinitions();
 
 		self::assertCount(1, $entries);
 		self::assertSame('vendor/plugin', $entries[0]->ownerKey);

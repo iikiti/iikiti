@@ -232,14 +232,14 @@ final class AssetRenderResolverTest extends TestCase
 	public function testPrefetchForSiteUsesTwoBatchedQueriesAndSkipsPrivateAssetsWhenPublic(): void
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, 5);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, 5);
 
 		$publicAsset = new UploadedDigitalAsset('Hero', 'image/jpeg', str_repeat('e', 64));
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($publicAsset, 101);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($publicAsset, 101);
 		$publicAsset->setVisibility('public')->setWidth(1600)->setHeight(900)->setDefaultAlt('Hero image');
 
 		$privateAsset = new UploadedDigitalAsset('Secret', 'image/jpeg', str_repeat('f', 64));
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($privateAsset, 102);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($privateAsset, 102);
 		$privateAsset->setVisibility('private');
 
 		$variant = new DigitalAssetVariant($publicAsset, 'w640_webp', 'storage/k', 'image/webp', 12000, 640, 360, 'abcdef1200000000000000000000000000000000000000000000000000000000', 'webp', 80, false);

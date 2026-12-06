@@ -11,6 +11,7 @@ use iikiti\CMS\Consent\ConsentGateInterface;
 use iikiti\CMS\Filters\AbstractFilter;
 use iikiti\CMS\Filters\ResponseFilterInterface;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\ConsentManagement\Repository\ConsentServiceDefinitionRepository;
 use iikiti\Extension\ConsentManagement\Service\BuiltinServiceCatalog;
 use iikiti\Extension\ConsentManagement\Service\ConsentService;
@@ -330,7 +331,7 @@ final class ConsentResponseFilter extends AbstractFilter implements ResponseFilt
 	 */
 	private function matchServiceByUrl(string $url, string $firstPartyHost, array $serviceMap): ?array
 	{
-		$host = parse_url($url, PHP_URL_HOST);
+		$host = UriHelper::extractNormalizedHost($url, stripIpv6Brackets: false, stripTrailingDot: true, allowProtocolRelative: true);
 		if (!is_string($host) || '' === $host) {
 			return null;
 		}

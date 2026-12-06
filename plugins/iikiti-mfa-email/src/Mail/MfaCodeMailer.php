@@ -25,7 +25,7 @@ class MfaCodeMailer implements MfaCodeMailerInterface
 
 	public function sendCode(string $email, string $code): void
 	{
-		$message = (new Email())->
+		$message = new Email()->
 			from($this->senderEmail)->
 			to($email)->
 			subject('Your verification code')->

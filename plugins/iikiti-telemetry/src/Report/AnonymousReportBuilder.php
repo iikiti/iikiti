@@ -118,7 +118,7 @@ final class AnonymousReportBuilder
 		}
 
 		try {
-			return (new \ReflectionClass($this->connection->getDatabasePlatform()))->getShortName();
+			return new \ReflectionClass($this->connection->getDatabasePlatform())->getShortName();
 		} catch (\Throwable) {
 			return 'unknown';
 		}

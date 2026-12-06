@@ -21,7 +21,7 @@ final class Version20261206090000 extends AbstractMigration
 		if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
 			throw new \RuntimeException('iikiti-marketing-attribution migration requires PostgreSQL.');
 		}
-		$s = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$s = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$q = static fn (string $t): string => '' !== $s ? $s.'.'.$t : $t;
 
 		$this->addSql(sprintf(
@@ -57,7 +57,7 @@ final class Version20261206090000 extends AbstractMigration
 
 	public function down(Schema $schema): void
 	{
-		$s = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$s = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$q = static fn (string $t): string => '' !== $s ? $s.'.'.$t : $t;
 		$this->addSql(sprintf('DROP TABLE IF EXISTS %s', $q('attribution_parameters')));
 		$this->addSql(sprintf('DROP TABLE IF EXISTS %s', $q('attribution_site_configs')));

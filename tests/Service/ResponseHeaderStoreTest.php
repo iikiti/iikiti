@@ -42,7 +42,7 @@ final class ResponseHeaderStoreTest extends TestCase
 		$site = new Site();
 		$site->setProperty('response_headers_policy', ['version' => -1, 'rules' => []]);
 		$this->expectException(\UnexpectedValueException::class);
-		(new ResponseHeaderStore(new ResponseHeaderPolicy()))->getPolicy($site);
+		new ResponseHeaderStore(new ResponseHeaderPolicy())->getPolicy($site);
 	}
 
 	public function testContentHashCacheReflectsInMemorySetPolicyImmediately(): void

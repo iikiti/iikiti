@@ -29,7 +29,8 @@ use iikiti\CMS\State\Provider\FirewallEventProvider;
 			provider: FirewallEventProvider::class,
 			security: 'is_granted("ROLE_SITE_MANAGER")',
 		),
-	])]
+	]
+)]
 final class FirewallEventResource
 {
 	/** @param array<string,mixed> $context */

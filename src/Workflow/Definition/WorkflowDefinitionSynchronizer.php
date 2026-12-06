@@ -99,14 +99,14 @@ final class WorkflowDefinitionSynchronizer
 						throw new \LogicException(sprintf('Session plugin form place "%s" cannot be assigned as a durable task.', $place));
 					}
 				}
-				$graph = (new \iikiti\CMS\Workflow\Graph\WorkflowGraph(
+				$graph = new \iikiti\CMS\Workflow\Graph\WorkflowGraph(
 					$compiledGraph->places,
 					$compiledGraph->transitions,
 					$compiledGraph->initialPlaces,
 					$compiledGraph->finalPlaces,
 					$compiledGraph->placesMetadata,
 					$workflowMetadata,
-				))->toDocument();
+				)->toDocument();
 				$sourceHash = $this->sourceHash($definitionData, $graph, $entry->sourceVersion);
 				$definition = $definitions->findOneBy([
 					'ownerType' => 'plugin',

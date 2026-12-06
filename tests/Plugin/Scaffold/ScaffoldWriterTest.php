@@ -22,9 +22,9 @@ final class ScaffoldWriterTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->tempDir = sys_get_temp_dir().'/iikiti-scaffold-writer-'.bin2hex(random_bytes(6));
-		mkdir($this->tempDir.'/plugins', 0755, true);
-		mkdir($this->tempDir.'/tests/Plugin', 0755, true);
-		mkdir($this->tempDir.'/cms/extensions/installed', 0755, true);
+		mkdir($this->tempDir.'/plugins', 0o755, true);
+		mkdir($this->tempDir.'/tests/Plugin', 0o755, true);
+		mkdir($this->tempDir.'/cms/extensions/installed', 0o755, true);
 	}
 
 	protected function tearDown(): void
@@ -54,8 +54,8 @@ final class ScaffoldWriterTest extends TestCase
 
 		$manifestPath = $this->tempDir.'/plugins/iikiti-demo-box/plugin.json';
 		self::assertFileExists($manifestPath);
-		self::assertSame(0644, fileperms($manifestPath) & 0777);
-		self::assertSame(0755, fileperms($this->tempDir.'/plugins/iikiti-demo-box') & 0777);
+		self::assertSame(0o644, fileperms($manifestPath) & 0o777);
+		self::assertSame(0o755, fileperms($this->tempDir.'/plugins/iikiti-demo-box') & 0o777);
 
 		// Staging run directory must be cleaned up
 		$stagingRoot = $this->tempDir.'/var/scaffold';
@@ -82,7 +82,7 @@ final class ScaffoldWriterTest extends TestCase
 
 	public function testRefusesExistingTargetDirectory(): void
 	{
-		mkdir($this->tempDir.'/plugins/iikiti-existing', 0755, true);
+		mkdir($this->tempDir.'/plugins/iikiti-existing', 0o755, true);
 
 		$request = new PluginScaffoldRequest(slug: 'iikiti-existing');
 		$plan = $this->planner()->plan($request);
@@ -156,7 +156,7 @@ final class ScaffoldWriterTest extends TestCase
 	public function testRefusesSymlinkAlongTargetPath(): void
 	{
 		$outsideDir = sys_get_temp_dir().'/iikiti-scaffold-outside-'.bin2hex(random_bytes(4));
-		mkdir($outsideDir, 0755, true);
+		mkdir($outsideDir, 0o755, true);
 
 		try {
 			rmdir($this->tempDir.'/plugins');
@@ -215,7 +215,7 @@ final class ScaffoldWriterTest extends TestCase
 
 	public function testRefusesExistingTestsDirectoryWithoutWritingPlugin(): void
 	{
-		mkdir($this->tempDir.'/tests/Plugin/ExistingTests', 0755, true);
+		mkdir($this->tempDir.'/tests/Plugin/ExistingTests', 0o755, true);
 
 		$request = new PluginScaffoldRequest(slug: 'iikiti-existing-tests');
 		$plan = $this->planner()->plan($request);
@@ -234,8 +234,8 @@ final class ScaffoldWriterTest extends TestCase
 	public function testRefusesSymlinkAtVarScaffold(): void
 	{
 		$outsideDir = sys_get_temp_dir().'/iikiti-scaffold-var-'.bin2hex(random_bytes(4));
-		mkdir($outsideDir, 0755, true);
-		mkdir($this->tempDir.'/var', 0755, true);
+		mkdir($outsideDir, 0o755, true);
+		mkdir($this->tempDir.'/var', 0o755, true);
 		symlink($outsideDir, $this->tempDir.'/var/scaffold');
 
 		try {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Embeds\Embed\Provider;
 
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Web\BlockEditor\Embed\EmbedProviderInterface;
 
 /**
@@ -13,7 +14,7 @@ final class VimeoProvider implements EmbedProviderInterface
 {
 	public function supports(string $url): bool
 	{
-		return (bool) preg_match('#^https?://(?:www\.)?vimeo\.com/(?:[0-9a-f]+/)?(\d+)(?:/|\?|$)#i', $url);
+		return null !== $this->extractId($url);
 	}
 
 	public function render(string $url, array $options = []): string
@@ -34,8 +35,22 @@ final class VimeoProvider implements EmbedProviderInterface
 
 	private function extractId(string $url): ?string
 	{
-		if (1 === preg_match('#vimeo\.com/(?:[0-9a-f]+/)?(\d+)#i', $url, $m)) {
-			return $m[1];
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, ['http', 'https']);
+		if (null === $parsed) {
+			return null;
+		}
+
+		$host = strtolower((string) $parsed->getAsciiHost());
+		if (!in_array($host, ['vimeo.com', 'www.vimeo.com'], true)) {
+			return null;
+		}
+
+		$segments = array_values(array_filter(explode('/', $parsed->getPath()), static fn (string $s): bool => '' !== $s));
+		if (isset($segments[0]) && 1 === preg_match('/^\d+$/', $segments[0])) {
+			return $segments[0];
+		}
+		if (isset($segments[0], $segments[1]) && 1 === preg_match('/^[0-9a-f]+$/i', $segments[0]) && 1 === preg_match('/^\d+$/', $segments[1])) {
+			return $segments[1];
 		}
 
 		return null;

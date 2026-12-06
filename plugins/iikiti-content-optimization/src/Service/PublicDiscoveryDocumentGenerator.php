@@ -13,6 +13,7 @@ use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Service\ResponseHeaderPolicy;
 use iikiti\CMS\Service\ResponseHeaderResolver;
 use iikiti\CMS\Service\ResponseHeaderStore;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsManager;
 use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -359,8 +360,6 @@ final class PublicDiscoveryDocumentGenerator
 	private function origin(Site $site, string $scheme): string
 	{
 		$domain = $site->getProperties()->get(Site::DOMAIN_PROPERTY_KEY)?->getValue();
-		$domainUrl = is_string($domain) ? 'https://'.$domain : '';
-		$parsedDomain = '' !== $domainUrl ? parse_url($domainUrl) : false;
 		$domainMatches = [];
 		$validDomainSyntax = is_string($domain) &&
 			1 === preg_match('/^(?:\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::([0-9]{1,5}))?$/iD', $domain, $domainMatches);
@@ -370,8 +369,7 @@ final class PublicDiscoveryDocumentGenerator
 		if (
 			!$validDomainSyntax ||
 			!$validPort ||
-			false === $parsedDomain ||
-			false === filter_var($domainUrl, FILTER_VALIDATE_URL)
+			!UriHelper::isValidHost($domain, allowPort: true)
 		) {
 			throw new NotFoundHttpException('Site domain is invalid.');
 		}

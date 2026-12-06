@@ -52,11 +52,11 @@ class ApplicationRegistry
 	 */
 	public function getAllParents(): Collection
 	{
-		$parents = (new ArrayCollection($this->siteRegistry::getAll()))->map(
+		$parents = new ArrayCollection($this->siteRegistry::getAll())->map(
 			fn (Site $site): ?Application => $this->em->getRepository(Site::class)->
 				getApplicationBySite($site)
 		);
 
-		return (new ArrayCollection($parents->toArray()))->unique();
+		return new ArrayCollection($parents->toArray())->unique();
 	}
 }

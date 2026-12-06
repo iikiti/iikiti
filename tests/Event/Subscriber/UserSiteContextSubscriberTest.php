@@ -134,7 +134,7 @@ final class UserSiteContextSubscriberTest extends TestCase
 	private function siteWithId(int $id): Site
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, $id);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, $id);
 
 		return $site;
 	}

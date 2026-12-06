@@ -22,7 +22,7 @@ final class Version20261204120000 extends AbstractMigration
 			throw new \RuntimeException('Site transfer table row map migration requires PostgreSQL.');
 		}
 
-		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$schemaName = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$table = $this->qualifiedTable($schemaName, 'site_transfer_table_row_map');
 		$identity = $this->qualifiedTable($schemaName, 'object_identity');
 
@@ -51,7 +51,7 @@ final class Version20261204120000 extends AbstractMigration
 
 	public function down(Schema $schema): void
 	{
-		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$schemaName = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$table = $this->qualifiedTable($schemaName, 'site_transfer_table_row_map');
 		$this->addSql(sprintf('DROP TABLE IF EXISTS %s', $table));
 	}

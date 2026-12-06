@@ -40,7 +40,7 @@ final class PublicDiscoveryApiProxyTest extends TestCase
 		self::assertSame('https', self::header($observed['headers'], 'X-Forwarded-Proto'));
 		$token = self::header($observed['headers'], 'X-AUTH-TOKEN');
 		self::assertNotNull($token);
-		self::assertNotNull((new GuestApiTokenManager('test-secret'))->decode($token));
+		self::assertNotNull(new GuestApiTokenManager('test-secret')->decode($token));
 		self::assertSame('text/plain; charset=UTF-8', $response->headers->get('Content-Type'));
 		self::assertSame("User-agent: *\nAllow: /\n", $response->getContent());
 		self::assertStringContainsString('public', (string) $response->headers->get('Cache-Control'));

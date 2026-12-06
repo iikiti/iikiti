@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Comments\Sanitize;
 
+use iikiti\CMS\Url\UriHelper;
+
 /**
  * Strict server-side HTML5 sanitizer for user-generated comments using PHP 8.4
  * \Dom\HTMLDocument. Permits ONLY the confirmed Tiptap basic style allowlist:
@@ -58,6 +60,7 @@ final class CommentHtmlSanitizer
 	/**
 	 * @return array{html: string, text: string}
 	 */
+	#[\NoDiscard]
 	public function sanitize(string $input): array
 	{
 		$trimmed = trim($input);
@@ -69,7 +72,8 @@ final class CommentHtmlSanitizer
 		// wrap paragraphs safely so it renders consistently with Tiptap HTML.
 		if (!str_contains($trimmed, '<') && !str_contains($trimmed, '>')) {
 			$escaped = htmlspecialchars($trimmed, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-			$paragraphs = preg_split('/\R{2,}/', $escaped) ?: [$escaped];
+			$split = preg_split('/\R{2,}/', $escaped);
+			$paragraphs = is_array($split) ? $split : [$escaped];
 			$wrappedParagraphs = array_map(
 				static fn (string $p): string => '<p>'.str_replace(["\r\n", "\r", "\n"], '<br>', $p).'</p>',
 				$paragraphs,
@@ -177,11 +181,7 @@ final class CommentHtmlSanitizer
 
 		// Strip ASCII control characters that could smuggle schemes.
 		$cleaned = preg_replace('/[\x00-\x1F\x7F]+/', '', $trimmed) ?? '';
-		$scheme = strtolower((string) parse_url($cleaned, PHP_URL_SCHEME));
-		if (!in_array($scheme, ['http', 'https', 'mailto'], true)) {
-			return null;
-		}
 
-		return $cleaned;
+		return UriHelper::sanitizeWebUrl($cleaned, ['http', 'https', 'mailto'], allowRootRelative: false);
 	}
 }

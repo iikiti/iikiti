@@ -23,6 +23,6 @@ final class JsonArrayComposerTest extends TestCase
 		$this->expectException(\InvalidArgumentException::class);
 
 		$piece = ['id' => 1];
-		(new JsonArrayComposer())->add($piece);
+		new JsonArrayComposer()->add($piece);
 	}
 }

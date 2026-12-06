@@ -42,7 +42,7 @@ final class RevisionsPruneCommand extends Command
 		if (is_string($olderThanOpt) && '' !== $olderThanOpt) {
 			$cutoff = ContentRevisionCommandSupport::parseOlderThan($olderThanOpt);
 		} elseif (null !== $this->defaultRetentionDays && $this->defaultRetentionDays > 0) {
-			$cutoff = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('-%d days', $this->defaultRetentionDays));
+			$cutoff = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('-%d days', $this->defaultRetentionDays));
 		} else {
 			$io->note('No --older-than provided and autosave retention is disabled (keep forever). Nothing to prune.');
 

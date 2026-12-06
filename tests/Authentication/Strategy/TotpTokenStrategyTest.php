@@ -42,6 +42,6 @@ final class TotpTokenStrategyTest extends TestCase
 	{
 		$this->expectException(AuthenticationException::class);
 
-		(new TotpTokenStrategy())->generateChallenge('');
+		new TotpTokenStrategy()->generateChallenge('');
 	}
 }

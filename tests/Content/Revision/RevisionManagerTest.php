@@ -149,8 +149,8 @@ final class RevisionManagerTest extends TestCase
 	private function template(int $id, int $siteId, array $blocks, array $settings): Template
 	{
 		$t = new Template();
-		(new \ReflectionProperty(DbObject::class, 'properties'))->setValue($t, new ArrayCollection());
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($t, $id);
+		new \ReflectionProperty(DbObject::class, 'properties')->setValue($t, new ArrayCollection());
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($t, $id);
 		$t->setSiteId($siteId);
 		$t->setProperty('blocks_draft', $blocks);
 		$t->setProperty('settings_draft', $settings);

@@ -103,7 +103,7 @@ readonly class SearchActionProvider implements ProviderInterface
 				continue;
 			}
 
-			$short = (new \ReflectionClass($className))->getShortName();
+			$short = new \ReflectionClass($className)->getShortName();
 			if (!isset($seen[$short])) {
 				$types[] = $short;
 				$seen[$short] = true;

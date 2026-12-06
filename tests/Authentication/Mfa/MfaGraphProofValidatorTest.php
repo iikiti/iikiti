@@ -19,7 +19,7 @@ final class MfaGraphProofValidatorTest extends TestCase
 			new TestMfaFactorProvider('totp', 'totp_verified'),
 			new TestMfaFactorProvider('email', 'email_verified'),
 		]));
-		$graph = (new WorkflowGraphCompiler())->compile([
+		$graph = new WorkflowGraphCompiler()->compile([
 			'places' => [
 				'start',
 				['id' => 'totp', 'metadata' => ['mfaFactorKey' => 'totp']],
@@ -45,7 +45,7 @@ final class MfaGraphProofValidatorTest extends TestCase
 		$validator = new MfaGraphProofValidator(new MfaFactorProviderRegistry([
 			new TestMfaFactorProvider('totp', 'totp_verified'),
 		]));
-		$graph = (new WorkflowGraphCompiler())->compile([
+		$graph = new WorkflowGraphCompiler()->compile([
 			'places' => ['start', ['id' => 'totp', 'metadata' => ['mfaFactorKey' => 'totp']], 'complete'],
 			'transitions' => [
 				['name' => 'to_totp', 'from' => 'start', 'to' => 'totp'],

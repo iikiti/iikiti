@@ -260,7 +260,7 @@ class TaxonomyAdminController extends AppController
 		if (0 === $objectSiteId && !$siteAccessPolicy->isGlobalAdmin($user)) {
 			return $this->json(['error' => 'Only global administrators can modify global object terms.'], Response::HTTP_FORBIDDEN);
 		}
-		$objectType = (new \ReflectionClass($object))->getShortName();
+		$objectType = new \ReflectionClass($object)->getShortName();
 		if (!$permissionChecker->canAccess($user, $objectType, 'write', $object)) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}

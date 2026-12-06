@@ -28,7 +28,7 @@ final class SessionApiTokenControllerTest extends TestCase
 		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($user);
 
-		$response = (new SessionApiTokenController($security, $tokenManager, $this->mfaGate(true)))->issue();
+		$response = new SessionApiTokenController($security, $tokenManager, $this->mfaGate(true))->issue();
 
 		self::assertSame(200, $response->getStatusCode());
 		self::assertSame([
@@ -48,7 +48,7 @@ final class SessionApiTokenControllerTest extends TestCase
 		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn(null);
 
-		$response = (new SessionApiTokenController($security, $tokenManager, $this->mfaGate(false)))->issue();
+		$response = new SessionApiTokenController($security, $tokenManager, $this->mfaGate(false))->issue();
 
 		self::assertSame(401, $response->getStatusCode());
 	}

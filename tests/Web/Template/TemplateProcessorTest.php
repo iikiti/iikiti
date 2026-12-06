@@ -31,7 +31,7 @@ final class TemplateProcessorTest extends TestCase
 	private function templateEntity(string $title): Template
 	{
 		$t = new Template();
-		$properties = (new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class))->getProperty('properties');
+		$properties = new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class)->getProperty('properties');
 		$properties->setValue($t, new ArrayCollection());
 		$t->setProperty('title', $title);
 
@@ -41,7 +41,7 @@ final class TemplateProcessorTest extends TestCase
 	private function globalAdminProcessor(TemplateRepository $repo, EntityManagerInterface $em): TemplateProcessor
 	{
 		$user = new User();
-		$properties = (new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class))->getProperty('properties');
+		$properties = new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class)->getProperty('properties');
 		$properties->setValue($user, new ArrayCollection());
 		$user->setProperty('roles', [0 => ['ROLE_SUPER_ADMIN']]);
 

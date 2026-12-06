@@ -52,7 +52,7 @@ class ConsentSyncToken
 		$this->subjectId = $subjectId;
 		$this->sourceSiteId = $sourceSiteId;
 		$this->targetSiteId = $targetSiteId;
-		$this->expiresAt = (new \DateTimeImmutable())->modify(sprintf('+%d seconds', max(10, $ttlSeconds)));
+		$this->expiresAt = new \DateTimeImmutable()->modify(sprintf('+%d seconds', max(10, $ttlSeconds)));
 	}
 
 	public function getId(): ?int

@@ -70,7 +70,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		$filterBySite = (bool) self::_checkOption(
 			'filterBySite',
 			$options,
-			\Closure::fromCallable([$this, '_typeCheck_bool'])
+			$this->_typeCheck_bool(...)
 		);
 
 		// Use the iikiti ORM query builder so criteria predicates inherit the
@@ -276,12 +276,12 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		$indexBy = self::_checkOption(
 			'indexBy',
 			$options,
-			\Closure::fromCallable([$this, '_typeCheck_stringOrArray'])
+			$this->_typeCheck_stringOrArray(...)
 		);
 		$qb = $this->createQueryBuilder('o', $indexBy, $options);
 		if (is_array($name)) {
 			if (!is_array($value)) {
-				throw new \InvalidArgumentException('$value is expected to be an array. '.gettype($value).' provided.');
+				throw new \InvalidArgumentException('$value is expected to be an array. '.get_debug_type($value).' provided.');
 			}
 			if (count($name) < 1) {
 				throw new \InvalidArgumentException('Must be at least 1 criteria.');
@@ -337,7 +337,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		return self::_checkOption(
 			'cacheTTL',
 			$options,
-			\Closure::fromCallable([$this, '_typeCheck_positiveInt'])
+			$this->_typeCheck_positiveInt(...)
 		);
 	}
 
@@ -388,10 +388,10 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 	 */
 	private function _applyPublishedQueryBuilderOptions(QueryBuilder $qb, string $alias, array $options): void
 	{
-		$filterByPublished = self::_checkOption('filterByPublished', $options, \Closure::fromCallable([$this, '_typeCheck_bool']));
-		$publishStates = self::_checkOption('publishStates', $options, \Closure::fromCallable([$this, '_typeCheck_stringList']));
-		$accessibleTo = self::_checkOption('accessibleTo', $options, \Closure::fromCallable([$this, '_typeCheck_user']));
-		$publishedAt = self::_checkOption('publishedAt', $options, \Closure::fromCallable([$this, '_typeCheck_nullableDateTime']));
+		$filterByPublished = self::_checkOption('filterByPublished', $options, $this->_typeCheck_bool(...));
+		$publishStates = self::_checkOption('publishStates', $options, $this->_typeCheck_stringList(...));
+		$accessibleTo = self::_checkOption('accessibleTo', $options, $this->_typeCheck_user(...));
+		$publishedAt = self::_checkOption('publishedAt', $options, $this->_typeCheck_nullableDateTime(...));
 
 		if (is_array($publishStates) && [] !== $publishStates) {
 			$qb->andWhere($alias.'.publishState IN (:_publishStates)')->

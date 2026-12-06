@@ -19,6 +19,10 @@ parameters:
 		- plugins/iikiti-dam-enrichment/src
 		- plugins/iikiti-redirects/src
 		- plugins/iikiti-webhooks/src
+		- plugins/iikiti-ai-authoring/src
+		- plugins/iikiti-telemetry/src
+		- plugins/iikiti-sso-oidc/src
+		- plugins/iikiti-mfa-webauthn/src
 		- tests
 	scanFiles:
 		- migrations/Version20261114170000.php
@@ -36,3 +40,5 @@ rules:
 	- iikiti\CMS\Tests\PHPStan\NoDirectAuditLogEntryWriteRule
 	- iikiti\CMS\Tests\PHPStan\AuditRecorderActionFormatRule
 	- iikiti\CMS\Tests\PHPStan\NoUndeclaredPluginCookieRule
+	- iikiti\CMS\Tests\PHPStan\NoParseUrlRule
+	- iikiti\CMS\Tests\PHPStan\NoFilterValidateUrlRule

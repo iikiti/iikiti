@@ -27,8 +27,8 @@ final class ContentOptimizationKernelWiringTest extends KernelTestCase
 		while (SiteRegistry::hasCurrent()) {
 			SiteRegistry::popSite();
 		}
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
 		parent::tearDown();
 	}
 
@@ -111,10 +111,10 @@ final class ContentOptimizationKernelWiringTest extends KernelTestCase
 		$em->method('getClassMetadata')->willReturn(new \Doctrine\ORM\Mapping\ClassMetadata(\iikiti\CMS\Entity\Object\Page::class));
 		$registry = self::createStub(\Doctrine\Persistence\ManagerRegistry::class);
 		$registry->method('getManagerForClass')->willReturn($em);
-		$repo = (new \ReflectionClass(PageRepository::class))->newInstanceWithoutConstructor();
-		(new \ReflectionProperty(\Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository::class, 'registry'))->setValue($repo, $registry);
-		(new \ReflectionProperty(\Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository::class, 'entityClass'))->setValue($repo, \iikiti\CMS\Entity\Object\Page::class);
-		(new \ReflectionProperty(PageRepository::class, 'tableNames'))->setValue($repo, null);
+		$repo = new \ReflectionClass(PageRepository::class)->newInstanceWithoutConstructor();
+		new \ReflectionProperty(\Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository::class, 'registry')->setValue($repo, $registry);
+		new \ReflectionProperty(\Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository::class, 'entityClass')->setValue($repo, \iikiti\CMS\Entity\Object\Page::class);
+		new \ReflectionProperty(PageRepository::class, 'tableNames')->setValue($repo, null);
 
 		$batch = $repo->findSitemapBatchForSite(5, 0, 10);
 

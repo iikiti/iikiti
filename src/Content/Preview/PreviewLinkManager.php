@@ -84,7 +84,7 @@ final readonly class PreviewLinkManager
 				throw new BadRequestHttpException('previewAt is required for scheduled preview links.');
 			}
 			try {
-				$parsedPreviewAt = (new \DateTimeImmutable($previewAt))->setTimezone(new \DateTimeZone('UTC'));
+				$parsedPreviewAt = new \DateTimeImmutable($previewAt)->setTimezone(new \DateTimeZone('UTC'));
 			} catch (\Throwable) {
 				throw new BadRequestHttpException('previewAt must be a valid ISO-8601 timestamp.');
 			}

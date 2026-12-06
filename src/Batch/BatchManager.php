@@ -353,7 +353,7 @@ final class BatchManager
 		$connection = $this->entityManager->getConnection();
 		$stalledIds = $connection->fetchFirstColumn(
 			$this->sql('SELECT id FROM batch_items WHERE state = :running AND locked_at < :expired ORDER BY id LIMIT 500'),
-			['running' => BatchItem::STATE_RUNNING, 'expired' => (new \DateTimeImmutable(sprintf('-%d seconds', max(60, $timeoutSeconds))))->format('Y-m-d H:i:s')],
+			['running' => BatchItem::STATE_RUNNING, 'expired' => new \DateTimeImmutable(sprintf('-%d seconds', max(60, $timeoutSeconds)))->format('Y-m-d H:i:s')],
 		);
 		$messages = [];
 		foreach ($stalledIds as $id) {
@@ -539,6 +539,6 @@ final class BatchManager
 
 	private function now(): string
 	{
-		return (new \DateTimeImmutable())->format('Y-m-d H:i:s');
+		return new \DateTimeImmutable()->format('Y-m-d H:i:s');
 	}
 }

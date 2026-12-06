@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor\Collaboration;
 
 use iikiti\CMS\Service\CspDirectiveContributorInterface;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -26,20 +27,9 @@ final readonly class CollabCspDirectiveContributor implements CspDirectiveContri
 			return [];
 		}
 
-		$parts = parse_url(trim($this->collabWsUrl));
-		if (!is_array($parts)) {
+		$origin = UriHelper::extractOrigin($this->collabWsUrl, ['ws', 'wss']);
+		if (null === $origin) {
 			return [];
-		}
-
-		$scheme = strtolower($parts['scheme'] ?? '');
-		$host = $parts['host'] ?? '';
-		if (!in_array($scheme, ['ws', 'wss'], true) || '' === $host) {
-			return [];
-		}
-
-		$origin = $scheme.'://'.$host;
-		if (isset($parts['port'])) {
-			$origin .= ':'.$parts['port'];
 		}
 
 		return [

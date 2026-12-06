@@ -22,7 +22,7 @@ final class Version20261206010000 extends AbstractMigration
 			throw new \RuntimeException('Intranet features migration requires PostgreSQL.');
 		}
 
-		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$schemaName = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$identity = $this->qualifiedTable($schemaName, 'object_identity');
 		$properties = $this->qualifiedTable($schemaName, 'object_properties');
 		$memberships = $this->qualifiedTable($schemaName, 'user_group_memberships');
@@ -139,7 +139,7 @@ final class Version20261206010000 extends AbstractMigration
 
 	public function down(Schema $schema): void
 	{
-		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$schemaName = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$audit = $this->qualifiedTable($schemaName, 'audit_log_entries');
 
 		$this->addSql(sprintf('DROP INDEX IF EXISTS %s', $this->qualifiedTable($schemaName, 'idx_audit_action_created')));

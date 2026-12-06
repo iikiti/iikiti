@@ -71,7 +71,7 @@ final class TelemetrySettingsManager
 			}
 		}
 
-		return (new TelemetrySettings())->
+		return new TelemetrySettings()->
 			setInstallId(null)->
 			setAnonymousReportEnabled(false)->
 			setReportCadence(TelemetrySettings::CADENCE_DAILY);
@@ -88,7 +88,7 @@ final class TelemetrySettingsManager
 			return $settings;
 		}
 
-		$settings = (new TelemetrySettings())->
+		$settings = new TelemetrySettings()->
 			setInstallId(Uuid::uuid4()->toString())->
 			setAnonymousReportEnabled(false)->
 			setReportCadence(TelemetrySettings::CADENCE_DAILY);

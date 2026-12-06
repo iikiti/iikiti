@@ -8,6 +8,7 @@ use iikiti\CMS\Async\FiberHttpClient;
 use iikiti\CMS\Async\FiberTaskRunner;
 use iikiti\CMS\Consent\EmbedConsentGateInterface;
 use iikiti\CMS\Plugin\PluginActivationChecker;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Web\BlockEditor\Embed\EmbedProviderInterface;
 use iikiti\CMS\Web\BlockEditor\Embed\EmbedResolverInterface;
 use Psr\Cache\CacheItemInterface;
@@ -64,7 +65,7 @@ final class EmbedResolver implements EmbedResolverInterface
 		foreach ($this->providers as $provider) {
 			if ($provider->supports($sanitized)) {
 				$html = $provider->render($sanitized, $options);
-				$shortName = strtolower((new \ReflectionClass($provider))->getShortName());
+				$shortName = strtolower(new \ReflectionClass($provider)->getShortName());
 				$stripped = str_replace('provider', '', $shortName);
 				$providerKey = '' !== $stripped ? $stripped : 'video';
 
@@ -75,7 +76,7 @@ final class EmbedResolver implements EmbedResolverInterface
 		}
 
 		// oEmbed-backed social providers (gate strictly AFTER cache retrieval).
-		$host = parse_url($sanitized, PHP_URL_HOST);
+		$host = UriHelper::extractNormalizedHost($sanitized, stripIpv6Brackets: false);
 		$host = is_string($host) ? $host : '';
 		foreach (self::HOSTS as $oembedTemplate => $knownHost) {
 			if ($this->hostMatches($host, $knownHost)) {
@@ -140,7 +141,7 @@ final class EmbedResolver implements EmbedResolverInterface
 		$deferred = [];
 		foreach ($tokens as $url => $token) {
 			$html = $resolved[$url] ?? $this->linkCard($url);
-			$host = (string) (parse_url($url, PHP_URL_HOST) ?? '');
+			$host = UriHelper::extractNormalizedHost($url, stripIpv6Brackets: false) ?? '';
 			$cleanHost = preg_replace('/^www\./i', '', strtolower($host));
 			$providerKey = explode('.', is_string($cleanHost) && '' !== $cleanHost ? $cleanHost : 'embed')[0];
 			$deferred[$token] = null !== $this->embedConsentGate ?
@@ -182,7 +183,7 @@ final class EmbedResolver implements EmbedResolverInterface
 				continue;
 			}
 
-			$host = (string) (parse_url($sanitized, PHP_URL_HOST) ?? '');
+			$host = UriHelper::extractNormalizedHost($sanitized, stripIpv6Brackets: false) ?? '';
 			$oembedTemplate = $this->oembedTemplateForHost($host);
 			if (null === $oembedTemplate) {
 				continue;
@@ -296,12 +297,7 @@ final class EmbedResolver implements EmbedResolverInterface
 
 	private function sanitizeUrl(string $url): string
 	{
-		$url = trim($url);
-		if (1 !== preg_match('#^https://[a-z0-9.-]+#i', $url)) {
-			return '';
-		}
-
-		return $url;
+		return UriHelper::sanitizeWebUrl($url, ['https'], allowRootRelative: false) ?? '';
 	}
 
 	private function linkCard(string $url, ?string $label = null): string

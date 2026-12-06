@@ -28,7 +28,7 @@ final readonly class PreviewLinkPruneBatchHandler implements BatchMessageHandler
 	public function handle(BatchMessage $message, BatchMessageContext $context): void
 	{
 		$days = max(1, (int) ($message->payload['retentionDays'] ?? 90));
-		$cutoff = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('-%d days', $days));
+		$cutoff = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('-%d days', $days));
 
 		$this->entityManager->getConnection()->executeStatement(
 			sprintf(

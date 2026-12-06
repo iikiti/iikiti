@@ -23,7 +23,7 @@ final class S3AssetStorageTest extends TestCase
 	{
 		$this->cacheDir = dirname(__DIR__, 3).'/var/test-s3-storage-'.bin2hex(random_bytes(8));
 		$this->filesystem = new Filesystem();
-		$this->filesystem->mkdir($this->cacheDir, 0700);
+		$this->filesystem->mkdir($this->cacheDir, 0o700);
 	}
 
 	protected function tearDown(): void
@@ -260,14 +260,14 @@ final class S3AssetStorageTest extends TestCase
 
 	public function testProviderPresetsForR2AndGcsResolveEndpointsAndPathStyle(): void
 	{
-		$r2 = (new S3StorageConfig(
+		$r2 = new S3StorageConfig(
 			provider: S3StorageConfig::PROVIDER_S3,
 			endpoint: 'https://abc123.r2.cloudflarestorage.com',
 			region: 'us-east-1',
 			bucket: 'r2-bucket',
 			accessKey: 'r2-key',
 			secretKey: 'r2-secret',
-		))->withProviderPreset(S3StorageConfig::PROVIDER_R2);
+		)->withProviderPreset(S3StorageConfig::PROVIDER_R2);
 
 		self::assertSame('r2', $r2->provider);
 		self::assertSame('auto', $r2->resolvedRegion());
@@ -277,14 +277,14 @@ final class S3AssetStorageTest extends TestCase
 			$r2->buildObjectUrl('ab/'.str_repeat('a', 64).'.jpg'),
 		);
 
-		$gcs = (new S3StorageConfig(
+		$gcs = new S3StorageConfig(
 			provider: S3StorageConfig::PROVIDER_S3,
 			endpoint: '',
 			region: '',
 			bucket: 'gcs-bucket',
 			accessKey: 'GOOG1EKEY',
 			secretKey: 'gcs-secret',
-		))->withProviderPreset(S3StorageConfig::PROVIDER_GCS);
+		)->withProviderPreset(S3StorageConfig::PROVIDER_GCS);
 
 		self::assertSame('gcs', $gcs->provider);
 		self::assertSame('https://storage.googleapis.com', $gcs->resolvedEndpoint());

@@ -7,6 +7,7 @@ namespace iikiti\CMS\Transfer;
 use iikiti\CMS\Batch\BatchMessageSkipped;
 use iikiti\CMS\Batch\CredentialRefreshRequired;
 use iikiti\CMS\Batch\RetryableBatchMessageFailure;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Contracts\HttpClient\ChunkInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -25,14 +26,14 @@ final class RemoteSiteClient
 
 	public function normalizeBaseUrl(string $baseUrl): string
 	{
-		$parts = parse_url(trim($baseUrl));
-		if (!is_array($parts) || 'https' !== strtolower($parts['scheme'] ?? '') || !isset($parts['host']) || '' === $parts['host'] || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($baseUrl, ['https'], allowCredentials: false, allowQuery: false, allowFragment: false);
+		if (null === $parsed) {
 			throw new \InvalidArgumentException('Source server URL must be an HTTPS origin without credentials, query, or fragment.');
 		}
-		$port = isset($parts['port']) ? ':'.$parts['port'] : '';
-		$path = rtrim($parts['path'] ?? '', '/');
+		$port = null !== $parsed->getPort() ? ':'.$parsed->getPort() : '';
+		$path = rtrim($parsed->getPath(), '/');
 
-		return 'https://'.strtolower($parts['host']).$port.$path;
+		return 'https://'.$parsed->getAsciiHost().$port.$path;
 	}
 
 	/** @return array<string,mixed> */
@@ -64,7 +65,7 @@ final class RemoteSiteClient
 				continue;
 			}
 			$buffer .= $chunk->getContent();
-			if (strlen($buffer) > self::MAX_MANIFEST_LINE_BYTES && false === strpos($buffer, "\n")) {
+			if (strlen($buffer) > self::MAX_MANIFEST_LINE_BYTES && !str_contains($buffer, "\n")) {
 				throw new \UnexpectedValueException('A source manifest record exceeds the 1 MiB line limit.');
 			}
 			while (false !== ($newline = strpos($buffer, "\n"))) {

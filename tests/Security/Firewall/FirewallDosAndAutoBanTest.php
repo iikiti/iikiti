@@ -43,7 +43,7 @@ final class FirewallDosAndAutoBanTest extends TestCase
 
 	public function testAcceptsWellFormedGetRequest(): void
 	{
-		$result = (new FirewallDosGuard())->inspect(Request::create('/home?x=1'), $this->dos(), 'public');
+		$result = new FirewallDosGuard()->inspect(Request::create('/home?x=1'), $this->dos(), 'public');
 
 		self::assertFalse($result->blocked);
 	}
@@ -52,7 +52,7 @@ final class FirewallDosAndAutoBanTest extends TestCase
 	{
 		$request = Request::create('/'.str_repeat('a', 200));
 
-		$result = (new FirewallDosGuard())->inspect($request, $this->dos(['maxUriLength' => 50]), 'public');
+		$result = new FirewallDosGuard()->inspect($request, $this->dos(['maxUriLength' => 50]), 'public');
 
 		self::assertTrue($result->blocked);
 		self::assertSame(400, $result->statusCode);
@@ -63,7 +63,7 @@ final class FirewallDosAndAutoBanTest extends TestCase
 	{
 		$request = Request::create('/?'.http_build_query(array_fill_keys(range('a', 'e'), '1')));
 
-		$result = (new FirewallDosGuard())->inspect($request, $this->dos(['maxQueryParams' => 2]), 'public');
+		$result = new FirewallDosGuard()->inspect($request, $this->dos(['maxQueryParams' => 2]), 'public');
 
 		self::assertContains('dos:query-params', $result->findings);
 	}
@@ -72,7 +72,7 @@ final class FirewallDosAndAutoBanTest extends TestCase
 	{
 		$request = Request::create('/', 'GET', [], ['a' => '1', 'b' => '2', 'c' => '3']);
 
-		$result = (new FirewallDosGuard())->inspect($request, $this->dos(['maxCookieCount' => 2]), 'public');
+		$result = new FirewallDosGuard()->inspect($request, $this->dos(['maxCookieCount' => 2]), 'public');
 
 		self::assertContains('dos:cookie-count', $result->findings);
 	}
@@ -81,7 +81,7 @@ final class FirewallDosAndAutoBanTest extends TestCase
 	{
 		$request = Request::create('/home', 'GET', [], [], [], ['CONTENT_LENGTH' => '5'], 'hello');
 
-		$result = (new FirewallDosGuard())->inspect($request, $this->dos(), 'public');
+		$result = new FirewallDosGuard()->inspect($request, $this->dos(), 'public');
 
 		self::assertContains('dos:unexpected-body', $result->findings);
 		self::assertSame(400, $result->statusCode);
@@ -91,7 +91,7 @@ final class FirewallDosAndAutoBanTest extends TestCase
 	{
 		$request = Request::create('/api/auth/login', 'POST', [], [], [], ['CONTENT_LENGTH' => '70000'], str_repeat('x', 70000));
 
-		$result = (new FirewallDosGuard())->inspect($request, $this->dos(), 'auth');
+		$result = new FirewallDosGuard()->inspect($request, $this->dos(), 'auth');
 
 		self::assertTrue($result->blocked);
 		self::assertSame(413, $result->statusCode);
@@ -102,7 +102,7 @@ final class FirewallDosAndAutoBanTest extends TestCase
 	{
 		$request = Request::create('/'.str_repeat('a', 300));
 
-		self::assertFalse((new FirewallDosGuard())->inspect($request, $this->dos(['enabled' => false, 'maxUriLength' => 1]), 'public')->blocked);
+		self::assertFalse(new FirewallDosGuard()->inspect($request, $this->dos(['enabled' => false, 'maxUriLength' => 1]), 'public')->blocked);
 	}
 
 	public function testFourXxStormDetectedAfterThreshold(): void
@@ -260,7 +260,7 @@ final class FirewallDosAndAutoBanTest extends TestCase
 	{
 		$existing = new FirewallIpBan();
 		$existing->setCidr('192.0.2.0/24');
-		$existing->setExpiresAt((new \DateTimeImmutable())->modify('+60 seconds'));
+		$existing->setExpiresAt(new \DateTimeImmutable()->modify('+60 seconds'));
 		$repository = $this->createMock(FirewallIpBanRepository::class);
 		$repository->method('findActiveOneByCidr')->willReturn($existing);
 		$em = $this->entityManager([]);

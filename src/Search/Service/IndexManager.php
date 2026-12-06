@@ -216,7 +216,7 @@ final class IndexManager
 			}
 		}
 
-		return strtolower((new \ReflectionClass($object))->getShortName());
+		return strtolower(new \ReflectionClass($object)->getShortName());
 	}
 
 	/**

@@ -17,8 +17,10 @@ final readonly class ResponseHeaderResolveController
 	/** @param list<string> $consumerHosts */
 	public function __construct(
 		private ResponseHeaderResolver $resolver,
-		#[Autowire('%kernel.secret%')] private string $secret,
-		#[Autowire('%iikiti_consumer_hosts%')] private array $consumerHosts,
+		#[Autowire('%kernel.secret%')]
+		private string $secret,
+		#[Autowire('%iikiti_consumer_hosts%')]
+		private array $consumerHosts,
 	) {
 	}
 
@@ -69,7 +71,7 @@ final readonly class ResponseHeaderResolveController
 			unset($rule);
 
 			return new JsonResponse($result, 200, ['Cache-Control' => 'no-store']);
-		} catch (\JsonException|\Symfony\Component\HttpFoundation\Exception\JsonException $exception) {
+		} catch (\JsonException|\Symfony\Component\HttpFoundation\Exception\JsonException) {
 			return new JsonResponse(['error' => 'Invalid request'], 400);
 		}
 	}

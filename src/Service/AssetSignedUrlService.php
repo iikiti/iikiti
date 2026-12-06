@@ -7,6 +7,7 @@ namespace iikiti\CMS\Service;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Object\ExternalDigitalAsset;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Url\UriHelper;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
@@ -90,16 +91,17 @@ final readonly class AssetSignedUrlService
 		$signedUri = $this->createSigner($now)->sign($unsignedUri, $expiresTimestamp, self::stateToken($asset));
 
 		$signedQuery = [];
-		parse_str((string) parse_url($signedUri, PHP_URL_QUERY), $signedQuery);
+		parse_str(UriHelper::extractRawQuery($signedUri) ?? '', $signedQuery);
 		$signature = is_string($signedQuery['_hash'] ?? null) ? $signedQuery['_hash'] : '';
 
 		return [
 			'url' => $signedUri,
-			'expiresAt' => (new \DateTimeImmutable('@'.$expiresTimestamp))->format(\DateTimeInterface::ATOM),
+			'expiresAt' => \DateTimeImmutable::createFromTimestamp($expiresTimestamp)->format(\DateTimeInterface::ATOM),
 			'signature' => $signature,
 		];
 	}
 
+	#[\NoDiscard]
 	public function verifyRequest(
 		Request $request,
 		AbstractDigitalAsset $asset,

@@ -121,7 +121,7 @@ final class ConnectedAccountAdminController extends AppController
 		}
 
 		$user = $this->getUser();
-		$account = (new ConnectedAccount())->
+		$account = new ConnectedAccount()->
 			setProvider($providerKey)->
 			setStatus(ConnectedAccount::STATUS_MANUAL)->
 			setLabel($label)->
@@ -229,7 +229,7 @@ final class ConnectedAccountAdminController extends AppController
 		$existing = null !== $tokens->externalId ?
 			$this->accounts->findOneByProviderAndExternalId($provider, $tokens->externalId) :
 			null;
-		$account = $existing ?? (new ConnectedAccount())->setProvider($provider);
+		$account = $existing ?? new ConnectedAccount()->setProvider($provider);
 		$account->setLabel($tokens->label ?? $this->providers->get($provider)->getLabel());
 		$account->setExternalId($tokens->externalId);
 		if (null === $existing) {

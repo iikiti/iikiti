@@ -34,7 +34,7 @@ final class FfprobeMetadataParserTest extends TestCase
 			],
 		], JSON_THROW_ON_ERROR);
 
-		$result = (new FfprobeMetadataParser())->parse($json);
+		$result = new FfprobeMetadataParser()->parse($json);
 
 		self::assertSame(125432, $result['durationMs']);
 		self::assertSame(1920, $result['width']);
@@ -75,7 +75,7 @@ final class FfprobeMetadataParserTest extends TestCase
 			],
 		], JSON_THROW_ON_ERROR);
 
-		$result = (new FfprobeMetadataParser())->parse($json);
+		$result = new FfprobeMetadataParser()->parse($json);
 
 		self::assertFalse($result['hasVideo']);
 		self::assertTrue($result['hasAudio']);
@@ -118,7 +118,7 @@ final class FfprobeMetadataParserTest extends TestCase
 			],
 		], JSON_THROW_ON_ERROR);
 
-		$result = (new FfprobeMetadataParser())->parse($json);
+		$result = new FfprobeMetadataParser()->parse($json);
 
 		self::assertSame(42500, $result['durationMs']);
 		self::assertSame(1328000, $result['bitrate']);
@@ -131,6 +131,6 @@ final class FfprobeMetadataParserTest extends TestCase
 	{
 		$this->expectException(\InvalidArgumentException::class);
 
-		(new FfprobeMetadataParser())->parse('{not-valid-json');
+		new FfprobeMetadataParser()->parse('{not-valid-json');
 	}
 }

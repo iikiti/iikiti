@@ -39,18 +39,18 @@ final class PublicDiscoveryApiControllerTest extends TestCase
 	protected function setUp(): void
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, 21);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, 21);
 		$site->setProperty(Site::DOMAIN_PROPERTY_KEY, 'example.test');
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
 		SiteRegistry::pushSite($site);
 	}
 
 	protected function tearDown(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
 		parent::tearDown();
 	}
 

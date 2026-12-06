@@ -38,20 +38,10 @@ final readonly class FirewallBotEvaluationResult
 		return new self();
 	}
 
+	#[\NoDiscard]
 	public function withAction(string $action): self
 	{
-		return new self(
-			$action,
-			$this->category,
-			$this->botId,
-			$this->botName,
-			$this->verified,
-			$this->impersonated,
-			$this->bypassWaf,
-			$this->trustedAutomationId,
-			$this->rateLimitOverride,
-			$this->findings,
-		);
+		return clone($this, ['action' => $action]);
 	}
 
 	/** @return array<string,mixed> */

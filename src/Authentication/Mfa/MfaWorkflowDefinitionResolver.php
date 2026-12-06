@@ -140,18 +140,22 @@ final class MfaWorkflowDefinitionResolver
 		$site = SiteRegistry::getCurrent();
 		$definitions = $this->entityManager->getRepository(WorkflowDefinition::class)->findAssignedToSite($site, true);
 		$definitions = array_values(array_filter($definitions, static fn (WorkflowDefinition $definition): bool => MfaStepProvider::WORKFLOW_NAME === $definition->getKey()));
-		$choices = array_values(array_filter($definitions, fn (WorkflowDefinition $definition): bool => 'site' === $definition->getOwnerType() && $definition->getOwnerKey() === (string) $site->getId() ||
+		$choices = array_values(array_filter(
+			$definitions,
+			fn (WorkflowDefinition $definition): bool => 'site' === $definition->getOwnerType() && $definition->getOwnerKey() === (string) $site->getId() ||
 			'core' === $definition->getOwnerType() ||
 			('plugin' === $definition->getOwnerType() && $this->isPluginActiveForSite($definition->getOwnerKey(), $site))
 		));
-		usort($choices, static fn (WorkflowDefinition $left, WorkflowDefinition $right): int => match (true) {
-			$left->getOwnerType() === $right->getOwnerType() => 0,
-			'site' === $left->getOwnerType() => -1,
-			'site' === $right->getOwnerType() => 1,
-			'plugin' === $left->getOwnerType() => -1,
-			'plugin' === $right->getOwnerType() => 1,
-			default => 0,
-		}
+		usort(
+			$choices,
+			static fn (WorkflowDefinition $left, WorkflowDefinition $right): int => match (true) {
+				$left->getOwnerType() === $right->getOwnerType() => 0,
+				'site' === $left->getOwnerType() => -1,
+				'site' === $right->getOwnerType() => 1,
+				'plugin' === $left->getOwnerType() => -1,
+				'plugin' === $right->getOwnerType() => 1,
+				default => 0,
+			}
 		);
 		if (count($choices) > 1 && $choices[0]->getOwnerType() === $choices[1]->getOwnerType()) {
 			throw new \LogicException('Multiple active MFA workflow definitions have equal precedence for this site.');

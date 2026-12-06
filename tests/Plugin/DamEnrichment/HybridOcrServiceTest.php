@@ -24,12 +24,12 @@ final class HybridOcrServiceTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->storageDir = sys_get_temp_dir().'/iikiti_hybrid_ocr_test_'.bin2hex(random_bytes(6));
-		(new Filesystem())->mkdir($this->storageDir);
+		new Filesystem()->mkdir($this->storageDir);
 	}
 
 	protected function tearDown(): void
 	{
-		(new Filesystem())->remove($this->storageDir);
+		new Filesystem()->remove($this->storageDir);
 	}
 
 	public function testSkipsOcrWhenPdfAlreadyHasSufficientTextLayer(): void
@@ -79,7 +79,7 @@ final class HybridOcrServiceTest extends TestCase
 		$asset->setStorageKey($key);
 
 		$tempDir = $this->storageDir.'/rendered';
-		(new Filesystem())->mkdir($tempDir);
+		new Filesystem()->mkdir($tempDir);
 		$page1 = $tempDir.'/page-1.png';
 		file_put_contents($page1, 'fake-png-bytes');
 

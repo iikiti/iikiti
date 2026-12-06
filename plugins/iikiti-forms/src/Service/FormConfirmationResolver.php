@@ -6,6 +6,7 @@ namespace iikiti\Extension\Forms\Service;
 
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\Forms\Entity\FormDefinition;
 
 /**
@@ -70,19 +71,8 @@ final readonly class FormConfirmationResolver
 		if (null === $url) {
 			return null;
 		}
-		$trimmed = trim($url);
-		if ('' === $trimmed || str_starts_with($trimmed, '//') || str_contains($trimmed, '\\') || 1 === preg_match('/[\x00-\x1f\x7f]/', $trimmed)) {
-			return null;
-		}
-		if (str_starts_with($trimmed, '/')) {
-			return $trimmed;
-		}
-		$scheme = strtolower((string) parse_url($trimmed, PHP_URL_SCHEME));
-		if (in_array($scheme, ['https', 'http'], true)) {
-			return $trimmed;
-		}
 
-		return null;
+		return UriHelper::sanitizeWebUrl($url, ['http', 'https'], allowRootRelative: true);
 	}
 
 	/**

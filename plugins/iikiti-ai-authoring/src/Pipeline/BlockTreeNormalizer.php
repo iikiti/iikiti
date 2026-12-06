@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\AiAuthoring\Pipeline;
 
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Web\BlockEditor\BlockType\BlockType;
 use iikiti\CMS\Web\BlockEditor\BlockType\BlockTypeRegistry;
 use iikiti\CMS\Web\BlockEditor\BlockType\CoreBlockTypeProvider;
@@ -371,17 +372,6 @@ final readonly class BlockTreeNormalizer
 
 	private function isSafeUrl(string $url): bool
 	{
-		if (1 === preg_match('/[\x00-\x1F\x7F]/', $url)) {
-			return false;
-		}
-		if (str_starts_with($url, '/') && !str_starts_with($url, '//')) {
-			return true;
-		}
-		if (str_starts_with($url, '#')) {
-			return true;
-		}
-		$scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
-
-		return in_array($scheme, ['http', 'https', 'mailto'], true);
+		return null !== UriHelper::sanitizeWebUrl($url, ['http', 'https', 'mailto'], allowRootRelative: true, allowFragmentOnly: true);
 	}
 }

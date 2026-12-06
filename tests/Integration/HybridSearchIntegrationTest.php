@@ -130,11 +130,11 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 
 		$slug = 'it_'.bin2hex(random_bytes(4));
 		$frontendIndex = new SearchIndex($slug, 'Integration Frontend', SearchIndexType::Frontend);
-		$frontendIndex->addField((new SearchIndexField('title', SearchFieldSourceType::Property, 'title'))->setWeight(4));
+		$frontendIndex->addField(new SearchIndexField('title', SearchFieldSourceType::Property, 'title')->setWeight(4));
 
 		$engine->rebuildIndex($frontendIndex);
 
-		$params = (new SearchParams(mode: SearchParams::MODE_HYBRID))->
+		$params = new SearchParams(mode: SearchParams::MODE_HYBRID)->
 			withAssetAccess($siteA->getId(), false, false, ['page', 'uploadeddigitalasset']);
 
 		// Hybrid executor runs against local PostgreSQL 18.7; degrades cleanly when pgvector is absent.
@@ -171,12 +171,12 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		// Also verify admin-style BIGINT / TIMESTAMP columns rebuild cleanly without COALESCE or deleted_at errors.
 		$adminSlug = 'it_adm_'.bin2hex(random_bytes(4));
 		$adminIndex = new SearchIndex($adminSlug, 'Integration Admin', SearchIndexType::Admin);
-		$adminIndex->addField((new SearchIndexField('id', SearchFieldSourceType::Column, 'id'))->setWeight(1));
-		$adminIndex->addField((new SearchIndexField('created_date', SearchFieldSourceType::Column, 'created_date'))->setWeight(1));
-		$adminIndex->addField((new SearchIndexField('title', SearchFieldSourceType::Property, 'title'))->setWeight(4));
+		$adminIndex->addField(new SearchIndexField('id', SearchFieldSourceType::Column, 'id')->setWeight(1));
+		$adminIndex->addField(new SearchIndexField('created_date', SearchFieldSourceType::Column, 'created_date')->setWeight(1));
+		$adminIndex->addField(new SearchIndexField('title', SearchFieldSourceType::Property, 'title')->setWeight(4));
 
 		$engine->rebuildIndex($adminIndex);
-		$adminResult = $engine->search($adminIndex, (new SearchParams())->withAssetAccess(null, true, true), 'refund');
+		$adminResult = $engine->search($adminIndex, new SearchParams()->withAssetAccess(null, true, true), 'refund');
 		self::assertGreaterThanOrEqual(2, $adminResult->total);
 	}
 
@@ -200,7 +200,7 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		$index = new SearchIndex($slug, 'Lifecycle Locked Admin', SearchIndexType::Admin);
 		$index->setSystemLocked(true);
 		$index->setEnabled(true);
-		$index->addField((new SearchIndexField('title', SearchFieldSourceType::Property, 'title'))->setWeight(4));
+		$index->addField(new SearchIndexField('title', SearchFieldSourceType::Property, 'title')->setWeight(4));
 		$this->entityManager->persist($index);
 		$this->entityManager->flush();
 		$engine->createIndex($index);
@@ -217,20 +217,20 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		$pageId = $page->getId();
 		self::assertNotNull($pageId);
 
-		$alphaHits = $engine->search($index, (new SearchParams())->withAssetAccess(null, true, true), 'UniqueLifecycleAlpha');
+		$alphaHits = $engine->search($index, new SearchParams()->withAssetAccess(null, true, true), 'UniqueLifecycleAlpha');
 		self::assertSame(1, $alphaHits->total);
 
 		// Update non-secret ObjectProperty and verify SearchIndexListener reindexes it.
 		$page->setProperty('title', 'UniqueLifecycleBeta');
 		$this->entityManager->flush();
-		$betaHits = $engine->search($index, (new SearchParams())->withAssetAccess(null, true, true), 'UniqueLifecycleBeta');
+		$betaHits = $engine->search($index, new SearchParams()->withAssetAccess(null, true, true), 'UniqueLifecycleBeta');
 		self::assertSame(1, $betaHits->total);
 
 		// Delete entity and verify SearchIndexListener removes it even from system-locked index.
 		$this->entityManager->remove($page);
 		$this->entityManager->flush();
 
-		$afterDelete = $engine->search($index, (new SearchParams())->withAssetAccess(null, true, true), 'UniqueLifecycleBeta');
+		$afterDelete = $engine->search($index, new SearchParams()->withAssetAccess(null, true, true), 'UniqueLifecycleBeta');
 		self::assertSame(0, $afterDelete->total);
 	}
 
@@ -272,13 +272,13 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		$slug = 'it_trgm_'.bin2hex(random_bytes(4));
 		$index = new SearchIndex($slug, 'Trigram Autocomplete', SearchIndexType::Custom);
 		$index->setOptions(['use_trgm' => true]);
-		$index->addField((new SearchIndexField('title', SearchFieldSourceType::Property, 'title'))->setWeight(4));
+		$index->addField(new SearchIndexField('title', SearchFieldSourceType::Property, 'title')->setWeight(4));
 
 		$engine->createIndex($index);
 		$engine->reindexObject($index, $pagePercent);
 		$engine->reindexObject($index, $pageOther);
 
-		$params = (new SearchParams())->withAssetAccess($site->getId(), false, false);
+		$params = new SearchParams()->withAssetAccess($site->getId(), false, false);
 		$suggestions = $engine->autocomplete($index, '50%', 10, $params);
 		$labels = array_column($suggestions, 'label');
 
@@ -323,7 +323,7 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 
 		$slug = 'it_vec_'.bin2hex(random_bytes(4));
 		$index = new SearchIndex($slug, 'Vector Frontend', SearchIndexType::Frontend);
-		$index->addField((new SearchIndexField('title', SearchFieldSourceType::Property, 'title'))->setWeight(4));
+		$index->addField(new SearchIndexField('title', SearchFieldSourceType::Property, 'title')->setWeight(4));
 
 		/** @var PostgreSQLSearchEngine $lexical */
 		$lexical = $container->get(PostgreSQLSearchEngine::class);
@@ -399,7 +399,7 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 			new PostgreSQLSearchSqlHelper(),
 		);
 
-		$hybridParams = (new SearchParams(mode: SearchParams::MODE_HYBRID, includeScoreDetails: true))->
+		$hybridParams = new SearchParams(mode: SearchParams::MODE_HYBRID, includeScoreDetails: true)->
 			withAssetAccess($site->getId(), false, false, ['page']);
 		$hybridResult = $executor->search($index, $hybridParams, 'outdoor retreat');
 		self::assertFalse($hybridResult->degraded, 'Hybrid search degraded: '.($hybridResult->degradedReason ?? 'unknown'));
@@ -407,7 +407,7 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		self::assertCount(1, $hybridResult->hits);
 		self::assertSame($page->getId(), $hybridResult->hits[0]->id);
 
-		$semanticParams = (new SearchParams(mode: SearchParams::MODE_SEMANTIC, highlight: false))->
+		$semanticParams = new SearchParams(mode: SearchParams::MODE_SEMANTIC, highlight: false)->
 			withAssetAccess($site->getId(), false, false, ['page']);
 		$semanticResult = $executor->search($index, $semanticParams, 'outdoor retreat');
 		self::assertFalse($semanticResult->degraded, 'Semantic search degraded: '.($semanticResult->degradedReason ?? 'unknown'));
@@ -436,7 +436,7 @@ final class HybridSearchIntegrationTest extends KernelTestCase
 		$this->entityManager->persist($expiredPage);
 		$this->entityManager->flush();
 
-		$lexicalParams = (new SearchParams())->withAssetAccess($site->getId(), false, false, ['page']);
+		$lexicalParams = new SearchParams()->withAssetAccess($site->getId(), false, false, ['page']);
 		$afterHits = $lexical->search($index, $lexicalParams, 'Retreat');
 		$hitIds = array_map(static fn ($h): string => (string) $h->id, $afterHits->hits);
 		self::assertContains((string) $page->getId(), $hitIds);

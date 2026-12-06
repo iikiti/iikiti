@@ -246,7 +246,7 @@ final readonly class ReusableBlockService
 		foreach ($replacedNotices as [$revType, $contextId, $newEpoch]) {
 			$this->presence?->setContentReplaced($revType, $contextId, $newEpoch, 0, null);
 		}
-		$this->renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($blockId), CacheTag::legacyReusableBlock($blockId)]);
+		$this->renderedFragmentCache?->invalidateTags([new CacheTag('')->object($blockId), CacheTag::legacyReusableBlock($blockId)]);
 
 		return $detachedCount;
 	}
@@ -295,7 +295,7 @@ final readonly class ReusableBlockService
 		$this->entityManager->flush();
 
 		if ($id > 0) {
-			$this->renderedFragmentCache?->invalidateTags([(new CacheTag(''))->object($id), CacheTag::legacyReusableBlock($id)]);
+			$this->renderedFragmentCache?->invalidateTags([new CacheTag('')->object($id), CacheTag::legacyReusableBlock($id)]);
 		}
 
 		return $block;

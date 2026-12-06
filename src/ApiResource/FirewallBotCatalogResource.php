@@ -22,7 +22,8 @@ use iikiti\CMS\State\Provider\FirewallBotCatalogProvider;
 			provider: FirewallBotCatalogProvider::class,
 			security: 'is_granted("ROLE_SITE_MANAGER")',
 		),
-	])]
+	]
+)]
 final class FirewallBotCatalogResource
 {
 	public function __construct(

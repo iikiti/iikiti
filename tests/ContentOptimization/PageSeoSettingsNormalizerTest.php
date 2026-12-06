@@ -58,7 +58,7 @@ final class PageSeoSettingsNormalizerTest extends TestCase
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage($expectedMessage);
 
-		(new PageSeoSettingsNormalizer())->normalize([$key => $value]);
+		new PageSeoSettingsNormalizer()->normalize([$key => $value]);
 	}
 
 	/**
@@ -87,7 +87,7 @@ final class PageSeoSettingsNormalizerTest extends TestCase
 
 	public function testWhitespaceOnlyValuesNormalizeToInheritedEmptyStrings(): void
 	{
-		$normalized = (new PageSeoSettingsNormalizer())->normalize([
+		$normalized = new PageSeoSettingsNormalizer()->normalize([
 			'iikiti_content_optimization_title' => '   ',
 			'iikiti_content_optimization_robots_follow' => '',
 		]);

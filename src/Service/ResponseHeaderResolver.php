@@ -19,7 +19,8 @@ final readonly class ResponseHeaderResolver
 		private EntityManagerInterface $em,
 		private ResponseHeaderStore $store,
 		private ResponseHeaderPolicy $policy,
-		#[Autowire('%iikiti_default_application_id%')] private int $defaultApplicationId,
+		#[Autowire('%iikiti_default_application_id%')]
+		private int $defaultApplicationId,
 	) {
 	}
 
@@ -31,7 +32,7 @@ final readonly class ResponseHeaderResolver
 		$site = $useCurrentSite && SiteRegistry::isInitialized() && SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
 		if (null === $site) {
 			$matches = $sites->findByDomain($request->getHost());
-			$site = [] === $matches ? null : end($matches);
+			$site = array_last($matches);
 		}
 		$application = null === $site ? null : $sites->getApplicationBySite($site);
 		if (null === $application && $this->defaultApplicationId > 0) {

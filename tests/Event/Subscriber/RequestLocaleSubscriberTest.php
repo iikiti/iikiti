@@ -21,9 +21,9 @@ final class RequestLocaleSubscriberTest extends TestCase
 {
 	protected function tearDown(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, true);
 		parent::tearDown();
 	}
 
@@ -121,9 +121,9 @@ final class RequestLocaleSubscriberTest extends TestCase
 
 	public function testSkipsSecurityLookupWhenSiteRegistryIsUninitialized(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
 
 		$security = $this->createMock(Security::class);
 		$security->expects(self::never())->method('getUser');
@@ -146,9 +146,9 @@ final class RequestLocaleSubscriberTest extends TestCase
 
 	private function initializeSiteStack(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, true);
 	}
 
 	private function requestEvent(Request $request): RequestEvent

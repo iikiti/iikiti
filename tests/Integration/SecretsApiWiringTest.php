@@ -35,9 +35,9 @@ final class SecretsApiWiringTest extends KernelTestCase
 			'ciphertext' => 'not-for-serialization',
 		]);
 		$object->getProperties()->set('integration_config', $secret);
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($object, 91);
-		(new \ReflectionProperty(ObjectProperty::class, 'id'))->setValue($object->getProperties()->get('title'), 91);
-		(new \ReflectionProperty(ObjectProperty::class, 'id'))->setValue($secret, 92);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($object, 91);
+		new \ReflectionProperty(ObjectProperty::class, 'id')->setValue($object->getProperties()->get('title'), 91);
+		new \ReflectionProperty(ObjectProperty::class, 'id')->setValue($secret, 92);
 
 		$json = $serializer->serialize($object, 'json', [
 			AbstractNormalizer::CIRCULAR_REFERENCE_HANDLER => static fn (object $value): string => 'object-ref',

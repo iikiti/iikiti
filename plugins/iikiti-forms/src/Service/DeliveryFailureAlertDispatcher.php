@@ -71,7 +71,7 @@ final readonly class DeliveryFailureAlertDispatcher
 					continue;
 				}
 				try {
-					$mail = (new Email())->
+					$mail = new Email()->
 						to(new Address(trim($recipient)))->
 						subject(sprintf('[iikiti] Permanent %s delivery failure (#%d)', $channelType, $deliveryId))->
 						text(sprintf(

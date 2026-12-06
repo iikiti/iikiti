@@ -13,7 +13,6 @@ class Authentication
 		#[Assert\NotBlank(message: 'Username cannot be blank')]
 		#[Groups(['authentication:read', 'authentication:write'])]
 		public string $username = '',
-
 		#[Assert\NotBlank(message: 'Password cannot be blank')]
 		#[Groups(['authentication:write'])]
 		public string $password = '',

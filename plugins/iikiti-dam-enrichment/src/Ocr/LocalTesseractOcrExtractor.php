@@ -37,7 +37,7 @@ class LocalTesseractOcrExtractor
 	public function extractPdfTextLayer(string $pdfPath, int $maxPages, int $maxBytes = 500000): string
 	{
 		$tempDir = sys_get_temp_dir().'/iikiti_ocr_txt_'.bin2hex(random_bytes(8));
-		$this->filesystem->mkdir($tempDir, 0700);
+		$this->filesystem->mkdir($tempDir, 0o700);
 		$tempTxt = $tempDir.'/extracted.txt';
 		try {
 			$process = new Process([
@@ -67,7 +67,7 @@ class LocalTesseractOcrExtractor
 	public function renderPdfPages(string $pdfPath, int $maxPages): array
 	{
 		$tempDir = sys_get_temp_dir().'/iikiti_pdf_pages_'.bin2hex(random_bytes(8));
-		$this->filesystem->mkdir($tempDir, 0700);
+		$this->filesystem->mkdir($tempDir, 0o700);
 
 		try {
 			$prefix = $tempDir.'/page';

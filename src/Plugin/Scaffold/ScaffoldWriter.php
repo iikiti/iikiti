@@ -230,7 +230,7 @@ final class ScaffoldWriter
 		if (false === file_put_contents($fullPath, $contents)) {
 			throw new PluginException(sprintf('Failed to write staged file "%s".', $relativePath));
 		}
-		chmod($fullPath, 0644);
+		chmod($fullPath, 0o644);
 	}
 
 	private function ensureDirectory(string $dir): void
@@ -238,10 +238,10 @@ final class ScaffoldWriter
 		if (is_dir($dir)) {
 			return;
 		}
-		if (!mkdir($dir, 0755, true) && !is_dir($dir)) {
+		if (!mkdir($dir, 0o755, true) && !is_dir($dir)) {
 			throw new PluginException(sprintf('Failed to create directory "%s".', $dir));
 		}
-		chmod($dir, 0755);
+		chmod($dir, 0o755);
 	}
 
 	private function atomicRename(string $from, string $to): bool

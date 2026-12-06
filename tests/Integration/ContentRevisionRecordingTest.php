@@ -52,10 +52,10 @@ final class ContentRevisionRecordingTest extends KernelTestCase
 		self::bootKernel();
 		$this->entityManager = self::getService(EntityManagerInterface::class);
 		$this->connection = $this->entityManager->getConnection();
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, self::SITE_A);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, self::SITE_A);
 		SiteRegistry::pushSite($site);
 	}
 
@@ -69,9 +69,9 @@ final class ContentRevisionRecordingTest extends KernelTestCase
 			$connection->executeStatement(sprintf('DELETE FROM %s.object_properties WHERE object_id = :id', self::SCHEMA), ['id' => $id]);
 			$connection->executeStatement(sprintf('DELETE FROM %s.object_lookup WHERE id = :id', self::SCHEMA), ['id' => $id]);
 		}
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 		parent::tearDown();
 	}
 

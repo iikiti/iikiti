@@ -51,7 +51,7 @@ final class AuditRecorderActionFormatRule implements Rule
 		}
 
 		$callerType = $scope->getType($node->var);
-		if (!(new ObjectType(AuditRecorder::class))->isSuperTypeOf($callerType)->yes()) {
+		if (!new ObjectType(AuditRecorder::class)->isSuperTypeOf($callerType)->yes()) {
 			return [];
 		}
 

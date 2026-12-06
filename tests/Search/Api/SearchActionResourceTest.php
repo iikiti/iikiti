@@ -12,7 +12,7 @@ final class SearchActionResourceTest extends TestCase
 {
 	public function testSearchMaintenanceActionsAreAvailableAsAdminApiOperations(): void
 	{
-		$attributes = (new \ReflectionClass(SearchActionResource::class))->getAttributes(ApiResource::class);
+		$attributes = new \ReflectionClass(SearchActionResource::class)->getAttributes(ApiResource::class);
 		self::assertCount(1, $attributes);
 
 		$resource = $attributes[0]->newInstance();

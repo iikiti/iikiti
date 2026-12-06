@@ -39,9 +39,9 @@ final class ApiTokenDbObjectIntegrationTest extends KernelTestCase
 
 	private static function resetSiteRegistry(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 	}
 
 	public function testTokenIsStoredAsGlobalObjectAndAuthenticatesThroughRepository(): void

@@ -19,7 +19,7 @@ final class InternalTriggerAuthorizationTest extends TestCase
 {
 	public function testScheduleTriggerRejectsRequestsWithoutItsCredential(): void
 	{
-		$manager = (new \ReflectionClass(BatchScheduleManager::class))->newInstanceWithoutConstructor();
+		$manager = new \ReflectionClass(BatchScheduleManager::class)->newInstanceWithoutConstructor();
 		$controller = new SchedulerController($manager, 'schedule-secret');
 
 		$response = $controller->runDue(Request::create('/api/internal/schedules/run-due', 'POST'));
@@ -29,7 +29,7 @@ final class InternalTriggerAuthorizationTest extends TestCase
 
 	public function testBatchWorkerRejectsRequestsWithoutItsCredential(): void
 	{
-		$manager = (new \ReflectionClass(BatchManager::class))->newInstanceWithoutConstructor();
+		$manager = new \ReflectionClass(BatchManager::class)->newInstanceWithoutConstructor();
 		$controller = new BatchWorkerController($manager, 'batch-secret');
 
 		$response = $controller->process(Request::create('/api/internal/batches/items/1/process', 'POST'), '1');
@@ -39,7 +39,7 @@ final class InternalTriggerAuthorizationTest extends TestCase
 
 	public function testAssetWorkerRejectsRequestsWithoutItsCredential(): void
 	{
-		$manager = (new \ReflectionClass(DigitalAssetWorkflowManager::class))->newInstanceWithoutConstructor();
+		$manager = new \ReflectionClass(DigitalAssetWorkflowManager::class)->newInstanceWithoutConstructor();
 		$controller = new DigitalAssetWorkerController($manager, 'asset-secret');
 
 		$response = $controller->process(Request::create('/api/internal/digital-assets/1/process', 'POST'), '1');
@@ -49,7 +49,7 @@ final class InternalTriggerAuthorizationTest extends TestCase
 
 	public function testQueueTriggerRejectsRequestsWithoutItsCredential(): void
 	{
-		$runner = (new \ReflectionClass(BackgroundQueueRunner::class))->newInstanceWithoutConstructor();
+		$runner = new \ReflectionClass(BackgroundQueueRunner::class)->newInstanceWithoutConstructor();
 		$controller = new BackgroundQueueController($runner, 'queue-secret');
 
 		$response = $controller->run(Request::create('/api/internal/maintenance/run-background-queue', 'POST'));

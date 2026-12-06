@@ -87,7 +87,7 @@ final class FrontendConfigProviderTest extends TestCase
 		$tokenManager = self::createStub(ApiTokenManager::class);
 		$tokenManager->method('getOrCreateToken')->willReturn($token);
 		$site = new Site();
-		(new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class))->getProperty('id')->setValue($site, 11);
+		new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class)->getProperty('id')->setValue($site, 11);
 		new SiteRegistry(new RequestStack(), self::createStub(ManagerRegistry::class), new GuestApiTokenManager('test-secret'), 'api');
 		SiteRegistry::pushSite($site);
 

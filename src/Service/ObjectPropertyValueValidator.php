@@ -33,7 +33,7 @@ final readonly class ObjectPropertyValueValidator
 			return;
 		}
 
-		$type = $object->getType() ?? strtolower((new \ReflectionClass($object))->getShortName());
+		$type = $object->getType() ?? strtolower(new \ReflectionClass($object)->getShortName());
 		$name = $property->getName();
 		$definition = $this->definitions->get($type, $name) ??
 			$this->definitions->get($object::class, $name);

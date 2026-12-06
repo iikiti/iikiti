@@ -114,7 +114,7 @@ final class QueryAuditListener
 					'after_state' => null !== $sanitizedValues ? json_encode($sanitizedValues, JSON_THROW_ON_ERROR) : null,
 					'context' => json_encode(['environment' => $this->environment, 'summary' => $summary, 'details' => $details], JSON_THROW_ON_ERROR),
 					'summary' => $summary,
-					'created_at' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s'),
+					'created_at' => new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
 				]);
 			} catch (\Throwable) {
 				// Direct DBAL audit failure must not abort the caller's completed write.

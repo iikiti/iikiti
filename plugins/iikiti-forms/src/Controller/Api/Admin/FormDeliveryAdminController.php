@@ -95,7 +95,7 @@ final class FormDeliveryAdminController extends AppController
 
 		$wasPermanentlyFailed = 'permanently_failed' === ($row['status'] ?? null);
 		$nextDelay = $this->cooldownPolicy->nextDelaySeconds($wasPermanentlyFailed ? 1 : max(1, (int) $row['attempts'])) ?? DeliveryCooldownPolicy::SCHEDULE_SECONDS[0];
-		$nextCooldown = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('+%d seconds', $nextDelay));
+		$nextCooldown = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d seconds', $nextDelay));
 
 		$this->connection->executeStatement(
 			sprintf(

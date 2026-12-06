@@ -232,7 +232,7 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 		} catch (\Throwable) {
 		}
 
-		return strtolower((new \ReflectionClass($object))->getShortName());
+		return strtolower(new \ReflectionClass($object)->getShortName());
 	}
 
 	public function removeFromIndex(SearchIndex $config, DbObject $object): void
@@ -378,7 +378,7 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 				}
 			} catch (\Throwable) {
 			}
-			$resolvedParams = (new SearchParams(limit: $limit))->withAssetAccess($siteId, false, false);
+			$resolvedParams = new SearchParams(limit: $limit)->withAssetAccess($siteId, false, false);
 		}
 
 		$labelExpr = "COALESCE(NULLIF(indexed.data->>'title', ''), indexed.data->>'name')";

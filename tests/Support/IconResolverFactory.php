@@ -17,8 +17,8 @@ final class IconResolverFactory
 {
 	public static function bundledOnly(): IconResolver
 	{
-		$sets = (new \ReflectionClass(EmptyIconSetRepository::class))->newInstanceWithoutConstructor();
-		$icons = (new \ReflectionClass(EmptyIconRepository::class))->newInstanceWithoutConstructor();
+		$sets = new \ReflectionClass(EmptyIconSetRepository::class)->newInstanceWithoutConstructor();
+		$icons = new \ReflectionClass(EmptyIconRepository::class)->newInstanceWithoutConstructor();
 
 		return new IconResolver(
 			new LucideIconSet(),

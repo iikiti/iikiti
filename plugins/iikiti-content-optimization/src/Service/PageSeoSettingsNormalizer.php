@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\ContentOptimization\Service;
 
+use iikiti\CMS\Url\UriHelper;
+use Uri\WhatWg\Url;
+
 final class PageSeoSettingsNormalizer
 {
 	private const FIELD_RULES = [
@@ -241,38 +244,30 @@ final class PageSeoSettingsNormalizer
 			throw new \InvalidArgumentException(sprintf('Setting "%s" must be a well-formed URL.', $key));
 		}
 
-		try {
-			$parts = parse_url($value);
-		} catch (\ValueError) {
-			throw new \InvalidArgumentException(sprintf('Setting "%s" must be a well-formed URL.', $key));
-		}
-		if (false === $parts) {
-			throw new \InvalidArgumentException(sprintf('Setting "%s" must be a well-formed URL.', $key));
-		}
-
 		if (str_starts_with($value, '/')) {
-			if (str_starts_with($value, '//')) {
+			if (!UriHelper::isSafeInternalPath($value)) {
 				throw new \InvalidArgumentException(sprintf('Setting "%s" must be an absolute HTTPS or root-relative URL.', $key));
-			}
-
-			if (isset($parts['scheme']) || isset($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
-				throw new \InvalidArgumentException(sprintf('Setting "%s" must be a well-formed URL.', $key));
 			}
 
 			return $value;
 		}
 
-		$scheme = strtolower($parts['scheme'] ?? '');
-		if ('https' !== $scheme) {
+		$parsed = Url::parse($value);
+		if (null === $parsed) {
+			if (str_starts_with(strtolower($value), 'https://')) {
+				throw new \InvalidArgumentException(sprintf('Setting "%s" must be a well-formed URL.', $key));
+			}
+
 			throw new \InvalidArgumentException(sprintf('Setting "%s" must be an absolute HTTPS or root-relative URL.', $key));
 		}
-
-		if (false === filter_var($value, FILTER_VALIDATE_URL) || !isset($parts['host']) || '' === $parts['host']) {
-			throw new \InvalidArgumentException(sprintf('Setting "%s" must be a well-formed URL.', $key));
+		if ('https' !== $parsed->getScheme()) {
+			throw new \InvalidArgumentException(sprintf('Setting "%s" must be an absolute HTTPS or root-relative URL.', $key));
 		}
-
-		if (array_key_exists('user', $parts) || array_key_exists('pass', $parts)) {
+		if (null !== $parsed->getUsername() || null !== $parsed->getPassword()) {
 			throw new \InvalidArgumentException(sprintf('Setting "%s" must not contain credentials.', $key));
+		}
+		if (null === UriHelper::parseAbsoluteAuthorityUrl($value, ['https'], allowCredentials: false)) {
+			throw new \InvalidArgumentException(sprintf('Setting "%s" must be a well-formed URL.', $key));
 		}
 
 		return $value;

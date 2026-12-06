@@ -8,11 +8,13 @@ use iikiti\CMS\Async\FiberHttpClient;
 use iikiti\CMS\Profiler\ProfilerQueryDiagnostics;
 use iikiti\CMS\Profiler\RemoteDoctrineDataCollector;
 use iikiti\CMS\Telemetry\RuntimeMetrics;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Profiler\Profiler;
 use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
+use Uri\Rfc3986\Uri;
 
 /** HTTP transport for the application's resource and business-action API. */
 final readonly class BusinessApiClient
@@ -168,14 +170,14 @@ final readonly class BusinessApiClient
 
 	private function url(string $path): string
 	{
-		$parts = parse_url($path);
-		if (!is_array($parts) ||
+		$uri = Uri::parse($path);
+		if (null === $uri ||
 			!str_starts_with($path, '/api/') ||
-			isset($parts['scheme']) ||
-			isset($parts['host']) ||
-			isset($parts['query']) ||
-			isset($parts['fragment']) ||
-			in_array('..', explode('/', $parts['path'] ?? ''), true)) {
+			null !== $uri->getScheme() ||
+			null !== $uri->getHost() ||
+			null !== $uri->getRawQuery() ||
+			null !== $uri->getRawFragment() ||
+			in_array('..', explode('/', $uri->getPath()), true)) {
 			throw new \InvalidArgumentException('Business API paths must be relative /api routes.');
 		}
 
@@ -327,20 +329,11 @@ final readonly class BusinessApiClient
 
 	private function assertBaseUrl(string $baseUrl): void
 	{
-		$parts = parse_url(trim($baseUrl));
-		$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
-		if (!is_array($parts) ||
-			!in_array($scheme, ['https', 'http'], true) ||
-			!isset($parts['host']) ||
-			'' === $parts['host'] ||
-			isset($parts['user']) ||
-			isset($parts['pass']) ||
-			isset($parts['query']) ||
-			isset($parts['fragment']) ||
-			isset($parts['path']) && '' !== trim($parts['path'], '/')) {
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($baseUrl, ['https', 'http'], allowCredentials: false, allowQuery: false, allowFragment: false);
+		if (null === $parsed || '' !== trim($parsed->getPath(), '/')) {
 			throw new \InvalidArgumentException('INTERNAL_API_BASE_URL must be an HTTP(S) origin without credentials, path, query, or fragment.');
 		}
-		if ('http' === $scheme && 'prod' === $this->environment) {
+		if ('http' === $parsed->getScheme() && 'prod' === $this->environment) {
 			throw new \InvalidArgumentException('INTERNAL_API_BASE_URL must use HTTPS in production.');
 		}
 	}

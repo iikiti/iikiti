@@ -261,9 +261,9 @@ class AuditSubscriber
 
 	private function getShortType(object $entity, ?string $realClass = null): string
 	{
-		$parts = explode('\\', $realClass ?? get_class($entity));
+		$parts = explode('\\', $realClass ?? $entity::class);
 
-		return end($parts);
+		return array_last($parts);
 	}
 
 	/**

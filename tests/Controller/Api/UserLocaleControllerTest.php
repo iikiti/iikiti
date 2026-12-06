@@ -21,7 +21,7 @@ final class UserLocaleControllerTest extends TestCase
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->expects(self::once())->method('flush');
 
-		$response = (new UserLocaleController($entityManager, $security))->save(
+		$response = new UserLocaleController($entityManager, $security)->save(
 			Request::create('/api/user/locale', 'POST', [], [], [], [], '{"locale":"fr-ca"}'),
 		);
 
@@ -37,7 +37,7 @@ final class UserLocaleControllerTest extends TestCase
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->expects(self::never())->method('flush');
 
-		$response = (new UserLocaleController($entityManager, $security))->save(
+		$response = new UserLocaleController($entityManager, $security)->save(
 			Request::create('/api/user/locale', 'POST', [], [], [], [], '{"locale":"en_US"}'),
 		);
 
@@ -51,7 +51,7 @@ final class UserLocaleControllerTest extends TestCase
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->expects(self::never())->method('flush');
 
-		$response = (new UserLocaleController($entityManager, $security))->save(
+		$response = new UserLocaleController($entityManager, $security)->save(
 			Request::create('/api/user/locale', 'POST', [], [], [], [], '{"locale":"en-GB"}'),
 		);
 

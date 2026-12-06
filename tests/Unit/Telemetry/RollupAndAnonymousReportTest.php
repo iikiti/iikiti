@@ -47,7 +47,7 @@ final class RollupAndAnonymousReportTest extends TestCase
 
 	public function testAnonymousReportBuilderIsolatesFaultyContributorsAndSanitizesPii(): void
 	{
-		$settings = (new TelemetrySettings())->
+		$settings = new TelemetrySettings()->
 			setInstallId('11111111-2222-4333-8444-555555555555')->
 			setAnonymousReportEnabled(true)->
 			setReportCadence(TelemetrySettings::CADENCE_DAILY);
@@ -119,7 +119,7 @@ final class RollupAndAnonymousReportTest extends TestCase
 
 	public function testAnonymousReportSenderSkipsGracefullyWhenEndpointUnsetAndSendsWhenSet(): void
 	{
-		$settings = (new TelemetrySettings())->
+		$settings = new TelemetrySettings()->
 			setInstallId('11111111-2222-4333-8444-555555555555')->
 			setAnonymousReportEnabled(true)->
 			setReportCadence(TelemetrySettings::CADENCE_DAILY);

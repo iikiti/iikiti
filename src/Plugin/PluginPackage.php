@@ -34,7 +34,7 @@ final readonly class PluginPackage
 			'signature' => $this->signature,
 			'signed_by' => $this->signedBy,
 			'state' => $this->state->value,
-			'installed_at' => $installedAt ?? (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM),
+			'installed_at' => $installedAt ?? new \DateTimeImmutable()->format(\DateTimeInterface::ATOM),
 		];
 	}
 }

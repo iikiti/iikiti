@@ -80,16 +80,16 @@ final class StoredIconSet implements IconSet
 		$colour = htmlspecialchars($color, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 		$class = 'iikiti-icon iikiti-icon--'.htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-		$document = new \DOMDocument();
-		$previous = libxml_use_internal_errors(true);
-		$loaded = $document->loadXML($svg, LIBXML_NONET | LIBXML_NOBLANKS);
-		libxml_clear_errors();
-		libxml_use_internal_errors($previous);
-		if (!$loaded || null === $document->documentElement) {
+		try {
+			$document = \Dom\XMLDocument::createFromString($svg, LIBXML_NONET | LIBXML_NOBLANKS | LIBXML_NOERROR);
+		} catch (\DOMException|\ValueError) {
 			return '';
 		}
 
 		$root = $document->documentElement;
+		if (null === $root) {
+			return '';
+		}
 		$root->setAttribute('width', $dimension);
 		$root->setAttribute('height', $dimension);
 		$root->setAttribute('stroke', $colour);
@@ -98,9 +98,9 @@ final class StoredIconSet implements IconSet
 		$root->setAttribute('focusable', 'false');
 		$root->setAttribute('class', $class);
 
-		$xml = $document->saveXML($root);
+		$xml = $document->saveXml($root);
 
-		return false !== $xml ? $xml : '';
+		return is_string($xml) ? $xml : '';
 	}
 
 	/** @return array<string, string> */

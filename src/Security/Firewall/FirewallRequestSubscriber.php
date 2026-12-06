@@ -200,7 +200,7 @@ final readonly class FirewallRequestSubscriber
 			siteId: $siteId,
 		);
 		$decisions = $services->rateLimiter->evaluate($this->rateLimitsFor($policy, $bot), 'pre_auth', $rlContext);
-		$last = [] === $decisions ? null : $decisions[array_key_last($decisions)];
+		$last = array_last($decisions);
 		$request->attributes->set(self::RATE_LIMIT_ATTRIBUTE, $last);
 		$metadata['rate_limit'] = null === $last ? null : ['rule' => $last->ruleId, 'accepted' => $last->accepted];
 
@@ -208,9 +208,16 @@ final readonly class FirewallRequestSubscriber
 		if (null !== $rejected) {
 			$this->recordStrike($services, $clientIp, 'rate_limit', $dos, $siteId);
 			$this->denyStageOne(
-				$event, $request, $siteId, $clientIp,
+				$event,
+				$request,
+				$siteId,
+				$clientIp,
 				[new FirewallFinding($rejected->ruleId, 'Rate limit exceeded.', FirewallAction::Deny)],
-				$metadata, FirewallBlockReason::RateLimit, Response::HTTP_TOO_MANY_REQUESTS, 'Too many requests.', $rejected->toHeaders(),
+				$metadata,
+				FirewallBlockReason::RateLimit,
+				Response::HTTP_TOO_MANY_REQUESTS,
+				'Too many requests.',
+				$rejected->toHeaders(),
 			);
 
 			return null;
@@ -219,9 +226,15 @@ final readonly class FirewallRequestSubscriber
 		$slot = $services->anomalies->acquireConcurrencySlot($clientIp, $routeGroup, $dos, $siteId);
 		if ($slot->exceeded && 'enforce' === ($dos['concurrencyAction'] ?? 'report')) {
 			$this->denyStageOne(
-				$event, $request, $siteId, $clientIp,
+				$event,
+				$request,
+				$siteId,
+				$clientIp,
 				[new FirewallFinding('core:concurrency', 'Expensive route concurrency limit reached.', FirewallAction::Deny)],
-				$metadata, FirewallBlockReason::Concurrency, Response::HTTP_TOO_MANY_REQUESTS, 'Too many requests.',
+				$metadata,
+				FirewallBlockReason::Concurrency,
+				Response::HTTP_TOO_MANY_REQUESTS,
+				'Too many requests.',
 				['Retry-After' => (string) self::RETRY_AFTER_SECONDS],
 			);
 
@@ -258,9 +271,14 @@ final readonly class FirewallRequestSubscriber
 				'reason' => $exception->getMessage(),
 			]);
 			$this->dispatchSecurityEvent(
-				$request, $siteId, null,
+				$request,
+				$siteId,
+				null,
 				[new FirewallFinding('core:inspection-limit', 'Request could not be fully inspected.', FirewallAction::Deny)],
-				FirewallAction::Deny, [], null, FirewallBlockReason::InspectionLimit,
+				FirewallAction::Deny,
+				[],
+				null,
+				FirewallBlockReason::InspectionLimit,
 			);
 			$event->setResponse(new Response('Request could not be fully inspected.', Response::HTTP_REQUEST_ENTITY_TOO_LARGE));
 
@@ -273,9 +291,14 @@ final readonly class FirewallRequestSubscriber
 				'exception' => $exception,
 			]);
 			$this->dispatchSecurityEvent(
-				$request, $siteId, null,
+				$request,
+				$siteId,
+				null,
 				[new FirewallFinding('core:evaluation-failed', 'Firewall evaluation failed.', FirewallAction::Deny)],
-				FirewallAction::Deny, [], null, FirewallBlockReason::EvaluationFailed,
+				FirewallAction::Deny,
+				[],
+				null,
+				FirewallBlockReason::EvaluationFailed,
 			);
 			$event->setResponse(new Response('Request security inspection is unavailable.', Response::HTTP_SERVICE_UNAVAILABLE));
 
@@ -284,8 +307,13 @@ final readonly class FirewallRequestSubscriber
 
 		$stage = $this->stageMetadataFromRequest($request);
 		$this->dispatchSecurityEvent(
-			$request, $siteId, null,
-			$result->findings, $result->getAction(), $stage, $context->getSafeSummary(),
+			$request,
+			$siteId,
+			null,
+			$result->findings,
+			$result->getAction(),
+			$stage,
+			$context->getSafeSummary(),
 			FirewallAction::Deny === $result->getAction() ? FirewallBlockReason::Rule : null,
 		);
 

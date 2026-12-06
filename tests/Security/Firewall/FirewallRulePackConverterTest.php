@@ -30,7 +30,7 @@ final class FirewallRulePackConverterTest extends TestCase
 			]],
 		], JSON_THROW_ON_ERROR));
 		$registry = new FirewallConditionRegistry([new RequestMatchCondition()]);
-		$result = (new FirewallRuleEvaluator(new FirewallRuleValidator($registry), $registry))->evaluate(
+		$result = new FirewallRuleEvaluator(new FirewallRuleValidator($registry), $registry)->evaluate(
 			$rules,
 			new FirewallRequestContext(['uri' => [['name' => null, 'value' => '/search']]], 1, 'GET', '/search', '127.0.0.1'),
 		);
@@ -41,9 +41,9 @@ final class FirewallRulePackConverterTest extends TestCase
 	public function testConvertsSupportedSecLangRuleChainsAsAndGroups(): void
 	{
 		$rules = $this->createConverter()->convert('modsecurity-seclang', <<<'SECLANG'
-SecRule ARGS "@rx union\s+select" "id:942100,phase:2,deny,msg:'SQL injection',chain,t:none"
- SecRule REQUEST_HEADERS:User-Agent "@contains badbot" "t:lowercase"
-SECLANG);
+			SecRule ARGS "@rx union\s+select" "id:942100,phase:2,deny,msg:'SQL injection',chain,t:none"
+			 SecRule REQUEST_HEADERS:User-Agent "@contains badbot" "t:lowercase"
+			SECLANG);
 
 		self::assertCount(1, $rules);
 		self::assertSame('seclang:942100', $rules[0]['id']);
@@ -52,7 +52,7 @@ SECLANG);
 		self::assertCount(2, $rules[0]['conditions']['all']);
 
 		$registry = new FirewallConditionRegistry([new RequestMatchCondition()]);
-		$result = (new FirewallRuleEvaluator(new FirewallRuleValidator($registry), $registry))->evaluate(
+		$result = new FirewallRuleEvaluator(new FirewallRuleValidator($registry), $registry)->evaluate(
 			$rules,
 			new FirewallRequestContext(
 				[

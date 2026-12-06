@@ -24,7 +24,8 @@ use iikiti\CMS\State\Processor\FirewallIpRuleImportProcessor;
 			processor: FirewallIpRuleImportProcessor::class,
 			security: 'is_granted("ROLE_ADMIN")',
 		),
-	])]
+	]
+)]
 final class FirewallIpRuleImportResource
 {
 	/** @param list<array<string,mixed>> $items */

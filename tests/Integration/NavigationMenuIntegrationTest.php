@@ -214,7 +214,7 @@ final class NavigationMenuIntegrationTest extends KernelTestCase
 		self::assertContains('list_'.$siteId.'_menu', $resolved->cacheTags);
 
 		// CacheTagInvalidationResolver emits obj_<menuId> when a NavigationMenuItem changes.
-		$invalidation = (new CacheTagInvalidationResolver())->resolve([], [$item1], []);
+		$invalidation = new CacheTagInvalidationResolver()->resolve([], [$item1], []);
 		self::assertArrayHasKey($siteId, $invalidation['tagsBySite']);
 		self::assertContains('obj_'.(int) $menu->getId(), $invalidation['tagsBySite'][$siteId]);
 		self::assertContains('list_'.$siteId.'_menu', $invalidation['tagsBySite'][$siteId]);

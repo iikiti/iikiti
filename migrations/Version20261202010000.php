@@ -28,7 +28,7 @@ final class Version20261202010000 extends AbstractMigration
 			throw new \RuntimeException('Editorial publishing migrations require PostgreSQL.');
 		}
 
-		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$schemaName = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$states = $this->qualifiedTable($schemaName, 'content_publishing_states');
 		$definitions = $this->qualifiedTable($schemaName, 'workflow_definitions');
 		$versions = $this->qualifiedTable($schemaName, 'workflow_definition_versions');
@@ -72,7 +72,7 @@ final class Version20261202010000 extends AbstractMigration
 
 	public function down(Schema $schema): void
 	{
-		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$schemaName = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$states = $this->qualifiedTable($schemaName, 'content_publishing_states');
 
 		$this->addSql(sprintf('ALTER TABLE %s DROP COLUMN IF EXISTS schedule_claimed_until', $states));

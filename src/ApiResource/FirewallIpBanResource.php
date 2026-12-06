@@ -52,7 +52,8 @@ use iikiti\CMS\State\Provider\FirewallIpBanProvider;
 			processor: FirewallIpBanDeleteProcessor::class,
 			security: 'is_granted("ROLE_SITE_MANAGER")',
 		),
-	])]
+	]
+)]
 final class FirewallIpBanResource
 {
 	public function __construct(

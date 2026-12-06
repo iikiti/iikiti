@@ -18,7 +18,7 @@ final readonly class FirewallRulePackConverter
 	{
 		$rules = match ($format) {
 			'iikiti-json-v1' => $this->convertJson($payload),
-			'modsecurity-seclang' => (new SecLangRuleConverter())->convert($payload),
+			'modsecurity-seclang' => new SecLangRuleConverter()->convert($payload),
 			default => throw new \InvalidArgumentException(sprintf('Unsupported firewall pack format "%s".', $format)),
 		};
 
@@ -119,7 +119,7 @@ final class SecLangRuleConverter
 	private function assertParserRecognizesRuleIds(string $source, array $rules): void
 	{
 		$parsedIds = [];
-		foreach ((new Parser())->parse($source) as $group) {
+		foreach (new Parser()->parse($source) as $group) {
 			if (!is_array($group)) {
 				continue;
 			}

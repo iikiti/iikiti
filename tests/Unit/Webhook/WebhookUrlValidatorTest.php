@@ -25,7 +25,7 @@ final class WebhookUrlValidatorTest extends TestCase
 		$validator = new WebhookUrlValidator(false, false, static fn (): array => ['93.184.216.34']);
 
 		$this->expectException(\InvalidArgumentException::class);
-		$validator->validateUrl('http://hooks.example.com/iikiti');
+		(void) $validator->validateUrl('http://hooks.example.com/iikiti');
 	}
 
 	public function testRejectsPrivateAndLoopbackAndCgnatIps(): void
@@ -33,7 +33,7 @@ final class WebhookUrlValidatorTest extends TestCase
 		foreach (['127.0.0.1', '10.0.0.5', '169.254.169.254', '100.64.0.1', '::1', 'fc00::1'] as $ip) {
 			$validator = new WebhookUrlValidator(false, false, static fn (): array => [$ip]);
 			try {
-				$validator->validateUrl('https://hooks.example.com/cb');
+				(void) $validator->validateUrl('https://hooks.example.com/cb');
 				self::fail(sprintf('Expected IP %s to be rejected.', $ip));
 			} catch (\InvalidArgumentException) {
 				$this->addToAssertionCount(1);
@@ -46,7 +46,7 @@ final class WebhookUrlValidatorTest extends TestCase
 		$validator = new WebhookUrlValidator(false, true);
 
 		$this->expectException(\InvalidArgumentException::class);
-		$validator->validateUrl('https://user:pass@hooks.example.com/cb');
+		(void) $validator->validateUrl('https://user:pass@hooks.example.com/cb');
 	}
 
 	public function testValidatesCustomHeadersCaseInsensitivelyAndBlocksCrlf(): void
@@ -61,7 +61,7 @@ final class WebhookUrlValidatorTest extends TestCase
 			['X-Inject' => "ok\r\nX-Evil: 1"],
 		] as $bad) {
 			try {
-				$validator->validateCustomHeaders($bad);
+				(void) $validator->validateCustomHeaders($bad);
 				self::fail('Expected invalid header to be rejected.');
 			} catch (\InvalidArgumentException) {
 				$this->addToAssertionCount(1);

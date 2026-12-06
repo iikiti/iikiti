@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\AiAuthoring\Service;
 
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Immutable configuration value object and SSRF endpoint validator for the
@@ -189,16 +191,13 @@ final readonly class AiAuthoringConfig
 		bool $resolveDns = true,
 		bool $allowLoopbackHttp = false,
 	): array {
-		$parts = parse_url($url);
-		if (!is_array($parts)) {
-			throw new \InvalidArgumentException(sprintf('Invalid %s URL.', $label));
-		}
-
-		$scheme = strtolower($parts['scheme'] ?? '');
-		$host = strtolower($parts['host'] ?? '');
-		if ('' === $host || isset($parts['user']) || isset($parts['pass'])) {
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, ['http', 'https'], allowCredentials: false);
+		if (null === $parsed) {
 			throw new \InvalidArgumentException(sprintf('Invalid %s URL host or credentials.', $label));
 		}
+
+		$scheme = $parsed->getScheme();
+		$host = UriHelper::extractNormalizedHost($parsed->toAsciiString(), stripIpv6Brackets: true, stripTrailingDot: true) ?? '';
 
 		$allowPrivate = self::isPrivateEndpointsAllowed();
 		$isLoopbackHost = self::isLoopbackHost($host);
@@ -279,9 +278,11 @@ final readonly class AiAuthoringConfig
 
 	private static function isLoopbackHost(string $host): bool
 	{
-		$clean = trim(strtolower($host), '[]');
+		$clean = rtrim(trim(strtolower($host), '[]'), '.');
 
-		return in_array($clean, ['localhost', '127.0.0.1', '::1'], true) || str_starts_with($clean, '127.');
+		return in_array($clean, ['localhost', '127.0.0.1', '::1'], true) ||
+			str_ends_with($clean, '.localhost') ||
+			str_starts_with($clean, '127.');
 	}
 
 	private static function assertIpAllowed(string $ip, string $label, bool $allowPrivate, bool $allowLoopbackHttp): void
@@ -289,10 +290,21 @@ final readonly class AiAuthoringConfig
 		if ($allowPrivate) {
 			return;
 		}
-		if ($allowLoopbackHttp && self::isLoopbackHost($ip)) {
+		$normalized = strtolower(trim($ip, '[]'));
+		$packed = @inet_pton($normalized);
+		if (is_string($packed) && 16 === strlen($packed) && "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff" === substr($packed, 0, 12)) {
+			$unwrapped = @inet_ntop(substr($packed, 12, 4));
+			if (is_string($unwrapped)) {
+				$normalized = $unwrapped;
+			}
+		}
+		if ($allowLoopbackHttp && self::isLoopbackHost($normalized)) {
 			return;
 		}
-		if (false === filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+		if (
+			false === filter_var($normalized, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) ||
+			IpUtils::checkIp($normalized, IpUtils::PRIVATE_SUBNETS)
+		) {
 			throw new \InvalidArgumentException(sprintf('%s URL resolves to a disallowed private or reserved IP address.', ucfirst($label)));
 		}
 	}

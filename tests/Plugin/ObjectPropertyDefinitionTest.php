@@ -64,7 +64,7 @@ final class ObjectPropertyDefinitionTest extends TestCase
 		$duplicateProvider->method('getObjectPropertyDefinitions')->willReturn([$definition]);
 
 		$this->expectException(\LogicException::class);
-		(new ObjectPropertyDefinitionRegistry([$provider, $duplicateProvider]))->all();
+		new ObjectPropertyDefinitionRegistry([$provider, $duplicateProvider])->all();
 	}
 
 	public function testObjectSpecificDefinitionTakesPrecedenceOverCoreWildcard(): void
@@ -97,7 +97,7 @@ final class ObjectPropertyDefinitionTest extends TestCase
 		$registry = new ObjectPropertyDefinitionRegistry([$provider]);
 		$validator = new ObjectPropertyValueValidator($registry);
 		$object = new DbObject();
-		(new \ReflectionProperty(DbObject::class, 'type'))->setValue($object, 'Page');
+		new \ReflectionProperty(DbObject::class, 'type')->setValue($object, 'Page');
 		$property = new ObjectProperty();
 		$property->setName('title');
 		$property->setValue(LocalizedValue::fromSegments([
@@ -130,7 +130,7 @@ final class ObjectPropertyDefinitionTest extends TestCase
 		$provider->method('getObjectPropertyDefinitions')->willReturn([$definition]);
 		$validator = new ObjectPropertyValueValidator(new ObjectPropertyDefinitionRegistry([$provider]));
 		$object = new DbObject();
-		(new \ReflectionProperty(DbObject::class, 'type'))->setValue($object, 'page');
+		new \ReflectionProperty(DbObject::class, 'type')->setValue($object, 'page');
 		$object->setLocaleSettings('en', null, ['en']);
 		$property = new ObjectProperty();
 		$property->setName('title');

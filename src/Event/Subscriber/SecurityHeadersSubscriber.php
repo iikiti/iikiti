@@ -21,7 +21,8 @@ final readonly class SecurityHeadersSubscriber implements EventSubscriberInterfa
 		private RemoteResponseHeaderResolver $remote,
 		private ResponseHeaderApplicator $applicator,
 		private LoggerInterface $logger,
-		#[Autowire('%application_role%')] private string $applicationRole,
+		#[Autowire('%application_role%')]
+		private string $applicationRole,
 	) {
 	}
 

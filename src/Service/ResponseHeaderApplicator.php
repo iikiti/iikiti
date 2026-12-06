@@ -31,7 +31,8 @@ final readonly class ResponseHeaderApplicator
 
 	public function __construct(
 		private SecurityHeaderPolicy $security,
-		#[Autowire('%iikiti_security_headers%')] private string $envMode,
+		#[Autowire('%iikiti_security_headers%')]
+		private string $envMode,
 		?CspNonceProvider $nonces = null,
 		?CspHashModeProcessor $cspHashMode = null,
 	) {

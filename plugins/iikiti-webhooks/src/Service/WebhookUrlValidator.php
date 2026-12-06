@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Webhooks\Service;
 
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\IpUtils;
 
@@ -50,6 +51,7 @@ final readonly class WebhookUrlValidator
 	) {
 	}
 
+	#[\NoDiscard]
 	public function validateUrl(string $url): string
 	{
 		$trimmed = trim($url);
@@ -60,29 +62,18 @@ final readonly class WebhookUrlValidator
 			throw new \InvalidArgumentException('Webhook URL must not contain control characters.');
 		}
 
-		$parts = parse_url($trimmed);
-		if (!is_array($parts) || !isset($parts['scheme'], $parts['host']) || '' === $parts['host']) {
-			throw new \InvalidArgumentException('Webhook URL must be a valid absolute URL.');
+		$allowedSchemes = $this->allowHttp ? ['https', 'http'] : ['https'];
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($trimmed, $allowedSchemes, allowCredentials: false, allowFragment: false, maxLength: self::MAX_URL_LENGTH);
+		if (null === $parsed) {
+			throw new \InvalidArgumentException('Webhook URL must be a valid credential-free '.($this->allowHttp ? 'http(s)://' : 'https://').' URL without a fragment.');
 		}
 
-		$scheme = strtolower($parts['scheme']);
-		if ('https' !== $scheme && !($this->allowHttp && 'http' === $scheme)) {
-			throw new \InvalidArgumentException('Webhook URL must use the https:// scheme.');
-		}
-
-		if (isset($parts['user']) || isset($parts['pass'])) {
-			throw new \InvalidArgumentException('Webhook URL must not contain embedded credentials.');
-		}
-		if (isset($parts['fragment'])) {
-			throw new \InvalidArgumentException('Webhook URL must not contain a fragment.');
-		}
-
-		$host = strtolower(trim($parts['host'], '[]'));
+		$host = UriHelper::extractNormalizedHost($parsed->toAsciiString(), stripIpv6Brackets: true, stripTrailingDot: true) ?? '';
 		if (!$this->allowPrivateNetwork) {
 			$this->assertPublicHost($host);
 		}
 
-		return $trimmed;
+		return $parsed->toAsciiString();
 	}
 
 	/**
@@ -92,6 +83,7 @@ final readonly class WebhookUrlValidator
 	 *
 	 * @return array<string,string>
 	 */
+	#[\NoDiscard]
 	public function validateCustomHeaders(array $headers): array
 	{
 		if (count($headers) > self::MAX_CUSTOM_HEADERS) {
@@ -184,14 +176,23 @@ final readonly class WebhookUrlValidator
 
 	private function assertPublicIp(string $ip): void
 	{
-		$public = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
-		if (false === $public || IpUtils::checkIp($ip, IpUtils::PRIVATE_SUBNETS)) {
+		$normalized = strtolower(trim($ip, '[]'));
+		$packed = @inet_pton($normalized);
+		if (is_string($packed) && 16 === strlen($packed) && "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff" === substr($packed, 0, 12)) {
+			$unwrapped = @inet_ntop(substr($packed, 12, 4));
+			if (is_string($unwrapped)) {
+				$normalized = $unwrapped;
+			}
+		}
+
+		$public = filter_var($normalized, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+		if (false === $public || IpUtils::checkIp($normalized, IpUtils::PRIVATE_SUBNETS)) {
 			throw new \InvalidArgumentException('Webhook target resolves to a private, loopback, or reserved IP address.');
 		}
 
 		// Explicitly reject CGNAT (100.64.0.0/10) which PHP's FILTER_FLAG_NO_PRIV_RANGE does not always filter.
-		if (false !== filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-			$long = ip2long($ip);
+		if (false !== filter_var($normalized, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+			$long = ip2long($normalized);
 			if (false !== $long && ($long & 0xFFC00000) === 0x64400000) {
 				throw new \InvalidArgumentException('Webhook target resolves to a shared CGNAT IP address.');
 			}

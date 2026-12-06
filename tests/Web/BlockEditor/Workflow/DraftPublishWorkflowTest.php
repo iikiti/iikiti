@@ -20,9 +20,9 @@ final class DraftPublishWorkflowTest extends TestCase
 	{
 		$t = new Template();
 		$t->setSiteId(1);
-		$ref = (new \ReflectionClass(DbObject::class))->getProperty('properties');
+		$ref = new \ReflectionClass(DbObject::class)->getProperty('properties');
 		$ref->setValue($t, new ArrayCollection());
-		$idProp = (new \ReflectionClass(DbObject::class))->getProperty('id');
+		$idProp = new \ReflectionClass(DbObject::class)->getProperty('id');
 		$idProp->setValue($t, $id);
 
 		return $t;

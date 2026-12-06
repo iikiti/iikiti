@@ -134,7 +134,7 @@ final class SudoModeAndLogoutTest extends TestCase
 
 		$existing = new ApiToken();
 		$existing->setToken(ApiToken::TOKEN_PREFIX.str_repeat('a', 64));
-		$existing->setExpiresAt((new \DateTimeImmutable())->modify('+30 minutes'));
+		$existing->setExpiresAt(new \DateTimeImmutable()->modify('+30 minutes'));
 		$existing->setAuthenticationProofs([AuthenticationMethod::PASSWORD => 1_700_000_100]);
 
 		$repo = self::createStub(ApiTokenRepository::class);

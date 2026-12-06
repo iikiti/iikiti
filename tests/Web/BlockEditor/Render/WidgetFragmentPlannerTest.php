@@ -146,9 +146,9 @@ final class WidgetFragmentPlannerTest extends TestCase
 		$context = new BlockRenderContext(editorMode: false);
 		$revision = str_repeat('r', 64);
 		$registry = new BlockTypeRegistry([new CoreBlockTypeProvider()]);
-		$first = (new WidgetFragmentPlanner($registry, str_repeat('a', 32)))->plan($roots, $context, $revision, 10);
-		$again = (new WidgetFragmentPlanner($registry, str_repeat('a', 32)))->plan($roots, $context, $revision, 10);
-		$rotated = (new WidgetFragmentPlanner($registry, str_repeat('b', 32)))->plan($roots, $context, $revision, 10);
+		$first = new WidgetFragmentPlanner($registry, str_repeat('a', 32))->plan($roots, $context, $revision, 10);
+		$again = new WidgetFragmentPlanner($registry, str_repeat('a', 32))->plan($roots, $context, $revision, 10);
+		$rotated = new WidgetFragmentPlanner($registry, str_repeat('b', 32))->plan($roots, $context, $revision, 10);
 
 		self::assertSame(array_column($first->descriptors(), 'id'), array_column($again->descriptors(), 'id'));
 		self::assertNotSame(array_column($first->descriptors(), 'id'), array_column($rotated->descriptors(), 'id'));

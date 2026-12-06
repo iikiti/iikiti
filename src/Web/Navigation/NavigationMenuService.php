@@ -649,7 +649,7 @@ final readonly class NavigationMenuService
 			return 'taxonomy';
 		}
 
-		return strtolower((new \ReflectionClass($target))->getShortName());
+		return strtolower(new \ReflectionClass($target)->getShortName());
 	}
 
 	/**

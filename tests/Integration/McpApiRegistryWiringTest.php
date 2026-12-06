@@ -26,9 +26,9 @@ final class McpApiRegistryWiringTest extends KernelTestCase
 	protected function setUp(): void
 	{
 		parent::setUp();
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
 	}
 
 	public function testAllCallerFacingApiRoutesAppearBehindOnePaginatedCatalog(): void

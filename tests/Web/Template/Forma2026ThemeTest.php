@@ -69,8 +69,8 @@ final class Forma2026ThemeTest extends TestCase
 		self::assertStringContainsString('@media (prefers-reduced-motion: reduce)', $css);
 		self::assertStringContainsString('@media (forced-colors: active)', $css);
 
-		(new PluginLoader(dirname(__DIR__, 3), new PluginValidator()))->discover();
-		$styles = (new ThemeStylesFragment())->render(new \iikiti\CMS\Web\Fragment\FragmentContext(null, 'en'));
+		new PluginLoader(dirname(__DIR__, 3), new PluginValidator())->discover();
+		$styles = new ThemeStylesFragment()->render(new \iikiti\CMS\Web\Fragment\FragmentContext(null, 'en'));
 		self::assertSame('', $styles->html);
 		self::assertSame('forma-2026.theme-styles', $styles->styles[0]['id']);
 		self::assertSame($css, $styles->styles[0]['css']);
@@ -100,7 +100,7 @@ final class Forma2026ThemeTest extends TestCase
 			self::assertStringNotContainsString('/srv/private/secret.php', $html);
 		}
 
-		$response = (new HttpErrorPageRenderer($twig))->render(500);
+		$response = new HttpErrorPageRenderer($twig)->render(500);
 		self::assertSame(500, $response->getStatusCode());
 		self::assertStringContainsString('Something went wrong', (string) $response->getContent());
 		self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));

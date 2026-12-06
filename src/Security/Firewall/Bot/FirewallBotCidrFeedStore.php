@@ -69,7 +69,7 @@ final readonly class FirewallBotCidrFeedStore
 		$payload = json_encode([
 			'schemaVersion' => 1,
 			'source' => $sourceKey,
-			'updatedAt' => (new \DateTimeImmutable())->format(DATE_ATOM),
+			'updatedAt' => new \DateTimeImmutable()->format(DATE_ATOM),
 			'cidrs' => $normalized,
 		], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 

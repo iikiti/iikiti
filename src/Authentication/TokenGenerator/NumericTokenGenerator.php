@@ -62,8 +62,10 @@ abstract class NumericTokenGenerator extends AbstractSimpleTokenGenerator
 	}
 
 	public function validate(
-		#[\SensitiveParameter] int|string $requestToken,
-		#[\SensitiveParameter] int|string $storedToken,
+		#[\SensitiveParameter]
+		int|string $requestToken,
+		#[\SensitiveParameter]
+		int|string $storedToken,
 	): ConstraintViolationListInterface {
 		$validator = Validation::createValidator();
 		$intConstraint = new Type('int', 'The token must be an integer.');

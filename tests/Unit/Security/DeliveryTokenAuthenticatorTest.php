@@ -29,12 +29,12 @@ final class DeliveryTokenAuthenticatorTest extends TestCase
 	public function testSupportsBearerDeliveryTokenAndScopesPathsAndMethods(): void
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, '7');
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, '7');
 		SiteRegistry::pushSite($site);
 
 		$raw = 'dlv_test_token_123';
 		$tokenEntity = new DeliveryToken();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($tokenEntity, '99');
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($tokenEntity, '99');
 		$tokenEntity->setSiteId('7');
 		$tokenEntity->setTokenHash(hash('sha256', $raw));
 

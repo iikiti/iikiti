@@ -39,9 +39,9 @@ final class EditorAssetControllerTest extends TestCase
 {
 	protected function tearDown(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
 
 		parent::tearDown();
 	}
@@ -133,7 +133,7 @@ final class EditorAssetControllerTest extends TestCase
 	{
 		$site = $this->pushCurrentSite(10);
 		$user = new User();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($user, 1);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($user, 1);
 
 		$tmpFile = tempnam(sys_get_temp_dir(), 'iikiti_editor_upload_');
 		self::assertIsString($tmpFile);
@@ -146,7 +146,7 @@ final class EditorAssetControllerTest extends TestCase
 			$em = $this->createMock(EntityManagerInterface::class);
 			$em->expects(self::atLeastOnce())->method('persist')->willReturnCallback(static function (object $entity) use (&$persistedAsset): void {
 				if ($entity instanceof UploadedDigitalAsset) {
-					(new \ReflectionProperty(DbObject::class, 'id'))->setValue($entity, 77);
+					new \ReflectionProperty(DbObject::class, 'id')->setValue($entity, 77);
 					$persistedAsset = $entity;
 				}
 			});
@@ -164,9 +164,9 @@ final class EditorAssetControllerTest extends TestCase
 				willReturnCallback(static fn (object $m): Envelope => new Envelope($m));
 
 			$tag3 = new DigitalAssetTag('Tag 3');
-			(new \ReflectionProperty(DbObject::class, 'id'))->setValue($tag3, 3);
+			new \ReflectionProperty(DbObject::class, 'id')->setValue($tag3, 3);
 			$tag4 = new DigitalAssetTag('Tag 4');
-			(new \ReflectionProperty(DbObject::class, 'id'))->setValue($tag4, 4);
+			new \ReflectionProperty(DbObject::class, 'id')->setValue($tag4, 4);
 			$tags = self::createStub(DigitalAssetTagRepository::class);
 			$tags->method('findByIds')->willReturn([$tag3, $tag4]);
 
@@ -180,7 +180,7 @@ final class EditorAssetControllerTest extends TestCase
 				$em,
 				self::createStub(DigitalAssetVariantRepository::class),
 				$siteRepo,
-				(new \ReflectionClass(SiteRegistry::class))->newInstanceWithoutConstructor(),
+				new \ReflectionClass(SiteRegistry::class)->newInstanceWithoutConstructor(),
 				new DigitalAssetAccessPolicy($siteRepo, $hierarchy),
 				$storage,
 				$bus,
@@ -210,9 +210,9 @@ final class EditorAssetControllerTest extends TestCase
 	private function pushCurrentSite(int $id): Site
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, $id);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, $id);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
 		SiteRegistry::pushSite($site);
 
 		return $site;
@@ -221,7 +221,7 @@ final class EditorAssetControllerTest extends TestCase
 	private function makeAsset(int $id, string $title, string $mimeType, Site $site): UploadedDigitalAsset
 	{
 		$asset = new UploadedDigitalAsset($title, $mimeType, str_repeat('a', 64));
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($asset, $id);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($asset, $id);
 		$asset->setVisibility('public');
 		$asset->setAccessSites([$site]);
 		$asset->setWidth(1200)->setHeight(630);

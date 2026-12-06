@@ -10,6 +10,7 @@ use iikiti\CMS\Consent\ConsentCategory;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\ConsentManagement\Auditor\ConsentLeakAuditorService;
 use iikiti\Extension\ConsentManagement\Entity\ConsentGroup;
 use iikiti\Extension\ConsentManagement\Entity\ConsentGroupSite;
@@ -91,10 +92,7 @@ final class ConsentAdminApiController extends AbstractController
 
 		$policyUrl = null;
 		if (is_string($data['privacyPolicyUrl'] ?? null)) {
-			$u = trim($data['privacyPolicyUrl']);
-			if (str_starts_with($u, 'https://') || str_starts_with($u, '/')) {
-				$policyUrl = substr($u, 0, 512);
-			}
+			$policyUrl = UriHelper::sanitizeWebUrl($data['privacyPolicyUrl'], ['https'], allowRootRelative: true, maxLength: 512);
 		}
 
 		// Always scope to current site's group (prevent arbitrary cross-tenant consentGroupId).
@@ -246,7 +244,7 @@ final class ConsentAdminApiController extends AbstractController
 			siteId: $siteId,
 		);
 
-		return new JsonResponse(['exportedAt' => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM), 'items' => $payload]);
+		return new JsonResponse(['exportedAt' => new \DateTimeImmutable()->format(\DateTimeInterface::ATOM), 'items' => $payload]);
 	}
 
 	#[Route('/api/admin/privacy/leak-audit/scan', name: 'api_admin_privacy_leak_scan', methods: ['POST'])]

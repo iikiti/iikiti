@@ -37,7 +37,7 @@ final readonly class WorkflowGraph
 	public function toValidatedDefinition(string $name): Definition
 	{
 		$definition = $this->toDefinition();
-		(new WorkflowValidator())->validate($definition, $name);
+		new WorkflowValidator()->validate($definition, $name);
 
 		return $definition;
 	}

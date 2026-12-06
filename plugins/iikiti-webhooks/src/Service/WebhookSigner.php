@@ -26,6 +26,7 @@ final readonly class WebhookSigner
 		int $timestamp,
 		string $rawBody,
 		string $eventType,
+		#[\SensitiveParameter]
 		array $secrets,
 	): array {
 		if ([] === $secrets) {
@@ -55,6 +56,7 @@ final readonly class WebhookSigner
 		string $webhookId,
 		string $webhookTimestamp,
 		string $signatureHeader,
+		#[\SensitiveParameter]
 		string $secret,
 		int $toleranceSeconds = self::DEFAULT_TOLERANCE_SECONDS,
 		?int $now = null,
@@ -82,7 +84,7 @@ final readonly class WebhookSigner
 		return false;
 	}
 
-	private function signSingle(string $deliveryUuid, int $timestamp, string $rawBody, string $secret): string
+	private function signSingle(string $deliveryUuid, int $timestamp, string $rawBody, #[\SensitiveParameter] string $secret): string
 	{
 		$rawKey = $this->decodeSecretKey($secret);
 		try {
@@ -95,7 +97,7 @@ final readonly class WebhookSigner
 		}
 	}
 
-	private function decodeSecretKey(string $secret): string
+	private function decodeSecretKey(#[\SensitiveParameter] string $secret): string
 	{
 		$encoded = str_starts_with($secret, WebhookSecretStore::SECRET_PREFIX) ?
 			substr($secret, strlen(WebhookSecretStore::SECRET_PREFIX)) :

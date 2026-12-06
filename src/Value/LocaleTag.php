@@ -148,7 +148,7 @@ final readonly class LocaleTag implements \Stringable
 
 		while (count($parts) > 1) {
 			array_pop($parts);
-			if (1 === strlen(end($parts))) {
+			if (1 === strlen(array_last($parts))) {
 				array_pop($parts);
 			}
 			$chain[] = implode('-', $parts);
@@ -167,6 +167,17 @@ final readonly class LocaleTag implements \Stringable
 		$canonical = \Locale::canonicalize(str_replace('-', '_', $this->tag));
 
 		return '' !== $canonical ? $canonical : 'und';
+	}
+
+	public function isRightToLeft(): bool
+	{
+		return \Locale::isRightToLeft($this->toIcuLocale());
+	}
+
+	/** @return 'ltr'|'rtl' */
+	public function getTextDirection(): string
+	{
+		return $this->isRightToLeft() ? 'rtl' : 'ltr';
 	}
 
 	public function __toString(): string

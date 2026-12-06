@@ -40,7 +40,7 @@ final class ColumnTest extends TestCase
 
 	public function testCarriesNoParameters(): void
 	{
-		self::assertTrue((new Column('id'))->getParameters()->isEmpty());
+		self::assertTrue(new Column('id')->getParameters()->isEmpty());
 	}
 
 	#[DataProvider('invalidIdentifiers')]

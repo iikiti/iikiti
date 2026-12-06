@@ -34,7 +34,7 @@ final readonly class LocalizedPropertyResolver
 			return null;
 		}
 
-		$objectType = $object->getType() ?? strtolower((new \ReflectionClass($object))->getShortName());
+		$objectType = $object->getType() ?? strtolower(new \ReflectionClass($object)->getShortName());
 		$propertyName = $property->getName();
 		$definition = $this->definitions->get($objectType, $propertyName) ??
 			$this->definitions->get($object::class, $propertyName);

@@ -8,6 +8,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Uri\Rfc3986\Uri;
 
 /**
  * Streams audit log entries in CSV or NDJSON format using keyset pagination
@@ -196,7 +197,7 @@ class AuditLogExporter
 		$this->ensureTmpDir();
 		$this->sweepStaleTempFiles();
 
-		$timestamp = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Ymd-His');
+		$timestamp = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format('Ymd-His');
 		$nonce = bin2hex(random_bytes(8));
 		$ext = self::FORMAT_CSV === $format ? 'csv' : 'ndjson';
 		$dataFileName = sprintf('audit-log-%s.%s', $timestamp, $ext);
@@ -206,7 +207,7 @@ class AuditLogExporter
 		if (false === $fh) {
 			throw new \RuntimeException('Unable to create temporary audit export file.');
 		}
-		@chmod($tmpDataPath, 0600);
+		@chmod($tmpDataPath, 0o600);
 
 		try {
 			$stats = $this->exportToStream($filter, $format, $fh, $maxRows, $maxBytes);
@@ -232,7 +233,7 @@ class AuditLogExporter
 		$tarGzPath = $this->exportTmpDir.'/'.$nonce.'-'.$bundleName;
 		try {
 			$this->createTarGzBundle($tarGzPath, $dataFileName, $tmpDataPath, json_encode($manifest, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
-			@chmod($tarGzPath, 0600);
+			@chmod($tarGzPath, 0o600);
 		} finally {
 			@unlink($tmpDataPath);
 		}
@@ -260,7 +261,7 @@ class AuditLogExporter
 	): array {
 		return [
 			'schemaVersion' => '1.0',
-			'exportedAt' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format(\DateTimeInterface::ATOM),
+			'exportedAt' => new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM),
 			'exportedBy' => $exportedBy,
 			'siteId' => $filter->siteId,
 			'format' => $format,
@@ -310,12 +311,13 @@ class AuditLogExporter
 		if (null === $uri || '' === $uri) {
 			return $uri;
 		}
-		$parts = parse_url($uri);
-		if (!\is_array($parts) || !isset($parts['query'])) {
+		$parsed = Uri::parse($uri);
+		$rawQuery = $parsed?->getRawQuery();
+		if (null === $parsed || null === $rawQuery) {
 			return $uri;
 		}
 
-		parse_str($parts['query'], $query);
+		parse_str($rawQuery, $query);
 		$changed = false;
 		foreach ($query as $k => $v) {
 			if (1 === preg_match(self::SECRET_KEY_REGEX, (string) $k)) {
@@ -327,9 +329,7 @@ class AuditLogExporter
 			return $uri;
 		}
 
-		$base = ($parts['path'] ?? '').'?'.http_build_query($query);
-
-		return isset($parts['fragment']) ? $base.'#'.$parts['fragment'] : $base;
+		return $parsed->withQuery(http_build_query($query))->toString();
 	}
 
 	/**
@@ -606,7 +606,7 @@ class AuditLogExporter
 	private function ensureTmpDir(): void
 	{
 		if (!is_dir($this->exportTmpDir)) {
-			mkdir($this->exportTmpDir, 0700, true);
+			mkdir($this->exportTmpDir, 0o700, true);
 		}
 	}
 }

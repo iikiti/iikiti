@@ -370,7 +370,7 @@ final readonly class ScheduledContentProcessor
 			$recipients = $this->adminRecipients?->getAdminRecipients() ?? [];
 			if ([] !== $recipients) {
 				try {
-					$notification = (new Notification(sprintf('Scheduled publishing halted for %s #%d', (string) $row['object_type'], $objectId), ['email']))->
+					$notification = new Notification(sprintf('Scheduled publishing halted for %s #%d', (string) $row['object_type'], $objectId), ['email'])->
 						content($persistedError)->
 						importance(Notification::IMPORTANCE_HIGH);
 					$this->notifier->send($notification, ...$recipients);

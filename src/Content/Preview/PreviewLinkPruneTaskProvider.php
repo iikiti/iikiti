@@ -77,7 +77,7 @@ final class PreviewLinkPruneTaskProvider implements ScheduledTaskProviderInterfa
 				self::MESSAGE_TYPE,
 				['retentionDays' => $days],
 				sprintf('Prune preview links older than %d days', $days),
-				'preview-prune:'.(new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d'),
+				'preview-prune:'.new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format('Y-m-d'),
 			),
 		];
 	}

@@ -8,6 +8,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\ConsentManagement\Entity\ConsentLeakFinding;
 use iikiti\Extension\ConsentManagement\Service\ConsentGroupSyncService;
 use iikiti\Extension\ConsentManagement\Service\ConsentService;
@@ -232,7 +233,8 @@ final class PrivacyWebController extends AbstractController
 			withPath('/')->
 			withSecure($request->isSecure())->
 			withHttpOnly(true)->
-			withSameSite(Cookie::SAMESITE_LAX);
+			withSameSite(Cookie::SAMESITE_LAX)->
+			withPartitioned($request->isSecure());
 
 		$domain = $result['cookieDomain'] ?? null;
 		if (is_string($domain) && '' !== $domain) {
@@ -263,10 +265,8 @@ final class PrivacyWebController extends AbstractController
 
 		$referer = $request->headers->get('Referer');
 		if (is_string($referer) && '' !== $referer) {
-			$parts = parse_url($referer);
-			if (is_array($parts) && isset($parts['scheme'], $parts['host'])) {
-				$refOrigin = strtolower($parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : ''));
-
+			$refOrigin = UriHelper::extractOrigin($referer, ['http', 'https']);
+			if (null !== $refOrigin) {
 				return $refOrigin === $expectedOrigin;
 			}
 		}

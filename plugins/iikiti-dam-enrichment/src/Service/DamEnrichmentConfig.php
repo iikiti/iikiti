@@ -6,6 +6,7 @@ namespace iikiti\Extension\DamEnrichment\Service;
 
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Secrets\SecretsApi;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Value\LocaleTag;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 
@@ -317,22 +318,14 @@ final readonly class DamEnrichmentConfig
 	public static function validateAndResolveEndpointUrl(string $url, string $field = 'endpoint', bool $resolveDns = true): array
 	{
 		$trimmed = trim($url);
-		$parts = parse_url($trimmed);
-		if (!is_array($parts) || !isset($parts['scheme'], $parts['host']) || '' === $parts['host']) {
-			throw new \InvalidArgumentException(sprintf('%s must be a valid HTTP/HTTPS URL.', $field));
-		}
-
-		$scheme = strtolower($parts['scheme']);
 		$allowPrivate = self::allowPrivateEndpoints();
-		if ('https' !== $scheme && !($allowPrivate && 'http' === $scheme)) {
-			throw new \InvalidArgumentException(sprintf('%s must use https:// (or http:// only when %s=true).', $field, self::ALLOW_PRIVATE_ENDPOINTS_ENV));
+		$allowedSchemes = $allowPrivate ? ['https', 'http'] : ['https'];
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($trimmed, $allowedSchemes, allowCredentials: false);
+		if (null === $parsed) {
+			throw new \InvalidArgumentException(sprintf('%s must be a valid credential-free %s URL.', $field, $allowPrivate ? 'http(s)://' : 'https://'));
 		}
 
-		if (isset($parts['user']) || isset($parts['pass'])) {
-			throw new \InvalidArgumentException(sprintf('%s must not contain embedded credentials.', $field));
-		}
-
-		$host = rtrim(strtolower(trim($parts['host'], '[]')), '.');
+		$host = UriHelper::extractNormalizedHost($parsed->toAsciiString(), stripIpv6Brackets: true, stripTrailingDot: true) ?? '';
 		if ('' === $host) {
 			throw new \InvalidArgumentException(sprintf('%s must contain a valid hostname.', $field));
 		}

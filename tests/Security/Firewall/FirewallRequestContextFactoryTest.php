@@ -26,7 +26,7 @@ final class FirewallRequestContextFactoryTest extends TestCase
 				['document' => new UploadedFile($path, 'payload.txt', 'text/plain', null, true)],
 				['HTTP_X_TEST' => 'header-value'],
 			);
-			$context = (new FirewallRequestContextFactory())->create($request, 4);
+			$context = new FirewallRequestContextFactory()->create($request, 4);
 
 			self::assertSame(['/search?q=hello'], $context->getValues('uri'));
 			self::assertSame(['hello'], $context->getValues('query', 'q'));
@@ -43,14 +43,14 @@ final class FirewallRequestContextFactoryTest extends TestCase
 		$request = Request::create('/', 'POST', [], [], [], ['CONTENT_LENGTH' => '1000'], 'payload');
 
 		$this->expectException(FirewallInspectionException::class);
-		(new FirewallRequestContextFactory(256))->create($request, 1);
+		new FirewallRequestContextFactory(256)->create($request, 1);
 	}
 
 	public function testReplaysAStreamedBodyForTheControllerAfterInspection(): void
 	{
 		$request = Request::create('/submit', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"message":"hello"}');
 
-		$context = (new FirewallRequestContextFactory())->create($request, 1);
+		$context = new FirewallRequestContextFactory()->create($request, 1);
 
 		self::assertContains('{"message":"hello"}', $context->getValues('body'));
 		self::assertContains('hello', $context->getValues('body'));
@@ -65,6 +65,6 @@ final class FirewallRequestContextFactoryTest extends TestCase
 		]);
 
 		$this->expectException(FirewallInspectionException::class);
-		(new FirewallRequestContextFactory())->create($request, 1);
+		new FirewallRequestContextFactory()->create($request, 1);
 	}
 }

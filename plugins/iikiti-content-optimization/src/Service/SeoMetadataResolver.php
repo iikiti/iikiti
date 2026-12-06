@@ -12,6 +12,7 @@ use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\DigitalAssetVariantRepository;
 use iikiti\CMS\Service\DigitalAssetSerializer;
 use iikiti\CMS\Service\LocalizedPropertyResolver;
+use iikiti\CMS\Url\UriHelper;
 
 final class SeoMetadataResolver
 {
@@ -442,23 +443,9 @@ final class SeoMetadataResolver
 
 	private function siteRoot(string $pageUrl): string
 	{
-		$parts = parse_url($pageUrl);
-		if (
-			false === $parts ||
-			!isset($parts['scheme'], $parts['host']) ||
-			!in_array(strtolower($parts['scheme']), ['http', 'https'], true) ||
-			isset($parts['user']) ||
-			isset($parts['pass'])
-		) {
-			return '';
-		}
+		$origin = UriHelper::extractOrigin($pageUrl, ['http', 'https']);
 
-		$origin = strtolower($parts['scheme']).'://'.$parts['host'];
-		if (isset($parts['port'])) {
-			$origin .= ':'.$parts['port'];
-		}
-
-		return $origin.'/';
+		return null !== $origin ? $origin.'/' : '';
 	}
 
 	/** @param array<string, string|array<string, mixed>> $page */
@@ -496,16 +483,6 @@ final class SeoMetadataResolver
 			return $url;
 		}
 
-		$parts = parse_url($pageUrl);
-		if (false === $parts || !isset($parts['scheme'], $parts['host'])) {
-			return $url;
-		}
-
-		$origin = $parts['scheme'].'://'.$parts['host'];
-		if (isset($parts['port'])) {
-			$origin .= ':'.$parts['port'];
-		}
-
-		return $origin.$url;
+		return UriHelper::resolveRelativeUrl($url, $pageUrl) ?? $url;
 	}
 }

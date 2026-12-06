@@ -522,7 +522,7 @@ class EditorStateController extends AppController
 		}
 
 		// Mirrors FrontendConfigProvider::canEdit(); see ContentAccessPolicy.
-		return (new ContentAccessPolicy($pc, $this->siteAccessPolicy))->canAccessContext($user, $type, $action);
+		return new ContentAccessPolicy($pc, $this->siteAccessPolicy)->canAccessContext($user, $type, $action);
 	}
 
 	private function resolvePublishingType(string $type, int $id, ?RevisionTargetRegistry $targets): string
@@ -548,7 +548,7 @@ class EditorStateController extends AppController
 		if (null === $target) {
 			return null;
 		}
-		if (!(new ContentAccessPolicy($pc, $this->siteAccessPolicy))->canAccessTarget($user, $type, $action, $target)) {
+		if (!new ContentAccessPolicy($pc, $this->siteAccessPolicy)->canAccessTarget($user, $type, $action, $target)) {
 			return $this->json(['ok' => false, 'conflict' => false, 'error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
@@ -590,7 +590,7 @@ class EditorStateController extends AppController
 		string $action,
 		DbObject $target,
 	): bool {
-		return (new ContentAccessPolicy($pc, $this->siteAccessPolicy))->canAccessTarget($user, $type, $action, $target);
+		return new ContentAccessPolicy($pc, $this->siteAccessPolicy)->canAccessTarget($user, $type, $action, $target);
 	}
 
 	private function auditObjectType(string $targetType): string

@@ -62,26 +62,26 @@ final class UnknownDbObjectClassGenerator
 		if (!is_file($file)) {
 			$exported = var_export($discriminator, true);
 			$code = <<<PHP
-<?php
+				<?php
 
-declare(strict_types=1);
+				declare(strict_types=1);
 
-namespace iikiti\CMS\Generated\UnknownDbObject;
+				namespace iikiti\CMS\Generated\UnknownDbObject;
 
-use Doctrine\ORM\Mapping as ORM;
-use iikiti\CMS\Entity\UnknownDbObject;
+				use Doctrine\ORM\Mapping as ORM;
+				use iikiti\CMS\Entity\UnknownDbObject;
 
-#[ORM\Entity(readOnly: true)]
-#[ORM\Table(name: 'object_lookup')]
-final class {$shortName} extends UnknownDbObject
-{
-	public static function getUnknownDiscriminator(): string
-	{
-		return {$exported};
-	}
-}
+				#[ORM\Entity(readOnly: true)]
+				#[ORM\Table(name: 'object_lookup')]
+				final class {$shortName} extends UnknownDbObject
+				{
+					public static function getUnknownDiscriminator(): string
+					{
+						return {$exported};
+					}
+				}
 
-PHP;
+				PHP;
 			$tmpFile = $file.'.'.bin2hex(random_bytes(4)).'.tmp';
 			if (false !== @file_put_contents($tmpFile, $code)) {
 				@rename($tmpFile, $file);

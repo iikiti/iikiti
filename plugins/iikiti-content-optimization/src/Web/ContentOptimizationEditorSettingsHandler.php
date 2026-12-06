@@ -62,7 +62,7 @@ final class ContentOptimizationEditorSettingsHandler implements EditorSettingsHa
 		}
 
 		$homepageTemplate = $this->templateResolver?->resolve(new TemplateResolutionContext(site: $currentSite, home: true));
-		$allowed = (new HomepageSeoAccessPolicy($this->permissionChecker, $this->workflowAccessPolicy, $this->activationChecker))->
+		$allowed = new HomepageSeoAccessPolicy($this->permissionChecker, $this->workflowAccessPolicy, $this->activationChecker)->
 			canEdit($user, $currentSite, $homepageTemplate);
 		if (!$allowed) {
 			return [null, new JsonResponse(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN)];

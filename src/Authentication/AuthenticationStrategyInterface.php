@@ -22,7 +22,8 @@ interface AuthenticationStrategyInterface
 	 * @return ChallengeInterface<mixed>
 	 */
 	public function generateChallenge(
-		#[\SensitiveParameter] string $secret,
+		#[\SensitiveParameter]
+		string $secret,
 	): ChallengeInterface;
 
 	/**
@@ -43,7 +44,8 @@ interface AuthenticationStrategyInterface
 	 */
 	public function validateChallenge(
 		ChallengeInterface $challenge,
-		#[\SensitiveParameter] string $userInput,
+		#[\SensitiveParameter]
+		string $userInput,
 	): array;
 
 	/**

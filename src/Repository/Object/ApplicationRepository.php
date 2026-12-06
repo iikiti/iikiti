@@ -84,7 +84,7 @@ class ApplicationRepository extends ObjectRepository
 	 */
 	public function findByDomain(string $domain): array
 	{
-		$siteIds = (new ArrayCollection($this->__getSiteRepository()->findByDomain($domain)))->
+		$siteIds = new ArrayCollection($this->__getSiteRepository()->findByDomain($domain))->
 			map(function (Site $site) {
 				return $site->getId();
 			})->toArray();

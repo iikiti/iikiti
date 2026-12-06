@@ -41,7 +41,7 @@ final class SaveWorkflowRegistryRecordingTest extends TestCase
 	{
 		$core = $this->workflow('draft');
 
-		self::assertSame($core, (new SaveWorkflowRegistry([$core]))->default());
+		self::assertSame($core, new SaveWorkflowRegistry([$core])->default());
 	}
 
 	public function testNonContentContextsDelegateStraightToTheInnerWorkflow(): void

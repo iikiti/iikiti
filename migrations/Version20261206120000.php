@@ -17,7 +17,7 @@ final class Version20261206120000 extends AbstractMigration
 
 	public function up(Schema $schema): void
 	{
-		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$schemaName = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$table = $this->qualifiedName($schemaName, 'audit_log_entries');
 
 		$this->addSql(sprintf('CREATE INDEX IF NOT EXISTS idx_audit_parent_action ON %s (parent_id, action)', $table));
@@ -25,7 +25,7 @@ final class Version20261206120000 extends AbstractMigration
 
 	public function down(Schema $schema): void
 	{
-		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$schemaName = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$index = $this->qualifiedName($schemaName, 'idx_audit_parent_action');
 
 		$this->addSql(sprintf('DROP INDEX IF EXISTS %s', $index));

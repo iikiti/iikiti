@@ -12,7 +12,7 @@ final class ActiveEmbedConsentGateTest extends TestCase
 {
 	public function testPreventsTemplateBreakoutXssAndGeneratesUniqueIds(): void
 	{
-		$checker = (new \ReflectionClass(PluginActivationChecker::class))->newInstanceWithoutConstructor();
+		$checker = new \ReflectionClass(PluginActivationChecker::class)->newInstanceWithoutConstructor();
 		$gate = new ActiveEmbedConsentGate($checker);
 
 		$malicious = '</template><script>alert(1)</script><iframe src="https://evil.example"></iframe>';

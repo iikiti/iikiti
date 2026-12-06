@@ -59,7 +59,7 @@ final class DigitalAssetAccessPolicyTest extends TestCase
 	private function site(int $id): Site
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, $id);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, $id);
 
 		return $site;
 	}

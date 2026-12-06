@@ -26,7 +26,8 @@ abstract class AbstractOtpTokenStrategy extends AbstractTokenStrategy
 	 */
 	abstract public function validateChallenge(
 		ChallengeInterface $challenge,
-		#[\SensitiveParameter] string $userInput,
+		#[\SensitiveParameter]
+		string $userInput,
 	): array;
 
 	abstract public function generateGetOtp(): OTPInterface;

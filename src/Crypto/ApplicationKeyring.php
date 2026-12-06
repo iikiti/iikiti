@@ -10,7 +10,7 @@ abstract readonly class ApplicationKeyring
 	private array $keys;
 
 	/** @param array<mixed,mixed> $encodedKeys key ID => base64-encoded 32-byte key */
-	public function __construct(array $encodedKeys, private string $activeKeyId)
+	public function __construct(#[\SensitiveParameter] array $encodedKeys, private string $activeKeyId)
 	{
 		$keys = [];
 		foreach ($encodedKeys as $keyId => $encodedKey) {
@@ -56,7 +56,7 @@ abstract readonly class ApplicationKeyring
 		return $this->keys[$keyId] ?? throw new \UnexpectedValueException('The required application key is unavailable.');
 	}
 
-	public function wrap(string $plaintext, string $associatedData): string
+	public function wrap(#[\SensitiveParameter] string $plaintext, string $associatedData): string
 	{
 		$key = $this->getActiveKey();
 		$nonce = random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);

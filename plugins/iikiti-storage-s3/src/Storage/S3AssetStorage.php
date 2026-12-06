@@ -80,7 +80,7 @@ final class S3AssetStorage implements AssetStorageInterface
 			throw new \InvalidArgumentException('Invalid temporary file extension.');
 		}
 
-		$this->filesystem->mkdir($this->tempDirectory, 0700);
+		$this->filesystem->mkdir($this->tempDirectory, 0o700);
 
 		return $this->tempDirectory.'/'.bin2hex(random_bytes(32)).'.'.$extension;
 	}

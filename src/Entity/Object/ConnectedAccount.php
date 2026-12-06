@@ -153,7 +153,7 @@ class ConnectedAccount extends DbObject
 			return false;
 		}
 
-		return $this->tokenExpiresAt <= (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('+%d seconds', $leewaySeconds));
+		return $this->tokenExpiresAt <= new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d seconds', $leewaySeconds));
 	}
 
 	/** @return array<string,mixed> */

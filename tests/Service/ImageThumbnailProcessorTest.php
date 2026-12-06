@@ -23,7 +23,7 @@ final class ImageThumbnailProcessorTest extends TestCase
 	{
 		$this->directory = dirname(__DIR__, 2).'/var/test-image-thumbnails-'.bin2hex(random_bytes(8));
 		$this->filesystem = new Filesystem();
-		$this->filesystem->mkdir($this->directory, 0700);
+		$this->filesystem->mkdir($this->directory, 0o700);
 	}
 
 	protected function tearDown(): void
@@ -75,14 +75,14 @@ final class ImageThumbnailProcessorTest extends TestCase
 	public function testParsesImageMagickFormatListForWritableEncodersOnly(): void
 	{
 		$sampleOutput = <<<'TXT'
-   Format  Mode  Description
--------------------------------------------------------------------------------
-     AVIF  rw+   AV1 Image File Format (1.16.1)
-     WEBP* rw-   WebP Image Format (libwebp 1.3.2)
-     JPEG* rw-   Joint Photographic Experts Group JFIF format
-      PNG* rw-   Portable Network Graphics
-      CR2  r--   Canon Digital Camera Raw Image Format
-TXT;
+			   Format  Mode  Description
+			-------------------------------------------------------------------------------
+			     AVIF  rw+   AV1 Image File Format (1.16.1)
+			     WEBP* rw-   WebP Image Format (libwebp 1.3.2)
+			     JPEG* rw-   Joint Photographic Experts Group JFIF format
+			      PNG* rw-   Portable Network Graphics
+			      CR2  r--   Canon Digital Camera Raw Image Format
+			TXT;
 
 		$formats = ImageThumbnailProcessor::parseFormatListOutput($sampleOutput);
 
@@ -198,7 +198,7 @@ TXT;
 		$storage = new LocalAssetStorage($this->directory, $this->filesystem);
 		$key = 'ab/'.str_repeat('5', 64).'.png';
 		$path = $storage->pathFor($key);
-		$this->filesystem->mkdir(dirname($path), 0700);
+		$this->filesystem->mkdir(dirname($path), 0o700);
 
 		$sourceImg = imagecreatetruecolor(800, 400);
 		self::assertInstanceOf(\GdImage::class, $sourceImg);
@@ -280,14 +280,14 @@ TXT;
 		$storage = new LocalAssetStorage($this->directory, $this->filesystem);
 		$sourceKey = 'ab/'.str_repeat('6', 64).'.png';
 		$sourcePath = $storage->pathFor($sourceKey);
-		$this->filesystem->mkdir(dirname($sourcePath), 0700);
+		$this->filesystem->mkdir(dirname($sourcePath), 0o700);
 		$sourceImg = imagecreatetruecolor(640, 480);
 		self::assertInstanceOf(\GdImage::class, $sourceImg);
 		imagepng($sourceImg, $sourcePath);
 
 		$oldVariantKey = 'cd/'.str_repeat('7', 64).'.png';
 		$oldVariantPath = $storage->pathFor($oldVariantKey);
-		$this->filesystem->mkdir(dirname($oldVariantPath), 0700);
+		$this->filesystem->mkdir(dirname($oldVariantPath), 0o700);
 		file_put_contents($oldVariantPath, 'old-variant-bytes');
 
 		$asset = new UploadedDigitalAsset('Banner', 'image/png', str_repeat('e', 64));
@@ -342,24 +342,24 @@ TXT;
 		$storage = new LocalAssetStorage($this->directory, $this->filesystem);
 		$sourceKey = 'ab/'.str_repeat('8', 64).'.png';
 		$sourcePath = $storage->pathFor($sourceKey);
-		$this->filesystem->mkdir(dirname($sourcePath), 0700);
+		$this->filesystem->mkdir(dirname($sourcePath), 0o700);
 		$sourceImg = imagecreatetruecolor(640, 480);
 		self::assertInstanceOf(\GdImage::class, $sourceImg);
 		imagepng($sourceImg, $sourcePath);
 
 		$obsoleteKey = 'cd/'.str_repeat('9', 64).'.webp';
 		$obsoletePath = $storage->pathFor($obsoleteKey);
-		$this->filesystem->mkdir(dirname($obsoletePath), 0700);
+		$this->filesystem->mkdir(dirname($obsoletePath), 0o700);
 		file_put_contents($obsoletePath, 'stale-webp');
 
 		$posterKey = 'ef/'.str_repeat('1', 64).'.jpg';
 		$posterPath = $storage->pathFor($posterKey);
-		$this->filesystem->mkdir(dirname($posterPath), 0700);
+		$this->filesystem->mkdir(dirname($posterPath), 0o700);
 		file_put_contents($posterPath, 'poster-bytes');
 
 		$hlsKey = 'ef/'.str_repeat('2', 64).'.m3u8';
 		$hlsPath = $storage->pathFor($hlsKey);
-		$this->filesystem->mkdir(dirname($hlsPath), 0700);
+		$this->filesystem->mkdir(dirname($hlsPath), 0o700);
 		file_put_contents($hlsPath, "#EXTM3U\n");
 
 		$asset = new UploadedDigitalAsset('Banner', 'image/png', str_repeat('a', 64));

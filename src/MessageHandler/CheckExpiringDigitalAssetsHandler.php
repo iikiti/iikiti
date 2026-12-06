@@ -198,7 +198,7 @@ final readonly class CheckExpiringDigitalAssetsHandler
 		}
 
 		try {
-			$notification = (new Notification($subject, ['email']))->
+			$notification = new Notification($subject, ['email'])->
 				content($content)->
 				importance($importance);
 			$this->notifier->send($notification, ...$recipients);

@@ -39,7 +39,7 @@ final readonly class RequiresPluginSubscriber implements EventSubscriberInterfac
 
 		$resourceClass = $event->getRequest()->attributes->get('_api_resource_class');
 		if (is_string($resourceClass) && class_exists($resourceClass)) {
-			foreach ((new \ReflectionClass($resourceClass))->getAttributes(RequiresPlugin::class) as $attr) {
+			foreach (new \ReflectionClass($resourceClass)->getAttributes(RequiresPlugin::class) as $attr) {
 				$requirements[] = $attr->newInstance();
 			}
 		}

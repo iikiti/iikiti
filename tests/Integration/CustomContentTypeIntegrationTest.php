@@ -53,9 +53,9 @@ final class CustomContentTypeIntegrationTest extends KernelTestCase
 			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id = :id', $this->tables->resolve('object_properties')), ['id' => $id]);
 			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE id = :id', $this->tables->resolve('object_lookup')), ['id' => $id]);
 		}
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 		parent::tearDown();
 	}
 
@@ -154,12 +154,12 @@ final class CustomContentTypeIntegrationTest extends KernelTestCase
 
 		$site = new Site();
 		$site->setProperties(new ArrayCollection());
-		(new \ReflectionProperty($site, 'id'))->setValue($site, 1);
+		new \ReflectionProperty($site, 'id')->setValue($site, 1);
 		$stack = new \SplStack();
 		$stack->push($site);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, $stack);
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, $stack);
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, true);
 
 		$resolved = $routeResolver->resolve($ctSlug.'/acme');
 		self::assertInstanceOf(CustomContentEntry::class, $resolved);

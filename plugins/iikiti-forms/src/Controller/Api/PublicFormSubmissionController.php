@@ -216,7 +216,7 @@ final class PublicFormSubmissionController extends AppController
 		$creatorId = $user instanceof User && null !== $user->getId() ? (int) $user->getId() : 0;
 
 		if (!$zeroStorage) {
-			$submission = (new FormSubmission($siteId, (int) $form->getId(), $form->getSlug(), $normalized, 'block'))->
+			$submission = new FormSubmission($siteId, (int) $form->getId(), $form->getSlug(), $normalized, 'block')->
 				setStatus($isSpam ? FormSubmission::STATUS_SPAM : FormSubmission::STATUS_NEW)->
 				setSearchText($validation['searchText'])->
 				setSpamScore($spam['totalScore'])->

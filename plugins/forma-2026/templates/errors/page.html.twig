@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ app.request.locale|default('und')|replace({'_': '-'})|escape('html_attr') }}">
+<html lang="{{ app.request.locale|default('und')|replace({'_': '-'})|escape('html_attr') }}"{% if iikiti_page_dir is defined and iikiti_page_dir %} dir="{{ iikiti_page_dir|escape('html_attr') }}"{% endif %}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

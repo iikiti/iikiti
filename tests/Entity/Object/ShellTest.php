@@ -14,7 +14,7 @@ final class ShellTest extends TestCase
 	private function shell(): Shell
 	{
 		$shell = new Shell();
-		(new \ReflectionClass(DbObject::class))->getProperty('properties')->setValue($shell, new ArrayCollection());
+		new \ReflectionClass(DbObject::class)->getProperty('properties')->setValue($shell, new ArrayCollection());
 
 		return $shell;
 	}

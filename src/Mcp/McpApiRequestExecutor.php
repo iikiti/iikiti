@@ -54,7 +54,7 @@ final class McpApiRequestExecutor
 			return $this->error(sprintf('Arguments exceed the %d-byte MCP API request limit.', $this->maxRequestBytes));
 		}
 
-		$validationErrors = (new SchemaValidator())->validateAgainstJsonSchema($arguments, $this->catalog->getInputSchema($endpoint));
+		$validationErrors = new SchemaValidator()->validateAgainstJsonSchema($arguments, $this->catalog->getInputSchema($endpoint));
 		if ([] !== $validationErrors) {
 			return $this->error('Arguments do not match the API input schema. Use api_describe to review the accepted fields.', ['errorCount' => count($validationErrors)]);
 		}

@@ -51,7 +51,7 @@ class WebauthnService
 	) {
 		$attestationManager = AttestationStatementSupportManager::create();
 		$attestationManager->add(NoneAttestationStatementSupport::create());
-		$this->serializer = (new WebauthnSerializerFactory($attestationManager))->create();
+		$this->serializer = new WebauthnSerializerFactory($attestationManager)->create();
 	}
 
 	/**

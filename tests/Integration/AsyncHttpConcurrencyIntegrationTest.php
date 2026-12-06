@@ -57,7 +57,7 @@ final class AsyncHttpConcurrencyIntegrationTest extends TestCase
 		}
 		fclose($probe);
 
-		$this->server = (new LocalBarrierHttpServer())->start();
+		$this->server = new LocalBarrierHttpServer()->start();
 	}
 
 	protected function tearDown(): void
@@ -160,7 +160,7 @@ final class AsyncHttpConcurrencyIntegrationTest extends TestCase
 		);
 
 		$template = new Template();
-		(new \ReflectionClass(DbObject::class))->getProperty('properties')->setValue($template, new ArrayCollection());
+		new \ReflectionClass(DbObject::class)->getProperty('properties')->setValue($template, new ArrayCollection());
 		$template->setLayout('layout.twig');
 		$template->setRegions([['id' => 'main', 'role' => 'main', 'name' => 'Main', 'allowed_types' => []]]);
 

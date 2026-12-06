@@ -18,7 +18,8 @@ final readonly class FirewallProtectionPolicyResolverSelector implements Firewal
 	public function __construct(
 		private LocalFirewallProtectionPolicyResolver $local,
 		private RemoteFirewallProtectionResolver $remote,
-		#[Autowire('%application_role%')] private string $applicationRole,
+		#[Autowire('%application_role%')]
+		private string $applicationRole,
 	) {
 	}
 

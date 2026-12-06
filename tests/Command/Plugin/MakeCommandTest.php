@@ -30,46 +30,52 @@ final class MakeCommandTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->tempDir = sys_get_temp_dir().'/iikiti-make-cmd-'.bin2hex(random_bytes(6));
-		mkdir($this->tempDir.'/plugins', 0755, true);
-		mkdir($this->tempDir.'/tests/Plugin', 0755, true);
-		mkdir($this->tempDir.'/cms/extensions/installed', 0755, true);
-		mkdir($this->tempDir.'/cms/extensions/active', 0755, true);
-		mkdir($this->tempDir.'/assets/build', 0755, true);
+		mkdir($this->tempDir.'/plugins', 0o755, true);
+		mkdir($this->tempDir.'/tests/Plugin', 0o755, true);
+		mkdir($this->tempDir.'/cms/extensions/installed', 0o755, true);
+		mkdir($this->tempDir.'/cms/extensions/active', 0o755, true);
+		mkdir($this->tempDir.'/assets/build', 0o755, true);
 
-		file_put_contents($this->tempDir.'/composer.json', <<<'JSON'
-{
-    "autoload": {
-        "psr-4": {
-            "iikiti\\CMS\\": "src/",
-            "iikiti\\Extension\\CustomCss\\": "plugins/iikiti-custom-css/src/"
-        }
-    }
-}
+		file_put_contents(
+			$this->tempDir.'/composer.json',
+			<<<'JSON'
+				{
+				    "autoload": {
+				        "psr-4": {
+				            "iikiti\\CMS\\": "src/",
+				            "iikiti\\Extension\\CustomCss\\": "plugins/iikiti-custom-css/src/"
+				        }
+				    }
+				}
 
-JSON
+				JSON
 		);
 
-		file_put_contents($this->tempDir.'/phpstan.neon', <<<'NEON'
-parameters:
-	level: 8
-	paths:
-		- src
-		- plugins/iikiti-custom-css/src
-		- tests
+		file_put_contents(
+			$this->tempDir.'/phpstan.neon',
+			<<<'NEON'
+				parameters:
+					level: 8
+					paths:
+						- src
+						- plugins/iikiti-custom-css/src
+						- tests
 
-NEON
+				NEON
 		);
 
-		file_put_contents($this->tempDir.'/assets/build/esm-entries.json', <<<'JSON'
-[
-	{
-		"entry": "./plugins/iikiti-custom-css/assets/editor/index.js",
-		"outputPath": "plugins/iikiti-custom-css/public/dist",
-		"filename": "editor.js"
-	}
-]
+		file_put_contents(
+			$this->tempDir.'/assets/build/esm-entries.json',
+			<<<'JSON'
+				[
+					{
+						"entry": "./plugins/iikiti-custom-css/assets/editor/index.js",
+						"outputPath": "plugins/iikiti-custom-css/public/dist",
+						"filename": "editor.js"
+					}
+				]
 
-JSON
+				JSON
 		);
 	}
 
@@ -244,7 +250,7 @@ JSON
 
 	public function testFailsOnCollisionBeforeWriting(): void
 	{
-		mkdir($this->tempDir.'/plugins/iikiti-collision', 0755, true);
+		mkdir($this->tempDir.'/plugins/iikiti-collision', 0o755, true);
 		$tester = new CommandTester($this->createCommand());
 
 		$exitCode = $tester->execute([

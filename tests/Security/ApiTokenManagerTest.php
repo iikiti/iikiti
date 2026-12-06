@@ -28,7 +28,7 @@ final class ApiTokenManagerTest extends TestCase
 		$legacy = new ApiToken();
 		$legacy->setToken(bin2hex(random_bytes(32)));
 		$legacy->setUser($user);
-		$legacy->setExpiresAt((new \DateTimeImmutable())->modify('+30 minutes'));
+		$legacy->setExpiresAt(new \DateTimeImmutable()->modify('+30 minutes'));
 		$repository = $this->createMock(ApiTokenRepository::class);
 		$repository->expects(self::once())->method('findOneBy')->with(['user' => $user])->willReturn($legacy);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
@@ -41,7 +41,7 @@ final class ApiTokenManagerTest extends TestCase
 		$recorder = $this->createMock(AuditRecorder::class);
 		$recorder->expects(self::exactly(2))->method('record');
 
-		$token = (new ApiTokenManager($entityManager, $recorder))->getOrCreateToken($user);
+		$token = new ApiTokenManager($entityManager, $recorder)->getOrCreateToken($user);
 
 		self::assertTrue($token->isCurrentVersion());
 		self::assertSame(ApiToken::TOKEN_PREFIX, substr($token->getToken(), 0, strlen(ApiToken::TOKEN_PREFIX)));
@@ -53,7 +53,7 @@ final class ApiTokenManagerTest extends TestCase
 		$token = new ApiToken();
 		$token->setToken(ApiToken::TOKEN_PREFIX.bin2hex(random_bytes(32)));
 		$token->setUser($user);
-		$token->setExpiresAt((new \DateTimeImmutable())->modify('+30 minutes'));
+		$token->setExpiresAt(new \DateTimeImmutable()->modify('+30 minutes'));
 		$repository = $this->createMock(ApiTokenRepository::class);
 		$repository->expects(self::once())->method('findOneBy')->with(['user' => $user])->willReturn($token);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
@@ -63,7 +63,7 @@ final class ApiTokenManagerTest extends TestCase
 		$recorder = $this->createMock(AuditRecorder::class);
 		$recorder->expects(self::never())->method('record');
 
-		self::assertSame($token, (new ApiTokenManager($entityManager, $recorder))->getOrCreateToken($user));
+		self::assertSame($token, new ApiTokenManager($entityManager, $recorder)->getOrCreateToken($user));
 	}
 
 	public function testRevokesAllUserTokensWithoutReadingCacheAndLogsCapturedId(): void
@@ -72,7 +72,7 @@ final class ApiTokenManagerTest extends TestCase
 		$user->method('getId')->willReturn(42);
 		$user->method('getUserIdentifier')->willReturn('alice');
 		$token = new ApiToken();
-		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($token, 99);
+		new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id')->setValue($token, 99);
 		$repository = $this->createMock(ApiTokenRepository::class);
 		$repository->expects(self::once())->
 			method('findBy')->
@@ -83,14 +83,14 @@ final class ApiTokenManagerTest extends TestCase
 		$entityManager->expects(self::once())->method('remove')->with($token);
 		$entityManager->expects(self::once())->method('flush')->willReturnCallback(static function () use ($token): void {
 			// Simulate Doctrine clearing the entity ID after flush().
-			(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($token, null);
+			new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id')->setValue($token, null);
 		});
 		$recorder = $this->createMock(AuditRecorder::class);
 		$recorder->expects(self::once())->
 			method('record')->
 			with(self::anything(), 'deleted_api_token', 'ApiToken', 99, null, null, ['userId' => 42]);
 
-		(new ApiTokenManager($entityManager, $recorder))->revokeForUser($user);
+		new ApiTokenManager($entityManager, $recorder)->revokeForUser($user);
 	}
 
 	public function testLogoutSubscriberClearsSessionCacheAndRevokesDbTokensOutsideConsumerRole(): void
@@ -106,11 +106,11 @@ final class ApiTokenManagerTest extends TestCase
 
 		$apiManager = $this->createMock(ApiTokenManager::class);
 		$apiManager->expects(self::once())->method('revokeForUser')->with($user);
-		(new ApiTokenLogoutSubscriber($apiManager, 'api'))->onLogout(new LogoutEvent($request, $token));
+		new ApiTokenLogoutSubscriber($apiManager, 'api')->onLogout(new LogoutEvent($request, $token));
 
 		$consumerManager = $this->createMock(ApiTokenManager::class);
 		$consumerManager->expects(self::never())->method('revokeForUser');
-		(new ApiTokenLogoutSubscriber($consumerManager, 'consumer'))->onLogout(new LogoutEvent($request, $token));
+		new ApiTokenLogoutSubscriber($consumerManager, 'consumer')->onLogout(new LogoutEvent($request, $token));
 	}
 
 	public function testLogoutSubscriberDoesNotStartUnstartedSessionOnCookielessLogout(): void
@@ -123,6 +123,6 @@ final class ApiTokenManagerTest extends TestCase
 
 		$manager = $this->createMock(ApiTokenManager::class);
 		$manager->expects(self::never())->method('revokeForUser');
-		(new ApiTokenLogoutSubscriber($manager, 'api'))->onLogout(new LogoutEvent($request, null));
+		new ApiTokenLogoutSubscriber($manager, 'api')->onLogout(new LogoutEvent($request, null));
 	}
 }

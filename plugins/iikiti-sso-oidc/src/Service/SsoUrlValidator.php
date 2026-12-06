@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\SsoOidc\Service;
 
+use iikiti\CMS\Url\UriHelper;
+use Symfony\Component\HttpFoundation\IpUtils;
+
 /**
  * Validates outbound IdP discovery/JWKS/token/SSO URLs against SSRF while allowing
  * explicitly configured enterprise intranet hosts (`IIKITI_SSO_INTERNAL_HOSTS`
@@ -11,27 +14,24 @@ namespace iikiti\Extension\SsoOidc\Service;
  */
 final class SsoUrlValidator
 {
-	public function assertSafeUrl(string $url): void
+	#[\NoDiscard]
+	public function assertSafeUrl(string $url): string
 	{
-		$parts = parse_url($url);
-		if (!\is_array($parts)) {
-			throw new \InvalidArgumentException('Invalid SSO endpoint URL.');
+		$appEnv = $_ENV['APP_ENV'] ?? $_SERVER['APP_ENV'] ?? 'prod';
+		$allowedSchemes = \in_array($appEnv, ['dev', 'test'], true) ? ['https', 'http'] : ['https'];
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, $allowedSchemes, allowCredentials: false, allowFragment: false);
+		if (null === $parsed) {
+			throw new \InvalidArgumentException('Invalid SSO endpoint URL (must use HTTPS without embedded credentials or fragment).');
 		}
 
-		$scheme = strtolower($parts['scheme'] ?? '');
-		$rawHost = strtolower($parts['host'] ?? '');
-		$host = trim($rawHost, '[]');
+		$canonical = $parsed->toAsciiString();
+		$host = UriHelper::extractNormalizedHost($canonical, stripIpv6Brackets: true, stripTrailingDot: true) ?? '';
 		if ('' === $host) {
 			throw new \InvalidArgumentException('SSO endpoint URL must include a host.');
 		}
 
-		$appEnv = $_ENV['APP_ENV'] ?? $_SERVER['APP_ENV'] ?? 'prod';
-		if ('https' !== $scheme && !('http' === $scheme && \in_array($appEnv, ['dev', 'test'], true))) {
-			throw new \InvalidArgumentException('SSO endpoint URL must use HTTPS.');
-		}
-
 		if ($this->isExplicitlyAllowedInternalHost($host)) {
-			return;
+			return $canonical;
 		}
 
 		$ips = $this->resolveIps($host);
@@ -44,6 +44,8 @@ final class SsoUrlValidator
 		foreach ($ips as $ip) {
 			$this->assertAllowedIp($ip, $host, $allowPrivate);
 		}
+
+		return $canonical;
 	}
 
 	/**
@@ -80,18 +82,23 @@ final class SsoUrlValidator
 
 	private function assertAllowedIp(string $ip, string $host, bool $allowPrivate): void
 	{
-		$normalized = strtolower($ip);
-		// Unwrap IPv4-mapped IPv6 addresses (e.g. ::ffff:169.254.169.254 or ::ffff:127.0.0.1).
-		if (str_starts_with($normalized, '::ffff:')) {
-			$mapped = substr($normalized, 7);
-			if (false !== filter_var($mapped, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-				$normalized = $mapped;
+		$normalized = strtolower(trim($ip, '[]'));
+		// Unwrap IPv4-mapped IPv6 addresses (both dotted ::ffff:169.254.169.254 and WHATWG hex ::ffff:a9fe:a9fe).
+		$packed = @inet_pton($normalized);
+		if (\is_string($packed) && 16 === \strlen($packed) && "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff" === substr($packed, 0, 12)) {
+			$unwrapped = @inet_ntop(substr($packed, 12, 4));
+			if (\is_string($unwrapped)) {
+				$normalized = $unwrapped;
 			}
 		}
 
-		// Always block cloud metadata & link-local addresses (169.254.0.0/16, fe80::/10).
-		if (str_starts_with($normalized, '169.254.') || str_starts_with($normalized, 'fe80:') || '::1' === $normalized || str_starts_with($normalized, '127.')) {
+		// Always block cloud metadata, link-local, and loopback ranges.
+		if (IpUtils::checkIp($normalized, ['169.254.0.0/16', '127.0.0.0/8', 'fe80::/10', '::1/128', '::ffff:169.254.0.0/112', '::ffff:127.0.0.0/104'])) {
 			throw new \InvalidArgumentException('SSO endpoint URL cannot target loopback, link-local, or metadata addresses.');
+		}
+
+		if (!$allowPrivate && IpUtils::checkIp($normalized, IpUtils::PRIVATE_SUBNETS)) {
+			throw new \InvalidArgumentException(sprintf('SSO endpoint host "%s" resolves to a disallowed private/reserved IP address.', $host));
 		}
 
 		$flags = $allowPrivate ?

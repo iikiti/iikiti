@@ -555,7 +555,7 @@ final class ContentPublishingActionHandler
 			throw new \InvalidArgumentException($errorMessage);
 		}
 		try {
-			return (new \DateTimeImmutable($value))->setTimezone(new \DateTimeZone('UTC'));
+			return new \DateTimeImmutable($value)->setTimezone(new \DateTimeZone('UTC'));
 		} catch (\Throwable) {
 			throw new \InvalidArgumentException($errorMessage);
 		}

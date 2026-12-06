@@ -10,8 +10,8 @@ final class SiteTransferManifestStore
 {
 	public function __construct(private readonly string $directory, private readonly Filesystem $filesystem = new Filesystem())
 	{
-		$this->filesystem->mkdir($directory, 0700);
-		@chmod($directory, 0700);
+		$this->filesystem->mkdir($directory, 0o700);
+		@chmod($directory, 0o700);
 	}
 
 	/** @param array<string,mixed> $header
@@ -20,12 +20,12 @@ final class SiteTransferManifestStore
 	public function append(int|string $exportId, array $header, array $record): void
 	{
 		$path = $this->pathFor($exportId);
-		$this->filesystem->mkdir(dirname($path), 0700);
+		$this->filesystem->mkdir(dirname($path), 0o700);
 		$handle = fopen($path, 'c+b');
 		if (false === $handle) {
 			throw new \RuntimeException('Unable to open the site export manifest.');
 		}
-		@chmod($path, 0600);
+		@chmod($path, 0o600);
 		try {
 			if (!flock($handle, LOCK_EX)) {
 				throw new \RuntimeException('Unable to lock the site export manifest.');
@@ -48,10 +48,10 @@ final class SiteTransferManifestStore
 	public function ensureHeader(int|string $exportId, array $header): void
 	{
 		$path = $this->pathFor($exportId);
-		$this->filesystem->mkdir(dirname($path), 0700);
+		$this->filesystem->mkdir(dirname($path), 0o700);
 		if (!is_file($path) || 0 === filesize($path)) {
 			file_put_contents($path, json_encode(['kind' => 'manifest', ...$header], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n", LOCK_EX);
-			@chmod($path, 0600);
+			@chmod($path, 0o600);
 		}
 	}
 

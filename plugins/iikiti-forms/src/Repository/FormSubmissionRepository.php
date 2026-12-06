@@ -20,7 +20,7 @@ class FormSubmissionRepository extends ServiceEntityRepository
 
 	public function countRecentByContentHash(int $siteId, string $contentHash, int $windowSeconds = 600): int
 	{
-		$since = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('-%d seconds', max(10, $windowSeconds)));
+		$since = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('-%d seconds', max(10, $windowSeconds)));
 
 		return (int) $this->createQueryBuilder('s')->
 			select('COUNT(s.id)')->

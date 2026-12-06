@@ -6,6 +6,7 @@ namespace iikiti\Extension\StorageS3\Service;
 
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Secrets\SecretsApi;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 
 /**
@@ -330,20 +331,16 @@ final readonly class S3StorageConfig
 
 	private function buildVirtualHostedOrigin(string $endpoint): string
 	{
-		$parts = parse_url($endpoint);
-		if (!is_array($parts)) {
-			throw new \LogicException('Configured object storage endpoint is not a valid URL.');
-		}
-
-		$scheme = strtolower($parts['scheme'] ?? '');
-		$host = strtolower($parts['host'] ?? '');
-		if (!in_array($scheme, ['http', 'https'], true) || '' === $host) {
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($endpoint, ['http', 'https']);
+		if (null === $parsed) {
 			throw new \LogicException('Configured object storage endpoint must use an HTTP(S) URL with a host.');
 		}
 
+		$scheme = $parsed->getScheme();
+		$host = (string) $parsed->getAsciiHost();
 		$bucketPrefix = strtolower($this->bucket).'.';
 		$virtualHost = str_starts_with($host, $bucketPrefix) ? $host : $bucketPrefix.$host;
-		$port = $parts['port'] ?? null;
+		$port = $parsed->getPort();
 		$portPart = is_int($port) ? ':'.$port : '';
 
 		return sprintf('%s://%s%s', $scheme, $virtualHost, $portPart);
@@ -388,15 +385,9 @@ final readonly class S3StorageConfig
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid HTTP(S) URL.', $field));
 		}
 
-		$parts = parse_url($trimmed);
-		if (!is_array($parts) || array_key_exists('user', $parts) || array_key_exists('pass', $parts)) {
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($trimmed, ['http', 'https'], allowCredentials: false);
+		if (null === $parsed) {
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid HTTP(S) URL without embedded credentials.', $field));
-		}
-
-		$scheme = strtolower($parts['scheme'] ?? '');
-		$rawHost = strtolower(rtrim(trim($parts['host'] ?? ''), '.'));
-		if (!in_array($scheme, ['http', 'https'], true) || '' === $rawHost) {
-			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid HTTP(S) URL.', $field));
 		}
 
 		$allowPrivate = $allowPrivateEndpoints ?? self::allowsPrivateEndpoints();
@@ -404,9 +395,7 @@ final readonly class S3StorageConfig
 			return $trimmed;
 		}
 
-		$host = str_starts_with($rawHost, '[') && str_ends_with($rawHost, ']') ?
-			substr($rawHost, 1, -1) :
-			$rawHost;
+		$host = UriHelper::extractNormalizedHost($parsed->toAsciiString(), stripIpv6Brackets: true, stripTrailingDot: true) ?? '';
 
 		if (
 			'localhost' === $host ||

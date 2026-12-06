@@ -67,7 +67,13 @@ final class Version20260919123000 extends AbstractMigration
 		foreach ($frontendFields as [$name, $sourceType, $source, $weight]) {
 			$this->addSql(sprintf(
 				"INSERT INTO %ssearch_index_fields (search_index_id, name, source_type, source, data_type, weight, position) VALUES (%d, '%s', '%s', '%s', 'text', %d, %d)",
-				$prefix, $frontendId, $name, $sourceType, $source, $weight, $position
+				$prefix,
+				$frontendId,
+				$name,
+				$sourceType,
+				$source,
+				$weight,
+				$position
 			));
 			++$position;
 		}
@@ -98,7 +104,13 @@ final class Version20260919123000 extends AbstractMigration
 		foreach ($adminFields as [$name, $sourceType, $source, $weight]) {
 			$this->addSql(sprintf(
 				"INSERT INTO %ssearch_index_fields (search_index_id, name, source_type, source, data_type, weight, position) VALUES (%d, '%s', '%s', '%s', 'text', %d, %d)",
-				$prefix, $adminId, $name, $sourceType, $source, $weight, $position
+				$prefix,
+				$adminId,
+				$name,
+				$sourceType,
+				$source,
+				$weight,
+				$position
 			));
 			++$position;
 		}
@@ -106,13 +118,16 @@ final class Version20260919123000 extends AbstractMigration
 		// Admin filter: a default role-restricted filter for searching by type
 		$this->addSql(sprintf(
 			"INSERT INTO %ssearch_filters (search_index_id, name, label, mode, visibility, required_roles, hook, options, is_enabled) VALUES (%d, 'by_object_type', 'Object Type', 'query_time', 'role_restricted', '[\"ROLE_ADMIN\"]', 'iikiti.cms.search.filter:objectType', '{}', true)",
-			$prefix, $adminId
+			$prefix,
+			$adminId
 		));
 
 		// Default config group containing both indexes
 		$this->addSql(sprintf(
 			"INSERT INTO %ssearch_config_groups (name, label, description, is_system, site_id, search_index_ids, site_assignments, site_group_assignments) VALUES ('default', 'Default Search Configuration', 'Default search configuration group containing frontend and admin search indexes.', true, NULL, '[\"%d\",\"%d\"]', '[]', '[]')",
-			$prefix, $frontendId, $adminId
+			$prefix,
+			$frontendId,
+			$adminId
 		));
 
 		// Default site group

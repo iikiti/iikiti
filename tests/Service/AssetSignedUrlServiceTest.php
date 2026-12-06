@@ -27,7 +27,7 @@ final class AssetSignedUrlServiceTest extends TestCase
 
 		self::assertStringStartsWith('/assets/signed/'.$token.'/original?', $result['url']);
 		self::assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/', $result['signature']);
-		self::assertSame((new \DateTimeImmutable('@'.($now + 600)))->format(\DateTimeInterface::ATOM), $result['expiresAt']);
+		self::assertSame(new \DateTimeImmutable('@'.($now + 600))->format(\DateTimeInterface::ATOM), $result['expiresAt']);
 
 		parse_str((string) parse_url($result['url'], PHP_URL_QUERY), $query);
 		self::assertSame((string) ($now + 600), $query['_expiration'] ?? null);

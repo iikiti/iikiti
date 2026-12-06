@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Telemetry\Routing;
 
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\Routing\Matcher\UrlMatcherInterface;
 
 /**
@@ -19,7 +20,7 @@ final readonly class ApiRouteNameResolver
 
 	public function resolve(string $method, string $urlOrPath): string
 	{
-		$path = parse_url($urlOrPath, \PHP_URL_PATH);
+		$path = UriHelper::extractPath($urlOrPath);
 		if (!is_string($path) || '' === $path) {
 			return 'other';
 		}

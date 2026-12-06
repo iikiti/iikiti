@@ -204,7 +204,7 @@ final class RenderedFragmentCacheTest extends TestCase
 	private function userWithGroups(array $groupIds): User
 	{
 		$user = new User();
-		$properties = (new \ReflectionClass(DbObject::class))->getProperty('properties');
+		$properties = new \ReflectionClass(DbObject::class)->getProperty('properties');
 		$properties->setValue($user, new ArrayCollection());
 		$user->setProperty('groups', $groupIds);
 
@@ -213,6 +213,6 @@ final class RenderedFragmentCacheTest extends TestCase
 
 	private function setId(DbObject $object, int $id): void
 	{
-		(new \ReflectionClass(DbObject::class))->getProperty('id')->setValue($object, $id);
+		new \ReflectionClass(DbObject::class)->getProperty('id')->setValue($object, $id);
 	}
 }

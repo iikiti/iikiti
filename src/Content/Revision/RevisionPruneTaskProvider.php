@@ -70,7 +70,7 @@ final class RevisionPruneTaskProvider implements ScheduledTaskProviderInterface
 	public function createMessages(array $options, int|string|null $siteId): iterable
 	{
 		$days = (int) ($options['retentionDays'] ?? 90);
-		$dayKey = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d');
+		$dayKey = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format('Y-m-d');
 
 		return [
 			new BatchMessage(

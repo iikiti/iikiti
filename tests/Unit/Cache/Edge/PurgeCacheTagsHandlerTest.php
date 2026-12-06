@@ -102,7 +102,7 @@ final class PurgeCacheTagsHandlerTest extends TestCase
 	private function siteWithPurger(string $id, string $provider): Site
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, $id);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, $id);
 		EdgeCacheSettings::fromArray([
 			'enabled' => true,
 			'purgers' => [['provider' => $provider, 'enabled' => true, 'config' => []]],

@@ -31,7 +31,8 @@ use iikiti\CMS\State\Provider\FirewallSiteProtectionProvider;
 			processor: FirewallSiteProtectionProcessor::class,
 			security: 'is_granted("ROLE_SITE_MANAGER")',
 		),
-	])]
+	]
+)]
 final class FirewallSiteProtectionResource
 {
 	/**

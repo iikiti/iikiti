@@ -17,6 +17,7 @@ use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Secrets\SecretsApi;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Security\SudoModeGuard;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -232,11 +233,11 @@ final readonly class SiteEdgeCacheController
 				if (!is_string($url) || '' === trim($url)) {
 					continue;
 				}
-				$parsed = parse_url(trim($url));
-				if (!is_array($parsed) || !in_array(strtolower($parsed['scheme'] ?? ''), ['https', 'http'], true)) {
+				$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, ['https', 'http']);
+				if (null === $parsed) {
 					throw new BadRequestHttpException('Purge URLs must be valid HTTP(S) URLs.');
 				}
-				$host = strtolower($parsed['host'] ?? '');
+				$host = strtolower((string) $parsed->getAsciiHost());
 				if ('' === $host || $host !== $allowedHost) {
 					throw new BadRequestHttpException('Purge URLs must match the current site host.');
 				}

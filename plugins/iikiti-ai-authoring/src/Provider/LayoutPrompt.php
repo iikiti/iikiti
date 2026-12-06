@@ -19,12 +19,13 @@ final readonly class LayoutPrompt
 	) {
 	}
 
+	#[\NoDiscard]
 	public function withRepairAttempt(string $previousAssistantOutput, string $violationFeedback): self
 	{
 		$history = $this->repairMessages;
 		$history[] = ['role' => 'assistant', 'content' => $previousAssistantOutput];
 		$history[] = ['role' => 'user', 'content' => $violationFeedback];
 
-		return new self($this->systemPrompt, $this->userPrompt, $history);
+		return clone($this, ['repairMessages' => $history]);
 	}
 }

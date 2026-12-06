@@ -273,25 +273,25 @@ final class RouteContextClassifier
 	/** @deprecated Inject {@see RouteContextClassifier} instead. */
 	public static function isConsumerProxyRoute(?string $route): bool
 	{
-		return (new self())->matchesConsumerProxyRoute($route);
+		return new self()->matchesConsumerProxyRoute($route);
 	}
 
 	/** @deprecated Inject {@see RouteContextClassifier} instead. */
 	public static function isInternalWorkerRoute(?string $route): bool
 	{
-		return (new self())->matchesInternalWorkerRoute($route);
+		return new self()->matchesInternalWorkerRoute($route);
 	}
 
 	/** @deprecated Inject {@see RouteContextClassifier} instead. */
 	public static function isApplicationAdminSettingsPath(string $path): bool
 	{
-		return (new self())->matchesApplicationAdminSettingsPath($path);
+		return new self()->matchesApplicationAdminSettingsPath($path);
 	}
 
 	/** @deprecated Inject {@see RouteContextClassifier} instead. */
 	public static function isSiteScopedSettingsPath(string $path): bool
 	{
-		return (new self())->matchesSiteScopedSettingsPath($path);
+		return new self()->matchesSiteScopedSettingsPath($path);
 	}
 
 	/** @deprecated Inject {@see RouteContextClassifier} instead. */
@@ -301,7 +301,7 @@ final class RouteContextClassifier
 		string $applicationRole,
 		bool $publicPageRenderViaApi,
 	): bool {
-		return (new self())->matchesSiteIndependentRoute($route, $path, $applicationRole, $publicPageRenderViaApi);
+		return new self()->matchesSiteIndependentRoute($route, $path, $applicationRole, $publicPageRenderViaApi);
 	}
 
 	/** @deprecated Inject {@see RouteContextClassifier} instead. */
@@ -310,24 +310,24 @@ final class RouteContextClassifier
 		string $applicationRole,
 		bool $publicPageRenderViaApi = false,
 	): bool {
-		return (new self())->matchesSiteAccessCheckExempt($request, $applicationRole, $publicPageRenderViaApi);
+		return new self()->matchesSiteAccessCheckExempt($request, $applicationRole, $publicPageRenderViaApi);
 	}
 
 	/** @deprecated Inject {@see RouteContextClassifier} instead. */
 	public static function isPublicRenderOrAssetRoute(?string $route): bool
 	{
-		return (new self())->matchesPublicRenderOrAssetRoute($route);
+		return new self()->matchesPublicRenderOrAssetRoute($route);
 	}
 
 	/** @deprecated Inject {@see RouteContextClassifier} instead. */
 	public static function isSessionForwardedHostRoute(?string $route, string $path): bool
 	{
-		return (new self())->matchesSessionForwardedHostRoute($route, $path);
+		return new self()->matchesSessionForwardedHostRoute($route, $path);
 	}
 
 	/** @deprecated Inject {@see RouteContextClassifier} instead. */
 	public static function isStatelessForwardedHostRoute(?string $route, string $path): bool
 	{
-		return (new self())->matchesStatelessForwardedHostRoute($route, $path);
+		return new self()->matchesStatelessForwardedHostRoute($route, $path);
 	}
 }

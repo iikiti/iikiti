@@ -22,7 +22,7 @@ final class Version20261206030000 extends AbstractMigration
 			throw new \RuntimeException('iikiti-forms migration requires PostgreSQL.');
 		}
 
-		$s = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$s = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$q = static fn (string $t): string => '' !== $s ? $s.'.'.$t : $t;
 
 		$this->addSql(sprintf(
@@ -280,7 +280,7 @@ final class Version20261206030000 extends AbstractMigration
 
 	public function down(Schema $schema): void
 	{
-		$s = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$s = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$q = static fn (string $t): string => '' !== $s ? $s.'.'.$t : $t;
 		foreach ([
 			'form_integration_deliveries',

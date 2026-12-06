@@ -21,7 +21,7 @@ final class Version20261206040000 extends AbstractMigration
 		if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
 			throw new \RuntimeException('iikiti-captcha migration requires PostgreSQL.');
 		}
-		$s = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$s = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$table = '' !== $s ? $s.'.captcha_site_configs' : 'captcha_site_configs';
 
 		$this->addSql(sprintf(
@@ -43,7 +43,7 @@ final class Version20261206040000 extends AbstractMigration
 
 	public function down(Schema $schema): void
 	{
-		$s = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$s = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$table = '' !== $s ? $s.'.captcha_site_configs' : 'captcha_site_configs';
 		$this->addSql(sprintf('DROP TABLE IF EXISTS %s', $table));
 	}

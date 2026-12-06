@@ -40,7 +40,7 @@ final class FirewallApiResourcesTest extends TestCase
 		$automation = $this->automation('hmac');
 		$automation->setSecretMaterial($cipher->encryptHmacSecret(self::SECRET));
 
-		$resource = (new FirewallTrustedAutomationMapper())->toResource($automation);
+		$resource = new FirewallTrustedAutomationMapper()->toResource($automation);
 
 		self::assertNull($resource->secret, 'The plaintext/write-only secret must never be returned.');
 		self::assertTrue($resource->hasSecret, 'Output should report that a secret is stored.');
@@ -50,7 +50,7 @@ final class FirewallApiResourcesTest extends TestCase
 
 	public function testAutomationWithoutSecretReportsNoSecret(): void
 	{
-		$resource = (new FirewallTrustedAutomationMapper())->toResource($this->automation('cidr'));
+		$resource = new FirewallTrustedAutomationMapper()->toResource($this->automation('cidr'));
 
 		self::assertFalse($resource->hasSecret);
 		self::assertNull($resource->secret);
@@ -73,7 +73,7 @@ final class FirewallApiResourcesTest extends TestCase
 
 		self::assertStringNotContainsString(self::SECRET, $encrypted);
 		self::assertSame(self::SECRET, $cipher->decryptHmacSecret($encrypted));
-		self::assertNull((new FirewallAutomationSecretCipher('other-secret'))->decryptHmacSecret($encrypted), 'A different application secret must not open the material.');
+		self::assertNull(new FirewallAutomationSecretCipher('other-secret')->decryptHmacSecret($encrypted), 'A different application secret must not open the material.');
 	}
 
 	public function testHmacSecretUsesVersionedKeyringAndSupportsRotationFromLegacySecretbox(): void
@@ -147,6 +147,6 @@ final class FirewallApiResourcesTest extends TestCase
 
 	private function clearCurrentSite(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 	}
 }

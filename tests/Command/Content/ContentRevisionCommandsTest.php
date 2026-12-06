@@ -62,7 +62,7 @@ final class ContentRevisionCommandsTest extends TestCase
 	{
 		$commandName = static function (string $class): string {
 			self::assertTrue(class_exists($class));
-			$attr = (new \ReflectionClass($class))->getAttributes(\Symfony\Component\Console\Attribute\AsCommand::class)[0]->newInstance();
+			$attr = new \ReflectionClass($class)->getAttributes(\Symfony\Component\Console\Attribute\AsCommand::class)[0]->newInstance();
 
 			return $attr->name;
 		};

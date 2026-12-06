@@ -88,7 +88,7 @@ final class PresenceStore
 			'epoch' => $epoch,
 			'revisionNumber' => $revisionNumber,
 			'authorLabel' => $authorLabel,
-			'replacedAt' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format(\DateTimeInterface::ATOM),
+			'replacedAt' => new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM),
 		]);
 		$item->expiresAfter(self::REPLACED_TTL);
 		$this->cache->save($item);

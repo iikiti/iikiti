@@ -61,7 +61,7 @@ final class MeterProviderFactory
 		$exporter = $this->overrideExporter ?? $this->exporterFactory->create();
 		$reader = new ExportingReader($exporter);
 
-		return $this->provider = (new MeterProviderBuilder())->
+		return $this->provider = new MeterProviderBuilder()->
 			setResource($resource)->
 			setExemplarFilter(new NoneExemplarFilter())->
 			addReader($reader)->

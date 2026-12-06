@@ -9,6 +9,7 @@ use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\ConsentManagement\Service\ConsentService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -130,9 +131,9 @@ final class PrivacyConfigController extends AbstractController
 				}
 			}
 			if (isset($raw['banner']['privacyPolicyUrl']) && is_string($raw['banner']['privacyPolicyUrl'])) {
-				$url = trim($raw['banner']['privacyPolicyUrl']);
-				if (str_starts_with($url, '/') || str_starts_with($url, 'https://')) {
-					$banner['privacyPolicyUrl'] = substr($url, 0, 512);
+				$safeUrl = UriHelper::sanitizeWebUrl($raw['banner']['privacyPolicyUrl'], ['https'], allowRootRelative: true, maxLength: 512);
+				if (null !== $safeUrl) {
+					$banner['privacyPolicyUrl'] = $safeUrl;
 				}
 			}
 			if ([] !== $banner) {

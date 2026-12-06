@@ -90,7 +90,7 @@ final class WorkflowManagerTest extends TestCase
 		};
 		$dispatcher = new EventDispatcher();
 		$dispatcher->addSubscriber(new StepSubscriber([$provider]));
-		$workflow = (new WorkflowManager($dispatcher))->buildWorkflow('branching');
+		$workflow = new WorkflowManager($dispatcher)->buildWorkflow('branching');
 
 		self::assertInstanceOf(RuntimeWorkflowInterface::class, $workflow);
 		self::assertSame('choose', $workflow->getCurrentStep()?->getId());

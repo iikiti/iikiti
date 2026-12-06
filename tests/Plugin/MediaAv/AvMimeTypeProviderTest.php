@@ -100,7 +100,7 @@ final class AvMimeTypeProviderTest extends TestCase
 			public function getDefinitions(): array
 			{
 				return $this->active ?
-					(new AvMimeTypeProvider())->getDefinitions() :
+					new AvMimeTypeProvider()->getDefinitions() :
 					[];
 			}
 		};

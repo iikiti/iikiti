@@ -24,7 +24,7 @@ final class PublicAssetApiProxyTest extends TestCase
 			self::assertSame('www.example.test', self::header($options['headers'], 'X-SITE-HOST'));
 			$guest = self::header($options['headers'], 'X-AUTH-TOKEN');
 			self::assertNotNull($guest);
-			self::assertNotNull((new GuestApiTokenManager('test-secret'))->decode($guest));
+			self::assertNotNull(new GuestApiTokenManager('test-secret')->decode($guest));
 
 			return new MockResponse('png', [
 				'http_code' => 200,

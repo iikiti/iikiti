@@ -53,7 +53,7 @@ abstract class PluginBundle extends AbstractBundle implements PluginBundleInterf
 			return $this->pluginManifest->slug;
 		}
 
-		return strtolower(preg_replace('/Bundle$/', '', (new \ReflectionClass($this))->getShortName()) ?? 'plugin');
+		return strtolower(preg_replace('/Bundle$/', '', new \ReflectionClass($this)->getShortName()) ?? 'plugin');
 	}
 
 	public function getPluginName(): string
@@ -80,7 +80,7 @@ abstract class PluginBundle extends AbstractBundle implements PluginBundleInterf
 	 */
 	public function getPluginPath(): string
 	{
-		$classFile = (new \ReflectionClass($this))->getFileName();
+		$classFile = new \ReflectionClass($this)->getFileName();
 		if (false === $classFile) {
 			return $this->getPath();
 		}
@@ -104,7 +104,7 @@ abstract class PluginBundle extends AbstractBundle implements PluginBundleInterf
 	{
 		$pluginPath = $this->getPluginPath();
 		$manifest = $this->getPluginManifest();
-		$namespace = null !== $manifest ? $manifest->namespace : (new \ReflectionClass($this))->getNamespaceName();
+		$namespace = null !== $manifest ? $manifest->namespace : new \ReflectionClass($this)->getNamespaceName();
 		$slug = $this->getPluginSlug();
 
 		$allowDoctrineMappings = null !== $manifest ? ($manifest->capabilities['doctrine_mappings'] ?? true) : true;

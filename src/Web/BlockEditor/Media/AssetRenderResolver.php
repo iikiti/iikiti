@@ -12,6 +12,7 @@ use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\DigitalAssetVariantRepository;
 use iikiti\CMS\Service\DigitalAssetSerializer;
 use iikiti\CMS\Service\LocalizedPropertyResolver;
+use iikiti\CMS\Url\UriHelper;
 
 /**
  * Normalizes block media source values, batch-prefetches DAM assets and variants
@@ -701,24 +702,7 @@ final class AssetRenderResolver
 
 	public static function sanitizeUrl(string $url): string
 	{
-		$trimmed = trim($url);
-		if ('' === $trimmed || 1 === preg_match('/[\x00-\x1f\x7f]/', $trimmed)) {
-			return '';
-		}
-		if (str_starts_with($trimmed, '/')) {
-			return str_starts_with($trimmed, '//') ? '' : $trimmed;
-		}
-
-		$parts = parse_url($trimmed);
-		if (!is_array($parts)) {
-			return '';
-		}
-		$scheme = strtolower($parts['scheme'] ?? '');
-		if (!in_array($scheme, ['http', 'https'], true) || !isset($parts['host']) || '' === $parts['host']) {
-			return '';
-		}
-
-		return $trimmed;
+		return UriHelper::sanitizeWebUrl($url, ['http', 'https'], allowRootRelative: true) ?? '';
 	}
 
 	private static function formatPercent(float $ratio): string

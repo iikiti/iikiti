@@ -25,7 +25,7 @@ final class ParameterBagTest extends TestCase
 	public function testAddKeepsExistingName(): void
 	{
 		$bag = new ParameterBag();
-		$named = (new Parameter('a'))->setName('custom');
+		$named = new Parameter('a')->setName('custom');
 
 		$bag->add($named);
 
@@ -68,7 +68,7 @@ final class ParameterBagTest extends TestCase
 		$bag = new ParameterBag();
 		$bag->add(new Parameter('a'));
 
-		$imported = $bag->import((new Parameter('b'))->setName('qp1'));
+		$imported = $bag->import(new Parameter('b')->setName('qp1'));
 
 		self::assertSame('qp2', $imported->getName());
 	}
@@ -85,6 +85,6 @@ final class ParameterBagTest extends TestCase
 
 	public function testEmptyBag(): void
 	{
-		self::assertTrue((new ParameterBag())->isEmpty());
+		self::assertTrue(new ParameterBag()->isEmpty());
 	}
 }

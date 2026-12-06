@@ -87,6 +87,6 @@ final class FirewallIpBlockCommand extends Command
 			throw new \InvalidArgumentException(sprintf('The --ttl option must be between 1 and %d seconds.', self::MAX_TTL_SECONDS));
 		}
 
-		return (new \DateTimeImmutable())->modify(sprintf('+%d seconds', $seconds));
+		return new \DateTimeImmutable()->modify(sprintf('+%d seconds', $seconds));
 	}
 }

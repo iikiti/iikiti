@@ -214,7 +214,7 @@ final class SiteTransferImportService
 	{
 		$this->connection->executeStatement(
 			$this->tableNames->qualifySql(' INSERT INTO site_transfer_object_map (source_instance_id, source_site_id, source_object_type, source_object_id, destination_site_id, destination_object_id, created_at, updated_at) VALUES (:instance, :sourceSite, :type, :sourceId, :destinationSite, :destinationId, :now, :now) ON CONFLICT (source_instance_id, source_site_id, source_object_type, source_object_id, destination_site_id) DO UPDATE SET destination_object_id = EXCLUDED.destination_object_id, updated_at = EXCLUDED.updated_at'),
-			['instance' => $instanceId, 'sourceSite' => $sourceSiteId, 'type' => $type, 'sourceId' => $sourceId, 'destinationSite' => $destinationSiteId, 'destinationId' => $destinationSiteId, 'now' => (new \DateTimeImmutable())->format('Y-m-d H:i:s')],
+			['instance' => $instanceId, 'sourceSite' => $sourceSiteId, 'type' => $type, 'sourceId' => $sourceId, 'destinationSite' => $destinationSiteId, 'destinationId' => $destinationSiteId, 'now' => new \DateTimeImmutable()->format('Y-m-d H:i:s')],
 		);
 	}
 }

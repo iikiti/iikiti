@@ -53,7 +53,7 @@ final readonly class WebhookDeliveryPruneBatchHandler implements BatchMessageHan
 	public function pruneDeliveries(int $retentionDays = WebhookDeliveryPruneTaskProvider::DEFAULT_RETENTION_DAYS, ?int $siteId = null): int
 	{
 		$days = max(1, min(365, $retentionDays));
-		$cutoff = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('-%d days', $days));
+		$cutoff = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('-%d days', $days));
 		$deliveriesTable = $this->tableNames->resolve('webhook_deliveries');
 
 		$totalDeleted = 0;

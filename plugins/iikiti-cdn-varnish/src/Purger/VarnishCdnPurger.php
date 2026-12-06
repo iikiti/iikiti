@@ -10,6 +10,7 @@ use iikiti\CMS\Cache\Edge\CdnPurgerInterface;
 use iikiti\CMS\Cache\Edge\PurgeContext;
 use iikiti\CMS\Cache\Edge\PurgeResult;
 use iikiti\CMS\Cache\Tag\CacheTag;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -84,7 +85,7 @@ final readonly class VarnishCdnPurger implements CdnPurgerInterface
 		$headers = $this->baseHeaders($context);
 		$purged = 0;
 		foreach ($urls as $url) {
-			$parsedPath = parse_url($url, PHP_URL_PATH);
+			$parsedPath = UriHelper::extractPath($url);
 			$path = is_string($parsedPath) && '' !== $parsedPath ? $parsedPath : '/';
 			$res = $this->fanOut('PURGE', $headers, 1, $path);
 			if (!$res->success) {

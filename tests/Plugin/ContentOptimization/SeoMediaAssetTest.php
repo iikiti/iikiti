@@ -99,11 +99,11 @@ final class SeoMediaAssetTest extends TestCase
 	public function testSeoMetadataResolverPrefersSocialSafeJpegOverAvifAndIncludesDimensionsAndAlt(): void
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, 3);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, 3);
 
 		$token = str_repeat('9', 64);
 		$asset = new UploadedDigitalAsset('Share Card', 'image/jpeg', $token);
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($asset, 88);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($asset, 88);
 		$asset->setVisibility('public')->setWidth(2000)->setHeight(1050)->setDefaultAlt('Editorial cover photo');
 
 		$avifVariant = new DigitalAssetVariant($asset, 'w1280_avif', 'k1', 'image/avif', 40000, 1280, 672, '11111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'avif', 65, false);
@@ -147,10 +147,10 @@ final class SeoMediaAssetTest extends TestCase
 	public function testSeoMetadataResolverNeverExposesPrivateDamAssets(): void
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, 3);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, 3);
 
 		$privateAsset = new UploadedDigitalAsset('Confidential', 'image/jpeg', str_repeat('8', 64));
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($privateAsset, 99);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($privateAsset, 99);
 		$privateAsset->setVisibility('private');
 
 		$assetRepo = self::createStub(DigitalAssetRepository::class);
@@ -178,10 +178,10 @@ final class SeoMediaAssetTest extends TestCase
 	public function testSeoMetadataResolverHidesExpiredMakePrivateAssetAndRejectsNullSite(): void
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, 3);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, 3);
 
 		$expiredAsset = new UploadedDigitalAsset('Expired', 'image/jpeg', str_repeat('7', 64));
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($expiredAsset, 100);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($expiredAsset, 100);
 		$expiredAsset->setVisibility('public')->
 			setExpiresAt(new \DateTimeImmutable('-1 hour'))->
 			setExpiryAction('make_private');

@@ -104,7 +104,7 @@ final class DigitalAssetVersionManager
 			throw new \InvalidArgumentException('The replacement file is not valid.');
 		}
 
-		$mimeType = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getPathname());
+		$mimeType = new \finfo(FILEINFO_MIME_TYPE)->file($file->getPathname());
 		if (!is_string($mimeType) || !$this->mimeRegistry->isAllowed($mimeType)) {
 			throw new \InvalidArgumentException('This file type is not supported.');
 		}

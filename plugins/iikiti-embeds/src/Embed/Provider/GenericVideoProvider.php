@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Embeds\Embed\Provider;
 
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Web\BlockEditor\Embed\EmbedProviderInterface;
 
 /**
@@ -17,7 +18,7 @@ final class GenericVideoProvider implements EmbedProviderInterface
 
 	public function supports(string $url): bool
 	{
-		$path = parse_url($url, PHP_URL_PATH);
+		$path = UriHelper::extractPath($url);
 		$ext = strtolower(pathinfo(is_string($path) ? $path : '', PATHINFO_EXTENSION));
 
 		return in_array($ext, [...self::EXTENSIONS, ...self::AUDIO_EXTENSIONS], true);
@@ -25,13 +26,13 @@ final class GenericVideoProvider implements EmbedProviderInterface
 
 	public function render(string $url, array $options = []): string
 	{
-		$trimmed = trim($url);
-		if (1 !== preg_match('#^https?://[a-z0-9.-]+#i', $trimmed)) {
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, ['http', 'https']);
+		if (null === $parsed) {
 			return '';
 		}
-
-		$path = parse_url($trimmed, PHP_URL_PATH);
-		$ext = strtolower(pathinfo(is_string($path) ? $path : '', PATHINFO_EXTENSION));
+		$trimmed = trim($url);
+		$path = $parsed->getPath();
+		$ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 		$tag = in_array($ext, self::AUDIO_EXTENSIONS, true) ? 'audio' : 'video';
 		$ratio = (string) ($options['aspectRatio'] ?? '16:9');
 

@@ -92,7 +92,7 @@ final class ObjectsQuerySourceTest extends TestCase
 			'filters' => [['field' => 'title', 'op' => 'eq', 'value' => 'Visible']],
 		]);
 
-		(new ObjectsQuerySource($entityManager, $cache))->execute($definition, null);
+		new ObjectsQuerySource($entityManager, $cache)->execute($definition, null);
 
 		self::assertCount(1, $joins);
 		self::assertStringContainsString('titleProp.secret = false', $joins[0]);

@@ -16,7 +16,7 @@ final class IntranetReviewFixesTest extends TestCase
 	public function testSearchSqlHelperHasNoUnusedBoundParameters(): void
 	{
 		$helper = new PostgreSQLSearchSqlHelper();
-		$params = (new SearchParams())->withAssetAccess(
+		$params = new SearchParams()->withAssetAccess(
 			siteId: 1,
 			includePrivate: false,
 			includeAllSites: false,

@@ -318,7 +318,7 @@ final class DigitalAssetOrganizationManagerTest extends TestCase
 
 	private function assignId(DbObject $object, int $id): void
 	{
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($object, $id);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($object, $id);
 	}
 
 	private function site(int $id): Site

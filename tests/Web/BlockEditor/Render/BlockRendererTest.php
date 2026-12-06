@@ -117,7 +117,7 @@ final class BlockRendererTest extends TestCase
 	private function makeObject(string $title): DbObject
 	{
 		$object = new DbObject();
-		$properties = (new \ReflectionClass(DbObject::class))->getProperty('properties');
+		$properties = new \ReflectionClass(DbObject::class)->getProperty('properties');
 		$properties->setValue($object, new ArrayCollection());
 		$object->setProperty('title', $title);
 
@@ -126,9 +126,9 @@ final class BlockRendererTest extends TestCase
 
 	private function resetSiteContext(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, true);
 	}
 
 	public function testPublicRegionRenderSkipsRootLevelNonContainers(): void

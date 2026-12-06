@@ -7,6 +7,7 @@ namespace iikiti\CMS\Web\CustomContent;
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
 
@@ -228,12 +229,8 @@ final readonly class CustomContentEntryValidator
 		}
 		if ('url' === $type && '' !== $val) {
 			$rawUrl = $val;
-			if (1 === preg_match('/[\x00-\x1F\x7F]/', $rawUrl) || false === filter_var($rawUrl, FILTER_VALIDATE_URL)) {
-				throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid URL.', $name));
-			}
-			$scheme = strtolower((string) parse_url($rawUrl, PHP_URL_SCHEME));
-			if (!in_array($scheme, ['http', 'https'], true)) {
-				throw new \InvalidArgumentException(sprintf('Field "%s" must be an http/https URL.', $name));
+			if (null === UriHelper::parseAbsoluteAuthorityUrl($rawUrl, ['http', 'https'])) {
+				throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid http/https URL.', $name));
 			}
 		}
 		if ('date' === $type && '' !== $val) {

@@ -17,7 +17,7 @@ final readonly class SecretsApi
 	) {
 	}
 
-	public function set(DbObject $object, string $name, mixed $value): void
+	public function set(DbObject $object, string $name, #[\SensitiveParameter] mixed $value): void
 	{
 		$this->validateName($name);
 		try {

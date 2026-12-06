@@ -27,9 +27,9 @@ final class DbObjectLocaleNormalizerTest extends TestCase
 {
 	protected function tearDown(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, true);
 		parent::tearDown();
 	}
 
@@ -37,13 +37,13 @@ final class DbObjectLocaleNormalizerTest extends TestCase
 	{
 		$normalizer = $this->normalizer('fr-CA');
 		$page = new Page();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($page, 21);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($page, 21);
 		$page->setProperty('title', [
 			'$type' => 'localized',
 			'version' => 1,
 			'translations' => ['en' => 'Color', 'fr' => 'Couleur'],
 		]);
-		(new \ReflectionProperty(ObjectProperty::class, 'id'))->setValue($page->getProperties()->get('title'), 31);
+		new \ReflectionProperty(ObjectProperty::class, 'id')->setValue($page->getProperties()->get('title'), 31);
 
 		$normalized = $normalizer->normalize($page, 'json', [
 			AbstractNormalizer::CIRCULAR_REFERENCE_HANDLER => static fn (object $object): string => 'object-ref',
@@ -68,9 +68,9 @@ final class DbObjectLocaleNormalizerTest extends TestCase
 
 	private function normalizer(string $userLocale): Serializer
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, true);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, true);
 
 		$user = new User();
 		$user->setPreferredLocale($userLocale);

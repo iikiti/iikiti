@@ -41,7 +41,7 @@ final readonly class WebhookSecretStore
 		return self::SECRET_PREFIX.base64_encode(random_bytes(32));
 	}
 
-	public function computePrefix(string $secret): string
+	public function computePrefix(#[\SensitiveParameter] string $secret): string
 	{
 		return substr($secret, 0, 14).'...';
 	}

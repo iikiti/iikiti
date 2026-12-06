@@ -31,7 +31,8 @@ use iikiti\CMS\State\Processor\FirewallSimulateProcessor;
 			processor: FirewallSimulateProcessor::class,
 			security: 'is_granted("ROLE_SITE_MANAGER")',
 		),
-	])]
+	]
+)]
 final class FirewallSimulateResource
 {
 	/** @param array<string,string> $headers */

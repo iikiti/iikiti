@@ -38,4 +38,41 @@ final readonly class LocaleFormatExtension
 	{
 		return $this->formatter->formatNumber($value, $contentLocale);
 	}
+
+	/**
+	 * @param list<string|int|float|\Stringable> $items
+	 */
+	#[AsTwigFilter('iikiti_format_list')]
+	public function formatList(
+		array $items,
+		string $type = 'and',
+		string $width = 'wide',
+		?string $contentLocale = null,
+	): string {
+		$intlType = match (strtolower($type)) {
+			'or' => \IntlListFormatter::TYPE_OR,
+			'units' => \IntlListFormatter::TYPE_UNITS,
+			default => \IntlListFormatter::TYPE_AND,
+		};
+		$intlWidth = match (strtolower($width)) {
+			'short' => \IntlListFormatter::WIDTH_SHORT,
+			'narrow' => \IntlListFormatter::WIDTH_NARROW,
+			default => \IntlListFormatter::WIDTH_WIDE,
+		};
+
+		return $this->formatter->formatList($items, $intlType, $intlWidth, $contentLocale);
+	}
+
+	#[AsTwigFilter('iikiti_is_rtl')]
+	public function isRightToLeft(?string $locale = null): bool
+	{
+		return $this->formatter->isRightToLeft($locale);
+	}
+
+	/** @return 'ltr'|'rtl' */
+	#[AsTwigFilter('iikiti_locale_dir')]
+	public function getTextDirection(?string $locale = null): string
+	{
+		return $this->formatter->getTextDirection($locale);
+	}
 }

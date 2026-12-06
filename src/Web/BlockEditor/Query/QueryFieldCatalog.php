@@ -313,7 +313,7 @@ final class QueryFieldCatalog
 			return null;
 		}
 		try {
-			$related = (new \ReflectionMethod($item, $relationGetter))->invoke($item);
+			$related = new \ReflectionMethod($item, $relationGetter)->invoke($item);
 		} catch (\Throwable) {
 			return null; // e.g. a lazy relation that cannot be loaded
 		}
@@ -326,7 +326,7 @@ final class QueryFieldCatalog
 		}
 
 		try {
-			return $this->stringify((new \ReflectionMethod($related, $fieldGetter))->invoke($related));
+			return $this->stringify(new \ReflectionMethod($related, $fieldGetter)->invoke($related));
 		} catch (\Throwable) {
 			return null;
 		}
@@ -343,7 +343,7 @@ final class QueryFieldCatalog
 		}
 
 		try {
-			return $this->stringify((new \ReflectionMethod($item, $getter))->invoke($item));
+			return $this->stringify(new \ReflectionMethod($item, $getter)->invoke($item));
 		} catch (\Throwable) {
 			return null;
 		}

@@ -23,7 +23,7 @@ final class MfaPreferenceResolverTest extends TestCase
 			}
 		);
 
-		$configuration = (new MfaPreferenceResolver($service))->resolve(
+		$configuration = new MfaPreferenceResolver($service)->resolve(
 			self::createStub(UserInterface::class)
 		);
 
@@ -42,7 +42,7 @@ final class MfaPreferenceResolverTest extends TestCase
 			}
 		);
 
-		$configuration = (new MfaPreferenceResolver($service))->resolve(
+		$configuration = new MfaPreferenceResolver($service)->resolve(
 			self::createStub(UserInterface::class)
 		);
 

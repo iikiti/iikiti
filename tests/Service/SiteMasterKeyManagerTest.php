@@ -45,7 +45,7 @@ final class SiteMasterKeyManagerTest extends TestCase
 		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturn($repository);
 
-		self::assertSame(0, (new SiteMasterKeyManager($entityManager, $keyring))->rewrapAll());
+		self::assertSame(0, new SiteMasterKeyManager($entityManager, $keyring)->rewrapAll());
 		self::assertSame($wrapped, $siteKey->getWrappedMasterKey());
 	}
 
@@ -56,6 +56,6 @@ final class SiteMasterKeyManagerTest extends TestCase
 		$entityManager = self::createStub(EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturn($repository);
 
-		self::assertSame(0, (new SiteMasterKeyManager($entityManager, new SecretsKeyring([], '')))->rewrapAll());
+		self::assertSame(0, new SiteMasterKeyManager($entityManager, new SecretsKeyring([], ''))->rewrapAll());
 	}
 }

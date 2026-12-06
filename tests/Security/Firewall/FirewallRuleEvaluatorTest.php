@@ -171,7 +171,7 @@ final class FirewallRuleEvaluatorTest extends TestCase
 			'127.0.0.1',
 		);
 
-		$result = $evaluator->evaluate((new \iikiti\CMS\Security\Firewall\CoreFirewallRules())->getRules(), $context);
+		$result = $evaluator->evaluate(new \iikiti\CMS\Security\Firewall\CoreFirewallRules()->getRules(), $context);
 
 		self::assertNotEmpty($result->findings);
 		self::assertSame(FirewallAction::Report, $result->getAction());
@@ -216,7 +216,7 @@ final class FirewallRuleEvaluatorTest extends TestCase
 				'target' => 'header', 'name' => 'x-probe', 'operator' => 'equals', 'value' => 'active',
 			]]),
 		];
-		$compiled = new FirewallCompiledRuleSet((new FirewallRuleValidator($registry))->validateRules($rules), $registry);
+		$compiled = new FirewallCompiledRuleSet(new FirewallRuleValidator($registry)->validateRules($rules), $registry);
 		$context = new FirewallRequestContext(
 			['header' => [['name' => 'X-Probe', 'value' => 'active']]],
 			1,
@@ -251,7 +251,7 @@ final class FirewallRuleEvaluatorTest extends TestCase
 		};
 		$registry = new FirewallConditionRegistry([$condition]);
 		$rules = [$this->rule('plugin-rule', ['condition' => 'test.unindexed', 'options' => []])];
-		$compiled = new FirewallCompiledRuleSet((new FirewallRuleValidator($registry))->validateRules($rules), $registry);
+		$compiled = new FirewallCompiledRuleSet(new FirewallRuleValidator($registry)->validateRules($rules), $registry);
 
 		self::assertCount(1, $compiled->getCandidateRules(new FirewallRequestContext([], 1, 'GET', '/', ''), $registry));
 	}

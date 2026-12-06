@@ -13,6 +13,7 @@ use iikiti\CMS\Entity\Object\DigitalAssetFolder;
 use iikiti\CMS\Entity\Object\DigitalAssetTag;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Repository\DigitalAssetRepository;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Value\LocalizedValue;
 
 #[ORM\Entity(repositoryClass: DigitalAssetRepository::class)]
@@ -511,16 +512,7 @@ abstract class AbstractDigitalAsset extends DbObject
 
 			return $this;
 		}
-		$parts = parse_url($trimmed);
-		$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
-		if (
-			strlen($trimmed) > 2048 ||
-			!is_array($parts) ||
-			!in_array($scheme, ['http', 'https'], true) ||
-			!isset($parts['host']) ||
-			'' === $parts['host'] ||
-			false === filter_var($trimmed, FILTER_VALIDATE_URL)
-		) {
+		if (null === UriHelper::parseAbsoluteAuthorityUrl($trimmed, ['http', 'https'], allowCredentials: false, maxLength: 2048)) {
 			throw new \InvalidArgumentException('License URL must be a valid HTTP or HTTPS URL.');
 		}
 		$this->licenseUrl = $trimmed;

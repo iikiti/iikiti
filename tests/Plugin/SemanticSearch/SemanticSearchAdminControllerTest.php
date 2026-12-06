@@ -195,7 +195,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 		self::assertSame(400, $unknownSlugResponse->getStatusCode());
 
 		foreach (['updateConfig', 'testConnection', 'triggerBackfill'] as $methodName) {
-			$attrs = (new \ReflectionMethod(SemanticSearchAdminController::class, $methodName))->
+			$attrs = new \ReflectionMethod(SemanticSearchAdminController::class, $methodName)->
 				getAttributes(\Symfony\Component\Security\Http\Attribute\IsGranted::class);
 			self::assertNotEmpty($attrs, sprintf('Expected #[IsGranted] on %s', $methodName));
 			self::assertSame('IS_AUTHENTICATED_RECENTLY', $attrs[0]->newInstance()->attribute);
@@ -299,7 +299,7 @@ final class SemanticSearchAdminControllerTest extends TestCase
 		));
 
 		$app = new Application();
-		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($app, 1);
+		new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id')->setValue($app, 1);
 		$app->setSiteId(0);
 		$config = new Configuration([]);
 		if ($pluginActive) {

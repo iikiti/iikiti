@@ -6,6 +6,7 @@ namespace iikiti\Extension\SemanticSearch\Service;
 
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Secrets\SecretsApi;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 
 /**
@@ -417,23 +418,17 @@ final readonly class SemanticSearchConfig
 			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid HTTP(S) URL.', $field));
 		}
 
-		$parts = parse_url($trimmed);
-		if (!is_array($parts) || array_key_exists('user', $parts) || array_key_exists('pass', $parts)) {
-			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid HTTP(S) URL without embedded credentials.', $field));
-		}
-		if (array_key_exists('query', $parts) || array_key_exists('fragment', $parts)) {
-			throw new \InvalidArgumentException(sprintf('Field "%s" cannot contain query strings or URL fragments.', $field));
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($trimmed, ['http', 'https'], allowCredentials: false, allowQuery: false, allowFragment: false);
+		if (null === $parsed) {
+			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid HTTP(S) URL without embedded credentials, query strings, or fragments.', $field));
 		}
 
-		$scheme = strtolower($parts['scheme'] ?? '');
-		$rawHostRaw = trim($parts['host'] ?? '');
+		$scheme = $parsed->getScheme();
+		$rawHostRaw = (string) $parsed->getAsciiHost();
 		if (str_ends_with($rawHostRaw, '.')) {
 			throw new \InvalidArgumentException(sprintf('Field "%s" cannot contain a trailing dot in the hostname.', $field));
 		}
 		$rawHost = strtolower($rawHostRaw);
-		if (!in_array($scheme, ['http', 'https'], true) || '' === $rawHost) {
-			throw new \InvalidArgumentException(sprintf('Field "%s" must be a valid HTTP(S) URL.', $field));
-		}
 
 		$host = str_starts_with($rawHost, '[') && str_ends_with($rawHost, ']') ?
 			substr($rawHost, 1, -1) :

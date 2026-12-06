@@ -88,7 +88,7 @@ final class ConsentRetentionTaskProvider implements ScheduledTaskProviderInterfa
 				self::MESSAGE_TYPE,
 				['siteId' => $resolvedSiteId, 'retentionDays' => $days],
 				'Prune expired consent receipts and sync tokens',
-				'consent-retention-prune:'.(new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d'),
+				'consent-retention-prune:'.new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format('Y-m-d'),
 			),
 		];
 	}

@@ -11,7 +11,7 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Security\PermissionChecker;
 use iikiti\CMS\Security\SiteAccessPolicy;
-use iikiti\CMS\Workflow\Runtime\WorkflowInstanceManagerInterface;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\Comments\CommentsBundle;
 use iikiti\Extension\Comments\Entity\Comment;
 use iikiti\Extension\Comments\Outbound\CommentIntegrationDispatcher;
@@ -35,7 +35,6 @@ final readonly class CommentSubmissionService
 		private PermissionChecker $permissionChecker,
 		private SiteAccessPolicy $siteAccessPolicy,
 		private AuditRecorder $auditRecorder,
-		private ?WorkflowInstanceManagerInterface $workflowInstances = null,
 		private ?CommentNotificationDispatcher $notificationDispatcher = null,
 		private ?CommentWebhookDispatcher $webhookDispatcher = null,
 		private ?CommentIntegrationDispatcher $integrationDispatcher = null,
@@ -164,8 +163,7 @@ final readonly class CommentSubmissionService
 		if (true === ($config['allowAuthorUrl'] ?? false)) {
 			$rawUrl = trim((string) ($screenResult->normalizedPayload['author_url'] ?? ''));
 			if ('' !== $rawUrl) {
-				$scheme = strtolower((string) parse_url($rawUrl, PHP_URL_SCHEME));
-				if (!in_array($scheme, ['http', 'https'], true)) {
+				if (null === UriHelper::parseAbsoluteAuthorityUrl($rawUrl, ['http', 'https'], maxLength: 512)) {
 					return [
 						'ok' => false,
 						'httpStatus' => 422,

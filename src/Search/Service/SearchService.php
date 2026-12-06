@@ -246,7 +246,7 @@ final class SearchService
 			$this->membershipService->getEffectiveGroupIdsForUser((int) $viewer->getId()) :
 			[];
 
-		$params = (new SearchParams(limit: $limit))->withAssetAccess(
+		$params = new SearchParams(limit: $limit)->withAssetAccess(
 			$siteId,
 			false,
 			false,

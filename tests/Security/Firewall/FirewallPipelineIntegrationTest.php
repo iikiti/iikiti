@@ -457,7 +457,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 	{
 		$automations = self::createStub(FirewallTrustedAutomationRepository::class);
 		$automations->method('findForSiteAndGlobal')->willReturn([]);
-		$verifier = (new \ReflectionClass(FirewallBotVerifier::class))->newInstanceWithoutConstructor();
+		$verifier = new \ReflectionClass(FirewallBotVerifier::class)->newInstanceWithoutConstructor();
 
 		return new FirewallBotDetector(new FirewallBotCatalog(), $verifier, $automations);
 	}
@@ -536,7 +536,7 @@ final class FirewallPipelineIntegrationTest extends TestCase
 	private function site(int $id): Site
 	{
 		$site = new Site();
-		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($site, $id);
+		new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id')->setValue($site, $id);
 		$site->setProperties(new \iikiti\CMS\Doctrine\Collections\ArrayCollection());
 
 		return $site;
@@ -552,6 +552,6 @@ final class FirewallPipelineIntegrationTest extends TestCase
 
 	private function clearCurrentSite(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 	}
 }

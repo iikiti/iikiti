@@ -39,6 +39,45 @@ final readonly class LocaleFormatter
 		return false === $formatted ? (string) $value : $formatted;
 	}
 
+	/**
+	 * @param array<array-key,string|int|float|\Stringable> $items
+	 */
+	public function formatList(
+		array $items,
+		int $type = \IntlListFormatter::TYPE_AND,
+		int $width = \IntlListFormatter::WIDTH_WIDE,
+		?string $contentLocale = null,
+	): string {
+		if ([] === $items) {
+			return '';
+		}
+
+		$strings = array_values(array_map(static fn (string|int|float|\Stringable $item): string => (string) $item, $items));
+		$formatter = new \IntlListFormatter($this->locale($contentLocale), $type, $width);
+		$formatted = $formatter->format($strings);
+
+		return '' !== $formatted ? $formatted : implode(', ', $strings);
+	}
+
+	public function isRightToLeft(?string $contentLocale = null): bool
+	{
+		if (null !== $contentLocale && '' !== trim($contentLocale)) {
+			try {
+				return LocaleTag::fromString(str_replace('_', '-', trim($contentLocale)))->isRightToLeft();
+			} catch (\InvalidArgumentException) {
+				return false;
+			}
+		}
+
+		return \Locale::isRightToLeft($this->locale(null));
+	}
+
+	/** @return 'ltr'|'rtl' */
+	public function getTextDirection(?string $contentLocale = null): string
+	{
+		return $this->isRightToLeft($contentLocale) ? 'rtl' : 'ltr';
+	}
+
 	private function formatDateValue(\DateTimeInterface|string $value, int $dateType, int $timeType, ?string $contentLocale): string
 	{
 		try {
@@ -84,7 +123,7 @@ final readonly class LocaleFormatter
 		}
 
 		try {
-			return (new \DateTimeZone($timeZone))->getName();
+			return new \DateTimeZone($timeZone)->getName();
 		} catch (\Exception) {
 			return date_default_timezone_get();
 		}

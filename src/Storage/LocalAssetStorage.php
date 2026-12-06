@@ -47,7 +47,7 @@ final class LocalAssetStorage implements AssetStorageInterface
 		$extension = $this->mimeRegistry->extensionFor($mimeType);
 		$key = $this->newKey($extension);
 		$path = $this->pathFor($key);
-		$this->filesystem->mkdir(dirname($path), 0700);
+		$this->filesystem->mkdir(dirname($path), 0o700);
 		$this->assertProtectedPath($path);
 		$file->move(dirname($path), basename($path));
 
@@ -63,7 +63,7 @@ final class LocalAssetStorage implements AssetStorageInterface
 			throw new \InvalidArgumentException('Invalid temporary file extension.');
 		}
 		$directory = $this->directory.'/.tmp';
-		$this->filesystem->mkdir($directory, 0700);
+		$this->filesystem->mkdir($directory, 0o700);
 		$path = $directory.'/'.bin2hex(random_bytes(32)).'.'.$extension;
 		$this->assertProtectedPath($path);
 
@@ -78,7 +78,7 @@ final class LocalAssetStorage implements AssetStorageInterface
 		$extension = $this->mimeRegistry->extensionFor($mimeType);
 		$key = $this->newKey($extension);
 		$target = $this->pathFor($key);
-		$this->filesystem->mkdir(dirname($target), 0700);
+		$this->filesystem->mkdir(dirname($target), 0o700);
 		$this->assertProtectedPath($target);
 		$this->filesystem->rename($temporaryPath, $target);
 
@@ -127,7 +127,7 @@ final class LocalAssetStorage implements AssetStorageInterface
 		fclose($handle);
 
 		try {
-			$this->filesystem->mkdir(dirname($target), 0700);
+			$this->filesystem->mkdir(dirname($target), 0o700);
 			$this->assertProtectedPath($target);
 			$this->filesystem->rename($temporaryPath, $target, true);
 		} catch (\Throwable $exception) {

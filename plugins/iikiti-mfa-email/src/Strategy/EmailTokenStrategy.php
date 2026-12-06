@@ -31,7 +31,8 @@ class EmailTokenStrategy extends AbstractTokenStrategy
 	 * @return ChallengeInterface<string>
 	 */
 	public function generateChallenge(
-		#[\SensitiveParameter] string $secret,
+		#[\SensitiveParameter]
+		string $secret,
 	): ChallengeInterface {
 		if ('' === $secret) {
 			throw new AuthenticationException('Invalid secret.');
@@ -57,7 +58,8 @@ class EmailTokenStrategy extends AbstractTokenStrategy
 	 */
 	public function validateChallenge(
 		ChallengeInterface $challenge,
-		#[\SensitiveParameter] string $userInput,
+		#[\SensitiveParameter]
+		string $userInput,
 	): array {
 		$stored = $challenge->get();
 		if ('' === $userInput || !is_string($stored) || '' === $stored) {

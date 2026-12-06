@@ -386,7 +386,7 @@ final class Symfony82ReviewFixesTest extends TestCase
 		$tmpFile = tempnam(sys_get_temp_dir(), 'iikiti_audio_test_');
 		self::assertNotFalse($tmpFile);
 		file_put_contents($tmpFile, "RIFF\x24\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00D\xac\x00\x00\x88X\x01\x00\x02\x00\x10\x00data\x00\x00\x00\x00");
-		$sniffedMime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmpFile);
+		$sniffedMime = new \finfo(FILEINFO_MIME_TYPE)->file($tmpFile);
 		self::assertIsString($sniffedMime);
 		self::assertStringStartsWith('audio/', $sniffedMime);
 

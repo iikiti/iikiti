@@ -10,6 +10,7 @@ use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Forms\Event\FormSubmissionEvent;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\Forms\Entity\FormDefinition;
 use iikiti\Extension\Forms\Repository\FormDefinitionRepository;
 use iikiti\Extension\Forms\Service\FormSubmissionTokenService;
@@ -60,14 +61,14 @@ final class PublicPartialFormController extends AppController
 		if (strlen($request->getContent()) > self::MAX_BODY_BYTES) {
 			return $this->json(['error' => 'Partial payload exceeds 64 KiB limit.'], Response::HTTP_REQUEST_ENTITY_TOO_LARGE);
 		}
-		$clientIp = (string) ($request->getClientIp() ?? '0.0.0.0');
+		$clientIp = $request->getClientIp() ?? '0.0.0.0';
 		if (!$this->ipLimiter->create($siteId.':partial:'.$clientIp)->consume()->isAccepted()) {
 			return $this->json(['error' => 'Too many partial save requests.'], Response::HTTP_TOO_MANY_REQUESTS);
 		}
 
 		// Same-site Origin/Referer check.
 		$origin = $request->headers->get('Origin');
-		if (null !== $origin && '' !== $origin && parse_url($origin, PHP_URL_HOST) !== $request->getHost()) {
+		if (null !== $origin && '' !== $origin && UriHelper::extractNormalizedHost($origin, stripIpv6Brackets: false) !== strtolower($request->getHost())) {
 			return $this->json(['error' => 'Cross-origin partial capture is not allowed.'], Response::HTTP_FORBIDDEN);
 		}
 
@@ -95,7 +96,7 @@ final class PublicPartialFormController extends AppController
 		$rawPayload = is_array($decoded['payload'] ?? null) ? $decoded['payload'] : [];
 		$allowedFields = [];
 		foreach ($form->getFieldsSchema() as $fieldDef) {
-			if (!is_array($fieldDef) || !is_string($fieldDef['name'] ?? null)) {
+			if (!is_string($fieldDef['name'] ?? null)) {
 				continue;
 			}
 			$type = is_string($fieldDef['type'] ?? null) ? $fieldDef['type'] : 'text';
@@ -117,7 +118,7 @@ final class PublicPartialFormController extends AppController
 			return $this->json(['ok' => false, 'error' => $before->getRejectionReason() ?? 'Partial capture rejected.'], $before->getRejectionStatus());
 		}
 
-		$dispatchAt = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('+%d minutes', max(1, $delayMinutes)));
+		$dispatchAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d minutes', max(1, $delayMinutes)));
 
 		$table = $this->tableNames->resolve('form_partial_submissions');
 		$this->connection->executeStatement(
@@ -136,7 +137,7 @@ final class PublicPartialFormController extends AppController
 				'formSlug' => $form->getSlug(),
 				'uuid' => $partialUuid,
 				'payload' => json_encode($before->payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
-				'ipHash' => $this->tokens->hashIp($siteId, (string) ($request->getClientIp() ?? '0.0.0.0')),
+				'ipHash' => $this->tokens->hashIp($siteId, $clientIp),
 				'pageUrl' => is_string($decoded['pageUrl'] ?? null) ? mb_substr($decoded['pageUrl'], 0, 2048) : null,
 				'locale' => $request->getLocale(),
 				'dispatchAt' => $dispatchAt->format('Y-m-d H:i:sP'),

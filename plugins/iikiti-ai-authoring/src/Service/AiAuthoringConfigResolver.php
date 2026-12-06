@@ -9,6 +9,7 @@ use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Registry\ApplicationRegistry;
 use iikiti\CMS\Repository\Object\ApplicationRepository;
 use iikiti\CMS\Secrets\SecretsApi;
+use iikiti\CMS\Url\UriHelper;
 
 /**
  * Resolves and persists {@see AiAuthoringConfig} on the active Application
@@ -196,14 +197,6 @@ final readonly class AiAuthoringConfigResolver
 
 	private function extractOrigin(string $url): string
 	{
-		$parts = parse_url($url);
-		if (!is_array($parts)) {
-			return '';
-		}
-		$scheme = strtolower($parts['scheme'] ?? '');
-		$host = strtolower($parts['host'] ?? '');
-		$port = isset($parts['port']) ? ':'.$parts['port'] : '';
-
-		return $scheme.'://'.$host.$port;
+		return UriHelper::extractOrigin($url, ['http', 'https']) ?? '';
 	}
 }

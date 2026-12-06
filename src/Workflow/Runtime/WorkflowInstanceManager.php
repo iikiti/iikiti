@@ -236,7 +236,9 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 		if (null !== $site) {
 			$siteTasks = $repository->findBy($criteria + ['site' => $site], ['createdAt' => 'ASC'], max(1, min(500, $limit)));
 			$globalTasks = $repository->findBy($criteria + ['site' => null], ['createdAt' => 'ASC'], max(1, min(500, $limit)));
-			$tasks = [...$siteTasks, ...array_filter($globalTasks, static fn (WorkflowTask $task): bool => $task->getAssigneeUser()?->getId() === $actor->getId() || $task->getClaimedBy()?->getId() === $actor->getId()
+			$tasks = [...$siteTasks, ...array_filter(
+				$globalTasks,
+				static fn (WorkflowTask $task): bool => $task->getAssigneeUser()?->getId() === $actor->getId() || $task->getClaimedBy()?->getId() === $actor->getId()
 			)];
 		} else {
 			$tasks = $repository->findBy($criteria, ['createdAt' => 'ASC'], max(1, min(500, $limit)));

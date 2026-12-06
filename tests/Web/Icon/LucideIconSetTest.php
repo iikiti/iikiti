@@ -21,12 +21,12 @@ final class LucideIconSetTest extends TestCase
 
 	public function testUnknownNameReturnsNullSvg(): void
 	{
-		self::assertNull((new LucideIconSet())->svg('does-not-exist'));
+		self::assertNull(new LucideIconSet()->svg('does-not-exist'));
 	}
 
 	public function testRendersSvgWithViewBoxSizeAndColour(): void
 	{
-		$svg = (new LucideIconSet())->svg('box', 32, '#ff0000');
+		$svg = new LucideIconSet()->svg('box', 32, '#ff0000');
 
 		self::assertNotNull($svg);
 		self::assertStringStartsWith('<svg ', $svg);
@@ -39,7 +39,7 @@ final class LucideIconSetTest extends TestCase
 
 	public function testMarksSvgDecorativeForAssistiveTech(): void
 	{
-		$svg = (new LucideIconSet())->svg('box');
+		$svg = new LucideIconSet()->svg('box');
 		self::assertIsString($svg);
 
 		self::assertStringContainsString('aria-hidden="true"', $svg);
@@ -48,7 +48,7 @@ final class LucideIconSetTest extends TestCase
 
 	public function testEscapesHostileColourValue(): void
 	{
-		$svg = (new LucideIconSet())->svg('box', 24, '"><script>alert(1)</script>');
+		$svg = new LucideIconSet()->svg('box', 24, '"><script>alert(1)</script>');
 		self::assertIsString($svg);
 
 		self::assertStringNotContainsString('<script>', $svg);
@@ -57,7 +57,7 @@ final class LucideIconSetTest extends TestCase
 
 	public function testClampsNonPositiveSizeToOne(): void
 	{
-		$svg = (new LucideIconSet())->svg('box', 0);
+		$svg = new LucideIconSet()->svg('box', 0);
 		self::assertIsString($svg);
 
 		self::assertStringContainsString('width="1px"', $svg);
@@ -65,7 +65,7 @@ final class LucideIconSetTest extends TestCase
 
 	public function testOmittedSizeSizesToContainerInEm(): void
 	{
-		$svg = (new LucideIconSet())->svg('box');
+		$svg = new LucideIconSet()->svg('box');
 		self::assertIsString($svg);
 
 		self::assertStringContainsString('width="1em"', $svg);
@@ -74,8 +74,8 @@ final class LucideIconSetTest extends TestCase
 
 	public function testStrokeWidthIsFormattedWithoutTrailingZeros(): void
 	{
-		$svgTwo = (new LucideIconSet())->svg('box', 24, 'currentColor', 2.0);
-		$svgHalf = (new LucideIconSet())->svg('box', 24, 'currentColor', 1.5);
+		$svgTwo = new LucideIconSet()->svg('box', 24, 'currentColor', 2.0);
+		$svgHalf = new LucideIconSet()->svg('box', 24, 'currentColor', 1.5);
 		self::assertIsString($svgTwo);
 		self::assertIsString($svgHalf);
 		self::assertStringContainsString('stroke-width="2"', $svgTwo);
@@ -84,7 +84,7 @@ final class LucideIconSetTest extends TestCase
 
 	public function testGlyphReturnsNumericReferenceForKnownIcon(): void
 	{
-		$glyph = (new LucideIconSet())->glyph('box');
+		$glyph = new LucideIconSet()->glyph('box');
 
 		self::assertNotNull($glyph);
 		self::assertMatchesRegularExpression('/^&#x[0-9A-F]{4};$/', $glyph);
@@ -92,6 +92,6 @@ final class LucideIconSetTest extends TestCase
 
 	public function testGlyphIsNullForUnknownIcon(): void
 	{
-		self::assertNull((new LucideIconSet())->glyph('does-not-exist'));
+		self::assertNull(new LucideIconSet()->glyph('does-not-exist'));
 	}
 }

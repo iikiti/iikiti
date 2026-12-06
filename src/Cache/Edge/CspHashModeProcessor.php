@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Cache\Edge;
 
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -181,17 +182,8 @@ final readonly class CspHashModeProcessor
 		if ('' === $trimmed || (str_starts_with($trimmed, '/') && !str_starts_with($trimmed, '//'))) {
 			return null;
 		}
-		if (str_starts_with($trimmed, '//')) {
-			$trimmed = 'https:'.$trimmed;
-		}
-		$parsed = parse_url($trimmed);
-		if (!is_array($parsed) || !isset($parsed['host'])) {
-			return null;
-		}
 
-		$scheme = strtolower($parsed['scheme'] ?? 'https');
-
-		return $scheme.'://'.strtolower($parsed['host']);
+		return UriHelper::extractOrigin($trimmed, ['http', 'https'], allowProtocolRelative: true);
 	}
 
 	/**

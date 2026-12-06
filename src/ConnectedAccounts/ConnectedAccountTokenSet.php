@@ -11,7 +11,9 @@ final readonly class ConnectedAccountTokenSet
 	 * @param array<string,mixed> $metadata
 	 */
 	public function __construct(
+		#[\SensitiveParameter]
 		public string $accessToken,
+		#[\SensitiveParameter]
 		public ?string $refreshToken = null,
 		public ?\DateTimeImmutable $expiresAt = null,
 		public ?string $externalId = null,

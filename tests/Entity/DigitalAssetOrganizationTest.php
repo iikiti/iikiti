@@ -180,7 +180,7 @@ final class DigitalAssetOrganizationTest extends TestCase
 		$token = str_repeat('e', 64);
 		$video = new UploadedDigitalAsset('Intro Video', 'video/mp4', $token);
 		$this->assignId($video, 81);
-		$video->setExpiresAt((new \DateTimeImmutable())->modify('+20 days'));
+		$video->setExpiresAt(new \DateTimeImmutable()->modify('+20 days'));
 
 		$poster = new \iikiti\CMS\Entity\DigitalAssetVariant($video, 'poster', 'ab/'.str_repeat('1', 64).'.jpg', 'image/jpeg', 1200, 1280, 720, str_repeat('a', 64));
 		$posterWebp = new \iikiti\CMS\Entity\DigitalAssetVariant($video, 'poster_webp', 'ab/'.str_repeat('2', 64).'.webp', 'image/webp', 800, 1280, 720, str_repeat('b', 64));
@@ -205,7 +205,7 @@ final class DigitalAssetOrganizationTest extends TestCase
 
 	private function assignId(DbObject $object, int $id): void
 	{
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($object, $id);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($object, $id);
 	}
 
 	private function site(int $id): Site

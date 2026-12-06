@@ -26,7 +26,7 @@ final class Version20261204000000 extends AbstractMigration
 			throw new \RuntimeException('Editor locks migration requires PostgreSQL.');
 		}
 
-		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$schemaName = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$table = $this->qualifiedTable($schemaName, 'editor_locks');
 
 		$this->addSql(sprintf(
@@ -58,7 +58,7 @@ final class Version20261204000000 extends AbstractMigration
 			return;
 		}
 
-		$schemaName = (new ObjectLookupViewBuilder())->resolveSchemaName($this->connection);
+		$schemaName = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$table = $this->qualifiedTable($schemaName, 'editor_locks');
 
 		$this->addSql(sprintf('DROP TABLE IF EXISTS %s', $table));

@@ -23,7 +23,8 @@ final readonly class RemoteFirewallProtectionResolver implements FirewallProtect
 
 	public function __construct(
 		private BusinessApiClient $api,
-		#[Autowire('%kernel.secret%')] private string $secret,
+		#[Autowire('%kernel.secret%')]
+		private string $secret,
 	) {
 	}
 

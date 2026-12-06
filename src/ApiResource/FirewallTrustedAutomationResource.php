@@ -89,7 +89,8 @@ use iikiti\CMS\State\Provider\FirewallTrustedAutomationProvider;
 			processor: FirewallTrustedAutomationDeleteProcessor::class,
 			security: 'is_granted("ROLE_SITE_MANAGER")',
 		),
-	])]
+	]
+)]
 final class FirewallTrustedAutomationResource
 {
 	/**

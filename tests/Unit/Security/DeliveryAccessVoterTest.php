@@ -74,7 +74,7 @@ final class DeliveryAccessVoterTest extends TestCase
 	private function siteWith(string $id, bool $anonymousAccess, bool $intranet): Site
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, $id);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, $id);
 		$site->getConfiguration()->set('delivery', ['anonymousAccess' => $anonymousAccess]);
 		if ($intranet) {
 			$site->getConfiguration()->set('intranet', ['defaultAccessMode' => 'authenticated']);

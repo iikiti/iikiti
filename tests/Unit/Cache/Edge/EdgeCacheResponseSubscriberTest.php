@@ -123,7 +123,7 @@ final class EdgeCacheResponseSubscriberTest extends TestCase
 	private function siteWithEdgeEnabled(bool $enabled): Site
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, '7');
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, '7');
 		EdgeCacheSettings::fromArray([
 			'enabled' => $enabled,
 			'purgers' => [['provider' => 'log', 'enabled' => true, 'config' => ['headerFormat' => 'cache_tag']]],

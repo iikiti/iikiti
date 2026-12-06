@@ -62,7 +62,7 @@ final readonly class ZapierFormIntegrationProvider implements FormIntegrationPro
 		}
 
 		try {
-			$this->urlValidator->validate($hookUrl);
+			$hookUrl = $this->urlValidator->assertValid($hookUrl);
 		} catch (\InvalidArgumentException $e) {
 			return new FormIntegrationResult(success: false, error: 'Blocked Zapier URL: '.$e->getMessage(), retryable: false);
 		}

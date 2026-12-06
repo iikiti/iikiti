@@ -24,7 +24,7 @@ final class LocalAssetStorageTest extends TestCase
 	{
 		$this->directory = dirname(__DIR__, 2).'/var/test-local-storage-'.bin2hex(random_bytes(8));
 		$this->filesystem = new Filesystem();
-		$this->filesystem->mkdir($this->directory, 0700);
+		$this->filesystem->mkdir($this->directory, 0o700);
 	}
 
 	protected function tearDown(): void

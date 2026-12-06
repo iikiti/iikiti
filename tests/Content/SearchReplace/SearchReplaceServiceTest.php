@@ -88,8 +88,8 @@ final class SearchReplaceServiceTest extends TestCase
 	private function template(int $id, int $siteId, string $text): Template
 	{
 		$t = new Template();
-		(new \ReflectionProperty(DbObject::class, 'properties'))->setValue($t, new ArrayCollection());
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($t, $id);
+		new \ReflectionProperty(DbObject::class, 'properties')->setValue($t, new ArrayCollection());
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($t, $id);
 		$t->setSiteId($siteId);
 		$t->setProperty('blocks_draft', [
 			'main' => [['id' => 'h1', 'type' => 'heading', 'content' => ['text' => $text]]],

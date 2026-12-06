@@ -35,7 +35,7 @@ final class PublicPageApiProxyTest extends TestCase
 			self::assertSame('https', self::header($options['headers'], 'X-SITE-SCHEME'));
 			$guestToken = self::header($options['headers'], 'X-AUTH-TOKEN');
 			self::assertNotNull($guestToken);
-			self::assertNotNull((new GuestApiTokenManager('test-secret'))->decode($guestToken));
+			self::assertNotNull(new GuestApiTokenManager('test-secret')->decode($guestToken));
 			if ('/api/public/render/pages/about/manifest' === parse_url($url, PHP_URL_PATH)) {
 				self::assertSame('en', self::query($url)['lang'] ?? null);
 
@@ -180,7 +180,7 @@ final class PublicPageApiProxyTest extends TestCase
 			self::assertSame('GET', $method);
 			$token = self::header($options['headers'], 'X-AUTH-TOKEN');
 			self::assertNotNull($token);
-			self::assertNotNull((new GuestApiTokenManager('test-secret'))->decode($token));
+			self::assertNotNull(new GuestApiTokenManager('test-secret')->decode($token));
 			if (2 === $requests) {
 				self::assertSame('/api/public/render/pages/about/manifest', parse_url($url, PHP_URL_PATH));
 

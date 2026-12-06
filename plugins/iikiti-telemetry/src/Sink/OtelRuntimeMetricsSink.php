@@ -6,6 +6,7 @@ namespace iikiti\Extension\Telemetry\Sink;
 
 use iikiti\CMS\Response\Composition\ResponseFragmentFormat;
 use iikiti\CMS\Telemetry\RuntimeMetricsSinkInterface;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\Telemetry\Otel\Instruments;
 use iikiti\Extension\Telemetry\Routing\ApiRouteNameResolver;
 use iikiti\Extension\Telemetry\Sanitizer\AttributeSanitizer;
@@ -27,7 +28,7 @@ final class OtelRuntimeMetricsSink implements RuntimeMetricsSinkInterface
 		#[Autowire('%env(default:telemetry_default_empty:INTERNAL_API_BASE_URL)%')]
 		string $internalApiBaseUrl = '',
 	) {
-		$host = '' !== $internalApiBaseUrl ? parse_url($internalApiBaseUrl, \PHP_URL_HOST) : null;
+		$host = '' !== $internalApiBaseUrl ? UriHelper::extractNormalizedHost($internalApiBaseUrl, stripIpv6Brackets: false) : null;
 		$this->internalApiHost = is_string($host) && '' !== $host ? strtolower($host) : null;
 	}
 
@@ -42,7 +43,7 @@ final class OtelRuntimeMetricsSink implements RuntimeMetricsSinkInterface
 			return;
 		}
 
-		$host = parse_url($url, \PHP_URL_HOST);
+		$host = UriHelper::extractNormalizedHost($url, stripIpv6Brackets: false);
 		$target = (is_string($host) && null !== $this->internalApiHost && strtolower($host) === $this->internalApiHost) ?
 			'internal' :
 			'external';

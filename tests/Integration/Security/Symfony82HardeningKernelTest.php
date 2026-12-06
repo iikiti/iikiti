@@ -78,9 +78,9 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 
 	private static function resetSiteRegistry(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 	}
 
 	public function testContainerWiringForSudoModeLocksRateLimiterRotatorCsrfAndCspNonce(): void
@@ -102,12 +102,12 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 		self::assertTrue($container->has('lock.rate_limiter.factory'));
 		$rateLimitLockFactory = $container->get('lock.rate_limiter.factory');
 		$rateLimiterManager = $container->get(FirewallRateLimiterManager::class);
-		$builder = (new \ReflectionProperty($rateLimiterManager, 'builder'))->getValue($rateLimiterManager);
-		$injectedFactory = (new \ReflectionProperty($builder, 'lockFactory'))->getValue($builder);
+		$builder = new \ReflectionProperty($rateLimiterManager, 'builder')->getValue($rateLimiterManager);
+		$injectedFactory = new \ReflectionProperty($builder, 'lockFactory')->getValue($builder);
 		self::assertSame($rateLimitLockFactory, $injectedFactory, 'FirewallRateLimiterManager must use lock.rate_limiter.factory instead of default DB advisory lock.');
 
 		$rotateCommand = $container->get(RotateApplicationKeysCommand::class);
-		$rotators = (new \ReflectionProperty($rotateCommand, 'rotators'))->getValue($rotateCommand);
+		$rotators = new \ReflectionProperty($rotateCommand, 'rotators')->getValue($rotateCommand);
 		$hasFirewallRotator = false;
 		foreach ($rotators as $rotator) {
 			if ($rotator instanceof FirewallAutomationKeyRotator) {
@@ -120,21 +120,21 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 		$sessionController = $container->get(SessionApiTokenController::class);
 		self::assertInstanceOf(
 			CsrfTokenManagerInterface::class,
-			(new \ReflectionProperty($sessionController, 'csrfTokens'))->getValue($sessionController),
+			new \ReflectionProperty($sessionController, 'csrfTokens')->getValue($sessionController),
 		);
 
 		$applicator = $container->get(ResponseHeaderApplicator::class);
 		$nonceProvider = $container->get(CspNonceProvider::class);
-		self::assertSame($nonceProvider, (new \ReflectionProperty($applicator, 'nonces'))->getValue($applicator));
+		self::assertSame($nonceProvider, new \ReflectionProperty($applicator, 'nonces')->getValue($applicator));
 
 		$expiryHandler = $container->get(CheckExpiringDigitalAssetsHandler::class);
 		self::assertInstanceOf(
 			AdminRecipientsProviderInterface::class,
-			(new \ReflectionProperty($expiryHandler, 'adminRecipients'))->getValue($expiryHandler),
+			new \ReflectionProperty($expiryHandler, 'adminRecipients')->getValue($expiryHandler),
 		);
 
 		$emailChannel = $container->get('notifier.channel.email');
-		$from = (new \ReflectionProperty($emailChannel, 'from'))->getValue($emailChannel);
+		$from = new \ReflectionProperty($emailChannel, 'from')->getValue($emailChannel);
 		self::assertSame('no-reply@localhost', is_object($from) && method_exists($from, 'toString') ? $from->toString() : (string) $from);
 	}
 

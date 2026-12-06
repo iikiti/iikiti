@@ -88,7 +88,7 @@ final class WebhookDeliveryPruneTaskProvider implements ScheduledTaskProviderInt
 				self::MESSAGE_TYPE,
 				['siteId' => $resolvedSiteId, 'retentionDays' => $days],
 				'Prune expired webhook deliveries',
-				'webhooks-delivery-prune:'.(new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d'),
+				'webhooks-delivery-prune:'.new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format('Y-m-d'),
 			),
 		];
 	}

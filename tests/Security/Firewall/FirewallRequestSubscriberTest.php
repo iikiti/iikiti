@@ -220,7 +220,7 @@ final class FirewallRequestSubscriberTest extends TestCase
 	private function siteWithRules(array $rules): Site
 	{
 		$site = new Site();
-		(new \ReflectionProperty(DbObject::class, 'id'))->setValue($site, 17);
+		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, 17);
 		$site->setProperties(new ArrayCollection());
 		$store = new FirewallSitePolicyStore();
 		$store->setRules($site, $rules);
@@ -230,6 +230,6 @@ final class FirewallRequestSubscriberTest extends TestCase
 
 	private function clearCurrentSite(): void
 	{
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 	}
 }

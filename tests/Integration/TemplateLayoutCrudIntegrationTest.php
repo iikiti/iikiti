@@ -45,9 +45,9 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id = :id', $this->tables->resolve('object_properties')), ['id' => $id]);
 			$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE id = :id', $this->tables->resolve('object_lookup')), ['id' => $id]);
 		}
-		(new \ReflectionProperty(SiteRegistry::class, 'initialized'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'populated'))->setValue(null, false);
-		(new \ReflectionProperty(SiteRegistry::class, 'siteStack'))->setValue(null, new \SplStack());
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'populated')->setValue(null, false);
+		new \ReflectionProperty(SiteRegistry::class, 'siteStack')->setValue(null, new \SplStack());
 		parent::tearDown();
 	}
 
@@ -68,7 +68,7 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 	{
 		self::getService(SiteRegistry::class)->ensureInitialized();
 		$site = new Site();
-		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($site, 1);
+		new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id')->setValue($site, 1);
 		SiteRegistry::pushSite($site);
 
 		$processor = self::getService(TemplateProcessor::class);
@@ -104,7 +104,7 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 	{
 		self::getService(SiteRegistry::class)->ensureInitialized();
 		$site = new Site();
-		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($site, 1);
+		new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id')->setValue($site, 1);
 		SiteRegistry::pushSite($site);
 
 		$processor = self::getService(TemplateProcessor::class);
@@ -118,7 +118,7 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 	{
 		self::getService(SiteRegistry::class)->ensureInitialized();
 		$site = new Site();
-		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($site, 1);
+		new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id')->setValue($site, 1);
 		SiteRegistry::pushSite($site);
 
 		$processor = self::getService(TemplateProcessor::class);
@@ -177,7 +177,7 @@ final class TemplateLayoutCrudIntegrationTest extends KernelTestCase
 		self::assertTrue($publishedQuery->getParameter('_pubPublished')?->getValue());
 
 		$user = new \iikiti\CMS\Entity\Object\User();
-		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($user, 42);
+		new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id')->setValue($user, 42);
 		$accessQb = $repository->createQueryBuilder('o', null, ['filterBySite' => false, 'accessibleTo' => $user]);
 		$accessQuery = $accessQb->getQuery();
 		self::assertStringContainsString(':_accessPublished', (string) $accessQuery->getDQL());

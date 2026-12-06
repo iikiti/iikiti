@@ -36,7 +36,7 @@ final readonly class ConsentRetentionMessageHandler implements BatchMessageHandl
 	{
 		$payload = $message->payload;
 		$days = max(30, min(3650, (int) ($payload['retentionDays'] ?? 1095)));
-		$cutoff = (new \DateTimeImmutable())->modify(sprintf('-%d days', $days));
+		$cutoff = new \DateTimeImmutable()->modify(sprintf('-%d days', $days));
 
 		$prunedReceipts = $this->receiptRepository->pruneOlderThan($cutoff);
 		$prunedTokensCount = $this->entityManager->createQueryBuilder()->

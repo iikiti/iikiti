@@ -25,7 +25,7 @@ final class AssetStreamResponseFactoryTest extends TestCase
 	{
 		$this->directory = dirname(__DIR__, 2).'/var/test-stream-factory-'.bin2hex(random_bytes(8));
 		$this->filesystem = new Filesystem();
-		$this->filesystem->mkdir($this->directory, 0700);
+		$this->filesystem->mkdir($this->directory, 0o700);
 	}
 
 	protected function tearDown(): void

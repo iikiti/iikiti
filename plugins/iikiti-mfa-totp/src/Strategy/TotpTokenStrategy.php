@@ -21,7 +21,8 @@ class TotpTokenStrategy extends AbstractOtpTokenStrategy
 	 * @return ChallengeInterface<TOTPInterface>
 	 */
 	public function generateChallenge(
-		#[\SensitiveParameter] string $secret,
+		#[\SensitiveParameter]
+		string $secret,
 	): ChallengeInterface {
 		if ('' === $secret) {
 			throw new AuthenticationException('Invalid secret.');
@@ -45,7 +46,8 @@ class TotpTokenStrategy extends AbstractOtpTokenStrategy
 	 */
 	public function validateChallenge(
 		ChallengeInterface $challenge,
-		#[\SensitiveParameter] string $userInput,
+		#[\SensitiveParameter]
+		string $userInput,
 	): array {
 		if ('' === $userInput) {
 			return [new AuthenticationException('Invalid challenge or secret.')];

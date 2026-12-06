@@ -72,7 +72,7 @@ final class VisualCaptionAssetProcessorTest extends TestCase
 		file_put_contents($path, 'fake-jpeg-bytes');
 
 		$asset = new UploadedDigitalAsset('Retreat', 'image/jpeg', str_repeat('b', 64));
-		(new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id'))->setValue($asset, 51);
+		new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id')->setValue($asset, 51);
 		$asset->setStorageKey($key);
 		$asset->setSize(15);
 		$asset->setVisibility('private');

@@ -90,7 +90,7 @@ final class FormTransferAdminController extends AppController
 
 		return $this->json([
 			'schemaVersion' => 1,
-			'exportedAt' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format(\DateTimeInterface::ATOM),
+			'exportedAt' => new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM),
 			'forms' => $exported,
 		]);
 	}
@@ -275,7 +275,7 @@ final class FormTransferAdminController extends AppController
 				continue;
 			}
 			$val = $this->validator->validate($form->getFieldsSchema(), $row, allowUnknownFields: true);
-			$sub = (new FormSubmission($siteId, $formId, $form->getSlug(), $val['normalized'], 'import'))->
+			$sub = new FormSubmission($siteId, $formId, $form->getSlug(), $val['normalized'], 'import')->
 				setStatus(FormSubmission::STATUS_READ)->
 				setSearchText($val['searchText']);
 			$this->entityManager->persist($sub);

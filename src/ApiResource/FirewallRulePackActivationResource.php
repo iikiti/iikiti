@@ -19,7 +19,8 @@ use iikiti\CMS\State\Processor\FirewallRulePackActivationProcessor;
 			processor: FirewallRulePackActivationProcessor::class,
 			security: 'is_granted("ROLE_ADMIN")',
 		),
-	])]
+	]
+)]
 final class FirewallRulePackActivationResource
 {
 	public function __construct(

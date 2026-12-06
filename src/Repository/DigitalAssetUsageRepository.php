@@ -96,7 +96,7 @@ class DigitalAssetUsageRepository extends ServiceEntityRepository
 				$objectLookupTable,
 			);
 
-			$now = (new \DateTimeImmutable())->format('Y-m-d H:i:s');
+			$now = new \DateTimeImmutable()->format('Y-m-d H:i:s');
 			$seen = [];
 			foreach ($usages as $row) {
 				$assetId = (int) $row['assetId'];

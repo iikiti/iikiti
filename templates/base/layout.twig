@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ (iikiti_page_locale|default(app.request.locale))|replace({'_': '-'})|escape('html_attr') }}" class="logged-in">
+<html lang="{{ (iikiti_page_locale|default(app.request.locale))|replace({'_': '-'})|escape('html_attr') }}"{% if iikiti_page_dir is defined and iikiti_page_dir %} dir="{{ iikiti_page_dir|escape('html_attr') }}"{% endif %} class="logged-in">
 <head>
     {% block head %}
         {% block head_meta %}

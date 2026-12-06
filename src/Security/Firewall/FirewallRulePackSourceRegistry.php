@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Security\Firewall;
 
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 final class FirewallRulePackSourceRegistry
@@ -16,11 +17,10 @@ final class FirewallRulePackSourceRegistry
 	{
 		foreach ($sources as $source) {
 			$key = $source->getKey();
-			$url = parse_url($source->getUrl());
+			$url = UriHelper::parseAbsoluteAuthorityUrl($source->getUrl(), ['https'], allowCredentials: false, allowFragment: false);
 			$publicKey = base64_decode($source->getPublicKey(), true);
 			if (1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $key) || isset($this->sources[$key]) ||
-				!is_array($url) || 'https' !== strtolower($url['scheme'] ?? '') ||
-				'' === ($url['host'] ?? '') || isset($url['user']) || isset($url['pass']) || isset($url['fragment']) ||
+				null === $url ||
 				false === $publicKey || SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES !== strlen($publicKey)
 			) {
 				throw new \LogicException(sprintf('Invalid or duplicate signed firewall pack source "%s".', $key));

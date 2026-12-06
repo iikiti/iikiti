@@ -19,6 +19,7 @@ final readonly class FirewallChallengeToken
 
 	public function __construct(
 		#[Autowire('%kernel.secret%')]
+		#[\SensitiveParameter]
 		private string $applicationSecret,
 	) {
 	}

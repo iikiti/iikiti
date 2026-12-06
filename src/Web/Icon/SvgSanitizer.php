@@ -44,6 +44,7 @@ final class SvgSanitizer
 	/**
 	 * @throws SvgRejectedException when the document is not a safe icon
 	 */
+	#[\NoDiscard]
 	public function sanitize(string $svg): string
 	{
 		if ('' === trim($svg)) {
@@ -57,16 +58,13 @@ final class SvgSanitizer
 			throw new SvgRejectedException('SVG must not contain a DOCTYPE or entity declaration.');
 		}
 
-		$document = new \DOMDocument('1.0', 'UTF-8');
-		$previous = libxml_use_internal_errors(true);
 		try {
 			// No network, no entity substitution, no external loading.
-			$loaded = $document->loadXML($svg, LIBXML_NONET | LIBXML_NOCDATA | LIBXML_NOBLANKS);
-		} finally {
-			libxml_clear_errors();
-			libxml_use_internal_errors($previous);
+			$document = \Dom\XMLDocument::createFromString($svg, LIBXML_NONET | LIBXML_NOCDATA | LIBXML_NOBLANKS | LIBXML_NOERROR);
+		} catch (\DOMException|\ValueError) {
+			throw new SvgRejectedException('SVG is not well-formed XML.');
 		}
-		if (!$loaded || null === $document->documentElement) {
+		if (null === $document->documentElement) {
 			throw new SvgRejectedException('SVG is not well-formed XML.');
 		}
 
@@ -77,8 +75,8 @@ final class SvgSanitizer
 
 		$this->assertTree($root);
 
-		$xml = $document->saveXML($root);
-		if (false === $xml || '' === $xml) {
+		$xml = $document->saveXml($root);
+		if (!is_string($xml) || '' === $xml) {
 			throw new SvgRejectedException('SVG could not be serialised.');
 		}
 
@@ -86,7 +84,7 @@ final class SvgSanitizer
 	}
 
 	/** Walk the whole tree; any violation throws. */
-	private function assertTree(\DOMElement $element): void
+	private function assertTree(\Dom\Element $element): void
 	{
 		if (!in_array($element->localName, self::ALLOWED_ELEMENTS, true)) {
 			throw new SvgRejectedException(sprintf('Element <%s> is not allowed.', $element->localName));
@@ -95,16 +93,16 @@ final class SvgSanitizer
 			throw new SvgRejectedException(sprintf('Element <%s> is outside the SVG namespace.', $element->localName));
 		}
 
-		foreach ($element->attributes ?? [] as $attribute) {
+		foreach ($element->attributes as $attribute) {
 			$this->assertAttribute($attribute);
 		}
 
 		foreach ($element->childNodes as $child) {
-			// DOMCdataSection extends DOMText, so this also accepts CDATA. Text is inert.
-			if ($child instanceof \DOMText) {
+			// Dom\CDATASection extends Dom\Text, so this also accepts CDATA. Text is inert.
+			if ($child instanceof \Dom\Text) {
 				continue;
 			}
-			if (!$child instanceof \DOMElement) {
+			if (!$child instanceof \Dom\Element) {
 				// Comments and processing instructions are rejected: PIs can carry arbitrary content.
 				throw new SvgRejectedException('Comments and processing instructions are not allowed.');
 			}
@@ -112,7 +110,7 @@ final class SvgSanitizer
 		}
 	}
 
-	private function assertAttribute(\DOMAttr $attribute): void
+	private function assertAttribute(\Dom\Attr $attribute): void
 	{
 		$name = $attribute->name;
 

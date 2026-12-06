@@ -94,7 +94,7 @@ final readonly class DispatchFormIntegrationHandler
 		$delaySeconds = $result->retryable ? $this->cooldownPolicy->nextDelaySeconds($nextAttempt) : null;
 
 		if (null !== $delaySeconds) {
-			$cooldownUntil = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('+%d seconds', $delaySeconds));
+			$cooldownUntil = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d seconds', $delaySeconds));
 			$this->connection->executeStatement(
 				sprintf('UPDATE %s SET status = :status, status_code = :code, attempts = :attempts, last_error = :err, cooldown_until = :cd WHERE id = :id', $table),
 				[

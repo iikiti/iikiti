@@ -25,7 +25,7 @@ final class AuditLogEntryTest extends TestCase
 
 	public function testSubEventsOrderUsesSortDirectionEnum(): void
 	{
-		$attribute = (new \ReflectionProperty(AuditLogEntry::class, 'subEvents'))->
+		$attribute = new \ReflectionProperty(AuditLogEntry::class, 'subEvents')->
 			getAttributes(\Doctrine\ORM\Mapping\OrderBy::class)[0]->
 			newInstance();
 

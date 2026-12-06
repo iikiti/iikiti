@@ -10,10 +10,12 @@ use iikiti\CMS\Consent\ConsentCategory;
 use iikiti\CMS\Consent\ConsentDeclarationRegistry;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Plugin\PluginRegistry;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\ConsentManagement\Entity\ConsentLeakFinding;
 use iikiti\Extension\ConsentManagement\Entity\ConsentLeakScan;
 use iikiti\Extension\ConsentManagement\Filter\ConsentResponseFilter;
 use iikiti\Extension\ConsentManagement\Service\ConsentService;
+use Jimbo2150\CssIndexedDom\IndexedHtmlDocument;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -189,22 +191,37 @@ final readonly class ConsentLeakAuditorService
 			return $findings;
 		}
 
-		$prev = libxml_use_internal_errors(true);
-		$dom = new \DOMDocument('1.0', 'UTF-8');
-		$loaded = $dom->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
-		libxml_clear_errors();
-		libxml_use_internal_errors($prev);
-		if (!$loaded) {
-			return $findings;
+		$this->inspectHtmlDocument($html, $host, $findings, 0);
+
+		return $findings;
+	}
+
+	/**
+	 * @param list<array{
+	 *   layer:string,
+	 *   severity:string,
+	 *   resourceType:string,
+	 *   identifier:string,
+	 *   offendingPlugin:?string,
+	 *   message:string,
+	 *   remediation:string
+	 * }> $findings
+	 */
+	private function inspectHtmlDocument(string $html, string $host, array &$findings, int $depth): void
+	{
+		if ($depth > 4) {
+			return;
 		}
 
-		// B. HtmlScriptLeakCheck
-		foreach ($dom->getElementsByTagName('script') as $script) {
-			if ('1' === $script->getAttribute('data-consent-blocked') || 'text/plain' === strtolower($script->getAttribute('type'))) {
+		$dom = IndexedHtmlDocument::createFromString($html, LIBXML_COMPACT | LIBXML_NOERROR);
+
+		// B. HtmlScriptLeakCheck (HTML <script src> and SVG <script href|xlink:href>)
+		foreach ($dom->querySelectorAll('script') as $script) {
+			if ('1' === $script->getAttribute('data-consent-blocked') || 'text/plain' === strtolower($script->getAttribute('type') ?? '')) {
 				continue;
 			}
-			$src = $script->getAttribute('src');
-			if ('' !== $src && $this->isThirdPartyUrl($src, $host)) {
+			$src = $script->getAttribute('src') ?? $script->getAttribute('href') ?? $script->getAttribute('xlink:href');
+			if (null !== $src && '' !== $src && $this->isThirdPartyUrl($src, $host)) {
 				$findings[] = [
 					'layer' => 'html_script',
 					'severity' => 'critical',
@@ -217,10 +234,10 @@ final readonly class ConsentLeakAuditorService
 			}
 		}
 
-		// C. HtmlEmbedLeakCheck
-		foreach ($dom->getElementsByTagName('iframe') as $iframe) {
+		// C. HtmlEmbedLeakCheck (including <iframe srcdoc="...">)
+		foreach ($dom->querySelectorAll('iframe') as $iframe) {
 			$src = $iframe->getAttribute('src');
-			if ('' !== $src && $this->isThirdPartyUrl($src, $host)) {
+			if (null !== $src && '' !== $src && $this->isThirdPartyUrl($src, $host)) {
 				$findings[] = [
 					'layer' => 'html_iframe',
 					'severity' => 'high',
@@ -231,29 +248,42 @@ final readonly class ConsentLeakAuditorService
 					'remediation' => 'Wrap the iframe with iikiti_consent_embed() or EmbedConsentGateInterface.',
 				];
 			}
+			$srcdoc = $iframe->getAttribute('srcdoc');
+			if (null !== $srcdoc && '' !== trim($srcdoc)) {
+				$this->inspectHtmlDocument($srcdoc, $host, $findings, $depth + 1);
+			}
 		}
 
 		// D. HtmlPreconnectLeakCheck
-		foreach ($dom->getElementsByTagName('link') as $link) {
-			$rel = strtolower($link->getAttribute('rel'));
-			if (!in_array($rel, ['preconnect', 'dns-prefetch', 'preload'], true)) {
+		foreach ($dom->querySelectorAll('link[rel][href]') as $link) {
+			$relAttr = strtolower($link->getAttribute('rel') ?? '');
+			$split = preg_split('/\s+/', trim($relAttr));
+			$relTokens = is_array($split) ? $split : [];
+			$matchedRel = array_find($relTokens, static fn (string $token): bool => in_array($token, ['preconnect', 'dns-prefetch', 'preload'], true));
+			if (null === $matchedRel) {
 				continue;
 			}
 			$href = $link->getAttribute('href');
-			if ('' !== $href && $this->isThirdPartyUrl($href, $host)) {
+			if (null !== $href && '' !== $href && $this->isThirdPartyUrl($href, $host)) {
 				$findings[] = [
 					'layer' => 'html_preconnect',
 					'severity' => 'medium',
 					'resourceType' => 'link',
 					'identifier' => $href,
 					'offendingPlugin' => null,
-					'message' => sprintf('Third-party <link rel="%s" href="%s"> leaks visitor IP pre-consent.', $rel, $href),
+					'message' => sprintf('Third-party <link rel="%s" href="%s"> leaks visitor IP pre-consent.', $matchedRel, $href),
 					'remediation' => 'Remove static third-party preconnect hints or register the domain so ConsentResponseFilter neutralizes it.',
 				];
 			}
 		}
 
-		return $findings;
+		// E. Recursively inspect inert <template> innerHTML (PHP 8.4/8.5 ext/dom does not descend into <template>).
+		foreach ($dom->querySelectorAll('template') as $template) {
+			$inner = $template->element()->innerHTML;
+			if ('' !== trim($inner)) {
+				$this->inspectHtmlDocument($inner, $host, $findings, $depth + 1);
+			}
+		}
 	}
 
 	/**
@@ -316,7 +346,7 @@ final readonly class ConsentLeakAuditorService
 
 	private function isThirdPartyUrl(string $url, string $firstPartyHost): bool
 	{
-		$targetHost = parse_url($url, PHP_URL_HOST);
+		$targetHost = UriHelper::extractNormalizedHost($url, stripIpv6Brackets: false, stripTrailingDot: true, allowProtocolRelative: true);
 		if (!is_string($targetHost) || '' === $targetHost) {
 			return false;
 		}

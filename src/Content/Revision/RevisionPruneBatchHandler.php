@@ -26,7 +26,7 @@ final readonly class RevisionPruneBatchHandler implements BatchMessageHandlerInt
 	{
 		$days = max(1, (int) ($message->payload['retentionDays'] ?? 90));
 		$siteId = isset($message->payload['siteId']) ? (int) $message->payload['siteId'] : null;
-		$cutoff = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('-%d days', $days));
+		$cutoff = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('-%d days', $days));
 
 		$deleted = $this->revisions->pruneAutosaves($cutoff, $siteId, false);
 		$context->report(sprintf('Pruned %d autosave revision(s).', $deleted));

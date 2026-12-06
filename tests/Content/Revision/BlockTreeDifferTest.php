@@ -38,7 +38,7 @@ final class BlockTreeDifferTest extends TestCase
 			],
 		], ['title' => 'After', 'seo' => ['index' => false]]);
 
-		$diff = (new BlockTreeDiffer())->diff($from, $to);
+		$diff = new BlockTreeDiffer()->diff($from, $to);
 
 		self::assertFalse($diff->truncated);
 		$kinds = array_map(static fn (array $b): string => $b['kind'].':'.$b['blockId'], $diff->blocks);
@@ -65,7 +65,7 @@ final class BlockTreeDifferTest extends TestCase
 			'main' => [['id' => 'h1', 'type' => 'heading', 'content' => ['text' => ['$type' => 'localized', 'translations' => ['en-CA' => 'Color', 'fr-CA' => 'Couleur']]]]],
 		], []);
 
-		$diff = (new BlockTreeDiffer())->diff($from, $to);
+		$diff = new BlockTreeDiffer()->diff($from, $to);
 
 		self::assertCount(1, $diff->blocks);
 		self::assertSame('content.text.translations.en-CA', $diff->blocks[0]['path']);
@@ -78,7 +78,7 @@ final class BlockTreeDifferTest extends TestCase
 			$nodes[] = ['id' => 'b-'.$i, 'type' => 'text'];
 		}
 
-		$diff = (new BlockTreeDiffer())->diff(new RevisionSnapshot([], []), new RevisionSnapshot(['main' => $nodes], []));
+		$diff = new BlockTreeDiffer()->diff(new RevisionSnapshot([], []), new RevisionSnapshot(['main' => $nodes], []));
 
 		self::assertTrue($diff->truncated);
 		self::assertSame(BlockTreeDiffer::MAX_CHANGES, $diff->totalChanges);

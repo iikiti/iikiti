@@ -58,7 +58,7 @@ final class TelemetryCoverageTest extends TestCase
 	public function testExporterFactoryCreatesMetricExporter(): void
 	{
 		$config = new TelemetryConfig(enabled: true, otlpHeadersRaw: 'X-Key=val');
-		$exporter = (new ExporterFactory($config))->create();
+		$exporter = new ExporterFactory($config)->create();
 
 		self::assertInstanceOf(PushMetricExporterInterface::class, $exporter);
 	}
@@ -195,8 +195,8 @@ final class TelemetryCoverageTest extends TestCase
 		self::assertSame(5, $prune->pruneRollups());
 
 		// Task providers
-		$reportMsgs = iterator_to_array((new AnonymousReportTaskProvider())->createMessages([], null));
-		$pruneMsgs = iterator_to_array((new AnonymousReportPruneTaskProvider())->createMessages([], null));
+		$reportMsgs = iterator_to_array(new AnonymousReportTaskProvider()->createMessages([], null));
+		$pruneMsgs = iterator_to_array(new AnonymousReportPruneTaskProvider()->createMessages([], null));
 		self::assertCount(1, $reportMsgs);
 		self::assertCount(1, $pruneMsgs);
 	}
@@ -211,7 +211,7 @@ final class TelemetryCoverageTest extends TestCase
 		self::assertSame(Command::SUCCESS, $checkTester->execute([]));
 		self::assertStringNotContainsString('top-secret', $checkTester->getDisplay());
 
-		$settings = (new TelemetrySettings())->
+		$settings = new TelemetrySettings()->
 			setInstallId('11111111-2222-4333-8444-555555555555')->
 			setAnonymousReportEnabled(true)->
 			setReportCadence(TelemetrySettings::CADENCE_WEEKLY);

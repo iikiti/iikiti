@@ -35,7 +35,8 @@ final readonly class FirewallChallengeCookie
 			withPath('/')->
 			withHttpOnly(true)->
 			withSameSite(Cookie::SAMESITE_LAX)->
-			withSecure($request->isSecure());
+			withSecure($request->isSecure())->
+			withPartitioned($request->isSecure());
 	}
 
 	public function isValid(Request $request): bool

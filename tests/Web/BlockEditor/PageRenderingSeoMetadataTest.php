@@ -285,7 +285,7 @@ final class PageRenderingSeoMetadataTest extends TestCase
 
 	public function testActiveConsentBannerFragmentIsPlacedInsideTheBody(): void
 	{
-		$rendering = (new \ReflectionClass(PageRendering::class))->newInstanceWithoutConstructor();
+		$rendering = new \ReflectionClass(PageRendering::class)->newInstanceWithoutConstructor();
 		$this->setProperty($rendering, 'twig', $this->twig());
 		$this->setProperty($rendering, 'settingsContributors', []);
 		$this->setRenderContributors(
@@ -333,7 +333,7 @@ final class PageRenderingSeoMetadataTest extends TestCase
 		self::assertStringNotContainsString('iikiti-analytics-config', $noBannerHtml);
 
 		// With an active consent banner provider in FragmentRuntime, inert analytics config is emitted
-		$renderingWithBanner = (new \ReflectionClass(PageRendering::class))->newInstanceWithoutConstructor();
+		$renderingWithBanner = new \ReflectionClass(PageRendering::class)->newInstanceWithoutConstructor();
 		$this->setProperty($renderingWithBanner, 'twig', $this->twig());
 		$this->setProperty($renderingWithBanner, 'settingsContributors', []);
 		$this->setRenderContributors(
@@ -407,7 +407,7 @@ final class PageRenderingSeoMetadataTest extends TestCase
 
 	private function renderingWithAnalyticsConnectors(): PageRendering
 	{
-		$rendering = (new \ReflectionClass(PageRendering::class))->newInstanceWithoutConstructor();
+		$rendering = new \ReflectionClass(PageRendering::class)->newInstanceWithoutConstructor();
 		$this->setProperty($rendering, 'twig', $this->twig());
 		$this->setProperty($rendering, 'settingsContributors', []);
 		$this->setRenderContributors($rendering, analytics: true);
@@ -462,12 +462,12 @@ final class PageRenderingSeoMetadataTest extends TestCase
 	private function directRenderer(EntityManagerInterface $entityManager, Environment $twig): PageRendering
 	{
 		$cssCompiler = new CustomCssCompiler();
-		$registry = (new \ReflectionClass(BlockTypeRegistry::class))->newInstanceWithoutConstructor();
+		$registry = new \ReflectionClass(BlockTypeRegistry::class)->newInstanceWithoutConstructor();
 		$blockRenderer = new BlockRenderer(
 			$registry,
 			$twig,
-			(new \ReflectionClass(QueryExecutor::class))->newInstanceWithoutConstructor(),
-			(new \ReflectionClass(QueryFieldCatalog::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(QueryExecutor::class)->newInstanceWithoutConstructor(),
+			new \ReflectionClass(QueryFieldCatalog::class)->newInstanceWithoutConstructor(),
 			$cssCompiler,
 		);
 		$templateRenderer = new TemplateRenderer($blockRenderer, $twig);
@@ -476,7 +476,7 @@ final class PageRenderingSeoMetadataTest extends TestCase
 			$security,
 			self::createStub(PermissionChecker::class),
 			self::createStub(ApiTokenManager::class),
-			(new \ReflectionClass(PluginRegistry::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(PluginRegistry::class)->newInstanceWithoutConstructor(),
 		);
 		$settings = new ContentOptimizationSettings();
 		$applications = self::createStub(ApplicationRegistry::class);
@@ -563,7 +563,7 @@ final class PageRenderingSeoMetadataTest extends TestCase
 			$applications,
 			$workflowAccess,
 		);
-		$rendering = (new \ReflectionClass(PageRendering::class))->newInstanceWithoutConstructor();
+		$rendering = new \ReflectionClass(PageRendering::class)->newInstanceWithoutConstructor();
 		$this->setProperty($rendering, 'configProvider', $configProvider);
 		$this->setProperty($rendering, 'settingsManager', $settingsManager);
 		$this->setProperty($rendering, 'settingsContributors', [$settingsContributor]);
@@ -575,7 +575,7 @@ final class PageRenderingSeoMetadataTest extends TestCase
 
 	private function setObjectId(object $object, int $id): void
 	{
-		(new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class))->getProperty('id')->setValue($object, $id);
+		new \ReflectionClass(\iikiti\CMS\Entity\DbObject::class)->getProperty('id')->setValue($object, $id);
 	}
 
 	private function setProperty(object $object, string $name, mixed $value): void

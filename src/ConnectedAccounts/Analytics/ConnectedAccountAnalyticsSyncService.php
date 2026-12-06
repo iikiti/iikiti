@@ -714,25 +714,25 @@ final class ConnectedAccountAnalyticsSyncService
 		?string $alertMessage,
 		bool $markSynced,
 	): void {
-		$now = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
 		$diffJson = (string) json_encode($diff, JSON_UNESCAPED_SLASHES);
 
 		$table = $this->tableNames->resolve('connected_account_sync_states');
 		$this->connection->executeStatement(sprintf(<<<'SQL'
-			INSERT INTO %s
-				(site_id, site_link_id, provider, status, missing_count, diff_snapshot, schema_hash, last_checked_at, last_synced_at, alert_message, updated_at)
-			VALUES
-				(:siteId, :linkId, :provider, :status, :missingCount, :diffSnapshot::jsonb, :schemaHash, :lastCheckedAt, :lastSyncedAt, :alertMessage, :updatedAt)
-			ON CONFLICT (site_link_id) DO UPDATE SET
-				status = EXCLUDED.status,
-				missing_count = EXCLUDED.missing_count,
-				diff_snapshot = EXCLUDED.diff_snapshot,
-				schema_hash = EXCLUDED.schema_hash,
-				last_checked_at = EXCLUDED.last_checked_at,
-				last_synced_at = COALESCE(EXCLUDED.last_synced_at, %s.last_synced_at),
-				alert_message = EXCLUDED.alert_message,
-				updated_at = EXCLUDED.updated_at
-		SQL, $table, $table), [
+				INSERT INTO %s
+					(site_id, site_link_id, provider, status, missing_count, diff_snapshot, schema_hash, last_checked_at, last_synced_at, alert_message, updated_at)
+				VALUES
+					(:siteId, :linkId, :provider, :status, :missingCount, :diffSnapshot::jsonb, :schemaHash, :lastCheckedAt, :lastSyncedAt, :alertMessage, :updatedAt)
+				ON CONFLICT (site_link_id) DO UPDATE SET
+					status = EXCLUDED.status,
+					missing_count = EXCLUDED.missing_count,
+					diff_snapshot = EXCLUDED.diff_snapshot,
+					schema_hash = EXCLUDED.schema_hash,
+					last_checked_at = EXCLUDED.last_checked_at,
+					last_synced_at = COALESCE(EXCLUDED.last_synced_at, %s.last_synced_at),
+					alert_message = EXCLUDED.alert_message,
+					updated_at = EXCLUDED.updated_at
+			SQL, $table, $table), [
 			'siteId' => $siteId,
 			'linkId' => $linkId,
 			'provider' => $provider,

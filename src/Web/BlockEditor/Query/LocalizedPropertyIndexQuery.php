@@ -295,7 +295,7 @@ final readonly class LocalizedPropertyIndexQuery
 			return '';
 		}
 		if (class_exists($type)) {
-			return strtolower((new \ReflectionClass($type))->getShortName());
+			return strtolower(new \ReflectionClass($type)->getShortName());
 		}
 		$parts = explode('\\', $type);
 
