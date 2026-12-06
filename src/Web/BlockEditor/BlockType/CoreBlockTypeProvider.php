@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor\BlockType;
 
 use iikiti\CMS\Web\Icon\IconResolver;
+use iikiti\CMS\Web\Navigation\MenuLocationRegistry;
 
 /**
  * Provides iikiti's core block types. Plugins provide additional (or replacement)
@@ -22,6 +23,7 @@ final class CoreBlockTypeProvider implements BlockTypeInterface
 
 	public function __construct(
 		private readonly ?IconResolver $iconResolver = null,
+		private readonly ?MenuLocationRegistry $menuLocations = null,
 	) {
 	}
 
@@ -38,6 +40,7 @@ final class CoreBlockTypeProvider implements BlockTypeInterface
 			$this->icon(),
 			$this->query(),
 			$this->syncedComponent(),
+			$this->navigation(),
 		];
 
 		return array_map(CommonBlockFields::withCommonStyleFields(...), $types);
@@ -302,6 +305,61 @@ final class CoreBlockTypeProvider implements BlockTypeInterface
 			editorComponent: 'SyncedComponentBlock',
 			elementFields: CommonBlockFields::elementFields(),
 			defaults: ['content' => ['componentId' => null], 'style' => ['base' => []]],
+		);
+	}
+
+	private function navigation(): BlockType
+	{
+		$locationOptions = [['value' => '', 'label' => 'None (use Menu Slug)']];
+		if (null !== $this->menuLocations) {
+			foreach ($this->menuLocations->all() as $loc) {
+				$locationOptions[] = ['value' => $loc->slug, 'label' => $loc->label];
+			}
+		} else {
+			$locationOptions[] = ['value' => 'primary', 'label' => 'Primary Navigation'];
+			$locationOptions[] = ['value' => 'footer', 'label' => 'Footer Navigation'];
+			$locationOptions[] = ['value' => 'sidebar', 'label' => 'Sidebar Navigation'];
+			$locationOptions[] = ['value' => 'utility', 'label' => 'Utility Bar'];
+		}
+
+		return new BlockType(
+			type: 'navigation',
+			label: 'Navigation Menu',
+			category: 'layout',
+			acceptsChildren: false,
+			contentFields: [
+				['key' => 'menuSlug', 'label' => 'Menu slug', 'type' => 'text', 'placeholder' => 'e.g. main-nav'],
+				['key' => 'location', 'label' => 'Menu location', 'type' => 'select', 'options' => $locationOptions, 'default' => ''],
+				['key' => 'orientation', 'label' => 'Orientation', 'type' => 'select',
+					'options' => [
+						['value' => 'horizontal', 'label' => 'Horizontal'],
+						['value' => 'vertical', 'label' => 'Vertical'],
+					],
+					'default' => 'horizontal'],
+				['key' => 'maxDepth', 'label' => 'Max depth', 'type' => 'number', 'default' => 4],
+				['key' => 'ariaLabel', 'label' => 'ARIA label', 'type' => 'text', 'placeholder' => 'Defaults to menu name'],
+				['key' => 'showIcons', 'label' => 'Show item icons', 'type' => 'boolean', 'default' => false],
+			],
+			styleFields: [
+				['key' => 'gap', 'label' => 'Gap', 'type' => 'spacing'],
+				['key' => 'padding', 'label' => 'Padding', 'type' => 'spacing'],
+				['key' => 'align', 'label' => 'Alignment', 'type' => 'align'],
+				['key' => 'color', 'label' => 'Color', 'type' => 'color'],
+			],
+			renderTemplate: 'blocks/navigation.twig',
+			editorComponent: 'NavigationBlock',
+			elementFields: CommonBlockFields::elementFields(),
+			defaults: [
+				'content' => [
+					'menuSlug' => '',
+					'location' => 'primary',
+					'orientation' => 'horizontal',
+					'maxDepth' => 4,
+					'ariaLabel' => '',
+					'showIcons' => false,
+				],
+				'style' => ['base' => []],
+			],
 		);
 	}
 }

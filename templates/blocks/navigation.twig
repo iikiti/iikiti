@@ -1,0 +1,50 @@
+{% macro render_items(items, show_icons, depth) %}
+<ul class="iikiti-nav__list iikiti-nav__list--depth-{{ depth }}">
+{% for item in items %}
+	{% set item_classes = ['iikiti-nav__item', 'iikiti-nav__item--' ~ item.type] %}
+	{% if item.active %}{% set item_classes = item_classes|merge(['is-active']) %}{% endif %}
+	{% if item.activeTrail %}{% set item_classes = item_classes|merge(['is-active-trail']) %}{% endif %}
+	{% if item.children is not empty %}{% set item_classes = item_classes|merge(['has-children']) %}{% endif %}
+	{% if item.cssClass is defined and item.cssClass %}{% set item_classes = item_classes|merge([item.cssClass]) %}{% endif %}
+	<li class="{{ item_classes|join(' ') }}">
+		{% if item.type == 'heading' or item.url is null %}
+			<span class="iikiti-nav__heading">
+				{% if show_icons and item.icon %}{{ iikiti_icon(item.icon, 'svg', 16) }}{% endif %}
+				{{ item.label }}
+			</span>
+		{% else %}
+			<a
+				href="{{ item.url }}"
+				class="iikiti-nav__link"
+				{% if item.active %} aria-current="page"{% endif %}
+				{% if item.ariaLabel %} aria-label="{{ item.ariaLabel }}"{% endif %}
+				{% if item.openInNewTab %} target="_blank"{% endif %}
+				{% if item.rel %} rel="{{ item.rel }}"{% endif %}
+			>
+				{% if show_icons and item.icon %}{{ iikiti_icon(item.icon, 'svg', 16) }}{% endif %}
+				{{ item.label }}{% if item.openInNewTab %}<span class="sr-only"> (opens in new tab)</span>{% endif %}
+			</a>
+		{% endif %}
+		{% if item.children is not empty %}
+			{{ _self.render_items(item.children, show_icons, depth + 1) }}
+		{% endif %}
+	</li>
+{% endfor %}
+</ul>
+{% endmacro %}
+{% set menu_slug = content.menuSlug|default('')|trim %}
+{% set menu_location = content.location|default('')|trim %}
+{% set orientation = content.orientation|default('horizontal') == 'vertical' ? 'vertical' : 'horizontal' %}
+{% set max_depth = content.maxDepth|default(4) %}
+{% set show_icons = content.showIcons|default(false) %}
+{% set resolved_menu = menu_slug ? iikiti_menu(menu_slug, { by: 'slug', maxDepth: max_depth }) : (menu_location ? iikiti_menu(menu_location, { by: 'location', maxDepth: max_depth }) : null) %}
+{% set nav_aria_label = (content.ariaLabel|default('')|trim) ?: (resolved_menu ? resolved_menu.name|trim : '') ?: 'Navigation' %}
+{% if resolved_menu and resolved_menu.items is not empty %}
+<nav class="iikiti-nav iikiti-nav--{{ orientation }}" aria-label="{{ nav_aria_label }}">
+	{{ _self.render_items(resolved_menu.items, show_icons, 1) }}
+</nav>
+{% elseif editor_mode|default(false) %}
+<nav class="iikiti-nav iikiti-nav--{{ orientation }} iikiti-nav--placeholder" aria-label="{{ nav_aria_label }}">
+	<span class="iikiti-block--placeholder">Navigation menu{% if menu_slug %}: {{ menu_slug }}{% elseif menu_location %} ({{ menu_location }}){% endif %} (empty)</span>
+</nav>
+{% endif %}

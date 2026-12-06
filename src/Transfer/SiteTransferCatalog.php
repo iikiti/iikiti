@@ -147,7 +147,7 @@ final class SiteTransferCatalog
 			}
 
 			// Export in parent-first dependency order so foreign/logical references exist before dependents.
-			$priorityOrder = ['reusableblock', 'taxonomy', 'taxonomyterm', 'contenttypedefinition', 'page', 'customcontententry', 'template', 'shell'];
+			$priorityOrder = ['reusableblock', 'taxonomy', 'taxonomyterm', 'contenttypedefinition', 'page', 'customcontententry', 'navigationmenu', 'navigationmenuitem', 'template', 'shell'];
 			$orderedBatches = [];
 			$remaining = $discriminators;
 			foreach ($priorityOrder as $priorityType) {
@@ -163,8 +163,9 @@ final class SiteTransferCatalog
 			foreach ($orderedBatches as $batchDiscriminators) {
 				$isTermBatch = 1 === count($batchDiscriminators) && 'taxonomyterm' === $batchDiscriminators[0];
 				$isPageBatch = 1 === count($batchDiscriminators) && 'page' === $batchDiscriminators[0];
-				if ($isTermBatch || $isPageBatch) {
-					$parentCol = $isTermBatch ? 'term_parent_id' : 'page_parent_id';
+				$isMenuItemBatch = 1 === count($batchDiscriminators) && 'navigationmenuitem' === $batchDiscriminators[0];
+				if ($isTermBatch || $isPageBatch || $isMenuItemBatch) {
+					$parentCol = $isTermBatch ? 'term_parent_id' : ($isMenuItemBatch ? 'menu_item_parent_id' : 'page_parent_id');
 					$typeName = $batchDiscriminators[0];
 					$rows = $connection->executeQuery(
 						$this->sql(sprintf(

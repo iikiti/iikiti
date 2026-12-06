@@ -98,6 +98,8 @@ final class CoreTableProvider implements TableProviderInterface
 			new TableDefinition(name: 'object_taxonomy_terms', label: 'Object Taxonomy Terms', primaryKeyColumns: ['object_id', 'term_id'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'content_type_slug_registry', label: 'Content Type Slug Registry', primaryKeyColumns: ['slug'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'custom_content_route_paths', label: 'Custom Content Route Paths', primaryKeyColumns: ['site_id', 'path'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'navigation_menu_slug_registry', label: 'Navigation Menu Slug Registry', primaryKeyColumns: ['site_id', 'slug'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'navigation_menu_location_registry', label: 'Navigation Menu Location Registry', primaryKeyColumns: ['site_id', 'location'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'editor_locks', label: 'Editor Locks', primaryKeyColumns: ['lock_key'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 
 			// Intranet groups & section access control

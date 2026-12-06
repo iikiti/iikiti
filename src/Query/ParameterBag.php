@@ -28,9 +28,10 @@ final class ParameterBag
 	{
 		$name = $parameter->getName();
 		if (null === $name || $this->isNameTakenByOther($name, $parameter)) {
-			$parameter->setName($this->nextName());
+			$name = $this->nextName();
+			$parameter->setName($name);
 		}
-		$this->parameters[$parameter->getName()] = $parameter;
+		$this->parameters[$name] = $parameter;
 
 		return $parameter;
 	}

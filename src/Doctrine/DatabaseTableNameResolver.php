@@ -13,7 +13,7 @@ final class DatabaseTableNameResolver
 	private const TABLES = [
 		'batch_jobs', 'batch_items', 'batch_item_dependencies', 'batch_item_dependency_refs', 'batch_events',
 		'batch_schedules', 'batch_schedule_runs', 'maintenance_runner_state', 'site_transfer_identity', 'site_transfer_object_map',
-		'site_transfer_credentials', 'object_identity', 'object_lookup', 'objects', 'object_properties', 'object_property_locale_index', 'object_locale_index_collation', 'digital_asset_site_grants', 'content_revisions', 'content_revision_heads', 'reusable_block_usages', 'page_route_paths', 'taxonomy_slug_registry', 'taxonomy_term_slug_registry', 'object_taxonomy_terms', 'content_type_slug_registry', 'custom_content_route_paths',
+		'site_transfer_credentials', 'object_identity', 'object_lookup', 'objects', 'object_properties', 'object_property_locale_index', 'object_locale_index_collation', 'digital_asset_site_grants', 'content_revisions', 'content_revision_heads', 'reusable_block_usages', 'page_route_paths', 'taxonomy_slug_registry', 'taxonomy_term_slug_registry', 'object_taxonomy_terms', 'content_type_slug_registry', 'custom_content_route_paths', 'navigation_menu_slug_registry', 'navigation_menu_location_registry',
 	];
 
 	private ?string $assetGrantSchema = null;

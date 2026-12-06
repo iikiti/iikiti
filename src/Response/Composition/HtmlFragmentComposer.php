@@ -78,7 +78,7 @@ final class HtmlFragmentComposer
 		$this->flush();
 		$placeholders = $this->indexedDocument->querySelectorAll('template[data-iikiti-async-embed]');
 		foreach ($placeholders as $placeholder) {
-			$token = $placeholder->getAttribute('data-iikiti-async-embed');
+			$token = $placeholder->getAttribute('data-iikiti-async-embed') ?? '';
 			$this->replaceNodeForElement($placeholder, $embeddedHtml[$token] ?? '');
 		}
 	}

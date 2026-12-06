@@ -15,6 +15,7 @@
 	import SiteTransferRoute from './routes/SiteTransfer.svelte';
 	import PagesRoute from './routes/Pages.svelte';
 	import TaxonomiesRoute from './routes/Taxonomies.svelte';
+	import MenusRoute from './routes/Menus.svelte';
 	import ContentTypesRoute from './routes/ContentTypes.svelte';
 	import CustomContentEntriesRoute from './routes/CustomContentEntries.svelte';
 	import ContentRevisionsRoute from './routes/ContentRevisions.svelte';
@@ -79,6 +80,7 @@
 		SiteTransfer: SiteTransferRoute,
 		Pages: PagesRoute,
 		Taxonomies: TaxonomiesRoute,
+		Menus: MenusRoute,
 		ContentTypes: ContentTypesRoute,
 		CustomContentEntries: CustomContentEntriesRoute,
 		ContentRevisions: ContentRevisionsRoute,

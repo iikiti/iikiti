@@ -133,7 +133,7 @@ final class BlockTypeRegistryTest extends TestCase
 
 		$allowed = $registry->getAllowedChildrenFor('container');
 
-		self::assertCount(21, $allowed);
+		self::assertCount(22, $allowed);
 	}
 
 	public function testGetAllowedChildrenForNonContainerReturnsEmpty(): void
@@ -161,10 +161,11 @@ final class BlockTypeRegistryTest extends TestCase
 
 		self::assertNotNull($registry->get('plugin_hero'));
 		self::assertSame('core', $registry->get('icon')?->source);
+		self::assertSame('core', $registry->get('navigation')?->source);
 		self::assertSame('iikiti-embeds', $registry->get('video_embed')?->source);
 		self::assertSame('iikiti-embeds', $registry->get('social_embed')?->source);
 		self::assertSame('iikiti-forms', $registry->get('form')?->source);
-		self::assertCount(22, $registry->all());
+		self::assertCount(23, $registry->all());
 	}
 
 	public function testProvidersLoadLazilyAndClearOnReset(): void

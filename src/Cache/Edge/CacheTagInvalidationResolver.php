@@ -11,6 +11,8 @@ use iikiti\CMS\Entity\DigitalAssetVariant;
 use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\DeliveryToken;
+use iikiti\CMS\Entity\Object\NavigationMenu;
+use iikiti\CMS\Entity\Object\NavigationMenuItem;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Shell;
@@ -173,6 +175,32 @@ final readonly class CacheTagInvalidationResolver
 				$type = $entity instanceof Page ? 'page' : ($entity instanceof TaxonomyTerm ? 'term' : 'custom_content');
 				$this->addTag($tagsBySite, $siteId, $this->cacheTag->listing($siteId, $type));
 				$this->addTag($tagsBySite, $siteId, $this->cacheTag->listing($siteId, 'objects'));
+			}
+
+			return;
+		}
+
+		if ($entity instanceof NavigationMenu) {
+			if (null !== $id) {
+				$this->addTag($tagsBySite, $siteId, $this->cacheTag->object($id));
+			}
+			if ($siteId > 0) {
+				$this->addTag($tagsBySite, $siteId, $this->cacheTag->listing($siteId, 'menu'));
+			}
+
+			return;
+		}
+
+		if ($entity instanceof NavigationMenuItem) {
+			if (null !== $id) {
+				$this->addTag($tagsBySite, $siteId, $this->cacheTag->object($id));
+			}
+			$menuId = $entity->getMenuId();
+			if ($menuId > 0) {
+				$this->addTag($tagsBySite, $siteId, $this->cacheTag->object($menuId));
+			}
+			if ($siteId > 0) {
+				$this->addTag($tagsBySite, $siteId, $this->cacheTag->listing($siteId, 'menu'));
 			}
 
 			return;

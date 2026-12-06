@@ -235,6 +235,12 @@
 			{/if}
 		</div>
 	</div>
+{:else if node.type === 'navigation'}
+	<nav class="{widgetClass} iikiti-nav-preview" id={elementId || undefined} style={targetStyle || undefined}>
+		<span class="iikiti-synced-component-preview__badge">
+			Navigation Menu: {node.content?.menuSlug || (node.content?.location ? `location:${node.content.location}` : 'unassigned')}
+		</span>
+	</nav>
 {:else if node.type === 'dynamic'}
 	<em class="{widgetClass} iikiti-block--placeholder" id={elementId || undefined}>Dynamic content region</em>
 {:else}

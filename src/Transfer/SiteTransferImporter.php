@@ -22,6 +22,7 @@ use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\ExternalDigitalAsset;
+use iikiti\CMS\Entity\Object\NavigationMenu;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Taxonomy;
@@ -644,7 +645,7 @@ final class SiteTransferImporter
 	 */
 	private function remapKnownReferences(array $values, string $instanceId, string $sourceSiteId, string $destinationSiteId, array &$unresolved): array
 	{
-		$knownReferenceKeys = ['assetid', 'objectid', 'pageid', 'templateid', 'shellid', 'parentid', 'componentid', 'taxonomyid', 'termid'];
+		$knownReferenceKeys = ['assetid', 'objectid', 'pageid', 'templateid', 'shellid', 'parentid', 'componentid', 'taxonomyid', 'termid', 'menuid', 'targetid'];
 		foreach ($values as $key => $value) {
 			if (is_array($value)) {
 				$values[$key] = $this->remapKnownReferences($value, $instanceId, $sourceSiteId, $destinationSiteId, $unresolved);
@@ -667,6 +668,9 @@ final class SiteTransferImporter
 			);
 			if (false === $mappedId) {
 				$unresolved[] = ['property' => $key, 'sourceId' => (string) $value];
+				if ('targetid' === $normalizedKey) {
+					$values[$key] = null;
+				}
 				continue;
 			}
 			$values[$key] = $mappedId;
@@ -728,6 +732,28 @@ final class SiteTransferImporter
 				$this->connection->executeStatement(
 					$this->sql('INSERT INTO content_type_slug_registry (content_type_id, site_id, slug) VALUES (:ctId, :siteId, :slug) ON CONFLICT (site_id, slug) DO UPDATE SET content_type_id = EXCLUDED.content_type_id'),
 					['ctId' => $objectId, 'siteId' => $siteId, 'slug' => $slug],
+				);
+			}
+		} elseif ($object instanceof NavigationMenu) {
+			$slug = $object->getSlug() ?? '';
+			if ('' !== $slug) {
+				$this->connection->executeStatement($this->sql('DELETE FROM navigation_menu_slug_registry WHERE menu_id = :id'), ['id' => $objectId]);
+				$this->connection->executeStatement(
+					$this->sql('INSERT INTO navigation_menu_slug_registry (site_id, menu_id, slug) VALUES (:siteId, :menuId, :slug) ON CONFLICT (site_id, slug) DO UPDATE SET menu_id = EXCLUDED.menu_id'),
+					['siteId' => $siteId, 'menuId' => $objectId, 'slug' => $slug],
+				);
+			}
+			$this->connection->executeStatement($this->sql('DELETE FROM navigation_menu_location_registry WHERE menu_id = :id'), ['id' => $objectId]);
+			$location = $object->getLocation();
+			if (null !== $location && '' !== $location) {
+				// Clear menu_location on any displaced menu in objects so objects stays in sync with the registry.
+				$this->connection->executeStatement(
+					$this->sql('UPDATE object_lookup SET menu_location = NULL WHERE site_id = :siteId AND menu_location = :location AND id <> :menuId'),
+					['siteId' => $siteId, 'location' => $location, 'menuId' => $objectId],
+				);
+				$this->connection->executeStatement(
+					$this->sql('INSERT INTO navigation_menu_location_registry (site_id, menu_id, location) VALUES (:siteId, :menuId, :location) ON CONFLICT (site_id, location) DO UPDATE SET menu_id = EXCLUDED.menu_id'),
+					['siteId' => $siteId, 'menuId' => $objectId, 'location' => $location],
 				);
 			}
 		}

@@ -280,7 +280,9 @@ final class SecLangRuleConverter
 			if (str_starts_with($variable, '!') || str_starts_with($variable, '&')) {
 				throw new \InvalidArgumentException('Negated and count-based SecLang variables are not supported.');
 			}
-			[$variableName, $name] = array_pad(explode(':', $variable, 2), 2, null);
+			$parts = explode(':', $variable, 2);
+			$variableName = $parts[0];
+			$name = $parts[1] ?? null;
 			$mapping = self::VARIABLES[$variableName] ?? null;
 			if (null === $mapping) {
 				throw new \InvalidArgumentException(sprintf('Unsupported SecLang variable "%s".', $variableName));

@@ -14,6 +14,7 @@ The Headless Delivery API provides read-only REST/JSON-LD (`/api/delivery/v1/*`)
 - `GET /api/delivery/v1/content` & `GET /api/delivery/v1/content/{id}` — publicly live content (`ContentObjectAccessGuard::isPubliclyLive()`), normalized block trees (`DeliveryBlockTreeNormalizer` allowlists declared block controls and supports `#[AsDeliveryBlockSerializer('type')]`), and included asset IDs.
 - `GET /api/delivery/v1/assets/{id}` — public DAM asset metadata and responsive image manifest (`sources[]`, `srcset`, `sizes`, immutable `?v=` URLs).
 - `GET /api/delivery/v1/taxonomies` & `GET /api/delivery/v1/taxonomies/{slug}` — site taxonomies.
+- `GET /api/delivery/v1/menus`, `GET /api/delivery/v1/menus/{slug}`, & `GET /api/delivery/v1/menus/location/{location}` — resolved publicly live navigation menus (localized via `?locale=`, omitting unpublished/restricted targets and authenticated-only items).
 
 ## Locales, GraphQL & Caching
 

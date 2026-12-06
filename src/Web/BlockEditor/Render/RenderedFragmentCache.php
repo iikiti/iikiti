@@ -76,7 +76,7 @@ final class RenderedFragmentCache
 					throw $exception;
 				}
 
-				$item->expiresAfter(max(1, $this->ttl));
+				$item->expiresAfter($tags->isCacheable() ? max(1, $this->ttl) : 0);
 				$item->tag(array_values(array_unique([self::CMS_DEPENDENCY_TAG, ...$tags->all()])));
 
 				return [
@@ -87,6 +87,9 @@ final class RenderedFragmentCache
 			});
 
 			if (null !== $attempt->result) {
+				if (null !== $attempt->tags && !$attempt->tags->isCacheable()) {
+					$this->cache->delete($key);
+				}
 				$this->metrics->recordCacheLookup('rendered_fragments', false);
 				$this->requestCacheTags?->merge(EdgeCacheMetadata::fromArray($value['edge']));
 
@@ -166,6 +169,10 @@ final class RenderedFragmentCache
 
 		$mode = $node['cacheMode'] ?? 'none';
 		if ('global' === $mode) {
+			if ($this->security->getUser() instanceof User) {
+				return null;
+			}
+
 			return 'global';
 		}
 		if ('user_group' !== $mode) {

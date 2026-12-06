@@ -18,7 +18,10 @@ final class SearchActionResourceTest extends TestCase
 		$resource = $attributes[0]->newInstance();
 		$operations = [];
 		foreach ($resource->getOperations() ?? [] as $operation) {
-			$operations[$operation->getName()] = $operation->getUriTemplate();
+			$name = $operation->getName();
+			if (null !== $name) {
+				$operations[$name] = $operation->getUriTemplate();
+			}
 		}
 
 		self::assertSame('/admin/search/rebuild-all', $operations['admin_search_rebuild_all']);
