@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\Extension\EcommerceCore\Audit;
+
+use iikiti\CMS\Audit\AuditActionProviderInterface;
+
+final readonly class EcommerceAuditActionProvider implements AuditActionProviderInterface
+{
+	#[\Override]
+	public function getAuditActions(): array
+	{
+		return [
+			'ecom_settings_updated',
+			'ecom_currency_saved',
+			'ecom_exchange_rate_saved',
+			'ecom_product_saved',
+			'ecom_product_deleted',
+			'ecom_variant_saved',
+			'ecom_inventory_adjusted',
+			'ecom_stock_reserved',
+			'ecom_stock_released',
+			'ecom_promotion_saved',
+			'ecom_coupon_redeemed',
+			'ecom_payment_authorized',
+			'ecom_payment_captured',
+			'ecom_payment_voided',
+			'ecom_payment_refunded',
+			'ecom_payment_config_saved',
+			'ecom_shipment_created',
+			'ecom_shipment_transitioned',
+			'ecom_order_placed',
+			'ecom_order_transitioned',
+			'ecom_order_cancelled',
+			'ecom_refund_issued',
+			'ecom_credit_memo_issued',
+			'ecom_rma_transitioned',
+		];
+	}
+}

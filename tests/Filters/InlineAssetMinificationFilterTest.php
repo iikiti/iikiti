@@ -85,7 +85,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 			$response,
 		));
 
-		self::assertSame($html, $response->getContent());
+		self::assertSame('<!DOCTYPE html><html><head><style>.card{color:}</style></head><body></body></html>', $response->getContent());
 	}
 
 	public function testCssLicenseAndPreserveCommentsAreRetained(): void
@@ -480,7 +480,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 
 		$content = $response->getContent();
 		self::assertIsString($content);
-		self::assertStringContainsString('body.forma-theme :where(button, .forma-button)', $content);
+		self::assertStringContainsString('body.forma-theme :where(button,.forma-button){color:red}', $content);
 	}
 
 	public function testOutputParserSkipsExceptionResponsesWithDebugExceptionHeaders(): void

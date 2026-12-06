@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\Extension\EcommerceCore\Controller\Admin;
+
+use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\Extension\EcommerceCore\EcommerceCoreBundle;
+use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
+use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
+use iikiti\Extension\EcommerceCore\Security\EcommerceSiteVoter;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Intl\Currencies;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+#[RequiresPlugin(EcommerceCoreBundle::PLUGIN_SLUG)]
+#[IsGranted(EcommerceSiteVoter::MANAGE)]
+#[Route('/api/admin/ecommerce/settings')]
+final class StoreSettingsController extends AbstractController
+{
+	private const PREFIX_PATTERN = '/^[A-Z0-9_-]{1,16}$/i';
+
+	public function __construct(
+		private readonly StoreSettingsRepository $settingsRepository,
+		private readonly EntityManagerInterface $entityManager,
+		private readonly AuditRecorder $auditRecorder,
+	) {
+	}
+
+	#[Route('', name: 'api_admin_ecommerce_settings_get', methods: ['GET'])]
+	public function getSettings(): JsonResponse
+	{
+		$siteId = $this->requireSiteId();
+		// Never mutate DB state on GET; return an unpersisted default when not yet configured.
+		$settings = $this->settingsRepository->findForSite($siteId) ?? new StoreSettings($siteId);
+
+		return $this->json($this->serialize($settings));
+	}
+
+	#[Route('', name: 'api_admin_ecommerce_settings_update', methods: ['PUT'])]
+	public function updateSettings(Request $request): JsonResponse
+	{
+		$siteId = $this->requireSiteId();
+		$data = json_decode($request->getContent(), true);
+		if (!is_array($data)) {
+			return $this->json(['error' => 'Invalid JSON payload.'], 400);
+		}
+
+		$settings = $this->settingsRepository->getOrCreateForSite($siteId);
+
+		if (array_key_exists('baseCurrency', $data)) {
+			if (!is_string($data['baseCurrency'])) {
+				return $this->json(['error' => 'baseCurrency must be a string.'], 422);
+			}
+			$code = strtoupper(trim($data['baseCurrency']));
+			if (!Currencies::exists($code)) {
+				return $this->json(['error' => 'Invalid ISO-4217 currency code.'], 422);
+			}
+			$settings->setBaseCurrency($code);
+		}
+		if (array_key_exists('taxInclusive', $data)) {
+			if (!is_bool($data['taxInclusive'])) {
+				return $this->json(['error' => 'taxInclusive must be a boolean.'], 422);
+			}
+			$settings->setTaxInclusive($data['taxInclusive']);
+		}
+		if (array_key_exists('reservationPolicy', $data)) {
+			if (!is_string($data['reservationPolicy'])) {
+				return $this->json(['error' => 'reservationPolicy must be a string.'], 422);
+			}
+			try {
+				$settings->setReservationPolicy($data['reservationPolicy']);
+			} catch (\InvalidArgumentException $e) {
+				return $this->json(['error' => $e->getMessage()], 422);
+			}
+		}
+		if (array_key_exists('reservationTtlSeconds', $data)) {
+			if (!is_int($data['reservationTtlSeconds'])) {
+				return $this->json(['error' => 'reservationTtlSeconds must be an integer.'], 422);
+			}
+			$settings->setReservationTtlSeconds($data['reservationTtlSeconds']);
+		}
+		if (array_key_exists('guestCartTtlDays', $data)) {
+			if (!is_int($data['guestCartTtlDays'])) {
+				return $this->json(['error' => 'guestCartTtlDays must be an integer.'], 422);
+			}
+			$settings->setGuestCartTtlDays($data['guestCartTtlDays']);
+		}
+		if (array_key_exists('orderNumberPrefix', $data)) {
+			if (!is_string($data['orderNumberPrefix']) || 1 !== preg_match(self::PREFIX_PATTERN, trim($data['orderNumberPrefix']))) {
+				return $this->json(['error' => 'orderNumberPrefix must match ^[A-Z0-9_-]{1,16}$.'], 422);
+			}
+			$settings->setOrderNumberPrefix(trim($data['orderNumberPrefix']));
+		}
+		if (array_key_exists('invoiceNumberPrefix', $data)) {
+			if (!is_string($data['invoiceNumberPrefix']) || 1 !== preg_match(self::PREFIX_PATTERN, trim($data['invoiceNumberPrefix']))) {
+				return $this->json(['error' => 'invoiceNumberPrefix must match ^[A-Z0-9_-]{1,16}$.'], 422);
+			}
+			$settings->setInvoiceNumberPrefix(trim($data['invoiceNumberPrefix']));
+		}
+
+		$this->entityManager->flush();
+		$this->auditRecorder->record(
+			summary: 'Updated e-commerce store settings',
+			action: 'ecom_settings_updated',
+			objectType: 'ecommerce_store_settings',
+			objectId: $settings->getId(),
+			siteId: $siteId,
+		);
+
+		return $this->json($this->serialize($settings));
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	private function serialize(StoreSettings $settings): array
+	{
+		return [
+			'siteId' => $settings->getSiteId(),
+			'baseCurrency' => $settings->getBaseCurrency(),
+			'taxInclusive' => $settings->isTaxInclusive(),
+			'reservationPolicy' => $settings->getReservationPolicy(),
+			'reservationTtlSeconds' => $settings->getReservationTtlSeconds(),
+			'guestCartTtlDays' => $settings->getGuestCartTtlDays(),
+			'orderNumberPrefix' => $settings->getOrderNumberPrefix(),
+			'invoiceNumberPrefix' => $settings->getInvoiceNumberPrefix(),
+		];
+	}
+
+	private function requireSiteId(): int
+	{
+		if (!SiteRegistry::isInitialized() || !SiteRegistry::hasCurrent()) {
+			throw $this->createAccessDeniedException('Site context is required.');
+		}
+		$siteId = SiteRegistry::getCurrent()->getId();
+		if (null === $siteId || (int) $siteId <= 0) {
+			throw $this->createAccessDeniedException('Site context is required.');
+		}
+
+		return (int) $siteId;
+	}
+}

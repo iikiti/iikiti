@@ -189,7 +189,7 @@ final class DigitalAssetWorkflowManagerTest extends TestCase
 		$app->setConfiguration($appConfig);
 
 		$appRepo = self::createStub(\iikiti\CMS\Repository\Object\ApplicationRepository::class);
-		$appRepo->method('findOneBy')->willReturn($app);
+		$appRepo->method('findFirstWithProperties')->willReturn($app);
 
 		$activationChecker = new \iikiti\CMS\Plugin\PluginActivationChecker(
 			$pluginRegistry,

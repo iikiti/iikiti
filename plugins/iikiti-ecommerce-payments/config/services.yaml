@@ -1,0 +1,11 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommercePayments\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommercePaymentsBundle.php'
+            - '../src/Entity/'
+            - '../src/Message/'

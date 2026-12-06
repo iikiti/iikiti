@@ -80,6 +80,56 @@ messenger:
                 max_retries: 0
             cooldown_strategy:
                 enabled: true
+        ecommerce_notifications:
+            dsn: 'doctrine://default?queue_name=ecommerce_notifications'
+            sign: true
+            priority: 3
+            retry_strategy:
+                max_retries: 3
+                delay: 5000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
+        ecommerce_documents:
+            dsn: 'doctrine://default?queue_name=ecommerce_documents'
+            sign: true
+            priority: 2
+            retry_strategy:
+                max_retries: 3
+                delay: 5000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
+        ecommerce_webhooks:
+            dsn: 'doctrine://default?queue_name=ecommerce_webhooks'
+            sign: true
+            priority: 4
+            retry_strategy:
+                max_retries: 5
+                delay: 2000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
+        ecommerce_integrations:
+            dsn: 'doctrine://default?queue_name=ecommerce_integrations'
+            sign: true
+            priority: 2
+            retry_strategy:
+                max_retries: 4
+                delay: 10000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
+        ecommerce_indexing:
+            dsn: 'doctrine://default?queue_name=ecommerce_indexing'
+            sign: true
+            priority: 1
+            retry_strategy:
+                max_retries: 2
+                delay: 3000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
         failed:
             dsn: 'doctrine://default?queue_name=failed'
             sign: true
@@ -96,6 +146,9 @@ messenger:
         'iikiti\Extension\Forms\Message\DispatchSpamFeedback': forms_integrations
         'iikiti\Extension\Comments\Message\SendCommentNotification': comments_notifications
         'iikiti\Extension\Comments\Message\DispatchCommentIntegration': comments_integrations
+        'iikiti\Extension\EcommerceCheckout\Message\SendOrderEmailMessage': ecommerce_notifications
+        'iikiti\Extension\EcommerceCheckout\Message\GenerateInvoicePdfMessage': ecommerce_documents
+        'iikiti\Extension\EcommercePayments\Message\ProcessPaymentWebhookMessage': ecommerce_webhooks
     buses:
         messenger.bus.default:
             middleware:
@@ -132,6 +185,21 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             comments_integrations:
+                dsn: 'in-memory://'
+                sign: false
+            ecommerce_notifications:
+                dsn: 'in-memory://'
+                sign: false
+            ecommerce_documents:
+                dsn: 'in-memory://'
+                sign: false
+            ecommerce_webhooks:
+                dsn: 'in-memory://'
+                sign: false
+            ecommerce_integrations:
+                dsn: 'in-memory://'
+                sign: false
+            ecommerce_indexing:
                 dsn: 'in-memory://'
                 sign: false
             failed:

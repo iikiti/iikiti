@@ -1,0 +1,10 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommercePromotions\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommercePromotionsBundle.php'
+            - '../src/Entity/'

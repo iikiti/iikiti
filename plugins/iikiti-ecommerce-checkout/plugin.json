@@ -1,0 +1,41 @@
+{
+  "name": "iikiti E-Commerce Checkout & Orders",
+  "slug": "iikiti-ecommerce-checkout",
+  "namespace": "iikiti\\Extension\\EcommerceCheckout",
+  "bundle_class": "iikiti\\Extension\\EcommerceCheckout\\EcommerceCheckoutBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "opt_in",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Persistent user & guest carts, step-based checkout, jurisdiction tax engine, orders, ecommerce_order & ecommerce_rma Symfony Workflows, async invoices/PDFs, refunds, credit memos, and re-ordering.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "dependencies": {
+    "iikiti-ecommerce-core": "^1.0",
+    "iikiti-ecommerce-catalog": "^1.0",
+    "iikiti-ecommerce-inventory": "^1.0",
+    "iikiti-ecommerce-promotions": "^1.0",
+    "iikiti-ecommerce-payments": "^1.0",
+    "iikiti-ecommerce-shipping": "^1.0"
+  },
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "privacy": {
+    "handles_personal_data": true,
+    "categories": ["necessary"],
+    "cookies": [
+      {
+        "name": "iikiti_cart",
+        "category": "necessary",
+        "purpose": "Maintains anonymous shopping cart session across page loads.",
+        "duration": "14 days (configurable 1-90 days)"
+      }
+    ],
+    "external_domains": [],
+    "embed_providers": []
+  }
+}

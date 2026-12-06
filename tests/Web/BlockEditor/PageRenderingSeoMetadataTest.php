@@ -531,6 +531,9 @@ final class PageRenderingSeoMetadataTest extends TestCase
 	/** @param array<string,mixed> $state */
 	private function renderHead(PageRendering $rendering, Request $request, array $state): string
 	{
+		if (!new \ReflectionProperty(PageRendering::class, 'timer')->isInitialized($rendering)) {
+			$this->setProperty($rendering, 'timer', null);
+		}
 		$method = new \ReflectionMethod(PageRendering::class, 'baseLayout');
 
 		return $method->invoke($rendering, $request, $state);

@@ -1,0 +1,7 @@
+{# Storefront product card template — overridable by site themes #}
+<article class="iikiti-ecom-product-card" data-product-id="{{ product.id }}" data-product-kind="{{ product.productKind }}">
+	<h3 class="iikiti-ecom-product-title">{{ product.title }}</h3>
+	{% if price_formatted is defined %}
+		<p class="iikiti-ecom-product-price">{{ price_formatted }}</p>
+	{% endif %}
+</article>

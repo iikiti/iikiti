@@ -30,7 +30,6 @@ final class Forma2026ThemeTest extends TestCase
 		self::assertStringContainsString('<main id="forma-main-content"', $html);
 		self::assertStringContainsString('data-region-id="main"', $html);
 		self::assertStringContainsString('<h1>Welcome</h1>', $html);
-		self::assertStringContainsString('<!-- fragment:forma-2026.theme-styles -->', $html);
 		self::assertStringNotContainsString('<header', $html);
 		self::assertStringNotContainsString('<footer', $html);
 

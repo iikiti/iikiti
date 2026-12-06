@@ -1,0 +1,14 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceCore\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceCoreBundle.php'
+            - '../src/Entity/'
+            - '../src/Money/Money.php'
+            - '../src/Money/MoneyEmbeddable.php'
+            - '../src/Money/MoneyOverflowException.php'
+            - '../src/Event/'

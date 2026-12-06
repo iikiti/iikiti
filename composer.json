@@ -152,7 +152,21 @@
             "iikiti\\Extension\\Webhooks\\": "plugins/iikiti-webhooks/src/",
             "iikiti\\Extension\\AiAuthoring\\": "plugins/iikiti-ai-authoring/src/",
             "iikiti\\Extension\\Telemetry\\": "plugins/iikiti-telemetry/src/",
-            "iikiti\\Extension\\Telemetry\\Migrations\\": "plugins/iikiti-telemetry/migrations/"
+            "iikiti\\Extension\\Telemetry\\Migrations\\": "plugins/iikiti-telemetry/migrations/",
+            "iikiti\\Extension\\EcommerceCore\\": "plugins/iikiti-ecommerce-core/src/",
+            "iikiti\\Extension\\EcommerceCore\\Migrations\\": "plugins/iikiti-ecommerce-core/migrations/",
+            "iikiti\\Extension\\EcommerceCatalog\\": "plugins/iikiti-ecommerce-catalog/src/",
+            "iikiti\\Extension\\EcommerceCatalog\\Migrations\\": "plugins/iikiti-ecommerce-catalog/migrations/",
+            "iikiti\\Extension\\EcommerceInventory\\": "plugins/iikiti-ecommerce-inventory/src/",
+            "iikiti\\Extension\\EcommerceInventory\\Migrations\\": "plugins/iikiti-ecommerce-inventory/migrations/",
+            "iikiti\\Extension\\EcommercePromotions\\": "plugins/iikiti-ecommerce-promotions/src/",
+            "iikiti\\Extension\\EcommercePromotions\\Migrations\\": "plugins/iikiti-ecommerce-promotions/migrations/",
+            "iikiti\\Extension\\EcommercePayments\\": "plugins/iikiti-ecommerce-payments/src/",
+            "iikiti\\Extension\\EcommercePayments\\Migrations\\": "plugins/iikiti-ecommerce-payments/migrations/",
+            "iikiti\\Extension\\EcommerceShipping\\": "plugins/iikiti-ecommerce-shipping/src/",
+            "iikiti\\Extension\\EcommerceShipping\\Migrations\\": "plugins/iikiti-ecommerce-shipping/migrations/",
+            "iikiti\\Extension\\EcommerceCheckout\\": "plugins/iikiti-ecommerce-checkout/src/",
+            "iikiti\\Extension\\EcommerceCheckout\\Migrations\\": "plugins/iikiti-ecommerce-checkout/migrations/"
         },
 		"classmap": ["config/"]
     },

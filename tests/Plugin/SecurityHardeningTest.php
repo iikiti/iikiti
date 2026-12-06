@@ -107,7 +107,7 @@ final class SecurityHardeningTest extends TestCase
 		$method = new \ReflectionMethod($listener, 'fetchFirstColumnSafely');
 		$result = $method->invoke($listener, $connection, 'SELECT discriminators FROM plugin_registry');
 
-		self::assertSame([], $result);
+		self::assertSame(['ok' => false, 'rows' => []], $result);
 		self::assertCount(1, $savepointsCreated);
 		self::assertSame($savepointsCreated, $savepointsRolledBack);
 	}

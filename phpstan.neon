@@ -23,6 +23,20 @@ parameters:
 		- plugins/iikiti-telemetry/src
 		- plugins/iikiti-sso-oidc/src
 		- plugins/iikiti-mfa-webauthn/src
+		- plugins/iikiti-ecommerce-core/src
+		- plugins/iikiti-ecommerce-core/migrations
+		- plugins/iikiti-ecommerce-catalog/src
+		- plugins/iikiti-ecommerce-catalog/migrations
+		- plugins/iikiti-ecommerce-inventory/src
+		- plugins/iikiti-ecommerce-inventory/migrations
+		- plugins/iikiti-ecommerce-promotions/src
+		- plugins/iikiti-ecommerce-promotions/migrations
+		- plugins/iikiti-ecommerce-payments/src
+		- plugins/iikiti-ecommerce-payments/migrations
+		- plugins/iikiti-ecommerce-shipping/src
+		- plugins/iikiti-ecommerce-shipping/migrations
+		- plugins/iikiti-ecommerce-checkout/src
+		- plugins/iikiti-ecommerce-checkout/migrations
 		- tests
 	scanFiles:
 		- migrations/Version20261114170000.php

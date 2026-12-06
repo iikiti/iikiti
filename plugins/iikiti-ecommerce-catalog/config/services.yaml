@@ -1,0 +1,10 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceCatalog\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceCatalogBundle.php'
+            - '../src/Entity/'

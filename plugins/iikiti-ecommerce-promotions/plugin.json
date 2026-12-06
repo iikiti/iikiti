@@ -1,0 +1,30 @@
+{
+  "name": "iikiti E-Commerce Promotions",
+  "slug": "iikiti-ecommerce-promotions",
+  "namespace": "iikiti\\Extension\\EcommercePromotions",
+  "bundle_class": "iikiti\\Extension\\EcommercePromotions\\EcommercePromotionsBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "opt_in",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Pluggable promotion rule/action engine, coupons with atomic concurrency-safe redemption, UserGroup & quantity-tiered price lists, and free-shipping thresholds.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "dependencies": {
+    "iikiti-ecommerce-core": "^1.0",
+    "iikiti-ecommerce-catalog": "^1.0"
+  },
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "privacy": {
+    "handles_personal_data": true,
+    "categories": ["necessary"],
+    "cookies": [],
+    "external_domains": [],
+    "embed_providers": []
+  }
+}

@@ -30,6 +30,7 @@ final class DeliveryTokenAuthenticatorTest extends TestCase
 	{
 		$site = new Site();
 		new \ReflectionProperty(DbObject::class, 'id')->setValue($site, '7');
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
 		SiteRegistry::pushSite($site);
 
 		$raw = 'dlv_test_token_123';

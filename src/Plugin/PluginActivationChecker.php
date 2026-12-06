@@ -33,65 +33,17 @@ final class PluginActivationChecker implements ResetInterface
 
 	public function isActive(string $slug, ?string $scope = null): bool
 	{
-		$manifest = $this->registry->get($slug);
-		if (null === $manifest) {
-			return false;
-		}
-
-		$resolvedScope = $scope ?? $manifest->scope;
-
-		return match ($resolvedScope) {
-			PluginManifest::SCOPE_APPLICATION => $this->isActiveForApplication($slug),
-			PluginManifest::SCOPE_BOTH => $this->hasCurrentSite() ?
-				$this->isActiveForSite($slug) :
-				$this->isActiveForApplication($slug),
-			default => $this->isActiveForSite($slug),
-		};
+		return $this->isActiveInternal($slug, $scope, null, null, []);
 	}
 
 	public function isActiveForSite(string $slug, ?Site $site = null): bool
 	{
-		$manifest = $this->registry->get($slug);
-		if (null === $manifest) {
-			return false;
-		}
-
-		if (PluginManifest::ACTIVATION_REQUIRED === $manifest->activationMode) {
-			return true;
-		}
-
-		$resolvedSite = $site ?? ($this->hasCurrentSite() ? SiteRegistry::getCurrent() : null);
-		if (null === $resolvedSite) {
-			return PluginManifest::ACTIVATION_DEFAULT_ON === $manifest->activationMode;
-		}
-
-		return $this->isActiveOnConfiguration($manifest, $resolvedSite->getConfiguration());
+		return $this->isActiveForSiteInternal($slug, $site, []);
 	}
 
 	public function isActiveForApplication(string $slug, ?Application $application = null): bool
 	{
-		$manifest = $this->registry->get($slug);
-		if (null === $manifest) {
-			return false;
-		}
-
-		if (PluginManifest::ACTIVATION_REQUIRED === $manifest->activationMode) {
-			return true;
-		}
-
-		$resolvedApp = $application;
-		if (null === $resolvedApp && null !== $this->applicationRegistry && $this->hasCurrentSite()) {
-			$resolvedApp = $this->applicationRegistry->findCurrent();
-		}
-		if (null === $resolvedApp && null !== $this->applicationRepository) {
-			$resolvedApp = $this->resolveFallbackApplication();
-		}
-
-		if (null === $resolvedApp) {
-			return PluginManifest::ACTIVATION_DEFAULT_ON === $manifest->activationMode;
-		}
-
-		return $this->isActiveOnConfiguration($manifest, $resolvedApp->getConfiguration());
+		return $this->isActiveForApplicationInternal($slug, $application, []);
 	}
 
 	/**
@@ -100,23 +52,179 @@ final class PluginActivationChecker implements ResetInterface
 	 */
 	public function isActiveForAdmin(string $slug): bool
 	{
+		return $this->isActiveForAdminInternal($slug, []);
+	}
+
+	/**
+	 * @param array<string, true> $visited
+	 */
+	private function isActiveInternal(
+		string $slug,
+		?string $scope,
+		?Site $site,
+		?Application $application,
+		array $visited,
+	): bool {
+		if (isset($visited[$slug])) {
+			return false;
+		}
+		$manifest = $this->registry->get($slug);
+		if (null === $manifest) {
+			return false;
+		}
+
+		$resolvedScope = $scope ?? $manifest->scope;
+
+		return match ($resolvedScope) {
+			PluginManifest::SCOPE_APPLICATION => $this->isActiveForApplicationInternal($slug, $application, $visited, $site),
+			PluginManifest::SCOPE_BOTH => (null !== $site || $this->hasCurrentSite()) ?
+				$this->isActiveForSiteInternal($slug, $site, $visited, $application) :
+				$this->isActiveForApplicationInternal($slug, $application, $visited, $site),
+			default => $this->isActiveForSiteInternal($slug, $site, $visited, $application),
+		};
+	}
+
+	/**
+	 * @param array<string, true> $visited
+	 */
+	private function isActiveForSiteInternal(
+		string $slug,
+		?Site $site,
+		array $visited,
+		?Application $application = null,
+	): bool {
+		if (isset($visited[$slug])) {
+			return false;
+		}
+		$manifest = $this->registry->get($slug);
+		if (null === $manifest) {
+			return false;
+		}
+
+		$selfActive = PluginManifest::ACTIVATION_REQUIRED === $manifest->activationMode;
+		if (!$selfActive) {
+			$resolvedSite = $site ?? ($this->hasCurrentSite() ? SiteRegistry::getCurrent() : null);
+			$selfActive = null === $resolvedSite ?
+				PluginManifest::ACTIVATION_DEFAULT_ON === $manifest->activationMode :
+				$this->isActiveOnConfiguration($manifest, $resolvedSite->getConfiguration());
+		}
+
+		if (!$selfActive) {
+			return false;
+		}
+
+		return $this->areDependenciesActive($manifest, $site, $application, $visited);
+	}
+
+	/**
+	 * @param array<string, true> $visited
+	 */
+	private function isActiveForApplicationInternal(
+		string $slug,
+		?Application $application,
+		array $visited,
+		?Site $site = null,
+	): bool {
+		if (isset($visited[$slug])) {
+			return false;
+		}
+		$manifest = $this->registry->get($slug);
+		if (null === $manifest) {
+			return false;
+		}
+
+		$selfActive = PluginManifest::ACTIVATION_REQUIRED === $manifest->activationMode;
+		if (!$selfActive) {
+			$resolvedApp = $application;
+			if (null === $resolvedApp && null !== $this->applicationRegistry && $this->hasCurrentSite()) {
+				$resolvedApp = $this->applicationRegistry->findCurrent();
+			}
+			if (null === $resolvedApp && null !== $this->applicationRepository) {
+				$resolvedApp = $this->resolveFallbackApplication();
+			}
+
+			$selfActive = null === $resolvedApp ?
+				PluginManifest::ACTIVATION_DEFAULT_ON === $manifest->activationMode :
+				$this->isActiveOnConfiguration($manifest, $resolvedApp->getConfiguration());
+		}
+
+		if (!$selfActive) {
+			return false;
+		}
+
+		return $this->areDependenciesActive($manifest, $site, $application, $visited);
+	}
+
+	/**
+	 * @param array<string, true> $visited
+	 */
+	private function isActiveForAdminInternal(string $slug, array $visited): bool
+	{
+		if (isset($visited[$slug])) {
+			return false;
+		}
 		$manifest = $this->registry->get($slug);
 		if (null === $manifest) {
 			return false;
 		}
 
 		if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
-			return $this->isActiveForApplication($slug);
+			return $this->isActiveForApplicationInternal($slug, null, $visited);
 		}
 
 		if (PluginManifest::SCOPE_BOTH === $manifest->scope) {
-			return $this->isActiveForApplication($slug) ||
-				($this->hasCurrentSite() && $this->isActiveForSite($slug));
+			if ($this->isActiveForApplicationInternal($slug, null, $visited)) {
+				return true;
+			}
+
+			return $this->hasCurrentSite() && $this->isActiveForSiteInternal($slug, null, $visited);
 		}
 
-		return $this->hasCurrentSite() ?
-			$this->isActiveForSite($slug) :
-			PluginManifest::ACTIVATION_OPT_IN !== $manifest->activationMode;
+		if ($this->hasCurrentSite()) {
+			return $this->isActiveForSiteInternal($slug, null, $visited);
+		}
+
+		if (PluginManifest::ACTIVATION_OPT_IN === $manifest->activationMode) {
+			return false;
+		}
+
+		$nextVisited = $visited;
+		$nextVisited[$slug] = true;
+		foreach (array_keys($manifest->dependencies) as $dependencySlug) {
+			if (!$this->isActiveForAdminInternal($dependencySlug, $nextVisited)) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Verify that all declared plugin dependencies are registered and active
+	 * under their own declared scopes.
+	 *
+	 * @param array<string, true> $visited
+	 */
+	private function areDependenciesActive(
+		PluginManifest $manifest,
+		?Site $site,
+		?Application $application,
+		array $visited,
+	): bool {
+		if ([] === $manifest->dependencies) {
+			return true;
+		}
+
+		$nextVisited = $visited;
+		$nextVisited[$manifest->slug] = true;
+
+		foreach (array_keys($manifest->dependencies) as $dependencySlug) {
+			if (!$this->isActiveInternal($dependencySlug, null, $site, $application, $nextVisited)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	public function reset(): void

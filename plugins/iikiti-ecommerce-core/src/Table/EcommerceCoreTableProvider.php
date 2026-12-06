@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\Extension\EcommerceCore\Table;
+
+use iikiti\CMS\Query\Table\TableAuditPolicy;
+use iikiti\CMS\Query\Table\TableColumnDefinition;
+use iikiti\CMS\Query\Table\TableDefinition;
+use iikiti\CMS\Query\Table\TableExportPolicy;
+use iikiti\CMS\Query\Table\TableProviderInterface;
+use iikiti\Extension\EcommerceCore\EcommerceCoreBundle;
+
+final class EcommerceCoreTableProvider implements TableProviderInterface
+{
+	/** @return list<TableDefinition> */
+	#[\Override]
+	public static function getTables(): array
+	{
+		return [
+			new TableDefinition(
+				name: 'ecommerce_store_settings',
+				owner: EcommerceCoreBundle::PLUGIN_SLUG,
+				label: 'E-Commerce Store Settings',
+				exportPolicy: TableExportPolicy::SITE_SCOPED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('base_currency', 'string', 'Base Currency'),
+					new TableColumnDefinition('tax_inclusive', 'boolean', 'Tax Inclusive'),
+					new TableColumnDefinition('reservation_policy', 'string', 'Reservation Policy'),
+					new TableColumnDefinition('reservation_ttl_seconds', 'integer', 'Reservation TTL'),
+					new TableColumnDefinition('guest_cart_ttl_days', 'integer', 'Guest Cart TTL Days'),
+					new TableColumnDefinition('order_number_prefix', 'string', 'Order Prefix'),
+					new TableColumnDefinition('invoice_number_prefix', 'string', 'Invoice Prefix'),
+					new TableColumnDefinition('next_order_sequence', 'bigint', 'Next Order Sequence'),
+					new TableColumnDefinition('next_invoice_sequence', 'bigint', 'Next Invoice Sequence'),
+					new TableColumnDefinition('updated_at', 'datetime', 'Updated At'),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_currencies',
+				owner: EcommerceCoreBundle::PLUGIN_SLUG,
+				label: 'E-Commerce Currencies',
+				exportPolicy: TableExportPolicy::SITE_SCOPED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('code', 'string', 'ISO-4217 Code'),
+					new TableColumnDefinition('enabled', 'boolean', 'Enabled'),
+					new TableColumnDefinition('is_default', 'boolean', 'Is Default'),
+					new TableColumnDefinition('created_at', 'datetime', 'Created At'),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_exchange_rates',
+				owner: EcommerceCoreBundle::PLUGIN_SLUG,
+				label: 'E-Commerce Exchange Rates',
+				exportPolicy: TableExportPolicy::SITE_SCOPED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('base_currency', 'string', 'Base Currency'),
+					new TableColumnDefinition('target_currency', 'string', 'Target Currency'),
+					new TableColumnDefinition('rate', 'decimal', 'Rate'),
+					new TableColumnDefinition('source', 'string', 'Source'),
+					new TableColumnDefinition('updated_at', 'datetime', 'Updated At'),
+				],
+			),
+		];
+	}
+}

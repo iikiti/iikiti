@@ -33,6 +33,7 @@ final class EdgeCacheResponseSubscriberTest extends TestCase
 	public function testEmitsEdgeHeadersTagHeadersVaryAndEtagForEligibleResponse(): void
 	{
 		$site = $this->siteWithEdgeEnabled(true);
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
 		SiteRegistry::pushSite($site);
 
 		$collector = new RequestCacheTagCollector(new CacheTag(''));
@@ -59,6 +60,7 @@ final class EdgeCacheResponseSubscriberTest extends TestCase
 	public function testFailsClosedOnCookiesQueryStringSetCookieAndUncacheableMark(): void
 	{
 		$site = $this->siteWithEdgeEnabled(true);
+		new \ReflectionProperty(SiteRegistry::class, 'initialized')->setValue(null, true);
 		SiteRegistry::pushSite($site);
 
 		// 1. Any cookie present on request -> ineligible

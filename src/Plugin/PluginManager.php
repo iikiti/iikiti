@@ -11,6 +11,7 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Plugin\PluginRecord;
 use iikiti\CMS\ORM\QueryBuilder as OrmQueryBuilder;
 use iikiti\CMS\Plugin\Exception\PluginActionConflictException;
+use iikiti\CMS\Plugin\Exception\PluginDependencyException;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
 use iikiti\CMS\Plugin\Exception\SecurityViolationException;
@@ -200,6 +201,7 @@ class PluginManager
 		$this->assertStateAllowed($manifest);
 		$sites = $this->getSites();
 		$sitesToEnable = $this->sitesNeedingActivation($manifest, $sites);
+		$this->assertDependenciesActiveForSites($manifest, $sitesToEnable);
 		$siteIds = array_map(static fn (Site $site): string => (string) $site->getId(), $sitesToEnable);
 		$this->assertCanActivateForSites($manifest, $siteIds, $overrideConflicts);
 
@@ -241,6 +243,7 @@ class PluginManager
 		$this->assertStateAllowed($manifest);
 		$sites = $this->resolveSites($siteIds);
 		$sitesToEnable = $this->sitesNeedingActivation($manifest, $sites);
+		$this->assertDependenciesActiveForSites($manifest, $sitesToEnable);
 		$targetSiteIds = array_map(static fn (Site $site): string => (string) $site->getId(), $sitesToEnable);
 		$this->assertCanActivateForSites($manifest, $targetSiteIds, $overrideConflicts);
 
@@ -282,6 +285,7 @@ class PluginManager
 		if ($this->isManifestActiveOnConfiguration($manifest, $site->getConfiguration())) {
 			return false;
 		}
+		$this->assertDependenciesActiveForSites($manifest, [$site]);
 		$this->assertCanActivateForSites($manifest, [$siteId], $overrideConflicts);
 
 		return $this->activateForSiteUnchecked($manifest, $site);
@@ -331,8 +335,13 @@ class PluginManager
 		$manifest = $this->requireInstalled($slug);
 		$this->assertDisableAllowed($manifest);
 
+		$activeSites = $this->getActiveSites($slug);
+		foreach ($activeSites as $site) {
+			$this->assertNoActiveDependentsForSite($slug, $site);
+		}
+
 		$count = 0;
-		foreach ($this->getActiveSites($slug) as $site) {
+		foreach ($activeSites as $site) {
 			if ($this->disableForSite($slug, (string) $site->getId())) {
 				++$count;
 			}
@@ -367,6 +376,13 @@ class PluginManager
 	{
 		$manifest = $this->requireInstalled($slug);
 		$this->assertDisableAllowed($manifest);
+
+		$resolvedSites = $this->resolveSites($siteIds);
+		foreach ($resolvedSites as $site) {
+			if ($this->isManifestActiveOnConfiguration($manifest, $site->getConfiguration())) {
+				$this->assertNoActiveDependentsForSite($slug, $site);
+			}
+		}
 
 		$count = 0;
 		foreach ($siteIds as $siteId) {
@@ -407,6 +423,7 @@ class PluginManager
 		if (!$this->isManifestActiveOnConfiguration($manifest, $configuration)) {
 			return false;
 		}
+		$this->assertNoActiveDependentsForSite($slug, $site);
 
 		$configuration->disablePlugin($slug, $this->isDefaultActiveManifest($manifest));
 		$site->setConfiguration($configuration);
@@ -610,6 +627,7 @@ class PluginManager
 			if ($this->isManifestActiveOnConfiguration($manifest, $configuration)) {
 				continue;
 			}
+			$this->assertDependenciesActiveForApplication($manifest, $application);
 
 			$configuration->enablePlugin($slug, $defaultActive);
 			$application->setConfiguration($configuration);
@@ -630,6 +648,7 @@ class PluginManager
 			if (!$this->isManifestActiveOnConfiguration($manifest, $configuration)) {
 				continue;
 			}
+			$this->assertNoActiveDependentsForApplication($slug, $application);
 
 			$configuration->disablePlugin($slug, $defaultActive);
 			$application->setConfiguration($configuration);
@@ -637,6 +656,110 @@ class PluginManager
 		}
 
 		return $count;
+	}
+
+	/**
+	 * @param list<Site> $sites
+	 */
+	private function assertDependenciesActiveForSites(PluginManifest $manifest, array $sites): void
+	{
+		if ([] === $manifest->dependencies || [] === $sites) {
+			return;
+		}
+
+		$installed = $this->getInstalled();
+		$missing = [];
+		foreach (array_keys($manifest->dependencies) as $depSlug) {
+			if (!isset($installed[$depSlug])) {
+				$missing[] = $depSlug;
+				continue;
+			}
+			$depManifest = $installed[$depSlug]['manifest'];
+			if (PluginManifest::SCOPE_APPLICATION === $depManifest->scope) {
+				if (!$this->isActiveOnAnyApplication($depSlug)) {
+					$missing[] = $depSlug;
+				}
+				continue;
+			}
+			foreach ($sites as $site) {
+				if (!$this->isManifestActiveOnConfiguration($depManifest, $site->getConfiguration())) {
+					$missing[] = $depSlug;
+					break;
+				}
+			}
+		}
+
+		if ([] !== $missing) {
+			throw PluginDependencyException::missingOrInactiveDependencies($manifest->slug, array_values(array_unique($missing)));
+		}
+	}
+
+	private function assertDependenciesActiveForApplication(PluginManifest $manifest, Application $application): void
+	{
+		if ([] === $manifest->dependencies) {
+			return;
+		}
+
+		$installed = $this->getInstalled();
+		$missing = [];
+		foreach (array_keys($manifest->dependencies) as $depSlug) {
+			if (!isset($installed[$depSlug])) {
+				$missing[] = $depSlug;
+				continue;
+			}
+			$depManifest = $installed[$depSlug]['manifest'];
+			if (!$this->isManifestActiveOnConfiguration($depManifest, $application->getConfiguration())) {
+				$missing[] = $depSlug;
+			}
+		}
+
+		if ([] !== $missing) {
+			throw PluginDependencyException::missingOrInactiveDependencies($manifest->slug, array_values(array_unique($missing)));
+		}
+	}
+
+	private function assertNoActiveDependentsForSite(string $slug, Site $site): void
+	{
+		$dependents = [];
+		foreach ($this->getInstalled() as $otherSlug => $plugin) {
+			if ($otherSlug === $slug) {
+				continue;
+			}
+			$otherManifest = $plugin['manifest'];
+			if (!isset($otherManifest->dependencies[$slug])) {
+				continue;
+			}
+			if ($this->isManifestActiveOnConfiguration($otherManifest, $site->getConfiguration())) {
+				$dependents[] = $otherSlug;
+			}
+		}
+
+		if ([] !== $dependents) {
+			throw PluginDependencyException::activeDependents($slug, $dependents);
+		}
+	}
+
+	private function assertNoActiveDependentsForApplication(string $slug, Application $application): void
+	{
+		$dependents = [];
+		foreach ($this->getInstalled() as $otherSlug => $plugin) {
+			if ($otherSlug === $slug) {
+				continue;
+			}
+			$otherManifest = $plugin['manifest'];
+			if (!isset($otherManifest->dependencies[$slug])) {
+				continue;
+			}
+			if ($this->isManifestActiveOnConfiguration($otherManifest, $application->getConfiguration())) {
+				$dependents[] = $otherSlug;
+			} elseif (PluginManifest::SCOPE_APPLICATION !== $otherManifest->scope && [] !== $this->getActiveSites($otherSlug)) {
+				$dependents[] = $otherSlug;
+			}
+		}
+
+		if ([] !== $dependents) {
+			throw PluginDependencyException::activeDependents($slug, $dependents);
+		}
 	}
 
 	private function isActiveOnAnyApplication(string $slug): bool

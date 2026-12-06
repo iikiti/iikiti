@@ -1,0 +1,11 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceCheckout\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceCheckoutBundle.php'
+            - '../src/Entity/'
+            - '../src/Message/'

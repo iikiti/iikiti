@@ -70,7 +70,7 @@ final class PluginActivationCheckerTest extends TestCase
 		$app->setConfiguration($config);
 
 		$appRepo = self::createStub(ApplicationRepository::class);
-		$appRepo->method('findOneBy')->willReturn($app);
+		$appRepo->method('findFirstWithProperties')->willReturn($app);
 
 		$checker = new PluginActivationChecker(
 			$registry,
