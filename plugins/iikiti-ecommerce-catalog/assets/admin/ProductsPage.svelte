@@ -1,11 +1,10 @@
 <script lang="ts">
-	let items = $state<Array<{ id: number; title: string; slug: string }>>([]);
+	let items = $state<Array<{ id: number; slug: string; productKind: string }>>([]);
 
 	async function load(): Promise<void> {
-		const res = await fetch('/api/ecommerce/v1/products', { credentials: 'same-origin' });
+		const res = await fetch('/api/admin/ecommerce/products', { credentials: 'same-origin' });
 		if (res.ok) {
-			const data = await res.json();
-			items = data.items ?? [];
+			items = await res.json();
 		}
 	}
 
@@ -18,7 +17,7 @@
 	<h1>Products & Variants</h1>
 	<ul>
 		{#each items as item (item.id)}
-			<li>{item.title} ({item.slug})</li>
+			<li>{item.slug} ({item.productKind})</li>
 		{/each}
 	</ul>
 </section>

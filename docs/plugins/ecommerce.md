@@ -1,6 +1,6 @@
 # iikiti E-Commerce Plugin Suite
 
-The iikiti E-Commerce suite is packaged as **9 modular, opt-in, site-scoped first-party plugins** with strict acyclic dependency enforcement (`PluginActivationChecker` + `PluginManager`):
+The iikiti E-Commerce suite is packaged as **10 modular, opt-in, site-scoped first-party plugins** with strict acyclic dependency enforcement (`PluginActivationChecker` + `PluginManager`):
 
 1. **`iikiti-ecommerce-core`** — Zero-dependency immutable `Money` VO (`int64` minor units + ISO-4217 via `symfony/intl`), `CurrencyConverter`, `StoreSettings` (including post-order modification window settings)/`Currency`/`ExchangeRate`, shared acyclic SPI contracts (`PriceableCartInterface`, `CustomerOrderHistoryProviderInterface`, `TaxCalculatorInterface`, `PriceResolverInterface`, `InvoiceRendererInterface`, `InventorySyncAdapterInterface`, `AddressAutocompleteProviderInterface`), `EcommerceSiteVoter`, RBAC roles (`ROLE_ECOMMERCE_MANAGER`, `ROLE_ECOMMERCE_FULFILLMENT`, `ROLE_ECOMMERCE_SUPPORT`), and audit/webhook/consent/outbound providers.
 2. **`iikiti-ecommerce-catalog`** *(requires `core`)* — `Product` `DbObject` subtype (`#[DbObjectDiscriminator('product')]`) reusing core `Taxonomy`/`TaxonomyTerm`, `PublishedObjectFilter`, and `AssetSignedUrlService`, plus `ProductVariant` SKUs and overridable Twig templates.
@@ -14,8 +14,24 @@ The iikiti E-Commerce suite is packaged as **9 modular, opt-in, site-scoped firs
 
 ## Activation Order
 Enable plugins per site in dependency order (enforced automatically by `PluginManager` and `PluginActivationChecker`):
-`iikiti-ecommerce-core` → `iikiti-ecommerce-catalog` / `iikiti-ecommerce-payments` → `iikiti-ecommerce-stripe` / `iikiti-ecommerce-inventory` / `iikiti-ecommerce-promotions` → `iikiti-ecommerce-shipping` → `iikiti-ecommerce-checkout` → `iikiti-ecommerce-subscriptions`.
+`iikiti-ecommerce-core` → `iikiti-ecommerce-catalog` / `iikiti-ecommerce-payments` / `iikiti-ecommerce-tax` → `iikiti-ecommerce-stripe` / `iikiti-ecommerce-inventory` / `iikiti-ecommerce-promotions` → `iikiti-ecommerce-shipping` → `iikiti-ecommerce-checkout` → `iikiti-ecommerce-subscriptions`.
 
 ## Async Processing & Rate Limiting
 - **Messenger Transports (`config/packages/messenger.yaml`):** `ecommerce_notifications`, `ecommerce_documents`, `ecommerce_webhooks`, `ecommerce_integrations`, `ecommerce_indexing`, `ecommerce_billing` (all signed Doctrine transports with retry backoff and `failed` dead-letter transport).
 - **Rate Limiters (`config/packages/rate_limiter.yaml`):** `ecommerce_cart_write`, `ecommerce_coupon_apply`, `ecommerce_checkout_submit`, `ecommerce_payment_webhook`, `ecommerce_download_mint`, `ecommerce_guest_order_lookup`, `ecommerce_order_modify`, `ecommerce_address_autocomplete`, `ecommerce_subscription_manage`, `ecommerce_usage_report`.
+
+
+## 10th Plugin: Pluggable Tax Engine (`iikiti-ecommerce-tax`)
+
+- **Activation:** `opt_in`, `scope: site`, depends only on `iikiti-ecommerce-core`.
+- **Dual Extensibility SPIs:**
+  - Live external tax engines implement `TaxCalculatorInterface` (`iikiti.ecommerce.tax_calculator`).
+  - Downloadable/cacheable tax rate providers implement `TaxRateSourceInterface` (`iikiti.ecommerce.tax_rate_source`).
+- **Built-in Sources:** `ManualTaxRateSource` and `RemoteJsonTaxRateSource` (`UriHelper` HTTPS/DNS/SSRF IP pinning + 10 MB streaming cap).
+- **Calculation & Sync:** `LayeredJurisdictionTaxCalculator` (national + regional + local/postal longest-prefix, additive & compound `rate_ppm` math, `tax_inclusive`/`tax_exclusive`, verified site-scoped `TaxExemption`s), `TaxRateSyncService` (atomic swap + `DatabaseCacheManager` invalidation), CLI (`iikiti:ecommerce:tax:check-updates`, `iikiti:ecommerce:tax:sync`), `/api/admin/ecommerce/tax/*`, and `TaxManager.svelte`.
+
+## Advanced Coupons, Customer Types & Regional Shipping
+
+- **Coupons:** Nested `AND`/`OR` JSONB AST (`MAX_DEPTH=4`, `MAX_NODES=50`), zero-ReDoS `CouponPatternMatcher` (email exact/domain boundary, E.164 phone exact/prefix/suffix), `CouponRedemptionService` (dual sorted advisory locks + conditional `UPDATE`), `/api/admin/ecommerce/coupons/dry-run`, and `CouponRestrictionBuilder.svelte`.
+- **Customer Types & Bulk Tiers:** `PriceListResolver` (`lowest` | `highest_priority`), `UserGroup` memberships (`site_id`-scoped), quantity ranges & subtotal thresholds, 3-tier coupon stacking (`coupon ?? site ?? false`).
+- **Regional Shipping:** `ShippingZoneResolver` (`postal > state > country > fallback`), `FreeShippingCalculator`, `FlatRateCalculator`, `WeightTierCalculator`, `SubtotalTierCalculator`, and `CarrierApiCalculatorInterface`.

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Unit\Ecommerce;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\Extension\EcommerceCheckout\Service\DompdfInvoiceRenderer;
+use iikiti\Extension\EcommerceCheckout\Service\TwigHtmlInvoiceRenderer;
 use iikiti\Extension\EcommerceCore\Contract\TaxRateRecord;
 use iikiti\Extension\EcommerceCore\Money\Money;
 use iikiti\Extension\EcommerceInventory\Service\InventoryAllocator;
@@ -185,5 +187,15 @@ final class EcommerceMilestonesTest extends TestCase
 			[['warehouseId' => 1, 'quantity' => 4], ['warehouseId' => 2, 'quantity' => 6]],
 			$allocator->allocate($candidates, 10),
 		);
+	}
+
+	public function testDompdfInvoiceRendererFallbackWhenDompdfAbsent(): void
+	{
+		$htmlRenderer = new TwigHtmlInvoiceRenderer();
+		$pdfRenderer = new DompdfInvoiceRenderer($htmlRenderer);
+
+		self::assertSame($htmlRenderer->getFormat(), $pdfRenderer->getFormat());
+		self::assertSame($htmlRenderer->getMimeType(), $pdfRenderer->getMimeType());
+		self::assertStringContainsString('ORD-1001', $pdfRenderer->render(['order_number' => 'ORD-1001', 'invoice_number' => 'INV-1001', 'total' => '25.00 USD']));
 	}
 }

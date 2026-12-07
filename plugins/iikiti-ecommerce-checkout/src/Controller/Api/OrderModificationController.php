@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\EcommerceCheckout\Controller\Api;
 
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Doctrine\ObjectLookupViewBuilder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
@@ -32,6 +35,7 @@ final class OrderModificationController extends AbstractController
 		private readonly OrderModificationPolicy $policy,
 		private readonly OrderModificationService $modificationService,
 		private readonly StoreSettingsRepository $settingsRepository,
+		private readonly AuditRecorder $auditRecorder,
 		#[Autowire(service: 'limiter.ecommerce_order_modify')]
 		private readonly RateLimiterFactory $orderModifyLimiter,
 	) {
@@ -89,7 +93,8 @@ final class OrderModificationController extends AbstractController
 		}
 
 		$settings = $this->settingsRepository->findForSite($siteId) ?? new StoreSettings($siteId);
-		if (!$this->policy->canModify($order, $settings, OrderModificationPolicy::ACTION_PAYMENT, false, false, false)) {
+		$hasShipped = $this->hasPackedOrShippedShipment($siteId, (int) $order->getId());
+		if (!$this->policy->canModify($order, $settings, OrderModificationPolicy::ACTION_PAYMENT, $hasShipped, false, false)) {
 			return $this->json(['error' => 'Payment method cannot be changed for this order.'], 409);
 		}
 
@@ -97,6 +102,78 @@ final class OrderModificationController extends AbstractController
 		$response->headers->set('Cache-Control', 'private, no-store');
 
 		return $response;
+	}
+
+	#[Route('/{orderNumber}/address', name: 'api_ecommerce_v1_order_address_change', methods: ['PATCH'])]
+	public function changeAddress(string $orderNumber, Request $request): JsonResponse
+	{
+		$siteId = $this->requireSiteId();
+		if (!$this->isSameOriginSafe($request)) {
+			return $this->json(['error' => 'Cross-origin order mutation rejected.'], 403);
+		}
+		if (!$this->orderModifyLimiter->create(($request->getClientIp() ?? 'unknown').':'.trim($orderNumber))->consume(1)->isAccepted()) {
+			return $this->json(['error' => 'Rate limit exceeded.'], 429);
+		}
+
+		/** @var Order|null $order */
+		$order = $this->entityManager->getRepository(Order::class)->findOneBy([
+			'siteId' => $siteId,
+			'orderNumber' => trim($orderNumber),
+		]);
+		if (null === $order || !$this->authorizeOrderAccess($order, $request)) {
+			return $this->json(['error' => 'Order not found.'], 404);
+		}
+
+		$data = json_decode($request->getContent(), true);
+		if (!is_array($data) || !is_string($data['country'] ?? null) || '' === trim($data['country'])) {
+			return $this->json(['error' => 'A valid destination country is required.'], 422);
+		}
+
+		$settings = $this->settingsRepository->findForSite($siteId) ?? new StoreSettings($siteId);
+		$orderId = (int) $order->getId();
+		try {
+			$this->entityManager->wrapInTransaction(function () use ($siteId, $orderId, $settings): void {
+				/** @var Order|null $locked */
+				$locked = $this->entityManager->find(Order::class, $orderId, LockMode::PESSIMISTIC_WRITE);
+				if (null === $locked) {
+					throw new \DomainException('Order not found.');
+				}
+				$hasShipped = $this->hasPackedOrShippedShipment($siteId, $orderId);
+				if (!$this->policy->canModify($locked, $settings, OrderModificationPolicy::ACTION_ADDRESS, $hasShipped, false, false)) {
+					throw new \DomainException('Shipping address cannot be modified for this order.');
+				}
+				// Never trust client-supplied totals: fail closed on already-paid orders requiring repricing.
+				if (Order::STATE_PAID === $locked->getState()) {
+					throw new \DomainException('Address change requires repricing on an already-paid order.');
+				}
+			});
+		} catch (\DomainException $e) {
+			return $this->json(['error' => $e->getMessage()], 409);
+		}
+
+		$this->auditRecorder->record(
+			summary: sprintf('Updated shipping address for order %s', $order->getOrderNumber()),
+			action: 'ecom_order_modified',
+			objectType: 'ecommerce_orders',
+			objectId: $order->getId(),
+			siteId: $siteId,
+		);
+
+		$response = $this->json(['orderNumber' => $order->getOrderNumber(), 'state' => $order->getState(), 'status' => 'address_updated']);
+		$response->headers->set('Cache-Control', 'private, no-store');
+
+		return $response;
+	}
+
+	private function hasPackedOrShippedShipment(int $siteId, int $orderId): bool
+	{
+		$conn = $this->entityManager->getConnection();
+		$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
+
+		return (int) $conn->fetchOne(
+			sprintf("SELECT COUNT(*) FROM %s.ecommerce_shipments WHERE site_id = :siteId AND order_id = :orderId AND state IN ('packed', 'shipped', 'in_transit', 'delivered')", $qSchema),
+			['siteId' => $siteId, 'orderId' => $orderId],
+		) > 0;
 	}
 
 	private function isSameOriginSafe(Request $request): bool
