@@ -19,7 +19,7 @@
   },
   "capabilities": {
     "services": true,
-    "routes": false,
+    "routes": true,
     "doctrine_mappings": true
   },
   "privacy": {

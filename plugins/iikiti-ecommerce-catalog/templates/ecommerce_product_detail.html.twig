@@ -1,0 +1,16 @@
+<article class="iikiti-product-detail">
+	<h1 class="iikiti-product-detail__title">{{ product.title|default('') }}</h1>
+	{% if variants is defined and variants|length > 0 %}
+		<form class="iikiti-product-detail__form" method="post" action="/api/ecommerce/v1/cart/items">
+			<label for="iikiti-variant-select">Option</label>
+			<select id="iikiti-variant-select" name="variantId">
+				{% for variant in variants %}
+					<option value="{{ variant.id }}">{{ variant.sku }}</option>
+				{% endfor %}
+			</select>
+			<label for="iikiti-qty-input">Quantity</label>
+			<input id="iikiti-qty-input" name="quantity" type="number" min="1" value="1" />
+			<button type="submit">Add to Cart</button>
+		</form>
+	{% endif %}
+</article>

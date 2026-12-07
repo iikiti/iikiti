@@ -7,6 +7,7 @@ namespace iikiti\Extension\EcommerceCheckout\Service;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Doctrine\ObjectLookupViewBuilder;
 use iikiti\Extension\EcommerceCheckout\Entity\Order;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
 use iikiti\Extension\EcommerceCore\Event\OrderModifiedEvent;
@@ -35,7 +36,22 @@ final class OrderModificationService
 			if (null === $locked) {
 				throw new \InvalidArgumentException('Order not found.');
 			}
-			if (!$this->policy->canModify($locked, $settings, OrderModificationPolicy::ACTION_CANCEL, false, $hasDownloadedDigitalItem, $hasDownloadedDigitalItem)) {
+			$conn = $this->entityManager->getConnection();
+			$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
+			$hasPackedOrShipped = (int) $conn->fetchOne(
+				sprintf("SELECT COUNT(*) FROM %s.ecommerce_shipments WHERE order_id = :orderId AND state IN ('packed', 'shipped', 'delivered')", $qSchema),
+				['orderId' => $orderId],
+			) > 0;
+			$digitalCount = (int) $conn->fetchOne(
+				sprintf('SELECT COUNT(*) FROM %s.ecommerce_digital_entitlements WHERE order_id = :orderId', $qSchema),
+				['orderId' => $orderId],
+			);
+			$downloadedCount = (int) $conn->fetchOne(
+				sprintf('SELECT COUNT(*) FROM %s.ecommerce_digital_entitlements WHERE order_id = :orderId AND download_count > 0', $qSchema),
+				['orderId' => $orderId],
+			);
+
+			if (!$this->policy->canModify($locked, $settings, OrderModificationPolicy::ACTION_CANCEL, $hasPackedOrShipped, $digitalCount > 0, $hasDownloadedDigitalItem || $downloadedCount > 0)) {
 				throw new \DomainException('Order cannot be self-cancelled.');
 			}
 			if (!$this->orderWorkflow->can($locked, 'cancel')) {

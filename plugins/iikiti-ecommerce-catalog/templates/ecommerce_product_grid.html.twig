@@ -1,0 +1,14 @@
+<section class="iikiti-product-grid" aria-label="Products">
+	{% if products is defined and products|length > 0 %}
+		<div class="iikiti-product-grid__list">
+			{% for product in products %}
+				<article class="iikiti-product-card">
+					<h3 class="iikiti-product-card__title">{{ product.title }}</h3>
+					<a class="iikiti-product-card__link" href="/products/{{ product.slug|url_encode }}">View product</a>
+				</article>
+			{% endfor %}
+		</div>
+	{% else %}
+		<p class="iikiti-product-grid__empty">No products available.</p>
+	{% endif %}
+</section>

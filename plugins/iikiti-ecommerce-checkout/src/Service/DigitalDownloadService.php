@@ -14,16 +14,17 @@ final class DigitalDownloadService
 	) {
 	}
 
-	public function consumeDownloadSlot(int $siteId, int $entitlementId): bool
+	public function consumeDownloadSlot(int $siteId, int $entitlementId, int $userId): bool
 	{
 		$conn = $this->entityManager->getConnection();
 		$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
 		$now = new \DateTimeImmutable()->format('Y-m-d H:i:s');
 		$affected = $conn->executeStatement(
-			sprintf('UPDATE %s.ecommerce_digital_entitlements SET download_count = download_count + 1 WHERE id = :id AND site_id = :siteId AND download_count < max_downloads AND (expires_at IS NULL OR expires_at >= :now)', $qSchema),
+			sprintf('UPDATE %s.ecommerce_digital_entitlements SET download_count = download_count + 1 WHERE id = :id AND site_id = :siteId AND user_id = :userId AND download_count < max_downloads AND (expires_at IS NULL OR expires_at >= :now)', $qSchema),
 			[
 				'id' => $entitlementId,
 				'siteId' => $siteId,
+				'userId' => $userId,
 				'now' => $now,
 			],
 		);

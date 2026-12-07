@@ -1,0 +1,14 @@
+<section class="iikiti-customer-account" aria-label="Customer Account">
+	<h2>Your Orders</h2>
+	{% if orders is defined and orders|length > 0 %}
+		<ul class="iikiti-customer-account__orders">
+			{% for order in orders %}
+				<li>
+					<strong>{{ order.orderNumber }}</strong> — {{ order.state }}
+				</li>
+			{% endfor %}
+		</ul>
+	{% else %}
+		<p>No orders yet.</p>
+	{% endif %}
+</section>

@@ -11,7 +11,7 @@
 	let statusMessage = $state<string | null>(null);
 
 	async function loadSources(): Promise<void> {
-		const res = await fetch('/api/admin/ecommerce/tax/sources');
+		const res = await fetch('/api/admin/ecommerce/tax/sources', { credentials: 'same-origin' });
 		if (res.ok) {
 			const data = await res.json();
 			sources = data.configured ?? [];

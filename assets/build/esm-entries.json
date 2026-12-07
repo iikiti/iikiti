@@ -114,5 +114,20 @@
 		"entry": "./plugins/iikiti-spam-akismet/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-spam-akismet/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-core/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-core/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-promotions/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-promotions/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-tax/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-tax/public/dist",
+		"filename": "admin.js"
 	}
 ]
