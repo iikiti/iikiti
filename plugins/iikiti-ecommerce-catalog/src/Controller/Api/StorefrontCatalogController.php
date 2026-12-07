@@ -6,6 +6,7 @@ namespace iikiti\Extension\EcommerceCatalog\Controller\Api;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
+use iikiti\CMS\Doctrine\ObjectLookupViewBuilder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
@@ -93,9 +94,11 @@ final class StorefrontCatalogController extends AbstractController
 		$isAuthenticated = $user instanceof User && null !== $user->getId();
 		$customerGroupIds = [];
 		if ($isAuthenticated) {
-			$rows = $this->entityManager->getConnection()->fetchFirstColumn(
-				'SELECT user_group_id FROM user_group_memberships WHERE user_id = :userId',
-				['userId' => $user->getId()],
+			$conn = $this->entityManager->getConnection();
+			$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
+			$rows = $conn->fetchFirstColumn(
+				sprintf('SELECT m.group_id FROM %1$s.user_group_memberships m INNER JOIN %1$s.objects g ON g.id = m.group_id WHERE m.user_id = :userId AND g.site_id = :siteId', $qSchema),
+				['userId' => $user->getId(), 'siteId' => $siteId],
 			);
 			$customerGroupIds = array_map('intval', $rows);
 		}

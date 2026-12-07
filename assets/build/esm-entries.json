@@ -129,5 +129,35 @@
 		"entry": "./plugins/iikiti-ecommerce-tax/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-ecommerce-tax/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-catalog/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-catalog/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-inventory/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-inventory/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-shipping/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-shipping/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-payments/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-payments/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-checkout/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-checkout/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-subscriptions/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-subscriptions/public/dist",
+		"filename": "admin.js"
 	}
 ]

@@ -198,8 +198,8 @@ final class StorefrontCartController extends AbstractController
 
 	private function isSameOriginSafe(Request $request): bool
 	{
-		// Header-token API clients (X-Cart-Token without cookie) are not vulnerable to cookie CSRF.
-		if (null !== $request->headers->get('X-Cart-Token') && null === $request->cookies->get(self::CART_COOKIE_NAME)) {
+		// Header-token API clients (X-Cart-Token without session or cart cookie) are not vulnerable to cookie CSRF.
+		if (null === $this->getUser() && null !== $request->headers->get('X-Cart-Token') && null === $request->cookies->get(self::CART_COOKIE_NAME)) {
 			return true;
 		}
 		$secFetchSite = $request->headers->get('Sec-Fetch-Site');
@@ -208,7 +208,7 @@ final class StorefrontCartController extends AbstractController
 		}
 		$origin = $request->headers->get('Origin');
 		if (null !== $origin && '' !== $origin) {
-			return str_starts_with(strtolower($origin), strtolower($request->getSchemeAndHttpHost()));
+			return strtolower(rtrim($origin, '/')) === strtolower($request->getSchemeAndHttpHost());
 		}
 
 		return true;

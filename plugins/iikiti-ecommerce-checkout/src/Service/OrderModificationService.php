@@ -39,8 +39,8 @@ final class OrderModificationService
 			$conn = $this->entityManager->getConnection();
 			$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
 			$hasPackedOrShipped = (int) $conn->fetchOne(
-				sprintf("SELECT COUNT(*) FROM %s.ecommerce_shipments WHERE order_id = :orderId AND state IN ('packed', 'shipped', 'delivered')", $qSchema),
-				['orderId' => $orderId],
+				sprintf("SELECT COUNT(*) FROM %s.ecommerce_shipments WHERE site_id = :siteId AND order_id = :orderId AND state IN ('packed', 'shipped', 'in_transit', 'delivered')", $qSchema),
+				['siteId' => $locked->getSiteId(), 'orderId' => $orderId],
 			) > 0;
 			$digitalCount = (int) $conn->fetchOne(
 				sprintf('SELECT COUNT(*) FROM %s.ecommerce_digital_entitlements WHERE order_id = :orderId', $qSchema),

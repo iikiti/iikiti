@@ -11,6 +11,7 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\Extension\EcommerceCheckout\EcommerceCheckoutBundle;
 use iikiti\Extension\EcommerceCheckout\Entity\Order;
 use iikiti\Extension\EcommerceCheckout\Service\GuestOrderAccessGuard;
+use iikiti\Extension\EcommerceCheckout\Service\OrderModificationPolicy;
 use iikiti\Extension\EcommerceCheckout\Service\OrderModificationService;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
 use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
@@ -28,6 +29,7 @@ final class OrderModificationController extends AbstractController
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
 		private readonly GuestOrderAccessGuard $guestGuard,
+		private readonly OrderModificationPolicy $policy,
 		private readonly OrderModificationService $modificationService,
 		private readonly StoreSettingsRepository $settingsRepository,
 		#[Autowire(service: 'limiter.ecommerce_order_modify')]
@@ -39,6 +41,9 @@ final class OrderModificationController extends AbstractController
 	public function cancel(string $orderNumber, Request $request): JsonResponse
 	{
 		$siteId = $this->requireSiteId();
+		if (!$this->isSameOriginSafe($request)) {
+			return $this->json(['error' => 'Cross-origin order mutation rejected.'], 403);
+		}
 		if (!$this->orderModifyLimiter->create(($request->getClientIp() ?? 'unknown').':'.trim($orderNumber))->consume(1)->isAccepted()) {
 			return $this->json(['error' => 'Rate limit exceeded.'], 429);
 		}
@@ -61,6 +66,54 @@ final class OrderModificationController extends AbstractController
 		}
 
 		return $this->json(['orderNumber' => $updated->getOrderNumber(), 'state' => $updated->getState()]);
+	}
+
+	#[Route('/{orderNumber}/payment', name: 'api_ecommerce_v1_order_payment_retry', methods: ['POST'])]
+	public function retryPayment(string $orderNumber, Request $request): JsonResponse
+	{
+		$siteId = $this->requireSiteId();
+		if (!$this->isSameOriginSafe($request)) {
+			return $this->json(['error' => 'Cross-origin order mutation rejected.'], 403);
+		}
+		if (!$this->orderModifyLimiter->create(($request->getClientIp() ?? 'unknown').':'.trim($orderNumber))->consume(1)->isAccepted()) {
+			return $this->json(['error' => 'Rate limit exceeded.'], 429);
+		}
+
+		/** @var Order|null $order */
+		$order = $this->entityManager->getRepository(Order::class)->findOneBy([
+			'siteId' => $siteId,
+			'orderNumber' => trim($orderNumber),
+		]);
+		if (null === $order || !$this->authorizeOrderAccess($order, $request)) {
+			return $this->json(['error' => 'Order not found.'], 404);
+		}
+
+		$settings = $this->settingsRepository->findForSite($siteId) ?? new StoreSettings($siteId);
+		if (!$this->policy->canModify($order, $settings, OrderModificationPolicy::ACTION_PAYMENT, false, false, false)) {
+			return $this->json(['error' => 'Payment method cannot be changed for this order.'], 409);
+		}
+
+		$response = $this->json(['orderNumber' => $order->getOrderNumber(), 'state' => $order->getState(), 'status' => 'payment_retry_ready']);
+		$response->headers->set('Cache-Control', 'private, no-store');
+
+		return $response;
+	}
+
+	private function isSameOriginSafe(Request $request): bool
+	{
+		if (null !== $request->headers->get('X-Order-Token') || str_starts_with($request->headers->get('Authorization', ''), 'Bearer ')) {
+			return true;
+		}
+		$secFetchSite = $request->headers->get('Sec-Fetch-Site');
+		if (null !== $secFetchSite) {
+			return in_array(strtolower($secFetchSite), ['same-origin', 'none'], true);
+		}
+		$origin = $request->headers->get('Origin');
+		if (null !== $origin && '' !== $origin) {
+			return strtolower(rtrim($origin, '/')) === strtolower($request->getSchemeAndHttpHost());
+		}
+
+		return true;
 	}
 
 	private function authorizeOrderAccess(Order $order, Request $request): bool

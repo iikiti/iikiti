@@ -19,6 +19,9 @@
     "routes": true,
     "doctrine_mappings": true
   },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  },
   "privacy": {
     "handles_personal_data": true,
     "categories": ["necessary"],
