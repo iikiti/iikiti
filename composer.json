@@ -166,7 +166,10 @@
             "iikiti\\Extension\\EcommerceShipping\\": "plugins/iikiti-ecommerce-shipping/src/",
             "iikiti\\Extension\\EcommerceShipping\\Migrations\\": "plugins/iikiti-ecommerce-shipping/migrations/",
             "iikiti\\Extension\\EcommerceCheckout\\": "plugins/iikiti-ecommerce-checkout/src/",
-            "iikiti\\Extension\\EcommerceCheckout\\Migrations\\": "plugins/iikiti-ecommerce-checkout/migrations/"
+            "iikiti\\Extension\\EcommerceCheckout\\Migrations\\": "plugins/iikiti-ecommerce-checkout/migrations/",
+            "iikiti\\Extension\\EcommerceStripe\\": "plugins/iikiti-ecommerce-stripe/src/",
+            "iikiti\\Extension\\EcommerceSubscriptions\\": "plugins/iikiti-ecommerce-subscriptions/src/",
+            "iikiti\\Extension\\EcommerceSubscriptions\\Migrations\\": "plugins/iikiti-ecommerce-subscriptions/migrations/"
         },
 		"classmap": ["config/"]
     },

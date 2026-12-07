@@ -37,6 +37,9 @@ parameters:
 		- plugins/iikiti-ecommerce-shipping/migrations
 		- plugins/iikiti-ecommerce-checkout/src
 		- plugins/iikiti-ecommerce-checkout/migrations
+		- plugins/iikiti-ecommerce-stripe/src
+		- plugins/iikiti-ecommerce-subscriptions/src
+		- plugins/iikiti-ecommerce-subscriptions/migrations
 		- tests
 	scanFiles:
 		- migrations/Version20261114170000.php

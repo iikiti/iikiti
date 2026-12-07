@@ -104,6 +104,36 @@ final class StoreSettingsController extends AbstractController
 			}
 			$settings->setInvoiceNumberPrefix(trim($data['invoiceNumberPrefix']));
 		}
+		if (array_key_exists('orderModificationWindowMinutes', $data)) {
+			if (!is_int($data['orderModificationWindowMinutes'])) {
+				return $this->json(['error' => 'orderModificationWindowMinutes must be an integer.'], 422);
+			}
+			$settings->setOrderModificationWindowMinutes($data['orderModificationWindowMinutes']);
+		}
+		if (array_key_exists('allowOrderAddressChange', $data)) {
+			if (!is_bool($data['allowOrderAddressChange'])) {
+				return $this->json(['error' => 'allowOrderAddressChange must be a boolean.'], 422);
+			}
+			$settings->setAllowOrderAddressChange($data['allowOrderAddressChange']);
+		}
+		if (array_key_exists('allowOrderPaymentChange', $data)) {
+			if (!is_bool($data['allowOrderPaymentChange'])) {
+				return $this->json(['error' => 'allowOrderPaymentChange must be a boolean.'], 422);
+			}
+			$settings->setAllowOrderPaymentChange($data['allowOrderPaymentChange']);
+		}
+		if (array_key_exists('allowOrderSelfCancel', $data)) {
+			if (!is_bool($data['allowOrderSelfCancel'])) {
+				return $this->json(['error' => 'allowOrderSelfCancel must be a boolean.'], 422);
+			}
+			$settings->setAllowOrderSelfCancel($data['allowOrderSelfCancel']);
+		}
+		if (array_key_exists('allowDigitalOrderSelfCancel', $data)) {
+			if (!is_bool($data['allowDigitalOrderSelfCancel'])) {
+				return $this->json(['error' => 'allowDigitalOrderSelfCancel must be a boolean.'], 422);
+			}
+			$settings->setAllowDigitalOrderSelfCancel($data['allowDigitalOrderSelfCancel']);
+		}
 
 		$this->entityManager->flush();
 		$this->auditRecorder->record(
@@ -131,6 +161,11 @@ final class StoreSettingsController extends AbstractController
 			'guestCartTtlDays' => $settings->getGuestCartTtlDays(),
 			'orderNumberPrefix' => $settings->getOrderNumberPrefix(),
 			'invoiceNumberPrefix' => $settings->getInvoiceNumberPrefix(),
+			'orderModificationWindowMinutes' => $settings->getOrderModificationWindowMinutes(),
+			'allowOrderAddressChange' => $settings->isAllowOrderAddressChange(),
+			'allowOrderPaymentChange' => $settings->isAllowOrderPaymentChange(),
+			'allowOrderSelfCancel' => $settings->isAllowOrderSelfCancel(),
+			'allowDigitalOrderSelfCancel' => $settings->isAllowDigitalOrderSelfCancel(),
 		];
 	}
 

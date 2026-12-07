@@ -1,0 +1,43 @@
+{
+  "name": "iikiti E-Commerce Stripe",
+  "slug": "iikiti-ecommerce-stripe",
+  "namespace": "iikiti\\Extension\\EcommerceStripe",
+  "bundle_class": "iikiti\\Extension\\EcommerceStripe\\EcommerceStripeBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "opt_in",
+  "scope": "site",
+  "edition": "standard",
+  "description": "First-party Stripe payment & recurring billing gateway with SecretsApi credential encryption, dual-secret Stripe-Signature HMAC verification, and active-site-only CSP directives.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "dependencies": {
+    "iikiti-ecommerce-core": "^1.0",
+    "iikiti-ecommerce-payments": "^1.0"
+  },
+  "capabilities": {
+    "services": true,
+    "routes": false,
+    "doctrine_mappings": false
+  },
+  "privacy": {
+    "handles_personal_data": true,
+    "categories": ["necessary"],
+    "cookies": [
+      {
+        "name": "__stripe_mid",
+        "category": "necessary",
+        "purpose": "Stripe.js fraud prevention and payment security.",
+        "duration": "1 year"
+      },
+      {
+        "name": "__stripe_sid",
+        "category": "necessary",
+        "purpose": "Stripe.js fraud prevention session identifier.",
+        "duration": "30 minutes"
+      }
+    ],
+    "external_domains": ["js.stripe.com", "api.stripe.com", "hooks.stripe.com"],
+    "embed_providers": []
+  }
+}

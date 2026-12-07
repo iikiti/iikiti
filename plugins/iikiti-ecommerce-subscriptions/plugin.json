@@ -1,0 +1,32 @@
+{
+  "name": "iikiti E-Commerce Subscriptions",
+  "slug": "iikiti-ecommerce-subscriptions",
+  "namespace": "iikiti\\Extension\\EcommerceSubscriptions",
+  "bundle_class": "iikiti\\Extension\\EcommerceSubscriptions\\EcommerceSubscriptionsBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "opt_in",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Recurring billing & subscriptions with ecommerce_subscription Symfony Workflow, idempotent renewal cycles, smart dunning, exact minor-unit proration, metered usage billing, and UserGroup/DigitalEntitlement access sync.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "dependencies": {
+    "iikiti-ecommerce-core": "^1.0",
+    "iikiti-ecommerce-catalog": "^1.0",
+    "iikiti-ecommerce-payments": "^1.0",
+    "iikiti-ecommerce-checkout": "^1.0"
+  },
+  "capabilities": {
+    "services": true,
+    "routes": false,
+    "doctrine_mappings": true
+  },
+  "privacy": {
+    "handles_personal_data": true,
+    "categories": ["necessary"],
+    "cookies": [],
+    "external_domains": [],
+    "embed_providers": []
+  }
+}

@@ -32,10 +32,15 @@ final readonly class EcommerceAuditActionProvider implements AuditActionProvider
 			'ecom_shipment_transitioned',
 			'ecom_order_placed',
 			'ecom_order_transitioned',
+			'ecom_order_modified',
 			'ecom_order_cancelled',
 			'ecom_refund_issued',
 			'ecom_credit_memo_issued',
 			'ecom_rma_transitioned',
+			'ecom_subscription_created',
+			'ecom_subscription_transitioned',
+			'ecom_subscription_plan_changed',
+			'ecom_subscription_usage_recorded',
 		];
 	}
 }

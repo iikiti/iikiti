@@ -52,6 +52,21 @@ class StoreSettings
 	#[ORM\Column(name: 'next_invoice_sequence', type: Types::BIGINT)]
 	private int $nextInvoiceSequence = 1000;
 
+	#[ORM\Column(name: 'order_modification_window_minutes', type: Types::INTEGER)]
+	private int $orderModificationWindowMinutes = 30;
+
+	#[ORM\Column(name: 'allow_order_address_change', type: Types::BOOLEAN)]
+	private bool $allowOrderAddressChange = true;
+
+	#[ORM\Column(name: 'allow_order_payment_change', type: Types::BOOLEAN)]
+	private bool $allowOrderPaymentChange = true;
+
+	#[ORM\Column(name: 'allow_order_self_cancel', type: Types::BOOLEAN)]
+	private bool $allowOrderSelfCancel = true;
+
+	#[ORM\Column(name: 'allow_digital_order_self_cancel', type: Types::BOOLEAN)]
+	private bool $allowDigitalOrderSelfCancel = false;
+
 	#[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
 	private \DateTimeImmutable $updatedAt;
 
@@ -186,6 +201,71 @@ class StoreSettings
 	public function setNextInvoiceSequence(int $seq): self
 	{
 		$this->nextInvoiceSequence = max(1, $seq);
+		$this->touch();
+
+		return $this;
+	}
+
+	public function getOrderModificationWindowMinutes(): int
+	{
+		return $this->orderModificationWindowMinutes;
+	}
+
+	public function setOrderModificationWindowMinutes(int $minutes): self
+	{
+		$this->orderModificationWindowMinutes = max(0, min(1440, $minutes));
+		$this->touch();
+
+		return $this;
+	}
+
+	public function isAllowOrderAddressChange(): bool
+	{
+		return $this->allowOrderAddressChange;
+	}
+
+	public function setAllowOrderAddressChange(bool $allow): self
+	{
+		$this->allowOrderAddressChange = $allow;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function isAllowOrderPaymentChange(): bool
+	{
+		return $this->allowOrderPaymentChange;
+	}
+
+	public function setAllowOrderPaymentChange(bool $allow): self
+	{
+		$this->allowOrderPaymentChange = $allow;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function isAllowOrderSelfCancel(): bool
+	{
+		return $this->allowOrderSelfCancel;
+	}
+
+	public function setAllowOrderSelfCancel(bool $allow): self
+	{
+		$this->allowOrderSelfCancel = $allow;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function isAllowDigitalOrderSelfCancel(): bool
+	{
+		return $this->allowDigitalOrderSelfCancel;
+	}
+
+	public function setAllowDigitalOrderSelfCancel(bool $allow): self
+	{
+		$this->allowDigitalOrderSelfCancel = $allow;
 		$this->touch();
 
 		return $this;

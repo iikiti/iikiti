@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceStripe\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceStripeBundle.php'

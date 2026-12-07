@@ -130,6 +130,16 @@ messenger:
                 multiplier: 2
             cooldown_strategy:
                 enabled: true
+        ecommerce_billing:
+            dsn: 'doctrine://default?queue_name=ecommerce_billing'
+            sign: true
+            priority: 4
+            retry_strategy:
+                max_retries: 4
+                delay: 5000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
         failed:
             dsn: 'doctrine://default?queue_name=failed'
             sign: true
@@ -200,6 +210,9 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             ecommerce_indexing:
+                dsn: 'in-memory://'
+                sign: false
+            ecommerce_billing:
                 dsn: 'in-memory://'
                 sign: false
             failed:

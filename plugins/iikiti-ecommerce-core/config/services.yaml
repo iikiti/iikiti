@@ -12,3 +12,4 @@ services:
             - '../src/Money/MoneyEmbeddable.php'
             - '../src/Money/MoneyOverflowException.php'
             - '../src/Event/'
+            - '../src/Contract/AddressSuggestion.php'

@@ -78,3 +78,27 @@ rate_limiter:
             interval: '1 minute'
             cache_pool: cache.app
             lock_factory: lock.rate_limiter.factory
+        ecommerce_order_modify:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_address_autocomplete:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_subscription_manage:
+            policy: sliding_window
+            limit: 15
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_usage_report:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
