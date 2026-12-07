@@ -1,0 +1,21 @@
+<section class="iikiti-checkout-flow" aria-label="Checkout">
+	<form class="iikiti-checkout-flow__coupon" method="post" action="/api/ecommerce/v1/cart/coupons">
+		<label for="iikiti-coupon-code">Coupon Code</label>
+		<input id="iikiti-coupon-code" name="code" type="text" autocomplete="off" maxlength="64" />
+		<button type="submit">Apply</button>
+	</form>
+
+	<div class="iikiti-checkout-flow__address">
+		<label for="iikiti-address-search">Shipping Address</label>
+		<input
+			id="iikiti-address-search"
+			type="text"
+			role="combobox"
+			aria-autocomplete="list"
+			aria-expanded="false"
+			aria-controls="iikiti-address-suggestions"
+			autocomplete="street-address"
+		/>
+		<ul id="iikiti-address-suggestions" role="listbox" hidden></ul>
+	</div>
+</section>

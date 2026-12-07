@@ -31,6 +31,9 @@ final class EcommerceShippingTableProvider implements TableProviderInterface
 					new TableColumnDefinition('code', 'string', 'Code'),
 					new TableColumnDefinition('name', 'string', 'Name'),
 					new TableColumnDefinition('countries_json', 'json', 'Countries'),
+					new TableColumnDefinition('states_json', 'json', 'States'),
+					new TableColumnDefinition('postal_prefixes_json', 'json', 'Postal Prefixes'),
+					new TableColumnDefinition('is_fallback', 'boolean', 'Is Fallback'),
 				],
 			),
 			new TableDefinition(

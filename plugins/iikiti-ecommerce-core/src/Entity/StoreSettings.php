@@ -17,6 +17,9 @@ class StoreSettings
 	public const RESERVATION_CART = 'cart';
 	public const RESERVATION_PAYMENT_CAPTURE = 'payment_capture';
 
+	public const PRICE_LIST_STRATEGY_LOWEST = 'lowest';
+	public const PRICE_LIST_STRATEGY_HIGHEST_PRIORITY = 'highest_priority';
+
 	#[ORM\Id]
 	#[ORM\GeneratedValue]
 	#[ORM\Column(type: Types::BIGINT)]
@@ -66,6 +69,12 @@ class StoreSettings
 
 	#[ORM\Column(name: 'allow_digital_order_self_cancel', type: Types::BOOLEAN)]
 	private bool $allowDigitalOrderSelfCancel = false;
+
+	#[ORM\Column(name: 'price_list_resolution_strategy', type: Types::STRING, length: 32)]
+	private string $priceListResolutionStrategy = self::PRICE_LIST_STRATEGY_LOWEST;
+
+	#[ORM\Column(name: 'allow_coupon_stack_with_price_lists', type: Types::BOOLEAN, nullable: true)]
+	private ?bool $allowCouponStackWithPriceLists = null;
 
 	#[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
 	private \DateTimeImmutable $updatedAt;
@@ -266,6 +275,35 @@ class StoreSettings
 	public function setAllowDigitalOrderSelfCancel(bool $allow): self
 	{
 		$this->allowDigitalOrderSelfCancel = $allow;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function getPriceListResolutionStrategy(): string
+	{
+		return $this->priceListResolutionStrategy;
+	}
+
+	public function setPriceListResolutionStrategy(string $strategy): self
+	{
+		if (!in_array($strategy, [self::PRICE_LIST_STRATEGY_LOWEST, self::PRICE_LIST_STRATEGY_HIGHEST_PRIORITY], true)) {
+			throw new \InvalidArgumentException(sprintf('Invalid price list resolution strategy "%s".', $strategy));
+		}
+		$this->priceListResolutionStrategy = $strategy;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function getAllowCouponStackWithPriceLists(): ?bool
+	{
+		return $this->allowCouponStackWithPriceLists;
+	}
+
+	public function setAllowCouponStackWithPriceLists(?bool $allow): self
+	{
+		$this->allowCouponStackWithPriceLists = $allow;
 		$this->touch();
 
 		return $this;

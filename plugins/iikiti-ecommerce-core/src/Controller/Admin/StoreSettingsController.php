@@ -134,6 +134,22 @@ final class StoreSettingsController extends AbstractController
 			}
 			$settings->setAllowDigitalOrderSelfCancel($data['allowDigitalOrderSelfCancel']);
 		}
+		if (array_key_exists('priceListResolutionStrategy', $data)) {
+			if (!is_string($data['priceListResolutionStrategy'])) {
+				return $this->json(['error' => 'priceListResolutionStrategy must be a string.'], 422);
+			}
+			try {
+				$settings->setPriceListResolutionStrategy($data['priceListResolutionStrategy']);
+			} catch (\InvalidArgumentException $e) {
+				return $this->json(['error' => $e->getMessage()], 422);
+			}
+		}
+		if (array_key_exists('allowCouponStackWithPriceLists', $data)) {
+			if (null !== $data['allowCouponStackWithPriceLists'] && !is_bool($data['allowCouponStackWithPriceLists'])) {
+				return $this->json(['error' => 'allowCouponStackWithPriceLists must be a boolean or null.'], 422);
+			}
+			$settings->setAllowCouponStackWithPriceLists($data['allowCouponStackWithPriceLists']);
+		}
 
 		$this->entityManager->flush();
 		$this->auditRecorder->record(
@@ -166,6 +182,8 @@ final class StoreSettingsController extends AbstractController
 			'allowOrderPaymentChange' => $settings->isAllowOrderPaymentChange(),
 			'allowOrderSelfCancel' => $settings->isAllowOrderSelfCancel(),
 			'allowDigitalOrderSelfCancel' => $settings->isAllowDigitalOrderSelfCancel(),
+			'priceListResolutionStrategy' => $settings->getPriceListResolutionStrategy(),
+			'allowCouponStackWithPriceLists' => $settings->getAllowCouponStackWithPriceLists(),
 		];
 	}
 

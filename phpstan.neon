@@ -40,6 +40,8 @@ parameters:
 		- plugins/iikiti-ecommerce-stripe/src
 		- plugins/iikiti-ecommerce-subscriptions/src
 		- plugins/iikiti-ecommerce-subscriptions/migrations
+		- plugins/iikiti-ecommerce-tax/src
+		- plugins/iikiti-ecommerce-tax/migrations
 		- tests
 	scanFiles:
 		- migrations/Version20261114170000.php

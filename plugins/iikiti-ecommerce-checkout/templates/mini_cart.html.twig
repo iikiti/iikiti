@@ -1,0 +1,18 @@
+<aside class="iikiti-mini-cart" aria-label="Shopping Cart">
+	<div class="iikiti-mini-cart__header">
+		<span class="iikiti-mini-cart__title">Cart</span>
+		<span class="iikiti-mini-cart__count">{{ itemCount|default(0) }}</span>
+	</div>
+	{% if items is defined and items|length > 0 %}
+		<ul class="iikiti-mini-cart__items">
+			{% for item in items %}
+				<li class="iikiti-mini-cart__item">
+					<span>{{ item.title }}</span>
+					<span>&times;{{ item.quantity }}</span>
+				</li>
+			{% endfor %}
+		</ul>
+	{% else %}
+		<p class="iikiti-mini-cart__empty">Your cart is empty.</p>
+	{% endif %}
+</aside>

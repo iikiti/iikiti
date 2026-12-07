@@ -42,6 +42,8 @@ final class EcommerceCoreTableProvider implements TableProviderInterface
 					new TableColumnDefinition('allow_order_payment_change', 'boolean', 'Allow Order Payment Change'),
 					new TableColumnDefinition('allow_order_self_cancel', 'boolean', 'Allow Order Self-Cancel'),
 					new TableColumnDefinition('allow_digital_order_self_cancel', 'boolean', 'Allow Digital Order Self-Cancel'),
+					new TableColumnDefinition('price_list_resolution_strategy', 'string', 'Price List Resolution Strategy'),
+					new TableColumnDefinition('allow_coupon_stack_with_price_lists', 'boolean', 'Allow Coupon Stack With Price Lists'),
 					new TableColumnDefinition('updated_at', 'datetime', 'Updated At'),
 				],
 			),
