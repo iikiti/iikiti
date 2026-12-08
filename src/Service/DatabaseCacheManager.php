@@ -64,7 +64,7 @@ class DatabaseCacheManager implements ResetInterface
 	 */
 	public function isCachingEnabled(array $options): bool
 	{
-		if (null !== $this->publishedContext && ($this->publishedContext->isAsOf() || $this->publishedContext->isUserScoped())) {
+		if (null !== $this->publishedContext && ($this->publishedContext->isAsOf() || $this->publishedContext->isReleasePreview() || $this->publishedContext->isUserScoped())) {
 			return false;
 		}
 		if (null !== ($options['publishedAt'] ?? null) || null !== ($options['accessibleTo'] ?? null)) {

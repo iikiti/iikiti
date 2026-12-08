@@ -8,6 +8,7 @@ use iikiti\CMS\Batch\BatchScheduleRunner;
 use iikiti\CMS\Message\CheckExpiringDigitalAssets;
 use iikiti\CMS\Message\EnsureObjectPartitions;
 use iikiti\CMS\Message\ProcessScheduledContent;
+use iikiti\CMS\Message\ProcessScheduledReleases;
 use iikiti\CMS\Message\RunDueBatchSchedules;
 use iikiti\CMS\Scheduler\DefaultScheduleProvider;
 use iikiti\CMS\Scheduler\SchedulerAdapterInterface;
@@ -24,7 +25,7 @@ final class DefaultScheduleProviderTest extends TestCase
 		$provider = new DefaultScheduleProvider($registry);
 
 		$recurring = $provider->getSchedule()->getRecurringMessages();
-		self::assertCount(4, $recurring);
+		self::assertCount(5, $recurring);
 
 		$now = new \DateTimeImmutable();
 		$messageClasses = array_map(
@@ -38,6 +39,7 @@ final class DefaultScheduleProviderTest extends TestCase
 		self::assertSame([
 			RunDueBatchSchedules::class,
 			ProcessScheduledContent::class,
+			ProcessScheduledReleases::class,
 			CheckExpiringDigitalAssets::class,
 			EnsureObjectPartitions::class,
 		], $messageClasses);

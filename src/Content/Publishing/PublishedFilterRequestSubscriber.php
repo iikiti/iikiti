@@ -117,8 +117,19 @@ final readonly class PublishedFilterRequestSubscriber implements EventSubscriber
 
 		if ($context->isAsOf() && null !== ($asOf = $context->getAsOf())) {
 			$filter->setParameter('published_at', $asOf->format('Y-m-d H:i:sP'));
-		} elseif ($filter->hasParameter('published_at')) {
-			// Re-enable cleanly to drop stale published_at parameter.
+		} elseif ($context->isReleasePreview()) {
+			$filters->disable(PublishedObjectFilter::FILTER_NAME);
+			$filter = $filters->enable(PublishedObjectFilter::FILTER_NAME);
+			$includeIds = $context->getReleaseIncludeIds();
+			if ([] !== $includeIds) {
+				$filter->setParameter('release_include_ids', implode(',', $includeIds));
+			}
+			$excludeIds = $context->getReleaseExcludeIds();
+			if ([] !== $excludeIds) {
+				$filter->setParameter('release_exclude_ids', implode(',', $excludeIds));
+			}
+		} elseif ($filter->hasParameter('published_at') || $filter->hasParameter('release_include_ids') || $filter->hasParameter('release_exclude_ids')) {
+			// Re-enable cleanly to drop stale parameters.
 			$filters->disable(PublishedObjectFilter::FILTER_NAME);
 			$filters->enable(PublishedObjectFilter::FILTER_NAME);
 		}

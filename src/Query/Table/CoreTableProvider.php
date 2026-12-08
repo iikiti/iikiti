@@ -13,6 +13,9 @@ use iikiti\CMS\Entity\Batch\BatchSchedule;
 use iikiti\CMS\Entity\Batch\BatchScheduleRun;
 use iikiti\CMS\Entity\Content\ContentPreviewLink;
 use iikiti\CMS\Entity\Content\ContentPublishingState;
+use iikiti\CMS\Entity\Content\ContentReleaseExecution;
+use iikiti\CMS\Entity\Content\ContentReleaseItem;
+use iikiti\CMS\Entity\Content\ContentReleasePreviewLink;
 use iikiti\CMS\Entity\Content\ContentWorkflowPolicy;
 use iikiti\CMS\Entity\Content\WorkflowRecommendationState;
 use iikiti\CMS\Entity\ContentRevision;
@@ -88,6 +91,29 @@ final class CoreTableProvider implements TableProviderInterface
 				name: 'content_preview_links',
 				label: 'Content Preview Links',
 				entityClass: ContentPreviewLink::class,
+				columns: [
+					new TableColumnDefinition(name: 'token_id', type: 'string', sensitive: true),
+					new TableColumnDefinition(name: 'state_salt', type: 'string', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_release_items',
+				label: 'Content Release Items',
+				entityClass: ContentReleaseItem::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+			),
+			new TableDefinition(
+				name: 'content_release_executions',
+				label: 'Content Release Executions',
+				entityClass: ContentReleaseExecution::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				auditPolicy: TableAuditPolicy::DISABLED,
+			),
+			new TableDefinition(
+				name: 'content_release_preview_links',
+				label: 'Content Release Preview Links',
+				entityClass: ContentReleasePreviewLink::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
 				columns: [
 					new TableColumnDefinition(name: 'token_id', type: 'string', sensitive: true),
 					new TableColumnDefinition(name: 'state_salt', type: 'string', sensitive: true),

@@ -102,6 +102,12 @@ class AuditLogEntry
 		'settings_revisions_pruned',
 		'settings_lock_takeover',
 		'settings_editing_mode_updated',
+		'release_created',
+		'release_updated',
+		'release_published',
+		'release_rolled_back',
+		'release_preview_created',
+		'release_preview_revoked',
 	];
 
 	/** @var list<string> */

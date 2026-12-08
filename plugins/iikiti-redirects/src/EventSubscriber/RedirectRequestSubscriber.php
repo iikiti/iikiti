@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Redirects\EventSubscriber;
 
+use iikiti\CMS\Content\Release\Preview\ReleasePreviewContext;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Web\Template\HttpErrorPageRenderer;
@@ -52,6 +53,7 @@ final readonly class RedirectRequestSubscriber implements EventSubscriberInterfa
 		#[Autowire('%application_role%')]
 		private string $applicationRole,
 		private ?LoggerInterface $logger = null,
+		private ?ReleasePreviewContext $releasePreview = null,
 	) {
 	}
 
@@ -236,6 +238,9 @@ final readonly class RedirectRequestSubscriber implements EventSubscriberInterfa
 
 	public function onKernelTerminate(TerminateEvent $event): void
 	{
+		if (true === $this->releasePreview?->isActive()) {
+			return;
+		}
 		$request = $event->getRequest();
 
 		$hitRuleId = $request->attributes->get(self::ATTR_HIT_RULE_ID);

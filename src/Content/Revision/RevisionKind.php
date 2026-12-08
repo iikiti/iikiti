@@ -16,4 +16,7 @@ enum RevisionKind: string
 	case Restore = 'restore';
 	case Replace = 'replace';
 	case Import = 'import';
+	case ReleasePin = 'release_pin';
+	case ReleasePublish = 'release_publish';
+	case ReleaseRollback = 'release_rollback';
 }

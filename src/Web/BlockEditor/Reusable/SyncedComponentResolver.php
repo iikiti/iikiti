@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Web\BlockEditor\Reusable;
 
 use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
+use iikiti\CMS\Content\Release\Preview\ReleasePreviewContext;
 use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Registry\SiteRegistry;
@@ -25,6 +26,7 @@ final class SyncedComponentResolver
 	public function __construct(
 		private readonly ReusableBlockRepository $reusableBlocks,
 		private readonly ?ContentObjectAccessGuard $accessGuard = null,
+		private readonly ?ReleasePreviewContext $releasePreview = null,
 	) {
 	}
 
@@ -70,18 +72,28 @@ final class SyncedComponentResolver
 					continue;
 				}
 
-				$isVisible = $this->isVisible($block, $context, $useDrafts);
+				$overlay = true === $this->releasePreview?->isActive() ? $this->releasePreview->getOverlay() : null;
+				if (null !== $overlay && $overlay->isObjectExcluded($id)) {
+					$resolved[$id] = null;
+					continue;
+				}
+
+				$isVisible = (null !== $overlay && $overlay->isObjectIncluded($id)) || $this->isVisible($block, $context, $useDrafts);
 				if (!$isVisible) {
 					$resolved[$id] = null;
 					continue;
 				}
 
-				$tree = $useDrafts ?
-					($block->getBlocksDraft() ?? $block->getBlocks() ?? []) :
-					(($context->previewMode && null !== $context->previewAt && true !== $block->isPublished()) ?
+				$stagedSnapshot = $overlay?->getObjectSnapshot('reusableblock', $id) ?? $overlay?->getObjectSnapshot('reusable_block', $id);
+				$tree = null !== $stagedSnapshot ?
+					$stagedSnapshot->blocks :
+					($useDrafts ?
 						($block->getBlocksDraft() ?? $block->getBlocks() ?? []) :
-						($block->getBlocks() ?? []));
-				$mainNodes = is_array($tree['main'] ?? null) ? $tree['main'] : [];
+						(($context->previewMode && null !== $context->previewAt && true !== $block->isPublished()) ?
+							($block->getBlocksDraft() ?? $block->getBlocks() ?? []) :
+							($block->getBlocks() ?? [])));
+				/** @var list<array<string,mixed>> $mainNodes */
+				$mainNodes = is_array($tree['main'] ?? null) ? array_values(array_filter($tree['main'], 'is_array')) : [];
 
 				$resolved[$id] = [
 					'id' => $id,

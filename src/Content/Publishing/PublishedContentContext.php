@@ -19,9 +19,15 @@ final class PublishedContentContext implements ResetInterface
 	public const MODE_LIVE = 'live';
 	public const MODE_UNFILTERED = 'unfiltered';
 	public const MODE_AS_OF = 'as_of';
+	public const MODE_RELEASE_PREVIEW = 'release_preview';
 
 	private string $mode = self::MODE_UNFILTERED;
 	private ?\DateTimeImmutable $asOf = null;
+	private ?int $releaseId = null;
+	/** @var list<int> */
+	private array $releaseIncludeIds = [];
+	/** @var list<int> */
+	private array $releaseExcludeIds = [];
 	private bool $userScoped = false;
 	private string $accessScope = 'public';
 
@@ -61,6 +67,42 @@ final class PublishedContentContext implements ResetInterface
 		return self::MODE_AS_OF === $this->mode && null !== $this->asOf;
 	}
 
+	public function isReleasePreview(): bool
+	{
+		return self::MODE_RELEASE_PREVIEW === $this->mode && null !== $this->releaseId;
+	}
+
+	public function getReleaseId(): ?int
+	{
+		return $this->releaseId;
+	}
+
+	/** @return list<int> */
+	public function getReleaseIncludeIds(): array
+	{
+		return $this->releaseIncludeIds;
+	}
+
+	/** @return list<int> */
+	public function getReleaseExcludeIds(): array
+	{
+		return $this->releaseExcludeIds;
+	}
+
+	/**
+	 * @param list<int> $includeIds
+	 * @param list<int> $excludeIds
+	 */
+	public function setReleasePreview(int $releaseId, array $includeIds = [], array $excludeIds = []): void
+	{
+		$this->mode = self::MODE_RELEASE_PREVIEW;
+		$this->asOf = null;
+		$this->releaseId = $releaseId;
+		$this->releaseIncludeIds = array_values(array_unique(array_map('intval', $includeIds)));
+		$this->releaseExcludeIds = array_values(array_unique(array_map('intval', $excludeIds)));
+		$this->notifySync();
+	}
+
 	public function isUserScoped(): bool
 	{
 		return $this->userScoped;
@@ -81,6 +123,9 @@ final class PublishedContentContext implements ResetInterface
 	{
 		$this->mode = self::MODE_LIVE;
 		$this->asOf = null;
+		$this->releaseId = null;
+		$this->releaseIncludeIds = [];
+		$this->releaseExcludeIds = [];
 		$this->notifySync();
 	}
 
@@ -88,6 +133,9 @@ final class PublishedContentContext implements ResetInterface
 	{
 		$this->mode = self::MODE_UNFILTERED;
 		$this->asOf = null;
+		$this->releaseId = null;
+		$this->releaseIncludeIds = [];
+		$this->releaseExcludeIds = [];
 		$this->notifySync();
 	}
 
@@ -95,6 +143,9 @@ final class PublishedContentContext implements ResetInterface
 	{
 		$this->mode = self::MODE_AS_OF;
 		$this->asOf = $at->setTimezone(new \DateTimeZone('UTC'));
+		$this->releaseId = null;
+		$this->releaseIncludeIds = [];
+		$this->releaseExcludeIds = [];
 		$this->notifySync();
 	}
 
@@ -136,6 +187,9 @@ final class PublishedContentContext implements ResetInterface
 
 	public function cacheDiscriminator(): string
 	{
+		if (self::MODE_RELEASE_PREVIEW === $this->mode && null !== $this->releaseId) {
+			return 'release:'.$this->releaseId;
+		}
 		if (self::MODE_AS_OF === $this->mode && null !== $this->asOf) {
 			return 'as_of:'.$this->asOf->format(\DateTimeInterface::ATOM);
 		}
@@ -148,6 +202,9 @@ final class PublishedContentContext implements ResetInterface
 	{
 		$this->mode = self::MODE_UNFILTERED;
 		$this->asOf = null;
+		$this->releaseId = null;
+		$this->releaseIncludeIds = [];
+		$this->releaseExcludeIds = [];
 		$this->userScoped = false;
 		$this->accessScope = 'public';
 		$this->notifySync();
@@ -164,8 +221,14 @@ final class PublishedContentContext implements ResetInterface
 	{
 		$prevMode = $this->mode;
 		$prevAsOf = $this->asOf;
+		$prevReleaseId = $this->releaseId;
+		$prevIncludeIds = $this->releaseIncludeIds;
+		$prevExcludeIds = $this->releaseExcludeIds;
 		$this->mode = $mode;
 		$this->asOf = $asOf;
+		$this->releaseId = null;
+		$this->releaseIncludeIds = [];
+		$this->releaseExcludeIds = [];
 		$this->notifySync();
 
 		try {
@@ -173,6 +236,9 @@ final class PublishedContentContext implements ResetInterface
 		} finally {
 			$this->mode = $prevMode;
 			$this->asOf = $prevAsOf;
+			$this->releaseId = $prevReleaseId;
+			$this->releaseIncludeIds = $prevIncludeIds;
+			$this->releaseExcludeIds = $prevExcludeIds;
 			$this->notifySync();
 		}
 	}

@@ -83,6 +83,7 @@ Plugins extend core cleanly without modifying `src/` through the following autoc
 | **Admin Menu / Screens** | `AdminExtensionInterface` + `PluginOwnedAdminExtensionInterface` | `iikiti.admin_extension` | Automatically hides menu items & screens when `getPluginSlug()` is disabled. |
 | **Search & Embeddings** | `SearchEngineInterface`, `ContextAwareAutocompleteInterface`, `EmbeddingProviderInterface`, `ImageCaptionerInterface` | `iikiti.search_engine`, `iikiti.semantic_search.embedding_provider`, `iikiti.semantic_search.image_captioner` | Pluggable search backends, site-scoped autocomplete, and semantic embedding / vision captioning adapters. |
 | **Outbound Webhooks** | `WebhookEventProviderInterface` + `WebhookEventDescriptor` | `iikiti.webhook.event_provider` | Allows core and plugins to advertise outbound webhook event types in the `iikiti-webhooks` catalog without coupling to the plugin. |
+| **Coordinated Releases** | `ReleaseItemAdapterInterface` | `iikiti.cms.release_item_adapter` | Allows core and plugins (`iikiti-redirects`, `iikiti-ecommerce-promotions`, etc.) to stage heterogeneous changes, participate in atomic publish/grouped rollback, and contribute site-wide preview overlays. |
 
 ---
 

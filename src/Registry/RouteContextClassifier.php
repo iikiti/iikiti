@@ -23,6 +23,8 @@ final class RouteContextClassifier
 		'digital_asset_signed_file',
 		'public_fragment',
 		'public_plugin_asset',
+		'content_release_preview_bootstrap',
+		'content_release_preview_exit',
 		'admin_home',
 		'admin_spa',
 	];

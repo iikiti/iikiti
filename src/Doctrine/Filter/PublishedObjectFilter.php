@@ -36,9 +36,21 @@ final class PublishedObjectFilter extends SQLFilter
 			);
 		}
 
-		return sprintf(
+		$liveExpr = sprintf(
 			'(%1$s.is_published IS NULL OR (%1$s.is_published = true AND (%1$s.unpublish_at IS NULL OR %1$s.unpublish_at > CURRENT_TIMESTAMP)))',
 			$targetTableAlias,
 		);
+
+		$includeCsv = $this->hasParameter('release_include_ids') ? trim($this->getParameter('release_include_ids'), "' ") : '';
+		$excludeCsv = $this->hasParameter('release_exclude_ids') ? trim($this->getParameter('release_exclude_ids'), "' ") : '';
+
+		if ('' !== $includeCsv && 1 === preg_match('/^\d+(,\d+)*$/', $includeCsv)) {
+			$liveExpr = sprintf('(%s OR %s.id IN (%s))', $liveExpr, $targetTableAlias, $includeCsv);
+		}
+		if ('' !== $excludeCsv && 1 === preg_match('/^\d+(,\d+)*$/', $excludeCsv)) {
+			$liveExpr = sprintf('(%s AND %s.id NOT IN (%s))', $liveExpr, $targetTableAlias, $excludeCsv);
+		}
+
+		return $liveExpr;
 	}
 }
