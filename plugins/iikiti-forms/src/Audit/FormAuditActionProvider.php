@@ -29,6 +29,11 @@ final readonly class FormAuditActionProvider implements AuditActionProviderInter
 			'form_spam_settings_updated',
 			'form_spam_identifier_added',
 			'form_spam_identifier_removed',
+			'form_revision_checkpoint',
+			'form_revision_restored',
+			'form_revisions_pruned',
+			'form_lock_takeover',
+			'form_editing_mode_updated',
 		];
 	}
 }

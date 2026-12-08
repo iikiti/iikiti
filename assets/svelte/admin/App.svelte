@@ -72,6 +72,7 @@
 		SearchFilters: () => import('./routes/SearchFilters.svelte'),
 		SearchSiteGroups: () => import('./routes/SearchSiteGroups.svelte'),
 		Firewall: () => import('./routes/Firewall.svelte'),
+		SettingsCenter: () => import('./routes/SettingsCenter.svelte'),
 	};
 
 	// Match against the pathname only so dynamic-id screens (e.g.

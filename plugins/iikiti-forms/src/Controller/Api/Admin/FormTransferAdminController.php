@@ -12,12 +12,16 @@ use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\MfaAuthenticationGate;
 use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\CMS\Web\BlockEditor\Collaboration\PresenceStore;
 use iikiti\Extension\Forms\Entity\FormDefinition;
 use iikiti\Extension\Forms\Entity\FormSubmission;
 use iikiti\Extension\Forms\Repository\FormDefinitionRepository;
+use iikiti\Extension\Forms\Service\FormConditionEvaluator;
 use iikiti\Extension\Forms\Service\FormConfirmationResolver;
 use iikiti\Extension\Forms\Service\FormPayloadValidator;
+use iikiti\Extension\Forms\Service\FormRevisionService;
 use Psr\Container\ContainerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -51,6 +55,10 @@ final class FormTransferAdminController extends AppController
 		private readonly FormConfirmationResolver $confirmationResolver,
 		private readonly SiteAccessPolicy $siteAccessPolicy,
 		private readonly AuditRecorder $audit,
+		private readonly ?FormConditionEvaluator $conditionEvaluator = null,
+		private readonly ?FormRevisionService $revisionService = null,
+		private readonly ?PresenceStore $presenceStore = null,
+		private readonly ?MfaAuthenticationGate $mfaGate = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -86,7 +94,7 @@ final class FormTransferAdminController extends AppController
 			];
 		}
 
-		$this->audit->record(sprintf('Exported %d form(s) package', count($exported)), 'form_package_exported', 'form_definitions', null);
+		$this->audit->record(sprintf('Exported %d form(s) package', count($exported)), 'form_package_exported', 'form_definitions', null, siteId: $siteId);
 
 		return $this->json([
 			'schemaVersion' => 1,
@@ -169,16 +177,44 @@ final class FormTransferAdminController extends AppController
 			if (is_bool($fData['ajaxEnabled'] ?? null)) {
 				$form->setAjaxEnabled($fData['ajaxEnabled']);
 			}
-			if (null === $existing) {
+			$wasOverwrite = null !== $existing;
+			if (!$wasOverwrite) {
 				$this->entityManager->persist($form);
+			} else {
+				$form->incrementVersion();
+				$form->incrementContentEpoch();
 			}
 			$this->entityManager->flush();
 
 			$fid = (int) $form->getId();
+			$user = $this->getUser();
+			if (null !== $this->revisionService) {
+				$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+				$rev = $this->revisionService->record($form, 'import', $user instanceof User ? $user : null, $now, force: true);
+				$this->entityManager->flush();
+				if ($wasOverwrite && null !== $this->presenceStore) {
+					$this->presenceStore->setContentReplaced(
+						'form',
+						$fid,
+						$form->getContentEpoch(),
+						$rev?->getRevisionNumber() ?? 0,
+						$user instanceof User ? ($user->getUsername() ?? $user->getUserIdentifier()) : null,
+					);
+				}
+			}
+
 			if (is_array($item['confirmations'] ?? null)) {
 				$confTable = $this->tableNames->resolve('form_confirmations');
+				if ($wasOverwrite) {
+					$this->connection->executeStatement(sprintf('DELETE FROM %s WHERE form_id = :fid AND site_id = :siteId', $confTable), ['fid' => $fid, 'siteId' => $siteId]);
+				}
 				foreach ($item['confirmations'] as $conf) {
 					if (!is_array($conf)) {
+						continue;
+					}
+					$condRaw = is_string($conf['conditions'] ?? null) ? json_decode($conf['conditions'], true) : ($conf['conditions'] ?? []);
+					$condArr = is_array($condRaw) ? $condRaw : [];
+					if (null !== $this->conditionEvaluator && [] !== $this->conditionEvaluator->validateConditions($condArr)) {
 						continue;
 					}
 					$mode = 'redirect' === ($conf['mode'] ?? null) ? 'redirect' : 'message';
@@ -208,8 +244,16 @@ final class FormTransferAdminController extends AppController
 			}
 			if (is_array($item['notifications'] ?? null)) {
 				$notifTable = $this->tableNames->resolve('form_notification_rules');
+				if ($wasOverwrite) {
+					$this->connection->executeStatement(sprintf("DELETE FROM %s WHERE owner_form_id = :fid AND site_id = :siteId AND scope = 'local'", $notifTable), ['fid' => $fid, 'siteId' => $siteId]);
+				}
 				foreach ($item['notifications'] as $notif) {
 					if (!is_array($notif)) {
+						continue;
+					}
+					$nCondRaw = is_string($notif['conditions'] ?? null) ? json_decode($notif['conditions'], true) : ($notif['conditions'] ?? []);
+					$nCondArr = is_array($nCondRaw) ? $nCondRaw : [];
+					if (null !== $this->conditionEvaluator && [] !== $this->conditionEvaluator->validateConditions($nCondArr)) {
 						continue;
 					}
 					$this->connection->executeStatement(
@@ -243,7 +287,7 @@ final class FormTransferAdminController extends AppController
 			++$imported;
 		}
 
-		$this->audit->record(sprintf('Imported %d form(s) (%d skipped)', $imported, $skipped), 'form_package_imported', 'form_definitions', null);
+		$this->audit->record(sprintf('Imported %d form(s) (%d skipped)', $imported, $skipped), 'form_package_imported', 'form_definitions', null, siteId: $siteId);
 
 		return $this->json(['imported' => $imported, 'skipped' => $skipped]);
 	}
@@ -283,13 +327,19 @@ final class FormTransferAdminController extends AppController
 		}
 		$this->entityManager->flush();
 
-		$this->audit->record(sprintf('Imported %d submission(s) into form #%d', $imported, $formId), 'form_submission_imported', 'form_submissions', $formId);
+		$this->audit->record(sprintf('Imported %d submission(s) into form #%d', $imported, $formId), 'form_submission_imported', 'form_submissions', $formId, siteId: $siteId);
 
 		return $this->json(['imported' => $imported]);
 	}
 
 	private function requireCurrentSiteAccess(): ?JsonResponse
 	{
+		if (null !== $this->mfaGate && !$this->mfaGate->allowsFullyAuthenticatedUser()) {
+			return $this->json(['error' => 'MFA verification required.'], Response::HTTP_FORBIDDEN);
+		}
+		if (!SiteRegistry::hasCurrent() || (int) (SiteRegistry::getCurrent()->getId() ?? 0) <= 0) {
+			return $this->json(['error' => 'Site context required.'], Response::HTTP_BAD_REQUEST);
+		}
 		$user = $this->getUser();
 		$site = SiteRegistry::getCurrent();
 		if (!$user instanceof User || !$this->siteAccessPolicy->canManageSite($user, $site, ['ROLE_SITE_MANAGER', 'ROLE_ADMIN', 'ROLE_SYSTEM'])) {

@@ -13,10 +13,17 @@ use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\MfaAuthenticationGate;
 use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\CMS\Security\SudoModeGuard;
+use iikiti\CMS\Web\BlockEditor\Collaboration\EditingMode;
+use iikiti\CMS\Web\BlockEditor\Collaboration\EditorLockKey;
+use iikiti\CMS\Web\BlockEditor\Collaboration\EditorLockManager;
 use iikiti\Extension\Forms\Entity\FormDefinition;
 use iikiti\Extension\Forms\Repository\FormDefinitionRepository;
+use iikiti\Extension\Forms\Service\FormConcurrencyService;
 use iikiti\Extension\Forms\Service\FormConfirmationResolver;
+use iikiti\Extension\Forms\Service\FormRevisionService;
 use Psr\Container\ContainerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -42,6 +49,11 @@ final class FormDefinitionAdminController extends AppController
 		private readonly FormConfirmationResolver $confirmationResolver,
 		private readonly SiteAccessPolicy $siteAccessPolicy,
 		private readonly AuditRecorder $audit,
+		private readonly FormConcurrencyService $concurrency,
+		private readonly FormRevisionService $revisionService,
+		private readonly ?EditorLockManager $lockManager = null,
+		private readonly ?MfaAuthenticationGate $mfaGate = null,
+		private readonly ?SudoModeGuard $sudoModeGuard = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -85,9 +97,93 @@ final class FormDefinitionAdminController extends AppController
 
 		// Auto-assign global notification and integration rules marked auto_assign_new_forms.
 		$this->autoAssignGlobalRules($siteId, (int) $form->getId());
-		$this->audit->record(sprintf('Created form "%s" (%s)', $title, $slug), 'form_created', 'form_definitions', (int) $form->getId());
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+		$form->setLastSavedBy(($user instanceof User && null !== $user->getId()) ? (int) $user->getId() : null);
+		$form->setLastSavedAt($now);
+		$this->revisionService->record($form, 'create', $user instanceof User ? $user : null, $now, force: true);
+		$this->entityManager->flush();
+		$this->audit->record(sprintf('Created form "%s" (%s)', $title, $slug), 'form_created', 'form_definitions', (int) $form->getId(), siteId: $siteId);
 
-		return $this->json(['form' => $form->toArray()], Response::HTTP_CREATED);
+		$response = $this->json(['form' => $form->toArray()], Response::HTTP_CREATED);
+		$response->headers->set('ETag', $form->computeEtag());
+
+		return $response;
+	}
+
+	#[Route('/{id}', name: 'api_admin_forms_show', methods: ['GET'], requirements: ['id' => '\d+'])]
+	public function show(int $id): JsonResponse
+	{
+		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
+			return $denied;
+		}
+		$site = SiteRegistry::getCurrent();
+		$siteId = (int) ($site->getId() ?? 0);
+		$form = $this->forms->findOneBy(['id' => $id, 'siteId' => $siteId]);
+		if (!$form instanceof FormDefinition) {
+			return $this->json(['error' => 'Form not found.'], Response::HTTP_NOT_FOUND);
+		}
+		$editingMode = $this->concurrency->resolveEditingMode($form, $site)->toArray();
+		$response = $this->json(['form' => $form->toArray(), 'editingMode' => $editingMode]);
+		$response->headers->set('ETag', $form->computeEtag());
+
+		return $response;
+	}
+
+	#[Route('/{id}/editing-mode', name: 'api_admin_forms_editing_mode', methods: ['PUT'], requirements: ['id' => '\d+'])]
+	public function updateEditingMode(int $id, Request $request): JsonResponse
+	{
+		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
+			return $denied;
+		}
+		$site = SiteRegistry::getCurrent();
+		$siteId = (int) ($site->getId() ?? 0);
+		$user = $this->getUser();
+		if (!$user instanceof User) {
+			return $this->json(['error' => 'Forbidden.'], Response::HTTP_FORBIDDEN);
+		}
+		$payload = $this->decodeJson($request);
+		$mode = is_string($payload['editingMode'] ?? null) ? $payload['editingMode'] : '';
+		if (!in_array($mode, ['inherit', 'collaborative', 'exclusive'], true)) {
+			return $this->json(['error' => 'Invalid editing mode.'], Response::HTTP_BAD_REQUEST);
+		}
+
+		$result = $this->concurrency->runLocked($siteId, $id, function (FormDefinition $form) use ($site, $user, $mode, $request): JsonResponse {
+			$preError = $this->concurrency->assertWritePreconditions(
+				$form,
+				$site,
+				$user,
+				$request->headers->get('If-Match'),
+				$request->headers->get('X-Editor-Lock-Token'),
+				$request->headers->get('X-Editor-Tab-Id'),
+				requirePrecondition: false,
+			);
+			if (null !== $preError) {
+				return $preError;
+			}
+			$form->setEditingMode($mode);
+			$form->incrementVersion();
+			$this->entityManager->flush();
+
+			$this->audit->record(
+				sprintf('Updated editing mode for form #%d (%s) to %s', (int) $form->getId(), $form->getSlug(), $mode),
+				'form_editing_mode_updated',
+				'form_definitions',
+				(int) $form->getId(),
+				details: ['editingMode' => $mode],
+				siteId: $form->getSiteId(),
+			);
+
+			$response = $this->json([
+				'editingMode' => $this->concurrency->resolveEditingMode($form, $site)->toArray(),
+				'version' => $form->getVersion(),
+				'etag' => $form->computeEtag(),
+			]);
+			$response->headers->set('ETag', $form->computeEtag());
+
+			return $response;
+		});
+
+		return $result ?? $this->json(['error' => 'Form not found.'], Response::HTTP_NOT_FOUND);
 	}
 
 	#[Route('/{id}', name: 'api_admin_forms_update', methods: ['PUT'], requirements: ['id' => '\d+'])]
@@ -96,35 +192,111 @@ final class FormDefinitionAdminController extends AppController
 		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
 			return $denied;
 		}
-		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
-		$form = $this->forms->findOneBy(['id' => $id, 'siteId' => $siteId]);
-		if (!$form instanceof FormDefinition) {
-			return $this->json(['error' => 'Form not found.'], Response::HTTP_NOT_FOUND);
-		}
-		$this->applyPayload($form, $this->decodeJson($request));
-		$this->entityManager->flush();
-		$this->audit->record(sprintf('Updated form #%d (%s)', $id, $form->getSlug()), 'form_updated', 'form_definitions', $id);
+		$site = SiteRegistry::getCurrent();
+		$siteId = (int) ($site->getId() ?? 0);
+		$user = $this->getUser();
+		$payload = $this->decodeJson($request);
+		$saveMode = 'autosave' === ($payload['saveMode'] ?? null) ? 'autosave' : 'manual';
+		$note = is_string($payload['note'] ?? null) ? $payload['note'] : null;
+		$ifMatch = $request->headers->get('If-Match') ?? (isset($payload['version']) && is_numeric($payload['version']) ? (string) $payload['version'] : null);
+		$expectedEpoch = isset($payload['epoch']) && is_numeric($payload['epoch']) ? (int) $payload['epoch'] : null;
 
-		return $this->json(['form' => $form->toArray()]);
+		if (!$user instanceof User) {
+			return $this->json(['error' => 'Forbidden.'], Response::HTTP_FORBIDDEN);
+		}
+		$result = $this->concurrency->runLocked($siteId, $id, function (FormDefinition $form, \DateTimeImmutable $now) use ($site, $user, $payload, $saveMode, $note, $ifMatch, $expectedEpoch, $request): JsonResponse {
+			$preError = $this->concurrency->assertWritePreconditions(
+				$form,
+				$site,
+				$user,
+				$ifMatch,
+				$request->headers->get('X-Editor-Lock-Token'),
+				$request->headers->get('X-Editor-Tab-Id'),
+				$expectedEpoch,
+				requirePrecondition: true,
+			);
+			if (null !== $preError) {
+				return $preError;
+			}
+
+			if ('autosave' === $saveMode) {
+				$this->revisionService->maybeCapturePreSaveAutosave($form, $user, $now);
+			}
+
+			$this->applyPayload($form, $payload);
+			$form->incrementVersion();
+			$form->setLastSavedBy(null !== $user->getId() ? (int) $user->getId() : null);
+			$form->setLastSavedAt($now);
+
+			$revision = null;
+			if ('autosave' !== $saveMode) {
+				$revision = $this->revisionService->record($form, 'save', $user, $now, $note);
+			}
+			$this->entityManager->flush();
+
+			$this->audit->record(
+				sprintf('Updated form #%d (%s)', (int) $form->getId(), $form->getSlug()),
+				'form_updated',
+				'form_definitions',
+				(int) $form->getId(),
+				details: [
+					'version' => $form->getVersion(),
+					'revisionNumber' => $revision?->getRevisionNumber(),
+					'saveMode' => $saveMode,
+				],
+				siteId: $form->getSiteId(),
+			);
+
+			$response = $this->json([
+				'form' => $form->toArray(),
+				'revision' => $revision?->toMetadataArray(),
+			]);
+			$response->headers->set('ETag', $form->computeEtag());
+
+			return $response;
+		});
+
+		return $result ?? $this->json(['error' => 'Form not found.'], Response::HTTP_NOT_FOUND);
 	}
 
 	#[Route('/{id}', name: 'api_admin_forms_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
-	public function delete(int $id): JsonResponse
+	public function delete(int $id, Request $request): JsonResponse
 	{
 		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
 			return $denied;
 		}
-		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
-		$form = $this->forms->findOneBy(['id' => $id, 'siteId' => $siteId]);
-		if (!$form instanceof FormDefinition) {
-			return $this->json(['error' => 'Form not found.'], Response::HTTP_NOT_FOUND);
+		$this->sudoModeGuard?->requireRecentAuthentication();
+		$site = SiteRegistry::getCurrent();
+		$siteId = (int) ($site->getId() ?? 0);
+		$user = $this->getUser();
+		if (!$user instanceof User) {
+			return $this->json(['error' => 'Forbidden.'], Response::HTTP_FORBIDDEN);
 		}
-		$slug = $form->getSlug();
-		$this->entityManager->remove($form);
-		$this->entityManager->flush();
-		$this->audit->record(sprintf('Deleted form #%d (%s)', $id, $slug), 'form_deleted', 'form_definitions', $id);
 
-		return $this->json(['deleted' => true]);
+		$result = $this->concurrency->runLocked($siteId, $id, function (FormDefinition $form) use ($site, $user, $request, $siteId, $id): JsonResponse {
+			$resolvedMode = $this->concurrency->resolveEditingMode($form, $site);
+			if (EditingMode::Exclusive === $resolvedMode->effectiveMode && null !== $this->lockManager) {
+				$lockKey = EditorLockKey::for($siteId, 'form', $id);
+				$holder = $this->lockManager->currentHolder($lockKey);
+				if (null !== $holder) {
+					$token = $request->headers->get('X-Editor-Lock-Token');
+					$tabId = $request->headers->get('X-Editor-Tab-Id');
+					$valid = null !== $token && null !== $tabId &&
+						$this->lockManager->validateWriteAccess($lockKey, (int) ($user->getId() ?? 0), $tabId, $token)->allowed;
+					if (!$valid) {
+						return $this->json(['error' => 'Form is currently locked by an active editor.', 'lockHolder' => $holder], Response::HTTP_LOCKED);
+					}
+				}
+			}
+			$slug = $form->getSlug();
+			$this->entityManager->remove($form);
+			$this->entityManager->flush();
+			$this->audit->record(sprintf('Deleted form #%d (%s)', $id, $slug), 'form_deleted', 'form_definitions', $id, siteId: $siteId);
+
+			return $this->json(['deleted' => true]);
+		});
+
+		return $result ?? $this->json(['error' => 'Form not found.'], Response::HTTP_NOT_FOUND);
 	}
 
 	/** @param array<string,mixed> $payload */
@@ -210,6 +382,12 @@ final class FormDefinitionAdminController extends AppController
 
 	private function requireCurrentSiteAccess(): ?JsonResponse
 	{
+		if (null !== $this->mfaGate && !$this->mfaGate->allowsFullyAuthenticatedUser()) {
+			return $this->json(['error' => 'MFA verification required.'], Response::HTTP_FORBIDDEN);
+		}
+		if (!SiteRegistry::hasCurrent() || (int) (SiteRegistry::getCurrent()->getId() ?? 0) <= 0) {
+			return $this->json(['error' => 'Site context required.'], Response::HTTP_BAD_REQUEST);
+		}
 		$user = $this->getUser();
 		$site = SiteRegistry::getCurrent();
 		if (!$user instanceof User || !$this->siteAccessPolicy->canManageSite($user, $site, ['ROLE_SITE_MANAGER', 'ROLE_ADMIN', 'ROLE_SYSTEM'])) {

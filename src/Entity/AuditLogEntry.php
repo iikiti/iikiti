@@ -96,6 +96,12 @@ class AuditLogEntry
 		'search_index_dropped',
 		'outbound_registry_synced',
 		'mcp_tool_executed',
+		'settings_updated',
+		'settings_revision_checkpoint',
+		'settings_revision_restored',
+		'settings_revisions_pruned',
+		'settings_lock_takeover',
+		'settings_editing_mode_updated',
 	];
 
 	/** @var list<string> */

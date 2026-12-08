@@ -82,6 +82,24 @@ class FormDefinition
 	#[ORM\Column(name: 'capture_workflow_key', type: Types::STRING, length: 128, nullable: true)]
 	private ?string $captureWorkflowKey = null;
 
+	#[ORM\Column(type: Types::INTEGER)]
+	private int $version = 1;
+
+	#[ORM\Column(name: 'content_epoch', type: Types::INTEGER)]
+	private int $contentEpoch = 0;
+
+	#[ORM\Column(name: 'editing_mode', type: Types::STRING, length: 16)]
+	private string $editingMode = 'inherit';
+
+	#[ORM\Column(name: 'last_captured_hash', type: Types::STRING, length: 64, nullable: true, options: ['fixed' => true])]
+	private ?string $lastCapturedHash = null;
+
+	#[ORM\Column(name: 'last_saved_by', type: Types::BIGINT, nullable: true)]
+	private ?int $lastSavedBy = null;
+
+	#[ORM\Column(name: 'last_saved_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $lastSavedAt = null;
+
 	#[ORM\Column(name: 'created_by', type: Types::BIGINT, nullable: true)]
 	private ?int $createdBy = null;
 
@@ -327,6 +345,86 @@ class FormDefinition
 		return $this;
 	}
 
+	public function getVersion(): int
+	{
+		return $this->version;
+	}
+
+	public function incrementVersion(): self
+	{
+		++$this->version;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function getContentEpoch(): int
+	{
+		return $this->contentEpoch;
+	}
+
+	public function incrementContentEpoch(): self
+	{
+		++$this->contentEpoch;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function getEditingMode(): string
+	{
+		return $this->editingMode;
+	}
+
+	public function setEditingMode(string $editingMode): self
+	{
+		$this->editingMode = in_array($editingMode, ['inherit', 'collaborative', 'exclusive'], true) ? $editingMode : 'inherit';
+		$this->touch();
+
+		return $this;
+	}
+
+	public function getLastCapturedHash(): ?string
+	{
+		return $this->lastCapturedHash;
+	}
+
+	public function setLastCapturedHash(?string $lastCapturedHash): self
+	{
+		$this->lastCapturedHash = $lastCapturedHash;
+
+		return $this;
+	}
+
+	public function getLastSavedBy(): ?int
+	{
+		return $this->lastSavedBy;
+	}
+
+	public function setLastSavedBy(?int $lastSavedBy): self
+	{
+		$this->lastSavedBy = $lastSavedBy;
+
+		return $this;
+	}
+
+	public function getLastSavedAt(): ?\DateTimeImmutable
+	{
+		return $this->lastSavedAt;
+	}
+
+	public function setLastSavedAt(?\DateTimeImmutable $lastSavedAt): self
+	{
+		$this->lastSavedAt = $lastSavedAt;
+
+		return $this;
+	}
+
+	public function computeEtag(): string
+	{
+		return sprintf('W/"form-%d-v%d-e%d"', $this->id ?? 0, $this->version, $this->contentEpoch);
+	}
+
 	public function touch(): void
 	{
 		$this->updatedAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
@@ -353,6 +451,12 @@ class FormDefinition
 			'retentionConfig' => $this->retentionConfig,
 			'objectMappings' => $this->objectMappings,
 			'captureWorkflowKey' => $this->captureWorkflowKey,
+			'version' => $this->version,
+			'contentEpoch' => $this->contentEpoch,
+			'etag' => $this->computeEtag(),
+			'editingMode' => $this->editingMode,
+			'lastSavedBy' => $this->lastSavedBy,
+			'lastSavedAt' => $this->lastSavedAt?->format(\DateTimeInterface::ATOM),
 			'createdBy' => $this->createdBy,
 			'createdAt' => $this->createdAt->format(\DateTimeInterface::ATOM),
 			'updatedAt' => $this->updatedAt->format(\DateTimeInterface::ATOM),

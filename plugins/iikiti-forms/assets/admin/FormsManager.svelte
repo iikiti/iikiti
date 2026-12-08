@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
+	import FormEditor from './FormEditor.svelte';
 
 	interface Props {
 		api: ApiClient;
@@ -50,6 +51,8 @@
 	};
 
 	let activeTab = $state<'inbox' | 'spam' | 'settings' | 'forms'>('inbox');
+	let formsList = $state<any[]>([]);
+	let editingFormId = $state<number | null>(null);
 	let submissions = $state<Submission[]>([]);
 	let loadingSubmissions = $state(false);
 	let statusMessage = $state('');
@@ -179,6 +182,16 @@
 		}
 	}
 
+	async function loadFormsList(): Promise<void> {
+		errorMessage = '';
+		try {
+			const data = await api.get<{ forms?: any[] }>('/api/admin/plugins/iikiti-forms/forms');
+			formsList = Array.isArray(data.forms) ? data.forms : [];
+		} catch (e) {
+			errorMessage = e instanceof Error ? e.message : 'Unable to load forms.';
+		}
+	}
+
 	function selectTab(tab: 'inbox' | 'spam' | 'settings' | 'forms'): void {
 		activeTab = tab;
 		statusMessage = '';
@@ -187,6 +200,9 @@
 			void loadSubmissions(tab);
 		} else if (tab === 'settings') {
 			void loadSpamSettings();
+		} else if (tab === 'forms') {
+			editingFormId = null;
+			void loadFormsList();
 		}
 	}
 
@@ -348,6 +364,26 @@
 			</table>
 		</div>
 	{:else}
-		<p>Schema-only form builder ready.</p>
+		{#if editingFormId !== null}
+			<FormEditor {api} formId={editingFormId} onClose={() => { editingFormId = null; void loadFormsList(); }} />
+		{:else}
+			<table>
+				<thead>
+					<tr><th>Title</th><th>Slug</th><th>Type</th><th>Status</th><th>Version</th><th>Actions</th></tr>
+				</thead>
+				<tbody>
+					{#each formsList as f (f.id)}
+						<tr>
+							<td>{f.title}</td>
+							<td>{f.slug}</td>
+							<td>{f.formType}</td>
+							<td>{f.status}</td>
+							<td>v{f.version ?? 1}</td>
+							<td><button type="button" onclick={() => (editingFormId = f.id)}>Edit</button></td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{/if}
 	{/if}
 </section>

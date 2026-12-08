@@ -70,8 +70,22 @@ final readonly class EditingModeResolver
 		) ?? EditingModeOverride::Inherit;
 
 		$resolvedSite = $site ?? $this->resolveSiteForTarget($target);
-		$siteResolution = null !== $resolvedSite ?
-			$this->resolveForSite($resolvedSite, $application) :
+
+		return $this->resolveForOverride($targetSetting, $resolvedSite, $application);
+	}
+
+	/**
+	 * Resolves the effective editing mode for a non-DbObject or namespace target
+	 * carrying an explicit {@see EditingModeOverride} (e.g., FormDefinition or
+	 * a Settings namespace) using the same 3-tier hierarchy.
+	 */
+	public function resolveForOverride(
+		EditingModeOverride $targetSetting,
+		?Site $site = null,
+		?Application $application = null,
+	): ResolvedEditingMode {
+		$siteResolution = null !== $site ?
+			$this->resolveForSite($site, $application) :
 			$this->resolveWithoutSite($application);
 
 		$targetEffective = $targetSetting->toEditingMode();

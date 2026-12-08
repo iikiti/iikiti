@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Forms\Command;
 
+use iikiti\Extension\Forms\Service\FormRevisionService;
 use iikiti\Extension\Forms\Service\FormSubmissionRetentionService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -16,6 +17,7 @@ final class FormsPruneCommand extends Command
 {
 	public function __construct(
 		private readonly FormSubmissionRetentionService $retentionService,
+		private readonly ?FormRevisionService $revisionService = null,
 	) {
 		parent::__construct();
 	}
@@ -26,6 +28,7 @@ final class FormsPruneCommand extends Command
 		$this->
 			addOption('site', null, InputOption::VALUE_OPTIONAL, 'Filter by site ID')->
 			addOption('form', null, InputOption::VALUE_OPTIONAL, 'Filter by form slug')->
+			addOption('prune-autosaves-days', null, InputOption::VALUE_OPTIONAL, 'Prune form autosave revisions older than N days')->
 			addOption('dry-run', null, InputOption::VALUE_NONE, 'Preview counts without modifying records');
 	}
 
@@ -49,6 +52,12 @@ final class FormsPruneCommand extends Command
 			$stats['expiredDeleted'],
 			$stats['anonymized'],
 		));
+
+		$pruneDays = $input->getOption('prune-autosaves-days');
+		if (is_numeric($pruneDays) && (int) $pruneDays > 0 && null !== $this->revisionService) {
+			$pruned = $this->revisionService->pruneAutosaves(is_numeric($site) ? (int) $site : null, (int) $pruneDays, $dryRun);
+			$output->writeln(sprintf('%sForm autosave revisions pruned: %d', $dryRun ? '[DRY RUN] ' : '', $pruned));
+		}
 
 		return Command::SUCCESS;
 	}

@@ -94,7 +94,7 @@ final class FormAnalyticsRuleAdminController extends AppController
 		);
 
 		$this->dispatchSchemaChanged($siteId, sprintf('Form analytics rule "%s" created', $name), $eventMappings);
-		$this->audit->record(sprintf('Created form analytics rule "%s"', $name), 'form_analytics_rule_created', 'form_analytics_rules', $id);
+		$this->audit->record(sprintf('Created form analytics rule "%s"', $name), 'form_analytics_rule_created', 'form_analytics_rules', $id, siteId: $siteId);
 
 		return $this->json(['id' => $id, 'name' => $name, 'provider' => $provider], Response::HTTP_CREATED);
 	}
@@ -115,7 +115,7 @@ final class FormAnalyticsRuleAdminController extends AppController
 		}
 
 		$this->dispatchSchemaChanged($siteId, sprintf('Form analytics rule #%d deleted', $id), []);
-		$this->audit->record(sprintf('Deleted form analytics rule #%d', $id), 'form_analytics_rule_deleted', 'form_analytics_rules', $id);
+		$this->audit->record(sprintf('Deleted form analytics rule #%d', $id), 'form_analytics_rule_deleted', 'form_analytics_rules', $id, siteId: $siteId);
 
 		return $this->json(['deleted' => true]);
 	}

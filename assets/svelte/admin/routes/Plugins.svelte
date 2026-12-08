@@ -56,6 +56,10 @@
 	<DataTable
 		data={plugins ?? { members: [], totalItems: 0, itemsPerPage: 25, currentPage: 1 }}
 		{columns}
-		onRowClick={() => {}}
+		onRowClick={(row: any) => {
+			if (row?.slug) {
+				window.location.hash = `#/settings?scope=site&namespace=plugin.${encodeURIComponent(row.slug)}`;
+			}
+		}}
 	/>
 {/if}

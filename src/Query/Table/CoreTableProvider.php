@@ -26,6 +26,8 @@ use iikiti\CMS\Entity\Plugin\PluginRecord;
 use iikiti\CMS\Entity\ReusableBlockUsage;
 use iikiti\CMS\Entity\Role;
 use iikiti\CMS\Entity\SecretSiteKey;
+use iikiti\CMS\Entity\SettingsRevision;
+use iikiti\CMS\Entity\SettingsStateMeta;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinitionSiteAssignment;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinitionVersion;
@@ -101,6 +103,9 @@ final class CoreTableProvider implements TableProviderInterface
 			new TableDefinition(name: 'navigation_menu_slug_registry', label: 'Navigation Menu Slug Registry', primaryKeyColumns: ['site_id', 'slug'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'navigation_menu_location_registry', label: 'Navigation Menu Location Registry', primaryKeyColumns: ['site_id', 'location'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'editor_locks', label: 'Editor Locks', primaryKeyColumns: ['lock_key'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'settings_state_meta', label: 'Settings State Metadata', primaryKeyColumns: ['scope', 'target_id', 'namespace'], autoIncrementPrimaryKey: false, entityClass: SettingsStateMeta::class, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'settings_revision_heads', label: 'Settings Revision Heads', primaryKeyColumns: ['scope', 'target_id', 'namespace'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'settings_revisions', label: 'Settings Revisions', entityClass: SettingsRevision::class, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
 
 			// Intranet groups & section access control
 			new TableDefinition(name: 'user_group_memberships', label: 'User Group Memberships', primaryKeyColumns: ['group_id', 'user_id', 'source_key'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::ENABLED),

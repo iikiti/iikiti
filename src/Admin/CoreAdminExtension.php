@@ -56,6 +56,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 				AdminMenuItem::create('Site Groups', '/search/site-groups'),
 			]),
 			AdminMenuItem::create('Audit Log', '/audit-log', 'history', 20),
+			AdminMenuItem::create('Settings', '/settings', 'settings', 15),
 		];
 	}
 
@@ -161,6 +162,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 			new AdminScreen(path: '/content/reusable-blocks', title: 'Reusable Blocks', type: 'custom', component: 'ReusableBlocks', description: 'Manage Synced Components and Starter Patterns across the site', permission: 'ReusableBlock:read'),
 			new AdminScreen(path: '/content/search-replace', title: 'Search & Replace', type: 'custom', component: 'SearchReplace', description: 'Preview and replace text across content, creating new revisions'),
 			new AdminScreen(path: '/security/firewall', title: 'Firewall', type: 'custom', component: 'Firewall', description: 'Manage IP rules, rate limits, Layer 7 DoS protections, bot/AI policies, and WAF rules'),
+			new AdminScreen(path: '/settings', title: 'Settings', type: 'custom', component: 'SettingsCenter', description: 'Manage application, site, plugin, and personal settings with revision history'),
 		];
 	}
 }

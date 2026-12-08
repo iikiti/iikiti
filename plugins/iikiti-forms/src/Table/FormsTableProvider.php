@@ -12,6 +12,7 @@ use iikiti\CMS\Query\Table\TableExportPolicy;
 use iikiti\CMS\Query\Table\TableForeignKey;
 use iikiti\CMS\Query\Table\TableProviderInterface;
 use iikiti\Extension\Forms\Entity\FormDefinition;
+use iikiti\Extension\Forms\Entity\FormRevision;
 use iikiti\Extension\Forms\Entity\FormSubmission;
 
 final class FormsTableProvider implements TableProviderInterface
@@ -46,6 +47,12 @@ final class FormsTableProvider implements TableProviderInterface
 					new TableColumnDefinition('retention_config', 'json', 'Retention Config'),
 					new TableColumnDefinition('object_mappings', 'json', 'Object Mappings'),
 					new TableColumnDefinition('capture_workflow_key', 'string', 'Capture Workflow Key'),
+					new TableColumnDefinition('version', 'integer', 'Version'),
+					new TableColumnDefinition('content_epoch', 'integer', 'Content Epoch'),
+					new TableColumnDefinition('editing_mode', 'string', 'Editing Mode'),
+					new TableColumnDefinition('last_captured_hash', 'string', 'Last Captured Hash'),
+					new TableColumnDefinition('last_saved_by', 'bigint', 'Last Saved By'),
+					new TableColumnDefinition('last_saved_at', 'datetime', 'Last Saved At'),
 					new TableColumnDefinition('created_at', 'datetime', 'Created At'),
 					new TableColumnDefinition('updated_at', 'datetime', 'Updated At'),
 				],
@@ -91,7 +98,9 @@ final class FormsTableProvider implements TableProviderInterface
 			new TableDefinition(name: 'form_notification_deliveries', owner: 'iikiti-forms', label: 'Form Notification Deliveries', exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id', auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'form_integration_deliveries', owner: 'iikiti-forms', label: 'Form Integration Deliveries', exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id', auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'form_spam_identifiers', owner: 'iikiti-forms', label: 'Form Spam Identifiers', exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id', auditPolicy: TableAuditPolicy::ENABLED),
-			new TableDefinition(name: 'form_spam_identifier_submissions', owner: 'iikiti-forms', label: 'Form Spam Identifier Submissions', exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'form_spam_identifier_submissions', owner: 'iikiti-forms', label: 'Form Spam Identifier Submissions', exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id', auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'form_revisions', owner: 'iikiti-forms', label: 'Form Revisions', entityClass: FormRevision::class, exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id', auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'form_revision_heads', owner: 'iikiti-forms', label: 'Form Revision Heads', primaryKeyColumns: ['form_id'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
 		];
 	}
 }

@@ -142,7 +142,7 @@ final class FormDeliveryAdminController extends AppController
 		}
 
 		$action = 'notifications' === $channel ? 'form_notification_resent' : 'form_integration_resent';
-		$this->audit->record(sprintf('Manually resent %s delivery #%d for submission #%d', $channel, $deliveryId, $submissionId), $action, $table, $deliveryId);
+		$this->audit->record(sprintf('Manually resent %s delivery #%d for submission #%d', $channel, $deliveryId, $submissionId), $action, $table, $deliveryId, siteId: $siteId);
 
 		return $this->json(['queued' => true, 'deliveryId' => $deliveryId, 'cooldownUntil' => $nextCooldown->format(\DateTimeInterface::ATOM)]);
 	}

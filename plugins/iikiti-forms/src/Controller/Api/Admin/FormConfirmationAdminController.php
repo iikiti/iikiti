@@ -111,7 +111,7 @@ final class FormConfirmationAdminController extends AppController
 			],
 		);
 
-		$this->audit->record(sprintf('Created confirmation "%s" on form #%d', $name, $formId), 'form_confirmation_created', 'form_confirmations', $id);
+		$this->audit->record(sprintf('Created confirmation "%s" on form #%d', $name, $formId), 'form_confirmation_created', 'form_confirmations', $id, details: ['form_id' => $formId], siteId: $siteId);
 
 		return $this->json(['id' => $id, 'name' => $name, 'mode' => $mode], Response::HTTP_CREATED);
 	}
@@ -133,7 +133,7 @@ final class FormConfirmationAdminController extends AppController
 		if (0 === $deleted) {
 			return $this->json(['error' => 'Confirmation not found.'], Response::HTTP_NOT_FOUND);
 		}
-		$this->audit->record(sprintf('Deleted confirmation #%d on form #%d', $id, $formId), 'form_confirmation_deleted', 'form_confirmations', $id);
+		$this->audit->record(sprintf('Deleted confirmation #%d on form #%d', $id, $formId), 'form_confirmation_deleted', 'form_confirmations', $id, details: ['form_id' => $formId], siteId: $siteId);
 
 		return $this->json(['deleted' => true]);
 	}

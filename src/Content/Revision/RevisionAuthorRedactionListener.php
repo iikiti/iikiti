@@ -8,13 +8,22 @@ use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\PreRemoveEventArgs;
 use Doctrine\ORM\Events;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Settings\SettingsManager;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /** Redacts revision authorship in the same transaction that removes the user. */
 #[AsDoctrineListener(event: Events::preRemove)]
 final readonly class RevisionAuthorRedactionListener
 {
-	public function __construct(private RevisionAuthorRedactor $redactor)
-	{
+	/**
+	 * @param iterable<RevisionAuthorRedactorInterface> $pluginRedactors
+	 */
+	public function __construct(
+		private RevisionAuthorRedactor $redactor,
+		private ?SettingsManager $settingsManager = null,
+		#[AutowireIterator('iikiti.cms.revision_author_redactor')]
+		private iterable $pluginRedactors = [],
+	) {
 	}
 
 	public function preRemove(PreRemoveEventArgs $event): void
@@ -25,5 +34,9 @@ final readonly class RevisionAuthorRedactionListener
 		}
 
 		$this->redactor->redact($user->getId());
+		$this->settingsManager?->redactAuthor($user->getId());
+		foreach ($this->pluginRedactors as $pluginRedactor) {
+			$pluginRedactor->redactAuthor($user->getId());
+		}
 	}
 }
