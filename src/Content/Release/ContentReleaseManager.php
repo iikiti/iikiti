@@ -70,6 +70,48 @@ final readonly class ContentReleaseManager
 		return $this->releases->countForSite((int) $site->getId(), $status);
 	}
 
+	/** @return array{activeRelease: array{id: int, name: string, status: string, itemId: int}|null, draftReleases: list<array{id: int, name: string, itemCount: int}>} */
+	public function getTargetReleaseSummary(string $targetType, int $targetId, Site $site, User $actor): array
+	{
+		$this->assertCanManageSite($actor, $site);
+		$siteId = (int) $site->getId();
+		$adapter = $this->adapters->getForTargetType($targetType);
+		$activeRelease = null;
+
+		if (null !== $adapter) {
+			$activeItem = $this->items->findActiveForTarget($siteId, $adapter->getAdapterKey(), strtolower(trim($targetType)), $targetId);
+			if (null !== $activeItem) {
+				$rel = $this->releases->findByIdForSite($activeItem->getReleaseId(), $siteId);
+				if (null !== $rel) {
+					$activeRelease = [
+						'id' => (int) $rel->getId(),
+						'name' => $rel->getName(),
+						'status' => $rel->getReleaseStatus(),
+						'itemId' => (int) $activeItem->getId(),
+					];
+				}
+			}
+		}
+
+		$drafts = $this->releases->findForSite($siteId, ContentRelease::STATUS_DRAFT, 50, 0);
+		$draftIds = array_map(static fn (ContentRelease $r): int => (int) $r->getId(), $drafts);
+		$counts = $this->items->countByReleaseIds($draftIds);
+		$draftReleases = [];
+		foreach ($drafts as $d) {
+			$id = (int) $d->getId();
+			$draftReleases[] = [
+				'id' => $id,
+				'name' => $d->getName(),
+				'itemCount' => $counts[$id] ?? 0,
+			];
+		}
+
+		return [
+			'activeRelease' => $activeRelease,
+			'draftReleases' => $draftReleases,
+		];
+	}
+
 	/**
 	 * @param list<string> $tags
 	 *
@@ -205,6 +247,13 @@ final readonly class ContentReleaseManager
 
 		$normalized = $adapter->validateAndNormalize($site, $input);
 		$adapter->authorizeItem($actor, $site, $normalized->targetType, $normalized->targetId, $normalized->operation, 'write');
+
+		if (null !== $normalized->targetId) {
+			$existing = $this->items->findActiveForTarget((int) $site->getId(), $normalized->adapterKey, $normalized->targetType, $normalized->targetId);
+			if (null !== $existing) {
+				throw new ConflictHttpException(sprintf('Target %s #%d is already assigned to another active release in this site.', $normalized->targetType, $normalized->targetId));
+			}
+		}
 
 		$item = new ContentReleaseItem(
 			(int) $release->getId(),

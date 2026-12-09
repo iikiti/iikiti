@@ -7,6 +7,7 @@ namespace iikiti\CMS\Web\BlockEditor;
 use Doctrine\Common\Collections\ArrayCollection;
 use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Content\Preview\PreviewRenderContext;
+use iikiti\CMS\Content\Release\Preview\ReleasePreviewContext;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
@@ -66,6 +67,7 @@ final class PageRendering
 		private readonly ?EditingModeResolver $editingModeResolver = null,
 		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
 		private readonly ?ProfilerTimer $timer = null,
+		private readonly ?ReleasePreviewContext $releasePreview = null,
 	) {
 	}
 
@@ -375,6 +377,43 @@ final class PageRendering
 			$request->attributes->set(
 				ProfilerQueryDiagnostics::RENDER_CONTEXT_ATTRIBUTE,
 				$this->pageTemplateProfilerContext($request, $template),
+			);
+		}
+		$releaseOverlay = (null === $preview && true === $this->releasePreview?->isActive()) ?
+			$this->releasePreview->getOverlay() :
+			null;
+		$releaseLink = null !== $releaseOverlay ? $this->releasePreview->getLink() : null;
+		if (null !== $releaseOverlay && null !== $releaseLink && null !== $site) {
+			$templateId = null !== $template->getId() ? (int) $template->getId() : 0;
+			$templateSnap = $templateId > 0 ? $releaseOverlay->getObjectSnapshot('template', $templateId) : null;
+			$homeSnap = $home && null !== $site->getId() ? $releaseOverlay->getObjectSnapshot('site_home', (int) $site->getId()) : null;
+			$objectSnap = null;
+			if (null !== $object && null !== $object->getId()) {
+				$objId = (int) $object->getId();
+				$shortType = strtolower(new \ReflectionClass($object)->getShortName());
+				$objectSnap = $releaseOverlay->getObjectSnapshot($shortType, $objId) ??
+					(null !== $object->getType() ? $releaseOverlay->getObjectSnapshot($object->getType(), $objId) : null);
+			}
+			$preview = new PreviewRenderContext(
+				link: new \iikiti\CMS\Entity\Content\ContentPreviewLink(
+					tokenId: $releaseLink->getTokenId(),
+					siteId: (int) ($site->getId() ?? 0),
+					objectType: $home ? 'site_home' : (null !== $object ? strtolower(new \ReflectionClass($object)->getShortName()) : 'page'),
+					objectId: null !== $object && null !== $object->getId() ? (int) $object->getId() : (int) ($site->getId() ?? 0),
+					mode: 'draft',
+					expiresAt: $releaseLink->getExpiresAt(),
+					stateSalt: $releaseLink->getStateSalt(),
+					label: $releaseLink->getLabel(),
+				),
+				objectType: $home ? 'site_home' : (null !== $object ? strtolower(new \ReflectionClass($object)->getShortName()) : 'page'),
+				objectId: null !== $object && null !== $object->getId() ? (int) $object->getId() : (int) ($site->getId() ?? 0),
+				targetObject: $object,
+				site: $site,
+				templateBlocksOverride: $templateSnap?->blocks,
+				templateSettingsOverride: $templateSnap?->settings,
+				objectBlocksOverride: $objectSnap?->blocks,
+				objectSettingsOverride: $objectSnap?->settings,
+				homeSettingsOverride: $homeSnap?->settings,
 			);
 		}
 		$user = null !== $preview ? null : $this->security->getUser();

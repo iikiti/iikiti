@@ -67,6 +67,14 @@ final readonly class ContentReleaseController
 		return new JsonResponse($release, Response::HTTP_CREATED);
 	}
 
+	#[Route('/by-target/{type<[a-z0-9_]+>}/{id<\d+>}', name: 'api_content_releases_by_target', methods: ['GET'])]
+	public function byTarget(string $type, int $id): JsonResponse
+	{
+		[$site, $user] = $this->requireContext();
+
+		return new JsonResponse($this->manager->getTargetReleaseSummary($type, $id, $site, $user));
+	}
+
 	#[Route('/{id<\d+>}', name: 'api_content_releases_get', methods: ['GET'])]
 	public function get(int $id): JsonResponse
 	{

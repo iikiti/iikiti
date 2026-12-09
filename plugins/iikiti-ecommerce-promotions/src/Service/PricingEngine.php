@@ -31,6 +31,7 @@ final readonly class PricingEngine
 		iterable $ruleCheckers = [],
 		#[AutowireIterator('iikiti.ecommerce.promotion_action')]
 		iterable $actionApplicators = [],
+		private ?ReleasePromotionOverlayService $releaseOverlay = null,
 	) {
 		$rules = [];
 		foreach ($ruleCheckers as $checker) {
@@ -58,6 +59,9 @@ final readonly class PricingEngine
 	 */
 	public function evaluatePromotions(PriceableCartInterface $cart, array $promotions): array
 	{
+		if (null !== $this->releaseOverlay) {
+			$promotions = $this->releaseOverlay->applyOverlay($promotions);
+		}
 		usort($promotions, static fn (array $a, array $b): int => ($b['priority'] ?? 0) <=> ($a['priority'] ?? 0));
 
 		$currency = $cart->getCurrencyCode();

@@ -7,6 +7,8 @@ namespace iikiti\CMS\Web\Navigation;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Cache\Tag\CacheTag;
 use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
+use iikiti\CMS\Content\Release\Preview\ReleasePreviewContext;
+use iikiti\CMS\Entity\Content\ContentReleaseItem;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\NavigationMenu;
@@ -50,6 +52,7 @@ final readonly class NavigationMenuResolver
 		private ?TaxonomyTermRepository $taxonomyTerms = null,
 		private ?LocalizedPropertyResolver $localizedProperties = null,
 		private ?CacheTag $cacheTag = null,
+		private ?ReleasePreviewContext $releasePreview = null,
 	) {
 	}
 
@@ -66,6 +69,13 @@ final readonly class NavigationMenuResolver
 		$siteId = (int) ($site?->getId() ?? 0);
 		$menu = $this->menus->findBySlugForSite($slug, $siteId);
 		if (!$menu instanceof NavigationMenu) {
+			if (true === $this->releasePreview?->isActive()) {
+				$overlay = $this->releasePreview->getOverlay()?->getNavigationMenuOverlay(null, $slug);
+				if (null !== $overlay) {
+					return $this->resolveStagedOverlayMenu(0, $slug, null, $overlay, $site, $publicOnly, $user);
+				}
+			}
+
 			return null;
 		}
 
@@ -131,6 +141,13 @@ final readonly class NavigationMenuResolver
 				cacheTags: array_keys($tags),
 				isPersonalized: true,
 			);
+		}
+
+		if (true === $this->releasePreview?->isActive()) {
+			$overlay = $this->releasePreview->getOverlay()?->getNavigationMenuOverlay($menuId > 0 ? $menuId : null, $menu->getSlug());
+			if (null !== $overlay) {
+				return $this->resolveStagedOverlayMenu($menuId, (string) $menu->getSlug(), $menu->getLocation(), $overlay, $site, $publicOnly, $user);
+			}
 		}
 
 		$rawItems = $this->items->findByMenu($menuId, (int) $menu->getSiteId());
@@ -1056,5 +1073,53 @@ final readonly class NavigationMenuResolver
 		}
 
 		return implode(' ', array_values(array_unique(array_filter($tokens, static fn (string $t): bool => '' !== $t))));
+	}
+
+	/** @param array<string, mixed> $overlay */
+	private function resolveStagedOverlayMenu(
+		int $menuId,
+		string $slug,
+		?string $location,
+		array $overlay,
+		?Site $site,
+		bool $publicOnly,
+		?User $user,
+	): ResolvedNavigationMenu {
+		$effectiveUser = $publicOnly ? null : $user;
+		$payload = is_array($overlay['payload'] ?? null) ? $overlay['payload'] : [];
+		$name = is_string($payload['name'] ?? null) && '' !== trim($payload['name']) ? trim($payload['name']) : $slug;
+		$loc = is_string($payload['location'] ?? null) ? $payload['location'] : $location;
+
+		if (($publicOnly || null === $effectiveUser) && IntranetSiteConfig::fromSite($site)->isIntranetMode()) {
+			return new ResolvedNavigationMenu(id: $menuId, slug: $slug, name: $name, location: $loc, items: [], cacheTags: [], isPersonalized: true);
+		}
+		if (ContentReleaseItem::OP_DELETE === ($overlay['operation'] ?? null)) {
+			return new ResolvedNavigationMenu(id: $menuId, slug: $slug, name: $name, location: $loc, items: [], cacheTags: [], isPersonalized: false);
+		}
+
+		$items = [];
+		$rawItems = is_array($payload['items'] ?? null) ? $payload['items'] : [];
+		foreach ($rawItems as $idx => $raw) {
+			if (!is_array($raw) || false === ($raw['enabled'] ?? true)) {
+				continue;
+			}
+			$label = is_string($raw['label'] ?? null) ? $raw['label'] : '';
+			$url = is_string($raw['url'] ?? null) ? $raw['url'] : '#';
+			$items[] = new ResolvedNavigationMenuItem(
+				id: is_numeric($raw['id'] ?? null) ? (string) (int) $raw['id'] : (string) ($idx + 1),
+				type: is_string($raw['itemType'] ?? null) ? $raw['itemType'] : NavigationMenuItemType::CUSTOM_URL->value,
+				label: $label,
+				url: $url,
+				openInNewTab: false,
+				rel: '',
+				cssClass: '',
+				icon: null,
+				active: false,
+				activeTrail: false,
+				children: [],
+			);
+		}
+
+		return new ResolvedNavigationMenu(id: $menuId, slug: $slug, name: $name, location: $loc, items: $items, cacheTags: [], isPersonalized: false);
 	}
 }

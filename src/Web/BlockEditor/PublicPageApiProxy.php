@@ -12,6 +12,7 @@ use iikiti\CMS\Async\FiberTaskRunner;
 use iikiti\CMS\Async\Promise;
 use iikiti\CMS\Cache\Tag\EdgeCacheMetadata;
 use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
+use iikiti\CMS\Content\Release\Preview\ReleasePreviewSigner;
 use iikiti\CMS\Filters\InlineAssetMinificationOptions;
 use iikiti\CMS\Profiler\ProfilerTimer;
 use iikiti\CMS\Registry\RouteContextClassifier;
@@ -94,6 +95,12 @@ final readonly class PublicPageApiProxy
 			'X-Forwarded-Proto' => $request->getScheme(),
 			'X-SITE-LOCALE' => $request->getLocale(),
 		];
+		$releasePreviewToken = $request->cookies->get(ReleasePreviewSigner::COOKIE_NAME);
+		$isReleasePreview = is_string($releasePreviewToken) && '' !== $releasePreviewToken;
+		if ($isReleasePreview) {
+			$headers[ReleasePreviewSigner::SPLIT_HEADER_NAME] = $releasePreviewToken;
+			$previewMode = true;
+		}
 		$params = $request->query->get('params', '{}');
 		if (strlen($params) > 16_384) {
 			return new JsonResponse(['message' => 'Fragment parameters are invalid or too large.'], Response::HTTP_BAD_REQUEST);
@@ -158,6 +165,12 @@ final readonly class PublicPageApiProxy
 			'X-Forwarded-Proto' => $request->getScheme(),
 			'X-SITE-LOCALE' => $request->getLocale(),
 		];
+		$releasePreviewToken = $request->cookies->get(ReleasePreviewSigner::COOKIE_NAME);
+		$isReleasePreview = is_string($releasePreviewToken) && '' !== $releasePreviewToken;
+		if ($isReleasePreview) {
+			$headers[ReleasePreviewSigner::SPLIT_HEADER_NAME] = $releasePreviewToken;
+			$previewMode = true;
+		}
 
 		$tokenInfo = ['token' => $guestToken, 'from_session_cache' => false];
 		try {

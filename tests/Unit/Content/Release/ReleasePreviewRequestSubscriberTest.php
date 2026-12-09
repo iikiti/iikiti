@@ -34,13 +34,13 @@ final class ReleasePreviewRequestSubscriberTest extends TestCase
 			$previewCtx,
 			$signer,
 			$links,
-			$this->createStub(ContentReleaseRepository::class),
-			$this->createStub(ContentReleaseItemRepository::class),
+			self::createStub(ContentReleaseRepository::class),
+			self::createStub(ContentReleaseItemRepository::class),
 			new ReleaseItemAdapterRegistry([]),
 		);
 
 		$request = Request::create('/admin/pages', 'GET', [], [ReleasePreviewSigner::COOKIE_NAME => 'anything']);
-		$event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
+		$event = new RequestEvent(self::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
 
 		$subscriber->onKernelRequest($event);
 		self::assertFalse($previewCtx->isActive());
@@ -58,15 +58,15 @@ final class ReleasePreviewRequestSubscriberTest extends TestCase
 			$pubCtx,
 			$previewCtx,
 			$signer,
-			$this->createStub(ContentReleasePreviewLinkRepository::class),
-			$this->createStub(ContentReleaseRepository::class),
-			$this->createStub(ContentReleaseItemRepository::class),
+			self::createStub(ContentReleasePreviewLinkRepository::class),
+			self::createStub(ContentReleaseRepository::class),
+			self::createStub(ContentReleaseItemRepository::class),
 			new ReleaseItemAdapterRegistry([]),
 		);
 
 		$request = Request::create('/landing', 'GET');
 		$request->headers->set(ReleasePreviewSigner::SPLIT_HEADER_NAME, 'bogus.header.value');
-		$event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
+		$event = new RequestEvent(self::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
 
 		$subscriber->onKernelRequest($event);
 		self::assertFalse($previewCtx->isActive());

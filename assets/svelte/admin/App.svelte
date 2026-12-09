@@ -64,6 +64,8 @@
 		WorkflowDefinitions: () => import('./routes/WorkflowDefinitions.svelte'),
 		WorkflowTasks: () => import('./routes/WorkflowTasks.svelte'),
 		EditorialPublishing: () => import('./routes/EditorialPublishing.svelte'),
+		ContentReleases: () => import('./routes/ContentReleases.svelte'),
+		ContentReleaseDetail: () => import('./routes/ContentReleaseDetail.svelte'),
 		SiteGroups: () => import('./routes/SiteGroups.svelte'),
 		AuditLog: () => import('./routes/AuditLog.svelte'),
 		Plugins: () => import('./routes/Plugins.svelte'),

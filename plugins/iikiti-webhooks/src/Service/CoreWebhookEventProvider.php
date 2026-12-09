@@ -21,6 +21,8 @@ final readonly class CoreWebhookEventProvider implements WebhookEventProviderInt
 			new WebhookEventDescriptor('content.unpublished', 'content', 'Content Unpublished', 'Triggered after a publishable object is taken offline.', ['object_type' => 'page', 'object_id' => 42, 'was_scheduled' => false]),
 			new WebhookEventDescriptor('content.archived', 'content', 'Content Archived', 'Triggered after a publishable object is archived.', ['object_type' => 'page', 'object_id' => 42]),
 			new WebhookEventDescriptor('content.scheduled', 'content', 'Content Scheduled', 'Triggered after a publishable object is scheduled for future publication.', ['object_type' => 'page', 'object_id' => 42, 'scheduled_at' => '2026-12-05T12:00:00+00:00']),
+			new WebhookEventDescriptor('content.release.published', 'content', 'Content Release Published', 'Triggered after a Coordinated Content Release bundle is atomically published.', ['release_id' => 12, 'name' => 'Q4 Launch', 'item_count' => 8, 'was_scheduled' => false]),
+			new WebhookEventDescriptor('content.release.rolled_back', 'content', 'Content Release Rolled Back', 'Triggered after a published Coordinated Content Release bundle is atomically rolled back.', ['release_id' => 12, 'name' => 'Q4 Launch', 'item_count' => 8]),
 			new WebhookEventDescriptor('page.paths_changed', 'content', 'Page Paths Changed', 'Triggered when one or more page URL paths change.', ['changes' => [['page_id' => 42, 'old_path' => '/old', 'new_path' => '/new']]]),
 
 			// Digital Assets

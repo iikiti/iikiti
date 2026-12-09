@@ -154,8 +154,9 @@ final readonly class ScheduledReleaseProcessor
 	{
 		try {
 			$execTable = $this->tableNames->resolve('content_release_executions');
+			// Remove the temporary lease row now that ReleasePublisher committed its detailed execution ledger row.
 			$this->entityManager->getConnection()->executeStatement(
-				sprintf("UPDATE %s SET claimed_until = NULL, status = 'succeeded' WHERE id = :id", $execTable),
+				sprintf('DELETE FROM %s WHERE id = :id', $execTable),
 				['id' => $leaseId],
 			);
 		} catch (\Throwable) {

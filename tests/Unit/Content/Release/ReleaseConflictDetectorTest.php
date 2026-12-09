@@ -17,13 +17,13 @@ final class ReleaseConflictDetectorTest extends TestCase
 {
 	public function testFlagsUnavailableAdapterAndFiltersBlockingConflicts(): void
 	{
-		$unavailableAdapter = $this->createStub(ReleaseItemAdapterInterface::class);
+		$unavailableAdapter = self::createStub(ReleaseItemAdapterInterface::class);
 		$unavailableAdapter->method('getAdapterKey')->willReturn('redirect_rule');
 		$unavailableAdapter->method('getSupportedTargetTypes')->willReturn(['redirect_rule']);
 		$unavailableAdapter->method('isAvailableForSite')->willReturn(false);
 
 		$registry = new ReleaseItemAdapterRegistry([$unavailableAdapter]);
-		$itemRepo = $this->createStub(ContentReleaseItemRepository::class);
+		$itemRepo = self::createStub(ContentReleaseItemRepository::class);
 		$detector = new ReleaseConflictDetector($itemRepo, $registry);
 
 		$site = new Site();

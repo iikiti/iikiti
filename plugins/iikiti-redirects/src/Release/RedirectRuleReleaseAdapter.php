@@ -308,7 +308,7 @@ final readonly class RedirectRuleReleaseAdapter implements ReleaseItemAdapterInt
 	private function hashRule(RedirectRule $rule): string
 	{
 		$data = $rule->toArray();
-		unset($data['hitCount'], $data['lastHitAt'], $data['updatedAt']);
+		unset($data['hitCount'], $data['lastHitAt'], $data['createdAt'], $data['updatedAt']);
 
 		return hash('sha256', json_encode($data, \JSON_THROW_ON_ERROR));
 	}
