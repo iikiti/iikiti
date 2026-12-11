@@ -146,6 +146,7 @@ messenger:
     routing:
         'iikiti\CMS\Message\ProcessDigitalAsset': asset_processing
         'iikiti\CMS\Message\ProcessBatchItem': batch_processing
+        'iikiti\CMS\Message\TranslationJobCreatedMessage': batch_processing
         'iikiti\Extension\MediaAv\Message\TranscodeMediaAsset': media_transcoding
         'iikiti\Extension\SemanticSearch\Message\EmbedSearchObject': semantic_search
         'iikiti\Extension\SemanticSearch\Message\BackfillSearchEmbeddings': semantic_search

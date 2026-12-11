@@ -2,6 +2,15 @@
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
 	import { toLocalDateTimeInput, fromLocalDateTimeInput, formatLocalDateTime } from '$lib/publishingDate';
+	import CalendarView from './editorial/CalendarView.svelte';
+	import PlanningBoard from './editorial/PlanningBoard.svelte';
+	import EditorialFilters from './editorial/EditorialFilters.svelte';
+	import {
+		type BoardColumnKey,
+		type CalendarMode,
+		getRangeForView,
+		resolveBoardDropTransition,
+	} from './editorial/calendarMath';
 
 	interface Props {
 		api: ApiClient;
@@ -29,6 +38,9 @@
 		scheduleNextRetryAt: string | null;
 		isHalted: boolean;
 		editorUrl: string | null;
+		locale?: string | null;
+		contentTypeSlug?: string | null;
+		releaseIds?: number[];
 	}
 
 	interface PolicyRow {
@@ -48,22 +60,30 @@
 	}
 
 	let { api }: Props = $props();
-	let activeTab = $state<'scheduled' | 'policies'>('scheduled');
+	let activeTab = $state<'scheduled' | 'calendar' | 'board' | 'policies'>('scheduled');
 	let sites = $state<SiteOption[]>([]);
 	let selectedSiteId = $state('');
 	let scheduledItems = $state<ScheduledItem[]>([]);
 	let policies = $state<PolicyRow[]>([]);
 	let workflows = $state<WorkflowOption[]>([]);
+	let contentTypes = $state<Array<{ slug: string; label: string }>>([]);
+	let releases = $state<Array<{ id: number; name: string; status: string }>>([]);
+	let calendarMode = $state<CalendarMode>('month');
+	let calendarAnchor = $state<Date>(new Date());
 	let loading = $state(true);
 	let busy = $state(false);
 	let error = $state('');
 	let message = $state('');
 
-	// Queue filters
+	// Queue / Calendar / Board shared filters
 	let filterObjectType = $state('');
+	let filterContentType = $state('');
+	let filterLocale = $state('');
+	let filterReleaseId = $state('');
 	let filterStatus = $state('');
 	let filterHalted = $state(false);
 	let filterSearch = $state('');
+	let scheduledLoadSeq = 0;
 
 	// Selection & reschedule modal
 	let selectedKeys = $state<string[]>([]);
@@ -93,17 +113,125 @@
 	}
 
 	async function loadScheduled(): Promise<void> {
+		const seq = ++scheduledLoadSeq;
 		const params = new URLSearchParams();
 		if (selectedSiteId) params.set('siteId', selectedSiteId);
 		if (filterObjectType) params.set('objectType', filterObjectType);
-		if (filterStatus) params.set('status', filterStatus);
+		if (filterContentType) params.set('contentType', filterContentType);
+		if (filterLocale.trim()) params.set('locale', filterLocale.trim());
+		if (filterReleaseId) params.set('releaseId', filterReleaseId);
+		if (activeTab === 'scheduled' && filterStatus) params.set('status', filterStatus);
 		if (filterHalted) params.set('halted', '1');
 		if (filterSearch.trim()) params.set('search', filterSearch.trim());
+		if (activeTab === 'calendar') {
+			const range = getRangeForView(calendarMode, calendarAnchor);
+			params.set('from', range.from);
+			params.set('to', range.to);
+		}
 		const q = params.toString() ? `?${params.toString()}` : '';
-		const response = await api.request(`/content/publishing/scheduled${q}`);
-		scheduledItems = response.items ?? [];
-		const validKeys = new Set(scheduledItems.map(itemKey));
-		selectedKeys = selectedKeys.filter((k) => validKeys.has(k));
+		try {
+			const response = await api.request(`/content/publishing/scheduled${q}`);
+			if (seq !== scheduledLoadSeq) return;
+			error = '';
+			scheduledItems = response.items ?? [];
+			const validKeys = new Set(scheduledItems.map(itemKey));
+			selectedKeys = selectedKeys.filter((k) => validKeys.has(k));
+		} catch (e) {
+			if (seq !== scheduledLoadSeq) return;
+			error = e instanceof Error ? e.message : 'Failed to load scheduled items.';
+		}
+	}
+
+	async function loadFilterOptions(): Promise<void> {
+		const siteQs = selectedSiteId ? `&siteId=${encodeURIComponent(selectedSiteId)}` : '';
+		try {
+			const ctRes = await api.request(`/admin/content-types${selectedSiteId ? `?siteId=${encodeURIComponent(selectedSiteId)}` : ''}`);
+			contentTypes = Array.isArray(ctRes?.items)
+				? ctRes.items.map((c: any) => ({ slug: String(c.slug ?? ''), label: String(c.label ?? c.slug ?? '') })).filter((c: any) => c.slug)
+				: [];
+		} catch {
+			contentTypes = [];
+		}
+		try {
+			const relRes = await api.request(`/content/releases?limit=100${siteQs}`);
+			releases = Array.isArray(relRes?.items)
+				? relRes.items.map((r: any) => ({ id: Number(r.id), name: String(r.name ?? `Release #${r.id}`), status: String(r.status ?? '') }))
+				: [];
+		} catch {
+			releases = [];
+		}
+	}
+
+	async function handleCalendarRescheduleDrop(
+		item: ScheduledItem,
+		kind: 'publish' | 'unpublish',
+		newIso: string,
+	): Promise<void> {
+		if (busy) return;
+		busy = true;
+		error = '';
+		message = '';
+		try {
+			const payload =
+				kind === 'publish'
+					? { publishAt: newIso, unpublishAt: item.unpublishAt }
+					: { publishAt: item.isLive ? null : item.publishAt, unpublishAt: newIso };
+			await api.request(`/content/publishing/${encodeURIComponent(item.objectType)}/${item.objectId}/schedule`, {
+				method: 'POST',
+				body: JSON.stringify(payload),
+			});
+			message = `Rescheduled ${kind} for ${item.title || `${item.objectType}#${item.objectId}`}.`;
+			await loadScheduled();
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Failed to reschedule item.';
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function handleBoardColumnDrop(
+		item: ScheduledItem,
+		fromCol: BoardColumnKey,
+		toCol: BoardColumnKey,
+	): Promise<void> {
+		const action = resolveBoardDropTransition(fromCol, toCol);
+		if (!action) {
+			error = `Moving directly from "${fromCol}" to "${toCol}" is not supported.`;
+			return;
+		}
+		if (action === '__schedule_modal__') {
+			openRescheduleModal([item]);
+			return;
+		}
+		if (busy) return;
+		busy = true;
+		error = '';
+		message = '';
+		try {
+			const statusRes = await api.request(`/content/publishing/${encodeURIComponent(item.objectType)}/${item.objectId}`);
+			const enabled: string[] = Array.isArray(statusRes?.enabledTransitions) ? statusRes.enabledTransitions : [];
+			if (!enabled.includes(action)) {
+				error = `Transition "${action}" is not currently allowed for ${item.title || `${item.objectType}#${item.objectId}`}.`;
+				return;
+			}
+			await api.request(`/content/publishing/${encodeURIComponent(item.objectType)}/${item.objectId}/transitions/${encodeURIComponent(action)}`, {
+				method: 'POST',
+				body: JSON.stringify({}),
+			});
+			message = `Applied "${action}" to ${item.title || `${item.objectType}#${item.objectId}`}.`;
+			await loadScheduled();
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Transition failed.';
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function switchTab(next: 'scheduled' | 'calendar' | 'board' | 'policies'): Promise<void> {
+		activeTab = next;
+		if (next !== 'policies') {
+			await loadScheduled();
+		}
 	}
 
 	async function loadPolicies(): Promise<void> {
@@ -120,7 +248,7 @@
 		loading = true;
 		error = '';
 		try {
-			await Promise.all([loadScheduled(), loadPolicies()]);
+			await Promise.all([loadScheduled(), loadPolicies(), loadFilterOptions()]);
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Failed to load editorial publishing data.';
 		} finally {
@@ -325,7 +453,7 @@
 		</div>
 		<label class="site-picker">
 			<span>Site</span>
-			<select bind:value={selectedSiteId} onchange={refreshAll}>
+			<select bind:value={selectedSiteId} onchange={() => { filterReleaseId = ''; void refreshAll(); }}>
 				{#each sites as site (site.id)}
 					<option value={String(site.id)}>{site.name} ({site.domain})</option>
 				{/each}
@@ -337,42 +465,82 @@
 	{#if message}<div class="alert success">{message}</div>{/if}
 
 	<div class="tabs" role="tablist">
-		<button type="button" role="tab" aria-selected={activeTab === 'scheduled'} class:active={activeTab === 'scheduled'} onclick={() => (activeTab = 'scheduled')}>
+		<button type="button" role="tab" aria-selected={activeTab === 'scheduled'} class:active={activeTab === 'scheduled'} onclick={() => void switchTab('scheduled')}>
 			Scheduled queue ({scheduledItems.length})
 		</button>
-		<button type="button" role="tab" aria-selected={activeTab === 'policies'} class:active={activeTab === 'policies'} onclick={() => (activeTab = 'policies')}>
+		<button type="button" role="tab" aria-selected={activeTab === 'calendar'} class:active={activeTab === 'calendar'} onclick={() => void switchTab('calendar')}>
+			Calendar
+		</button>
+		<button type="button" role="tab" aria-selected={activeTab === 'board'} class:active={activeTab === 'board'} onclick={() => void switchTab('board')}>
+			Planning board
+		</button>
+		<button type="button" role="tab" aria-selected={activeTab === 'policies'} class:active={activeTab === 'policies'} onclick={() => void switchTab('policies')}>
 			Object-type policies ({policies.length})
 		</button>
 	</div>
 
 	{#if loading}
 		<p>Loading…</p>
+	{:else if activeTab === 'calendar'}
+		<EditorialFilters
+			bind:filterObjectType
+			bind:filterContentType
+			bind:filterLocale
+			bind:filterReleaseId
+			bind:filterStatus
+			bind:filterHalted
+			bind:filterSearch
+			showStatusFilter={false}
+			{contentTypes}
+			{releases}
+			onChange={() => void loadScheduled()}
+		/>
+		<CalendarView
+			items={scheduledItems}
+			mode={calendarMode}
+			anchorDate={calendarAnchor}
+			{busy}
+			onNavigate={(next) => { calendarAnchor = next; void loadScheduled(); }}
+			onModeChange={(next) => { calendarMode = next; void loadScheduled(); }}
+			onRescheduleDrop={(item, kind, newIso) => void handleCalendarRescheduleDrop(item, kind, newIso)}
+			onOpenReschedule={(item) => openRescheduleModal([item])}
+		/>
+	{:else if activeTab === 'board'}
+		<EditorialFilters
+			bind:filterObjectType
+			bind:filterContentType
+			bind:filterLocale
+			bind:filterReleaseId
+			bind:filterStatus
+			bind:filterHalted
+			bind:filterSearch
+			showStatusFilter={false}
+			{contentTypes}
+			{releases}
+			onChange={() => void loadScheduled()}
+		/>
+		<PlanningBoard
+			items={scheduledItems}
+			{busy}
+			onColumnDrop={(item, fromCol, toCol) => void handleBoardColumnDrop(item, fromCol, toCol)}
+			onOpenReschedule={(item) => openRescheduleModal([item])}
+			onRetry={(item) => void retryItem(item)}
+			onCancelSchedule={(item) => void cancelSchedule(item, 'all')}
+		/>
 	{:else if activeTab === 'scheduled'}
-		<div class="filter-bar">
-			<select bind:value={filterObjectType} onchange={loadScheduled} aria-label="Filter by object type">
-				<option value="">All types</option>
-				<option value="page">Page</option>
-				<option value="customcontententry">Custom Content Entry</option>
-				<option value="digital_asset">Digital Asset</option>
-				<option value="template">Template</option>
-				<option value="shell">Shell</option>
-				<option value="lexeme">Lexeme</option>
-				<option value="site_home">Site Home</option>
-			</select>
-			<select bind:value={filterStatus} onchange={loadScheduled} aria-label="Filter by state">
-				<option value="">Active &amp; Scheduled</option>
-				<option value="scheduled">Scheduled</option>
-				<option value="pending_unpublish">Published (pending unpublish)</option>
-				<option value="in_review">In Review</option>
-				<option value="approved">Approved</option>
-			</select>
-			<label class="checkbox">
-				<input type="checkbox" bind:checked={filterHalted} onchange={loadScheduled} />
-				Halted only
-			</label>
-			<input type="search" bind:value={filterSearch} placeholder="Search title or ID…" onkeydown={(e) => e.key === 'Enter' && loadScheduled()} />
-			<button type="button" onclick={loadScheduled} disabled={busy}>Refresh</button>
-		</div>
+		<EditorialFilters
+			bind:filterObjectType
+			bind:filterContentType
+			bind:filterLocale
+			bind:filterReleaseId
+			bind:filterStatus
+			bind:filterHalted
+			bind:filterSearch
+			showStatusFilter={true}
+			{contentTypes}
+			{releases}
+			onChange={() => void loadScheduled()}
+		/>
 
 		{#if selectedItems.length > 0}
 			<div class="bulk-bar">

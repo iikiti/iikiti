@@ -11,6 +11,7 @@ use iikiti\CMS\Content\Revision\RevisionState;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Content\ContentPublishingState;
+use iikiti\CMS\Entity\Content\ContentReleaseItem;
 use iikiti\CMS\Entity\ContentRevision;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
@@ -21,11 +22,13 @@ use iikiti\CMS\Entity\Object\Shell;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinitionVersion;
 use iikiti\CMS\Entity\Workflow\WorkflowInstance;
 use iikiti\CMS\Entity\Workflow\WorkflowInstanceEvent;
 use iikiti\CMS\Exception\DigitalAssetPublishBlockedException;
+use iikiti\CMS\Profiler\ProfilerTimer;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Content\ContentPublishingStateRepository;
 use iikiti\CMS\Repository\ContentRevisionRepository;
@@ -47,6 +50,8 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  */
 final readonly class ContentPublishingManager
 {
+	private const LOCALE_FILTER_FETCH_CAP = 1000;
+
 	public function __construct(
 		private EntityManagerInterface $entityManager,
 		private ContentWorkflowSubjectResolver $subjectResolver,
@@ -63,6 +68,7 @@ final readonly class ContentPublishingManager
 		private ?DatabaseTableNameResolver $tableNames = null,
 		private ?DigitalAssetAccessPolicy $assetAccessPolicy = null,
 		private ?LoggerInterface $logger = null,
+		private ?ProfilerTimer $profiler = null,
 	) {
 	}
 
@@ -126,6 +132,26 @@ final readonly class ContentPublishingManager
 		return $this->serializeStatus($subject, $state, $actor);
 	}
 
+	/** @return 'publish'|'write' */
+	public function requiredPermissionForTransition(string $transitionName): string
+	{
+		return in_array($transitionName, ['approve', 'publish_now', 'publish_scheduled', 'schedule', 'reschedule', 'cancel_schedule', 'unpublish', 'unpublish_scheduled', 'archive', 'archive_draft'], true) ?
+			'publish' :
+			'write';
+	}
+
+	/** @param 'publish'|'read'|'write' $action */
+	public function authorizeTarget(string $type, int $id, User $actor, string $action): ContentWorkflowSubject
+	{
+		return $this->resolveAndAuthorize($type, $id, $actor, $action);
+	}
+
+	/** @param list<array{objectType:string,objectId:int}> $items */
+	public function validateBulkItems(array $items): void
+	{
+		$this->assertBulkItemsValid($items);
+	}
+
 	/**
 	 * @param array<string,mixed> $payload
 	 *
@@ -133,9 +159,7 @@ final readonly class ContentPublishingManager
 	 */
 	public function applyTransition(string $type, int $id, string $transitionName, array $payload, User $actor): array
 	{
-		$requiredAction = in_array($transitionName, ['approve', 'publish_now', 'publish_scheduled', 'schedule', 'reschedule', 'cancel_schedule', 'unpublish', 'unpublish_scheduled', 'archive', 'archive_draft'], true) ?
-			'publish' :
-			'write';
+		$requiredAction = $this->requiredPermissionForTransition($transitionName);
 		$subject = $this->resolveAndAuthorize($type, $id, $actor, $requiredAction);
 		$state = $this->synchronizer->getOrCreateState($subject);
 		$this->entityManager->flush();
@@ -520,6 +544,7 @@ final readonly class ContentPublishingManager
 		?bool $halted = null,
 		?string $search = null,
 		int $limit = 100,
+		?ScheduledListCriteria $criteria = null,
 	): array {
 		$boundedLimit = max(1, min(200, $limit));
 		$qb = $this->states->createQueryBuilder('s')->
@@ -610,15 +635,34 @@ final readonly class ContentPublishingManager
 			$qb->andWhere('s.scheduleAttempts < 5');
 		}
 
+		if (null !== $criteria && !$criteria->isEmpty()) {
+			$this->applyScheduledCriteria($qb, $criteria, $effectiveSiteId);
+			if (null !== $criteria->locale) {
+				// Locale lives in an object property, so it is filtered after loading; over-fetch so the limit stays meaningful.
+				$qb->setMaxResults(self::LOCALE_FILTER_FETCH_CAP);
+			}
+		}
+
+		$runQuery = static fn (): array => $qb->getQuery()->getResult();
 		/** @var list<ContentPublishingState> $rows */
-		$rows = $qb->getQuery()->getResult();
+		$rows = null !== $this->profiler ?
+			$this->profiler->measure('iikiti.publishing.list_scheduled', $runQuery, 'publishing') :
+			$runQuery();
 		$metadataByTarget = $this->loadTargetMetadata($rows);
+		$releaseIdsByTarget = $this->loadReleaseIdsByTarget($rows);
+		$localeNeedle = null !== $criteria?->locale ? mb_strtolower($criteria->locale) : null;
 		$searchNeedle = null !== $search && '' !== trim($search) ? mb_strtolower(trim($search)) : null;
 
 		$items = [];
 		foreach ($rows as $row) {
 			$key = $row->getObjectType().':'.$row->getObjectId();
-			$meta = $metadataByTarget[$key] ?? ['title' => null, 'editorUrl' => null];
+			$meta = $metadataByTarget[$key] ?? ['title' => null, 'editorUrl' => null, 'locales' => [], 'defaultLocale' => null, 'contentTypeSlug' => null];
+			if (null !== $localeNeedle && !in_array($localeNeedle, $meta['locales'], true)) {
+				continue;
+			}
+			if (count($items) >= $boundedLimit) {
+				break;
+			}
 			if (null !== $searchNeedle) {
 				$haystack = mb_strtolower(sprintf('%s %s %d', $meta['title'] ?? '', $row->getObjectType(), $row->getObjectId()));
 				if (!str_contains($haystack, $searchNeedle)) {
@@ -634,6 +678,9 @@ final readonly class ContentPublishingManager
 				'siteId' => $row->getSiteId(),
 				'title' => $meta['title'],
 				'editorUrl' => $meta['editorUrl'],
+				'locale' => $meta['defaultLocale'],
+				'contentTypeSlug' => $meta['contentTypeSlug'],
+				'releaseIds' => $releaseIdsByTarget[$key] ?? [],
 				'lifecycleState' => $row->getLifecycleState(),
 				'isLive' => $row->isLive(),
 				'supportsUnpublish' => $supportsUnpublish,
@@ -658,6 +705,11 @@ final readonly class ContentPublishingManager
 				'status' => $normalizedStatus,
 				'halted' => $halted,
 				'search' => $searchNeedle,
+				'from' => $criteria?->from?->format(\DateTimeInterface::ATOM),
+				'to' => $criteria?->to?->format(\DateTimeInterface::ATOM),
+				'contentTypeSlug' => $criteria?->contentTypeSlug,
+				'locale' => $criteria?->locale,
+				'releaseId' => $criteria?->releaseId,
 				'limit' => $boundedLimit,
 			],
 		];
@@ -916,7 +968,7 @@ final readonly class ContentPublishingManager
 	 *
 	 * @param list<ContentPublishingState> $rows
 	 *
-	 * @return array<string, array{title:?string, editorUrl:?string}>
+	 * @return array<string, array{title:?string, editorUrl:?string, locales:list<string>, defaultLocale:?string, contentTypeSlug:?string}>
 	 */
 	private function loadTargetMetadata(array $rows): array
 	{
@@ -924,6 +976,14 @@ final readonly class ContentPublishingManager
 		foreach ($rows as $row) {
 			$idsByType[$row->getObjectType()][] = $row->getObjectId();
 		}
+
+		$allIds = [];
+		foreach ($idsByType as $ids) {
+			foreach ($ids as $id) {
+				$allIds[$id] = $id;
+			}
+		}
+		$localeSettingsByObjectId = $this->loadLocaleSettingsByObjectId(array_values($allIds));
 
 		$result = [];
 		foreach ($idsByType as $objectType => $ids) {
@@ -938,8 +998,146 @@ final readonly class ContentPublishingManager
 					continue;
 				}
 				$id = (int) $entity->getId();
-				$result[$objectType.':'.$id] = $this->extractTitleAndUrl($objectType, $id, $entity);
+				$result[$objectType.':'.$id] = $this->extractTitleAndUrl($objectType, $id, $entity) + $this->extractCalendarMetadata($entity, $localeSettingsByObjectId[$id] ?? null);
 			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Batch-loads `locale_settings` ObjectProperty values in one query to avoid N+1 lazy property loads.
+	 *
+	 * @param list<int> $objectIds
+	 *
+	 * @return array<int,mixed>
+	 */
+	private function loadLocaleSettingsByObjectId(array $objectIds): array
+	{
+		if ([] === $objectIds) {
+			return [];
+		}
+		$rows = $this->entityManager->createQueryBuilder()->
+			select('IDENTITY(p.object) AS objectId, p.value AS value')->
+			from(ObjectProperty::class, 'p')->
+			where('p.name = :propName AND p.object IN (:ids)')->
+			setParameter('propName', 'locale_settings')->
+			setParameter('ids', $objectIds)->
+			getQuery()->
+			getArrayResult();
+
+		$map = [];
+		foreach ($rows as $row) {
+			$map[(int) $row['objectId']] = $row['value'] ?? null;
+		}
+
+		return $map;
+	}
+
+	/**
+	 * Locale match set = the object's default content locale plus its supported content locales (lower-cased).
+	 * Objects that inherit locale settings from the site expose none, so they only match an unfiltered query.
+	 *
+	 * @return array{locales:list<string>, defaultLocale:?string, contentTypeSlug:?string}
+	 */
+	private function extractCalendarMetadata(DbObject $entity, mixed $rawLocaleSettings = null): array
+	{
+		$default = null;
+		$locales = [];
+		if (is_array($rawLocaleSettings)) {
+			$config = is_array($rawLocaleSettings['locales'] ?? null) ? $rawLocaleSettings['locales'] : $rawLocaleSettings;
+			if (is_string($config['default'] ?? null)) {
+				$parsed = \iikiti\CMS\Value\LocaleTag::tryFromString($config['default']);
+				if (null !== $parsed) {
+					$default = $parsed->getTag();
+					$locales[] = mb_strtolower($default);
+				}
+			}
+			if (is_array($config['content'] ?? null)) {
+				foreach ($config['content'] as $rawTag) {
+					if (is_string($rawTag)) {
+						$parsed = \iikiti\CMS\Value\LocaleTag::tryFromString($rawTag);
+						if (null !== $parsed) {
+							$locales[] = mb_strtolower($parsed->getTag());
+						}
+					}
+				}
+			}
+		}
+
+		return [
+			'locales' => array_values(array_unique($locales)),
+			'defaultLocale' => $default,
+			'contentTypeSlug' => $entity instanceof CustomContentEntry ? $entity->getContentTypeSlug() : null,
+		];
+	}
+
+	/**
+	 * Date range, content type and release-bundle filters. Release items are always matched on the
+	 * state row's own site so another site's bundle can never surface items here.
+	 */
+	private function applyScheduledCriteria(\Doctrine\ORM\QueryBuilder $qb, ScheduledListCriteria $criteria, ?int $effectiveSiteId): void
+	{
+		if (null !== $criteria->from && null !== $criteria->to) {
+			$qb->andWhere('((s.publishAt >= :rangeFrom AND s.publishAt <= :rangeTo) OR (s.unpublishAt >= :rangeFrom AND s.unpublishAt <= :rangeTo))')->
+				setParameter('rangeFrom', $criteria->from)->
+				setParameter('rangeTo', $criteria->to);
+		} elseif (null !== $criteria->from) {
+			$qb->andWhere('(s.publishAt >= :rangeFrom OR s.unpublishAt >= :rangeFrom)')->setParameter('rangeFrom', $criteria->from);
+		} elseif (null !== $criteria->to) {
+			$qb->andWhere('(s.publishAt <= :rangeTo OR s.unpublishAt <= :rangeTo)')->setParameter('rangeTo', $criteria->to);
+		}
+		if (null !== $criteria->contentTypeSlug) {
+			$qb->andWhere("s.objectType = 'customcontententry' AND s.objectId IN (SELECT cce.id FROM ".CustomContentEntry::class.' cce WHERE cce.contentTypeSlug = :contentTypeSlug)')->
+				setParameter('contentTypeSlug', $criteria->contentTypeSlug);
+		}
+		if (null !== $criteria->releaseId) {
+			if (null === $effectiveSiteId) {
+				throw new BadRequestHttpException('A siteId is required when filtering by release bundle.');
+			}
+			$qb->andWhere('EXISTS (SELECT 1 FROM '.ContentReleaseItem::class.' cri WHERE cri.releaseId = :releaseId AND cri.siteId = :releaseSiteId AND cri.siteId = s.siteId AND cri.isActive = true AND cri.targetType = s.objectType AND cri.targetId = s.objectId)')->
+				setParameter('releaseId', $criteria->releaseId)->
+				setParameter('releaseSiteId', $effectiveSiteId);
+		}
+	}
+
+	/**
+	 * Active release bundles per target, loaded in one query (no N+1).
+	 *
+	 * @param list<ContentPublishingState> $rows
+	 *
+	 * @return array<string,list<int>>
+	 */
+	private function loadReleaseIdsByTarget(array $rows): array
+	{
+		if ([] === $rows) {
+			return [];
+		}
+		$ids = [];
+		$siteIds = [];
+		foreach ($rows as $row) {
+			$ids[] = $row->getObjectId();
+			$siteIds[] = $row->getSiteId();
+		}
+		$items = $this->entityManager->createQueryBuilder()->
+			select('cri.releaseId AS releaseId, cri.targetType AS targetType, cri.targetId AS targetId, cri.siteId AS siteId')->
+			from(ContentReleaseItem::class, 'cri')->
+			where('cri.isActive = true AND cri.targetId IN (:ids) AND cri.siteId IN (:siteIds)')->
+			setParameter('ids', array_values(array_unique($ids)))->
+			setParameter('siteIds', array_values(array_unique($siteIds)))->
+			getQuery()->getArrayResult();
+
+		$siteByKey = [];
+		foreach ($rows as $row) {
+			$siteByKey[$row->getObjectType().':'.$row->getObjectId()] = $row->getSiteId();
+		}
+		$result = [];
+		foreach ($items as $item) {
+			$key = $item['targetType'].':'.(int) $item['targetId'];
+			if (($siteByKey[$key] ?? null) !== (int) $item['siteId']) {
+				continue;
+			}
+			$result[$key][] = (int) $item['releaseId'];
 		}
 
 		return $result;

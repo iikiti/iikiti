@@ -6,6 +6,7 @@ namespace iikiti\CMS\Workflow\Runtime;
 
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Content\Bulk\BulkOperationContext;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
@@ -47,6 +48,7 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 		private readonly EventDispatcherInterface $eventDispatcher,
 		private readonly ?PluginActivationChecker $activationChecker = null,
 		private readonly ?PluginRegistry $pluginRegistry = null,
+		private readonly ?BulkOperationContext $bulkContext = null,
 	) {
 	}
 
@@ -145,13 +147,28 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 			$instance->setRuntimeContext(null, null);
 		}
 
-		try {
+		if (null !== $this->bulkContext && $this->bulkContext->isActive()) {
 			foreach ($postCommitActions as $postCommitAction) {
-				$postCommitAction->afterCommit();
+				$this->bulkContext->deferPostCommit(static function () use ($postCommitAction): void {
+					try {
+						$postCommitAction->afterCommit();
+					} finally {
+						$postCommitAction->clearPendingPostCommit();
+					}
+				});
+				$this->bulkContext->deferRollback(static function () use ($postCommitAction): void {
+					$postCommitAction->clearPendingPostCommit();
+				});
 			}
-		} finally {
-			foreach ($postCommitActions as $postCommitAction) {
-				$postCommitAction->clearPendingPostCommit();
+		} else {
+			try {
+				foreach ($postCommitActions as $postCommitAction) {
+					$postCommitAction->afterCommit();
+				}
+			} finally {
+				foreach ($postCommitActions as $postCommitAction) {
+					$postCommitAction->clearPendingPostCommit();
+				}
 			}
 		}
 
@@ -349,13 +366,28 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 			$instance->setRuntimeContext(null, null);
 		}
 
-		try {
+		if (null !== $this->bulkContext && $this->bulkContext->isActive()) {
 			foreach ($postCommitActions as $postCommitAction) {
-				$postCommitAction->afterCommit();
+				$this->bulkContext->deferPostCommit(static function () use ($postCommitAction): void {
+					try {
+						$postCommitAction->afterCommit();
+					} finally {
+						$postCommitAction->clearPendingPostCommit();
+					}
+				});
+				$this->bulkContext->deferRollback(static function () use ($postCommitAction): void {
+					$postCommitAction->clearPendingPostCommit();
+				});
 			}
-		} finally {
-			foreach ($postCommitActions as $postCommitAction) {
-				$postCommitAction->clearPendingPostCommit();
+		} else {
+			try {
+				foreach ($postCommitActions as $postCommitAction) {
+					$postCommitAction->afterCommit();
+				}
+			} finally {
+				foreach ($postCommitActions as $postCommitAction) {
+					$postCommitAction->clearPendingPostCommit();
+				}
 			}
 		}
 

@@ -27,14 +27,24 @@ export class RoomCollabClient {
 	private pageHideHandler: (() => void) | null = null;
 	private awareness: awarenessProtocol.Awareness;
 	private readonly tabId = createTabId();
+	private readonly baseUrl: string;
+	private readonly doc: Y.Doc;
+	private readonly api: { post: (url: string, body: unknown) => Promise<any> };
+	private readonly epoch: number;
+	private readonly callbacks: CollabCallbacks;
 
 	constructor(
-		private readonly baseUrl: string,
-		private readonly doc: Y.Doc,
-		private readonly api: { post: (url: string, body: unknown) => Promise<any> },
-		private readonly epoch: number,
-		private readonly callbacks: CollabCallbacks = {},
+		baseUrl: string,
+		doc: Y.Doc,
+		api: { post: (url: string, body: unknown) => Promise<any> },
+		epoch: number,
+		callbacks: CollabCallbacks = {},
 	) {
+		this.baseUrl = baseUrl;
+		this.doc = doc;
+		this.api = api;
+		this.epoch = epoch;
+		this.callbacks = callbacks;
 		this.awareness = new awarenessProtocol.Awareness(this.doc);
 	}
 

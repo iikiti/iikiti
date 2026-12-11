@@ -10,6 +10,7 @@ use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Events;
 use Doctrine\Persistence\ObjectManager;
+use iikiti\CMS\Content\Bulk\BulkOperationContext;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Search\Service\IndexManager;
@@ -42,6 +43,7 @@ class SearchIndexListener implements ResetInterface
 	public function __construct(
 		private readonly IndexManager $indexManager,
 		private readonly LoggerInterface $logger = new NullLogger(),
+		private readonly ?BulkOperationContext $bulkContext = null,
 	) {
 	}
 
@@ -114,6 +116,12 @@ class SearchIndexListener implements ResetInterface
 
 	public function postFlush(PostFlushEventArgs $args): void
 	{
+		if (null !== $this->bulkContext && $this->bulkContext->isActive()) {
+			$this->bulkContext->deferSearchChanges($this->toIndex, $this->toRemove);
+			$this->reset();
+
+			return;
+		}
 		$this->processPending();
 	}
 

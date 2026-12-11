@@ -7,6 +7,7 @@ namespace iikiti\CMS\Controller\Api\Content;
 use Doctrine\ORM\OptimisticLockException;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Publishing\ContentPublishingTypeRegistry;
+use iikiti\CMS\Content\Publishing\ScheduledListCriteria;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Exception\DigitalAssetPublishBlockedException;
@@ -68,9 +69,63 @@ class ContentPublishingController extends AppController
 		$limitParam = $request->query->get('limit', '100');
 		$limit = ctype_digit($limitParam) ? max(1, min(200, (int) $limitParam)) : 100;
 
+		try {
+			$criteria = $this->parseScheduledCriteria($request);
+		} catch (\InvalidArgumentException $e) {
+			return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+		}
+
 		return $this->runGuarded(fn (): JsonResponse => $this->json(
-			$manager->listScheduled($user, $siteId, $objectType, $status, $halted, $search, $limit),
+			$manager->listScheduled($user, $siteId, $objectType, $status, $halted, $search, $limit, $criteria),
 		));
+	}
+
+	/** @throws \InvalidArgumentException on any malformed calendar filter */
+	private function parseScheduledCriteria(Request $request): ?ScheduledListCriteria
+	{
+		$parseDate = static function (mixed $raw, string $name): ?\DateTimeImmutable {
+			if (null === $raw || '' === $raw) {
+				return null;
+			}
+			if (!is_string($raw)) {
+				throw new \InvalidArgumentException(sprintf('%s must be an ISO-8601 datetime.', $name));
+			}
+			try {
+				return new \DateTimeImmutable($raw);
+			} catch (\Exception) {
+				throw new \InvalidArgumentException(sprintf('%s must be an ISO-8601 datetime.', $name));
+			}
+		};
+		$text = static function (mixed $raw): ?string {
+			return is_string($raw) && '' !== trim($raw) ? trim($raw) : null;
+		};
+
+		$locale = $text($request->query->get('locale'));
+		if (null !== $locale) {
+			$locale = \iikiti\CMS\Value\LocaleTag::tryFromString($locale)?->getTag() ?? throw new \InvalidArgumentException('locale must be a valid BCP 47 tag.');
+		}
+		$releaseRaw = $request->query->get('releaseId');
+		$releaseId = null;
+		if (null !== $releaseRaw && '' !== $releaseRaw) {
+			$releaseId = filter_var($releaseRaw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+			if (false === $releaseId) {
+				throw new \InvalidArgumentException('releaseId must be a positive integer.');
+			}
+		}
+		$contentType = $text($request->query->get('contentType'));
+		if (null !== $contentType && 1 !== preg_match('/^[a-z0-9_-]{1,64}$/', $contentType)) {
+			throw new \InvalidArgumentException('contentType must be a valid content type slug.');
+		}
+
+		$criteria = new ScheduledListCriteria(
+			from: $parseDate($request->query->get('from'), 'from'),
+			to: $parseDate($request->query->get('to'), 'to'),
+			contentTypeSlug: $contentType,
+			locale: $locale,
+			releaseId: $releaseId,
+		);
+
+		return $criteria->isEmpty() ? null : $criteria;
 	}
 
 	#[Route('/bulk/schedule', name: 'api_content_publishing_bulk_schedule', methods: ['POST'])]

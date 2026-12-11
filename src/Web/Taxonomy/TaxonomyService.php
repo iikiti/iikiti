@@ -8,6 +8,7 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Content\Bulk\BulkOperationContext;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\LogicalObjectTypeInterface;
@@ -33,6 +34,7 @@ final readonly class TaxonomyService
 		private DatabaseTableNameResolver $tableNames,
 		private ?DatabaseCacheManager $cacheManager = null,
 		private ?RenderedFragmentCache $renderedFragmentCache = null,
+		private ?BulkOperationContext $bulkContext = null,
 	) {
 	}
 
@@ -227,6 +229,12 @@ final readonly class TaxonomyService
 				);
 			}
 		});
+
+		if (null !== $this->bulkContext && $this->bulkContext->isActive()) {
+			$this->bulkContext->deferCacheInvalidation([DbObject::class], true, [], false);
+
+			return;
+		}
 
 		$this->cacheManager?->bumpGeneration(DbObject::class);
 		$this->renderedFragmentCache?->invalidateCmsDependencies();

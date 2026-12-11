@@ -13,7 +13,7 @@ module.exports = function stripTsLoader(source) {
 	}
 
 	return stripTypeScriptTypes(source, {
-		mode: 'transform',
+		mode: 'strip',
 		sourceUrl: this.resourcePath,
 	});
 };

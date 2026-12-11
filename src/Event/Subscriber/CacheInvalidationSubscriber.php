@@ -10,6 +10,7 @@ use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Events;
 use iikiti\CMS\Cache\Edge\CacheTagInvalidationResolver;
 use iikiti\CMS\Cache\Edge\CacheTagInvalidator;
+use iikiti\CMS\Content\Bulk\BulkOperationContext;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\DigitalAssetVariant;
 use iikiti\CMS\Entity\ObjectProperty;
@@ -40,6 +41,7 @@ class CacheInvalidationSubscriber
 		private readonly ?RenderedFragmentCache $renderedFragmentCache = null,
 		private readonly ?CacheTagInvalidationResolver $tagResolver = null,
 		private readonly ?CacheTagInvalidator $tagInvalidator = null,
+		private readonly ?BulkOperationContext $bulkContext = null,
 	) {
 	}
 
@@ -110,6 +112,20 @@ class CacheInvalidationSubscriber
 
 	public function postFlush(PostFlushEventArgs $args): void
 	{
+		if (null !== $this->bulkContext && $this->bulkContext->isActive()) {
+			$this->bulkContext->deferCacheInvalidation(
+				$this->affectedClasses,
+				$this->renderedFragmentsAffected,
+				$this->tagsBySite,
+				$this->fallbackGlobal,
+			);
+			$this->affectedClasses = [];
+			$this->renderedFragmentsAffected = false;
+			$this->tagsBySite = [];
+			$this->fallbackGlobal = false;
+
+			return;
+		}
 		foreach ($this->affectedClasses as $entityClass) {
 			$this->cacheManager->invalidate($entityClass);
 		}

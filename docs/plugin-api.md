@@ -181,3 +181,8 @@ final class Importer
 The request or command as a whole is recorded automatically as a top-level
 event by `AuditRequestListener`, so plugin changes made during a web request
 appear grouped under that request.
+
+
+## Translation Job Providers
+
+Plugins that fulfil translation requests implement `iikiti\CMS\Content\Translation\TranslationJobProviderInterface` (autoconfigured tag `iikiti.translation_job_provider`). Core persists `TranslationJob` records and dispatches `iikiti\CMS\Message\TranslationJobCreatedMessage` after commit. See `docs/bulk-content-operations.md`.

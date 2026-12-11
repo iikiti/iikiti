@@ -64,6 +64,7 @@ class AuditLogEntry
 		'published',
 		'unpublished',
 		'archived',
+		'bulk_content_operation',
 		'lock_takeover',
 		'reusable_block_published',
 		'reusable_block_unpublished',

@@ -218,3 +218,8 @@ and every sub-event step.
 - **Doctrine ORM entities**: `AuditSubscriber` extracts numeric IDs (or non-numeric/composite keys into `context.record_key`) and redacted, size-capped (4 KB) field snapshots/changesets for standalone non-`DbObject` entities. Tables with `TableAuditPolicy::DISABLED` in `TableRegistry` are skipped in O(1).
 - **DBAL `QueryBuilder` writes**: `QueryAuditListener` automatically logs `INSERT`, `UPDATE`, and `DELETE` mutations on auditable registered tables. Inside an open `AuditContext` they buffer as sub-events; outside one they write directly via DBAL without flushing unrelated ORM state.
 - **Explicit table actions**: Call `AuditRecorder::recordTableAction($tableName, $action, $summary, $recordId, $beforeState, $afterState, $details)` for domain-level actions on registered tables.
+
+
+## Bulk Content Operations Audit Action
+
+`bulk_content_operation` is registered in `AuditLogEntry::ACTIONS` and emitted once per bulk batch by `BulkContentOperationService` via `AuditRecorder::record()`. It records the action name, atomic/partial mode, total/succeeded/failed counts, and up to 25 item references (`items_truncated: true` when capped).

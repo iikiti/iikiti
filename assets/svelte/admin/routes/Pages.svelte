@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
 	import PageHeader from '$components/PageHeader.svelte';
+	import BulkContentActionBar from '../components/BulkContentActionBar.svelte';
 
 	interface PageItem {
 		id: number;
@@ -26,7 +27,23 @@
 	let error = $state('');
 	let notice = $state('');
 	let creating = $state<{ title: string; slug: string; parentId: number | null } | null>(null);
+	let selectedIds = $state<number[]>([]);
 	let loadSeq = 0;
+
+	const selectedBulkItems = $derived(
+		items
+			.filter((p) => selectedIds.includes(p.id))
+			.map((p) => ({ objectType: 'page' as const, objectId: p.id, title: p.title })),
+	);
+	const allSelected = $derived(items.length > 0 && items.every((p) => selectedIds.includes(p.id)));
+
+	function toggleSelectAll() {
+		selectedIds = allSelected ? [] : items.map((p) => p.id);
+	}
+
+	function toggleSelect(id: number) {
+		selectedIds = selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id];
+	}
 	let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 	const orderedTree = $derived.by(() => {
@@ -73,6 +90,7 @@
 	}
 
 	function scheduleSearch() {
+		selectedIds = [];
 		if (searchTimer) clearTimeout(searchTimer);
 		searchTimer = setTimeout(() => {
 			void load();
@@ -195,6 +213,7 @@
 		<table class="iikiti-admin-table">
 			<thead>
 				<tr>
+					<th style="width:2rem;"><input type="checkbox" checked={allSelected} onchange={toggleSelectAll} aria-label="Select all pages" /></th>
 					<th>Title</th>
 					<th>Path</th>
 					<th>Status</th>
@@ -205,6 +224,7 @@
 			<tbody>
 				{#each orderedTree as { item, depth } (item.id)}
 					<tr>
+						<td><input type="checkbox" checked={selectedIds.includes(item.id)} onchange={() => toggleSelect(item.id)} aria-label={`Select ${item.title || item.id}`} /></td>
 						<td style="padding-left:{12 + depth * 20}px;">
 							{#if depth > 0}<span style="opacity:0.5;">↳ </span>{/if}
 							<strong>{item.title || '(Untitled)'}</strong>
@@ -229,5 +249,12 @@
 				{/each}
 			</tbody>
 		</table>
+		<BulkContentActionBar
+			{api}
+			selectedItems={selectedBulkItems}
+			{supportedLocales}
+			onClear={() => (selectedIds = [])}
+			onCompleted={() => { selectedIds = []; void load(); }}
+		/>
 	{/if}
 </div>

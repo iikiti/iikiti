@@ -6,6 +6,7 @@ namespace iikiti\CMS\Content\Publishing\Action;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\Bulk\BulkOperationContext;
 use iikiti\CMS\Content\Publishing\ContentPublishingStateSynchronizer;
 use iikiti\CMS\Content\Publishing\ContentWorkflowSubject;
 use iikiti\CMS\Content\Publishing\Event\ContentPublishingEvent;
@@ -57,6 +58,7 @@ final class ContentPublishingActionHandler
 		#[AutowireIterator('iikiti.digital_asset_publish_guard')]
 		private readonly iterable $digitalAssetPublishGuards = [],
 		private readonly ?EventDispatcherInterface $eventDispatcher = null,
+		private readonly ?BulkOperationContext $bulkContext = null,
 	) {
 	}
 
@@ -367,7 +369,7 @@ final class ContentPublishingActionHandler
 
 		$this->synchronizer->syncProjection($subject, $state, $instance);
 		$this->invalidateCaches($subject);
-		$this->searchIndex?->reindexObject($subject->object, $subject->objectType);
+		$this->reindexSubject($subject);
 		if ($subject->object instanceof AbstractDigitalAsset) {
 			$this->eventDispatcher?->dispatch(new DigitalAssetEvent($subject->object), DigitalAssetEvents::UPDATED);
 		}
@@ -428,7 +430,7 @@ final class ContentPublishingActionHandler
 
 		$this->synchronizer->syncProjection($subject, $state, $instance);
 		$this->invalidateCaches($subject);
-		$this->searchIndex?->removeFromIndexes($subject->object, $subject->objectType, $subject->objectId);
+		$this->removeSubjectFromIndex($subject);
 		if ($subject->object instanceof AbstractDigitalAsset) {
 			$this->eventDispatcher?->dispatch(new DigitalAssetEvent($subject->object), DigitalAssetEvents::UPDATED);
 		}
@@ -477,7 +479,7 @@ final class ContentPublishingActionHandler
 		$this->synchronizer->syncProjection($subject, $state, $instance);
 		$this->invalidateCaches($subject);
 		if ($subject->typeDefinition->supportsUnpublish) {
-			$this->searchIndex?->removeFromIndexes($subject->object, $subject->objectType, $subject->objectId);
+			$this->removeSubjectFromIndex($subject);
 		}
 		if ($subject->object instanceof AbstractDigitalAsset) {
 			$this->eventDispatcher?->dispatch(new DigitalAssetEvent($subject->object), DigitalAssetEvents::UPDATED);
@@ -536,8 +538,39 @@ final class ContentPublishingActionHandler
 
 	private function invalidateCaches(ContentWorkflowSubject $subject): void
 	{
+		if (null !== $this->bulkContext && $this->bulkContext->isActive()) {
+			$this->bulkContext->deferCacheInvalidation([$subject->object::class, \iikiti\CMS\Entity\DbObject::class], true, [], false);
+
+			return;
+		}
 		$this->fragmentCache?->invalidateCmsDependencies();
 		$this->dbCache?->invalidate($subject->object::class);
+	}
+
+	private function reindexSubject(ContentWorkflowSubject $subject): void
+	{
+		if (null !== $this->bulkContext && $this->bulkContext->isActive()) {
+			$this->bulkContext->deferSearchChanges(
+				[spl_object_id($subject->object) => ['object' => $subject->object, 'type' => $subject->objectType]],
+				[],
+			);
+
+			return;
+		}
+		$this->searchIndex?->reindexObject($subject->object, $subject->objectType);
+	}
+
+	private function removeSubjectFromIndex(ContentWorkflowSubject $subject): void
+	{
+		if (null !== $this->bulkContext && $this->bulkContext->isActive()) {
+			$this->bulkContext->deferSearchChanges(
+				[],
+				[spl_object_id($subject->object) => ['object' => $subject->object, 'id' => $subject->objectId, 'type' => $subject->objectType]],
+			);
+
+			return;
+		}
+		$this->searchIndex?->removeFromIndexes($subject->object, $subject->objectType, $subject->objectId);
 	}
 
 	private function bumpEpoch(\iikiti\CMS\Entity\DbObject $target): int

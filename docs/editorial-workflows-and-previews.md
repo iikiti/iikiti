@@ -132,3 +132,9 @@ php bin/console iikiti:content:publishing:process-scheduled --limit=50
 php bin/console iikiti:content:preview-links:create page 42 --as-user=1 --mode=scheduled --at="2026-12-01T09:00:00Z" --ttl=86400 --max-views=5
 php bin/console iikiti:content:preview-links:revoke <tokenId> --as-user=1
 ```
+
+
+## Editorial Calendar & Bulk Content Operations
+
+- See `docs/editorial-calendar.md` for the Month/Week/Agenda calendar, Kanban planning board, and `GET /api/content/publishing/scheduled` filter extensions.
+- See `docs/bulk-content-operations.md` for transactional bulk publishing, workflow transitions, taxonomy/author/locale updates, and translation job creation.

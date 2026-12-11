@@ -2,6 +2,7 @@
 	import type { ApiClient } from '$lib/api';
 	import type { AdminScreen } from '$types';
 	import PageHeader from '$components/PageHeader.svelte';
+	import BulkContentActionBar from '../components/BulkContentActionBar.svelte';
 	import RichTextEditor from '../../shared/RichTextEditor.svelte';
 
 	interface EntryItem {
@@ -26,7 +27,23 @@
 	let notice = $state('');
 	let editing = $state<{ id?: number; title: string; slug: string; values: Record<string, unknown> } | null>(null);
 	let jsonDrafts = $state<Record<string, string>>({});
+	let selectedIds = $state<number[]>([]);
 	let loadSeq = 0;
+
+	const selectedBulkItems = $derived(
+		items
+			.filter((e) => selectedIds.includes(e.id))
+			.map((e) => ({ objectType: 'customcontententry' as const, objectId: e.id, title: e.title })),
+	);
+	const allSelected = $derived(items.length > 0 && items.every((e) => selectedIds.includes(e.id)));
+
+	function toggleSelectAll() {
+		selectedIds = allSelected ? [] : items.map((e) => e.id);
+	}
+
+	function toggleSelect(id: number) {
+		selectedIds = selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id];
+	}
 
 	function isPlainObject(val: unknown): val is Record<string, unknown> {
 		return Boolean(val && typeof val === 'object' && !Array.isArray(val));
@@ -326,10 +343,11 @@
 		<p>No entries yet.</p>
 	{:else}
 		<table class="iikiti-admin-table">
-			<thead><tr><th>Title</th><th>Path</th><th>Status</th><th>Actions</th></tr></thead>
+			<thead><tr><th style="width:2rem;"><input type="checkbox" checked={allSelected} onchange={toggleSelectAll} aria-label="Select all entries" /></th><th>Title</th><th>Path</th><th>Status</th><th>Actions</th></tr></thead>
 			<tbody>
 				{#each items as item (item.id)}
 					<tr>
+						<td><input type="checkbox" checked={selectedIds.includes(item.id)} onchange={() => toggleSelect(item.id)} aria-label={`Select ${item.title || item.id}`} /></td>
 						<td><strong>{item.title}</strong></td>
 						<td><code>{item.path ? `/${item.path}` : '—'}</code></td>
 						<td>{item.isPublished ? 'Published' : item.publishState || 'Draft'}</td>
@@ -347,5 +365,11 @@
 				{/each}
 			</tbody>
 		</table>
+		<BulkContentActionBar
+			{api}
+			selectedItems={selectedBulkItems}
+			onClear={() => (selectedIds = [])}
+			onCompleted={() => { selectedIds = []; void load(); }}
+		/>
 	{/if}
 </div>
