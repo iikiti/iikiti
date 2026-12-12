@@ -125,6 +125,17 @@ final class CoreTableProvider implements TableProviderInterface
 			new TableDefinition(name: 'taxonomy_term_slug_registry', label: 'Taxonomy Term Slug Registry', primaryKeyColumns: ['taxonomy_id', 'slug'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'object_taxonomy_terms', label: 'Object Taxonomy Terms', primaryKeyColumns: ['object_id', 'term_id'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'content_type_slug_registry', label: 'Content Type Slug Registry', primaryKeyColumns: ['slug'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'content_type_schema_migrations', label: 'Content Type Schema Migrations', exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(
+				name: 'content_type_schema_migration_values',
+				label: 'Content Type Schema Migration Values',
+				columns: [
+					new TableColumnDefinition(name: 'old_value', type: 'json', sensitive: true),
+					new TableColumnDefinition(name: 'new_value', type: 'json', sensitive: true),
+				],
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				auditPolicy: TableAuditPolicy::DISABLED,
+			),
 			new TableDefinition(name: 'custom_content_route_paths', label: 'Custom Content Route Paths', primaryKeyColumns: ['site_id', 'path'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'navigation_menu_slug_registry', label: 'Navigation Menu Slug Registry', primaryKeyColumns: ['site_id', 'slug'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'navigation_menu_location_registry', label: 'Navigation Menu Location Registry', primaryKeyColumns: ['site_id', 'location'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),

@@ -6,6 +6,7 @@ namespace iikiti\CMS\Web\CustomContent;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Content\SchemaEvolution\SchemaWriteLock;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
@@ -26,6 +27,7 @@ final readonly class CustomContentEntryManager
 		private CustomContentEntryValidator $validator,
 		private DatabaseTableNameResolver $tableNames,
 		private ReservedRoutePrefixRegistry $reservedPrefixes,
+		private ?SchemaWriteLock $schemaWriteLock = null,
 	) {
 	}
 
@@ -60,15 +62,17 @@ final readonly class CustomContentEntryManager
 		}
 
 		if ($existing instanceof CustomContentEntry) {
-			if ('' !== trim($title)) {
-				$existing->setTitle(mb_substr(trim($title), 0, 255));
-			}
-			foreach ($cleanValues as $fieldName => $fieldValue) {
-				if (null !== $fieldValue) {
-					$existing->setProperty($fieldName, $fieldValue);
+			$this->entityManager->getConnection()->transactional(function () use ($existing, $title, $cleanValues): void {
+				if ('' !== trim($title)) {
+					$existing->setTitle(mb_substr(trim($title), 0, 255));
 				}
-			}
-			$this->entityManager->flush();
+				foreach ($cleanValues as $fieldName => $fieldValue) {
+					if (null !== $fieldValue) {
+						$existing->setProperty($fieldName, $fieldValue);
+					}
+				}
+				$this->entityManager->flush();
+			});
 
 			return ['entry' => $existing, 'action' => 'updated'];
 		}
@@ -113,7 +117,8 @@ final readonly class CustomContentEntryManager
 			}
 		}
 
-		$this->entityManager->getConnection()->transactional(function () use ($entry, $path, $siteId): void {
+		$this->entityManager->getConnection()->transactional(function () use ($entry, $path, $siteId, $contentTypeSlug): void {
+			$this->schemaWriteLock?->assertWritable($siteId, $contentTypeSlug);
 			$this->entityManager->persist($entry);
 			$this->entityManager->flush();
 			if (null !== $path) {

@@ -105,21 +105,13 @@ final class BlockUsageIndexer implements BlockUsageIndexInterface
 	 */
 	private function walk(array $nodes, string $contextType, string $contextId, array $counts): array
 	{
-		foreach ($nodes as $node) {
-			/** @var mixed $node */
-			if (!is_array($node)) {
-				continue;
-			}
+		BlockTreeWalker::walk($nodes, static function (array $node) use ($contextType, $contextId, &$counts): void {
 			$type = (string) ($node['type'] ?? '');
 			if ('' !== $type) {
 				$counts[$type]['count'] = ($counts[$type]['count'] ?? 0) + 1;
 				$counts[$type]['usedBy'][$contextType][$contextId] = true;
 			}
-			$children = $node['children'] ?? null;
-			if (is_array($children)) {
-				$counts = $this->walk(array_values($children), $contextType, $contextId, $counts);
-			}
-		}
+		});
 
 		return $counts;
 	}

@@ -20,6 +20,7 @@
 
 	const typeSlug = $derived(String(screen?.config?.typeSlug ?? ''));
 	let contentType = $state<{ label: string; pluralLabel: string; isPublishable?: boolean; fields: Array<Record<string, any>> } | null>(null);
+	let showDeprecated = $state(false);
 	let items = $state<EntryItem[]>([]);
 	let loading = $state(false);
 	let saving = $state(false);
@@ -122,6 +123,7 @@
 		const values = snapValues && typeof snapValues === 'object' ? structuredClone(snapValues) : {};
 		const drafts: Record<string, string> = {};
 		for (const field of contentType?.fields ?? []) {
+			if (field.deprecated) continue;
 			if (field.type === 'json') {
 				drafts[field.name] = values[field.name] !== undefined && values[field.name] !== null
 					? JSON.stringify(values[field.name], null, 2)
@@ -144,6 +146,7 @@
 		notice = '';
 		const payloadValues: Record<string, unknown> = { ...editing.values };
 		for (const field of contentType?.fields ?? []) {
+			if (field.deprecated) continue;
 			if (field.type === 'json') {
 				const raw = (jsonDrafts[field.name] ?? '').trim();
 				if (raw === '') {
@@ -246,10 +249,20 @@
 			{#if !editing.id}
 				<label><span>Slug (optional)</span><input type="text" bind:value={editing.slug} /></label>
 			{/if}
-			{#each contentType?.fields ?? [] as field (field.name)}
-				<div style="display:flex;flex-direction:column;gap:4px;">
-					<label id="cce-{field.name}-label" for="cce-{field.name}">{field.label || field.name}{field.required ? ' *' : ''}</label>
-					{#if field.type === 'boolean'}
+			{#if (contentType?.fields ?? []).some((f) => Boolean(f.deprecated))}
+				<label style="display:flex;align-items:center;gap:6px;font-size:0.9em;opacity:0.85;">
+					<input type="checkbox" bind:checked={showDeprecated} />
+					<span>Show deprecated fields (read-only)</span>
+				</label>
+			{/if}
+			{#each (contentType?.fields ?? []).filter((f) => !f.deprecated || showDeprecated) as field (field.name)}
+				<div style="display:flex;flex-direction:column;gap:4px;{field.deprecated ? 'opacity:0.65;' : ''}">
+					<label id="cce-{field.name}-label" for="cce-{field.name}">
+						{field.label || field.name}{field.required ? ' *' : ''}{field.deprecated ? ' (Deprecated — read-only)' : ''}
+					</label>
+					{#if field.deprecated}
+						<input id="cce-{field.name}" type="text" value={editing.values[field.name] !== null && typeof editing.values[field.name] === 'object' ? JSON.stringify(editing.values[field.name]) : String(editing.values[field.name] ?? '')} disabled readonly />
+					{:else if field.type === 'boolean'}
 						<input id="cce-{field.name}" type="checkbox" checked={Boolean(editing.values[field.name])} onchange={(e) => { if (editing) editing.values[field.name] = (e.currentTarget as HTMLInputElement).checked; }} />
 					{:else if field.type === 'richtext'}
 						<RichTextEditor

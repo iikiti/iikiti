@@ -7,6 +7,8 @@ namespace iikiti\CMS\Controller\Api\Admin;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Content\SchemaEvolution\ContentTypeSchemaEvolutionService;
+use iikiti\CMS\Content\SchemaEvolution\ContentTypeSchemaLockedException;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
@@ -143,6 +145,7 @@ class ContentTypeAdminController extends AppController
 		CustomContentEntryValidator $validator,
 		EntityManagerInterface $entityManager,
 		ObjectPropertyDefinitionRegistry $registry,
+		ContentTypeSchemaEvolutionService $schemaEvolution,
 	): JsonResponse {
 		$user = $this->getUser();
 		$ct = $this->loadReadable($repo, $id);
@@ -156,32 +159,129 @@ class ContentTypeAdminController extends AppController
 			return $this->json(['error' => 'Only global administrators can modify global content types.'], Response::HTTP_FORBIDDEN);
 		}
 
-		$payload = json_decode($request->getContent(), true);
+		$rawBody = $request->getContent();
+		if (strlen($rawBody) > 262_144) {
+			return $this->json(['error' => 'Payload exceeds 256 KiB limit.'], Response::HTTP_BAD_REQUEST);
+		}
+		$payload = json_decode($rawBody, true);
 		if (!is_array($payload)) {
 			return $this->json(['error' => 'Invalid JSON payload'], Response::HTTP_BAD_REQUEST);
 		}
+		$nextLabel = null;
 		if (is_string($payload['label'] ?? null) && '' !== trim($payload['label'])) {
 			$nextLabel = trim($payload['label']);
 			if (mb_strlen($nextLabel) > 128) {
 				return $this->json(['error' => 'Label must be at most 128 characters.'], Response::HTTP_BAD_REQUEST);
 			}
-			$ct->setLabel($nextLabel);
 		}
+		$nextPlural = null;
 		if (is_string($payload['pluralLabel'] ?? null) && '' !== trim($payload['pluralLabel'])) {
 			$nextPlural = trim($payload['pluralLabel']);
 			if (mb_strlen($nextPlural) > 128) {
 				return $this->json(['error' => 'Plural label must be at most 128 characters.'], Response::HTTP_BAD_REQUEST);
 			}
-			$ct->setPluralLabel($nextPlural);
 		}
+
 		if (is_array($payload['fields'] ?? null)) {
+			$rawOperations = is_array($payload['operations'] ?? null) ? $payload['operations'] : [];
 			try {
-				$ct->setFieldSchema($validator->validateAndNormalizeSchema($payload['fields']));
+				$normalizedPreview = $validator->validateAndNormalizeSchema($payload['fields']);
 			} catch (\InvalidArgumentException $e) {
 				return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
 			}
+
+			$schemaActuallyChanged = $normalizedPreview !== $ct->getFieldSchema() || [] !== $rawOperations;
+			if ($schemaActuallyChanged && !is_numeric($payload['expectedSchemaVersion'] ?? null)) {
+				return $this->json([
+					'error' => 'expectedSchemaVersion is required when modifying field_schema.',
+					'code' => 'schema_version_conflict',
+					'currentSchemaVersion' => $ct->getSchemaVersion(),
+				], Response::HTTP_CONFLICT);
+			}
+
+			if (ContentTypeSchemaEvolutionService::containsDestructiveOp($rawOperations)) {
+				if (!$permissionChecker->canAccess($user, 'ContentTypeDefinition', 'delete', $ct)) {
+					return $this->json(['error' => 'Destructive schema operations require delete permission.'], Response::HTTP_FORBIDDEN);
+				}
+				if (!$this->isGranted('IS_AUTHENTICATED_RECENTLY')) {
+					return $this->json(['error' => 'Recent authentication required for destructive schema operations.'], Response::HTTP_FORBIDDEN);
+				}
+			}
+
+			$expectedVersion = is_numeric($payload['expectedSchemaVersion'] ?? null) ?
+				(int) $payload['expectedSchemaVersion'] :
+				$ct->getSchemaVersion();
+			$impactToken = is_string($payload['impactToken'] ?? null) ? $payload['impactToken'] : null;
+
+			try {
+				$result = $schemaEvolution->apply(
+					ct: $ct,
+					rawFields: $payload['fields'],
+					rawOperations: $rawOperations,
+					expectedSchemaVersion: $expectedVersion,
+					impactToken: $impactToken,
+					actorId: (int) ($user->getId() ?? 0),
+					actorType: 'user',
+				);
+			} catch (\InvalidArgumentException $e) {
+				return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+			} catch (\DomainException $e) {
+				return $this->json(['error' => $e->getMessage(), 'code' => 'schema_version_conflict'], Response::HTTP_CONFLICT);
+			} catch (ContentTypeSchemaLockedException $e) {
+				return $this->json(['error' => $e->getMessage(), 'code' => 'schema_locked', 'activeRunId' => $e->activeRunId], Response::HTTP_LOCKED);
+			}
+
+			if ('confirmation_required' === $result['mode'] && isset($result['report'])) {
+				return $this->json([
+					'error' => 'Schema change requires impact confirmation.',
+					'code' => 'schema_impact_confirmation_required',
+					'report' => $result['report']->toArray(),
+				], Response::HTTP_CONFLICT);
+			}
+
+			if ('batch' === $result['mode']) {
+				if (null !== $nextLabel || null !== $nextPlural) {
+					if (null !== $nextLabel) {
+						$ct->setLabel($nextLabel);
+					}
+					if (null !== $nextPlural) {
+						$ct->setPluralLabel($nextPlural);
+					}
+					$entityManager->flush();
+				}
+
+				return $this->json([
+					'status' => 'queued',
+					'runId' => $result['runId'] ?? null,
+					'batchJobId' => $result['batchJobId'] ?? null,
+				], Response::HTTP_ACCEPTED);
+			}
+
+			$reloaded = $this->loadReadable($repo, $id) ?? $ct;
+			if (null !== $nextLabel || null !== $nextPlural) {
+				if (null !== $nextLabel) {
+					$reloaded->setLabel($nextLabel);
+				}
+				if (null !== $nextPlural) {
+					$reloaded->setPluralLabel($nextPlural);
+				}
+				$entityManager->flush();
+				$registry->reset();
+			}
+			$data = $this->serialize($reloaded);
+			if (isset($result['run'])) {
+				$data['migration'] = $result['run'];
+			}
+
+			return $this->json($data);
 		}
-		$ct->setSchemaVersion($ct->getSchemaVersion() + 1);
+
+		if (null !== $nextLabel) {
+			$ct->setLabel($nextLabel);
+		}
+		if (null !== $nextPlural) {
+			$ct->setPluralLabel($nextPlural);
+		}
 		$entityManager->flush();
 		$registry->reset();
 

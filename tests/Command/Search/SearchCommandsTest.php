@@ -94,8 +94,9 @@ final class SearchCommandsTest extends TestCase
 			['GET', 'https://api.example.test/api/admin/search/indexes'],
 			['POST', 'https://api.example.test/api/admin/search/indexes/9/create'],
 		], $requests);
-		self::assertSame(1, substr_count($tester->getDisplay(), 'Failed to create index:'));
-		self::assertStringContainsString('database unavailable', $tester->getDisplay());
+		$display = (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
+		self::assertSame(1, substr_count($display, 'Failed to create index:'));
+		self::assertStringContainsString('database unavailable', $display);
 	}
 
 	public function testConfigInitUsesItsDedicatedBusinessAction(): void
@@ -115,7 +116,8 @@ final class SearchCommandsTest extends TestCase
 			['GET', 'https://api.example.test/api/admin/search/indexes'],
 			['POST', 'https://api.example.test/api/admin/search/config/init'],
 		], $requests);
-		self::assertStringContainsString('Default search configurations created successfully.', $tester->getDisplay());
+		$display = (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
+		self::assertStringContainsString('Default search configurations created successfully.', $display);
 	}
 
 	public function testConfigInitCancellationDoesNotCallItsMutationEndpoint(): void

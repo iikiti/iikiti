@@ -116,7 +116,7 @@ final class MakeCommandTest extends TestCase
 		], ['interactive' => false]);
 
 		self::assertSame(Command::SUCCESS, $exitCode, $tester->getDisplay());
-		$display = $tester->getDisplay();
+		$display = (string) preg_replace('/\s+/', ' ', (string) preg_replace('/\r?\n\s*!\s*/', ' ', $tester->getDisplay()));
 		self::assertStringContainsString('implied contract stub', $display);
 		self::assertStringContainsString('admin', $display);
 		self::assertStringContainsString('composer dump-autoload', $display);
@@ -164,8 +164,9 @@ final class MakeCommandTest extends TestCase
 		], ['interactive' => false]);
 
 		self::assertSame(Command::SUCCESS, $exitCode, $tester->getDisplay());
-		self::assertStringContainsString('No files were written', $tester->getDisplay());
-		self::assertStringContainsString('plugins/iikiti-cmd-dry/plugin.json', $tester->getDisplay());
+		$display = (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
+		self::assertStringContainsString('No files were written', $display);
+		self::assertStringContainsString('plugins/iikiti-cmd-dry/plugin.json', $display);
 		self::assertDirectoryDoesNotExist($this->tempDir.'/plugins/iikiti-cmd-dry');
 		self::assertDirectoryDoesNotExist($this->tempDir.'/tests/Plugin/CmdDry');
 		self::assertSame($composerBefore, file_get_contents($this->tempDir.'/composer.json'));

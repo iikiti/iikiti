@@ -96,11 +96,21 @@ final readonly class CustomContentEntryValidator
 				throw new \InvalidArgumentException(sprintf('Field "%s" cannot be searchable or sortable when localized is false.', $name));
 			}
 
+			$deprecated = (bool) ($field['deprecated'] ?? false);
+			$deprecatedInVersion = null;
+			if ($deprecated && is_numeric($field['deprecatedInVersion'] ?? null)) {
+				$parsedVersion = (int) $field['deprecatedInVersion'];
+				if ($parsedVersion > 0) {
+					$deprecatedInVersion = $parsedVersion;
+				}
+			}
+			$required = $deprecated ? false : (bool) ($field['required'] ?? false);
+
 			$normalized[] = [
 				'name' => $name,
 				'label' => trim((string) ($field['label'] ?? ucfirst($name))),
 				'type' => $type,
-				'required' => (bool) ($field['required'] ?? false),
+				'required' => $required,
 				'localized' => $localized,
 				'searchable' => $searchable,
 				'filterable' => (bool) ($field['filterable'] ?? false),
@@ -109,6 +119,8 @@ final readonly class CustomContentEntryValidator
 				'pattern' => $pattern,
 				'min' => is_numeric($field['min'] ?? null) ? (float) $field['min'] : null,
 				'max' => is_numeric($field['max'] ?? null) ? (float) $field['max'] : null,
+				'deprecated' => $deprecated,
+				'deprecatedInVersion' => $deprecatedInVersion,
 			];
 		}
 
@@ -129,6 +141,9 @@ final readonly class CustomContentEntryValidator
 
 		$clean = [];
 		foreach ($definition->getFieldSchema() as $field) {
+			if ((bool) ($field['deprecated'] ?? false)) {
+				continue;
+			}
 			$name = (string) ($field['name'] ?? '');
 			$type = (string) ($field['type'] ?? 'text');
 			$required = (bool) ($field['required'] ?? false);
@@ -149,6 +164,75 @@ final readonly class CustomContentEntryValidator
 		}
 
 		return $clean;
+	}
+
+	/**
+	 * Validates and coerces a single field value against a normalized field definition.
+	 *
+	 * @param array<string, mixed> $field
+	 */
+	public function validateFieldValue(array $field, mixed $value, int $siteId, ?string $defaultLocale = null, bool $skipReferenceDbCheck = false): mixed
+	{
+		$name = (string) ($field['name'] ?? '');
+		$type = (string) ($field['type'] ?? 'text');
+		$required = (bool) ($field['required'] ?? false);
+
+		if ($required && (null === $value || '' === $value || [] === $value)) {
+			throw new \InvalidArgumentException(sprintf('Field "%s" is required.', $name));
+		}
+		if (null === $value || (!$required && '' === $value && in_array($type, ['number', 'email', 'url', 'date', 'datetime', 'select'], true))) {
+			return null;
+		}
+
+		if ((bool) ($field['localized'] ?? false) && !is_array($value) && null !== $defaultLocale && '' !== $defaultLocale) {
+			$value = [$defaultLocale => $value];
+		}
+
+		return $this->coerceAndValidateField($field, $type, $value, $required, $skipReferenceDbCheck ? null : $siteId);
+	}
+
+	/**
+	 * Batch-validates reference IDs (media, relation, taxonomy) grouped by siteId
+	 * in one SQL query per (siteId, type).
+	 *
+	 * @param array<int, list<int>> $idsBySite
+	 *
+	 * @return array<int, list<int>> Invalid/missing IDs keyed by siteId
+	 */
+	public function assertReferenceIdsInSites(string $type, array $idsBySite): array
+	{
+		if (null === $this->connection || null === $this->tableNames || !in_array($type, ['media', 'relation', 'taxonomy'], true)) {
+			return [];
+		}
+
+		$table = $this->tableNames->resolve('object_lookup');
+		$typeClause = match ($type) {
+			'taxonomy' => " AND LOWER(type) = 'taxonomyterm'",
+			'media' => " AND LOWER(type) IN ('uploadeddigitalasset', 'externaldigitalasset')",
+			default => '',
+		};
+
+		$failures = [];
+		foreach ($idsBySite as $siteId => $ids) {
+			$unique = array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0)));
+			if ([] === $unique) {
+				continue;
+			}
+			$placeholders = implode(',', array_fill(0, count($unique), '?'));
+			$params = $unique;
+			$params[] = $siteId;
+			$foundRaw = $this->connection->fetchFirstColumn(
+				sprintf('SELECT DISTINCT id FROM %s WHERE id IN (%s) AND (site_id = ? OR site_id = 0)%s', $table, $placeholders, $typeClause),
+				$params,
+			);
+			$found = array_map(static fn (mixed $v): int => (int) $v, $foundRaw);
+			$missing = array_values(array_diff($unique, $found));
+			if ([] !== $missing) {
+				$failures[$siteId] = $missing;
+			}
+		}
+
+		return $failures;
 	}
 
 	private function assertSafeRegex(string $pattern): void

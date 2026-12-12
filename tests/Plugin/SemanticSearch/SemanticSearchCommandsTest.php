@@ -122,11 +122,11 @@ final class SemanticSearchCommandsTest extends TestCase
 		$pruneCmd = new EmbeddingsPruneCommand($em, $tableNames, $resolver, $schemaManager, $sqlHelper);
 		$pruneTester = new CommandTester($pruneCmd);
 		self::assertSame(Command::SUCCESS, $pruneTester->execute([]));
-		self::assertStringContainsString('Pruned 3 orphaned row(s) and 0 stale-model row(s)', $pruneTester->getDisplay());
+		self::assertStringContainsString('Pruned 3 orphaned row(s) and 0 stale-model row(s)', (string) preg_replace('/\s+/', ' ', $pruneTester->getDisplay()));
 
 		// Cover --all-models prune branch
 		self::assertSame(Command::SUCCESS, $pruneTester->execute(['--all-models' => true]));
-		self::assertStringContainsString('Pruned 3 orphaned row(s) and 3 stale-model row(s)', $pruneTester->getDisplay());
+		self::assertStringContainsString('Pruned 3 orphaned row(s) and 3 stale-model row(s)', (string) preg_replace('/\s+/', ' ', $pruneTester->getDisplay()));
 
 		// Cover --sync backfill branch (composite keyset SQL + ParameterType::INTEGER + outcome summary)
 		$syncQueries = [];

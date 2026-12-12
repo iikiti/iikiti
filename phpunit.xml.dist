@@ -26,6 +26,8 @@
         <server name="WIDGET_FRAGMENT_HMAC_KEY" value="d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3c=" force="true" />
         <server name="PREVIEW_SIGNING_SECRET" value="test-preview-signing-secret-at-least-32-bytes" force="true" />
         <server name="SHELL_VERBOSITY" value="-1" />
+        <env name="COLUMNS" value="120" force="true" />
+        <server name="COLUMNS" value="120" force="true" />
         <server name="SYMFONY_DEPRECATIONS_HELPER" value="999999" />
         <server name="KERNEL_CLASS" value="iikiti\CMS\Kernel" />
     </php>
