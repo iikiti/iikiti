@@ -29,11 +29,16 @@ final readonly class SchemaDiffCalculator
 		int $currentVersion,
 		array $operations = [],
 		array $orphanCounts = [],
+		int $gracePeriodDays = 0,
+		?\DateTimeImmutable $now = null,
 	): array {
 		$currentByName = $this->indexByName($currentSchema);
 		$proposedByName = $this->indexByName($proposedSchema);
 		$opsByField = [];
 		$renameTargets = [];
+		$legacyShadowNames = [];
+		$clockNow = $now ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+
 		foreach ($operations as $op) {
 			$opsByField[$op->field] = $op;
 			if (FieldMigrationOperation::TYPE_RENAME === $op->type && null !== $op->to) {
@@ -41,6 +46,16 @@ final readonly class SchemaDiffCalculator
 					throw new \InvalidArgumentException(sprintf('Multiple rename operations target "%s".', $op->to));
 				}
 				$renameTargets[$op->to] = $op;
+			}
+			if (FieldMigrationOperation::TYPE_COERCE === $op->type && FieldMigrationOperation::ON_FAILURE_KEEP === $op->onFailure) {
+				$legacyName = FieldMigrationOperation::legacyFieldNameFor($op->field);
+				if (isset($legacyShadowNames[$legacyName])) {
+					throw new \InvalidArgumentException(sprintf('Multiple onFailure=keep operations collide on legacy field "%s".', $legacyName));
+				}
+				$legacyShadowNames[$legacyName] = $op->field;
+				if (isset($currentByName[$legacyName]) || ($orphanCounts[$legacyName] ?? 0) > 0) {
+					throw new \InvalidArgumentException(sprintf('Legacy shadow field "%s" already exists in schema or orphan data.', $legacyName));
+				}
 			}
 		}
 
@@ -82,12 +97,27 @@ final readonly class SchemaDiffCalculator
 				if (!$deprecated || null === $deprecatedIn || $deprecatedIn >= $nextVersion) {
 					throw new \InvalidArgumentException(sprintf('Field "%s" must be marked deprecated in an earlier schema version before it can be dropped.', $op->field));
 				}
+				if ($gracePeriodDays > 0 && !$op->bypassGracePeriod) {
+					$deprecatedAtRaw = is_string($cur['deprecatedAt'] ?? null) ? $cur['deprecatedAt'] : null;
+					if (null === $deprecatedAtRaw || '' === $deprecatedAtRaw) {
+						throw new \InvalidArgumentException(sprintf('Field "%s" has no deprecatedAt timestamp; cannot verify %d-day grace period without bypassGracePeriod=true.', $op->field, $gracePeriodDays));
+					}
+					try {
+						$deprecatedAt = new \DateTimeImmutable($deprecatedAtRaw);
+					} catch (\Throwable) {
+						throw new \InvalidArgumentException(sprintf('Field "%s" has an invalid deprecatedAt timestamp.', $op->field));
+					}
+					$eligibleAt = $deprecatedAt->modify(sprintf('+%d days', $gracePeriodDays));
+					if ($clockNow < $eligibleAt) {
+						throw new \InvalidArgumentException(sprintf('Field "%s" is still within the %d-day deprecation grace period (eligible after %s).', $op->field, $gracePeriodDays, $eligibleAt->format(\DateTimeInterface::ATOM)));
+					}
+				}
 				$changes[] = new FieldChange(
 					field: $op->field,
 					kind: 'drop',
 					severity: FieldChange::SEVERITY_BREAKING,
 					summary: sprintf('Drop deprecated field "%s".', $op->field),
-					details: ['deprecatedInVersion' => $deprecatedIn],
+					details: ['deprecatedInVersion' => $deprecatedIn, 'bypassGracePeriod' => $op->bypassGracePeriod],
 				);
 			} elseif (FieldMigrationOperation::TYPE_DEPRECATE === $op->type) {
 				if (!isset($currentByName[$op->field]) || !isset($proposedByName[$op->field])) {
@@ -161,12 +191,16 @@ final readonly class SchemaDiffCalculator
 			$curLoc = (bool) ($curField['localized'] ?? false);
 			$newLoc = (bool) ($newField['localized'] ?? false);
 
-			if ($curType !== $newType || $curLoc !== $newLoc) {
-				if (null === $op || FieldMigrationOperation::TYPE_COERCE !== $op->type) {
+			$isExplicitCoerce = null !== $op && FieldMigrationOperation::TYPE_COERCE === $op->type;
+			if ($curType !== $newType || $curLoc !== $newLoc || $isExplicitCoerce) {
+				if (!$isExplicitCoerce) {
 					throw new \InvalidArgumentException(sprintf('Changing type or localization on field "%s" requires an explicit "coerce" operation.', $name));
 				}
 				if ($op->toType !== $newType) {
 					throw new \InvalidArgumentException(sprintf('Coerce operation toType "%s" does not match proposed type "%s" for field "%s".', (string) $op->toType, $newType, $name));
+				}
+				if (FieldMigrationOperation::ON_FAILURE_KEEP === $op->onFailure && (bool) ($newField['required'] ?? false) && null === $op->value) {
+					throw new \InvalidArgumentException(sprintf('Coerce operation with onFailure=keep on required field "%s" requires a defaultValue.', $name));
 				}
 				if (!$this->coercer->isSupported($curType, $newType, $curLoc, $newLoc)) {
 					throw new \InvalidArgumentException(sprintf('Unsupported coercion from "%s" (localized=%s) to "%s" (localized=%s) on field "%s".', $curType, $curLoc ? 'true' : 'false', $newType, $newLoc ? 'true' : 'false', $name));

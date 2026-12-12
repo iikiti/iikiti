@@ -8,9 +8,13 @@ use Doctrine\DBAL\Connection;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Batch\BatchManager;
 use iikiti\CMS\Batch\BatchMessage;
+use iikiti\CMS\Content\SchemaEvolution\Reference\SchemaReferenceProviderInterface;
+use iikiti\CMS\Content\SchemaEvolution\Reference\SchemaReferenceRewriterInterface;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Web\CustomContent\CustomContentEntryValidator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
  * API-first facade for ContentTypeDefinition schema evolution:
@@ -19,6 +23,9 @@ use iikiti\CMS\Web\CustomContent\CustomContentEntryValidator;
  */
 final readonly class ContentTypeSchemaEvolutionService
 {
+	/**
+	 * @param iterable<SchemaReferenceProviderInterface> $referenceProviders
+	 */
 	public function __construct(
 		private Connection $connection,
 		private DatabaseTableNameResolver $tableNames,
@@ -29,6 +36,8 @@ final readonly class ContentTypeSchemaEvolutionService
 		private SchemaWriteLock $writeLock,
 		private ?BatchManager $batchManager = null,
 		private ?AuditRecorder $auditRecorder = null,
+		#[AutowireIterator('iikiti.content_schema.reference_provider')]
+		private iterable $referenceProviders = [],
 	) {
 	}
 
@@ -42,15 +51,19 @@ final readonly class ContentTypeSchemaEvolutionService
 		array $rawOperations,
 		int $userId,
 		?int $expectedSchemaVersion = null,
+		string $rewriteReferences = SchemaReferenceRewriterInterface::MODE_NONE,
 	): SchemaImpactReport {
 		if (null !== $expectedSchemaVersion && $expectedSchemaVersion !== $ct->getSchemaVersion()) {
 			throw new \DomainException(sprintf('schema_version_conflict: expected v%d, current is v%d.', $expectedSchemaVersion, $ct->getSchemaVersion()));
 		}
+		if (!in_array($rewriteReferences, SchemaReferenceRewriterInterface::MODES, true)) {
+			throw new \InvalidArgumentException(sprintf('Unsupported rewriteReferences mode "%s".', $rewriteReferences));
+		}
 
-		$normalizedFields = $this->applyDeprecationVersions($ct, $this->validator->validateAndNormalizeSchema($rawFields));
 		$operations = FieldMigrationOperation::parseList($rawOperations);
+		$normalizedFields = $this->appendLegacyShadowFields($ct, $this->applyDeprecationVersions($ct, $this->validator->validateAndNormalizeSchema($rawFields)), $operations);
 
-		return $this->analyzer->analyze($ct, $normalizedFields, $operations, $userId);
+		return $this->analyzer->analyze($ct, $normalizedFields, $operations, $userId, null, $rewriteReferences);
 	}
 
 	/**
@@ -75,9 +88,14 @@ final readonly class ContentTypeSchemaEvolutionService
 		?string $impactToken,
 		int $actorId,
 		string $actorType = 'user',
+		string $rewriteReferences = SchemaReferenceRewriterInterface::MODE_NONE,
+		?User $actorUser = null,
 	): array {
 		if ($expectedSchemaVersion !== $ct->getSchemaVersion()) {
 			throw new \DomainException(sprintf('schema_version_conflict: expected v%d, current is v%d.', $expectedSchemaVersion, $ct->getSchemaVersion()));
+		}
+		if (!in_array($rewriteReferences, SchemaReferenceRewriterInterface::MODES, true)) {
+			throw new \InvalidArgumentException(sprintf('Unsupported rewriteReferences mode "%s".', $rewriteReferences));
 		}
 
 		$activeRunId = $this->writeLock->findActiveRunIdForContentType((int) $ct->getId());
@@ -85,14 +103,14 @@ final readonly class ContentTypeSchemaEvolutionService
 			throw new ContentTypeSchemaLockedException($ct->getSlug(), $activeRunId);
 		}
 
-		$normalizedFields = $this->applyDeprecationVersions($ct, $this->validator->validateAndNormalizeSchema($rawFields));
 		$operations = FieldMigrationOperation::parseList($rawOperations);
+		$normalizedFields = $this->appendLegacyShadowFields($ct, $this->applyDeprecationVersions($ct, $this->validator->validateAndNormalizeSchema($rawFields)), $operations);
 
 		if ($normalizedFields === $ct->getFieldSchema() && [] === $operations) {
 			return ['mode' => 'noop'];
 		}
 
-		$report = $this->analyzer->analyze($ct, $normalizedFields, $operations, $actorId);
+		$report = $this->analyzer->analyze($ct, $normalizedFields, $operations, $actorId, null, $rewriteReferences);
 
 		if ($report->requiresConfirmation) {
 			$valid = null !== $impactToken && '' !== $impactToken && $this->tokenSigner->verify(
@@ -103,6 +121,7 @@ final readonly class ContentTypeSchemaEvolutionService
 				normalizedSchema: $normalizedFields,
 				operations: $operations,
 				userId: $actorId,
+				rewriteReferences: $rewriteReferences,
 			);
 			if (!$valid) {
 				return [
@@ -157,6 +176,7 @@ final readonly class ContentTypeSchemaEvolutionService
 					'totalEntries' => count($allEntryIds),
 					'actorId' => $actorId,
 					'actorType' => $actorType,
+					'rewriteReferences' => $rewriteReferences,
 				],
 				sprintf('Finalize schema migration #%d', $runId),
 				sprintf('ct-schema:%d:finalize', $runId),
@@ -174,6 +194,7 @@ final readonly class ContentTypeSchemaEvolutionService
 				['jobId' => $batchJobId, 'runId' => $runId],
 			);
 
+			$bypassedGrace = $this->hasActiveBypassGracePeriod($operations);
 			$this->auditRecorder?->record(
 				summary: sprintf('Queued schema migration #%d for "%s" (v%d → v%d).', $runId, $ct->getSlug(), $fromVersion, $toVersion),
 				action: 'updated',
@@ -185,6 +206,8 @@ final readonly class ContentTypeSchemaEvolutionService
 					'fromVersion' => $fromVersion,
 					'toVersion' => $toVersion,
 					'changeCount' => count($report->changes),
+					'bypassedGracePeriod' => $bypassedGrace,
+					'rewriteReferences' => $rewriteReferences,
 				],
 				siteId: (int) $ct->getSiteId(),
 				actorType: $actorType,
@@ -198,6 +221,20 @@ final readonly class ContentTypeSchemaEvolutionService
 		}
 
 		$run = $this->executor->executeSync($ct, $normalizedFields, $operations, $actorId, $actorType);
+
+		// Post-finalize opt-in reference rewriting (blocks + Forms mappings).
+		if (SchemaReferenceRewriterInterface::MODE_NONE !== $rewriteReferences) {
+			$rewriteResults = [];
+			$runId = (int) ($run['runId'] ?? 0);
+			foreach ($this->referenceProviders as $provider) {
+				if ($provider instanceof SchemaReferenceRewriterInterface) {
+					$rewriteResults[$provider->getKey()] = $provider->rewriteReferences($ct, $operations, $rewriteReferences, $actorUser, $runId);
+				}
+			}
+			$run['rewriteResults'] = $rewriteResults;
+		}
+
+		$bypassedGrace = $this->hasActiveBypassGracePeriod($operations);
 		$this->auditRecorder?->record(
 			summary: sprintf('Updated schema for content type "%s" (v%d → v%d).', $ct->getSlug(), $fromVersion, $toVersion),
 			action: 'updated',
@@ -208,6 +245,8 @@ final readonly class ContentTypeSchemaEvolutionService
 				'toVersion' => $toVersion,
 				'changeCount' => count($report->changes),
 				'changeKinds' => array_map(static fn (FieldChange $c): string => $c->kind, $report->changes),
+				'bypassedGracePeriod' => $bypassedGrace,
+				'rewriteReferences' => $rewriteReferences,
 			],
 			siteId: (int) $ct->getSiteId(),
 			actorType: $actorType,
@@ -356,7 +395,21 @@ final readonly class ContentTypeSchemaEvolutionService
 	}
 
 	/**
-	 * Stamps `deprecatedInVersion` on newly deprecated fields with the next schema version.
+	 * @param array<int|string, mixed> $rawOperations
+	 */
+	public static function containsBypassGracePeriodOp(array $rawOperations): bool
+	{
+		foreach ($rawOperations as $op) {
+			if (is_array($op) && (bool) ($op['bypassGracePeriod'] ?? false)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Stamps `deprecatedInVersion` and `deprecatedAt` on newly deprecated fields.
 	 *
 	 * @param list<array<string, mixed>> $proposed
 	 *
@@ -369,6 +422,7 @@ final readonly class ContentTypeSchemaEvolutionService
 			$currentByName[(string) $f['name']] = $f;
 		}
 		$nextVersion = $ct->getSchemaVersion() + 1;
+		$nowIso = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM);
 
 		foreach ($proposed as $idx => $field) {
 			$name = (string) ($field['name'] ?? '');
@@ -376,13 +430,87 @@ final readonly class ContentTypeSchemaEvolutionService
 			if ($isDep) {
 				$prevDep = (bool) ($currentByName[$name]['deprecated'] ?? false);
 				$prevVer = $currentByName[$name]['deprecatedInVersion'] ?? null;
+				$prevAt = $currentByName[$name]['deprecatedAt'] ?? null;
 				$proposed[$idx]['deprecatedInVersion'] = $prevDep && is_numeric($prevVer) ? (int) $prevVer : $nextVersion;
+				$proposed[$idx]['deprecatedAt'] = $prevDep && is_string($prevAt) && '' !== $prevAt ? $prevAt : $nowIso;
 			} else {
 				$proposed[$idx]['deprecatedInVersion'] = null;
+				$proposed[$idx]['deprecatedAt'] = null;
 			}
 		}
 
 		return $proposed;
+	}
+
+	/**
+	 * Deterministically appends deprecated `<field>__legacy` shadow field definitions
+	 * for `onFailure=keep` coerce operations so schemaHash is stable across dry-run and apply.
+	 *
+	 * @param list<array<string, mixed>>    $proposed
+	 * @param list<FieldMigrationOperation> $operations
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	private function appendLegacyShadowFields(ContentTypeDefinition $ct, array $proposed, array $operations): array
+	{
+		$currentByName = [];
+		foreach ($ct->getFieldSchema() as $f) {
+			$currentByName[(string) $f['name']] = $f;
+		}
+		$proposedNames = [];
+		foreach ($proposed as $f) {
+			$proposedNames[(string) $f['name']] = true;
+		}
+		$nextVersion = $ct->getSchemaVersion() + 1;
+		$nowIso = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM);
+
+		foreach ($operations as $op) {
+			if (FieldMigrationOperation::TYPE_COERCE !== $op->type || FieldMigrationOperation::ON_FAILURE_KEEP !== $op->onFailure) {
+				continue;
+			}
+			$curField = $currentByName[$op->field] ?? null;
+			if (null === $curField) {
+				continue;
+			}
+			$legacyName = FieldMigrationOperation::legacyFieldNameFor($op->field);
+			if (isset($proposedNames[$legacyName])) {
+				throw new \InvalidArgumentException(sprintf('Legacy shadow field "%s" must not be manually defined in the proposed schema.', $legacyName));
+			}
+			$proposedNames[$legacyName] = true;
+			$proposed[] = [
+				'name' => $legacyName,
+				'label' => ((string) ($curField['label'] ?? $op->field)).' (Legacy)',
+				'type' => (string) ($curField['type'] ?? 'text'),
+				'required' => false,
+				'localized' => (bool) ($curField['localized'] ?? false),
+				'searchable' => false,
+				'filterable' => false,
+				'sortable' => false,
+				'options' => is_array($curField['options'] ?? null) ? array_values($curField['options']) : [],
+				'pattern' => null,
+				'min' => null,
+				'max' => null,
+				'deprecated' => true,
+				'deprecatedInVersion' => $nextVersion,
+				'deprecatedAt' => $nowIso,
+			];
+		}
+
+		return $proposed;
+	}
+
+	/**
+	 * @param list<FieldMigrationOperation> $operations
+	 */
+	private function hasActiveBypassGracePeriod(array $operations): bool
+	{
+		foreach ($operations as $op) {
+			if (FieldMigrationOperation::TYPE_DROP === $op->type && $op->bypassGracePeriod) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

@@ -104,12 +104,12 @@ final class SchemaDiffCalculatorTest extends TestCase
 		self::assertSame(FieldChange::SEVERITY_BREAKING, $changes[0]->severity);
 	}
 
-	public function testRejectsKeepOnFailureMode(): void
+	public function testRejectsUnknownOnFailureMode(): void
 	{
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Unsupported onFailure mode');
 
-		FieldMigrationOperation::parseList([['type' => 'coerce', 'field' => 'count', 'toType' => 'number', 'onFailure' => 'keep']]);
+		FieldMigrationOperation::parseList([['type' => 'coerce', 'field' => 'count', 'toType' => 'number', 'onFailure' => 'invalid_mode']]);
 	}
 
 	public function testClassifiesSafeAndDataAffectingChanges(): void

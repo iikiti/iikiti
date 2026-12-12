@@ -98,10 +98,21 @@ final readonly class CustomContentEntryValidator
 
 			$deprecated = (bool) ($field['deprecated'] ?? false);
 			$deprecatedInVersion = null;
-			if ($deprecated && is_numeric($field['deprecatedInVersion'] ?? null)) {
-				$parsedVersion = (int) $field['deprecatedInVersion'];
-				if ($parsedVersion > 0) {
-					$deprecatedInVersion = $parsedVersion;
+			$deprecatedAt = null;
+			if ($deprecated) {
+				if (is_numeric($field['deprecatedInVersion'] ?? null)) {
+					$parsedVersion = (int) $field['deprecatedInVersion'];
+					if ($parsedVersion > 0) {
+						$deprecatedInVersion = $parsedVersion;
+					}
+				}
+				if (is_string($field['deprecatedAt'] ?? null) && '' !== trim($field['deprecatedAt'])) {
+					try {
+						$dt = new \DateTimeImmutable(trim($field['deprecatedAt']));
+						$deprecatedAt = $dt->setTimezone(new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM);
+					} catch (\Throwable) {
+						// Ignore malformed timestamps; drop enforcement fails closed when gracePeriodDays > 0.
+					}
 				}
 			}
 			$required = $deprecated ? false : (bool) ($field['required'] ?? false);
@@ -121,6 +132,7 @@ final readonly class CustomContentEntryValidator
 				'max' => is_numeric($field['max'] ?? null) ? (float) $field['max'] : null,
 				'deprecated' => $deprecated,
 				'deprecatedInVersion' => $deprecatedInVersion,
+				'deprecatedAt' => $deprecatedAt,
 			];
 		}
 

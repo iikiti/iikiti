@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\SchemaEvolution\Event\ContentTypeSchemaMigratedEvent;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
@@ -15,6 +16,7 @@ use iikiti\CMS\Plugin\ObjectPropertyDefinitionRegistry;
 use iikiti\CMS\Service\DatabaseCacheManager;
 use iikiti\CMS\Service\LocalizedPropertyIndexUpdater;
 use iikiti\CMS\Web\CustomContent\CustomContentEntryValidator;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Executes staged, non-destructive schema migrations for {@see ContentTypeDefinition}:
@@ -39,6 +41,7 @@ final readonly class SchemaMigrationExecutor
 		private ?LocalizedPropertyIndexUpdater $localizedIndexUpdater = null,
 		private ?DatabaseCacheManager $cacheManager = null,
 		private ?AuditRecorder $auditRecorder = null,
+		private ?EventDispatcherInterface $eventDispatcher = null,
 		private int $syncValueThreshold = self::DEFAULT_SYNC_VALUE_THRESHOLD,
 	) {
 	}
@@ -300,7 +303,7 @@ final readonly class SchemaMigrationExecutor
 					}
 
 					$defaultLocale = $localesBySite[$sid] ?? 'en';
-					$coerced = $this->coercer->coerce($curField, $newField, $oldVal, $defaultLocale);
+					$coerced = $this->coercer->coerce($curField, $newField, $oldVal, $defaultLocale, $op->valueMap);
 					$newVal = null;
 					$ok = $coerced['ok'];
 					if ($ok) {
@@ -316,7 +319,12 @@ final readonly class SchemaMigrationExecutor
 						if (FieldMigrationOperation::ON_FAILURE_ABORT === $op->onFailure) {
 							throw new \RuntimeException(sprintf('Coercion failed for field "%s" on entry #%d (onFailure=abort).', $op->field, $oid));
 						}
-						if (FieldMigrationOperation::ON_FAILURE_NULL === $op->onFailure) {
+						if (FieldMigrationOperation::ON_FAILURE_KEEP === $op->onFailure) {
+							$legacyName = FieldMigrationOperation::legacyFieldNameFor($op->field);
+							$this->insertStagedRow($valuesTable, $runId, $oid, $sid, $legacyName, null, null, $oldVal, false, 'insert');
+							++$staged;
+							$newVal = null !== $op->value ? $this->validator->validateFieldValue($newField, $op->value, $sid) : null;
+						} elseif (FieldMigrationOperation::ON_FAILURE_NULL === $op->onFailure) {
 							$newVal = null;
 						} else {
 							$newVal = $this->validator->validateFieldValue($newField, $op->value, $sid);
@@ -534,6 +542,18 @@ final readonly class SchemaMigrationExecutor
 			'affectedEntries' => $affectedEntries,
 			'affectedValues' => $affectedValues,
 		]);
+		$this->eventDispatcher?->dispatch(new ContentTypeSchemaMigratedEvent(
+			contentTypeId: (int) $ct->getId(),
+			siteId: $siteId,
+			slug: $slug,
+			logicalType: $ct->getLogicalObjectType(),
+			fromVersion: $nextVersion - 1,
+			toVersion: $nextVersion,
+			runId: $runId,
+			eventAction: 'migrated',
+			changeKinds: array_values(array_unique(array_map(static fn (FieldMigrationOperation $op): string => $op->type, $operations))),
+			affectedEntries: $affectedEntries,
+		));
 
 		return [
 			'runId' => $runId,
@@ -862,6 +882,18 @@ final readonly class SchemaMigrationExecutor
 			'restoredFromRunId' => $runId,
 			'restoreRunId' => $restoreRunId,
 		]);
+		$this->eventDispatcher?->dispatch(new ContentTypeSchemaMigratedEvent(
+			contentTypeId: (int) $ct->getId(),
+			siteId: $ctSiteId,
+			slug: $slug,
+			logicalType: $ct->getLogicalObjectType(),
+			fromVersion: $nextVersion - 1,
+			toVersion: $nextVersion,
+			runId: $restoreRunId,
+			eventAction: 'restored',
+			changeKinds: ['restore'],
+			affectedEntries: (int) ($run['affected_entries'] ?? 0),
+		));
 
 		return [
 			'restoreRunId' => $restoreRunId,

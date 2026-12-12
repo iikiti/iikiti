@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace iikiti\CMS\Content\SchemaEvolution;
 
 use Doctrine\DBAL\Connection;
+use iikiti\CMS\Content\SchemaEvolution\Reference\SchemaReferenceProviderInterface;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
 use iikiti\CMS\Profiler\ProfilerTimer;
 use iikiti\CMS\Web\CustomContent\CustomContentEntryValidator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
  * Produces a {@see SchemaImpactReport} for a proposed schema change + operations.
@@ -20,6 +22,9 @@ final readonly class SchemaImpactAnalyzer
 	public const TIME_BUDGET_SECONDS = 3.0;
 	public const MAX_SAMPLES_PER_CHANGE = 20;
 
+	/**
+	 * @param iterable<SchemaReferenceProviderInterface> $referenceProviders
+	 */
 	public function __construct(
 		private Connection $connection,
 		private DatabaseTableNameResolver $tableNames,
@@ -30,6 +35,9 @@ final readonly class SchemaImpactAnalyzer
 		private CustomContentEntryValidator $validator,
 		private ImpactTokenSigner $tokenSigner,
 		private ?ProfilerTimer $profilerTimer = null,
+		private ?SchemaEvolutionSettingsResolver $settingsResolver = null,
+		#[AutowireIterator('iikiti.content_schema.reference_provider')]
+		private iterable $referenceProviders = [],
 	) {
 	}
 
@@ -43,8 +51,9 @@ final readonly class SchemaImpactAnalyzer
 		array $operations,
 		int $userId,
 		?int $now = null,
+		string $rewriteReferences = 'none',
 	): SchemaImpactReport {
-		$fn = function () use ($definition, $proposedSchema, $operations, $userId, $now): SchemaImpactReport {
+		$fn = function () use ($definition, $proposedSchema, $operations, $userId, $now, $rewriteReferences): SchemaImpactReport {
 			$currentSchema = $definition->getFieldSchema();
 			$currentVersion = $definition->getSchemaVersion();
 			$knownNames = array_values(array_filter(
@@ -53,12 +62,16 @@ final readonly class SchemaImpactAnalyzer
 			));
 
 			$counts = $this->counter->count($definition, $knownNames);
+			$gracePeriodDays = $this->settingsResolver?->getDeprecationGracePeriodDays() ?? 0;
+			$clockNow = null !== $now ? \DateTimeImmutable::createFromTimestamp($now) : null;
 			$changes = $this->diffCalculator->diff(
 				$currentSchema,
 				$proposedSchema,
 				$currentVersion,
 				$operations,
 				$counts['orphanProperties'],
+				$gracePeriodDays,
+				$clockNow,
 			);
 
 			$affectedFields = array_values(array_unique(array_map(
@@ -66,11 +79,23 @@ final readonly class SchemaImpactAnalyzer
 				$changes,
 			)));
 			$refScan = $this->referenceScanner->scan($definition, $affectedFields);
+			$referencesByProvider = [];
+			$mergedFieldRefCounts = $refScan['fieldReferenceCounts'];
+			foreach ($this->referenceProviders as $provider) {
+				$key = $provider->getKey();
+				$res = 'query_blocks' === $key ? $refScan : $provider->findReferences($definition, $affectedFields);
+				$referencesByProvider[$key] = $res;
+				if ('query_blocks' !== $key) {
+					foreach ($res['fieldReferenceCounts'] as $f => $cnt) {
+						$mergedFieldRefCounts[$f] = ($mergedFieldRefCounts[$f] ?? 0) + $cnt;
+					}
+				}
+			}
 
 			// Stream stored values for changes that need value-validity checks.
 			$scanResult = $this->scanValues($definition, $currentSchema, $proposedSchema, $changes, $operations, $counts['totalEntries']);
 
-			$requiresConfirmation = $this->computeRequiresConfirmation($changes, $counts['totalEntries'], $refScan['fieldReferenceCounts']);
+			$requiresConfirmation = $this->computeRequiresConfirmation($changes, $counts['totalEntries'], $mergedFieldRefCounts);
 			$estimatedAffectedValues = [] === $operations ? 0 : $counts['totalEntries'] * count($operations);
 
 			$token = $this->tokenSigner->sign(
@@ -81,6 +106,7 @@ final readonly class SchemaImpactAnalyzer
 				operations: $operations,
 				userId: $userId,
 				now: $now,
+				rewriteReferences: $rewriteReferences,
 			);
 
 			return new SchemaImpactReport(
@@ -97,10 +123,11 @@ final readonly class SchemaImpactAnalyzer
 				scannedValues: $scanResult['scanned'],
 				queryBlockReferences: $refScan['references'],
 				referencesTruncated: $refScan['truncated'],
-				fieldReferenceCounts: $refScan['fieldReferenceCounts'],
+				fieldReferenceCounts: $mergedFieldRefCounts,
 				requiresConfirmation: $requiresConfirmation,
 				estimatedAffectedValues: $estimatedAffectedValues,
 				impactToken: $token,
+				referencesByProvider: $referencesByProvider,
 			);
 		};
 
@@ -256,7 +283,7 @@ final readonly class SchemaImpactAnalyzer
 
 					$op = $opsByField[$fieldName] ?? null;
 					if (null !== $op && FieldMigrationOperation::TYPE_COERCE === $op->type && null !== $curField) {
-						$coerced = $this->coercer->coerce($curField, $newField, $val, $defaultLocale);
+						$coerced = $this->coercer->coerce($curField, $newField, $val, $defaultLocale, $op->valueMap);
 						if (!$coerced['ok']) {
 							$this->recordFailure($failures, $fieldName, $oid, $title, $sid, $coerced['reason'] ?? 'Coercion failed.');
 							continue;

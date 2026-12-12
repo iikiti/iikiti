@@ -31,3 +31,13 @@ Modifying a `ContentTypeDefinition` field schema on a live site with existing `C
 - `php bin/console iikiti:content-type:schema:restore <slug> <runId> --site=<id|0>`
 - `php bin/console iikiti:content-type:schema:repair <slug> <runId> --site=<id|0>`
 - `php bin/console iikiti:content-type:schema:unlock <slug> --site=<id|0>`
+- `php bin/console iikiti:content-type:schema:check [<slug>] [--site=<id|0>] [--format=table|json] [--fail-on-drift]`
+
+## v2 Features
+
+- **Settings Platform (`core.application.content_types`)**: Configure `schema_backup_retention_days` (default `30`) and `deprecation_grace_period_days` (default `7`, `0` = disabled) in Settings Center.
+- **Deprecation Grace Periods**: Newly deprecated fields record `deprecatedAt` (UTC ISO-8601). Drops are blocked until the grace period elapses unless a Global Admin passes `bypassGracePeriod: true` (requires `delete` + recent auth, audited).
+- **Value-Mapping Coercions, Additional Pairs & `onFailure: keep`**: `coerce` supports optional `valueMap` remapping, additional pairs (`text↔email/url/boolean/select/date/datetime/json`, `number↔boolean`, `media`/`taxonomy` single↔list), and `onFailure: keep` (preserves uncoercible values in a deprecated `<field>__legacy` shadow field, cleanly reversed on restore).
+- **Extensible Reference Providers & Opt-in Rewriting**: `SchemaReferenceProviderInterface` / `SchemaReferenceRewriterInterface` cover Query Blocks (`BlockReferenceRewriter` using `RevisionTargetRegistry` + `ContentTargetLock` + `RevisionKind::Replace`), Template `assignments` rules, Navigation Menus, and Forms `objectMappings` (`FormObjectMappingReferenceProvider`). Pass `rewriteReferences: draft_only | draft_and_published` (bound into `impactToken`).
+- **Schema Drift & Health Check**: `GET /api/admin/content-types/{id}/schema/check` and `iikiti:content-type:schema:check --fail-on-drift` report orphans, invalid values (redacted samples), broken references, and ready-to-drop deprecated fields.
+- **Domain Event & Outbound Webhook**: `ContentTypeSchemaMigratedEvent` dispatches post-commit on finalize/restore and bridges to `content_type.schema_migrated` webhooks (metadata-only payload, no raw field values).

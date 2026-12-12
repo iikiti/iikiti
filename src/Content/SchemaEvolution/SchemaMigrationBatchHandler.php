@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Content\SchemaEvolution;
 
+use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Batch\BatchMessage;
 use iikiti\CMS\Batch\BatchMessageContext;
 use iikiti\CMS\Batch\BatchMessageHandlerInterface;
+use iikiti\CMS\Content\SchemaEvolution\Reference\SchemaReferenceProviderInterface;
+use iikiti\CMS\Content\SchemaEvolution\Reference\SchemaReferenceRewriterInterface;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Repository\Object\ContentTypeDefinitionRepository;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
  * Processes chunked staging and finalization items for large
@@ -18,9 +23,15 @@ final readonly class SchemaMigrationBatchHandler implements BatchMessageHandlerI
 {
 	public const MESSAGE_TYPE = 'content_type_schema_migration';
 
+	/**
+	 * @param iterable<SchemaReferenceProviderInterface> $referenceProviders
+	 */
 	public function __construct(
 		private ContentTypeDefinitionRepository $contentTypes,
 		private SchemaMigrationExecutor $executor,
+		private EntityManagerInterface $entityManager,
+		#[AutowireIterator('iikiti.content_schema.reference_provider')]
+		private iterable $referenceProviders = [],
 	) {
 	}
 
@@ -74,6 +85,21 @@ final readonly class SchemaMigrationBatchHandler implements BatchMessageHandlerI
 				$totalEntries = (int) ($payload['totalEntries'] ?? 0);
 				$res = $this->executor->finalizeRun($runId, $ct, $proposedSchema, $operations, $totalEntries, $actorId, $actorType);
 				$context->report(sprintf('Finalized schema migration #%d (v%d).', $runId, (int) $res['schemaVersion']));
+
+				$rewriteReferences = is_string($payload['rewriteReferences'] ?? null) ? $payload['rewriteReferences'] : SchemaReferenceRewriterInterface::MODE_NONE;
+				if (SchemaReferenceRewriterInterface::MODE_NONE !== $rewriteReferences) {
+					$actorUser = ('user' === $actorType && $actorId > 0) ? $this->entityManager->find(User::class, $actorId) : null;
+					foreach ($this->referenceProviders as $provider) {
+						if ($provider instanceof SchemaReferenceRewriterInterface) {
+							try {
+								$rw = $provider->rewriteReferences($ct, $operations, $rewriteReferences, $actorUser instanceof User ? $actorUser : null, $runId);
+								$context->report(sprintf('Rewrote %d reference(s) via %s (%d skipped).', $rw['rewritten'], $provider->getKey(), $rw['skipped']));
+							} catch (\Throwable $rwErr) {
+								$context->report(sprintf('Reference rewrite via %s failed: %s', $provider->getKey(), $rwErr->getMessage()));
+							}
+						}
+					}
+				}
 			}
 		} catch (\Throwable $e) {
 			$this->executor->failRun($runId, $e->getMessage(), $ct, $actorId, $actorType);

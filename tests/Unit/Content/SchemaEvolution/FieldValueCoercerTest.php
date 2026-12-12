@@ -34,7 +34,7 @@ final class FieldValueCoercerTest extends TestCase
 
 		self::assertFalse($this->coercer->isSupported('boolean', 'date'));
 		self::assertFalse($this->coercer->isSupported('json', 'number'));
-		self::assertFalse($this->coercer->isSupported('text', 'email'));
+		self::assertTrue($this->coercer->isSupported('text', 'email'));
 
 		self::assertTrue($this->coercer->isLossy('datetime', 'date'));
 		self::assertTrue($this->coercer->isLossy('multiselect', 'select'));

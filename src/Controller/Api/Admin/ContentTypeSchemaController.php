@@ -6,6 +6,7 @@ namespace iikiti\CMS\Controller\Api\Admin;
 
 use iikiti\CMS\Content\SchemaEvolution\ContentTypeSchemaEvolutionService;
 use iikiti\CMS\Content\SchemaEvolution\ContentTypeSchemaLockedException;
+use iikiti\CMS\Content\SchemaEvolution\SchemaDriftChecker;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
 use iikiti\CMS\Entity\Object\User;
@@ -56,9 +57,10 @@ class ContentTypeSchemaController extends AppController
 
 		$operations = is_array($payload['operations'] ?? null) ? $payload['operations'] : [];
 		$expectedVersion = is_numeric($payload['expectedSchemaVersion'] ?? null) ? (int) $payload['expectedSchemaVersion'] : null;
+		$rewriteReferences = is_string($payload['rewriteReferences'] ?? null) ? strtolower(trim($payload['rewriteReferences'])) : 'none';
 
 		try {
-			$report = $schemaEvolution->dryRun($ct, $payload['fields'], $operations, (int) ($user->getId() ?? 0), $expectedVersion);
+			$report = $schemaEvolution->dryRun($ct, $payload['fields'], $operations, (int) ($user->getId() ?? 0), $expectedVersion, $rewriteReferences);
 		} catch (\InvalidArgumentException $e) {
 			return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
 		} catch (\DomainException $e) {
@@ -66,6 +68,29 @@ class ContentTypeSchemaController extends AppController
 		}
 
 		return $this->json($report->toArray());
+	}
+
+	#[Route('/api/admin/content-types/{id}/schema/check', name: 'api_admin_content_types_schema_check', requirements: ['id' => '\d+'], methods: ['GET'])]
+	public function checkDrift(
+		int $id,
+		ContentTypeDefinitionRepository $repo,
+		PermissionChecker $permissionChecker,
+		SiteAccessPolicy $siteAccessPolicy,
+		SchemaDriftChecker $driftChecker,
+	): JsonResponse {
+		$user = $this->getUser();
+		$ct = $this->loadReadable($repo, $id);
+		if (!$ct instanceof ContentTypeDefinition) {
+			return $this->json(['error' => 'Content type not found'], Response::HTTP_NOT_FOUND);
+		}
+		if (!$user instanceof User || !$permissionChecker->canAccess($user, 'ContentTypeDefinition', 'read', $ct)) {
+			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+		if (0 === (int) $ct->getSiteId() && !$siteAccessPolicy->isGlobalAdmin($user)) {
+			return $this->json(['error' => 'Only global administrators can run drift checks on global content types.'], Response::HTTP_FORBIDDEN);
+		}
+
+		return $this->json($driftChecker->check($ct));
 	}
 
 	#[Route('/api/admin/content-types/{id}/schema-migrations', name: 'api_admin_content_types_schema_migrations_list', requirements: ['id' => '\d+'], methods: ['GET'])]

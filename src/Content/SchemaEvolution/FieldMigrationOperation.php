@@ -18,12 +18,14 @@ final readonly class FieldMigrationOperation
 	public const ON_FAILURE_ABORT = 'abort';
 	public const ON_FAILURE_NULL = 'null';
 	public const ON_FAILURE_DEFAULT = 'default';
+	public const ON_FAILURE_KEEP = 'keep';
 
 	public const WHEN_EMPTY = 'empty';
 	public const WHEN_INVALID = 'invalid';
 	public const WHEN_EMPTY_OR_INVALID = 'empty_or_invalid';
 
 	public const MAX_OPERATIONS = 20;
+	public const MAX_VALUE_MAP_ENTRIES = 100;
 
 	/** @var list<string> */
 	public const TYPES = [
@@ -40,6 +42,7 @@ final readonly class FieldMigrationOperation
 		self::ON_FAILURE_ABORT,
 		self::ON_FAILURE_NULL,
 		self::ON_FAILURE_DEFAULT,
+		self::ON_FAILURE_KEEP,
 	];
 
 	/** @var list<string> */
@@ -49,6 +52,9 @@ final readonly class FieldMigrationOperation
 		self::WHEN_EMPTY_OR_INVALID,
 	];
 
+	/**
+	 * @param array<string, mixed>|null $valueMap
+	 */
 	public function __construct(
 		public string $type,
 		public string $field,
@@ -58,7 +64,14 @@ final readonly class FieldMigrationOperation
 		public mixed $value = null,
 		public string $when = self::WHEN_EMPTY,
 		public bool $purgeOrphans = false,
+		public bool $bypassGracePeriod = false,
+		public ?array $valueMap = null,
 	) {
+	}
+
+	public static function legacyFieldNameFor(string $field): string
+	{
+		return substr($field, 0, 56).'__legacy';
 	}
 
 	/**
@@ -136,12 +149,15 @@ final readonly class FieldMigrationOperation
 				throw new \InvalidArgumentException(sprintf('Unsupported onFailure mode "%s". Allowed: %s.', $onFailure, implode(', ', self::ON_FAILURE_MODES)));
 			}
 
+			$valueMap = self::parseValueMap($data['valueMap'] ?? null, $field);
+
 			return new self(
 				type: $type,
 				field: $field,
 				toType: $toType,
 				onFailure: $onFailure,
 				value: $data['defaultValue'] ?? $data['value'] ?? null,
+				valueMap: $valueMap,
 			);
 		}
 
@@ -160,6 +176,7 @@ final readonly class FieldMigrationOperation
 				value: $data['value'],
 				when: $when,
 				purgeOrphans: (bool) ($data['purgeOrphans'] ?? false),
+				valueMap: self::parseValueMap($data['valueMap'] ?? null, $field),
 			);
 		}
 
@@ -167,6 +184,7 @@ final readonly class FieldMigrationOperation
 			type: $type,
 			field: $field,
 			purgeOrphans: (bool) ($data['purgeOrphans'] ?? false),
+			bypassGracePeriod: self::TYPE_DROP === $type && (bool) ($data['bypassGracePeriod'] ?? false),
 		);
 	}
 
@@ -182,25 +200,54 @@ final readonly class FieldMigrationOperation
 				'to' => $this->to,
 				'purgeOrphans' => $this->purgeOrphans,
 			],
-			self::TYPE_COERCE => [
+			self::TYPE_COERCE => array_filter([
 				'type' => $this->type,
 				'field' => $this->field,
 				'toType' => $this->toType,
 				'onFailure' => $this->onFailure,
 				'defaultValue' => $this->value,
-			],
-			self::TYPE_BACKFILL => [
+				'valueMap' => $this->valueMap,
+			], static fn (mixed $v, string $k): bool => 'valueMap' !== $k || null !== $v, ARRAY_FILTER_USE_BOTH),
+			self::TYPE_BACKFILL => array_filter([
 				'type' => $this->type,
 				'field' => $this->field,
 				'value' => $this->value,
 				'when' => $this->when,
 				'purgeOrphans' => $this->purgeOrphans,
-			],
+				'valueMap' => $this->valueMap,
+			], static fn (mixed $v, string $k): bool => 'valueMap' !== $k || null !== $v, ARRAY_FILTER_USE_BOTH),
+			self::TYPE_DROP => array_filter([
+				'type' => $this->type,
+				'field' => $this->field,
+				'bypassGracePeriod' => $this->bypassGracePeriod ? true : null,
+			], static fn (mixed $v): bool => null !== $v),
 			default => [
 				'type' => $this->type,
 				'field' => $this->field,
 			],
 		};
+	}
+
+	/**
+	 * @return array<string, mixed>|null
+	 */
+	private static function parseValueMap(mixed $raw, string $field): ?array
+	{
+		if (null === $raw) {
+			return null;
+		}
+		if (!is_array($raw)) {
+			throw new \InvalidArgumentException(sprintf('Operation valueMap for "%s" must be an object/map.', $field));
+		}
+		if (count($raw) > self::MAX_VALUE_MAP_ENTRIES) {
+			throw new \InvalidArgumentException(sprintf('Operation valueMap for "%s" exceeds maximum of %d entries.', $field, self::MAX_VALUE_MAP_ENTRIES));
+		}
+		$out = [];
+		foreach ($raw as $k => $v) {
+			$out[(string) $k] = $v;
+		}
+
+		return $out;
 	}
 
 	private static function normalizeFieldName(string $raw, string $key): string

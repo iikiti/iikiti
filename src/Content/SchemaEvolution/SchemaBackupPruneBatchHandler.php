@@ -15,6 +15,7 @@ final readonly class SchemaBackupPruneBatchHandler implements BatchMessageHandle
 	public function __construct(
 		private Connection $connection,
 		private DatabaseTableNameResolver $tableNames,
+		private ?SchemaEvolutionSettingsResolver $settingsResolver = null,
 	) {
 	}
 
@@ -27,7 +28,8 @@ final readonly class SchemaBackupPruneBatchHandler implements BatchMessageHandle
 	#[\Override]
 	public function handle(BatchMessage $message, BatchMessageContext $context): void
 	{
-		$days = max(1, (int) ($message->payload['retentionDays'] ?? SchemaBackupPruneTaskProvider::DEFAULT_RETENTION_DAYS));
+		$defaultDays = $this->settingsResolver?->getBackupRetentionDays() ?? SchemaBackupPruneTaskProvider::DEFAULT_RETENTION_DAYS;
+		$days = max(1, (int) ($message->payload['retentionDays'] ?? $defaultDays));
 		$prunedRuns = $this->pruneOlderThan($days);
 		$context->report(sprintf('Pruned schema migration backups for %d run(s) older than %d days.', $prunedRuns, $days));
 	}

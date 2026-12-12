@@ -25,10 +25,12 @@
 		from?: string;
 		to?: string;
 		toType?: string;
-		onFailure?: 'abort' | 'null' | 'default';
+		onFailure?: 'abort' | 'null' | 'default' | 'keep';
 		value?: unknown;
 		when?: 'empty' | 'invalid' | 'empty_or_invalid';
 		purgeOrphans?: boolean;
+		bypassGracePeriod?: boolean;
+		valueMap?: Record<string, unknown>;
 	}
 
 	interface ImpactReport {
@@ -101,10 +103,23 @@
 
 	let impactReport = $state<ImpactReport | null>(null);
 	let impactDialogEl = $state<HTMLDialogElement | null>(null);
+	let rewriteReferences = $state<'none' | 'draft_only' | 'draft_and_published'>('none');
+	let driftReport = $state<Record<string, any> | null>(null);
+
+	async function checkDrift(item: ContentTypeItem) {
+		error = '';
+		notice = '';
+		try {
+			driftReport = await api.get<Record<string, any>>(`/admin/content-types/${item.id}/schema/check`);
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Drift check failed';
+		}
+	}
 
 	async function openSchemaEditor(item: ContentTypeItem) {
 		error = '';
 		notice = '';
+		rewriteReferences = 'none';
 		const clonedFields = (item.fields ?? []).map((f) => ({
 			...f,
 			optionsText: Array.isArray(f.options) ? f.options.join(', ') : '',
@@ -208,6 +223,7 @@
 				fields: serializeEditingFields(),
 				operations: editingSchema.operations,
 				expectedSchemaVersion: editingSchema.ct.schemaVersion,
+				rewriteReferences,
 			});
 			impactReport = report;
 			if (!report.requiresConfirmation) {
@@ -232,6 +248,7 @@
 				operations: editingSchema.operations,
 				expectedSchemaVersion: editingSchema.ct.schemaVersion,
 				impactToken,
+				rewriteReferences,
 			});
 			impactDialogEl?.close();
 			impactReport = null;
@@ -490,6 +507,7 @@
 						<td>{item.fields?.length ?? 0}</td>
 						<td style="display:flex;gap:6px;">
 							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => openSchemaEditor(item)}>Edit Schema (v{item.schemaVersion})</button>
+							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => checkDrift(item)}>Check Drift</button>
 							<a class="iikiti-btn iikiti-btn--small" href="#/content/entries/{item.slug}">Entries</a>
 							<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => remove(item)}>Delete</button>
 						</td>
@@ -544,8 +562,16 @@
 				</div>
 			{/each}
 
-			<div style="display:flex;gap:8px;">
+			<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
 				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => { if (editingSchema) editingSchema.fields = [...editingSchema.fields, { name: `field_${editingSchema.fields.length + 1}`, label: 'New Field', type: 'text', required: false, localized: false, searchable: false, filterable: false, sortable: false, isNew: true }]; }}>+ Add Field</button>
+				<label style="display:flex;align-items:center;gap:6px;">
+					<span>Reference Rewrite:</span>
+					<select bind:value={rewriteReferences}>
+						<option value="none">Do not rewrite</option>
+						<option value="draft_only">Rewrite drafts only</option>
+						<option value="draft_and_published">Rewrite drafts &amp; published</option>
+					</select>
+				</label>
 				<button type="button" class="iikiti-btn iikiti-btn--primary" disabled={saving} onclick={runDryRunAndPrompt}>{saving ? 'Analyzing…' : 'Analyze & Save Schema'}</button>
 			</div>
 
@@ -574,6 +600,16 @@
 					</table>
 				</div>
 			{/if}
+		</section>
+	{/if}
+
+	{#if driftReport}
+		<section class="iikiti-admin-card" style="padding:16px;margin-top:16px;">
+			<div style="display:flex;justify-content:space-between;align-items:center;">
+				<h2>Schema Drift Check: {driftReport.slug} (v{driftReport.schemaVersion})</h2>
+				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => (driftReport = null)}>Close</button>
+			</div>
+			<p>Status: <strong>{driftReport.hasDrift ? 'Drift Detected' : 'Healthy'}</strong> | Entries: {driftReport.totalEntries} | Orphans: {Object.keys(driftReport.orphanProperties ?? {}).length} | Invalid Fields: {Object.keys(driftReport.invalidValues ?? {}).length} | Broken Refs: {(driftReport.brokenReferences ?? []).length}</p>
 		</section>
 	{/if}
 

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Content\SchemaEvolution;
 
+use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
 
 /**
- * Minimal allow-list coercion matrix for safe field-type migrations.
+ * Allow-list coercion matrix (with optional valueMap remapping) for safe
+ * field-type migrations.
  */
 final readonly class FieldValueCoercer
 {
@@ -17,14 +19,20 @@ final readonly class FieldValueCoercer
 	 * @var array<string, list<string>>
 	 */
 	private const ALLOWED_TYPE_PAIRS = [
-		'text' => ['textarea', 'richtext', 'number'],
-		'textarea' => ['text', 'richtext'],
-		'number' => ['text'],
-		'select' => ['multiselect'],
+		'text' => ['textarea', 'richtext', 'number', 'email', 'url', 'boolean', 'select', 'date', 'datetime', 'json'],
+		'textarea' => ['text', 'richtext', 'json'],
+		'number' => ['text', 'boolean'],
+		'boolean' => ['text', 'number'],
+		'email' => ['text'],
+		'url' => ['text'],
+		'select' => ['multiselect', 'text'],
 		'multiselect' => ['select'],
-		'date' => ['datetime'],
-		'datetime' => ['date'],
+		'date' => ['datetime', 'text'],
+		'datetime' => ['date', 'text'],
+		'json' => ['text', 'textarea'],
 		'relation' => ['relation'],
+		'media' => ['media'],
+		'taxonomy' => ['taxonomy'],
 	];
 
 	public function __construct(
@@ -35,7 +43,7 @@ final readonly class FieldValueCoercer
 	public function isSupported(string $fromType, string $toType, bool $fromLocalized = false, bool $toLocalized = false): bool
 	{
 		if ($fromType === $toType) {
-			return $fromLocalized !== $toLocalized || 'relation' === $fromType;
+			return $fromLocalized !== $toLocalized || in_array($fromType, ['relation', 'media', 'taxonomy', 'select', 'multiselect', 'text'], true);
 		}
 
 		return in_array($toType, self::ALLOWED_TYPE_PAIRS[$fromType] ?? [], true);
@@ -49,6 +57,9 @@ final readonly class FieldValueCoercer
 		if ('multiselect' === $fromType && 'select' === $toType) {
 			return true;
 		}
+		if ('json' === $fromType && in_array($toType, ['text', 'textarea'], true)) {
+			return true;
+		}
 		if ($fromLocalized && !$toLocalized) {
 			return true;
 		}
@@ -59,12 +70,13 @@ final readonly class FieldValueCoercer
 	/**
 	 * Coerces a stored value from the source field definition to the target field definition.
 	 *
-	 * @param array<string, mixed> $fromField
-	 * @param array<string, mixed> $toField
+	 * @param array<string, mixed>      $fromField
+	 * @param array<string, mixed>      $toField
+	 * @param array<string, mixed>|null $valueMap
 	 *
 	 * @return array{ok: bool, value: mixed, reason: ?string}
 	 */
-	public function coerce(array $fromField, array $toField, mixed $value, string $defaultLocale = 'en'): array
+	public function coerce(array $fromField, array $toField, mixed $value, string $defaultLocale = 'en', ?array $valueMap = null): array
 	{
 		if (null === $value) {
 			return ['ok' => true, 'value' => null, 'reason' => null];
@@ -79,11 +91,11 @@ final readonly class FieldValueCoercer
 			return ['ok' => false, 'value' => null, 'reason' => sprintf('Unsupported coercion from "%s" to "%s".', $fromType, $toType)];
 		}
 
-		// Handle scalar <-> localized transitions first.
 		if (!$fromLocalized && $toLocalized) {
-			$coerced = $fromType === $toType ?
-				['ok' => true, 'value' => $value, 'reason' => null] :
-				$this->coerceScalar($fromType, $toType, $value);
+			$mapped = $this->applyValueMap($value, $valueMap);
+			$coerced = $fromType === $toType && null === $valueMap ?
+				['ok' => true, 'value' => $mapped, 'reason' => null] :
+				$this->coerceScalar($fromType, $toType, $mapped);
 			if (!$coerced['ok']) {
 				return $coerced;
 			}
@@ -108,10 +120,11 @@ final readonly class FieldValueCoercer
 			if (null === $picked) {
 				return ['ok' => true, 'value' => null, 'reason' => null];
 			}
+			$mapped = $this->applyValueMap($picked, $valueMap);
 
-			return $fromType === $toType ?
-				['ok' => true, 'value' => $picked, 'reason' => null] :
-				$this->coerceScalar($fromType, $toType, $picked);
+			return $fromType === $toType && null === $valueMap ?
+				['ok' => true, 'value' => $mapped, 'reason' => null] :
+				$this->coerceScalar($fromType, $toType, $mapped);
 		}
 
 		if ($fromLocalized) {
@@ -123,7 +136,8 @@ final readonly class FieldValueCoercer
 				if (null === $localeVal || '' === $localeVal) {
 					continue;
 				}
-				$coerced = $this->coerceScalar($fromType, $toType, $localeVal);
+				$mapped = $this->applyValueMap($localeVal, $valueMap);
+				$coerced = $this->coerceScalar($fromType, $toType, $mapped);
 				if (!$coerced['ok']) {
 					return $coerced;
 				}
@@ -133,7 +147,29 @@ final readonly class FieldValueCoercer
 			return ['ok' => true, 'value' => $out, 'reason' => null];
 		}
 
-		return $this->coerceScalar($fromType, $toType, $value);
+		return $this->coerceScalar($fromType, $toType, $this->applyValueMap($value, $valueMap));
+	}
+
+	/**
+	 * @param array<string, mixed>|null $valueMap
+	 */
+	private function applyValueMap(mixed $value, ?array $valueMap): mixed
+	{
+		if (null === $valueMap || [] === $valueMap) {
+			return $value;
+		}
+		$keyFor = static fn (mixed $v): string => is_bool($v) ? ($v ? 'true' : 'false') : (string) $v;
+		if (is_array($value) && array_is_list($value)) {
+			return array_map(
+				static fn (mixed $item): mixed => is_scalar($item) && array_key_exists($keyFor($item), $valueMap) ? $valueMap[$keyFor($item)] : $item,
+				$value,
+			);
+		}
+		if (is_scalar($value) && array_key_exists($keyFor($value), $valueMap)) {
+			return $valueMap[$keyFor($value)];
+		}
+
+		return $value;
 	}
 
 	/**
@@ -142,22 +178,22 @@ final readonly class FieldValueCoercer
 	private function coerceScalar(string $fromType, string $toType, mixed $value): array
 	{
 		if ($fromType === $toType) {
-			if ('relation' === $fromType) {
+			if (in_array($fromType, ['relation', 'media', 'taxonomy'], true)) {
 				if (is_array($value)) {
-					if (1 === count($value) && is_numeric($value[0] ?? null)) {
-						return ['ok' => true, 'value' => (int) $value[0], 'reason' => null];
-					}
 					if ([] === $value) {
 						return ['ok' => true, 'value' => null, 'reason' => null];
 					}
+					if (array_is_list($value) && 1 === count($value) && is_numeric($value[0])) {
+						return ['ok' => true, 'value' => (int) $value[0], 'reason' => null];
+					}
 
-					return ['ok' => false, 'value' => null, 'reason' => 'Relation list has multiple values and cannot be coerced to a single ID.'];
+					return ['ok' => false, 'value' => null, 'reason' => sprintf('%s list has multiple or invalid values and cannot be coerced to a single ID.', ucfirst($fromType))];
 				}
 				if (is_int($value) || (is_string($value) && 1 === preg_match('/^\d+$/', $value))) {
 					return ['ok' => true, 'value' => [(int) $value], 'reason' => null];
 				}
 
-				return ['ok' => false, 'value' => null, 'reason' => 'Invalid relation ID value.'];
+				return ['ok' => false, 'value' => null, 'reason' => sprintf('Invalid %s ID value.', $fromType)];
 			}
 
 			return ['ok' => true, 'value' => $value, 'reason' => null];
@@ -244,6 +280,126 @@ final readonly class FieldValueCoercer
 			}
 
 			return ['ok' => true, 'value' => $dt->format('Y-m-d'), 'reason' => null];
+		}
+
+		if ('text' === $fromType && 'email' === $toType) {
+			if (!is_string($value) || '' === trim($value) || false === filter_var(trim($value), FILTER_VALIDATE_EMAIL)) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Value is not a valid email address.'];
+			}
+
+			return ['ok' => true, 'value' => trim($value), 'reason' => null];
+		}
+
+		if ('text' === $fromType && 'url' === $toType) {
+			if (!is_string($value) || null === UriHelper::parseAbsoluteAuthorityUrl(trim($value), ['http', 'https'])) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Value is not a valid http/https URL.'];
+			}
+
+			return ['ok' => true, 'value' => trim($value), 'reason' => null];
+		}
+
+		if (in_array($fromType, ['email', 'url', 'select', 'date', 'datetime'], true) && 'text' === $toType) {
+			if (!is_string($value)) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Expected string value.'];
+			}
+
+			return ['ok' => true, 'value' => $value, 'reason' => null];
+		}
+
+		if ('text' === $fromType && 'select' === $toType) {
+			if (!is_string($value)) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Expected string value.'];
+			}
+
+			return ['ok' => true, 'value' => $value, 'reason' => null];
+		}
+
+		if ('text' === $fromType && 'boolean' === $toType) {
+			if (!is_string($value)) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Expected string boolean.'];
+			}
+			$lower = strtolower(trim($value));
+			if (in_array($lower, ['true', '1', 'yes', 'on'], true)) {
+				return ['ok' => true, 'value' => true, 'reason' => null];
+			}
+			if (in_array($lower, ['false', '0', 'no', 'off'], true)) {
+				return ['ok' => true, 'value' => false, 'reason' => null];
+			}
+
+			return ['ok' => false, 'value' => null, 'reason' => 'String cannot be coerced to boolean.'];
+		}
+
+		if ('boolean' === $fromType && 'text' === $toType) {
+			return ['ok' => true, 'value' => is_string($value) ? $value : ((bool) $value ? 'true' : 'false'), 'reason' => null];
+		}
+
+		if ('boolean' === $fromType && 'number' === $toType) {
+			return ['ok' => true, 'value' => (bool) $value ? 1.0 : 0.0, 'reason' => null];
+		}
+
+		if ('number' === $fromType && 'boolean' === $toType) {
+			if (!is_numeric($value)) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Expected numeric 0 or 1.'];
+			}
+			$f = (float) $value;
+			if (0.0 === $f) {
+				return ['ok' => true, 'value' => false, 'reason' => null];
+			}
+			if (1.0 === $f) {
+				return ['ok' => true, 'value' => true, 'reason' => null];
+			}
+
+			return ['ok' => false, 'value' => null, 'reason' => 'Only numeric 0 or 1 can be coerced to boolean.'];
+		}
+
+		if ('text' === $fromType && 'date' === $toType) {
+			if (!is_string($value) || '' === trim($value)) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Expected YYYY-MM-DD date string.'];
+			}
+			$trimmed = trim($value);
+			$dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $trimmed, new \DateTimeZone('UTC'));
+			if (false === $dt || $dt->format('Y-m-d') !== $trimmed) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Invalid YYYY-MM-DD date value.'];
+			}
+
+			return ['ok' => true, 'value' => $trimmed, 'reason' => null];
+		}
+
+		if ('text' === $fromType && 'datetime' === $toType) {
+			if (!is_string($value) || '' === trim($value)) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Expected ISO-8601 datetime string.'];
+			}
+			try {
+				$dt = new \DateTimeImmutable(trim($value));
+			} catch (\Throwable) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Invalid ISO-8601 datetime value.'];
+			}
+
+			return ['ok' => true, 'value' => $dt->setTimezone(new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM), 'reason' => null];
+		}
+
+		if (in_array($fromType, ['text', 'textarea'], true) && 'json' === $toType) {
+			if (!is_string($value)) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Expected JSON string.'];
+			}
+			try {
+				$decoded = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+			} catch (\JsonException) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Invalid JSON string.'];
+			}
+			if (!is_array($decoded)) {
+				return ['ok' => false, 'value' => null, 'reason' => 'JSON value must decode to an object or array.'];
+			}
+
+			return ['ok' => true, 'value' => $decoded, 'reason' => null];
+		}
+
+		if ('json' === $fromType && in_array($toType, ['text', 'textarea'], true)) {
+			if (!is_array($value)) {
+				return ['ok' => false, 'value' => null, 'reason' => 'Expected JSON array/object.'];
+			}
+
+			return ['ok' => true, 'value' => json_encode($value, JSON_THROW_ON_ERROR), 'reason' => null];
 		}
 
 		return ['ok' => false, 'value' => null, 'reason' => sprintf('Unsupported coercion from "%s" to "%s".', $fromType, $toType)];

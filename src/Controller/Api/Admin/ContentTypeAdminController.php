@@ -199,6 +199,12 @@ class ContentTypeAdminController extends AppController
 				], Response::HTTP_CONFLICT);
 			}
 
+			if (ContentTypeSchemaEvolutionService::containsBypassGracePeriodOp($rawOperations)) {
+				if (!$siteAccessPolicy->isGlobalAdmin($user)) {
+					return $this->json(['error' => 'Only global administrators can bypass the deprecation grace period.'], Response::HTTP_FORBIDDEN);
+				}
+			}
+
 			if (ContentTypeSchemaEvolutionService::containsDestructiveOp($rawOperations)) {
 				if (!$permissionChecker->canAccess($user, 'ContentTypeDefinition', 'delete', $ct)) {
 					return $this->json(['error' => 'Destructive schema operations require delete permission.'], Response::HTTP_FORBIDDEN);
@@ -212,6 +218,7 @@ class ContentTypeAdminController extends AppController
 				(int) $payload['expectedSchemaVersion'] :
 				$ct->getSchemaVersion();
 			$impactToken = is_string($payload['impactToken'] ?? null) ? $payload['impactToken'] : null;
+			$rewriteReferences = is_string($payload['rewriteReferences'] ?? null) ? strtolower(trim($payload['rewriteReferences'])) : 'none';
 
 			try {
 				$result = $schemaEvolution->apply(
@@ -222,6 +229,8 @@ class ContentTypeAdminController extends AppController
 					impactToken: $impactToken,
 					actorId: (int) ($user->getId() ?? 0),
 					actorType: 'user',
+					rewriteReferences: $rewriteReferences,
+					actorUser: $user,
 				);
 			} catch (\InvalidArgumentException $e) {
 				return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);

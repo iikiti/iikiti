@@ -24,6 +24,7 @@ final readonly class CoreWebhookEventProvider implements WebhookEventProviderInt
 			new WebhookEventDescriptor('content.release.published', 'content', 'Content Release Published', 'Triggered after a Coordinated Content Release bundle is atomically published.', ['release_id' => 12, 'name' => 'Q4 Launch', 'item_count' => 8, 'was_scheduled' => false]),
 			new WebhookEventDescriptor('content.release.rolled_back', 'content', 'Content Release Rolled Back', 'Triggered after a published Coordinated Content Release bundle is atomically rolled back.', ['release_id' => 12, 'name' => 'Q4 Launch', 'item_count' => 8]),
 			new WebhookEventDescriptor('page.paths_changed', 'content', 'Page Paths Changed', 'Triggered when one or more page URL paths change.', ['changes' => [['page_id' => 42, 'old_path' => '/old', 'new_path' => '/new']]]),
+			new WebhookEventDescriptor('content_type.schema_migrated', 'content', 'Content Type Schema Migrated', 'Triggered after a Custom Content Type schema migration completes or is restored.', ['contentTypeId' => 7, 'siteId' => 1, 'slug' => 'event', 'logicalType' => 'ct_event', 'fromVersion' => 1, 'toVersion' => 2, 'runId' => 15, 'action' => 'migrated', 'changeKinds' => ['rename'], 'affectedEntries' => 42]),
 
 			// Digital Assets
 			new WebhookEventDescriptor('digital_asset.created', 'digital_asset', 'Digital Asset Created', 'Triggered when a new digital asset is uploaded or created.', ['asset_id' => 101, 'mime_type' => 'image/jpeg']),

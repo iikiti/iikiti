@@ -10,11 +10,16 @@ use iikiti\CMS\Batch\ScheduledTaskProviderInterface;
 /**
  * Scheduled task for pruning old `content_type_schema_migration_values` backup rows.
  */
-final class SchemaBackupPruneTaskProvider implements ScheduledTaskProviderInterface
+final readonly class SchemaBackupPruneTaskProvider implements ScheduledTaskProviderInterface
 {
 	public const KEY = 'content_type_schema_backup_prune';
 	public const MESSAGE_TYPE = 'content_type_schema_backup_prune';
 	public const DEFAULT_RETENTION_DAYS = 30;
+
+	public function __construct(
+		private ?SchemaEvolutionSettingsResolver $settingsResolver = null,
+	) {
+	}
 
 	#[\Override]
 	public function getKey(): string
@@ -72,7 +77,8 @@ final class SchemaBackupPruneTaskProvider implements ScheduledTaskProviderInterf
 	#[\Override]
 	public function createMessages(array $options, int|string|null $siteId): iterable
 	{
-		$days = (int) ($options['retentionDays'] ?? self::DEFAULT_RETENTION_DAYS);
+		$defaultDays = $this->settingsResolver?->getBackupRetentionDays() ?? self::DEFAULT_RETENTION_DAYS;
+		$days = (int) ($options['retentionDays'] ?? $defaultDays);
 		$dayKey = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->format('Y-m-d');
 
 		return [

@@ -36,10 +36,11 @@ final readonly class ImpactTokenSigner
 		int $userId,
 		?int $now = null,
 		int $ttlSeconds = self::DEFAULT_TTL_SECONDS,
+		string $rewriteReferences = 'none',
 	): string {
 		$issuedAt = $now ?? time();
 		$exp = $issuedAt + max(1, $ttlSeconds);
-		$payload = $this->buildPayload($contentTypeId, $siteScope, $expectedSchemaVersion, $normalizedSchema, $operations, $userId, $exp);
+		$payload = $this->buildPayload($contentTypeId, $siteScope, $expectedSchemaVersion, $normalizedSchema, $operations, $userId, $exp, $rewriteReferences);
 		$encodedPayload = $this->base64UrlEncode($payload);
 		$mac = $this->computeMac($payload);
 
@@ -59,6 +60,7 @@ final readonly class ImpactTokenSigner
 		array $operations,
 		int $userId,
 		?int $now = null,
+		string $rewriteReferences = 'none',
 	): bool {
 		$parts = explode('.', $token);
 		if (2 !== count($parts)) {
@@ -82,7 +84,7 @@ final readonly class ImpactTokenSigner
 			return false;
 		}
 
-		$expectedPayload = $this->buildPayload($contentTypeId, $siteScope, $expectedSchemaVersion, $normalizedSchema, $operations, $userId, $exp);
+		$expectedPayload = $this->buildPayload($contentTypeId, $siteScope, $expectedSchemaVersion, $normalizedSchema, $operations, $userId, $exp, $rewriteReferences);
 		if (!hash_equals($expectedPayload, $rawPayload)) {
 			return false;
 		}
@@ -104,8 +106,15 @@ final readonly class ImpactTokenSigner
 		array $operations,
 		int $userId,
 		int $exp,
+		string $rewriteReferences = 'none',
 	): string {
-		$schemaHash = hash('sha256', CanonicalJson::encode($normalizedSchema));
+		// Exclude volatile wall-clock `deprecatedAt` so tokens stay valid across dry-run -> apply.
+		$stableSchema = array_map(static function (array $field): array {
+			unset($field['deprecatedAt']);
+
+			return $field;
+		}, $normalizedSchema);
+		$schemaHash = hash('sha256', CanonicalJson::encode($stableSchema));
 		$opsArray = array_map(static fn (FieldMigrationOperation $op): array => $op->toArray(), $operations);
 		$opsHash = hash('sha256', CanonicalJson::encode($opsArray));
 
@@ -115,6 +124,7 @@ final readonly class ImpactTokenSigner
 			'expectedSchemaVersion' => $expectedSchemaVersion,
 			'schemaHash' => $schemaHash,
 			'opsHash' => $opsHash,
+			'rewriteReferences' => $rewriteReferences,
 			'userId' => $userId,
 			'exp' => $exp,
 		]);

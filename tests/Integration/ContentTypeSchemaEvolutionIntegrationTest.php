@@ -227,17 +227,99 @@ final class ContentTypeSchemaEvolutionIntegrationTest extends KernelTestCase
 			self::assertInstanceOf(CustomContentEntry::class, $afterNull);
 			self::assertNull($afterNull->getProperties()->get('price_str')?->getValue());
 
-			// Drop previously deprecated field (v2 -> v3) succeeds
+			// Drop previously deprecated field (v2 -> v3) with bypassGracePeriod succeeds
 			$ct = $em->find(ContentTypeDefinition::class, $ctId);
 			self::assertInstanceOf(ContentTypeDefinition::class, $ct);
 			$dropFields = [['name' => 'price_str', 'type' => 'number', 'required' => false]];
-			$dropOps = [['type' => 'drop', 'field' => 'old_code']];
+			$dropOps = [['type' => 'drop', 'field' => 'old_code', 'bypassGracePeriod' => true]];
 			$repDrop = $service->dryRun($ct, $dropFields, $dropOps, 1, 2);
 			$appliedDrop = $service->apply($ct, $dropFields, $dropOps, 2, $repDrop->impactToken, 1);
 			self::assertSame('sync', $appliedDrop['mode']);
 			$afterDrop = $em->find(CustomContentEntry::class, $entryId);
 			self::assertInstanceOf(CustomContentEntry::class, $afterDrop);
 			self::assertNull($afterDrop->getProperties()->get('old_code'));
+		} finally {
+			$em->clear();
+			$eDel = $em->find(CustomContentEntry::class, $entryId);
+			if (null !== $eDel) {
+				$em->remove($eDel);
+			}
+			$cDel = $em->find(ContentTypeDefinition::class, $ctId);
+			if (null !== $cDel) {
+				$em->remove($cDel);
+			}
+			$em->flush();
+		}
+	}
+
+	public function testOnFailureKeepCreatesShadowFieldAndRestoresCleanly(): void
+	{
+		self::bootKernel();
+		$container = static::getContainer();
+		/** @var EntityManagerInterface $em */
+		$em = $container->get(EntityManagerInterface::class);
+		/** @var ContentTypeSchemaEvolutionService $service */
+		$service = $container->get(ContentTypeSchemaEvolutionService::class);
+
+		$site = $em->getRepository(Site::class)->findOneBy([]);
+		$siteId = $site instanceof Site ? (int) $site->getId() : 1;
+		$slug = 'evk_'.bin2hex(random_bytes(4));
+
+		$ct = new ContentTypeDefinition();
+		$ct->setProperties(new ArrayCollection());
+		$ct->setSiteId($siteId);
+		$ct->setCreatorId(1);
+		$ct->setCreatedDate(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+		$ct->setSlug($slug);
+		$ct->setLabel('KeepTest');
+		$ct->setPluralLabel('KeepTests');
+		$ct->setHasPublicRoutes(false);
+		$ct->setIsPublishableType(false);
+		$ct->setSchemaVersion(1);
+		$ct->setFieldSchema([
+			['name' => 'qty', 'label' => 'Qty', 'type' => 'text', 'required' => false, 'localized' => false, 'searchable' => false, 'filterable' => false, 'sortable' => false, 'options' => [], 'pattern' => null, 'min' => null, 'max' => null, 'deprecated' => false, 'deprecatedInVersion' => null, 'deprecatedAt' => null],
+		]);
+		$em->persist($ct);
+
+		$entry = new CustomContentEntry();
+		$entry->setProperties(new ArrayCollection());
+		$entry->setSiteId($siteId);
+		$entry->setCreatorId(1);
+		$entry->setCreatedDate(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+		$entry->setContentTypeSlug($slug);
+		$entry->setSlug('item-k1');
+		$entry->setTitle('Item K1');
+		$entry->setProperty('qty', 'approx ten');
+		$em->persist($entry);
+		$em->flush();
+
+		$ctId = (int) $ct->getId();
+		$entryId = (int) $entry->getId();
+
+		try {
+			$proposed = [['name' => 'qty', 'type' => 'number', 'required' => false]];
+			$ops = [['type' => 'coerce', 'field' => 'qty', 'toType' => 'number', 'onFailure' => 'keep']];
+			$report = $service->dryRun($ct, $proposed, $ops, 1, 1);
+			$applied = $service->apply($ct, $proposed, $ops, 1, $report->impactToken, 1);
+			self::assertSame('sync', $applied['mode']);
+			$runId = (int) ($applied['run']['runId'] ?? 0);
+
+			$after = $em->find(CustomContentEntry::class, $entryId);
+			self::assertInstanceOf(CustomContentEntry::class, $after);
+			self::assertNull($after->getProperties()->get('qty')?->getValue());
+			self::assertSame('approx ten', $after->getProperties()->get('qty__legacy')?->getValue());
+
+			// Restore deletes shadow property and restores original string value
+			$ct = $em->find(ContentTypeDefinition::class, $ctId);
+			self::assertInstanceOf(ContentTypeDefinition::class, $ct);
+			$prev = $service->restore($ct, $runId, 1);
+			$restored = $service->restore($ct, $runId, 1, 'user', (string) $prev['impactToken']);
+			self::assertSame('restored', $restored['mode']);
+
+			$afterRestore = $em->find(CustomContentEntry::class, $entryId);
+			self::assertInstanceOf(CustomContentEntry::class, $afterRestore);
+			self::assertSame('approx ten', $afterRestore->getProperties()->get('qty')?->getValue());
+			self::assertNull($afterRestore->getProperties()->get('qty__legacy'));
 		} finally {
 			$em->clear();
 			$eDel = $em->find(CustomContentEntry::class, $entryId);
@@ -260,6 +342,7 @@ final class ContentTypeSchemaEvolutionIntegrationTest extends KernelTestCase
 		$paths = array_map(static fn ($e): string => $e->path, $catalog->all());
 
 		self::assertContains('/api/admin/content-types/{id}/schema/dry-run', $paths);
+		self::assertContains('/api/admin/content-types/{id}/schema/check', $paths);
 		self::assertContains('/api/admin/content-types/{id}/schema-migrations', $paths);
 		self::assertContains('/api/admin/content-types/{id}/schema-migrations/{runId}/restore', $paths);
 	}

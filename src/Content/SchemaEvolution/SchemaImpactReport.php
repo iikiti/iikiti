@@ -7,12 +7,13 @@ namespace iikiti\CMS\Content\SchemaEvolution;
 final readonly class SchemaImpactReport
 {
 	/**
-	 * @param list<FieldChange>                                                                                                 $changes
-	 * @param array<int, int>                                                                                                   $entriesBySite
-	 * @param array<string, int>                                                                                                $orphanProperties
-	 * @param array<string, array{failed: int, samples: list<array{entryId: int, title: string, siteId: int, reason: string}>}> $validationFailures
-	 * @param list<array<string, mixed>>                                                                                        $queryBlockReferences
-	 * @param array<string, int>                                                                                                $fieldReferenceCounts
+	 * @param list<FieldChange>                                                                                                       $changes
+	 * @param array<int, int>                                                                                                         $entriesBySite
+	 * @param array<string, int>                                                                                                      $orphanProperties
+	 * @param array<string, array{failed: int, samples: list<array{entryId: int, title: string, siteId: int, reason: string}>}>       $validationFailures
+	 * @param list<array<string, mixed>>                                                                                              $queryBlockReferences
+	 * @param array<string, int>                                                                                                      $fieldReferenceCounts
+	 * @param array<string, array{references: list<array<string, mixed>>, truncated: bool, fieldReferenceCounts: array<string, int>}> $referencesByProvider
 	 */
 	public function __construct(
 		public int $contentTypeId,
@@ -32,6 +33,7 @@ final readonly class SchemaImpactReport
 		public bool $requiresConfirmation,
 		public int $estimatedAffectedValues,
 		public ?string $impactToken = null,
+		public array $referencesByProvider = [],
 	) {
 	}
 
@@ -55,6 +57,7 @@ final readonly class SchemaImpactReport
 			'queryBlockReferences' => $this->queryBlockReferences,
 			'referencesTruncated' => $this->referencesTruncated,
 			'fieldReferenceCounts' => $this->fieldReferenceCounts,
+			'referencesByProvider' => $this->referencesByProvider,
 			'requiresConfirmation' => $this->requiresConfirmation,
 			'estimatedAffectedValues' => $this->estimatedAffectedValues,
 			'impactToken' => $this->impactToken,
