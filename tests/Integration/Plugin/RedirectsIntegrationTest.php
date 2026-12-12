@@ -14,6 +14,7 @@ use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Tests\Support\TestPartitionManager;
 use iikiti\CMS\Web\Page\PagePathManager;
 use iikiti\Extension\Redirects\Entity\RedirectRule;
 use iikiti\Extension\Redirects\Service\NotFoundMonitorService;
@@ -61,10 +62,13 @@ final class RedirectsIntegrationTest extends WebTestCase
 			$this->conn->executeStatement($this->tableNames->qualifySql('DELETE FROM object_properties WHERE object_id = :id'), ['id' => $id]);
 			$this->conn->executeStatement($this->tableNames->qualifySql('DELETE FROM object_lookup WHERE id = :id'), ['id' => $id]);
 		}
+		if ([] !== $this->createdSiteIds) {
+			TestPartitionManager::dropSitePartitions($this->conn, $this->tableNames, $this->createdSiteIds);
+		}
 		parent::tearDown();
 	}
 
-	public function testRedirectsControllerDispatchAuto301404MonitorAndRbac(): void
+	public function testRedirectsRbacAndControllerDispatch(): void
 	{
 		[$site, $host] = $this->createSite();
 		$siteId = (int) $site->getId();
@@ -118,6 +122,14 @@ final class RedirectsIntegrationTest extends WebTestCase
 		$this->client->request('GET', '/custom-robots', [], [], ['HTTP_HOST' => $host]);
 		self::assertSame(200, $this->client->getResponse()->getStatusCode(), substr((string) $this->client->getResponse()->getContent(), 0, 1200));
 		self::assertStringContainsString('User-agent:', (string) $this->client->getResponse()->getContent());
+	}
+
+	public function testRedirectsAuto301CsvImportAnd404Monitor(): void
+	{
+		[$site] = $this->createSite();
+		$siteId = (int) $site->getId();
+		[$editor] = $this->createUserWithToken($siteId, 'redir-ed2', ['ROLE_USER', 'ROLE_EDITOR']);
+		[$manager] = $this->createUserWithToken($siteId, 'redir-mgr2', ['ROLE_USER', 'ROLE_SITE_MANAGER']);
 
 		// 4. Page move -> auto-301 + chain flattening (A -> B -> C flattens A -> C)
 		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));

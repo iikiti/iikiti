@@ -96,20 +96,31 @@ final class EcommerceDbConcurrencyTest extends KernelTestCase
 
 		$siteId = 999883;
 		$conn->executeStatement(sprintf('DELETE FROM %s.ecommerce_digital_entitlements WHERE site_id = :siteId', $qSchema), ['siteId' => $siteId]);
+		$conn->executeStatement(sprintf('DELETE FROM %s.ecommerce_orders WHERE site_id = :siteId', $qSchema), ['siteId' => $siteId]);
+		$ownerUserId = (int) $conn->fetchOne(
+			sprintf("INSERT INTO %s.object_lookup (created_date, creator_id, site_id, type) VALUES (NOW(), 0, 0, 'user') RETURNING id", $qSchema),
+		);
+		$otherUserId = $ownerUserId + 999999;
+		$orderId = (int) $conn->fetchOne(
+			sprintf("INSERT INTO %s.ecommerce_orders (site_id, user_id, order_number, state, currency_code, total_minor, customer_email, created_at) VALUES (:siteId, :userId, :num, 'paid', 'USD', 1000, 'dl@example.test', NOW()) RETURNING id", $qSchema),
+			['siteId' => $siteId, 'userId' => $ownerUserId, 'num' => 'ORD-DL-'.bin2hex(random_bytes(4))],
+		);
 		$entitlementId = (int) $conn->fetchOne(
-			sprintf('INSERT INTO %s.ecommerce_digital_entitlements (site_id, order_id, user_id, asset_id, download_count, max_downloads) VALUES (:siteId, 1, 501, 701, 0, 1) RETURNING id', $qSchema),
-			['siteId' => $siteId],
+			sprintf('INSERT INTO %s.ecommerce_digital_entitlements (site_id, order_id, user_id, asset_id, download_count, max_downloads) VALUES (:siteId, :orderId, :userId, 701, 0, 1) RETURNING id', $qSchema),
+			['siteId' => $siteId, 'orderId' => $orderId, 'userId' => $ownerUserId],
 		);
 
 		try {
-			// User 502 cannot consume User 501's entitlement (IDOR blocked).
-			self::assertFalse($service->consumeDownloadSlot($siteId, $entitlementId, 502));
-			// User 501 succeeds once (max_downloads = 1).
-			self::assertTrue($service->consumeDownloadSlot($siteId, $entitlementId, 501));
-			// Second attempt by User 501 fails closed.
-			self::assertFalse($service->consumeDownloadSlot($siteId, $entitlementId, 501));
+			// Another user cannot consume owner's entitlement (IDOR blocked).
+			self::assertFalse($service->consumeDownloadSlot($siteId, $entitlementId, $otherUserId));
+			// Owner succeeds once (max_downloads = 1).
+			self::assertTrue($service->consumeDownloadSlot($siteId, $entitlementId, $ownerUserId));
+			// Second attempt by owner fails closed.
+			self::assertFalse($service->consumeDownloadSlot($siteId, $entitlementId, $ownerUserId));
 		} finally {
 			$conn->executeStatement(sprintf('DELETE FROM %s.ecommerce_digital_entitlements WHERE site_id = :siteId', $qSchema), ['siteId' => $siteId]);
+			$conn->executeStatement(sprintf('DELETE FROM %s.ecommerce_orders WHERE id = :orderId', $qSchema), ['orderId' => $orderId]);
+			$conn->executeStatement(sprintf('DELETE FROM %s.object_lookup WHERE id = :userId', $qSchema), ['userId' => $ownerUserId]);
 		}
 	}
 }

@@ -131,3 +131,9 @@ Security and performance are first-class engineering requirements, not afterthou
   - Serve static theme stylesheets as content-hashed external assets under `/build/` rather than unminified inline `<style>` blocks.
   - Keep Brotli/gzip compression and `Cache-Control: public, max-age=31536000, immutable` on content-hashed `/build/*` assets (excluding un-hashed files such as `/build/images/favicon.png` and JSON manifests) in `public/.htaccess`.
 
+
+## Testing & Verification Discipline
+
+- **Keep the test database in sync:** Whenever adding or modifying Doctrine migrations, entities, or database schema, immediately run `composer test:db:migrate` and verify with `composer test:db:check` so `root_test` never drifts behind `root`. Use `composer test:db:reset` if `root_test` needs a clean re-provision. `TestDatabaseHygieneExtension` fails closed before the integration suite if `root_test` has pending migrations.
+- **Always run the full suite before finishing:** Do not stop after running only targeted tests for changed files. Before completing any code, configuration, or migration change, run the full verification pipeline (`composer verify`, or `vendor/bin/phpstan analyse --memory-limit=512M`, `php -d memory_limit=512M bin/console lint:container`, `composer test:db:check`, and `composer test:ci`). The full PHPUnit suite completes in ~21 seconds.
+- **1-second test budget:** Every non-exempt PHPUnit test and class hook (`setUpBeforeClass` / `tearDownAfterClass`) must finish in under 1.0 second (`SlowTestGuardExtension`). Any exemption requires `#[Group('slow')]` with a documented rationale in `docs/testing.md`.

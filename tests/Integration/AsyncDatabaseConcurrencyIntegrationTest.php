@@ -19,6 +19,7 @@ use iikiti\CMS\Response\Composition\DomHtmlResponse;
 use iikiti\CMS\Security\GuestApiTokenManager;
 use iikiti\CMS\Tests\Support\Async\ApiWorkerServer;
 use iikiti\CMS\Web\BlockEditor\PublicPageApiProxy;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\CurlHttpClient;
 use Symfony\Component\HttpFoundation\Request;
@@ -117,6 +118,12 @@ final class AsyncDatabaseConcurrencyIntegrationTest extends TestCase
 		$this->originalEnv = [];
 	}
 
+	/**
+	 * Documented `#[Group('slow')]` exemption: spawns real multi-worker PHP
+	 * subprocesses, warms the kernel cache, and coordinates a live PostgreSQL
+	 * advisory lock over loopback HTTP (~1.6s).
+	 */
+	#[Group('slow')]
 	public function testSiblingWidgetRendersViaDoctrineWhileAnotherWidgetIsBlockedOnPostgresqlLock(): void
 	{
 		$this->setEnv('APPLICATION_ROLE', 'api');

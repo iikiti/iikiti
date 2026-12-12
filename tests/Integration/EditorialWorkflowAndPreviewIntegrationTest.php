@@ -272,7 +272,7 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 		self::assertFalse($afterUnpublish['isLive']);
 	}
 
-	public function testScheduledRescheduleBulkRetryAndDigitalAssetTenantIsolation(): void
+	public function testScheduledRescheduleAndBulkRetry(): void
 	{
 		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 		$app = new Application();
@@ -400,6 +400,54 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 		$publishedPage = json_decode((string) $this->client->getResponse()->getContent(), true);
 		self::assertTrue($publishedPage['isLive']);
 		self::assertNull($publishedPage['unpublishAt']);
+	}
+
+	public function testBulkScheduleUnpublishAndScheduleRetry(): void
+	{
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+		$app = new Application();
+		$app->setSiteId(0);
+		$app->setCreatorId(0);
+		$app->setCreatedDate($now);
+		$app->setProperties(new ArrayCollection());
+		$app->setProperty('name', 'it-ed-retry-app');
+		$this->entityManager->persist($app);
+		$this->entityManager->flush();
+		$this->createdIds[] = (int) $app->getId();
+
+		$hostA = 'retry-a-'.bin2hex(random_bytes(4)).'.example.test';
+		$siteA = new Site();
+		$siteA->setSiteId(0);
+		$siteA->setCreatorId(0);
+		$siteA->setCreatedDate($now);
+		$siteA->setProperties(new ArrayCollection());
+		$siteA->setProperty(Site::DOMAIN_PROPERTY_KEY, $hostA);
+		$siteA->setProperty('application', $app->getId());
+		$this->entityManager->persist($siteA);
+		$this->entityManager->flush();
+
+		$siteAId = (int) $siteA->getId();
+		$this->createdIds[] = $siteAId;
+		$this->createdSiteIds[] = $siteAId;
+
+		$partitions = new SitePartitionManager($this->connection, new DatabaseTableNameResolver($this->connection, self::SCHEMA));
+		$partitions->ensurePartition('objects', $siteAId, $now);
+		$partitions->ensurePartition('content_revisions', $siteAId, $now);
+
+		[$siteAAdmin, $siteAAdminToken] = $this->createUserWithToken('retry-sitea-admin', ['ROLE_ADMIN'], $siteAId);
+
+		$page = new Page();
+		$page->setSiteId($siteAId);
+		$page->setCreatorId((int) $siteAAdmin->getId());
+		$page->setCreatedDate($now);
+		$page->setIsPublished(true);
+		$page->setProperties(new ArrayCollection());
+		$page->setProperty('title', 'Retry Landing Page');
+		$page->setProperty('slug', 'retry-landing');
+		$this->entityManager->persist($page);
+		$this->entityManager->flush();
+		$pageId = (int) $page->getId();
+		$this->createdIds[] = $pageId;
 
 		// Standalone unpublishAt on live page via bulk/schedule + pending_unpublish filter
 		$t4 = $now->modify('+5 hours')->format(\DateTimeInterface::ATOM);
@@ -427,6 +475,51 @@ final class EditorialWorkflowAndPreviewIntegrationTest extends WebTestCase
 		$retried = json_decode((string) $this->client->getResponse()->getContent(), true);
 		self::assertFalse($retried['isLive']);
 		self::assertSame(0, $retried['scheduleAttempts']);
+	}
+
+	public function testDigitalAssetTenantIsolation(): void
+	{
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+		$app = new Application();
+		$app->setSiteId(0);
+		$app->setCreatorId(0);
+		$app->setCreatedDate($now);
+		$app->setProperties(new ArrayCollection());
+		$app->setProperty('name', 'it-ed-dam-app');
+		$this->entityManager->persist($app);
+		$this->entityManager->flush();
+		$this->createdIds[] = (int) $app->getId();
+
+		$hostA = 'ed-dam-a-'.bin2hex(random_bytes(4)).'.example.test';
+		$siteA = new Site();
+		$siteA->setSiteId(0);
+		$siteA->setCreatorId(0);
+		$siteA->setCreatedDate($now);
+		$siteA->setProperties(new ArrayCollection());
+		$siteA->setProperty(Site::DOMAIN_PROPERTY_KEY, $hostA);
+		$siteA->setProperty('application', $app->getId());
+		$this->entityManager->persist($siteA);
+
+		$hostB = 'ed-dam-b-'.bin2hex(random_bytes(4)).'.example.test';
+		$siteB = new Site();
+		$siteB->setSiteId(0);
+		$siteB->setCreatorId(0);
+		$siteB->setCreatedDate($now);
+		$siteB->setProperties(new ArrayCollection());
+		$siteB->setProperty(Site::DOMAIN_PROPERTY_KEY, $hostB);
+		$siteB->setProperty('application', $app->getId());
+		$this->entityManager->persist($siteB);
+		$this->entityManager->flush();
+
+		$siteAId = (int) $siteA->getId();
+		$siteBId = (int) $siteB->getId();
+		$this->createdIds[] = $siteAId;
+		$this->createdIds[] = $siteBId;
+		$this->createdSiteIds[] = $siteAId;
+		$this->createdSiteIds[] = $siteBId;
+
+		[$siteAAdmin, $siteAAdminToken] = $this->createUserWithToken('ed-dam-admin-a', ['ROLE_USER', 'ROLE_ADMIN'], $siteAId);
+		[$globalAdmin, $globalAdminToken] = $this->createUserWithToken('ed-dam-global-admin', ['ROLE_ADMIN']);
 
 		// DigitalAsset tenant isolation:
 		$this->connection->executeStatement('SET search_path TO '.self::SCHEMA.', public');

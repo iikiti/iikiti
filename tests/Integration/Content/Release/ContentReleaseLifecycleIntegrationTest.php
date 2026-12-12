@@ -10,11 +10,13 @@ use iikiti\CMS\Content\Release\Adapter\ReleaseItemDraftInput;
 use iikiti\CMS\Content\Release\ContentReleaseManager;
 use iikiti\CMS\Content\Release\Preview\ReleasePreviewLinkManager;
 use iikiti\CMS\Content\Release\ScheduledReleaseProcessor;
+use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Content\ContentReleaseItem;
 use iikiti\CMS\Entity\Object\ContentRelease;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Repository\Content\ContentReleaseExecutionRepository;
+use iikiti\CMS\Tests\Support\TestPartitionManager;
 use iikiti\Extension\EcommercePromotions\Entity\Promotion;
 use iikiti\Extension\Redirects\Entity\RedirectRule;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -31,6 +33,8 @@ final class ContentReleaseLifecycleIntegrationTest extends KernelTestCase
 
 	/** @var list<int> */
 	private array $cleanupObjectIds = [];
+	/** @var list<int> */
+	private array $cleanupSiteIds = [];
 	/** @var list<int> */
 	private array $cleanupRedirectIds = [];
 	/** @var list<int> */
@@ -79,6 +83,10 @@ final class ContentReleaseLifecycleIntegrationTest extends KernelTestCase
 				}
 			}
 			$this->em->flush();
+			if ([] !== $this->cleanupSiteIds) {
+				$conn = $this->em->getConnection();
+				TestPartitionManager::dropSitePartitions($conn, new DatabaseTableNameResolver($conn, 'iikiti_iikiti'), $this->cleanupSiteIds);
+			}
 		}
 		parent::tearDown();
 	}
@@ -211,7 +219,9 @@ final class ContentReleaseLifecycleIntegrationTest extends KernelTestCase
 		]);
 		$this->em->persist($site);
 		$this->em->flush();
-		$this->cleanupObjectIds[] = (int) $site->getId();
+		$siteId = (int) $site->getId();
+		$this->cleanupObjectIds[] = $siteId;
+		$this->cleanupSiteIds[] = $siteId;
 
 		return $site;
 	}

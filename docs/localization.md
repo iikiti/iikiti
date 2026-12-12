@@ -173,3 +173,12 @@ maintenance window. Rollback is by restoring that backup; the migration's
 Doctrine `down()` intentionally refuses a lossy reverse operation. See
 [`database-objects.md`](database-objects.md) for the identity registry, ORM view,
 foreign-key, and schema-tool details.
+
+## Localized Property Index Updates
+
+`LocalizedPropertyIndexListener` defers and deduplicates updates to `object_property_locale_index` into Doctrine's `postFlush` lifecycle event, executing each batch inside a DBAL transaction so concurrent readers never observe a partial site context:
+
+- Persisting a new `Application` does not trigger a full rebuild (no sites can reference it yet).
+- Updating an `Application` or `Site` `configuration` property only triggers a rebuild when the `locales` subtree actually changes, scoped to the affected site(s) via `LocalizedPropertyIndexUpdater::rebuildSiteContext()`.
+- Updating a `Site`'s `application` link property rebuilds that site's context.
+- Exceptions during `postFlush` are logged and swallowed so primary saves are never rolled back; run `php bin/console iikiti:locale:rebuild-index` to repair any drift.

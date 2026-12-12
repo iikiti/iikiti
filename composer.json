@@ -206,6 +206,27 @@
 			"Composer\\Config::disableProcessTimeout",
 			"XDEBUG_MODE=off php -d opcache.enable_cli=1 vendor/bin/phpunit"
 		],
+		"test:ci": [
+			"Composer\\Config::disableProcessTimeout",
+			"SLOW_TEST_GUARD=fail XDEBUG_MODE=off php -d opcache.enable_cli=1 vendor/bin/phpunit --fail-on-phpunit-warning"
+		],
+		"test:db:migrate": [
+			"APP_ENV=test php bin/console doctrine:migrations:migrate --no-interaction"
+		],
+		"test:db:check": [
+			"APP_ENV=test php bin/console doctrine:migrations:up-to-date"
+		],
+		"test:db:reset": [
+			"Composer\\Config::disableProcessTimeout",
+			"php tools/test/reset-test-db.php"
+		],
+		"verify": [
+			"Composer\\Config::disableProcessTimeout",
+			"vendor/bin/phpstan analyse --memory-limit=512M",
+			"php -d memory_limit=512M bin/console lint:container",
+			"@test:db:check",
+			"@test:ci"
+		],
 		"test:unit": [
 			"XDEBUG_MODE=off php -d opcache.enable_cli=1 vendor/bin/phpunit --testsuite=unit"
 		],

@@ -26,6 +26,7 @@ use iikiti\CMS\Search\Strategy\PostgreSQL\PostgreSQLSearchEngine;
 use iikiti\CMS\Search\Strategy\PostgreSQL\PostgreSQLSearchSqlHelper;
 use iikiti\CMS\Service\Configuration;
 use iikiti\CMS\Tests\Support\ContainerServiceTrait;
+use iikiti\CMS\Tests\Support\EnablesSearchAutoIndex;
 use iikiti\Extension\SemanticSearch\Embedding\EmbeddingProviderRegistry;
 use iikiti\Extension\SemanticSearch\Embedding\OpenAiCompatibleEmbeddingProvider;
 use iikiti\Extension\SemanticSearch\Embedding\QueryEmbeddingCache;
@@ -41,6 +42,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 final class HybridSearchIntegrationTest extends KernelTestCase
 {
 	use ContainerServiceTrait;
+	use EnablesSearchAutoIndex;
 
 	private EntityManagerInterface $entityManager;
 

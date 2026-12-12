@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Service;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
@@ -15,23 +16,25 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Plugin\ObjectPropertyDefinition;
 use iikiti\CMS\Plugin\ObjectPropertyDefinitionRegistry;
+use iikiti\CMS\Profiler\ProfilerTimer;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Value\LocalizedValue;
 
 /** Maintains locale-resolved searchable/sortable text projections per write. */
-final readonly class LocalizedPropertyIndexUpdater
+class LocalizedPropertyIndexUpdater
 {
 	public function __construct(
-		private Connection $connection,
-		private DatabaseTableNameResolver $tableNames,
-		private ObjectPropertyDefinitionRegistry $definitions,
-		private LocaleResolver $locales,
-		private LocaleCollationManager $collations,
-		private PostgreSQLTextSearchConfigResolver $textSearchConfigs,
-		private SiteRepository $sites,
-		private ?EntityManagerInterface $entityManager = null,
+		private readonly Connection $connection,
+		private readonly DatabaseTableNameResolver $tableNames,
+		private readonly ObjectPropertyDefinitionRegistry $definitions,
+		private readonly LocaleResolver $locales,
+		private readonly LocaleCollationManager $collations,
+		private readonly PostgreSQLTextSearchConfigResolver $textSearchConfigs,
+		private readonly SiteRepository $sites,
+		private readonly ?EntityManagerInterface $entityManager = null,
+		private readonly ?ProfilerTimer $profilerTimer = null,
 	) {
 	}
 
@@ -45,85 +48,13 @@ final readonly class LocalizedPropertyIndexUpdater
 		}
 
 		$object = $property->getObject();
-		$name = $property->getName();
 		if (null === $object) {
 			return;
 		}
 
-		$definition = $this->definition($object, $name);
-		if (null === $definition || (!$definition->searchable && !$definition->sortable)) {
-			return;
-		}
-
-		$localized = $property->getLocalizedValue();
-		$segments = null !== $localized ? $localized->getSegments() : [];
-		$text = $this->valueText($property->getValue(), $localized);
-		if (null === $text || '' === trim($text)) {
-			return;
-		}
-
-		$objectType = $object instanceof \iikiti\CMS\Entity\LogicalObjectTypeInterface ?
-			$object->getLogicalObjectType() :
-			($object->getType() ?? strtolower(new \ReflectionClass($object)->getShortName()));
-		$objectLocale = $object->getDefaultLocale() ?? $definition->defaultLocale;
-		$objectLocales = $object->getSupportedContentLocales();
 		$objectSiteId = ObjectPartitionManager::normalizeSiteId($object->getSiteId());
-
 		foreach ($this->contexts($object, $objectSiteId) as $context) {
-			$site = $context['site'];
-			$application = $context['application'];
-			$siteLocale = $site?->getDefaultLocale();
-			$applicationLocale = $application?->getDefaultLocale();
-			$scopedLocales = $objectLocales ?? $site?->getSupportedContentLocales() ?? $application?->getSupportedContentLocales();
-			$availableLocales = $this->availableLocales($localized, $definition, $scopedLocales);
-			$targets = $this->targetLocales($localized, $definition, $scopedLocales, $objectLocale, $siteLocale, $applicationLocale, $segments);
-
-			foreach ($targets as $targetLocale) {
-				if (!$definition->supportsLocale($targetLocale->getTag()) &&
-					!([] !== $segments && 'und' === $targetLocale->getTag() && $definition->allowMixedLanguage)
-				) {
-					continue;
-				}
-				if (null !== $scopedLocales &&
-					!$this->locales->isLocaleAllowed($targetLocale, $scopedLocales) &&
-					!([] !== $segments && 'und' === $targetLocale->getTag())
-				) {
-					continue;
-				}
-				if ([] !== $segments && 'und' !== $targetLocale->getTag()) {
-					continue;
-				}
-
-				$sourceLocale = LocaleTag::fromString('und');
-				$resolvedText = $text;
-				if (null !== $localized && [] === $segments) {
-					if ([] === $availableLocales) {
-						continue;
-					}
-					$sourceLocale = $this->locales->resolveContentLocale(
-						$availableLocales,
-						$targetLocale,
-						$objectLocale,
-						$siteLocale,
-						$applicationLocale,
-					);
-					$resolvedText = $localized->getTranslations()[$sourceLocale->getTag()] ?? $text;
-				}
-
-				$this->collations->ensure($targetLocale);
-				$this->insertProjection(
-					$propertyId,
-					(int) $object->getId(),
-					(int) $objectSiteId,
-					(int) $context['siteId'],
-					$objectType,
-					$name,
-					$targetLocale,
-					$sourceLocale,
-					$resolvedText,
-					$definition,
-				);
-			}
+			$this->projectPropertyInContext($property, $object, $objectSiteId, $context);
 		}
 	}
 
@@ -136,12 +67,214 @@ final readonly class LocalizedPropertyIndexUpdater
 
 	public function rebuildAll(): int
 	{
-		return $this->rebuildProperties('1 = 1', []);
+		$work = fn (): int => $this->rebuildProperties('1 = 1', []);
+
+		return null !== $this->profilerTimer ?
+			$this->profilerTimer->measure('iikiti.locale_index.rebuild_all', $work, 'doctrine') :
+			$work();
 	}
 
 	public function rebuildSite(int|string $siteId): int
 	{
-		return $this->rebuildProperties('object.site_id IN (0, :site_id)', ['site_id' => $siteId]);
+		return $this->rebuildSiteContext($siteId);
+	}
+
+	/**
+	 * Rebuilds projections scoped strictly to a single site context (`site_id = :siteId`),
+	 * including global (`object.site_id = 0`) properties projected into that site and
+	 * the site's own properties, without disturbing other sites' projections.
+	 */
+	public function rebuildSiteContext(int|string $siteId): int
+	{
+		$normalizedSiteId = ObjectPartitionManager::normalizeSiteId($siteId);
+		$work = function () use ($normalizedSiteId): int {
+			if (null === $this->entityManager) {
+				throw new \LogicException('An entity manager is required to rebuild localized property indexes.');
+			}
+
+			$index = $this->tableNames->resolve('object_property_locale_index');
+			$this->connection->delete($index, ['site_id' => (int) $normalizedSiteId]);
+
+			$site = $this->resolveSiteFresh($normalizedSiteId);
+			if ('0' !== $normalizedSiteId && null === $site) {
+				return 0;
+			}
+
+			$context = [
+				'siteId' => $normalizedSiteId,
+				'site' => $site,
+				'application' => null === $site ? null : $this->resolveApplicationFresh($site),
+			];
+
+			$names = $this->searchableOrSortablePropertyNames();
+			if ([] === $names) {
+				return 0;
+			}
+
+			$cursor = 0;
+			$rebuilt = 0;
+			$properties = $this->tableNames->resolve('object_properties');
+			$identities = $this->tableNames->resolve('object_identity');
+			$propertyRepo = $this->entityManager->getRepository(ObjectProperty::class);
+
+			do {
+				$ids = $this->connection->fetchFirstColumn(
+					sprintf(
+						'SELECT property.id FROM %s property INNER JOIN %s object ON object.id = property.object_id WHERE object.site_id IN (0, :site_id) AND property.name IN (:names) AND property.id > :cursor ORDER BY property.id LIMIT 250',
+						$properties,
+						$identities,
+					),
+					[
+						'site_id' => (int) $normalizedSiteId,
+						'names' => $names,
+						'cursor' => $cursor,
+					],
+					[
+						'site_id' => ParameterType::INTEGER,
+						'names' => ArrayParameterType::STRING,
+						'cursor' => ParameterType::INTEGER,
+					],
+				);
+
+				if ([] === $ids) {
+					break;
+				}
+
+				$intIds = array_map(static fn (mixed $v): int => (int) $v, $ids);
+				$cursor = max($intIds);
+
+				$loaded = $propertyRepo->findBy(['id' => $intIds]);
+				foreach ($loaded as $property) {
+					if ($property->isSecret()) {
+						continue;
+					}
+					$object = $property->getObject();
+					if (null === $object) {
+						continue;
+					}
+					$objectSiteId = ObjectPartitionManager::normalizeSiteId($object->getSiteId());
+					$this->projectPropertyInContext($property, $object, $objectSiteId, $context);
+					++$rebuilt;
+				}
+			} while (250 === count($ids));
+
+			return $rebuilt;
+		};
+
+		return null !== $this->profilerTimer ?
+			$this->profilerTimer->measure('iikiti.locale_index.rebuild_site_context', $work, 'doctrine') :
+			$work();
+	}
+
+	/**
+	 * Rebuilds localized property projections only for sites linked to the given Application.
+	 */
+	public function rebuildApplicationSites(int|string $applicationId): int
+	{
+		$appIdInt = (int) $applicationId;
+		$siteIds = $this->connection->fetchFirstColumn(
+			sprintf(
+				"SELECT DISTINCT p.object_id FROM %s p INNER JOIN %s o ON o.id = p.object_id WHERE o.type = 'site' AND p.name = 'application' AND (p.value::text = :app_int OR p.value::text = :app_str)",
+				$this->tableNames->resolve('object_properties'),
+				$this->tableNames->resolve('object_lookup'),
+			),
+			[
+				'app_int' => (string) $appIdInt,
+				'app_str' => '"'.$appIdInt.'"',
+			],
+		);
+
+		$total = 0;
+		foreach ($siteIds as $siteId) {
+			$total += $this->rebuildSiteContext((int) $siteId);
+		}
+
+		return $total;
+	}
+
+	/**
+	 * @param array{siteId:string,site:?Site,application:?Application} $context
+	 */
+	private function projectPropertyInContext(
+		ObjectProperty $property,
+		DbObject $object,
+		string $objectSiteId,
+		array $context,
+	): void {
+		$name = $property->getName();
+		$definition = $this->definition($object, $name);
+		if (null === $definition || (!$definition->searchable && !$definition->sortable)) {
+			return;
+		}
+
+		$localized = $property->getLocalizedValue();
+		$segments = null !== $localized ? $localized->getSegments() : [];
+		$text = $this->valueText($property->getValue(), $localized);
+		if (null === $text || '' === trim($text)) {
+			return;
+		}
+
+		$propertyId = (int) $property->getId();
+		$objectType = $object instanceof \iikiti\CMS\Entity\LogicalObjectTypeInterface ?
+			$object->getLogicalObjectType() :
+			($object->getType() ?? strtolower(new \ReflectionClass($object)->getShortName()));
+		$objectLocale = $object->getDefaultLocale() ?? $definition->defaultLocale;
+		$objectLocales = $object->getSupportedContentLocales();
+
+		$site = $context['site'];
+		$application = $context['application'];
+		$siteLocale = $site?->getDefaultLocale();
+		$applicationLocale = $application?->getDefaultLocale();
+		$scopedLocales = $objectLocales ?? $site?->getSupportedContentLocales() ?? $application?->getSupportedContentLocales();
+		$availableLocales = $this->availableLocales($localized, $definition, $scopedLocales);
+		$targets = $this->targetLocales($localized, $definition, $scopedLocales, $objectLocale, $siteLocale, $applicationLocale, $segments);
+
+		foreach ($targets as $targetLocale) {
+			if (!$definition->supportsLocale($targetLocale->getTag()) &&
+				!([] !== $segments && 'und' === $targetLocale->getTag() && $definition->allowMixedLanguage)
+			) {
+				continue;
+			}
+			if (null !== $scopedLocales &&
+				!$this->locales->isLocaleAllowed($targetLocale, $scopedLocales) &&
+				!([] !== $segments && 'und' === $targetLocale->getTag())
+			) {
+				continue;
+			}
+			if ([] !== $segments && 'und' !== $targetLocale->getTag()) {
+				continue;
+			}
+
+			$sourceLocale = LocaleTag::fromString('und');
+			$resolvedText = $text;
+			if (null !== $localized && [] === $segments) {
+				if ([] === $availableLocales) {
+					continue;
+				}
+				$sourceLocale = $this->locales->resolveContentLocale(
+					$availableLocales,
+					$targetLocale,
+					$objectLocale,
+					$siteLocale,
+					$applicationLocale,
+				);
+				$resolvedText = $localized->getTranslations()[$sourceLocale->getTag()] ?? $text;
+			}
+
+			$this->collations->ensure($targetLocale);
+			$this->insertProjection(
+				$propertyId,
+				(int) $object->getId(),
+				(int) $objectSiteId,
+				(int) $context['siteId'],
+				$objectType,
+				$name,
+				$targetLocale,
+				$sourceLocale,
+				$resolvedText,
+				$definition,
+			);
+		}
 	}
 
 	/** @param array<string,int|string> $parameters */
@@ -150,30 +283,79 @@ final readonly class LocalizedPropertyIndexUpdater
 		if (null === $this->entityManager) {
 			throw new \LogicException('An entity manager is required to rebuild localized property indexes.');
 		}
+		$names = $this->searchableOrSortablePropertyNames();
+		if ([] === $names) {
+			return 0;
+		}
+
 		$cursor = 0;
 		$rebuilt = 0;
 		$properties = $this->tableNames->resolve('object_properties');
 		$identities = $this->tableNames->resolve('object_identity');
+		$propertyRepo = $this->entityManager->getRepository(ObjectProperty::class);
+
+		// Cache all site contexts once for the duration of rebuildAll().
+		$globalContexts = $this->buildGlobalContexts();
+		/** @var array<string, array{siteId:string,site:?Site,application:?Application}> $siteContextById */
+		$siteContextById = [];
+		foreach ($globalContexts as $ctx) {
+			$siteContextById[$ctx['siteId']] = $ctx;
+		}
 
 		do {
-			$parameters['cursor'] = $cursor;
+			$queryParams = array_merge($parameters, ['names' => $names, 'cursor' => $cursor]);
+			$queryTypes = ['names' => ArrayParameterType::STRING, 'cursor' => ParameterType::INTEGER];
 			$ids = $this->connection->fetchFirstColumn(sprintf(
-				'SELECT property.id FROM %s property INNER JOIN %s object ON object.id = property.object_id WHERE %s AND property.id > :cursor ORDER BY property.id LIMIT 250',
+				'SELECT property.id FROM %s property INNER JOIN %s object ON object.id = property.object_id WHERE %s AND property.name IN (:names) AND property.id > :cursor ORDER BY property.id LIMIT 250',
 				$properties,
 				$identities,
 				$scope,
-			), $parameters);
-			foreach ($ids as $id) {
-				$property = $this->entityManager->find(ObjectProperty::class, $id);
-				if ($property instanceof ObjectProperty) {
-					$this->refresh($property);
-					++$rebuilt;
+			), $queryParams, $queryTypes);
+
+			if ([] === $ids) {
+				break;
+			}
+
+			$intIds = array_map(static fn (mixed $v): int => (int) $v, $ids);
+			$cursor = max($intIds);
+
+			$loaded = $propertyRepo->findBy(['id' => $intIds]);
+			$index = $this->tableNames->resolve('object_property_locale_index');
+			foreach ($loaded as $property) {
+				$this->connection->delete($index, ['object_property_id' => (int) $property->getId()]);
+				if ($property->isSecret()) {
+					continue;
 				}
-				$cursor = (int) $id;
+				$object = $property->getObject();
+				if (null === $object) {
+					continue;
+				}
+				$objectSiteId = ObjectPartitionManager::normalizeSiteId($object->getSiteId());
+				$contexts = '0' === $objectSiteId ?
+					$globalContexts :
+					(isset($siteContextById[$objectSiteId]) ? [$siteContextById[$objectSiteId]] : $this->contexts($object, $objectSiteId));
+
+				foreach ($contexts as $ctx) {
+					$this->projectPropertyInContext($property, $object, $objectSiteId, $ctx);
+				}
+				++$rebuilt;
 			}
 		} while (250 === count($ids));
 
 		return $rebuilt;
+	}
+
+	/** @return list<string> */
+	private function searchableOrSortablePropertyNames(): array
+	{
+		$names = [];
+		foreach ($this->definitions->all() as $definition) {
+			if ($definition->searchable || $definition->sortable) {
+				$names[$definition->propertyName] = true;
+			}
+		}
+
+		return array_keys($names);
 	}
 
 	private function definition(DbObject $object, string $name): ?ObjectPropertyDefinition
@@ -194,15 +376,21 @@ final readonly class LocalizedPropertyIndexUpdater
 	private function contexts(DbObject $object, string $objectSiteId): array
 	{
 		if ('0' !== $objectSiteId) {
-			$site = $this->getCurrentSite($objectSiteId) ?? $this->sites->find($objectSiteId);
+			$site = $this->resolveSiteFresh($objectSiteId);
 
 			return [[
 				'siteId' => $objectSiteId,
 				'site' => $site,
-				'application' => null === $site ? null : $this->sites->getApplicationBySite($site),
+				'application' => null === $site ? null : $this->resolveApplicationFresh($site),
 			]];
 		}
 
+		return $this->buildGlobalContexts();
+	}
+
+	/** @return list<array{siteId:string,site:?Site,application:?Application}> */
+	private function buildGlobalContexts(): array
+	{
 		$contexts = [[
 			'siteId' => '0',
 			'site' => null,
@@ -215,11 +403,40 @@ final readonly class LocalizedPropertyIndexUpdater
 			$contexts[] = [
 				'siteId' => ObjectPartitionManager::normalizeSiteId($site->getId()),
 				'site' => $site,
-				'application' => $this->sites->getApplicationBySite($site),
+				'application' => $this->resolveApplicationFresh($site),
 			];
 		}
 
 		return $contexts;
+	}
+
+	private function resolveSiteFresh(string $siteId): ?Site
+	{
+		if ('0' === $siteId) {
+			return null;
+		}
+		if (null !== $this->entityManager) {
+			$found = $this->entityManager->find(Site::class, (int) $siteId);
+			if ($found instanceof Site) {
+				return $found;
+			}
+		}
+
+		return $this->getCurrentSite($siteId) ?? $this->sites->find($siteId);
+	}
+
+	private function resolveApplicationFresh(Site $site): ?Application
+	{
+		$applicationProperty = $site->getProperties()->get('application');
+		$applicationId = $applicationProperty?->getValue();
+		if (null !== $applicationId && !is_array($applicationId) && null !== $this->entityManager) {
+			$found = $this->entityManager->find(Application::class, (int) $applicationId);
+			if ($found instanceof Application) {
+				return $found;
+			}
+		}
+
+		return $this->sites->getApplicationBySite($site);
 	}
 
 	private function getCurrentSite(string $siteId): ?Site

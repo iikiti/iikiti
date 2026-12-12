@@ -91,7 +91,7 @@ final class ContentRevisionApiAndMcpTest extends WebTestCase
 		}
 	}
 
-	public function testApiEnforcesAuthzSiteScopeAndFullRevisionLifecycle(): void
+	public function testApiEnforcesAuthzAndSiteScope(): void
 	{
 		$superAdminToken = $this->createUserWithToken('superadmin', ['ROLE_SUPER_ADMIN']);
 		$adminToken = $this->createUserWithToken('admin', ['ROLE_ADMIN']);
@@ -150,6 +150,43 @@ final class ContentRevisionApiAndMcpTest extends WebTestCase
 
 		$this->client->request('POST', '/api/content/revisions/template/'.$globalTpl->getId().'/checkpoints', [], [], ['HTTP_HOST' => $host, 'HTTP_X_AUTH_TOKEN' => $superAdminToken, 'HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json'], json_encode(['note' => 'global ok'], JSON_THROW_ON_ERROR));
 		self::assertContains($this->client->getResponse()->getStatusCode(), [200, 201]);
+	}
+
+	public function testApiFullRevisionLifecycleAndRestore(): void
+	{
+		$adminToken = $this->createUserWithToken('rev-lc-admin', ['ROLE_ADMIN']);
+
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+		$app = new Application();
+		$app->setSiteId(0);
+		$app->setCreatorId(0);
+		$app->setCreatedDate($now);
+		$app->setProperties(new ArrayCollection());
+		$app->setProperty('name', 'it-rev-lc-app');
+		$this->entityManager->persist($app);
+		$this->entityManager->flush();
+		$this->createdIds[] = (int) $app->getId();
+
+		$host = 'rev-lc-'.bin2hex(random_bytes(4)).'.example.test';
+		$site = new Site();
+		$site->setSiteId(0);
+		$site->setCreatorId(0);
+		$site->setCreatedDate($now);
+		$site->setProperties(new ArrayCollection());
+		$site->setProperty(Site::DOMAIN_PROPERTY_KEY, $host);
+		$site->setProperty('application', $app->getId());
+		$this->entityManager->persist($site);
+		$this->entityManager->flush();
+		$siteId = (int) $site->getId();
+		$this->createdIds[] = $siteId;
+		$this->createdSiteIds[] = $siteId;
+
+		$partitions = new SitePartitionManager($this->connection, new DatabaseTableNameResolver($this->connection, self::SCHEMA));
+		$partitions->ensurePartition('objects', $siteId, $now);
+		$partitions->ensurePartition('content_revisions', $siteId, $now);
+
+		$template = $this->createTemplate($siteId, 'Initial Hero');
+		$id = (int) $template->getId();
 
 		// Checkpoint -> List (no blocks JSON) -> Diff -> Preview -> Restore (409 then 200)
 		$this->client->request('POST', '/api/content/revisions/template/'.$id.'/checkpoints', [], [], ['HTTP_HOST' => $host, 'HTTP_X_AUTH_TOKEN' => $adminToken, 'CONTENT_TYPE' => 'application/json'], json_encode(['note' => 'cp-1'], JSON_THROW_ON_ERROR));

@@ -78,3 +78,7 @@ When deploying behind a CDN, Varnish, or reverse shared cache (see `docs/edge-ca
 2. Confirm query-string allowlists, consent/GPC behavior, publication purge webhooks, and authenticated/preview bypass.
 3. Enable `edge_cache` per anonymous public site and monitor CDN hit ratio / origin offload.
 4. If no shared cache sits in front of PHP, leave `edge_cache` disabled rather than setting browser `max-age` on dynamic HTML.
+
+## Localized Property Index Rebuilds
+
+`LocalizedPropertyIndexUpdater::rebuildSiteContext()` and `rebuildAll()` pre-filter `object_properties` by searchable/sortable property names from `ObjectPropertyDefinitionRegistry`, batch-load properties in chunks of 250, and are instrumented with `ProfilerTimer` spans (`iikiti.locale_index.rebuild_site_context`, `iikiti.locale_index.rebuild_all`) under the `doctrine` category.

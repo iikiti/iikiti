@@ -89,10 +89,9 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		parent::tearDown();
 	}
 
-	public function testRbacTenantIsolationLocaleVariantsCascadesAndRouting(): void
+	public function testRbacTaxonomiesAndContentTypes(): void
 	{
 		[$siteAId, $hostA] = $this->createSiteWithApp('site-a');
-		[$siteBId, $hostB] = $this->createSiteWithApp('site-b');
 		[$siteAAdmin, $siteAAdminToken] = $this->createUserWithToken('sec-admin-a', ['ROLE_ADMIN'], $siteAId);
 		[$siteAEditor, $siteAEditorToken] = $this->createUserWithToken('sec-editor-a', ['ROLE_EDITOR'], $siteAId);
 		$this->entityManager->clear();
@@ -177,6 +176,15 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 			['tid' => $taxId],
 		);
 		self::assertSame(0, $remainingTerms);
+	}
+
+	public function testCrossSiteTenantIsolation(): void
+	{
+		[$siteAId, $hostA] = $this->createSiteWithApp('site-iso-a');
+		[$siteBId, $hostB] = $this->createSiteWithApp('site-iso-b');
+		[$siteAAdmin, $siteAAdminToken] = $this->createUserWithToken('sec-iso-admin-a', ['ROLE_ADMIN'], $siteAId);
+		[$siteAEditor, $siteAEditorToken] = $this->createUserWithToken('sec-iso-editor-a', ['ROLE_EDITOR'], $siteAId);
+		$this->entityManager->clear();
 
 		// 2. Cross-site tenant isolation
 		$pageA = $this->createPage($siteAId, 'Page A', 'page-a-'.bin2hex(random_bytes(3)));
@@ -255,6 +263,14 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		$this->jsonRequest('POST', '/api/admin/reusable-blocks/'.$siteBlockId.'/unpublish', $hostA, $siteAAdminToken);
 		self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
 		self::assertFalse($this->decodeJson()['isPublished'] ?? true);
+	}
+
+	public function testLocaleVariantsCascadesAndRouting(): void
+	{
+		[$siteAId, $hostA] = $this->createSiteWithApp('site-a2');
+		[$siteAAdmin, $siteAAdminToken] = $this->createUserWithToken('sec-admin-a2', ['ROLE_ADMIN'], $siteAId);
+		$pageA = $this->createPage($siteAId, 'Site A Page', 'site-a-page');
+		$this->entityManager->clear();
 
 		// 3. Localized page variant save/publish + invalid contentLocale guard
 		$this->jsonRequest('POST', '/api/editor/save', $hostA, $siteAAdminToken, [
@@ -364,6 +380,26 @@ final class Phase1To6SecurityAndApiTest extends WebTestCase
 		self::assertNotNull($reparentedChild);
 		self::assertNull($reparentedChild->getParentId());
 		self::assertSame($childSlug, $reparentedChild->getPagePath());
+	}
+
+	public function testContentTypeSearchableValidationAndCrossSiteSlug(): void
+	{
+		[$siteAId, $hostA] = $this->createSiteWithApp('site-ct-a');
+		[$siteBId, $hostB] = $this->createSiteWithApp('site-ct-b');
+		[$siteAAdmin, $siteAAdminToken] = $this->createUserWithToken('sec-ct-admin-a', ['ROLE_ADMIN'], $siteAId);
+		$this->entityManager->clear();
+
+		$typeSlug = 'art_'.bin2hex(random_bytes(3));
+		$this->jsonRequest('POST', '/api/admin/content-types', $hostA, $siteAAdminToken, [
+			'label' => 'Article '.bin2hex(random_bytes(2)),
+			'slug' => $typeSlug,
+			'routePrefix' => '',
+			'fields' => [
+				['name' => 'body', 'label' => 'Body', 'type' => 'richtext', 'required' => true, 'localized' => true],
+			],
+		]);
+		self::assertSame(201, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+		$this->createdIds[] = (int) $this->decodeJson()['id'];
 
 		// 6. C2: ContentType rejects searchable on non-localized field, and allows identical slug on Site B
 		$tokenStorage = self::getContainer()->get('security.token_storage');

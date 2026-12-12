@@ -136,7 +136,7 @@ final class WebhooksIntegrationTest extends KernelTestCase
 		$dispatcher->dispatch(
 			new ContentPublishingEvent(
 				objectType: 'page',
-				objectId: 999,
+				objectId: $siteId,
 				siteId: $siteId,
 				lifecycleState: 'published',
 				slug: 'launch',

@@ -48,5 +48,9 @@
 
     <extensions>
         <bootstrap class="Symfony\Bridge\PhpUnit\SymfonyExtension" />
+        <bootstrap class="iikiti\CMS\Tests\Support\PhpUnit\TestDatabaseHygieneExtension" />
+        <bootstrap class="iikiti\CMS\Tests\Support\PhpUnit\SlowTestGuardExtension">
+            <parameter name="thresholdMs" value="1000" />
+        </bootstrap>
     </extensions>
 </phpunit>

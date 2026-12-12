@@ -42,27 +42,45 @@ final class TestPartitionManager
 
 	/**
 	 * Drops orphaned test partitions (site_id > 1 whose site row no longer exists)
-	 * and removes stale `*.example.test` sites/objects left behind by interrupted runs.
+	 * and removes stale test objects identified strictly by positive test markers
+	 * (`*.example.test` domains, or `it-` prefixed application names, usernames, and
+	 * API token labels). Never deletes by "unreferenced" heuristics.
 	 */
 	public static function pruneOrphanedTestPartitions(Connection $connection, DatabaseTableNameResolver $tables): int
 	{
 		$rawSchema = $tables->getSchema();
 		$schema = '' !== $rawSchema ? $rawSchema : 'public';
 
-		// Remove stale *.test sites (including partial orphans missing domain properties) and their owned objects first.
+		// Remove stale test sites marked with `*.example.test` domains.
 		$staleSiteIds = array_map(
 			static fn (mixed $v): int => (int) $v,
 			$connection->fetchFirstColumn(sprintf(
-				"SELECT o.id FROM %s o LEFT JOIN %s p ON p.object_id = o.id AND p.name = 'domain' WHERE o.type = 'site' AND o.id > 10 AND (p.value IS NULL OR p.value::text LIKE '%%.test%%')",
+				"SELECT o.id FROM %s o INNER JOIN %s p ON p.object_id = o.id AND p.name = 'domain' WHERE o.type = 'site' AND o.id > 1 AND p.value::text LIKE '%%.example.test%%'",
 				$tables->resolve('object_lookup'),
 				$tables->resolve('object_properties'),
 			)),
 		);
+
+		// Remove stale test applications, users, and API tokens carrying the `it-` positive marker.
+		$markedObjectIds = array_map(
+			static fn (mixed $v): int => (int) $v,
+			$connection->fetchFirstColumn(sprintf(
+				"SELECT DISTINCT o.id FROM %s o INNER JOIN %s p ON p.object_id = o.id WHERE (o.type = 'application' AND p.name = 'name' AND p.value::text LIKE '\"it-%%') OR (o.type = 'user' AND p.name = 'username' AND p.value::text LIKE '\"it-%%') OR (o.type = 'apitoken' AND p.name IN ('name', 'label') AND p.value::text LIKE '\"it-%%')",
+				$tables->resolve('object_lookup'),
+				$tables->resolve('object_properties'),
+			)),
+		);
+
 		if ([] !== $staleSiteIds) {
-			$idList = implode(',', $staleSiteIds);
-			$connection->executeStatement(sprintf('DELETE FROM %s WHERE site_id IN (%s)', $tables->resolve('content_publishing_states'), $idList));
-			$connection->executeStatement(sprintf('DELETE FROM %s WHERE site_id IN (%s)', $tables->resolve('workflow_instances'), $idList));
-			$connection->executeStatement(sprintf('DELETE FROM %s WHERE site_id IN (%s)', $tables->resolve('content_preview_links'), $idList));
+			$siteIdList = implode(',', $staleSiteIds);
+			$connection->executeStatement(sprintf('DELETE FROM %s WHERE site_id IN (%s)', $tables->resolve('content_publishing_states'), $siteIdList));
+			$connection->executeStatement(sprintf('DELETE FROM %s WHERE site_id IN (%s)', $tables->resolve('workflow_instances'), $siteIdList));
+			$connection->executeStatement(sprintf('DELETE FROM %s WHERE site_id IN (%s)', $tables->resolve('content_preview_links'), $siteIdList));
+		}
+
+		$staleObjectIds = array_values(array_unique([...$staleSiteIds, ...$markedObjectIds]));
+		if ([] !== $staleObjectIds) {
+			$idList = implode(',', $staleObjectIds);
 			$connection->executeStatement(sprintf('DELETE FROM %s WHERE object_id IN (%s)', $tables->resolve('object_properties'), $idList));
 			$connection->executeStatement(sprintf('DELETE FROM %s WHERE id IN (%s)', $tables->resolve('object_lookup'), $idList));
 		}
