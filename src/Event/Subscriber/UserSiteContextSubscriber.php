@@ -73,6 +73,10 @@ class UserSiteContextSubscriber
 			return;
 		}
 
+		if (!$refreshedUser->isActive() || $originalUser->getCredentialsVersion() !== $refreshedUser->getCredentialsVersion()) {
+			return;
+		}
+
 		$originalPassword = $originalUser->getPassword();
 		$refreshedPassword = $refreshedUser->getPassword();
 		if (null !== $originalPassword &&

@@ -114,6 +114,9 @@ class AuditLogEntry
 		'release_rolled_back',
 		'release_preview_created',
 		'release_preview_revoked',
+		'user_deactivated',
+		'user_reactivated',
+		'user_sessions_revoked',
 	];
 
 	/** @var list<string> */

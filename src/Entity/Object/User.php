@@ -7,6 +7,7 @@ namespace iikiti\CMS\Entity\Object;
 use ApiPlatform\Metadata\ApiResource;
 use Doctrine\ORM\Mapping as ORM;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Enum\EnumCase;
 use iikiti\CMS\Manager\UserRoleManager;
 use iikiti\CMS\Repository\Object\UserRepository;
@@ -33,6 +34,12 @@ class User extends DbObject implements
 
 	public const bool SITE_SPECIFIC = false;
 	public const string PREFERRED_LOCALE_KEY = 'locale';
+	public const string ACCOUNT_STATUS_ACTIVE = 'active';
+	public const string ACCOUNT_STATUS_DEACTIVATED = 'deactivated';
+	public const string ACCOUNT_STATUS_KEY = 'account_status';
+	public const string DEACTIVATED_AT_KEY = 'deactivated_at';
+	public const string DEACTIVATION_SOURCE_KEY = 'deactivation_source';
+	public const string CREDENTIALS_VERSION_KEY = 'credentials_version';
 
 	private ?Site $currentSite = null;
 
@@ -205,5 +212,85 @@ class User extends DbObject implements
 	public function getPreferredTwoFactorProvider(): ?string
 	{
 		return 'email';
+	}
+
+	public function getAccountStatus(): string
+	{
+		$status = $this->getProperties()->get(self::ACCOUNT_STATUS_KEY)?->getValue();
+
+		return \is_string($status) && '' !== $status ? $status : self::ACCOUNT_STATUS_ACTIVE;
+	}
+
+	public function isActive(): bool
+	{
+		return self::ACCOUNT_STATUS_ACTIVE === $this->getAccountStatus();
+	}
+
+	public function setAccountStatus(string $status): void
+	{
+		if (!\in_array($status, [self::ACCOUNT_STATUS_ACTIVE, self::ACCOUNT_STATUS_DEACTIVATED], true)) {
+			throw new \InvalidArgumentException(sprintf('Invalid account status "%s".', $status));
+		}
+
+		$this->setScalarProperty(self::ACCOUNT_STATUS_KEY, $status);
+	}
+
+	public function getDeactivatedAt(): ?\DateTimeImmutable
+	{
+		$raw = $this->getProperties()->get(self::DEACTIVATED_AT_KEY)?->getValue();
+		if (!\is_string($raw) || '' === $raw) {
+			return null;
+		}
+
+		try {
+			return new \DateTimeImmutable($raw);
+		} catch (\Throwable) {
+			return null;
+		}
+	}
+
+	public function setDeactivatedAt(?\DateTimeImmutable $deactivatedAt): void
+	{
+		$this->setScalarProperty(self::DEACTIVATED_AT_KEY, $deactivatedAt?->format(\DateTimeInterface::ATOM));
+	}
+
+	public function getDeactivationSource(): ?string
+	{
+		$source = $this->getProperties()->get(self::DEACTIVATION_SOURCE_KEY)?->getValue();
+
+		return \is_string($source) && '' !== $source ? $source : null;
+	}
+
+	public function setDeactivationSource(?string $source): void
+	{
+		$this->setScalarProperty(self::DEACTIVATION_SOURCE_KEY, $source);
+	}
+
+	public function getCredentialsVersion(): int
+	{
+		$version = $this->getProperties()->get(self::CREDENTIALS_VERSION_KEY)?->getValue();
+
+		return is_numeric($version) ? (int) $version : 0;
+	}
+
+	public function incrementCredentialsVersion(): int
+	{
+		$next = $this->getCredentialsVersion() + 1;
+		$this->setScalarProperty(self::CREDENTIALS_VERSION_KEY, $next);
+
+		return $next;
+	}
+
+	private function setScalarProperty(string $name, mixed $value): void
+	{
+		$prop = $this->getProperties()->get($name);
+		if (!$prop instanceof ObjectProperty) {
+			$prop = new ObjectProperty();
+			$prop->setName($name);
+			$prop->setObject($this);
+			$this->getProperties()->set($name, $prop);
+		}
+
+		$prop->setValue($value);
 	}
 }

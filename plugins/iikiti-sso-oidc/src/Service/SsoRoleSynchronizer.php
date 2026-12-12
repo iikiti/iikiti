@@ -7,8 +7,7 @@ namespace iikiti\Extension\SsoOidc\Service;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
-use iikiti\CMS\Entity\ObjectProperty;
-use iikiti\CMS\Enum\UserRoleEnum;
+use iikiti\CMS\Security\ManagedRoleReconciler;
 use iikiti\Extension\SsoOidc\Dto\SsoAssertion;
 use iikiti\Extension\SsoOidc\Entity\SsoProvider;
 use iikiti\Extension\SsoOidc\Entity\SsoUserIdentity;
@@ -20,13 +19,14 @@ use iikiti\Extension\SsoOidc\Entity\SsoUserIdentity;
  */
 class SsoRoleSynchronizer
 {
-	/** @var list<string> */
-	private const array PRIVILEGED_ROLES = ['ROLE_SYSTEM', 'ROLE_SUPER_ADMIN'];
+	private readonly ManagedRoleReconciler $reconciler;
 
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
 		private readonly ?AuditRecorder $auditRecorder = null,
+		?ManagedRoleReconciler $reconciler = null,
 	) {
+		$this->reconciler = $reconciler ?? new ManagedRoleReconciler();
 	}
 
 	/**
@@ -36,54 +36,29 @@ class SsoRoleSynchronizer
 	{
 		$desiredByScope = $this->computeDesiredRoles($provider, $assertion, $activeSiteId);
 
-		$rolesProp = $user->getProperties()->get('roles');
-		/** @var array<int|string, list<string>> $allRoles */
-		$allRoles = \is_array($rolesProp?->getValue()) ? $rolesProp->getValue() : [];
-
-		$changed = false;
 		$scopesToReconcile = array_values(array_unique(array_merge(
 			array_keys($desiredByScope),
 			$provider->getSiteId() > 0 ? [$provider->getSiteId()] : [0, $activeSiteId],
 		)));
 
+		$previousByScope = [];
 		foreach ($scopesToReconcile as $scopeSiteId) {
-			if ($scopeSiteId < 0) {
-				continue;
-			}
-			// Site-scoped providers can never mutate global (0) roles.
-			if ($provider->getSiteId() > 0 && 0 === $scopeSiteId) {
-				continue;
-			}
-
-			$desired = $desiredByScope[$scopeSiteId] ?? [];
-			$previousManaged = $identity->getManagedRolesForScope($scopeSiteId);
-			$current = \is_array($allRoles[$scopeSiteId] ?? null) ?
-				array_values(array_filter($allRoles[$scopeSiteId], 'is_string')) :
-				[];
-
-			$toRemove = array_diff($previousManaged, $desired);
-			$kept = array_values(array_diff($current, $toRemove));
-			$updated = array_values(array_unique(array_merge($kept, $desired)));
-			sort($updated);
-
-			$sortedCurrent = $current;
-			sort($sortedCurrent);
-			if ($updated !== $sortedCurrent) {
-				$allRoles[$scopeSiteId] = $updated;
-				$changed = true;
-			}
-
-			$identity->setManagedRolesForScope($scopeSiteId, $desired);
+			$previousByScope[$scopeSiteId] = $identity->getManagedRolesForScope($scopeSiteId);
 		}
 
-		if ($changed) {
-			if (!$rolesProp instanceof ObjectProperty) {
-				$rolesProp = new ObjectProperty();
-				$rolesProp->setName('roles');
-				$rolesProp->setObject($user);
-				$user->getProperties()->set('roles', $rolesProp);
-			}
-			$rolesProp->setValue($allRoles);
+		$result = $this->reconciler->reconcile(
+			$user,
+			$provider->getSiteId(),
+			$desiredByScope,
+			$previousByScope,
+			$scopesToReconcile,
+		);
+
+		foreach ($result['managed'] as $scopeSiteId => $managedRoles) {
+			$identity->setManagedRolesForScope($scopeSiteId, $managedRoles);
+		}
+
+		if ($result['changed']) {
 			$this->auditRecorder?->record(
 				sprintf('Synchronized SSO roles for user #%d', (int) $user->getId()),
 				'sso_roles_synced',
@@ -153,16 +128,11 @@ class SsoRoleSynchronizer
 
 	private function isRoleAllowed(SsoProvider $provider, string $role, int $scopeSiteId): bool
 	{
-		if (null === UserRoleEnum::tryFrom($role)) {
-			return false;
-		}
-		if ($provider->getSiteId() > 0 && 0 === $scopeSiteId) {
-			return false;
-		}
-		if (\in_array($role, self::PRIVILEGED_ROLES, true)) {
-			return 0 === $provider->getSiteId() && $provider->isAllowPrivilegedRoleMapping();
-		}
-
-		return true;
+		return $this->reconciler->isRoleAllowed(
+			$role,
+			$scopeSiteId,
+			$provider->getSiteId(),
+			$provider->isAllowPrivilegedRoleMapping(),
+		);
 	}
 }

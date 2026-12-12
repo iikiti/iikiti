@@ -14,7 +14,9 @@ use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\Extension\SsoOidc\Dto\SsoAssertion;
 use iikiti\Extension\SsoOidc\Entity\SsoProvider;
 use iikiti\Extension\SsoOidc\Entity\SsoUserIdentity;
+use iikiti\Extension\SsoOidc\Provisioning\SsoProvisioningPolicyInterface;
 use iikiti\Extension\SsoOidc\Repository\SsoUserIdentityRepository;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
  * Resolves, auto-links (when enabled), or JIT-provisions a CMS {@see User}
@@ -22,12 +24,17 @@ use iikiti\Extension\SsoOidc\Repository\SsoUserIdentityRepository;
  */
 class SsoUserProvisioner
 {
+	/**
+	 * @param iterable<SsoProvisioningPolicyInterface> $provisioningPolicies
+	 */
 	public function __construct(
 		private readonly SsoUserIdentityRepository $identities,
 		private readonly UserRepository $users,
 		private readonly EntityManagerInterface $entityManager,
 		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
 		private readonly ?AuditRecorder $auditRecorder = null,
+		#[AutowireIterator('iikiti.sso.provisioning_policy')]
+		private readonly iterable $provisioningPolicies = [],
 	) {
 	}
 
@@ -49,19 +56,51 @@ class SsoUserProvisioner
 			if (!$user instanceof User) {
 				throw new \InvalidArgumentException('Linked CMS user account no longer exists.');
 			}
-			$existing->setExternalEmail($assertion->email);
-			$existing->setLastLoginAt($now);
-			$this->entityManager->flush();
+			if ($user->isActive()) {
+				$existing->setExternalEmail($assertion->email);
+				$existing->setLastLoginAt($now);
+				$this->entityManager->flush();
+			}
 
 			return ['user' => $user, 'identity' => $existing];
+		}
+
+		foreach ($this->provisioningPolicies as $policy) {
+			$policyUser = $policy->resolveUser($provider, $assertion);
+			if ($policyUser instanceof User && null !== $policyUser->getId()) {
+				if (!$policyUser->isActive()) {
+					throw new \InvalidArgumentException('Account is deactivated.');
+				}
+				$identity = new SsoUserIdentity($providerId, (int) $policyUser->getId(), $assertion->subject, $assertion->email, $now);
+				$identity->setLastLoginAt($now);
+				$this->entityManager->persist($identity);
+				$this->entityManager->flush();
+				$this->auditRecorder?->record(
+					'Linked SSO identity via provisioning policy',
+					'sso_identity_linked',
+					'sso_user_identity',
+					$identity->getId(),
+					details: [
+						'provider_id' => $providerId,
+						'user_id' => $policyUser->getId(),
+						'method' => 'provisioning_policy',
+					],
+					siteId: $provider->getSiteId() > 0 ? $provider->getSiteId() : null,
+				);
+
+				return ['user' => $policyUser, 'identity' => $identity];
+			}
 		}
 
 		if ($provider->isAllowEmailAutoLink() && null !== $assertion->email && '' !== $assertion->email) {
 			if (!$provider->isRequireVerifiedEmail() || $assertion->emailVerified) {
 				$matchedUser = $this->findUniqueUserByEmail($assertion->email);
 				if ($matchedUser instanceof User && null !== $matchedUser->getId()) {
-					// Never allow a site-scoped provider to auto-link a global admin account.
-					if ($provider->getSiteId() > 0 && true === $this->siteAccessPolicy?->isGlobalAdmin($matchedUser)) {
+					if (!$matchedUser->isActive()) {
+						throw new \InvalidArgumentException('Account is deactivated.');
+					}
+					// Never allow a site-scoped provider to auto-link a global admin account (fail closed if policy missing).
+					if ($provider->getSiteId() > 0 && (null === $this->siteAccessPolicy || $this->siteAccessPolicy->isGlobalAdmin($matchedUser))) {
 						throw new \InvalidArgumentException('Site-scoped SSO providers cannot automatically link global administrator accounts.');
 					}
 
@@ -87,7 +126,17 @@ class SsoUserProvisioner
 			}
 		}
 
-		if (!$provider->isAllowJitProvisioning()) {
+		$jitAllowed = $provider->isAllowJitProvisioning();
+		if ($jitAllowed) {
+			foreach ($this->provisioningPolicies as $policy) {
+				if (!$policy->allowJitProvisioning($provider, $assertion)) {
+					$jitAllowed = false;
+					break;
+				}
+			}
+		}
+
+		if (!$jitAllowed) {
 			$this->auditRecorder?->record(
 				'SSO login failed: user not provisioned and JIT provisioning is disabled',
 				'sso_login_failed',

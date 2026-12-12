@@ -27,6 +27,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\AuthenticationMethod;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Core\Exception\CustomUserMessageAccountStatusException;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\AbstractAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
@@ -112,6 +113,9 @@ final class SsoAuthenticator extends AbstractAuthenticator
 
 			$provisioner = $this->provisioner instanceof \Closure ? ($this->provisioner)() : $this->provisioner;
 			['user' => $user, 'identity' => $identity] = $provisioner->resolveOrProvision($provider, $assertion);
+			if (!$user->isActive()) {
+				throw new CustomUserMessageAccountStatusException('Account is deactivated.');
+			}
 			$roleSync = $this->roleSync instanceof \Closure ? ($this->roleSync)() : $this->roleSync;
 			$roleSync->synchronize($provider, $identity, $user, $assertion, $siteId ?? 0);
 			$groupSync = $this->groupSync instanceof \Closure ? ($this->groupSync)() : $this->groupSync;

@@ -128,6 +128,7 @@
             "iikiti\\Extension\\MfaBackupCodes\\": "plugins/iikiti-mfa-backup-codes/src/",
             "iikiti\\Extension\\MfaWebauthn\\": "plugins/iikiti-mfa-webauthn/src/",
             "iikiti\\Extension\\SsoOidc\\": "plugins/iikiti-sso-oidc/src/",
+            "iikiti\\Extension\\SsoScim\\": "plugins/iikiti-sso-scim/src/",
             "iikiti\\Extension\\IconsLucide\\": "plugins/iikiti-icons-lucide/src/",
             "iikiti\\Extension\\Embeds\\": "plugins/iikiti-embeds/src/",
             "iikiti\\Extension\\CustomCss\\": "plugins/iikiti-custom-css/src/",

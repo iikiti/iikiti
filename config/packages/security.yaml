@@ -19,12 +19,14 @@ security:
         api:
             pattern: ^/api
             stateless: true
+            user_checker: iikiti\CMS\Security\UserAccountChecker
             custom_authenticators:
                 - iikiti\CMS\Security\ApiTokenAuthenticator
             access_denied_handler: iikiti\CMS\Security\AccessHandler
         main:
             provider: user
             lazy: true
+            user_checker: iikiti\CMS\Security\UserAccountChecker
             custom_authenticators:
                 - iikiti\CMS\Security\PluginMainFirewallAuthenticator
             form_login:

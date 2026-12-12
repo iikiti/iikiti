@@ -1,0 +1,12 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\SsoScim\:
+        resource: '../src/'
+        exclude:
+            - '../src/SsoScimBundle.php'
+            - '../src/Entity/'
+            - '../src/Dto/'
+            - '../src/Exception/'

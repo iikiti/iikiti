@@ -99,9 +99,9 @@ class ApiTokenManager
 
 	/**
 	 * Revokes all ephemeral session/admin API tokens belonging to the given user
-	 * (e.g. on logout) so separate consumer runtimes cannot reuse cached tokens.
+	 * (e.g. on logout or deactivation) so separate consumer runtimes cannot reuse cached tokens.
 	 */
-	public function revokeForUser(User $user): void
+	public function revokeForUser(User $user, string $reason = 'logout'): void
 	{
 		/** @var \iikiti\CMS\Repository\Object\ApiTokenRepository $repository */
 		$repository = $this->entityManager->getRepository(ApiToken::class);
@@ -119,15 +119,19 @@ class ApiTokenManager
 		$this->entityManager->flush();
 
 		$username = $user->getUserIdentifier();
+		$details = ['userId' => $user->getId()];
+		if ('logout' !== $reason) {
+			$details['reason'] = $reason;
+		}
 		foreach ($tokenIds as $tokenId) {
 			$this->recorder->record(
-				sprintf('Revoked API token on logout for %s', $username),
+				sprintf('Revoked API token (%s) for %s', $reason, $username),
 				'deleted_api_token',
 				'ApiToken',
 				$tokenId,
 				null,
 				null,
-				['userId' => $user->getId()],
+				$details,
 			);
 		}
 	}

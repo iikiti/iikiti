@@ -38,6 +38,10 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 
 	public function supports(Request $request): ?bool
 	{
+		$path = $request->getPathInfo();
+		if ('/api/scim/v2' === $path || str_starts_with($path, '/api/scim/v2/')) {
+			return false;
+		}
 		if ($request->headers->has('X-AUTH-TOKEN')) {
 			return true;
 		}

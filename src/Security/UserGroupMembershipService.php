@@ -19,6 +19,8 @@ class UserGroupMembershipService implements ResetInterface
 {
 	public const string SOURCE_MANUAL = 'manual';
 	public const string SOURCE_SSO_PREFIX = 'sso:';
+	public const string SOURCE_SCIM_PREFIX = 'scim:';
+	private const string SOURCE_KEY_PATTERN = '/^(manual|sso:\d+|scim:\d+)$/';
 
 	/** @var array<int, list<int>> */
 	private array $userGroupsCache = [];
@@ -33,6 +35,37 @@ class UserGroupMembershipService implements ResetInterface
 	public static function ssoSourceKey(int $providerId): string
 	{
 		return self::SOURCE_SSO_PREFIX.$providerId;
+	}
+
+	public static function scimSourceKey(int $clientId): string
+	{
+		return self::SOURCE_SCIM_PREFIX.$clientId;
+	}
+
+	public static function assertValidSourceKey(string $sourceKey): void
+	{
+		if (strlen($sourceKey) > 64 || 1 !== preg_match(self::SOURCE_KEY_PATTERN, $sourceKey)) {
+			throw new \InvalidArgumentException(sprintf('Invalid membership source key "%s".', $sourceKey));
+		}
+	}
+
+	/**
+	 * @return list<int>
+	 */
+	public function getMemberIdsForGroup(int $groupId): array
+	{
+		if ($groupId <= 0) {
+			return [];
+		}
+
+		$table = $this->tableNames->resolve('user_group_memberships');
+		/** @var list<int|string> $rows */
+		$rows = $this->connection->fetchFirstColumn(
+			sprintf('SELECT DISTINCT user_id FROM %s WHERE group_id = :groupId ORDER BY user_id ASC', $table),
+			['groupId' => $groupId],
+		);
+
+		return array_map(static fn (int|string $id): int => (int) $id, $rows);
 	}
 
 	/**
@@ -224,13 +257,13 @@ class UserGroupMembershipService implements ResetInterface
 	/**
 	 * Removes the manual membership for a user from a group.
 	 *
-	 * @return array{removed: bool, retainedViaSso: bool}
+	 * @return array{removed: bool, retainedViaSso: bool, retainedViaOtherSource: bool}
 	 */
 	public function removeManualMember(UserGroup $group, int $userId): array
 	{
 		$groupId = (int) ($group->getId() ?? 0);
 		if ($groupId <= 0 || $userId <= 0) {
-			return ['removed' => false, 'retainedViaSso' => false];
+			return ['removed' => false, 'retainedViaSso' => false, 'retainedViaOtherSource' => false];
 		}
 
 		$table = $this->tableNames->resolve('user_group_memberships');
@@ -266,6 +299,7 @@ class UserGroupMembershipService implements ResetInterface
 		return [
 			'removed' => $affected > 0,
 			'retainedViaSso' => $remaining > 0,
+			'retainedViaOtherSource' => $remaining > 0,
 		];
 	}
 
@@ -279,7 +313,24 @@ class UserGroupMembershipService implements ResetInterface
 	 */
 	public function reconcileProviderMemberships(int $providerId, int $userId, array $desiredGroupIds): array
 	{
-		$sourceKey = self::ssoSourceKey($providerId);
+		return $this->reconcileSourceMemberships(self::ssoSourceKey($providerId), $userId, $desiredGroupIds);
+	}
+
+	/**
+	 * Reconciles memberships owned by a specific provenance source for a user.
+	 *
+	 * @param list<int> $desiredGroupIds
+	 *
+	 * @return array{added: list<int>, removed: list<int>}
+	 */
+	public function reconcileSourceMemberships(
+		string $sourceKey,
+		int $userId,
+		array $desiredGroupIds,
+		?string $actorType = null,
+		?int $siteId = null,
+	): array {
+		self::assertValidSourceKey($sourceKey);
 		$desired = array_values(array_unique(array_filter($desiredGroupIds, static fn (int $id): bool => $id > 0)));
 		sort($desired);
 
@@ -322,7 +373,7 @@ class UserGroupMembershipService implements ResetInterface
 
 		if ([] !== $result['added']) {
 			$this->auditRecorder?->record(
-				summary: sprintf('SSO sync added user #%d to %d group(s)', $userId, count($result['added'])),
+				summary: sprintf('Source "%s" added user #%d to %d group(s)', $sourceKey, $userId, count($result['added'])),
 				action: 'joined_group',
 				objectType: 'UserGroup',
 				details: [
@@ -330,11 +381,13 @@ class UserGroupMembershipService implements ResetInterface
 					'source' => $sourceKey,
 					'group_ids' => $result['added'],
 				],
+				actorType: $actorType ?? 'user',
+				siteId: $siteId,
 			);
 		}
 		if ([] !== $result['removed']) {
 			$this->auditRecorder?->record(
-				summary: sprintf('SSO sync removed user #%d from %d group(s)', $userId, count($result['removed'])),
+				summary: sprintf('Source "%s" removed user #%d from %d group(s)', $sourceKey, $userId, count($result['removed'])),
 				action: 'left_group',
 				objectType: 'UserGroup',
 				details: [
@@ -342,10 +395,160 @@ class UserGroupMembershipService implements ResetInterface
 					'source' => $sourceKey,
 					'group_ids' => $result['removed'],
 				],
+				actorType: $actorType ?? 'user',
+				siteId: $siteId,
 			);
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Adds members to a group under a provenance source, enforcing system/hidden
+	 * and site-scope guardrails in core.
+	 *
+	 * @param list<int> $userIds
+	 */
+	public function addSourceMembers(
+		string $sourceKey,
+		UserGroup $group,
+		array $userIds,
+		?int $expectedSiteId = null,
+		?string $actorType = null,
+	): int {
+		self::assertValidSourceKey($sourceKey);
+		$this->assertGroupMutableForSource($group, $expectedSiteId);
+
+		$groupId = (int) ($group->getId() ?? 0);
+		$ids = array_values(array_unique(array_filter($userIds, static fn (int $id): bool => $id > 0)));
+		if ($groupId <= 0 || [] === $ids) {
+			return 0;
+		}
+
+		$table = $this->tableNames->resolve('user_group_memberships');
+		$added = 0;
+		foreach ($ids as $userId) {
+			$affected = (int) $this->connection->executeStatement(
+				sprintf(
+					'INSERT INTO %s (group_id, user_id, source_key, created_at) VALUES (:groupId, :userId, :sourceKey, NOW()) ON CONFLICT (group_id, user_id, source_key) DO NOTHING',
+					$table,
+				),
+				['groupId' => $groupId, 'userId' => $userId, 'sourceKey' => $sourceKey],
+			);
+			if ($affected > 0) {
+				++$added;
+				unset($this->userGroupsCache[$userId]);
+			}
+		}
+
+		if ($added > 0) {
+			$groupSiteId = (int) $group->getSiteId();
+			$this->auditRecorder?->record(
+				summary: sprintf('Source "%s" added %d member(s) to group #%d', $sourceKey, $added, $groupId),
+				action: 'joined_group',
+				objectType: 'UserGroup',
+				objectId: $groupId,
+				details: ['source' => $sourceKey, 'user_ids' => $ids, 'added_count' => $added],
+				actorType: $actorType ?? 'user',
+				siteId: $groupSiteId > 0 ? $groupSiteId : null,
+			);
+		}
+
+		return $added;
+	}
+
+	/**
+	 * Removes members from a group under a provenance source.
+	 *
+	 * @param list<int> $userIds
+	 */
+	public function removeSourceMembers(
+		string $sourceKey,
+		UserGroup $group,
+		array $userIds,
+		?int $expectedSiteId = null,
+		?string $actorType = null,
+	): int {
+		self::assertValidSourceKey($sourceKey);
+		$this->assertGroupMutableForSource($group, $expectedSiteId);
+
+		$groupId = (int) ($group->getId() ?? 0);
+		$ids = array_values(array_unique(array_filter($userIds, static fn (int $id): bool => $id > 0)));
+		if ($groupId <= 0 || [] === $ids) {
+			return 0;
+		}
+
+		$table = $this->tableNames->resolve('user_group_memberships');
+		$removed = (int) $this->connection->executeStatement(
+			sprintf('DELETE FROM %s WHERE group_id = :groupId AND source_key = :sourceKey AND user_id IN (:userIds)', $table),
+			['groupId' => $groupId, 'sourceKey' => $sourceKey, 'userIds' => $ids],
+			['userIds' => ArrayParameterType::INTEGER],
+		);
+
+		foreach ($ids as $userId) {
+			unset($this->userGroupsCache[$userId]);
+		}
+
+		if ($removed > 0) {
+			$groupSiteId = (int) $group->getSiteId();
+			$this->auditRecorder?->record(
+				summary: sprintf('Source "%s" removed %d member(s) from group #%d', $sourceKey, $removed, $groupId),
+				action: 'left_group',
+				objectType: 'UserGroup',
+				objectId: $groupId,
+				details: ['source' => $sourceKey, 'user_ids' => $ids, 'removed_count' => $removed],
+				actorType: $actorType ?? 'user',
+				siteId: $groupSiteId > 0 ? $groupSiteId : null,
+			);
+		}
+
+		return $removed;
+	}
+
+	/**
+	 * Replaces the full member set of a group for a given provenance source.
+	 *
+	 * @param list<int> $userIds
+	 *
+	 * @return array{added: list<int>, removed: list<int>}
+	 */
+	public function setSourceMembers(
+		string $sourceKey,
+		UserGroup $group,
+		array $userIds,
+		?int $expectedSiteId = null,
+		?string $actorType = null,
+	): array {
+		self::assertValidSourceKey($sourceKey);
+		$this->assertGroupMutableForSource($group, $expectedSiteId);
+
+		$groupId = (int) ($group->getId() ?? 0);
+		if ($groupId <= 0) {
+			return ['added' => [], 'removed' => []];
+		}
+
+		$desired = array_values(array_unique(array_filter($userIds, static fn (int $id): bool => $id > 0)));
+		sort($desired);
+
+		$table = $this->tableNames->resolve('user_group_memberships');
+		/** @var list<int|string> $currentRaw */
+		$currentRaw = $this->connection->fetchFirstColumn(
+			sprintf('SELECT user_id FROM %s WHERE group_id = :groupId AND source_key = :sourceKey', $table),
+			['groupId' => $groupId, 'sourceKey' => $sourceKey],
+		);
+		$current = array_map(static fn (int|string $id): int => (int) $id, $currentRaw);
+
+		$toAdd = array_values(array_diff($desired, $current));
+		$toRemove = array_values(array_diff($current, $desired));
+
+		if ([] !== $toAdd) {
+			$this->addSourceMembers($sourceKey, $group, $toAdd, $expectedSiteId, $actorType);
+		}
+		if ([] !== $toRemove) {
+			$this->removeSourceMembers($sourceKey, $group, $toRemove, $expectedSiteId, $actorType);
+		}
+
+		return ['added' => $toAdd, 'removed' => $toRemove];
 	}
 
 	/**
@@ -356,14 +559,62 @@ class UserGroupMembershipService implements ResetInterface
 		if ($providerId <= 0) {
 			return 0;
 		}
+
+		return $this->removeAllForSource(self::ssoSourceKey($providerId));
+	}
+
+	/**
+	 * Purges all memberships owned by a provenance source (optionally scoped to one user).
+	 */
+	public function removeAllForSource(
+		string $sourceKey,
+		?int $userId = null,
+		?string $actorType = null,
+		?int $siteId = null,
+	): int {
+		self::assertValidSourceKey($sourceKey);
 		$table = $this->tableNames->resolve('user_group_memberships');
-		$affected = (int) $this->connection->executeStatement(
-			sprintf('DELETE FROM %s WHERE source_key = :sourceKey', $table),
-			['sourceKey' => self::ssoSourceKey($providerId)],
-		);
-		$this->userGroupsCache = [];
+
+		if (null !== $userId && $userId > 0) {
+			$affected = (int) $this->connection->executeStatement(
+				sprintf('DELETE FROM %s WHERE source_key = :sourceKey AND user_id = :userId', $table),
+				['sourceKey' => $sourceKey, 'userId' => $userId],
+			);
+			unset($this->userGroupsCache[$userId]);
+		} else {
+			$affected = (int) $this->connection->executeStatement(
+				sprintf('DELETE FROM %s WHERE source_key = :sourceKey', $table),
+				['sourceKey' => $sourceKey],
+			);
+			$this->userGroupsCache = [];
+		}
+
+		if ($affected > 0) {
+			$this->auditRecorder?->record(
+				summary: sprintf('Purged %d group membership(s) for source "%s"', $affected, $sourceKey),
+				action: 'left_group',
+				objectType: 'UserGroup',
+				details: [
+					'source' => $sourceKey,
+					'user_id' => $userId,
+					'removed_count' => $affected,
+				],
+				actorType: $actorType ?? 'user',
+				siteId: $siteId,
+			);
+		}
 
 		return $affected;
+	}
+
+	private function assertGroupMutableForSource(UserGroup $group, ?int $expectedSiteId): void
+	{
+		if ($group->isSystem() || $group->isHidden()) {
+			throw new \InvalidArgumentException('System or hidden user groups cannot be modified by automated provisioning.');
+		}
+		if (null !== $expectedSiteId && (int) $group->getSiteId() !== $expectedSiteId) {
+			throw new \InvalidArgumentException(sprintf('User group #%d belongs to site %d and cannot be modified from site scope %d.', (int) ($group->getId() ?? 0), (int) $group->getSiteId(), $expectedSiteId));
+		}
 	}
 
 	public function reset(): void

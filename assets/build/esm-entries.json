@@ -174,5 +174,10 @@
 		"entry": "./plugins/iikiti-ecommerce-checkout/assets/storefront/index.ts",
 		"outputPath": "plugins/iikiti-ecommerce-checkout/public/dist",
 		"filename": "storefront.js"
+	},
+	{
+		"entry": "./plugins/iikiti-sso-scim/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-sso-scim/public/dist",
+		"filename": "admin.js"
 	}
 ]
