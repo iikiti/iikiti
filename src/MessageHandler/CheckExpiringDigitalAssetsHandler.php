@@ -9,15 +9,19 @@ use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Event\DigitalAssetEvent;
 use iikiti\CMS\Event\DigitalAssetEvents;
+use iikiti\CMS\Mail\CoreEmailSenderProvider;
+use iikiti\CMS\Mail\DeliveryMode;
+use iikiti\CMS\Mail\EmailSenderInterface;
+use iikiti\CMS\Mail\OutboundEmail;
 use iikiti\CMS\Message\CheckExpiringDigitalAssets;
 use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Mime\Address;
 use Symfony\Component\Notifier\AdminRecipientsProviderInterface;
-use Symfony\Component\Notifier\Notification\Notification;
-use Symfony\Component\Notifier\NotifierInterface;
+use Symfony\Component\Notifier\Recipient\EmailRecipientInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[AsMessageHandler]
@@ -31,7 +35,7 @@ final readonly class CheckExpiringDigitalAssetsHandler
 		private ?EventDispatcherInterface $eventDispatcher = null,
 		private ?RenderedFragmentCache $renderedFragmentCache = null,
 		private ?AuditRecorder $auditRecorder = null,
-		private ?NotifierInterface $notifier = null,
+		private ?EmailSenderInterface $emailSender = null,
 		private ?LoggerInterface $logger = null,
 		private ?AdminRecipientsProviderInterface $adminRecipients = null,
 	) {
@@ -100,7 +104,7 @@ final readonly class CheckExpiringDigitalAssetsHandler
 					$expiresIso ?? 'unknown',
 					$asset->getExpiryAction() ?? AbstractDigitalAsset::EXPIRY_ACTION_ALERT,
 				),
-				Notification::IMPORTANCE_MEDIUM,
+				'medium',
 			);
 		}
 
@@ -160,7 +164,7 @@ final readonly class CheckExpiringDigitalAssetsHandler
 					$expiresIso ?? 'unknown',
 					$visibilityChanged ? ' Visibility has been switched to private.' : '',
 				),
-				Notification::IMPORTANCE_HIGH,
+				'high',
 			);
 
 			$expiredEvents[] = $asset;
@@ -187,21 +191,37 @@ final readonly class CheckExpiringDigitalAssetsHandler
 
 	private function sendNotification(string $subject, string $content, string $importance): void
 	{
-		if (null === $this->notifier) {
+		if (null === $this->emailSender) {
 			return;
 		}
 
-		$recipients = $this->adminRecipients?->getAdminRecipients() ??
-			($this->notifier instanceof AdminRecipientsProviderInterface ? $this->notifier->getAdminRecipients() : []);
-		if ([] === $recipients) {
+		$recipients = $this->adminRecipients?->getAdminRecipients() ?? [];
+		$addresses = [];
+		foreach ($recipients as $recipient) {
+			if (!$recipient instanceof EmailRecipientInterface) {
+				continue;
+			}
+			$email = trim($recipient->getEmail());
+			if ('' !== $email) {
+				$addresses[] = new Address($email);
+			}
+		}
+		if ([] === $addresses) {
 			return;
 		}
 
 		try {
-			$notification = new Notification($subject, ['email'])->
-				content($content)->
-				importance($importance);
-			$this->notifier->send($notification, ...$recipients);
+			$this->emailSender->send(new OutboundEmail(
+				senderKey: CoreEmailSenderProvider::ASSET_EXPIRY_ALERT,
+				siteId: 0,
+				recipients: $addresses,
+				context: [
+					'subject' => $subject,
+					'content' => $content,
+					'importance' => $importance,
+				],
+				deliveryMode: DeliveryMode::Sync,
+			));
 		} catch (\Throwable $exception) {
 			$this->logger?->warning('Failed to dispatch digital asset license expiry notification.', [
 				'subject' => $subject,

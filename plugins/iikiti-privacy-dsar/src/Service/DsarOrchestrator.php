@@ -9,6 +9,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Mail\DeliveryMode;
+use iikiti\CMS\Mail\EmailSenderInterface;
+use iikiti\CMS\Mail\OutboundEmail;
 use iikiti\CMS\Privacy\DataSubjectContributorRegistry;
 use iikiti\CMS\Privacy\DataSubjectErasureContext;
 use iikiti\CMS\Privacy\DataSubjectErasureOutcome;
@@ -17,11 +20,11 @@ use iikiti\CMS\Privacy\DataSubjectIdentifier;
 use iikiti\CMS\Privacy\ErasureStrategy;
 use iikiti\Extension\PrivacyDsar\Entity\DsarRequest;
 use iikiti\Extension\PrivacyDsar\Entity\DsarRequestItem;
+use iikiti\Extension\PrivacyDsar\Mail\DsarEmailSenderProvider;
 use iikiti\Extension\PrivacyDsar\Repository\DsarRequestRepository;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
-use Symfony\Component\Mailer\MailerInterface;
-use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Address;
 
 /**
  * Orchestrates DSAR export and erasure execution across all registered
@@ -42,8 +45,8 @@ final readonly class DsarOrchestrator
 		private DsarExportPackageBuilder $packageBuilder,
 		private PrivacyDsarSettings $settings,
 		private AuditRecorder $auditRecorder,
-		#[AutowireServiceClosure(MailerInterface::class)]
-		private ?\Closure $mailerFactory = null,
+		#[AutowireServiceClosure(EmailSenderInterface::class)]
+		private ?\Closure $emailSenderFactory = null,
 		private ?LoggerInterface $logger = null,
 	) {
 	}
@@ -321,24 +324,25 @@ final readonly class DsarOrchestrator
 
 	private function sendPublicExportReadyEmail(DsarRequest $request, ?string $email, string $plainDownloadToken): void
 	{
-		if (null === $email || '' === $email || null === $this->mailerFactory) {
+		if (null === $email || '' === $email || null === $this->emailSenderFactory) {
 			return;
 		}
 		try {
-			$mailer = ($this->mailerFactory)();
-			if (!$mailer instanceof MailerInterface) {
+			$sender = ($this->emailSenderFactory)();
+			if (!$sender instanceof EmailSenderInterface) {
 				return;
 			}
-			$mail = new Email()->
-				to($email)->
-				subject('Your privacy data export is ready')->
-				text(sprintf(
-					"Your privacy (%s) export is ready for download.\n\nDownload token (POST /api/privacy/dsar/download): %s\nExpires: %s",
-					$request->getRequestType(),
-					$plainDownloadToken,
-					$request->getExportExpiresAt()?->format(\DateTimeInterface::ATOM) ?? 'soon',
-				));
-			$mailer->send($mail);
+			$sender->send(new OutboundEmail(
+				senderKey: DsarEmailSenderProvider::EXPORT_READY,
+				siteId: $request->getSiteId(),
+				recipients: [new Address($email)],
+				context: [
+					'requestType' => $request->getRequestType(),
+					'downloadToken' => $plainDownloadToken,
+					'expiresAt' => $request->getExportExpiresAt()?->format(\DateTimeInterface::ATOM) ?? 'soon',
+				],
+				deliveryMode: DeliveryMode::Sync,
+			));
 		} catch (\Throwable $e) {
 			$this->logger?->warning('Failed to send DSAR export-ready email', [
 				'request_uuid' => $request->getRequestUuid(),

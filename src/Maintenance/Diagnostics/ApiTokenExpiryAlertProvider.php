@@ -31,18 +31,18 @@ final readonly class ApiTokenExpiryAlertProvider implements OpsHealthAlertProvid
 		$recentExpiredCutoff = $now->modify('-30 days');
 
 		/** @var list<ApiToken> $rows */
-		$rows = $this->tokens->createQueryBuilder('t')
-			->leftJoin('t.user', 'u')
-			->addSelect('u')
-			->where('t.expiresAt IS NOT NULL')
-			->andWhere('t.expiresAt <= :horizon')
-			->andWhere('t.expiresAt >= :cutoff')
-			->setParameter('horizon', $horizon)
-			->setParameter('cutoff', $recentExpiredCutoff)
-			->orderBy('t.expiresAt', 'ASC')
-			->setMaxResults(100)
-			->getQuery()
-			->getResult();
+		$rows = $this->tokens->createQueryBuilder('t')->
+			leftJoin('t.user', 'u')->
+			addSelect('u')->
+			where('t.expiresAt IS NOT NULL')->
+			andWhere('t.expiresAt <= :horizon')->
+			andWhere('t.expiresAt >= :cutoff')->
+			setParameter('horizon', $horizon)->
+			setParameter('cutoff', $recentExpiredCutoff)->
+			orderBy('t.expiresAt', 'ASC')->
+			setMaxResults(100)->
+			getQuery()->
+			getResult();
 
 		$alerts = [];
 		foreach ($rows as $token) {

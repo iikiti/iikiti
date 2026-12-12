@@ -28,14 +28,14 @@ final readonly class ConnectedAccountAlertProvider implements OpsHealthAlertProv
 	{
 		$horizon = $now->modify(sprintf('+%d days', $windowDays));
 		/** @var list<ConnectedAccount> $rows */
-		$rows = $this->accounts->createQueryBuilder('a')
-			->where('a.status IN (:badStatuses)')
-			->orWhere('a.tokenExpiresAt IS NOT NULL AND a.tokenExpiresAt <= :horizon')
-			->setParameter('badStatuses', [ConnectedAccount::STATUS_EXPIRED, ConnectedAccount::STATUS_ERROR])
-			->setParameter('horizon', $horizon)
-			->setMaxResults(100)
-			->getQuery()
-			->getResult();
+		$rows = $this->accounts->createQueryBuilder('a')->
+			where('a.status IN (:badStatuses)')->
+			orWhere('a.tokenExpiresAt IS NOT NULL AND a.tokenExpiresAt <= :horizon')->
+			setParameter('badStatuses', [ConnectedAccount::STATUS_EXPIRED, ConnectedAccount::STATUS_ERROR])->
+			setParameter('horizon', $horizon)->
+			setMaxResults(100)->
+			getQuery()->
+			getResult();
 
 		$alerts = [];
 		foreach ($rows as $account) {

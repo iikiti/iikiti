@@ -6,16 +6,19 @@ namespace iikiti\Extension\Comments\MessageHandler;
 
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Mail\DeliveryMode;
+use iikiti\CMS\Mail\EmailSenderInterface;
+use iikiti\CMS\Mail\OutboundEmail;
+use iikiti\Extension\Comments\Mail\CommentsEmailSenderProvider;
 use iikiti\Extension\Comments\Message\SendCommentNotification;
-use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
-use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Address;
 
 #[AsMessageHandler]
 final readonly class SendCommentNotificationHandler
 {
 	public function __construct(
-		private MailerInterface $mailer,
+		private EmailSenderInterface $emailSender,
 		private Connection $connection,
 		private DatabaseTableNameResolver $tableNames,
 	) {
@@ -34,12 +37,16 @@ final readonly class SendCommentNotificationHandler
 		}
 
 		try {
-			$email = new Email()->
-				to($safeRecipient)->
-				subject('' !== $safeSubject ? $safeSubject : 'Comment Notification')->
-				text($message->bodyText);
-
-			$this->mailer->send($email);
+			$this->emailSender->send(new OutboundEmail(
+				senderKey: CommentsEmailSenderProvider::NOTIFICATION,
+				siteId: $message->siteId,
+				recipients: [new Address($safeRecipient)],
+				context: [
+					'subject' => '' !== $safeSubject ? $safeSubject : 'Comment Notification',
+					'bodyText' => $message->bodyText,
+				],
+				deliveryMode: DeliveryMode::Sync,
+			));
 			$this->markDelivery($message->deliveryId, 'sent', null);
 		} catch (\Throwable $e) {
 			$this->markDelivery($message->deliveryId, 'failed', mb_substr($e->getMessage(), 0, 500));

@@ -21,6 +21,7 @@ use iikiti\CMS\Security\PermissionChecker;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Web\BlockEditor\BlockEditorComponent;
+use iikiti\CMS\Web\BlockEditor\BlockEditorTargetRegistry;
 use iikiti\CMS\Web\BlockEditor\Collaboration\EditingMode;
 use iikiti\CMS\Web\BlockEditor\Collaboration\EditingModeOverride;
 use iikiti\CMS\Web\BlockEditor\Collaboration\EditingModeResolver;
@@ -71,6 +72,7 @@ class EditorStateController extends AppController
 		private readonly ?EditorLockManager $lockManager = null,
 		private readonly ?EntityManagerInterface $entityManager = null,
 		private readonly ?MfaAuthenticationGate $mfaGate = null,
+		private readonly ?BlockEditorTargetRegistry $targetRegistry = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -103,11 +105,21 @@ class EditorStateController extends AppController
 		$payload = $this->payload($request);
 		$type = (string) ($payload['contextType'] ?? $request->query->get('contextType') ?? '');
 
+		$blockTypes = $blockEditor->getBlockTypes();
+		$allowedTypes = $this->targetRegistry?->get($type)?->allowedBlockTypes();
+		if (null !== $allowedTypes) {
+			$allowedLookup = array_flip($allowedTypes);
+			$blockTypes = array_values(array_filter(
+				$blockTypes,
+				static fn (array $bt): bool => isset($allowedLookup[$bt['type']]),
+			));
+		}
+
 		return $this->json([
 			'contextType' => $type,
 			'canEdit' => $this->can($user, $permissionChecker, $type, 'write'),
 			'canPublish' => $this->can($user, $permissionChecker, $type, 'publish'),
-			'blockTypes' => $blockEditor->getBlockTypes(),
+			'blockTypes' => $blockTypes,
 			// Server-generated icon markup so the canvas renders exactly what the public site does.
 			'iconSvgs' => $this->iconSvgs($iconResolver),
 			'iconGlyphs' => $this->iconGlyphs($iconResolver),
@@ -550,6 +562,11 @@ class EditorStateController extends AppController
 			return false;
 		}
 
+		$provider = $this->targetRegistry?->get($type);
+		if (null !== $provider && null !== $this->siteAccessPolicy && in_array($action, ['read', 'write', 'publish'], true)) {
+			return $provider->canAccessContext($user, $pc, $this->siteAccessPolicy, $action);
+		}
+
 		// Mirrors FrontendConfigProvider::canEdit(); see ContentAccessPolicy.
 		return new ContentAccessPolicy($pc, $this->siteAccessPolicy)->canAccessContext($user, $type, $action);
 	}
@@ -574,7 +591,21 @@ class EditorStateController extends AppController
 	): ?JsonResponse {
 		$provider = $targets->get($type);
 		$target = $provider?->load($id);
+		$blockTargetProvider = $this->targetRegistry?->get($type);
+		if (null === $target && null !== $blockTargetProvider && null !== $this->entityManager) {
+			$target = $blockTargetProvider->load($this->entityManager, $id);
+			if (null === $target) {
+				return $this->json(['ok' => false, 'conflict' => false, 'error' => 'Target not found'], Response::HTTP_NOT_FOUND);
+			}
+		}
 		if (null === $target) {
+			return null;
+		}
+		if (null !== $blockTargetProvider && null !== $this->siteAccessPolicy && in_array($action, ['read', 'write', 'publish'], true)) {
+			if (!$blockTargetProvider->canAccessTarget($user, $target, $pc, $this->siteAccessPolicy, $action)) {
+				return $this->json(['ok' => false, 'conflict' => false, 'error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+			}
+
 			return null;
 		}
 		if (!new ContentAccessPolicy($pc, $this->siteAccessPolicy)->canAccessTarget($user, $type, $action, $target)) {
@@ -630,6 +661,11 @@ class EditorStateController extends AppController
 			if (null !== $type && '' !== $type) {
 				return $type;
 			}
+		}
+
+		$blockTargetProvider = $this->targetRegistry?->get($targetType);
+		if (null !== $blockTargetProvider) {
+			return $blockTargetProvider->auditObjectType();
 		}
 
 		return match ($targetType) {

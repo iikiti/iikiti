@@ -17,6 +17,7 @@ use iikiti\CMS\Entity\UnknownDbObject;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Value\LocaleTag;
+use iikiti\CMS\Web\BlockEditor\BlockEditorTargetRegistry;
 use iikiti\CMS\Web\BlockEditor\Render\BlockTreeValidatorInterface;
 use iikiti\CMS\Web\BlockEditor\Render\ContextAwareBlockTreeValidatorInterface;
 use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
@@ -53,6 +54,7 @@ final class DraftPublishWorkflow implements LocaleAwareSaveWorkflowInterface
 		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
 		private readonly ?RenderedFragmentCache $renderedFragmentCache = null,
 		private readonly ?BlockTreeSanitizer $treeSanitizer = null,
+		private readonly ?BlockEditorTargetRegistry $targetRegistry = null,
 	) {
 		$validators = [];
 		foreach ($treeValidators as $validator) {
@@ -91,14 +93,37 @@ final class DraftPublishWorkflow implements LocaleAwareSaveWorkflowInterface
 		User $user,
 		?string $contentLocale = null,
 	): array {
-		$violations = RootContainerRule::violations($tree);
-		if ([] !== $violations) {
-			return [
-				'ok' => false,
-				'conflict' => false,
-				'error' => 'Only container blocks may be placed at the root of a region.',
-				'violations' => $violations,
-			];
+		$targetProvider = $this->targetRegistry?->get($contextType);
+		$allowedRoots = $targetProvider?->allowedRootTypes();
+		if (null !== $allowedRoots) {
+			$rootViolations = [];
+			foreach ($tree as $regionId => $nodes) {
+				foreach ($nodes as $index => $node) {
+					$type = (string) ($node['type'] ?? '');
+					if (!in_array($type, $allowedRoots, true)) {
+						$rootViolations[] = ['region' => $regionId, 'index' => $index, 'type' => $type];
+					}
+				}
+			}
+			if ([] !== $rootViolations) {
+				return [
+					'ok' => false,
+					'status' => 422,
+					'conflict' => false,
+					'error' => sprintf('Only [%s] blocks may be placed at the root of a region.', implode(', ', $allowedRoots)),
+					'violations' => $rootViolations,
+				];
+			}
+		} else {
+			$violations = RootContainerRule::violations($tree);
+			if ([] !== $violations) {
+				return [
+					'ok' => false,
+					'conflict' => false,
+					'error' => 'Only container blocks may be placed at the root of a region.',
+					'violations' => $violations,
+				];
+			}
 		}
 
 		foreach ($this->treeValidators as $validator) {
@@ -256,6 +281,11 @@ final class DraftPublishWorkflow implements LocaleAwareSaveWorkflowInterface
 
 	private function load(EntityManagerInterface $em, string $contextType, int $contextId): ?DbObject
 	{
+		$provider = $this->targetRegistry?->get($contextType);
+		if (null !== $provider) {
+			return $provider->load($em, $contextId);
+		}
+
 		$class = match ($contextType) {
 			'template' => Template::class,
 			'reusable_block' => ReusableBlock::class,
@@ -295,13 +325,13 @@ final class DraftPublishWorkflow implements LocaleAwareSaveWorkflowInterface
 	 */
 	private function propertyKeys(string $contextType): array
 	{
-		$keys = BlockContentKeys::forContext($contextType);
+		$keys = $this->targetRegistry?->get($contextType)?->contentKeys() ?? BlockContentKeys::forContext($contextType);
 
 		return [$keys->draftKey, $keys->publishedKey];
 	}
 
 	private function versionKey(string $contextType): string
 	{
-		return BlockContentKeys::forContext($contextType)->versionKey;
+		return ($this->targetRegistry?->get($contextType)?->contentKeys() ?? BlockContentKeys::forContext($contextType))->versionKey;
 	}
 }

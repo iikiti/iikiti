@@ -6,11 +6,13 @@ namespace iikiti\Extension\Forms\Service;
 
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Mail\DeliveryMode;
+use iikiti\CMS\Mail\EmailSenderInterface;
+use iikiti\CMS\Mail\OutboundEmail;
 use iikiti\CMS\Webhook\OutboundWebhookEvent;
+use iikiti\Extension\Forms\Mail\FormsEmailSenderProvider;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
-use Symfony\Component\Mime\Email;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -25,7 +27,7 @@ final readonly class DeliveryFailureAlertDispatcher
 	public function __construct(
 		private Connection $connection,
 		private DatabaseTableNameResolver $tableNames,
-		private MailerInterface $mailer,
+		private EmailSenderInterface $emailSender,
 		private EventDispatcherInterface $eventDispatcher,
 		private ?LoggerInterface $logger = null,
 	) {
@@ -71,17 +73,18 @@ final readonly class DeliveryFailureAlertDispatcher
 					continue;
 				}
 				try {
-					$mail = new Email()->
-						to(new Address(trim($recipient)))->
-						subject(sprintf('[iikiti] Permanent %s delivery failure (#%d)', $channelType, $deliveryId))->
-						text(sprintf(
-							"A %s delivery permanently failed after exhausting all cooldown retries (1m, 5m, 10m, 1h, 1d).\nDelivery ID: %d\nSubmission ID: %s\nLast error: %s",
-							$channelType,
-							$deliveryId,
-							null !== $submissionId ? (string) $submissionId : 'n/a',
-							mb_substr($error, 0, 500),
-						));
-					$this->mailer->send($mail);
+					$this->emailSender->send(new OutboundEmail(
+						senderKey: FormsEmailSenderProvider::DELIVERY_FAILURE_ALERT,
+						siteId: $siteId,
+						recipients: [new Address(trim($recipient))],
+						context: [
+							'channelType' => $channelType,
+							'deliveryId' => $deliveryId,
+							'submissionId' => null !== $submissionId ? (string) $submissionId : 'n/a',
+							'error' => mb_substr($error, 0, 500),
+						],
+						deliveryMode: DeliveryMode::Sync,
+					));
 				} catch (\Throwable $e) {
 					$this->logger?->error('Failed to send permanent failure alert email.', ['error' => $e->getMessage()]);
 				}

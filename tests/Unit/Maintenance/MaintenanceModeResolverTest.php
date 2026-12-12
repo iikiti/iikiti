@@ -10,7 +10,6 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Maintenance\Mode\MaintenanceMode;
 use iikiti\CMS\Maintenance\Mode\MaintenanceModeResolver;
-use iikiti\CMS\Maintenance\Mode\MaintenancePolicy;
 use iikiti\CMS\Maintenance\Mode\MaintenanceStateStore;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\ApplicationRepository;

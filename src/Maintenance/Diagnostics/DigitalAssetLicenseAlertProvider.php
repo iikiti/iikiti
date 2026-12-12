@@ -28,17 +28,17 @@ final readonly class DigitalAssetLicenseAlertProvider implements OpsHealthAlertP
 	{
 		$horizon = $now->modify(sprintf('+%d days', $windowDays));
 		/** @var list<AbstractDigitalAsset> $rows */
-		$rows = $this->entityManager->createQueryBuilder()
-			->select('a')
-			->from(AbstractDigitalAsset::class, 'a')
-			->where('a.expiresAt IS NOT NULL')
-			->andWhere('a.expiresAt <= :horizon')
-			->andWhere('a.expiredHandledAt IS NULL')
-			->setParameter('horizon', $horizon)
-			->orderBy('a.expiresAt', 'ASC')
-			->setMaxResults(100)
-			->getQuery()
-			->getResult();
+		$rows = $this->entityManager->createQueryBuilder()->
+			select('a')->
+			from(AbstractDigitalAsset::class, 'a')->
+			where('a.expiresAt IS NOT NULL')->
+			andWhere('a.expiresAt <= :horizon')->
+			andWhere('a.expiredHandledAt IS NULL')->
+			setParameter('horizon', $horizon)->
+			orderBy('a.expiresAt', 'ASC')->
+			setMaxResults(100)->
+			getQuery()->
+			getResult();
 
 		$alerts = [];
 		foreach ($rows as $asset) {

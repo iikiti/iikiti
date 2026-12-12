@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace iikiti\Extension\MfaEmail\Mail;
 
 use iikiti\CMS\Authentication\Mail\MfaCodeMailerInterface;
+use iikiti\CMS\Mail\DeliveryMode;
+use iikiti\CMS\Mail\EmailSenderInterface;
+use iikiti\CMS\Mail\OutboundEmail;
+use iikiti\CMS\Registry\SiteRegistry;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\Mailer\MailerInterface;
-use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Address;
 
 /**
  * Sends verification codes by e-mail.
@@ -17,7 +20,7 @@ use Symfony\Component\Mime\Email;
 class MfaCodeMailer implements MfaCodeMailerInterface
 {
 	public function __construct(
-		private readonly MailerInterface $mailer,
+		private readonly EmailSenderInterface $emailSender,
 		#[Autowire('%mfa.sender_email%')]
 		private readonly string $senderEmail,
 	) {
@@ -25,15 +28,15 @@ class MfaCodeMailer implements MfaCodeMailerInterface
 
 	public function sendCode(string $email, string $code): void
 	{
-		$message = new Email()->
-			from($this->senderEmail)->
-			to($email)->
-			subject('Your verification code')->
-			text(sprintf(
-				'Your verification code is %s. It expires shortly, so enter it as soon as possible.',
-				$code
-			));
+		$siteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
 
-		$this->mailer->send($message);
+		$this->emailSender->send(new OutboundEmail(
+			senderKey: MfaEmailSenderProvider::MFA_CODE,
+			siteId: $siteId,
+			recipients: [new Address($email)],
+			context: ['code' => $code],
+			deliveryMode: DeliveryMode::Sync,
+			fromOverride: new Address($this->senderEmail),
+		));
 	}
 }

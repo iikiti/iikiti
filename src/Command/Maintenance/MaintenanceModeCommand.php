@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace iikiti\CMS\Command\Maintenance;
 
 use iikiti\CMS\Audit\AuditRecorder;
-use iikiti\CMS\Maintenance\Mode\MaintenanceMode;
 use iikiti\CMS\Maintenance\Mode\MaintenancePolicy;
 use iikiti\CMS\Maintenance\Mode\MaintenanceStateStore;
 use iikiti\CMS\Repository\Object\SiteRepository;
@@ -36,16 +35,16 @@ final class MaintenanceModeCommand extends Command
 	#[\Override]
 	protected function configure(): void
 	{
-		$this
-			->addOption('status', null, InputOption::VALUE_NONE, 'Display current maintenance/read-only mode status.')
-			->addOption('site', null, InputOption::VALUE_REQUIRED, 'Target Site ID (omit for global Application scope).')
-			->addOption('mode', null, InputOption::VALUE_REQUIRED, 'Target mode: normal, read_only, or maintenance.')
-			->addOption('title', null, InputOption::VALUE_REQUIRED, 'Custom 503 page title.')
-			->addOption('message', null, InputOption::VALUE_REQUIRED, 'Custom 503 page message.')
-			->addOption('retry-after', null, InputOption::VALUE_REQUIRED, 'Retry-After seconds (0..604800).')
-			->addOption('estimated-end', null, InputOption::VALUE_REQUIRED, 'Estimated end time (ISO-8601, e.g. 2026-12-12T18:00:00Z).')
-			->addOption('allow-cidr', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Allowlisted IP or CIDR (repeatable).')
-			->addOption('bypass-admins', null, InputOption::VALUE_REQUIRED, 'Whether admins bypass maintenance mode (true/false).');
+		$this->
+			addOption('status', null, InputOption::VALUE_NONE, 'Display current maintenance/read-only mode status.')->
+			addOption('site', null, InputOption::VALUE_REQUIRED, 'Target Site ID (omit for global Application scope).')->
+			addOption('mode', null, InputOption::VALUE_REQUIRED, 'Target mode: normal, read_only, or maintenance.')->
+			addOption('title', null, InputOption::VALUE_REQUIRED, 'Custom 503 page title.')->
+			addOption('message', null, InputOption::VALUE_REQUIRED, 'Custom 503 page message.')->
+			addOption('retry-after', null, InputOption::VALUE_REQUIRED, 'Retry-After seconds (0..604800).')->
+			addOption('estimated-end', null, InputOption::VALUE_REQUIRED, 'Estimated end time (ISO-8601, e.g. 2026-12-12T18:00:00Z).')->
+			addOption('allow-cidr', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Allowlisted IP or CIDR (repeatable).')->
+			addOption('bypass-admins', null, InputOption::VALUE_REQUIRED, 'Whether admins bypass maintenance mode (true/false).');
 	}
 
 	#[\Override]

@@ -74,6 +74,13 @@ Business logic should be handled by API methods. For instance, a controller for 
   embeds via `iikiti\CMS\Consent\EmbedConsentGateInterface` (strictly after any
   oEmbed caching). Enforced by `NoUndeclaredPluginCookieRule` (PHPStan) and
   `tests/Consent/ConsentComplianceTest.php`.
+- **Email Sending Requirement:** All core features and plugins that send email
+  MUST inject `iikiti\CMS\Mail\EmailSenderInterface` and register their senders
+  via `iikiti\CMS\Mail\EmailSenderProviderInterface` (never inject Symfony's
+  `MailerInterface`, `TransportInterface`, or `NotifierInterface` directly
+  outside `src/Mail/` and `plugins/iikiti-communications/`). Enforced by
+  `NoDirectMailerUsageRule` (PHPStan) and `tests/Mail/MailComplianceTest.php`.
+  See `docs/email-sending.md`.
 - **Audit Logging Requirement:** Any plugin that performs auditable actions
   (state mutations, configuration/settings changes, security/auth/access events,
   exports/imports, destructive CLI/batch operations, or external side effects)

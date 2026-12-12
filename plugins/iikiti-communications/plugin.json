@@ -1,0 +1,41 @@
+{
+  "name": "iikiti Communications",
+  "slug": "iikiti-communications",
+  "namespace": "iikiti\\Extension\\Communications",
+  "bundle_class": "iikiti\\Extension\\Communications\\CommunicationsBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "opt_in",
+  "scope": "both",
+  "edition": "standard",
+  "description": "Visual email template builder, multi-provider transport routing, delivery monitoring, bounce/complaint webhooks, subscriber lists, newsletters, and drip campaigns.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  },
+  "privacy": {
+    "handles_personal_data": true,
+    "categories": ["necessary", "marketing"],
+    "cookies": []
+  },
+  "permissions": {
+    "communications.manage": {
+      "description": "Manage email templates, sender policies, subscriber lists, and delivery logs.",
+      "default_roles": ["ROLE_SITE_MANAGER", "ROLE_ADMIN"]
+    },
+    "communications.send_campaigns": {
+      "description": "Schedule and send newsletter and drip campaigns.",
+      "default_roles": ["ROLE_SITE_MANAGER", "ROLE_ADMIN"]
+    },
+    "communications.transports": {
+      "description": "Configure email transport providers and credentials.",
+      "default_roles": ["ROLE_ADMIN"]
+    }
+  }
+}

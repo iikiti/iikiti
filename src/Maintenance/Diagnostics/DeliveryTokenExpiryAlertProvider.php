@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Maintenance\Diagnostics;
 
-use iikiti\CMS\Entity\Object\DeliveryToken;
 use iikiti\CMS\Repository\Object\DeliveryTokenRepository;
 
 /**

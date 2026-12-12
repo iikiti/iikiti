@@ -7,22 +7,24 @@ namespace iikiti\Extension\Forms\MessageHandler;
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Forms\Event\FormSubmissionEvent;
+use iikiti\CMS\Mail\DeliveryMode;
+use iikiti\CMS\Mail\EmailSenderInterface;
+use iikiti\CMS\Mail\OutboundEmail;
+use iikiti\Extension\Forms\Mail\FormsEmailSenderProvider;
 use iikiti\Extension\Forms\Message\SendFormNotification;
 use iikiti\Extension\Forms\Service\DeliveryCooldownPolicy;
 use iikiti\Extension\Forms\Service\DeliveryFailureAlertDispatcher;
-use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Mime\Address;
-use Symfony\Component\Mime\Email;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[AsMessageHandler]
 final readonly class SendFormNotificationHandler
 {
 	public function __construct(
-		private MailerInterface $mailer,
+		private EmailSenderInterface $emailSender,
 		private Connection $connection,
 		private DatabaseTableNameResolver $tableNames,
 		private EventDispatcherInterface $eventDispatcher,
@@ -38,25 +40,33 @@ final readonly class SendFormNotificationHandler
 
 		// Strictly sanitize header values to prevent CRLF header injection.
 		$cleanSubject = preg_replace('/[\r\n]+/', ' ', trim($message->subject)) ?? 'Form Submission';
-		$email = new Email()->
-			to(new Address($message->recipientEmail))->
-			subject($cleanSubject);
-
+		$replyTo = null;
 		if (null !== $message->replyTo && '' !== trim($message->replyTo) && false !== filter_var($message->replyTo, FILTER_VALIDATE_EMAIL)) {
-			$email->replyTo(new Address(trim($message->replyTo)));
+			$replyTo = new Address(trim($message->replyTo));
 		}
 
-		if (in_array($message->format, ['both', 'html'], true) && null !== $message->htmlBody) {
-			$email->html($message->htmlBody);
-		}
-		if (in_array($message->format, ['both', 'text'], true) && null !== $message->textBody) {
-			$email->text($message->textBody);
-		} elseif (null === $message->htmlBody) {
-			$email->text('New form submission received.');
+		$htmlBody = in_array($message->format, ['both', 'html'], true) ? $message->htmlBody : null;
+		$textBody = in_array($message->format, ['both', 'text'], true) ? $message->textBody : null;
+		if (null === $textBody && null === $htmlBody) {
+			$textBody = 'New form submission received.';
 		}
 
 		try {
-			$this->mailer->send($email);
+			$this->emailSender->send(new OutboundEmail(
+				senderKey: FormsEmailSenderProvider::NOTIFICATION,
+				siteId: $message->siteId,
+				recipients: [new Address($message->recipientEmail)],
+				context: [
+					'formSlug' => $message->formSlug,
+					'submissionId' => $message->submissionId,
+					'bodyText' => $textBody ?? 'New form submission received.',
+				],
+				replyTo: $replyTo,
+				deliveryMode: DeliveryMode::Sync,
+				subjectOverride: $cleanSubject,
+				htmlOverride: $htmlBody,
+				textOverride: $textBody,
+			));
 			if ($message->deliveryId > 0) {
 				$this->connection->executeStatement(
 					sprintf('UPDATE %s SET status = :status, attempts = attempts + 1, sent_at = NOW(), last_error = NULL, cooldown_until = NULL WHERE id = :id', $table),

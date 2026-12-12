@@ -1,0 +1,12 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+
+  iikiti\Extension\Communications\:
+    resource: '../src/'
+    exclude:
+      - '../src/CommunicationsBundle.php'
+      - '../src/Entity/'
+      - '../src/Dto/'
+      - '../src/Message/'

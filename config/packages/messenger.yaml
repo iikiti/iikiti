@@ -90,6 +90,30 @@ messenger:
                 multiplier: 2
             cooldown_strategy:
                 enabled: true
+        communications_transactional:
+            dsn: 'doctrine://default?queue_name=communications_transactional'
+            sign: true
+            priority: 4
+            retry_strategy:
+                max_retries: 3
+                delay: 5000
+                multiplier: 2
+        communications_bulk:
+            dsn: 'doctrine://default?queue_name=communications_bulk'
+            sign: true
+            priority: 1
+            retry_strategy:
+                max_retries: 3
+                delay: 10000
+                multiplier: 2
+        communications_webhooks:
+            dsn: 'doctrine://default?queue_name=communications_webhooks'
+            sign: true
+            priority: 3
+            retry_strategy:
+                max_retries: 3
+                delay: 5000
+                multiplier: 2
         ecommerce_documents:
             dsn: 'doctrine://default?queue_name=ecommerce_documents'
             sign: true
@@ -162,6 +186,8 @@ messenger:
         'iikiti\Extension\EcommercePayments\Message\ProcessPaymentWebhookMessage': ecommerce_webhooks
         'iikiti\Extension\EcommerceTax\Message\SyncTaxRatesMessage': ecommerce_integrations
         'iikiti\Extension\PrivacyDsar\Message\ExecuteDsarRequestMessage': batch_processing
+        'iikiti\Extension\Communications\Message\SendQueuedEmailMessage': communications_transactional
+        'iikiti\Extension\Communications\Message\ProcessDeliveryEventMessage': communications_webhooks
     buses:
         messenger.bus.default:
             middleware:
@@ -216,6 +242,15 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             ecommerce_billing:
+                dsn: 'in-memory://'
+                sign: false
+            communications_transactional:
+                dsn: 'in-memory://'
+                sign: false
+            communications_bulk:
+                dsn: 'in-memory://'
+                sign: false
+            communications_webhooks:
                 dsn: 'in-memory://'
                 sign: false
             failed:

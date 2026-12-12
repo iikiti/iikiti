@@ -43,6 +43,8 @@ parameters:
 		- plugins/iikiti-ecommerce-subscriptions/migrations
 		- plugins/iikiti-ecommerce-tax/src
 		- plugins/iikiti-ecommerce-tax/migrations
+		- plugins/iikiti-communications/src
+		- plugins/iikiti-communications/migrations
 		- tests
 	scanFiles:
 		- migrations/Version20261114170000.php
@@ -62,3 +64,4 @@ rules:
 	- iikiti\CMS\Tests\PHPStan\NoUndeclaredPluginCookieRule
 	- iikiti\CMS\Tests\PHPStan\NoParseUrlRule
 	- iikiti\CMS\Tests\PHPStan\NoFilterValidateUrlRule
+	- iikiti\CMS\Tests\PHPStan\NoDirectMailerUsageRule

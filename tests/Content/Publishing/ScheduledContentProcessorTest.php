@@ -39,7 +39,6 @@ use iikiti\CMS\Workflow\Runtime\WorkflowInstanceManager;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Notifier\AdminRecipientsProviderInterface;
-use Symfony\Component\Notifier\NotifierInterface;
 use Symfony\Component\Notifier\Recipient\Recipient;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -99,13 +98,13 @@ final class ScheduledContentProcessorTest extends TestCase
 		$em->method('isOpen')->willReturn(true);
 		$em->method('getRepository')->willReturn($repo);
 
-		$notifier = $this->createMock(NotifierInterface::class);
-		$notifier->expects(self::once())->method('send');
+		$emailSender = $this->createMock(\iikiti\CMS\Mail\EmailSenderInterface::class);
+		$emailSender->expects(self::once())->method('send')->willReturn(\iikiti\CMS\Mail\EmailSendResult::sent());
 
 		$recipients = self::createStub(AdminRecipientsProviderInterface::class);
 		$recipients->method('getAdminRecipients')->willReturn([new Recipient('admin@example.test')]);
 
-		$processor = $this->buildProcessor($em, $connection, $clock, $notifier, $recipients);
+		$processor = $this->buildProcessor($em, $connection, $clock, $emailSender, $recipients);
 		$result = $processor->processDue();
 
 		self::assertSame(['published' => 0, 'unpublished' => 0, 'failed' => 1], $result);
@@ -222,7 +221,7 @@ final class ScheduledContentProcessorTest extends TestCase
 		EntityManagerInterface $em,
 		Connection $connection,
 		MockClock $clock,
-		?NotifierInterface $notifier = null,
+		?\iikiti\CMS\Mail\EmailSenderInterface $emailSender = null,
 		?AdminRecipientsProviderInterface $recipients = null,
 		?EventDispatcherInterface $eventDispatcher = null,
 	): ScheduledContentProcessor {
@@ -246,7 +245,7 @@ final class ScheduledContentProcessorTest extends TestCase
 			$subjectResolver,
 			new ContentPublishingStateSynchronizer($em, $stateRepo),
 			$wfManager,
-			notifier: $notifier,
+			emailSender: $emailSender,
 			adminRecipients: $recipients,
 			clock: $clock,
 			eventDispatcher: $eventDispatcher,

@@ -73,9 +73,9 @@ final class MessengerDlqServiceTest extends TestCase
 
 		$dispatched = null;
 		$bus = $this->createMock(MessageBusInterface::class);
-		$bus->expects(self::once())
-			->method('dispatch')
-			->willReturnCallback(static function (object $arg) use (&$dispatched): Envelope {
+		$bus->expects(self::once())->
+			method('dispatch')->
+			willReturnCallback(static function (object $arg) use (&$dispatched): Envelope {
 				$dispatched = $arg;
 
 				return Envelope::wrap($arg);

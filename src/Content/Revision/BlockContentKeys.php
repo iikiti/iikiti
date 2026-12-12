@@ -24,4 +24,9 @@ final readonly class BlockContentKeys
 			new self('blocks_draft', 'blocks', 'draft_version') :
 			new self('dynamic_blocks_draft', 'dynamic_blocks', 'dynamic_version');
 	}
+
+	public static function custom(string $draftKey, string $publishedKey, string $versionKey): self
+	{
+		return new self($draftKey, $publishedKey, $versionKey);
+	}
 }

@@ -184,5 +184,10 @@
 		"entry": "./plugins/iikiti-sso-scim/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-sso-scim/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-communications/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-communications/public/dist",
+		"filename": "admin.js"
 	}
 ]

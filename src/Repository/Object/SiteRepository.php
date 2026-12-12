@@ -114,11 +114,11 @@ class SiteRepository extends ObjectRepository
 	public function findAllWithProperties(): array
 	{
 		/** @var list<Site> $result */
-		$result = $this->createQueryBuilder('o')
-			->leftJoin('o.properties', 'all_props')
-			->addSelect('all_props')
-			->getQuery()
-			->getResult();
+		$result = $this->createQueryBuilder('o')->
+			leftJoin('o.properties', 'all_props')->
+			addSelect('all_props')->
+			getQuery()->
+			getResult();
 
 		return $result;
 	}

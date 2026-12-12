@@ -17,6 +17,10 @@ use iikiti\CMS\Entity\Workflow\WorkflowInstance;
 use iikiti\CMS\Event\DigitalAssetEvent;
 use iikiti\CMS\Event\DigitalAssetEvents;
 use iikiti\CMS\Exception\DigitalAssetPublishBlockedException;
+use iikiti\CMS\Mail\CoreEmailSenderProvider;
+use iikiti\CMS\Mail\DeliveryMode;
+use iikiti\CMS\Mail\EmailSenderInterface;
+use iikiti\CMS\Mail\OutboundEmail;
 use iikiti\CMS\Search\Service\IndexManager;
 use iikiti\CMS\Service\DatabaseCacheManager;
 use iikiti\CMS\Web\BlockEditor\Render\RenderedFragmentCache;
@@ -24,9 +28,9 @@ use iikiti\CMS\Workflow\Runtime\WorkflowInstanceManager;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\Mime\Address;
 use Symfony\Component\Notifier\AdminRecipientsProviderInterface;
-use Symfony\Component\Notifier\Notification\Notification;
-use Symfony\Component\Notifier\NotifierInterface;
+use Symfony\Component\Notifier\Recipient\EmailRecipientInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -51,7 +55,7 @@ final readonly class ScheduledContentProcessor
 		private ?DatabaseCacheManager $dbCache = null,
 		private ?IndexManager $searchIndex = null,
 		private ?AuditRecorder $auditRecorder = null,
-		private ?NotifierInterface $notifier = null,
+		private ?EmailSenderInterface $emailSender = null,
 		private ?AdminRecipientsProviderInterface $adminRecipients = null,
 		private ?LoggerInterface $logger = null,
 		private ?ClockInterface $clock = null,
@@ -366,14 +370,32 @@ final readonly class ScheduledContentProcessor
 			],
 		);
 
-		if ($nextAttempts >= self::MAX_ATTEMPTS && null !== $this->notifier) {
+		if ($nextAttempts >= self::MAX_ATTEMPTS && null !== $this->emailSender) {
 			$recipients = $this->adminRecipients?->getAdminRecipients() ?? [];
-			if ([] !== $recipients) {
+			$addresses = [];
+			foreach ($recipients as $recipient) {
+				if (!$recipient instanceof EmailRecipientInterface) {
+					continue;
+				}
+				$email = trim($recipient->getEmail());
+				if ('' !== $email) {
+					$addresses[] = new Address($email);
+				}
+			}
+			if ([] !== $addresses) {
 				try {
-					$notification = new Notification(sprintf('Scheduled publishing halted for %s #%d', (string) $row['object_type'], $objectId), ['email'])->
-						content($persistedError)->
-						importance(Notification::IMPORTANCE_HIGH);
-					$this->notifier->send($notification, ...$recipients);
+					$siteId = isset($row['site_id']) && is_numeric($row['site_id']) ? (int) $row['site_id'] : 0;
+					$this->emailSender->send(new OutboundEmail(
+						senderKey: CoreEmailSenderProvider::SCHEDULED_CONTENT_ALERT,
+						siteId: $siteId,
+						recipients: $addresses,
+						context: [
+							'objectType' => (string) $row['object_type'],
+							'objectId' => $objectId,
+							'message' => $persistedError,
+						],
+						deliveryMode: DeliveryMode::Sync,
+					));
 				} catch (\Throwable) {
 				}
 			}

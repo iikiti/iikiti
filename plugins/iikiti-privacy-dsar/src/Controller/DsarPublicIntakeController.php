@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace iikiti\Extension\PrivacyDsar\Controller;
 
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Mail\DeliveryMode;
+use iikiti\CMS\Mail\EmailSenderInterface;
+use iikiti\CMS\Mail\OutboundEmail;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\Extension\PrivacyDsar\Entity\DsarRequest;
+use iikiti\Extension\PrivacyDsar\Mail\DsarEmailSenderProvider;
 use iikiti\Extension\PrivacyDsar\PrivacyDsarBundle;
 use iikiti\Extension\PrivacyDsar\Repository\DsarRequestRepository;
 use iikiti\Extension\PrivacyDsar\Service\DsarEmailCipher;
@@ -25,8 +29,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
-use Symfony\Component\Mailer\MailerInterface;
-use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Address;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -55,7 +58,7 @@ final readonly class DsarPublicIntakeController
 		private RateLimiterFactory $verifyIpLimiter,
 		#[Autowire(service: 'limiter.dsar_public_download_ip')]
 		private RateLimiterFactory $downloadIpLimiter,
-		private ?MailerInterface $mailer = null,
+		private ?EmailSenderInterface $emailSender = null,
 	) {
 	}
 
@@ -95,17 +98,18 @@ final readonly class DsarPublicIntakeController
 			throw new BadRequestHttpException($e->getMessage(), $e);
 		}
 
-		if (null !== $result['plainVerificationToken'] && null !== $this->mailer) {
+		if (null !== $result['plainVerificationToken'] && null !== $this->emailSender) {
 			try {
-				$mail = new Email()->
-					to($email)->
-					subject('Verify your privacy data request')->
-					text(sprintf(
-						"We received a privacy (%s) request for this email address.\n\nVerification token: %s\n\nIf you did not request this, you can safely ignore this email.",
-						$requestType,
-						$result['plainVerificationToken'],
-					));
-				$this->mailer->send($mail);
+				$this->emailSender->send(new OutboundEmail(
+					senderKey: DsarEmailSenderProvider::VERIFICATION,
+					siteId: $siteId,
+					recipients: [new Address($email)],
+					context: [
+						'requestType' => $requestType,
+						'verificationToken' => $result['plainVerificationToken'],
+					],
+					deliveryMode: DeliveryMode::Sync,
+				));
 			} catch (\Throwable) {
 				// Fail silently to preserve anti-enumeration response.
 			}

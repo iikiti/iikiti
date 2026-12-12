@@ -1,0 +1,6 @@
+Hello{% if recipientName is defined and recipientName %} {{ recipientName }}{% endif %},
+
+A workflow step has been assigned to you:
+- Workflow: {{ workflowName }}
+- Step: {{ stepLabel }}
+- Instance: #{{ instanceId }}

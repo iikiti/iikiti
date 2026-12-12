@@ -20,7 +20,6 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Notifier\AdminRecipientsProviderInterface;
 use Symfony\Component\Notifier\Notification\Notification;
-use Symfony\Component\Notifier\NotifierInterface;
 use Symfony\Component\Notifier\Recipient\Recipient;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -72,17 +71,18 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 		$adminRecipients->method('getAdminRecipients')->willReturn([$recipient]);
 
 		$sentNotifications = [];
-		$notifier = $this->createMock(NotifierInterface::class);
-		$notifier->expects(self::exactly(3))->
+		$emailSender = $this->createMock(\iikiti\CMS\Mail\EmailSenderInterface::class);
+		$emailSender->expects(self::exactly(3))->
 			method('send')->
-			with(self::isInstanceOf(Notification::class), self::identicalTo($recipient))->
-			willReturnCallback(static function (Notification $notification) use (&$sentNotifications): void {
+			willReturnCallback(static function (\iikiti\CMS\Mail\OutboundEmail $email) use (&$sentNotifications): \iikiti\CMS\Mail\EmailSendResult {
 				$sentNotifications[] = [
-					'subject' => $notification->getSubject(),
-					'content' => $notification->getContent(),
-					'channels' => $notification->getChannels($recipient = new Recipient('admin@example.com')),
-					'importance' => $notification->getImportance(),
+					'subject' => $email->context['subject'] ?? '',
+					'content' => $email->context['content'] ?? '',
+					'channels' => ['email'],
+					'importance' => $email->context['importance'] ?? '',
 				];
+
+				return \iikiti\CMS\Mail\EmailSendResult::sent();
 			});
 
 		$logger = $this->createMock(LoggerInterface::class);
@@ -104,7 +104,7 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 			eventDispatcher: $dispatcher,
 			renderedFragmentCache: $cache,
 			auditRecorder: $audit,
-			notifier: $notifier,
+			emailSender: $emailSender,
 			logger: $logger,
 			adminRecipients: $adminRecipients,
 		);
@@ -114,7 +114,6 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 		self::assertCount(3, $sentNotifications);
 		self::assertSame('Digital asset license expiring soon: Expiring Stock', $sentNotifications[0]['subject']);
 		self::assertStringContainsString('Asset #10 ("Expiring Stock")', $sentNotifications[0]['content']);
-		self::assertSame(['email'], $sentNotifications[0]['channels']);
 		self::assertSame(Notification::IMPORTANCE_MEDIUM, $sentNotifications[0]['importance']);
 
 		self::assertSame('Digital asset license expired: Expired Campaign', $sentNotifications[1]['subject']);
@@ -169,13 +168,13 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 		$adminRecipients = self::createStub(AdminRecipientsProviderInterface::class);
 		$adminRecipients->method('getAdminRecipients')->willReturn([]);
 
-		$notifier = $this->createMock(NotifierInterface::class);
-		$notifier->expects(self::never())->method('send');
+		$emailSender = $this->createMock(\iikiti\CMS\Mail\EmailSenderInterface::class);
+		$emailSender->expects(self::never())->method('send');
 
 		$handler = new CheckExpiringDigitalAssetsHandler(
 			entityManager: $em,
 			assets: $repo,
-			notifier: $notifier,
+			emailSender: $emailSender,
 			adminRecipients: $adminRecipients,
 		);
 
@@ -199,22 +198,15 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 		$em->expects(self::once())->method('flush');
 
 		$recipient = new Recipient('fallback@example.com');
-		$notifier = new class($recipient) implements NotifierInterface, AdminRecipientsProviderInterface {
+		$adminRecipients = self::createStub(AdminRecipientsProviderInterface::class);
+		$adminRecipients->method('getAdminRecipients')->willReturn([$recipient]);
+		$emailSender = new class implements \iikiti\CMS\Mail\EmailSenderInterface {
 			public int $calls = 0;
 
-			public function __construct(private readonly Recipient $recipient)
-			{
-			}
-
-			public function send(Notification $notification, \Symfony\Component\Notifier\Recipient\RecipientInterface ...$recipients): void
+			public function send(\iikiti\CMS\Mail\OutboundEmail $email): \iikiti\CMS\Mail\EmailSendResult
 			{
 				++$this->calls;
 				throw new \RuntimeException('SMTP down');
-			}
-
-			public function getAdminRecipients(): array
-			{
-				return [$this->recipient];
 			}
 		};
 
@@ -224,13 +216,13 @@ final class CheckExpiringDigitalAssetsHandlerTest extends TestCase
 		$handler = new CheckExpiringDigitalAssetsHandler(
 			entityManager: $em,
 			assets: $repo,
-			notifier: $notifier,
+			emailSender: $emailSender,
 			logger: $logger,
-			adminRecipients: null,
+			adminRecipients: $adminRecipients,
 		);
 
 		$summary = $handler->check($now);
-		self::assertSame(1, $notifier->calls);
+		self::assertSame(1, $emailSender->calls);
 		self::assertSame(['notified' => 0, 'expired' => 1, 'madePrivate' => 0], $summary);
 	}
 
