@@ -148,6 +148,7 @@ The following 8 tables in `plugins/consent-management/src/Entity/` are justified
 
 
 - **Content Type Schema Evolution (`src/Content/SchemaEvolution/`)**: `content_type_schema_migrations` and `content_type_schema_migration_values` (`Version20261212060000`) are justified standalone tables because they require a partial unique index for durable per-content-type migration locking (`UNIQUE (content_type_id) WHERE status IN ('running', 'finalizing')`), high-volume bulk staging/backup inserts and retention pruning, and `TableExportPolicy::EXCLUDED` isolation (with `old_value`/`new_value` marked `sensitive: true`). All FKs to `DbObject`s reference `object_identity(id)`.
+- **Privacy DSAR & Retention (`plugins/iikiti-privacy-dsar/`)**: `dsar_requests`, `dsar_request_items`, `dsar_retention_policies`, and `dsar_retention_runs` (`Version20261212120000`) are justified standalone Doctrine entities because they require unique token/UUID/policy indexes, atomic download-count and verification-token updates, encrypted subject email storage (`SecretsKeyring` AEAD with `sensitive: true`), and `TableExportPolicy::EXCLUDED` isolation for requests/items/runs (`SITE_SCOPED` for `dsar_retention_policies`).
 
 ## TranslationJob (`translationjob`)
 

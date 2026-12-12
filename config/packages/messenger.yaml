@@ -161,6 +161,7 @@ messenger:
         'iikiti\Extension\EcommerceCheckout\Message\GenerateInvoicePdfMessage': ecommerce_documents
         'iikiti\Extension\EcommercePayments\Message\ProcessPaymentWebhookMessage': ecommerce_webhooks
         'iikiti\Extension\EcommerceTax\Message\SyncTaxRatesMessage': ecommerce_integrations
+        'iikiti\Extension\PrivacyDsar\Message\ExecuteDsarRequestMessage': batch_processing
     buses:
         messenger.bus.default:
             middleware:

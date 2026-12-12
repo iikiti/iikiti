@@ -1,0 +1,40 @@
+{
+  "name": "Privacy DSAR & Retention Policies",
+  "slug": "iikiti-privacy-dsar",
+  "namespace": "iikiti\\Extension\\PrivacyDsar",
+  "bundle_class": "iikiti\\Extension\\PrivacyDsar\\PrivacyDsarBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "opt_in",
+  "scope": "both",
+  "edition": "standard",
+  "description": "GDPR / Privacy Data Subject Access, Portability & Erasure (DSAR) orchestrator with multi-channel intake, signed ZIP export packages, automated per-category retention policies, and AuditRecorder compliance proof.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  },
+  "privacy": {
+    "handles_personal_data": true,
+    "categories": ["necessary"]
+  },
+  "permissions": {
+    "manage_dsar": {
+      "description": "View and manage DSAR requests and data inventory",
+      "default_roles": ["ROLE_ADMIN"]
+    },
+    "execute_dsar_erasure": {
+      "description": "Approve and execute DSAR erasure requests and download export packages",
+      "default_roles": ["ROLE_ADMIN"]
+    },
+    "manage_retention_policies": {
+      "description": "Configure and run automated personal data retention policies",
+      "default_roles": ["ROLE_ADMIN"]
+    }
+  }
+}

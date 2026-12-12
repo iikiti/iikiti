@@ -84,6 +84,11 @@
 		"filename": "admin.js"
 	},
 	{
+		"entry": "./plugins/iikiti-privacy-dsar/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-privacy-dsar/public/dist",
+		"filename": "admin.js"
+	},
+	{
 		"entry": "./plugins/iikiti-content-health/assets/editor/index.js",
 		"outputPath": "plugins/iikiti-content-health/public/dist",
 		"filename": "editor.js"

@@ -1,0 +1,19 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\PrivacyDsar\:
+        resource: '../src/'
+        exclude:
+            - '../src/PrivacyDsarBundle.php'
+            - '../src/Entity/'
+            - '../src/Message/'
+
+    iikiti\Extension\PrivacyDsar\Service\DsarExportPackageBuilder:
+        arguments:
+            $exportDir: '%kernel.project_dir%/var/privacy-dsar/exports'
+
+    iikiti\Extension\PrivacyDsar\Service\DsarEmailCipher:
+        arguments:
+            $appEnv: '%kernel.environment%'

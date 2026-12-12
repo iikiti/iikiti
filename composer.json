@@ -173,7 +173,9 @@
             "iikiti\\Extension\\EcommerceSubscriptions\\": "plugins/iikiti-ecommerce-subscriptions/src/",
             "iikiti\\Extension\\EcommerceSubscriptions\\Migrations\\": "plugins/iikiti-ecommerce-subscriptions/migrations/",
             "iikiti\\Extension\\EcommerceTax\\": "plugins/iikiti-ecommerce-tax/src/",
-            "iikiti\\Extension\\EcommerceTax\\Migrations\\": "plugins/iikiti-ecommerce-tax/migrations/"
+            "iikiti\\Extension\\EcommerceTax\\Migrations\\": "plugins/iikiti-ecommerce-tax/migrations/",
+            "iikiti\\Extension\\PrivacyDsar\\": "plugins/iikiti-privacy-dsar/src/",
+            "iikiti\\Extension\\PrivacyDsar\\Migrations\\": "plugins/iikiti-privacy-dsar/migrations/"
         },
 		"classmap": ["config/"]
     },
