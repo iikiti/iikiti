@@ -52,6 +52,34 @@
 		required?: boolean;
 	}
 
+	interface StructuredDataProviderSummary {
+		key: string;
+		typeKey?: string | null;
+		source: 'builtin' | 'plugin';
+		label: string;
+		description: string;
+		schemaTypes: string[];
+		hasFields: boolean;
+	}
+
+	interface CustomSchemaField {
+		property: string;
+		label: string;
+		type: string;
+		nestedType?: string;
+		required?: boolean;
+		placeholder?: string;
+		options?: Record<string, string>;
+	}
+
+	interface CustomSchemaTemplate {
+		label: string;
+		schemaType: string;
+		description?: string;
+		fields: CustomSchemaField[];
+		staticProperties?: Record<string, string | number | boolean>;
+	}
+
 	interface OptimizationSettings {
 		version: 1;
 		seo: {
@@ -65,6 +93,16 @@
 		};
 		sitemap: { enabled: boolean };
 		crawlers: { aiAccess: 'allow' | 'disallow' };
+		llms: {
+			enabled: boolean;
+			fullEnabled: boolean;
+			summary: string;
+			maxFullEntries: number;
+		};
+		structuredData: {
+			enabledTypes: string[];
+			customSchemas: Record<string, CustomSchemaTemplate>;
+		};
 		analytics: {
 			ga4: { enabled: boolean; measurementId: string };
 			clarity: { enabled: boolean; projectId: string };
@@ -86,6 +124,16 @@
 		},
 		sitemap: { enabled: true },
 		crawlers: { aiAccess: 'allow' },
+		llms: {
+			enabled: true,
+			fullEnabled: false,
+			summary: '',
+			maxFullEntries: 100,
+		},
+		structuredData: {
+			enabledTypes: [],
+			customSchemas: {},
+		},
 		analytics: {
 			ga4: { enabled: false, measurementId: '' },
 			clarity: { enabled: false, projectId: '' },
@@ -93,9 +141,39 @@
 		},
 	};
 
+	const COMMON_SCHEMA_ORG_TYPES = [
+		'PodcastEpisode',
+		'PodcastSeries',
+		'Book',
+		'MedicalClinic',
+		'RealEstateListing',
+		'Movie',
+		'MusicAlbum',
+		'Dataset',
+		'WebApplication',
+		'Organization',
+		'Place',
+		'CreativeWork',
+		'Offer',
+	];
+
+	const CUSTOM_FIELD_TYPES = [
+		{ value: 'text', label: 'Short text' },
+		{ value: 'textarea', label: 'Long text' },
+		{ value: 'url', label: 'URL (HTTPS or /path)' },
+		{ value: 'url_list', label: 'List of URLs' },
+		{ value: 'date', label: 'Date (YYYY-MM-DD)' },
+		{ value: 'datetime', label: 'Date & time (ISO-8601)' },
+		{ value: 'number', label: 'Number' },
+		{ value: 'currency', label: 'Currency (ISO-4217)' },
+		{ value: 'boolean', label: 'Boolean (true/false)' },
+		{ value: 'string_list', label: 'List of text items' },
+	];
+
 	const TABS = [
 		{ label: 'Analytics & Tagging', value: 'analytics' },
 		{ label: 'Indexing', value: 'indexing' },
+		{ label: 'Structured Data', value: 'structured-data' },
 		{ label: 'Social & Defaults', value: 'social' },
 	] as const;
 	type TabValue = (typeof TABS)[number]['value'];
@@ -122,6 +200,8 @@
 		'seo.defaultRobots.follow',
 		'sitemap.enabled',
 		'crawlers.aiAccess',
+		'llms.enabled',
+		'llms.fullEnabled',
 		'analytics.ga4.enabled',
 		'analytics.clarity.enabled',
 	];
@@ -138,6 +218,18 @@
 	let effectiveSettings = $state<OptimizationSettings>(makeDefaultSettings());
 	let siteOverrides = $state<Record<string, unknown>>({});
 	let availableConnectors = $state<AnalyticsConnector[]>([]);
+	let availableStructuredDataProviders = $state<StructuredDataProviderSummary[]>([]);
+	let newCustomSlug = $state('');
+	let newCustomLabel = $state('');
+	let newCustomSchemaType = $state('');
+	let newCustomDescription = $state('');
+	let newCustomFields = $state<CustomSchemaField[]>([{ property: 'name', label: 'Name', type: 'text' }]);
+	let customBuilderError = $state('');
+	const currentCustomSchemas = $derived(
+		(effectiveValue('structuredData.customSchemas') && typeof effectiveValue('structuredData.customSchemas') === 'object'
+			? effectiveValue('structuredData.customSchemas')
+			: {}) as Record<string, CustomSchemaTemplate>,
+	);
 	let responseHeaderRules = $state<{ application: RobotsHeaderRule[]; site: RobotsHeaderRule[] }>({ application: [], site: [] });
 	let sitePluginEnabled = $state(true);
 	let loading = $state(true);
@@ -213,6 +305,18 @@
 		const crawlers = source.crawlers && typeof source.crawlers === 'object'
 			? (source.crawlers as Record<string, unknown>)
 			: {};
+		const llms = source.llms && typeof source.llms === 'object'
+			? (source.llms as Record<string, unknown>)
+			: {};
+		const structuredData = source.structuredData && typeof source.structuredData === 'object'
+			? (source.structuredData as Record<string, unknown>)
+			: {};
+		const enabledTypes = Array.isArray(structuredData.enabledTypes)
+			? structuredData.enabledTypes.filter((item): item is string => typeof item === 'string')
+			: [];
+		const customSchemas = structuredData.customSchemas && typeof structuredData.customSchemas === 'object' && !Array.isArray(structuredData.customSchemas)
+			? (structuredData.customSchemas as Record<string, CustomSchemaTemplate>)
+			: {};
 		const analytics = source.analytics && typeof source.analytics === 'object'
 			? (source.analytics as Record<string, unknown>)
 			: {};
@@ -236,6 +340,11 @@
 			},
 			sitemap: { ...DEFAULT_SETTINGS.sitemap, ...sitemap },
 			crawlers: { ...DEFAULT_SETTINGS.crawlers, ...crawlers },
+			llms: { ...DEFAULT_SETTINGS.llms, ...llms },
+			structuredData: {
+				enabledTypes,
+				customSchemas,
+			},
 			analytics: {
 				...DEFAULT_SETTINGS.analytics,
 				...analytics,
@@ -435,7 +544,7 @@
 	}
 
 	function updateChoice(path: SettingsPath, value: string): void {
-		const parsedValue = SELECT_PATHS.includes(path) && path.endsWith('.enabled')
+		const parsedValue = SELECT_PATHS.includes(path) && (path.endsWith('.enabled') || path.endsWith('Enabled'))
 			? value === 'true'
 			: value;
 		updateField(path, value === '' ? null : parsedValue);
@@ -546,6 +655,9 @@
 		responseHeaderRules = normalizeRobotsHeaderRules(response?.responseHeaderRules);
 		availableConnectors = Array.isArray(response?.availableConnectors)
 			? response.availableConnectors as AnalyticsConnector[]
+			: [];
+		availableStructuredDataProviders = Array.isArray(response?.availableStructuredDataProviders)
+			? response.availableStructuredDataProviders as StructuredDataProviderSummary[]
 			: [];
 		hasLoadedSettings = true;
 	}
@@ -1157,6 +1269,42 @@
 				{@render choiceField('sitemap.enabled', 'XML sitemap', BOOLEAN_OPTIONS, 'When enabled, sitemap output is available to search engines.')}
 				{@render choiceField('crawlers.aiAccess', 'AI crawler access', AI_ACCESS_OPTIONS, 'This setting describes the configured crawler policy; it does not alter server access controls.')}
 			</div>
+			<section class="space-y-4 rounded-lg border border-border bg-surface p-4" aria-label="AI Discovery (/llms.txt)">
+				<div>
+					<h3 class="font-semibold text-text">AI Discovery (/llms.txt)</h3>
+					<p class="mt-1 text-sm text-text-muted">Publish an edge-cached Markdown site index at <code>/llms.txt</code> (and optionally full Markdown content at <code>/llms-full.txt</code>) for AI assistants and crawlers.</p>
+				</div>
+				<div class="grid gap-5 md:grid-cols-2">
+					{@render choiceField('llms.enabled', 'Enable /llms.txt', BOOLEAN_OPTIONS, 'Serves a curated Markdown index of public pages and custom content entries.')}
+					{@render choiceField('llms.fullEnabled', 'Enable /llms-full.txt', BOOLEAN_OPTIONS, 'Opt-in full Markdown document containing extracted published page content.')}
+					{@render textField('llms.summary', '/llms.txt site summary', 'Optional blockquote summary shown at the top of /llms.txt (falls back to Default Description).')}
+					<div class="space-y-2">
+						<label for={fieldId('llms.maxFullEntries')} class="block text-sm font-medium text-text">Max /llms-full.txt entries</label>
+						{@render fieldStatus('llms.maxFullEntries')}
+						<input
+							id={fieldId('llms.maxFullEntries')}
+							type="number"
+							min="1"
+							max="500"
+							class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text"
+							value={Number(effectiveValue('llms.maxFullEntries') ?? 100)}
+							oninput={(e) => {
+								const raw = e.currentTarget.value.trim();
+								const parsed = Number.parseInt(raw, 10);
+								if (raw === '' || !Number.isFinite(parsed) || parsed < 1 || parsed > 500) {
+									fieldErrors = { ...fieldErrors, 'llms.maxFullEntries': 'Must be an integer between 1 and 500.' };
+									return;
+								}
+								fieldErrors = { ...fieldErrors, 'llms.maxFullEntries': '' };
+								updateField('llms.maxFullEntries', parsed);
+							}}
+						/>
+						{#if fieldErrors['llms.maxFullEntries']}
+							<p class="text-xs text-red-600">{fieldErrors['llms.maxFullEntries']}</p>
+						{/if}
+					</div>
+				</div>
+			</section>
 			<aside class="rounded-lg border border-border bg-surface p-4" aria-label="Shared X-Robots-Tag policy">
 				<h3 class="font-semibold text-text">Shared X-Robots-Tag policy</h3>
 				<p class="mt-1 text-sm text-text-muted">HTTP X-Robots-Tag rules are managed by the shared Response Headers policy and are not changed here. A matching response header can be more restrictive than page-level robots metadata.</p>
@@ -1180,6 +1328,243 @@
 					<p class="mt-3 text-sm text-text-muted">No application or site X-Robots-Tag rules are currently configured.</p>
 				{/if}
 			</aside>
+		</div>
+
+		<div id="content-optimization-panel-structured-data" class="admin-card space-y-6 p-4 sm:p-6" role="tabpanel" aria-labelledby="content-optimization-tab-structured-data" tabindex="0" hidden={activeTab !== 'structured-data'}>
+			<div>
+				<h2 class="text-lg font-semibold text-text">Structured Data (JSON-LD)</h2>
+				<p class="mt-1 text-sm text-text-muted">Manage built-in Schema.org types, view active plugin providers, and create custom JSON-LD schemas that appear directly in the Page Editor.</p>
+			</div>
+
+			<section class="space-y-3 rounded-lg border border-border bg-surface p-4">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<h3 class="font-semibold text-text">Built-in Schema.org Types</h3>
+						<p class="text-xs text-text-muted">All 14 built-in types are enabled by default. Uncheck types to hide them from the Page Editor.</p>
+					</div>
+					<button
+						type="button"
+						class="rounded-md border border-border px-2.5 py-1 text-xs text-text hover:bg-surface-hover"
+						onclick={() => updateField('structuredData.enabledTypes', [])}
+					>
+						Enable all
+					</button>
+				</div>
+				<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+					{#each availableStructuredDataProviders.filter((p) => p.source === 'builtin' && p.typeKey) as provider (provider.key)}
+						{@const enabledList = Array.isArray(effectiveValue('structuredData.enabledTypes')) ? (effectiveValue('structuredData.enabledTypes') as string[]) : []}
+						{@const isChecked = enabledList.length === 0 || enabledList.includes(provider.typeKey ?? '')}
+						<label class="flex items-start gap-2 rounded-md border border-border p-2.5 text-sm">
+							<input
+								type="checkbox"
+								class="mt-0.5"
+								checked={isChecked}
+								onchange={(e) => {
+									const key = provider.typeKey ?? '';
+									const allKeys = availableStructuredDataProviders
+										.filter((p) => p.source === 'builtin' && p.typeKey)
+										.map((p) => p.typeKey as string);
+									const current = enabledList.length === 0 ? [...allKeys] : [...enabledList];
+									const next = e.currentTarget.checked
+										? Array.from(new Set([...current, key]))
+										: current.filter((item) => item !== key);
+									if (next.length === 0) {
+										e.currentTarget.checked = true;
+										return;
+									}
+									updateField('structuredData.enabledTypes', next.length === allKeys.length ? [] : next);
+								}}
+							/>
+							<span>
+								<span class="block font-medium text-text">{provider.label}</span>
+								<span class="block text-xs text-text-muted">{provider.schemaTypes.join(', ')}</span>
+							</span>
+						</label>
+					{/each}
+				</div>
+			</section>
+
+			{#if availableStructuredDataProviders.some((p) => p.source === 'plugin')}
+				<section class="space-y-2 rounded-lg border border-border bg-surface p-4">
+					<h3 class="font-semibold text-text">Plugin-Provided Schemas</h3>
+					<ul class="space-y-1.5 text-sm">
+						{#each availableStructuredDataProviders.filter((p) => p.source === 'plugin') as provider (provider.key)}
+							<li class="flex flex-wrap items-center justify-between gap-2 rounded border border-border px-3 py-2">
+								<div>
+									<span class="font-medium text-text">{provider.label}</span>
+									<code class="ml-2 text-xs text-text-muted">{provider.key}</code>
+								</div>
+								<span class="text-xs text-text-muted">{provider.schemaTypes.join(', ')}</span>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+
+			<section class="space-y-4 rounded-lg border border-border bg-surface p-4">
+				<div>
+					<h3 class="font-semibold text-text">Custom Schema Builder</h3>
+					<p class="mt-1 text-sm text-text-muted">Create reusable Schema.org JSON-LD templates (e.g. PodcastEpisode, Book, MedicalClinic). They appear automatically in the Page Editor.</p>
+				</div>
+
+				{#if Object.keys(currentCustomSchemas).length > 0}
+					<div class="space-y-2">
+						{#each Object.entries(currentCustomSchemas) as [slug, tpl] (slug)}
+							{@const siteOwnedMap = (readPath(siteOverrides, 'structuredData.customSchemas') && typeof readPath(siteOverrides, 'structuredData.customSchemas') === 'object' ? readPath(siteOverrides, 'structuredData.customSchemas') : {}) as Record<string, CustomSchemaTemplate>}
+							{@const isInherited = scope === 'site' && !Object.prototype.hasOwnProperty.call(siteOwnedMap, slug)}
+							<div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
+								<div>
+									<span class="font-medium text-text">{tpl.label}</span>
+									<code class="ml-2 text-xs text-text-muted">@type: {tpl.schemaType}</code>
+									<span class="ml-2 text-xs text-text-muted">({tpl.fields?.length ?? 0} fields)</span>
+									{#if isInherited}
+										<span class="ml-2 rounded border border-border px-1.5 py-0.5 text-xs text-text-muted">Inherited</span>
+									{/if}
+								</div>
+								{#if !isInherited}
+									<button
+										type="button"
+										class="rounded border border-border px-2 py-1 text-xs text-text hover:bg-surface-hover"
+										onclick={() => {
+											const base = scope === 'site' ? { ...siteOwnedMap } : { ...currentCustomSchemas };
+											delete base[slug];
+											updateField('structuredData.customSchemas', base);
+										}}
+									>
+										Delete
+									</button>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
+
+				<div class="space-y-3 rounded-md border border-border p-3">
+					<h4 class="text-sm font-semibold text-text">Add Custom Schema Template</h4>
+					{#if customBuilderError}
+						<p class="text-xs text-red-600">{customBuilderError}</p>
+					{/if}
+					<div class="grid gap-3 md:grid-cols-3">
+						<div>
+							<label for="custom-schema-label" class="block text-xs font-medium text-text">Display label</label>
+							<input id="custom-schema-label" type="text" placeholder="Podcast Episode" class="mt-1 w-full rounded border border-border bg-surface px-2.5 py-1.5 text-sm text-text" bind:value={newCustomLabel} />
+						</div>
+						<div>
+							<label for="custom-schema-slug" class="block text-xs font-medium text-text">Template slug</label>
+							<input id="custom-schema-slug" type="text" placeholder="podcast-episode" class="mt-1 w-full rounded border border-border bg-surface px-2.5 py-1.5 text-sm text-text" bind:value={newCustomSlug} />
+						</div>
+						<div>
+							<label for="custom-schema-type" class="block text-xs font-medium text-text">Schema.org @type</label>
+							<input id="custom-schema-type" list="common-schema-org-types" type="text" placeholder="PodcastEpisode" class="mt-1 w-full rounded border border-border bg-surface px-2.5 py-1.5 text-sm text-text" bind:value={newCustomSchemaType} />
+							<datalist id="common-schema-org-types">
+								{#each COMMON_SCHEMA_ORG_TYPES as typeName}
+									<option value={typeName}></option>
+								{/each}
+							</datalist>
+						</div>
+					</div>
+					<div>
+						<label for="custom-schema-desc" class="block text-xs font-medium text-text">Description (optional)</label>
+						<input id="custom-schema-desc" type="text" placeholder="Short description shown to editors" class="mt-1 w-full rounded border border-border bg-surface px-2.5 py-1.5 text-sm text-text" bind:value={newCustomDescription} />
+					</div>
+
+					<div class="space-y-2">
+						<div class="flex items-center justify-between">
+							<span class="text-xs font-semibold text-text">Fields (supports dot-notation like <code>partOfSeries.name</code>)</span>
+							<button
+								type="button"
+								class="rounded border border-border px-2 py-1 text-xs text-text hover:bg-surface-hover"
+								onclick={() => (newCustomFields = [...newCustomFields, { property: '', label: '', type: 'text' }])}
+							>
+								+ Add field
+							</button>
+						</div>
+						{#each newCustomFields as cf, idx (idx)}
+							<div class="grid gap-2 sm:grid-cols-5">
+								<input type="text" placeholder="property (e.g. episodeNumber)" class="rounded border border-border bg-surface px-2 py-1 text-xs text-text" bind:value={cf.property} />
+								<input type="text" placeholder="Label" class="rounded border border-border bg-surface px-2 py-1 text-xs text-text" bind:value={cf.label} />
+								<select class="rounded border border-border bg-surface px-2 py-1 text-xs text-text" bind:value={cf.type}>
+									{#each CUSTOM_FIELD_TYPES as ft}
+										<option value={ft.value}>{ft.label}</option>
+									{/each}
+								</select>
+								<input type="text" placeholder="Nested @type (optional)" class="rounded border border-border bg-surface px-2 py-1 text-xs text-text" bind:value={cf.nestedType} />
+								<button
+									type="button"
+									class="rounded border border-border px-2 py-1 text-xs text-text hover:bg-surface-hover"
+									onclick={() => (newCustomFields = newCustomFields.filter((_, i) => i !== idx))}
+								>
+									Remove
+								</button>
+							</div>
+						{/each}
+					</div>
+
+					<div class="space-y-1">
+						<span class="text-xs font-semibold text-text">Live JSON-LD Preview</span>
+						<pre class="overflow-x-auto rounded border border-border bg-surface-hover p-2.5 text-xs text-text"><code>{JSON.stringify({ '@context': 'https://schema.org', '@type': newCustomSchemaType || 'Thing', ...Object.fromEntries(newCustomFields.filter((f) => f.property.trim() !== '').map((f) => [f.property.trim(), `<${f.type}>`])) }, null, 2)}</code></pre>
+					</div>
+
+					<button
+						type="button"
+						class="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white"
+						onclick={() => {
+							customBuilderError = '';
+							const slug = newCustomSlug.trim().toLowerCase();
+							const label = newCustomLabel.trim();
+							const schemaType = newCustomSchemaType.trim();
+							if (!/^[a-z][a-z0-9_-]{1,47}$/.test(slug) || BLOCKED_PATH_KEYS.has(slug)) {
+								customBuilderError = 'Slug must start with a lowercase letter and use only a-z, 0-9, _ or -.';
+								return;
+							}
+							if (!label || !/^[A-Z][A-Za-z0-9]{1,63}$/.test(schemaType)) {
+								customBuilderError = 'Label and valid PascalCase Schema.org @type are required.';
+								return;
+							}
+							const propRegex = /^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*){0,3}$/;
+							const cleanFields: CustomSchemaField[] = [];
+							for (const f of newCustomFields) {
+								const prop = f.property.trim();
+								const lbl = f.label.trim();
+								if (!prop && !lbl) continue;
+								if (!propRegex.test(prop) || !lbl) {
+									customBuilderError = `Field "${prop || lbl}" must have a valid property path and label.`;
+									return;
+								}
+								const entry: CustomSchemaField = { property: prop, label: lbl, type: f.type };
+								if (f.nestedType && f.nestedType.trim() !== '') {
+									const nt = f.nestedType.trim();
+									if (!/^[A-Z][A-Za-z0-9]{1,63}$/.test(nt)) {
+										customBuilderError = `Nested @type "${nt}" must be PascalCase.`;
+										return;
+									}
+									entry.nestedType = nt;
+								}
+								cleanFields.push(entry);
+							}
+							const siteOwnedBase = (readPath(siteOverrides, 'structuredData.customSchemas') && typeof readPath(siteOverrides, 'structuredData.customSchemas') === 'object'
+								? readPath(siteOverrides, 'structuredData.customSchemas')
+								: {}) as Record<string, CustomSchemaTemplate>;
+							const targetMap = scope === 'site' ? { ...siteOwnedBase } : { ...currentCustomSchemas };
+							targetMap[slug] = {
+								label,
+								schemaType,
+								description: newCustomDescription.trim(),
+								fields: cleanFields,
+								staticProperties: {},
+							};
+							updateField('structuredData.customSchemas', targetMap);
+							newCustomSlug = '';
+							newCustomLabel = '';
+							newCustomSchemaType = '';
+							newCustomDescription = '';
+							newCustomFields = [{ property: 'name', label: 'Name', type: 'text' }];
+						}}
+					>
+						Add Template
+					</button>
+				</div>
+			</section>
 		</div>
 
 		<div id="content-optimization-panel-social" class="admin-card space-y-6 p-4 sm:p-6" role="tabpanel" aria-labelledby="content-optimization-tab-social" tabindex="0" hidden={activeTab !== 'social'}>

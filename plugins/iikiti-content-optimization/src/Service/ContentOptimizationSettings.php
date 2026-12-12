@@ -9,6 +9,8 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\ContentOptimization\Analytics\AnalyticsConnectorRegistry;
 use iikiti\Extension\ContentOptimization\Analytics\BuiltInAnalyticsConnectorInterface;
+use iikiti\Extension\ContentOptimization\StructuredData\BuiltInStructuredDataCatalog;
+use iikiti\Extension\ContentOptimization\StructuredData\StructuredDataFieldSchema;
 
 final class ContentOptimizationSettings
 {
@@ -17,6 +19,10 @@ final class ContentOptimizationSettings
 	private const MAX_TITLE_LENGTH = 200;
 	private const MAX_DESCRIPTION_LENGTH = 1000;
 	private const MAX_IMAGE_URL_LENGTH = 2048;
+	private const MAX_LLMS_FULL_ENTRIES = 500;
+	private const MAX_CUSTOM_SCHEMAS = 50;
+	private const MAX_CUSTOM_SCHEMA_FIELDS = 30;
+	private const MAX_CUSTOM_STATIC_PROPERTIES = 15;
 
 	public function __construct(private readonly ?AnalyticsConnectorRegistry $analyticsConnectors = null)
 	{
@@ -37,6 +43,16 @@ final class ContentOptimizationSettings
 			],
 			'sitemap' => ['enabled' => true],
 			'crawlers' => ['aiAccess' => 'allow'],
+			'llms' => [
+				'enabled' => true,
+				'fullEnabled' => false,
+				'summary' => '',
+				'maxFullEntries' => 100,
+			],
+			'structuredData' => [
+				'enabledTypes' => [],
+				'customSchemas' => [],
+			],
 			'analytics' => [
 				'ga4' => ['enabled' => false, 'measurementId' => ''],
 				'clarity' => ['enabled' => false, 'projectId' => ''],
@@ -48,14 +64,22 @@ final class ContentOptimizationSettings
 	/** @return array<string,mixed> */
 	public function validateApplicationSettings(\stdClass $input): array
 	{
-		$this->assertFields($input, ['version', 'seo', 'sitemap', 'crawlers', 'analytics']);
+		$this->assertFields($input, ['version', 'seo', 'sitemap', 'crawlers', 'llms', 'structuredData', 'analytics']);
 		$this->assertVersion($input);
+
+		$defaults = $this->defaults();
 
 		return [
 			'version' => 1,
 			'seo' => $this->validateSeo($this->objectField($input, 'seo'), true),
 			'sitemap' => $this->validateSitemap($this->objectField($input, 'sitemap'), true),
 			'crawlers' => $this->validateCrawlers($this->objectField($input, 'crawlers'), true),
+			'llms' => property_exists($input, 'llms') ?
+				$this->validateLlms($this->objectField($input, 'llms'), true) :
+				$defaults['llms'],
+			'structuredData' => property_exists($input, 'structuredData') ?
+				$this->validateStructuredData($this->objectField($input, 'structuredData'), true) :
+				$defaults['structuredData'],
 			'analytics' => $this->validateAnalytics($this->objectField($input, 'analytics'), true),
 		];
 	}
@@ -66,10 +90,10 @@ final class ContentOptimizationSettings
 		$this->assertFields($input, ['version', 'overrides']);
 		$this->assertVersion($input);
 		$overrides = $this->objectField($input, 'overrides');
-		$this->assertFields($overrides, ['seo', 'sitemap', 'crawlers', 'analytics']);
+		$this->assertFields($overrides, ['seo', 'sitemap', 'crawlers', 'llms', 'structuredData', 'analytics']);
 
 		$validated = [];
-		foreach (['seo', 'sitemap', 'crawlers', 'analytics'] as $section) {
+		foreach (['seo', 'sitemap', 'crawlers', 'llms', 'structuredData', 'analytics'] as $section) {
 			if (!property_exists($overrides, $section)) {
 				continue;
 			}
@@ -78,6 +102,8 @@ final class ContentOptimizationSettings
 				'seo' => $this->validateSeo($sectionObject, false),
 				'sitemap' => $this->validateSitemap($sectionObject, false),
 				'crawlers' => $this->validateCrawlers($sectionObject, false),
+				'llms' => $this->validateLlms($sectionObject, false),
+				'structuredData' => $this->validateStructuredData($sectionObject, false),
 				'analytics' => $this->validateAnalytics($sectionObject, false, $site),
 			};
 			if ([] !== $sectionValues) {
@@ -96,11 +122,18 @@ final class ContentOptimizationSettings
 			return $this->defaults();
 		}
 		$stored = $this->stripInvalidStoredConnectors($stored, null, false);
+		$defaults = $this->defaults();
+		if (!property_exists($stored, 'llms')) {
+			$stored->llms = $this->storedValueToObject($defaults['llms']);
+		}
+		if (!property_exists($stored, 'structuredData')) {
+			$stored->structuredData = $this->storedValueToObject($defaults['structuredData']);
+		}
 
 		try {
 			return $this->validateApplicationSettings($stored);
 		} catch (\InvalidArgumentException) {
-			return $this->defaults();
+			return $defaults;
 		}
 	}
 
@@ -141,7 +174,23 @@ final class ContentOptimizationSettings
 			$hasOverride = array_key_exists($key, $overrides);
 			$defaultValue = $hasDefault ? $defaults[$key] : null;
 			$overrideValue = $hasOverride ? $overrides[$key] : null;
-			if ('defaultSocialImage' !== $key && (is_array($defaultValue) || is_array($overrideValue))) {
+			if ('customSchemas' === $key && (is_array($defaultValue) || is_array($overrideValue))) {
+				$defaultMap = is_array($defaultValue) ? $defaultValue : [];
+				$overrideMap = is_array($overrideValue) ? $overrideValue : [];
+				$merged = $defaultMap;
+				$mapSources = [];
+				foreach (array_keys($defaultMap) as $slug) {
+					$mapSources[$slug] = 'application';
+				}
+				foreach ($overrideMap as $slug => $template) {
+					$merged[$slug] = $template;
+					$mapSources[$slug] = 'site';
+				}
+				$effective[$key] = $merged;
+				$sources[$key] = $mapSources;
+				continue;
+			}
+			if (!in_array($key, ['defaultSocialImage', 'enabledTypes'], true) && (is_array($defaultValue) || is_array($overrideValue))) {
 				$nested = $this->resolve(is_array($defaultValue) ? $defaultValue : [], is_array($overrideValue) ? $overrideValue : []);
 				$effective[$key] = $nested['effective'];
 				$sources[$key] = $nested['sources'];
@@ -264,6 +313,233 @@ final class ContentOptimizationSettings
 		}
 
 		return ['aiAccess' => $value];
+	}
+
+	/** @return array<string,mixed> */
+	private function validateLlms(\stdClass $llms, bool $required): array
+	{
+		$this->assertFields($llms, ['enabled', 'fullEnabled', 'summary', 'maxFullEntries']);
+		$values = [];
+		if ($required || property_exists($llms, 'enabled')) {
+			$values['enabled'] = $this->requiredBoolean($llms, 'enabled');
+		}
+		if ($required || property_exists($llms, 'fullEnabled')) {
+			$values['fullEnabled'] = $this->requiredBoolean($llms, 'fullEnabled');
+		}
+		if ($required || property_exists($llms, 'summary')) {
+			if (!property_exists($llms, 'summary')) {
+				throw new \InvalidArgumentException('LLMs field "summary" is required.');
+			}
+			$values['summary'] = $this->stringField($llms, 'summary', self::MAX_DESCRIPTION_LENGTH);
+		}
+		if ($required || property_exists($llms, 'maxFullEntries')) {
+			$rawMax = $llms->maxFullEntries ?? null;
+			if (!is_int($rawMax) || $rawMax < 1 || $rawMax > self::MAX_LLMS_FULL_ENTRIES) {
+				throw new \InvalidArgumentException(sprintf('LLMs field "maxFullEntries" must be an integer between 1 and %d.', self::MAX_LLMS_FULL_ENTRIES));
+			}
+			$values['maxFullEntries'] = $rawMax;
+		}
+
+		return $values;
+	}
+
+	/** @return array<string,mixed> */
+	private function validateStructuredData(\stdClass $sd, bool $required): array
+	{
+		$this->assertFields($sd, ['enabledTypes', 'customSchemas']);
+		$values = [];
+
+		if ($required || property_exists($sd, 'enabledTypes')) {
+			$rawEnabled = property_exists($sd, 'enabledTypes') ? $sd->enabledTypes : [];
+			if ($rawEnabled instanceof \stdClass && [] === get_object_vars($rawEnabled)) {
+				$rawEnabled = [];
+			}
+			if (!is_array($rawEnabled) || !array_is_list($rawEnabled)) {
+				throw new \InvalidArgumentException('Field "enabledTypes" must be a list of built-in schema type keys.');
+			}
+			$validatedTypes = [];
+			foreach ($rawEnabled as $typeKey) {
+				if (!is_string($typeKey) || !in_array($typeKey, BuiltInStructuredDataCatalog::TYPE_KEYS, true)) {
+					throw new \InvalidArgumentException(sprintf('Unknown built-in structured data type "%s".', (string) $typeKey));
+				}
+				if (!in_array($typeKey, $validatedTypes, true)) {
+					$validatedTypes[] = $typeKey;
+				}
+			}
+			$values['enabledTypes'] = $validatedTypes;
+		}
+
+		if ($required || property_exists($sd, 'customSchemas')) {
+			$rawMap = property_exists($sd, 'customSchemas') ? $sd->customSchemas : new \stdClass();
+			if (is_array($rawMap) && [] === $rawMap) {
+				$rawMap = new \stdClass();
+			}
+			if (!$rawMap instanceof \stdClass) {
+				throw new \InvalidArgumentException('Field "customSchemas" must be an object map.');
+			}
+			$customSchemas = $this->validateCustomSchemas($rawMap);
+			if ([] !== $customSchemas || $required || property_exists($sd, 'customSchemas')) {
+				$values['customSchemas'] = $customSchemas;
+			}
+		}
+
+		return $values;
+	}
+
+	/** @return array<string, array<string, mixed>> */
+	private function validateCustomSchemas(\stdClass $map): array
+	{
+		$vars = get_object_vars($map);
+		if (count($vars) > self::MAX_CUSTOM_SCHEMAS) {
+			throw new \InvalidArgumentException(sprintf('Custom schemas must not exceed %d templates.', self::MAX_CUSTOM_SCHEMAS));
+		}
+
+		$validated = [];
+		foreach ($vars as $slug => $template) {
+			if (
+				!is_string($slug) ||
+				1 !== preg_match('/^[a-z][a-z0-9_-]{1,47}$/D', $slug) ||
+				in_array($slug, ['constructor', 'prototype', '__proto__', 'proto', 'tostring', 'valueof'], true)
+			) {
+				throw new \InvalidArgumentException(sprintf('Custom schema slug "%s" is invalid.', (string) $slug));
+			}
+			if (!$template instanceof \stdClass) {
+				throw new \InvalidArgumentException(sprintf('Custom schema "%s" must be an object.', $slug));
+			}
+			$this->assertFields($template, ['label', 'schemaType', 'description', 'fields', 'staticProperties']);
+			$label = $this->stringField($template, 'label', 100);
+			if ('' === $label) {
+				throw new \InvalidArgumentException(sprintf('Custom schema "%s" label is required.', $slug));
+			}
+			$schemaType = $this->stringField($template, 'schemaType', 64);
+			if (!StructuredDataFieldSchema::isSafeSchemaTypeName($schemaType)) {
+				throw new \InvalidArgumentException(sprintf('Custom schema "%s" schemaType must be a valid Schema.org type name.', $slug));
+			}
+			$description = property_exists($template, 'description') ? $this->stringField($template, 'description', 300) : '';
+
+			$rawFields = property_exists($template, 'fields') ? $template->fields : [];
+			if ($rawFields instanceof \stdClass && [] === get_object_vars($rawFields)) {
+				$rawFields = [];
+			}
+			if (!is_array($rawFields) || !array_is_list($rawFields)) {
+				throw new \InvalidArgumentException(sprintf('Custom schema "%s" fields must be a list.', $slug));
+			}
+			if (count($rawFields) > self::MAX_CUSTOM_SCHEMA_FIELDS) {
+				throw new \InvalidArgumentException(sprintf('Custom schema "%s" must not exceed %d fields.', $slug, self::MAX_CUSTOM_SCHEMA_FIELDS));
+			}
+
+			$fields = [];
+			$declaredPaths = [];
+			foreach ($rawFields as $idx => $fieldObj) {
+				if (!$fieldObj instanceof \stdClass) {
+					throw new \InvalidArgumentException(sprintf('Custom schema "%s" field #%d must be an object.', $slug, $idx));
+				}
+				$this->assertFields($fieldObj, ['property', 'label', 'type', 'nestedType', 'required', 'placeholder', 'options']);
+				$property = $this->stringField($fieldObj, 'property', 128);
+				if (!StructuredDataFieldSchema::isSafePropertyPath($property)) {
+					throw new \InvalidArgumentException(sprintf('Custom schema "%s" field property "%s" is invalid.', $slug, $property));
+				}
+				if (isset($declaredPaths[$property])) {
+					throw new \InvalidArgumentException(sprintf('Custom schema "%s" has duplicate field property "%s".', $slug, $property));
+				}
+				$fieldLabel = $this->stringField($fieldObj, 'label', 100);
+				if ('' === $fieldLabel) {
+					throw new \InvalidArgumentException(sprintf('Custom schema "%s" field "%s" requires a label.', $slug, $property));
+				}
+				$fieldType = $this->stringField($fieldObj, 'type', 24);
+				if (!in_array($fieldType, StructuredDataFieldSchema::ALLOWED_TYPES, true) || 'repeater' === $fieldType) {
+					throw new \InvalidArgumentException(sprintf('Custom schema "%s" field "%s" has unsupported type "%s".', $slug, $property, $fieldType));
+				}
+				$entry = [
+					'property' => $property,
+					'label' => $fieldLabel,
+					'type' => $fieldType,
+				];
+				if (property_exists($fieldObj, 'nestedType') && '' !== ($nestedType = $this->stringField($fieldObj, 'nestedType', 64))) {
+					if (!StructuredDataFieldSchema::isSafeSchemaTypeName($nestedType)) {
+						throw new \InvalidArgumentException(sprintf('Custom schema "%s" field "%s" has invalid nestedType.', $slug, $property));
+					}
+					$entry['nestedType'] = $nestedType;
+				}
+				if (property_exists($fieldObj, 'required')) {
+					$entry['required'] = $this->booleanField($fieldObj, 'required');
+				}
+				if (property_exists($fieldObj, 'placeholder') && '' !== ($placeholder = $this->stringField($fieldObj, 'placeholder', 150))) {
+					$entry['placeholder'] = $placeholder;
+				}
+				if ('select' === $fieldType) {
+					$rawOpts = property_exists($fieldObj, 'options') ? $fieldObj->options : new \stdClass();
+					if (is_array($rawOpts) && [] === $rawOpts) {
+						$rawOpts = new \stdClass();
+					}
+					if (!$rawOpts instanceof \stdClass || [] === get_object_vars($rawOpts)) {
+						throw new \InvalidArgumentException(sprintf('Custom schema "%s" select field "%s" requires options.', $slug, $property));
+					}
+					$opts = [];
+					foreach (get_object_vars($rawOpts) as $optKey => $optLabel) {
+						if (!is_string($optKey) || '' === trim($optKey) || !is_string($optLabel) || '' === trim($optLabel)) {
+							throw new \InvalidArgumentException(sprintf('Custom schema "%s" select field "%s" has invalid options.', $slug, $property));
+						}
+						$opts[trim($optKey)] = trim($optLabel);
+					}
+					$entry['options'] = $opts;
+				}
+				$declaredPaths[$property] = true;
+				$fields[] = $entry;
+			}
+
+			$staticProperties = [];
+			if (property_exists($template, 'staticProperties')) {
+				$rawStatic = $template->staticProperties;
+				if (is_array($rawStatic) && [] === $rawStatic) {
+					$rawStatic = new \stdClass();
+				}
+				if (!$rawStatic instanceof \stdClass) {
+					throw new \InvalidArgumentException(sprintf('Custom schema "%s" staticProperties must be an object.', $slug));
+				}
+				$staticVars = get_object_vars($rawStatic);
+				if (count($staticVars) > self::MAX_CUSTOM_STATIC_PROPERTIES) {
+					throw new \InvalidArgumentException(sprintf('Custom schema "%s" must not exceed %d static properties.', $slug, self::MAX_CUSTOM_STATIC_PROPERTIES));
+				}
+				foreach ($staticVars as $propKey => $propVal) {
+					if (!is_string($propKey) || !StructuredDataFieldSchema::isSafePropertyPath($propKey)) {
+						throw new \InvalidArgumentException(sprintf('Custom schema "%s" static property "%s" is invalid.', $slug, (string) $propKey));
+					}
+					if (is_string($propVal)) {
+						if (1 !== preg_match('//u', $propVal) || 1 === preg_match('/\p{Cc}/u', $propVal) || mb_strlen(trim($propVal), 'UTF-8') > 300) {
+							throw new \InvalidArgumentException(sprintf('Custom schema "%s" static property "%s" has invalid text.', $slug, $propKey));
+						}
+						$staticProperties[$propKey] = trim($propVal);
+					} elseif (is_bool($propVal) || is_int($propVal) || (is_float($propVal) && is_finite($propVal))) {
+						$staticProperties[$propKey] = $propVal;
+					} else {
+						throw new \InvalidArgumentException(sprintf('Custom schema "%s" static property "%s" must be scalar.', $slug, $propKey));
+					}
+					$declaredPaths[$propKey] = true;
+				}
+			}
+
+			// Reject scalar-vs-object dot-notation collisions (e.g. `author` and `author.name`).
+			$allPaths = array_keys($declaredPaths);
+			foreach ($allPaths as $pathA) {
+				$prefix = $pathA.'.';
+				foreach ($allPaths as $pathB) {
+					if (str_starts_with($pathB, $prefix)) {
+						throw new \InvalidArgumentException(sprintf('Custom schema "%s" has conflicting property paths "%s" and "%s".', $slug, $pathA, $pathB));
+					}
+				}
+			}
+
+			$validated[$slug] = [
+				'label' => $label,
+				'schemaType' => $schemaType,
+				'description' => $description,
+				'fields' => $fields,
+				'staticProperties' => $staticProperties,
+			];
+		}
+
+		return $validated;
 	}
 
 	/** @return array<string,mixed> */
@@ -666,6 +942,9 @@ final class ContentOptimizationSettings
 	{
 		if (!is_array($value)) {
 			return $value;
+		}
+		if ([] !== $value && array_is_list($value)) {
+			return array_map(fn (mixed $item): mixed => $this->storedValueToObject($item), $value);
 		}
 		$object = new \stdClass();
 		foreach ($value as $key => $nested) {

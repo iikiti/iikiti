@@ -67,8 +67,8 @@ final class PublicDiscoveryApiControllerTest extends TestCase
 		$robotsResponse = $controller->robots($robotsRequest);
 
 		self::assertSame(200, $robotsResponse->getStatusCode());
-		self::assertStringContainsString('public', (string) $robotsResponse->headers->get('Cache-Control'));
-		self::assertStringContainsString('max-age=300', (string) $robotsResponse->headers->get('Cache-Control'));
+		self::assertStringContainsString('private', (string) $robotsResponse->headers->get('Cache-Control'));
+		self::assertStringContainsString('no-store', (string) $robotsResponse->headers->get('Cache-Control'));
 		$robotsPayload = json_decode((string) $robotsResponse->getContent(), true, 64, JSON_THROW_ON_ERROR);
 		self::assertSame('text/plain; charset=UTF-8', $robotsPayload['contentType']);
 
@@ -78,6 +78,14 @@ final class PublicDiscoveryApiControllerTest extends TestCase
 		self::assertSame(200, $sitemapResponse->getStatusCode());
 		$sitemapPayload = json_decode((string) $sitemapResponse->getContent(), true, 64, JSON_THROW_ON_ERROR);
 		self::assertSame('application/xml; charset=UTF-8', $sitemapPayload['contentType']);
+
+		$llmsRequest = Request::create('https://api.example.test/api/public/content-optimization/llms-txt');
+		$llmsRequest->headers->set('X-SITE-HOST', 'example.test');
+		$llmsResponse = $controller->llmsTxt($llmsRequest);
+		self::assertSame(200, $llmsResponse->getStatusCode());
+		self::assertStringContainsString('no-store', (string) $llmsResponse->headers->get('Cache-Control'));
+		$llmsPayload = json_decode((string) $llmsResponse->getContent(), true, 64, JSON_THROW_ON_ERROR);
+		self::assertSame('text/markdown; charset=UTF-8', $llmsPayload['contentType']);
 	}
 
 	public function testRejectsAnonymousMismatchedGuestHostAndUnfinishedMfaUser(): void

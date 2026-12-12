@@ -10,6 +10,7 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\PageRepository;
 use iikiti\Extension\ContentOptimization\Analytics\AnalyticsConnectorRegistry;
 use iikiti\Extension\ContentOptimization\Service\ContentOptimizationSettings;
+use iikiti\Extension\ContentOptimization\StructuredData\StructuredDataProviderRegistry;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -49,24 +50,35 @@ final class ContentOptimizationKernelWiringTest extends KernelTestCase
 			'api_site_content_optimization_activation_put',
 			'public_robots',
 			'public_sitemap',
+			'public_llms_txt',
+			'public_llms_full_txt',
 			'api_public_render_content_optimization_robots',
 			'api_public_render_content_optimization_sitemap',
+			'api_public_render_content_optimization_llms_txt',
+			'api_public_render_content_optimization_llms_full_txt',
 		] as $routeName) {
 			self::assertNotNull($routes->get($routeName), sprintf('Expected route "%s" to be registered.', $routeName));
 		}
 
-		$robotsRoute = $routes->get('public_robots');
-		$sitemapRoute = $routes->get('public_sitemap');
-		self::assertNotNull($robotsRoute);
-		self::assertNotNull($sitemapRoute);
-		self::assertContains('HEAD', $robotsRoute->getMethods());
-		self::assertContains('HEAD', $sitemapRoute->getMethods());
+		foreach (['public_robots', 'public_sitemap', 'public_llms_txt', 'public_llms_full_txt'] as $publicRoute) {
+			$route = $routes->get($publicRoute);
+			self::assertNotNull($route);
+			self::assertContains('HEAD', $route->getMethods());
+		}
 
 		/** @var AnalyticsConnectorRegistry $registry */
 		$registry = $container->get(AnalyticsConnectorRegistry::class);
 		self::assertArrayHasKey('iikiti-content-optimization.ga4', $registry->all());
 		self::assertArrayHasKey('iikiti-content-optimization.clarity', $registry->all());
 		self::assertInstanceOf(ContentOptimizationSettings::class, $container->get(ContentOptimizationSettings::class));
+
+		/** @var StructuredDataProviderRegistry $sdRegistry */
+		$sdRegistry = $container->get(StructuredDataProviderRegistry::class);
+		$builtInKeys = array_values(array_filter(
+			array_map(static fn (array $p): ?string => $p['typeKey'], $sdRegistry->availableProviders()),
+			static fn (?string $k): bool => null !== $k,
+		));
+		self::assertCount(14, $builtInKeys);
 	}
 
 	public function testInitializerAcceptsApplicationAdminContentOptimizationRouteWithoutSite(): void

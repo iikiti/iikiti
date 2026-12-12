@@ -43,6 +43,22 @@ final readonly class PublicDiscoveryApiController
 		return $this->jsonDocument($this->documents->sitemap($request));
 	}
 
+	#[Route('/api/public/content-optimization/llms-txt', name: 'api_public_render_content_optimization_llms_txt', methods: ['GET'])]
+	public function llmsTxt(Request $request): JsonResponse
+	{
+		$this->assertPublicAccess($request);
+
+		return $this->jsonDocument($this->documents->llmsTxt($request));
+	}
+
+	#[Route('/api/public/content-optimization/llms-full-txt', name: 'api_public_render_content_optimization_llms_full_txt', methods: ['GET'])]
+	public function llmsFullTxt(Request $request): JsonResponse
+	{
+		$this->assertPublicAccess($request);
+
+		return $this->jsonDocument($this->documents->llmsFullTxt($request));
+	}
+
 	private function assertPublicAccess(Request $request): void
 	{
 		$user = $this->security->getUser();
@@ -63,6 +79,6 @@ final readonly class PublicDiscoveryApiController
 	/** @param array{body:string,contentType:string} $document */
 	private function jsonDocument(array $document): JsonResponse
 	{
-		return new JsonResponse($document, Response::HTTP_OK, ['Cache-Control' => 'public, max-age=300']);
+		return new JsonResponse($document, Response::HTTP_OK, ['Cache-Control' => 'private, no-store']);
 	}
 }

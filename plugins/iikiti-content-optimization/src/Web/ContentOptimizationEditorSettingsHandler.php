@@ -8,6 +8,7 @@ use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\PluginActivationChecker;
+use iikiti\CMS\Registry\ApplicationRegistry;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\PermissionChecker;
 use iikiti\CMS\Web\BlockEditor\EditorSettingsHandlerInterface;
@@ -16,7 +17,9 @@ use iikiti\CMS\Web\Template\TemplateResolutionContext;
 use iikiti\CMS\Web\Template\TemplateResolver;
 use iikiti\CMS\Workflow\Policy\WorkflowAccessPolicy;
 use iikiti\Extension\ContentOptimization\Security\HomepageSeoAccessPolicy;
+use iikiti\Extension\ContentOptimization\Service\ContentOptimizationSettings;
 use iikiti\Extension\ContentOptimization\Service\PageSeoSettingsNormalizer;
+use iikiti\Extension\ContentOptimization\StructuredData\StructuredDataProviderRegistry;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -33,6 +36,9 @@ final class ContentOptimizationEditorSettingsHandler implements EditorSettingsHa
 		private readonly EditorSettingsManager $settingsManager,
 		private readonly ?TemplateResolver $templateResolver = null,
 		private readonly ?PluginActivationChecker $activationChecker = null,
+		private readonly ?ContentOptimizationSettings $optimizationSettings = null,
+		private readonly ?ApplicationRegistry $applications = null,
+		private readonly ?StructuredDataProviderRegistry $structuredDataProviders = null,
 	) {
 	}
 
@@ -78,7 +84,8 @@ final class ContentOptimizationEditorSettingsHandler implements EditorSettingsHa
 
 	public function prepareSaveValues(string $targetType, DbObject $target, array $values, array $currentState): array
 	{
-		$normalizedSeo = $this->normalizer->normalize($values);
+		$catalog = $this->currentSiteSchemaCatalog();
+		$normalizedSeo = $this->normalizer->normalize($values, $catalog, strictCatalog: null !== $catalog);
 
 		return 'site_home' === $targetType ?
 			array_merge($this->settingsManager->state($target)['values'], $normalizedSeo) :
@@ -92,9 +99,10 @@ final class ContentOptimizationEditorSettingsHandler implements EditorSettingsHa
 		?string $ifMatch,
 	): ?JsonResponse {
 		$draft = is_array($state['values'] ?? null) ? $state['values'] : [];
+		$catalog = $this->currentSiteSchemaCatalog();
 		if ('site_home' === $targetType) {
 			try {
-				$normalizedDraft = $this->normalizer->normalize($draft);
+				$normalizedDraft = $this->normalizer->normalize($draft, $catalog, strictCatalog: null !== $catalog);
 			} catch (\InvalidArgumentException $exception) {
 				return new JsonResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
 			}
@@ -108,7 +116,7 @@ final class ContentOptimizationEditorSettingsHandler implements EditorSettingsHa
 
 		if ('page' === $targetType && true === ($state['hasDraft'] ?? false)) {
 			try {
-				$normalizedSeo = $this->normalizer->normalize($draft);
+				$normalizedSeo = $this->normalizer->normalize($draft, $catalog, strictCatalog: null !== $catalog);
 			} catch (\InvalidArgumentException $exception) {
 				return new JsonResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
 			}
@@ -119,5 +127,24 @@ final class ContentOptimizationEditorSettingsHandler implements EditorSettingsHa
 		}
 
 		return null;
+	}
+
+	/**
+	 * @return array<string, array{key:string,source:'builtin'|'plugin'|'custom',label:string,description:string,schemaTypes:list<string>,fields:array<string,array<string,mixed>>}>|null
+	 */
+	private function currentSiteSchemaCatalog(): ?array
+	{
+		if (null === $this->structuredDataProviders || null === $this->optimizationSettings || !SiteRegistry::isInitialized() || !SiteRegistry::hasCurrent()) {
+			return null;
+		}
+		$site = SiteRegistry::getCurrent();
+		$appDefaults = null !== $this->applications && $this->applications->hasCurrentApplication() ?
+			$this->optimizationSettings->applicationDefaults($this->applications->getCurrent()) :
+			$this->optimizationSettings->defaults();
+		$overrides = $this->optimizationSettings->siteOverrides($site);
+		$effective = $this->optimizationSettings->resolve($appDefaults, $overrides)['effective'];
+		$sdSettings = is_array($effective['structuredData'] ?? null) ? $effective['structuredData'] : [];
+
+		return $this->structuredDataProviders->catalogForSite($site, $sdSettings);
 	}
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\ContentOptimization\Web;
 
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
@@ -64,7 +65,9 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 
 		$siteName = $this->siteName($site, $request);
 		$baseTitle = $this->pageTitle($template, $request, $siteName);
-		$pageTitle = $object instanceof Page ? $this->pageTitle($object, $request, $baseTitle) : $baseTitle;
+		$pageTitle = ($object instanceof Page || $object instanceof CustomContentEntry) ?
+			$this->pageTitle($object, $request, $object instanceof CustomContentEntry && '' !== $object->getTitle() ? $object->getTitle() : $baseTitle) :
+			$baseTitle;
 		$pageUrl = $this->pageUrl($request, $site);
 
 		$resolved = is_array($state['resolved_optimization'] ?? null) ?
@@ -78,10 +81,24 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 				$this->seoPageSettings($this->settingsManager->publishedSettings($site)) :
 				[]);
 
+		$previewContext = $state['preview_context'] ?? null;
+		$entrySettings = [];
+		if (!$editorMode && $object instanceof CustomContentEntry) {
+			if (is_object($previewContext) && property_exists($previewContext, 'objectSettingsOverride') && is_array($previewContext->objectSettingsOverride)) {
+				$entrySettings = $this->seoPageSettings($previewContext->objectSettingsOverride);
+			} elseif ([] !== $publishedPageSettings) {
+				$entrySettings = $publishedPageSettings;
+			} else {
+				$entrySettings = $this->seoPageSettings($this->settingsManager->publishedSettings($object));
+			}
+		}
+
 		$pageSettings = $editorMode ? [] : (
 			$object instanceof Page ?
 				$publishedPageSettings :
-				(true === ($state['home'] ?? false) ? $publishedHomeSettings : [])
+				($object instanceof CustomContentEntry ?
+					$entrySettings :
+					(true === ($state['home'] ?? false) ? $publishedHomeSettings : []))
 		);
 
 		$metadata = $this->seoMetadataResolver->resolve(
@@ -92,6 +109,9 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 			$pageUrl,
 			$siteName,
 			$site,
+			$object,
+			$template,
+			$request->getLocale(),
 		);
 		$openGraphLocale = $this->openGraphLocale($request);
 		if (null !== $openGraphLocale) {

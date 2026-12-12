@@ -125,4 +125,109 @@ class PageRepository extends ObjectRepository
 
 		return array_values($byId);
 	}
+
+	/**
+	 * Fetch a keyset-paginated batch of publicly routable page metadata (and
+	 * optionally published block trees) for `/llms.txt` and `/llms-full.txt`
+	 * without hydrating ORM entities.
+	 *
+	 * @return list<array{id:int,path:?string,title:mixed,settings:array<string,mixed>,blocks:mixed,localizedBlocks:mixed}>
+	 */
+	public function findPublicDiscoveryBatchForSite(
+		int $siteId,
+		int $afterId,
+		int $limit,
+		bool $siteDefaultIsPublic = true,
+		bool $includeBlocks = false,
+	): array {
+		if ($siteId < 1 || $limit < 1) {
+			return [];
+		}
+
+		$connection = $this->getEntityManager()->getConnection();
+		$accessClause = $siteDefaultIsPublic ?
+			"(sea.effective_mode IS NULL OR sea.effective_mode = 'public')" :
+			"sea.effective_mode = 'public'";
+		$sqlIds = sprintf(
+			'SELECT o.id, o.page_path FROM object_lookup o LEFT JOIN section_effective_access sea ON sea.object_id = o.id WHERE o.site_id = :siteId AND o.type = :type AND (o.is_published IS NULL OR (o.is_published = true AND (o.unpublish_at IS NULL OR o.unpublish_at > CURRENT_TIMESTAMP))) AND %s AND o.id > :afterId ORDER BY o.id ASC LIMIT :limit',
+			$accessClause,
+		);
+		$rawRows = $connection->fetchAllAssociative(
+			null !== $this->tableNames ? $this->tableNames->qualifySql($sqlIds) : $sqlIds,
+			[
+				'siteId' => $siteId,
+				'type' => 'page',
+				'afterId' => $afterId,
+				'limit' => $limit,
+			],
+			[
+				'siteId' => ParameterType::INTEGER,
+				'type' => ParameterType::STRING,
+				'afterId' => ParameterType::INTEGER,
+				'limit' => ParameterType::INTEGER,
+			],
+		);
+		if ([] === $rawRows) {
+			return [];
+		}
+
+		$ids = array_map(static fn (array $row): int => (int) $row['id'], $rawRows);
+		$pathsById = [];
+		foreach ($rawRows as $row) {
+			$pathsById[(int) $row['id']] = is_string($row['page_path'] ?? null) && '' !== $row['page_path'] ? $row['page_path'] : null;
+		}
+
+		$propertyNames = ['slug', 'title', 'settings'];
+		if ($includeBlocks) {
+			$propertyNames[] = 'dynamic_blocks';
+			$propertyNames[] = 'dynamic_blocks_locales';
+		}
+
+		$sqlProps = 'SELECT object_id, name, value FROM object_properties WHERE object_id IN (:ids) AND name IN (:names) AND secret = false';
+		$rows = $connection->fetchAllAssociative(
+			null !== $this->tableNames ? $this->tableNames->qualifySql($sqlProps) : $sqlProps,
+			[
+				'ids' => $ids,
+				'names' => $propertyNames,
+			],
+			[
+				'ids' => ArrayParameterType::INTEGER,
+				'names' => ArrayParameterType::STRING,
+			],
+		);
+
+		$byId = [];
+		foreach ($ids as $id) {
+			$byId[$id] = [
+				'id' => $id,
+				'path' => $pathsById[$id] ?? null,
+				'title' => null,
+				'settings' => [],
+				'blocks' => null,
+				'localizedBlocks' => null,
+			];
+		}
+
+		foreach ($rows as $row) {
+			$objectId = (int) $row['object_id'];
+			if (!isset($byId[$objectId])) {
+				continue;
+			}
+			$rawValue = $row['value'];
+			$decoded = is_string($rawValue) ? json_decode($rawValue, true) : $rawValue;
+			if ('slug' === $row['name'] && is_string($decoded) && null === $byId[$objectId]['path']) {
+				$byId[$objectId]['path'] = $decoded;
+			} elseif ('title' === $row['name']) {
+				$byId[$objectId]['title'] = $decoded;
+			} elseif ('settings' === $row['name'] && is_array($decoded)) {
+				$byId[$objectId]['settings'] = $decoded;
+			} elseif ('dynamic_blocks' === $row['name']) {
+				$byId[$objectId]['blocks'] = $decoded;
+			} elseif ('dynamic_blocks_locales' === $row['name']) {
+				$byId[$objectId]['localizedBlocks'] = $decoded;
+			}
+		}
+
+		return array_values($byId);
+	}
 }

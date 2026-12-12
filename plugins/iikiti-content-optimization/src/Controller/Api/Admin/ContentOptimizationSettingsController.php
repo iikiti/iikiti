@@ -22,6 +22,7 @@ use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Service\ResponseHeaderStore;
 use iikiti\CMS\Workflow\Policy\WorkflowAccessPolicy;
 use iikiti\Extension\ContentOptimization\Service\ContentOptimizationSettings;
+use iikiti\Extension\ContentOptimization\StructuredData\StructuredDataProviderRegistry;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -50,6 +51,7 @@ final class ContentOptimizationSettingsController
 		#[Autowire('%kernel.environment%')]
 		private readonly string $environment = 'prod',
 		private readonly ?PluginActivationChecker $activationChecker = null,
+		private readonly ?StructuredDataProviderRegistry $structuredDataProviders = null,
 	) {
 	}
 
@@ -61,6 +63,7 @@ final class ContentOptimizationSettingsController
 		if ($owner instanceof Application) {
 			return new JsonResponse(['applicationId' => $owner->getId()] + $this->settings->applicationDefaults($owner) + [
 				'availableConnectors' => $this->settings->availableConnectors(),
+				'availableStructuredDataProviders' => $this->structuredDataProviders?->availableProviders() ?? [],
 				'responseHeaderRules' => $this->xRobotsTagRules($owner),
 			]);
 		}
@@ -81,6 +84,7 @@ final class ContentOptimizationSettingsController
 			'effective' => $resolved['effective'],
 			'sources' => $resolved['sources'],
 			'availableConnectors' => $this->settings->availableConnectors($owner),
+			'availableStructuredDataProviders' => $this->structuredDataProviders?->availableProviders($owner) ?? [],
 			'pluginEnabled' => $this->isPluginEnabledOnSite($owner),
 			'responseHeaderRules' => $this->xRobotsTagRules($application, $owner),
 		]);

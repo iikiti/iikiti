@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace iikiti\Extension\ContentOptimization\Service;
 
 use iikiti\CMS\Url\UriHelper;
+use iikiti\Extension\ContentOptimization\StructuredData\BuiltInStructuredDataCatalog;
+use iikiti\Extension\ContentOptimization\StructuredData\StructuredDataFieldSchema;
 use Uri\WhatWg\Url;
 
 final class PageSeoSettingsNormalizer
@@ -15,6 +17,7 @@ final class PageSeoSettingsNormalizer
 		'iikiti_content_optimization_canonical_url' => ['maximumLength' => 2048, 'url' => true],
 		'iikiti_content_optimization_robots_index' => ['maximumLength' => 7, 'allowed' => ['index', 'noindex']],
 		'iikiti_content_optimization_robots_follow' => ['maximumLength' => 8, 'allowed' => ['follow', 'nofollow']],
+		'iikiti_content_optimization_llms_exclude' => ['maximumLength' => 7, 'allowed' => ['include', 'exclude']],
 		'iikiti_content_optimization_og_title' => ['maximumLength' => 200],
 		'iikiti_content_optimization_og_description' => ['maximumLength' => 1000],
 		'iikiti_content_optimization_og_type' => ['maximumLength' => 7, 'allowed' => ['website', 'article']],
@@ -41,11 +44,12 @@ final class PageSeoSettingsNormalizer
 	];
 
 	/**
-	 * @param array<string, mixed> $settings
+	 * @param array<string, mixed>                                                $settings
+	 * @param array<string, array{fields:array<string,array<string,mixed>>}>|null $schemaCatalog
 	 *
 	 * @return array<string, string|array<string, mixed>>
 	 */
-	public function normalize(array $settings): array
+	public function normalize(array $settings, ?array $schemaCatalog = null, bool $strictCatalog = false): array
 	{
 		$normalized = [];
 
@@ -100,7 +104,80 @@ final class PageSeoSettingsNormalizer
 			$normalized[$key] = $value;
 		}
 
+		$schemaType = '';
+		if (array_key_exists('iikiti_content_optimization_schema_type', $settings)) {
+			$rawType = $settings['iikiti_content_optimization_schema_type'];
+			if (null === $rawType || '' === $rawType) {
+				$normalized['iikiti_content_optimization_schema_type'] = '';
+			} else {
+				$schemaType = $this->normalizeStringText('iikiti_content_optimization_schema_type', $rawType, 128);
+				if ('' !== $schemaType && !$this->isValidSchemaTypeKey($schemaType, $schemaCatalog, $strictCatalog)) {
+					throw new \InvalidArgumentException(sprintf('Setting "iikiti_content_optimization_schema_type" has an unsupported schema type "%s".', $schemaType));
+				}
+				$normalized['iikiti_content_optimization_schema_type'] = $schemaType;
+			}
+		}
+
+		if (array_key_exists('iikiti_content_optimization_schema_data', $settings)) {
+			$rawData = $settings['iikiti_content_optimization_schema_data'];
+			if ('' === $schemaType || 'none' === $schemaType || null === $rawData || [] === $rawData) {
+				$normalized['iikiti_content_optimization_schema_data'] = [];
+			} elseif (!is_array($rawData)) {
+				throw new \InvalidArgumentException('Setting "iikiti_content_optimization_schema_data" must be an object.');
+			} else {
+				$fieldSchema = $this->resolveFieldSchema($schemaType, $schemaCatalog);
+				if (null !== $fieldSchema) {
+					$normalized['iikiti_content_optimization_schema_data'] = StructuredDataFieldSchema::normalize(
+						$fieldSchema,
+						$rawData,
+						'iikiti_content_optimization_schema_data',
+					);
+				} else {
+					$normalized['iikiti_content_optimization_schema_data'] = StructuredDataFieldSchema::normalizeStructural($rawData);
+				}
+			}
+		}
+
 		return $normalized;
+	}
+
+	/**
+	 * @param array<string, array{fields:array<string,array<string,mixed>>}>|null $schemaCatalog
+	 */
+	private function isValidSchemaTypeKey(string $schemaType, ?array $schemaCatalog, bool $strictCatalog): bool
+	{
+		if ('none' === $schemaType) {
+			return true;
+		}
+		if ($strictCatalog && null !== $schemaCatalog) {
+			return array_key_exists($schemaType, $schemaCatalog);
+		}
+		if (in_array($schemaType, BuiltInStructuredDataCatalog::TYPE_KEYS, true)) {
+			return true;
+		}
+		if (null !== $schemaCatalog && array_key_exists($schemaType, $schemaCatalog)) {
+			return true;
+		}
+
+		// Allow plugin-slug.provider-id and custom:<slug> syntaxes in fail-safe mode.
+		return 1 === preg_match('/^(?:[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*|custom:[a-z][a-z0-9_-]{1,47})$/D', $schemaType);
+	}
+
+	/**
+	 * @param array<string, array{fields:array<string,array<string,mixed>>}>|null $schemaCatalog
+	 *
+	 * @return array<string, array<string, mixed>>|null
+	 */
+	private function resolveFieldSchema(string $schemaType, ?array $schemaCatalog): ?array
+	{
+		if (null !== $schemaCatalog && isset($schemaCatalog[$schemaType]['fields'])) {
+			return $schemaCatalog[$schemaType]['fields'];
+		}
+		if (in_array($schemaType, BuiltInStructuredDataCatalog::TYPE_KEYS, true)) {
+			return BuiltInStructuredDataCatalog::fieldSchemaFor($schemaType);
+		}
+
+		return null;
 	}
 
 	/**

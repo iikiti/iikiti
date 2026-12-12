@@ -75,6 +75,11 @@ final class PublicDiscoveryControllerTest extends TestCase
 		self::assertSame(200, $sitemap->getStatusCode());
 		self::assertSame('application/xml; charset=UTF-8', $sitemap->headers->get('Content-Type'));
 		self::assertStringContainsString('public', (string) $sitemap->headers->get('Cache-Control'));
+
+		$llms = $controller->llmsTxt(Request::create('https://example.test/llms.txt', 'GET'));
+		self::assertSame(200, $llms->getStatusCode());
+		self::assertSame('text/markdown; charset=UTF-8', $llms->headers->get('Content-Type'));
+		self::assertStringContainsString('X-Forwarded-Proto', (string) $llms->headers->get('Vary'));
 		self::assertSame(0, $proxyCalls);
 	}
 

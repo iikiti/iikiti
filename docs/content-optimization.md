@@ -54,4 +54,30 @@ Plugins that need a browser adapter register trusted code with `window.iikiti.an
 
 ## Consumer/API split
 
-In a Consumer/API split, page metadata, SEO settings, and sitemap/robots data are resolved on the database-owning API runtime and composed into the consumer's full-document response. Configure Symfony's `TRUSTED_PROXIES` on the API tier when terminating TLS at the Consumer or reverse proxy so the forwarded `X-Forwarded-Proto` header preserves `https://` in canonical and sitemap URLs (untrusted `X-SITE-SCHEME` headers are never used for public URL generation). Analytics scripts are loaded from the consumer's same-origin bundled loader after browser consent. Consent state is local to the browser when the Consumer cannot reach the existing consent persistence endpoint; providers remain blocked until the local Consent Management state is explicitly current and allowed.
+In a Consumer/API split, page metadata, SEO settings, and sitemap/robots/`/llms.txt`/`/llms-full.txt` data are resolved on the database-owning API runtime and composed into the consumer's full-document response. Configure Symfony's `TRUSTED_PROXIES` on the API tier when terminating TLS at the Consumer or reverse proxy so the forwarded `X-Forwarded-Proto` header preserves `https://` in canonical, sitemap, and `/llms.txt` URLs (untrusted `X-SITE-SCHEME` headers are never used for public URL generation). Analytics scripts are loaded from the consumer's same-origin bundled loader after browser consent. Consent state is local to the browser when the Consumer cannot reach the existing consent persistence endpoint; providers remain blocked until the local Consent Management state is explicitly current and allowed.
+
+## AI discovery (`/llms.txt` and `/llms-full.txt`)
+
+`iikiti-content-optimization` serves edge-cached Markdown site indexes following the `llmstxt.org` format (`text/markdown; charset=UTF-8`):
+
+- **`/llms.txt`** (enabled by default): lists the site heading, optional summary blockquote (`llms.summary`, falling back to `seo.defaultDescription`), and Markdown links to publicly routable, published, indexable, self-canonical Pages (`## Pages`) and public Custom Content Entries grouped by each Content Type's plural label (`## <Plural Label>`).
+- **`/llms-full.txt`** (opt-in, disabled by default): expands each listed entry with extracted published Markdown content from `dynamic_blocks` (with `dynamic_blocks_locales` fallback) and allowlisted public Custom Content Entry fields (excluding `email`, secret, draft, and internal CMS metadata properties). Bounded by `llms.maxFullEntries` (1–500, default 100), 16 KiB per entry, and a 2 MiB hard document cap.
+
+Configure `llms.enabled`, `llms.fullEnabled`, `llms.summary`, and `llms.maxFullEntries` under **Content Optimization → Indexing**. Individual pages can opt out in the Page Editor (**SEO → Search engine & AI behavior → AI discovery (`/llms.txt`)**). Both endpoints enforce intranet mode (`section_effective_access`), `noindex` / `X-Robots-Tag` rules, and `Cache-Control: public, max-age=300` + `CDN-Cache-Control: public, max-age=3600, stale-while-revalidate=86400` + `Vary: X-Forwarded-Proto`, backed by `cache.rendered_fragments` (`CMS_DEPENDENCY_TAG`).
+
+## Rich content-type JSON-LD & extensibility
+
+In addition to the base `Organization`, `WebSite`, and `BreadcrumbList` `@graph`, `iikiti-content-optimization` ships **14 built-in Schema.org JSON-LD providers** powered by a declarative field-schema engine:
+
+`Article` (`Article`/`NewsArticle`/`BlogPosting`/`TechArticle`), `FAQPage`, `HowTo`, `Product`, `Event`, `LocalBusiness` (`LocalBusiness`/`Restaurant`/`Store`/`MedicalBusiness`/`LegalService`/`ProfessionalService`), `Person`, `Recipe`, `Course`, `JobPosting`, `SoftwareApplication`, `VideoObject`, `Review`, and `Service`.
+
+### Admin UI & Custom Schema Builder
+
+Under **Content Optimization → Structured Data**, administrators and site managers can:
+- Toggle which built-in Schema.org types appear in the Page Editor (leave all enabled by default, or restrict per Application/Site).
+- Inspect active plugin-provided structured data providers.
+- Create reusable **Custom Schema Templates** (e.g. `PodcastEpisode`, `Book`, `MedicalClinic`) with typed fields, dot-notation property paths, optional nested `@type` stamping, static defaults, and a live JSON-LD preview. Custom templates appear automatically in the Page Editor's **SEO → Structured Data (JSON-LD)** picker.
+
+### Third-party plugin providers (`StructuredDataProviderInterface`)
+
+Plugins may register a service implementing `iikiti\Extension\ContentOptimization\StructuredData\StructuredDataProviderInterface` (auto-tagged `iikiti.structured_data_provider`). Provider keys must use `plugin-slug.provider-id` matching the owning plugin's bundle namespace. Optional `fieldSchema()` declarations automatically render editor inputs in the Page Editor. Malformed or throwing third-party providers are isolated and logged, `@context` on individual nodes is stripped, nesting depth and node counts are bounded, and core `#organization`/`#website` `@id` values are protected via first-wins deduplication.

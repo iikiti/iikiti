@@ -14,7 +14,7 @@ final class ContentOptimizationRouteContextContributor extends AbstractRouteCont
 {
 	public function getConsumerProxyRoutes(): array
 	{
-		return ['public_robots', 'public_sitemap'];
+		return ['public_robots', 'public_sitemap', 'public_llms_txt', 'public_llms_full_txt'];
 	}
 
 	public function getApplicationAdminSettingsPathPatterns(): array
@@ -32,6 +32,8 @@ final class ContentOptimizationRouteContextContributor extends AbstractRouteCont
 		return [
 			'/api/public/content-optimization/robots',
 			'/api/public/content-optimization/sitemap',
+			'/api/public/content-optimization/llms-txt',
+			'/api/public/content-optimization/llms-full-txt',
 		];
 	}
 

@@ -39,14 +39,42 @@ final readonly class PublicDiscoveryController
 			$this->response($this->documents->sitemap($request));
 	}
 
+	#[Route('/llms.txt', name: 'public_llms_txt', methods: ['GET', 'HEAD'])]
+	public function llmsTxt(Request $request): Response
+	{
+		return 'consumer' === $this->applicationRole ?
+			$this->apiProxy->proxyJsonDocument($request, '/api/public/content-optimization/llms-txt', 'text/markdown; charset=UTF-8') :
+			$this->response($this->documents->llmsTxt($request));
+	}
+
+	#[Route('/llms-full.txt', name: 'public_llms_full_txt', methods: ['GET', 'HEAD'])]
+	public function llmsFullTxt(Request $request): Response
+	{
+		if ('consumer' === $this->applicationRole) {
+			$response = $this->apiProxy->proxyJsonDocument($request, '/api/public/content-optimization/llms-full-txt', 'text/markdown; charset=UTF-8');
+			if (Response::HTTP_OK === $response->getStatusCode()) {
+				$response->cacheControl('CDN')->setPublic()->setMaxAge(300);
+			}
+
+			return $response;
+		}
+
+		return $this->response($this->documents->llmsFullTxt($request), shortCdnTtl: true);
+	}
+
 	/** @param array{body:string,contentType:string} $document */
-	private function response(array $document): Response
+	private function response(array $document, bool $shortCdnTtl = false): Response
 	{
 		$response = new Response($document['body'], Response::HTTP_OK, [
 			'Content-Type' => $document['contentType'],
 			'Cache-Control' => 'public, max-age=300',
+			'Vary' => 'X-Forwarded-Proto',
 		]);
-		$response->cacheControl('CDN')->setPublic()->setMaxAge(3600)->setStaleWhileRevalidate(86400);
+		if ($shortCdnTtl) {
+			$response->cacheControl('CDN')->setPublic()->setMaxAge(300);
+		} else {
+			$response->cacheControl('CDN')->setPublic()->setMaxAge(3600)->setStaleWhileRevalidate(86400);
+		}
 
 		return $response;
 	}

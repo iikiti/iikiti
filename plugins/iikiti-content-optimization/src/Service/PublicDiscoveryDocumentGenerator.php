@@ -7,6 +7,7 @@ namespace iikiti\Extension\ContentOptimization\Service;
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Plugin\PluginActivationChecker;
+use iikiti\CMS\Profiler\ProfilerTimer;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\PageRepository;
 use iikiti\CMS\Repository\Object\SiteRepository;
@@ -45,6 +46,7 @@ final class PublicDiscoveryDocumentGenerator
 	];
 
 	private readonly PageSeoSettingsNormalizer $pageSeoNormalizer;
+	private readonly LlmsDocumentGenerator $llmsGenerator;
 
 	public function __construct(
 		private readonly SiteRepository $sites,
@@ -58,8 +60,11 @@ final class PublicDiscoveryDocumentGenerator
 		#[Autowire(service: 'cache.rendered_fragments')]
 		private readonly ?TagAwareCacheInterface $cache = null,
 		private readonly ?PluginActivationChecker $activationChecker = null,
+		?LlmsDocumentGenerator $llmsGenerator = null,
+		private readonly ?ProfilerTimer $timer = null,
 	) {
 		$this->pageSeoNormalizer = $pageSeoNormalizer ?? new PageSeoSettingsNormalizer();
+		$this->llmsGenerator = $llmsGenerator ?? new LlmsDocumentGenerator($pages, $editorSettings, pageSeoNormalizer: $this->pageSeoNormalizer);
 	}
 
 	/** @return array{body:string,contentType:string} */
@@ -157,6 +162,70 @@ final class PublicDiscoveryDocumentGenerator
 			}
 
 			return ['body' => $body, 'contentType' => 'application/xml; charset=UTF-8'];
+		});
+	}
+
+	/** @return array{body:string,contentType:string} */
+	public function llmsTxt(Request $request): array
+	{
+		[$site, $application] = $this->siteAndApplication();
+		$effective = $this->effectiveSettings($site, $application);
+		if (true !== ($effective['llms']['enabled'] ?? true)) {
+			throw new NotFoundHttpException('/llms.txt is disabled for this site.');
+		}
+
+		$scheme = $this->publicScheme($request);
+		$origin = $this->origin($site, $scheme);
+
+		return $this->rememberDocument($site, 'llms', $origin, function () use ($site, $application, $effective, $origin): array {
+			$build = function () use ($site, $application, $effective, $origin): array {
+				$robotsHeaderState = $this->prepareRobotsHeaderRules($application, $site);
+
+				return $this->llmsGenerator->generate(
+					$site,
+					$origin,
+					$effective,
+					full: false,
+					unconditionalNoindex: 'unconditional_noindex' === $robotsHeaderState['mode'],
+					hasNoindexHeader: fn (string $url): bool => $this->hasEffectiveNoindexHeader($url, $robotsHeaderState),
+				);
+			};
+
+			return null !== $this->timer ?
+				$this->timer->measure('iikiti.content_optimization.llms_txt', $build, 'iikiti.discovery') :
+				$build();
+		});
+	}
+
+	/** @return array{body:string,contentType:string} */
+	public function llmsFullTxt(Request $request): array
+	{
+		[$site, $application] = $this->siteAndApplication();
+		$effective = $this->effectiveSettings($site, $application);
+		if (true !== ($effective['llms']['enabled'] ?? true) || true !== ($effective['llms']['fullEnabled'] ?? false)) {
+			throw new NotFoundHttpException('/llms-full.txt is disabled for this site.');
+		}
+
+		$scheme = $this->publicScheme($request);
+		$origin = $this->origin($site, $scheme);
+
+		return $this->rememberDocument($site, 'llms_full', $origin, function () use ($site, $application, $effective, $origin): array {
+			$build = function () use ($site, $application, $effective, $origin): array {
+				$robotsHeaderState = $this->prepareRobotsHeaderRules($application, $site);
+
+				return $this->llmsGenerator->generate(
+					$site,
+					$origin,
+					$effective,
+					full: true,
+					unconditionalNoindex: 'unconditional_noindex' === $robotsHeaderState['mode'],
+					hasNoindexHeader: fn (string $url): bool => $this->hasEffectiveNoindexHeader($url, $robotsHeaderState),
+				);
+			};
+
+			return null !== $this->timer ?
+				$this->timer->measure('iikiti.content_optimization.llms_full_txt', $build, 'iikiti.discovery') :
+				$build();
 		});
 	}
 

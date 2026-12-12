@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace iikiti\Extension\ContentOptimization\Service;
 
 use iikiti\CMS\Entity\AbstractDigitalAsset;
+use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\DigitalAssetVariant;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\DigitalAssetVariantRepository;
 use iikiti\CMS\Service\DigitalAssetSerializer;
 use iikiti\CMS\Service\LocalizedPropertyResolver;
 use iikiti\CMS\Url\UriHelper;
+use iikiti\Extension\ContentOptimization\StructuredData\StructuredDataContext;
+use iikiti\Extension\ContentOptimization\StructuredData\StructuredDataProviderRegistry;
 
 final class SeoMetadataResolver
 {
@@ -25,6 +29,7 @@ final class SeoMetadataResolver
 		private readonly ?DigitalAssetRepository $digitalAssets = null,
 		private readonly ?DigitalAssetVariantRepository $digitalAssetVariants = null,
 		private readonly ?LocalizedPropertyResolver $localizedProperties = null,
+		private readonly ?StructuredDataProviderRegistry $structuredDataProviders = null,
 	) {
 	}
 
@@ -77,11 +82,19 @@ final class SeoMetadataResolver
 		string $pageUrl,
 		string $siteName,
 		?Site $site = null,
+		?DbObject $object = null,
+		?Template $template = null,
+		?string $locale = null,
 	): array {
 		$effective = $this->settings->resolve($applicationDefaults, $siteOverrides)['effective'];
 		$seoDefaults = is_array($effective['seo'] ?? null) ? $effective['seo'] : [];
+		$structuredDataSettings = is_array($effective['structuredData'] ?? null) ? $effective['structuredData'] : [];
+		$resolvedSite = $site ?? $this->currentSite();
+		$schemaCatalog = null !== $resolvedSite && null !== $this->structuredDataProviders ?
+			$this->structuredDataProviders->catalogForSite($resolvedSite, $structuredDataSettings) :
+			null;
 		try {
-			$page = $this->pageSettingsNormalizer->normalize($pageSettings);
+			$page = $this->pageSettingsNormalizer->normalize($pageSettings, $schemaCatalog, strictCatalog: false);
 		} catch (\InvalidArgumentException) {
 			// Invalid legacy SEO values must not turn a public route into a 500 or index unsafe content.
 			$page = [
@@ -89,8 +102,6 @@ final class SeoMetadataResolver
 				'iikiti_content_optimization_robots_follow' => 'nofollow',
 			];
 		}
-
-		$resolvedSite = $site ?? $this->currentSite();
 
 		$seoTitle = $this->pageValue($page, 'iikiti_content_optimization_title');
 		$title = '' !== $seoTitle ?
@@ -133,24 +144,39 @@ final class SeoMetadataResolver
 			$twitterMedia = $openGraphMedia;
 		}
 
-		$structuredData = $this->buildStructuredData($pageTitle, $siteName, $pageUrl, $canonicalUrl);
+		$openGraph = [
+			'title' => $openGraphTitle,
+			'description' => $openGraphDescription,
+			'siteName' => $siteName,
+			'type' => $this->inherit($this->pageValue($page, 'iikiti_content_optimization_og_type'), 'website'),
+			'image' => $openGraphMedia['image'],
+			'imageWidth' => $openGraphMedia['imageWidth'],
+			'imageHeight' => $openGraphMedia['imageHeight'],
+			'imageAlt' => $openGraphMedia['imageAlt'],
+			'url' => $canonicalUrl,
+		];
+
+		$structuredData = $this->buildStructuredData(
+			$pageTitle,
+			$description,
+			$siteName,
+			$pageUrl,
+			$canonicalUrl,
+			$resolvedSite,
+			$object,
+			$template,
+			$page,
+			$openGraph,
+			$locale,
+			$structuredDataSettings,
+		);
 
 		return [
 			'title' => $title,
 			'description' => $description,
 			'canonicalUrl' => $canonicalUrl,
 			'robots' => $robots,
-			'openGraph' => [
-				'title' => $openGraphTitle,
-				'description' => $openGraphDescription,
-				'siteName' => $siteName,
-				'type' => $this->inherit($this->pageValue($page, 'iikiti_content_optimization_og_type'), 'website'),
-				'image' => $openGraphMedia['image'],
-				'imageWidth' => $openGraphMedia['imageWidth'],
-				'imageHeight' => $openGraphMedia['imageHeight'],
-				'imageAlt' => $openGraphMedia['imageAlt'],
-				'url' => $canonicalUrl,
-			],
+			'openGraph' => $openGraph,
 			'twitter' => [
 				'card' => $this->inherit($this->pageValue($page, 'iikiti_content_optimization_twitter_card'), 'summary_large_image'),
 				'title' => $this->inherit(
@@ -402,9 +428,27 @@ final class SeoMetadataResolver
 		}
 	}
 
-	/** @return list<array<string,mixed>> */
-	private function buildStructuredData(string $pageTitle, string $siteName, string $pageUrl, string $canonicalUrl): array
-	{
+	/**
+	 * @param array<string, mixed> $pageSettings
+	 * @param array<string, mixed> $openGraph
+	 * @param array<string, mixed> $structuredDataSettings
+	 *
+	 * @return list<array<string,mixed>>
+	 */
+	private function buildStructuredData(
+		string $pageTitle,
+		string $description,
+		string $siteName,
+		string $pageUrl,
+		string $canonicalUrl,
+		?Site $site,
+		?DbObject $object,
+		?Template $template,
+		array $pageSettings,
+		array $openGraph,
+		?string $locale,
+		array $structuredDataSettings,
+	): array {
 		$siteRoot = $this->siteRoot($pageUrl);
 		if ('' === $siteName || '' === $siteRoot) {
 			return [];
@@ -436,6 +480,29 @@ final class SeoMetadataResolver
 				$items[] = ['@type' => 'ListItem', 'position' => 2, 'name' => $pageTitle, 'item' => $canonicalUrl];
 			}
 			$graph[] = ['@type' => 'BreadcrumbList', 'itemListElement' => $items];
+		}
+
+		if (null !== $site && null !== $this->structuredDataProviders && '' !== $canonicalUrl) {
+			$context = new StructuredDataContext(
+				site: $site,
+				object: $object,
+				template: $template,
+				pageTitle: $pageTitle,
+				description: $description,
+				pageUrl: $pageUrl,
+				canonicalUrl: $canonicalUrl,
+				siteName: $siteName,
+				siteRoot: $siteRoot,
+				organizationId: $organizationId,
+				websiteId: $websiteId,
+				pageSettings: $pageSettings,
+				openGraph: $openGraph,
+				locale: $locale,
+				structuredDataSettings: $structuredDataSettings,
+			);
+			foreach ($this->structuredDataProviders->resolveNodes($context, [$organizationId, $websiteId]) as $node) {
+				$graph[] = $node;
+			}
 		}
 
 		return [['@context' => 'https://schema.org', '@graph' => $graph]];

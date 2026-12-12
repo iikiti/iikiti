@@ -1,8 +1,10 @@
 import SeoPreviewControl from './SeoPreviewControl.svelte';
+import SchemaDataControl from './SchemaDataControl.svelte';
 import { normalizeMediaValue } from '../../../../assets/svelte/shared/lib/mediaHelpers.js';
 
 const PREFIX = 'iikiti_content_optimization_';
 const PREVIEW_CONTROL = 'iikiti-content-optimization-preview';
+const SCHEMA_DATA_CONTROL = 'iikiti-content-optimization-schema-data';
 
 const fields = {
 	title: `${PREFIX}title`,
@@ -10,6 +12,9 @@ const fields = {
 	canonicalUrl: `${PREFIX}canonical_url`,
 	robotsIndex: `${PREFIX}robots_index`,
 	robotsFollow: `${PREFIX}robots_follow`,
+	llmsExclude: `${PREFIX}llms_exclude`,
+	schemaType: `${PREFIX}schema_type`,
+	schemaData: `${PREFIX}schema_data`,
 	openGraphTitle: `${PREFIX}og_title`,
 	openGraphDescription: `${PREFIX}og_description`,
 	openGraphType: `${PREFIX}og_type`,
@@ -20,6 +25,11 @@ const fields = {
 	twitterImage: `${PREFIX}twitter_image`,
 	preview: `${PREFIX}preview`,
 };
+
+function availableStructuredDataSchemas() {
+	const raw = typeof window !== 'undefined' ? window.iikiti?.config?.structuredDataSchemas : null;
+	return Array.isArray(raw) ? raw : [];
+}
 
 const asText = (value) => (typeof value === 'string' ? value : '');
 
@@ -65,6 +75,7 @@ export function registerContentOptimizationEditor(sidebar) {
 	if (!sidebar?.registerSettingsSection || !sidebar?.registerFieldControl) return;
 
 	sidebar.registerFieldControl(PREVIEW_CONTROL, SeoPreviewControl);
+	sidebar.registerFieldControl(SCHEMA_DATA_CONTROL, SchemaDataControl);
 	sidebar.registerSettingsSection({
 		id: 'iikiti-content-optimization-seo',
 		label: 'SEO',
@@ -78,6 +89,27 @@ export function registerContentOptimizationEditor(sidebar) {
 			const openGraphTitle = resolveValue(values[fields.openGraphTitle], title);
 			const openGraphDescription = resolveValue(values[fields.openGraphDescription], description);
 			const openGraphImage = resolveMediaSetting(values[fields.openGraphImage], defaults.image);
+			const schemas = availableStructuredDataSchemas();
+			const selectedSchemaType = asText(values[fields.schemaType]);
+			const selectedSchema = schemas.find((item) => item?.key === selectedSchemaType) ?? null;
+			const schemaOptions = [
+				{ value: '', label: 'Auto (default)' },
+				{ value: 'none', label: 'None (disable rich schema)' },
+				...schemas.map((item) => ({
+					value: item.key,
+					label: item.source === 'custom' ? `${item.label} (Custom)` : item.source === 'plugin' ? `${item.label} (Plugin)` : item.label,
+				})),
+			];
+			const structuredDataNodes = [
+				field(fields.schemaType, 'Schema type', 'select', { options: schemaOptions }),
+			];
+			if (selectedSchema && selectedSchema.fields && Object.keys(selectedSchema.fields).length > 0) {
+				structuredDataNodes.push(
+					field(fields.schemaData, `${selectedSchema.label} details`, SCHEMA_DATA_CONTROL, {
+						schema: selectedSchema,
+					}),
+				);
+			}
 
 			return [
 			group('search', 'Search', [
@@ -85,7 +117,7 @@ export function registerContentOptimizationEditor(sidebar) {
 				field(fields.description, 'Search description', 'textarea', { rows: 3, placeholder: 'A concise summary of this page', characterGuide: 160 }),
 				field(fields.canonicalUrl, 'Canonical URL', 'url', { placeholder: 'https://example.com/page' }),
 			]),
-			group('robots', 'Search engine behavior', [
+			group('robots', 'Search engine & AI behavior', [
 				field(fields.robotsIndex, 'Indexing', 'select', {
 					options: [
 						{ value: '', label: 'Use site default' },
@@ -100,7 +132,14 @@ export function registerContentOptimizationEditor(sidebar) {
 						{ value: 'nofollow', label: 'Prevent link following' },
 					],
 				}),
+				field(fields.llmsExclude, 'AI discovery (/llms.txt)', 'select', {
+					options: [
+						{ value: '', label: 'Include in /llms.txt (default)' },
+						{ value: 'exclude', label: 'Exclude from /llms.txt' },
+					],
+				}),
 			]),
+			group('structured-data', 'Structured Data (JSON-LD)', structuredDataNodes),
 			group('open-graph', 'Open Graph', [
 				field(fields.openGraphTitle, 'Social title', 'text', { characterGuide: 60 }),
 				field(fields.openGraphDescription, 'Social description', 'textarea', { rows: 3, characterGuide: 160 }),
