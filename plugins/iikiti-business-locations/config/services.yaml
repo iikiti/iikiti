@@ -1,0 +1,10 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\BusinessLocations\:
+        resource: '../src/'
+        exclude:
+            - '../src/BusinessLocationsBundle.php'
+            - '../src/Entity/'

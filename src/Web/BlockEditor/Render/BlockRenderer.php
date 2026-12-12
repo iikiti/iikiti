@@ -18,6 +18,8 @@ use iikiti\CMS\Web\BlockEditor\Query\QueryFieldCatalog;
 use iikiti\CMS\Web\BlockEditor\ResponsiveBreakpoints;
 use iikiti\CMS\Web\BlockEditor\Reusable\SyncedComponentResolver;
 use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
+use iikiti\CMS\Web\BlockEditor\Schema\BlockSchemaRegistry;
+use iikiti\CMS\Web\DynamicVariable\DynamicVariableResolver;
 use Twig\Environment;
 
 /**
@@ -76,6 +78,8 @@ final class BlockRenderer
 		private readonly ?RichTextSanitizer $richTextSanitizer = null,
 		private readonly ?CacheTag $cacheTag = null,
 		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
+		private readonly ?DynamicVariableResolver $dynamicVariables = null,
+		private readonly ?BlockSchemaRegistry $blockSchemas = null,
 	) {
 		$this->fragmentPlanner = $fragmentPlanner ?? new WidgetFragmentPlanner($registry);
 	}
@@ -120,6 +124,7 @@ final class BlockRenderer
 		}
 
 		$context = $this->prefetchAssetsForNodes($nodes, $context);
+		$this->warmDynamicVariables($nodes, $context);
 		$html = $this->renderNodesWithRules($nodes, $context, $rules, $fragmentPlan, $rootPath ?? '', $fragmentTargetPath);
 
 		return $html.$this->responsiveStylesheet($rules['responsive']).$this->customCssStylesheet($rules['customCss'], $context);
@@ -144,6 +149,7 @@ final class BlockRenderer
 
 		$rules = ['responsive' => [], 'customCss' => [], 'syncedExpansions' => 0];
 		$context = $this->prefetchAssetsForNodes($tree, $context);
+		$this->warmDynamicVariables($tree, $context);
 
 		$html = $this->renderNodesWithRules($tree, $context, $rules, $fragmentPlan, $rootPath ?? '', $fragmentTargetPath);
 
@@ -267,6 +273,10 @@ final class BlockRenderer
 
 		if ('text' === $type && is_string($content['content'] ?? null)) {
 			$content['content'] = ($this->richTextSanitizer ?? new RichTextSanitizer())->sanitize($content['content']);
+		}
+
+		if (!$context->editorMode && null !== $this->dynamicVariables) {
+			$content = $this->resolveDynamicVariablesInContent($content, $blockType, $context);
 		}
 
 		$childrenHtml = ($blockType->acceptsChildren && [] !== $childNodes && [] === $extraVars) ?
@@ -447,6 +457,13 @@ final class BlockRenderer
 
 		$html .= $this->renderElementAttributes($element, $blockType);
 		$html .= $this->renderWrapperContentAttributes($blockType, $content);
+		if (!$context->editorMode && null !== $this->blockSchemas && $this->blockSchemas->hasContributors()) {
+			foreach ($this->blockSchemas->resolveMicrodataAttributes($node, $context->site, $context->object) as $attrName => $attrVal) {
+				$html .= '' === $attrVal ?
+					' '.$attrName :
+					' '.$attrName.'="'.htmlspecialchars($attrVal, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'"';
+			}
+		}
 		if ('icon' === $type && is_string($content['name'] ?? null)) {
 			$html .= ' data-block-icon="'.htmlspecialchars($content['name'], ENT_QUOTES).'"';
 		}
@@ -490,6 +507,54 @@ final class BlockRenderer
 		}
 
 		return '<'.$tag.$html.'>'.$inner.'</'.$tag.'>';
+	}
+
+	/**
+	 * @param list<array<string,mixed>> $nodes
+	 */
+	private function warmDynamicVariables(array $nodes, BlockRenderContext $context): void
+	{
+		if ($context->editorMode || null === $this->dynamicVariables) {
+			return;
+		}
+		$allNodes = $nodes;
+		foreach ($context->dynamicBlocks as $dynamicChildren) {
+			foreach ($dynamicChildren as $child) {
+				$allNodes[] = $child;
+			}
+		}
+		foreach ($this->dynamicVariables->warmForTree($allNodes, $context->site) as $tag) {
+			$context->renderCacheTags?->add($tag);
+			$this->requestCacheTags?->add($tag);
+		}
+	}
+
+	/**
+	 * @param array<string,mixed> $content
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function resolveDynamicVariablesInContent(array $content, BlockType $blockType, BlockRenderContext $context): array
+	{
+		if (null === $this->dynamicVariables) {
+			return $content;
+		}
+		foreach ($blockType->contentFields as $field) {
+			$key = is_string($field['key'] ?? null) ? $field['key'] : '';
+			$fieldType = is_string($field['type'] ?? null) ? $field['type'] : '';
+			if ('' === $key || !is_string($content[$key] ?? null) || !str_contains($content[$key], '{{')) {
+				continue;
+			}
+			if ('richtext' === $fieldType) {
+				$content[$key] = $this->dynamicVariables->resolveText($content[$key], $context->site, allowHtml: true, editorMode: false);
+			} elseif ('url' === $fieldType) {
+				$content[$key] = $this->dynamicVariables->resolveUrl($content[$key], $context->site);
+			} elseif (in_array($fieldType, ['text', 'textarea'], true)) {
+				$content[$key] = $this->dynamicVariables->resolveText($content[$key], $context->site, allowHtml: false, editorMode: false);
+			}
+		}
+
+		return $content;
 	}
 
 	/**

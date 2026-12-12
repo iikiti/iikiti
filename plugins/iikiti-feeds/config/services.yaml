@@ -1,0 +1,10 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\Feeds\:
+        resource: '../src/'
+        exclude:
+            - '../src/FeedsBundle.php'
+            - '../src/Entity/'

@@ -1,0 +1,12 @@
+{% set locs = iikiti_business_locations(content.businessSlug|default('')) %}
+{% set cols = max(1, min(6, (content.columns|default(2)) + 0)) %}
+<div class="iikiti-locations-directory" style="display:grid;gap:1rem;grid-template-columns:repeat({{ cols }},minmax(0,1fr));">
+	{% for loc in locs %}
+		<article class="iikiti-location-card">
+			<h3>{{ loc.locationName }}</h3>
+			{% if loc.primaryPhone %}<p>{{ iikiti_business_field('location', loc.slug, 'phone', 'tel') }}</p>{% endif %}
+			{% if loc.primaryEmail %}<p>{{ iikiti_business_field('location', loc.slug, 'email', 'mailto') }}</p>{% endif %}
+			{% if loc.address is not empty %}<p>{{ iikiti_business_field('location', loc.slug, 'address', 'plain') }}</p>{% endif %}
+		</article>
+	{% endfor %}
+</div>

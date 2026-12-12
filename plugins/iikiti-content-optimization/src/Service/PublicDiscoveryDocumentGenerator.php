@@ -77,15 +77,39 @@ final class PublicDiscoveryDocumentGenerator
 		return $this->rememberDocument($site, 'robots', $origin, function () use ($site, $application, $origin): array {
 			$effective = $this->effectiveSettings($site, $application);
 			$aiAccess = 'disallow' === ($effective['crawlers']['aiAccess'] ?? null) ? 'disallow' : 'allow';
-			$lines = ['User-agent: *', 'Allow: /', ''];
+			$lines = [];
+			$prepend = is_string($effective['crawlers']['customRobotsPrepend'] ?? null)
+				? trim(str_replace(["\r\n", "\r"], "\n", $effective['crawlers']['customRobotsPrepend']))
+				: '';
+			if ('' !== $prepend) {
+				$lines[] = $prepend;
+				$lines[] = '';
+			}
+			$lines[] = 'User-agent: *';
+			$lines[] = 'Allow: /';
+			$lines[] = '';
 			foreach (self::AI_CRAWLERS as $crawler) {
 				$lines[] = 'User-agent: '.$crawler;
 				$lines[] = ('allow' === $aiAccess ? 'Allow' : 'Disallow').': /';
 				$lines[] = '';
 			}
 
+			$append = is_string($effective['crawlers']['customRobotsAppend'] ?? null)
+				? trim(str_replace(["\r\n", "\r"], "\n", $effective['crawlers']['customRobotsAppend']))
+				: '';
+			if ('' !== $append) {
+				$lines[] = $append;
+				$lines[] = '';
+			}
+
 			if (true === ($effective['sitemap']['enabled'] ?? false)) {
 				$lines[] = 'Sitemap: '.$origin.'/sitemap.xml';
+			}
+			if (true === ($effective['sitemap']['news']['enabled'] ?? false)) {
+				$lines[] = 'Sitemap: '.$origin.'/news-sitemap.xml';
+			}
+			if (true === ($effective['sitemap']['video']['enabled'] ?? false)) {
+				$lines[] = 'Sitemap: '.$origin.'/video-sitemap.xml';
 			}
 
 			return ['body' => rtrim(implode("\n", $lines))."\n", 'contentType' => 'text/plain; charset=UTF-8'];
@@ -162,6 +186,52 @@ final class PublicDiscoveryDocumentGenerator
 			}
 
 			return ['body' => $body, 'contentType' => 'application/xml; charset=UTF-8'];
+		});
+	}
+
+	/** @return array{body:string,contentType:string} */
+	public function newsSitemap(Request $request): array
+	{
+		[$site, $application] = $this->siteAndApplication();
+		$effective = $this->effectiveSettings($site, $application);
+		if (true !== ($effective['sitemap']['news']['enabled'] ?? false)) {
+			throw new NotFoundHttpException('Google News Sitemap is disabled for this site.');
+		}
+
+		$scheme = $this->publicScheme($request);
+		$origin = $this->origin($site, $scheme);
+
+		return $this->rememberDocument($site, 'news_sitemap', $origin, function () use ($site, $effective): array {
+			$rawSiteName = $site->getProperties()->get('title')?->getValue();
+			$pubName = is_string($effective['sitemap']['news']['publicationName'] ?? null) && '' !== trim($effective['sitemap']['news']['publicationName'])
+				? trim($effective['sitemap']['news']['publicationName'])
+				: (is_string($rawSiteName) && '' !== trim($rawSiteName) ? trim($rawSiteName) : 'News');
+			$pubLang = is_string($effective['sitemap']['news']['publicationLanguage'] ?? null) && '' !== trim($effective['sitemap']['news']['publicationLanguage'])
+				? trim($effective['sitemap']['news']['publicationLanguage'])
+				: 'en';
+
+			$builder = new Sitemap\NewsSitemapBuilder();
+
+			return ['body' => $builder->build([], $pubName, $pubLang), 'contentType' => 'application/xml; charset=UTF-8'];
+		});
+	}
+
+	/** @return array{body:string,contentType:string} */
+	public function videoSitemap(Request $request): array
+	{
+		[$site, $application] = $this->siteAndApplication();
+		$effective = $this->effectiveSettings($site, $application);
+		if (true !== ($effective['sitemap']['video']['enabled'] ?? false)) {
+			throw new NotFoundHttpException('Google Video Sitemap is disabled for this site.');
+		}
+
+		$scheme = $this->publicScheme($request);
+		$origin = $this->origin($site, $scheme);
+
+		return $this->rememberDocument($site, 'video_sitemap', $origin, function (): array {
+			$builder = new Sitemap\VideoSitemapBuilder();
+
+			return ['body' => $builder->build([]), 'contentType' => 'application/xml; charset=UTF-8'];
 		});
 	}
 

@@ -1,0 +1,14 @@
+{
+  "name": "iikiti RSS & Podcast Feeds",
+  "slug": "iikiti-feeds",
+  "namespace": "iikiti\\Extension\\Feeds",
+  "bundle_class": "iikiti\\Extension\\Feeds\\FeedsBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "default_on",
+  "scope": "site",
+  "description": "Standards-compliant RSS 2.0, Atom 1.0, and Apple Podcasts / Podcasting 2.0 feeds with flexible content mapping.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "edition": "standard"
+}

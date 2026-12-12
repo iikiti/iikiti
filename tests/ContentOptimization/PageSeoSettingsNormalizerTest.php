@@ -69,8 +69,8 @@ final class PageSeoSettingsNormalizerTest extends TestCase
 		yield 'non-string value' => ['iikiti_content_optimization_title', ['not', 'text'], 'must be a string'];
 		yield 'overlong title' => ['iikiti_content_optimization_title', str_repeat('a', 201), 'must not exceed 200 characters'];
 		yield 'invalid robots value' => ['iikiti_content_optimization_robots_index', 'follow', 'must be one of: index, noindex'];
-		yield 'invalid Open Graph type' => ['iikiti_content_optimization_og_type', 'profile', 'must be one of: website, article'];
-		yield 'invalid Twitter card' => ['iikiti_content_optimization_twitter_card', 'player', 'must be one of: summary, summary_large_image'];
+		yield 'invalid Open Graph type' => ['iikiti_content_optimization_og_type', 'invalid_og_type', 'must be one of:'];
+		yield 'invalid Twitter card' => ['iikiti_content_optimization_twitter_card', 'invalid_card', 'must be one of:'];
 		yield 'insecure HTTP URL' => ['iikiti_content_optimization_twitter_image', 'http://cdn.example.test/card.png', 'must be an absolute HTTPS or root-relative URL'];
 		yield 'protocol-relative URL' => ['iikiti_content_optimization_canonical_url', '//evil.example/path', 'must be an absolute HTTPS or root-relative URL'];
 		yield 'script URL' => ['iikiti_content_optimization_og_image', 'javascript:alert(1)', 'must be an absolute HTTPS or root-relative URL'];

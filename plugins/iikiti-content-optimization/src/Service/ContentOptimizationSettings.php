@@ -64,12 +64,12 @@ final class ContentOptimizationSettings
 	/** @return array<string,mixed> */
 	public function validateApplicationSettings(\stdClass $input): array
 	{
-		$this->assertFields($input, ['version', 'seo', 'sitemap', 'crawlers', 'llms', 'structuredData', 'analytics']);
+		$this->assertFields($input, ['version', 'seo', 'sitemap', 'crawlers', 'llms', 'structuredData', 'analytics', 'knowledgeGraph', 'breadcrumbs']);
 		$this->assertVersion($input);
 
 		$defaults = $this->defaults();
 
-		return [
+		$result = [
 			'version' => 1,
 			'seo' => $this->validateSeo($this->objectField($input, 'seo'), true),
 			'sitemap' => $this->validateSitemap($this->objectField($input, 'sitemap'), true),
@@ -82,6 +82,14 @@ final class ContentOptimizationSettings
 				$defaults['structuredData'],
 			'analytics' => $this->validateAnalytics($this->objectField($input, 'analytics'), true),
 		];
+		if (property_exists($input, 'knowledgeGraph')) {
+			$result['knowledgeGraph'] = $this->validateKnowledgeGraph($this->objectField($input, 'knowledgeGraph'));
+		}
+		if (property_exists($input, 'breadcrumbs')) {
+			$result['breadcrumbs'] = $this->validateBreadcrumbs($this->objectField($input, 'breadcrumbs'));
+		}
+
+		return $result;
 	}
 
 	/** @return array{version:int,overrides:array<string,mixed>} */
@@ -90,10 +98,10 @@ final class ContentOptimizationSettings
 		$this->assertFields($input, ['version', 'overrides']);
 		$this->assertVersion($input);
 		$overrides = $this->objectField($input, 'overrides');
-		$this->assertFields($overrides, ['seo', 'sitemap', 'crawlers', 'llms', 'structuredData', 'analytics']);
+		$this->assertFields($overrides, ['seo', 'sitemap', 'crawlers', 'llms', 'structuredData', 'analytics', 'knowledgeGraph', 'breadcrumbs']);
 
 		$validated = [];
-		foreach (['seo', 'sitemap', 'crawlers', 'llms', 'structuredData', 'analytics'] as $section) {
+		foreach (['seo', 'sitemap', 'crawlers', 'llms', 'structuredData', 'analytics', 'knowledgeGraph', 'breadcrumbs'] as $section) {
 			if (!property_exists($overrides, $section)) {
 				continue;
 			}
@@ -105,6 +113,8 @@ final class ContentOptimizationSettings
 				'llms' => $this->validateLlms($sectionObject, false),
 				'structuredData' => $this->validateStructuredData($sectionObject, false),
 				'analytics' => $this->validateAnalytics($sectionObject, false, $site),
+				'knowledgeGraph' => $this->validateKnowledgeGraph($sectionObject),
+				'breadcrumbs' => $this->validateBreadcrumbs($sectionObject),
 			};
 			if ([] !== $sectionValues) {
 				$validated[$section] = $sectionValues;
@@ -247,7 +257,7 @@ final class ContentOptimizationSettings
 	/** @return array<string,mixed> */
 	private function validateSeo(\stdClass $seo, bool $required): array
 	{
-		$this->assertFields($seo, ['titleTemplate', 'defaultDescription', 'defaultSocialImage', 'defaultRobots']);
+		$this->assertFields($seo, ['titleTemplate', 'defaultDescription', 'defaultSocialImage', 'defaultRobots', 'objectTypeDefaults', 'templateTypeDefaults', 'social']);
 		$values = [];
 		foreach (['titleTemplate', 'defaultDescription', 'defaultSocialImage', 'defaultRobots'] as $field) {
 			if (!$required && !property_exists($seo, $field)) {
@@ -266,14 +276,54 @@ final class ContentOptimizationSettings
 				$values[$field] = $value;
 			}
 		}
+		foreach (['objectTypeDefaults', 'templateTypeDefaults'] as $mapField) {
+			if (property_exists($seo, $mapField)) {
+				$mapObj = $this->objectField($seo, $mapField);
+				$parsedMap = [];
+				foreach (get_object_vars($mapObj) as $typeKey => $typeVal) {
+					if (!$typeVal instanceof \stdClass) {
+						throw new \InvalidArgumentException(sprintf('SEO "%s.%s" must be an object.', $mapField, $typeKey));
+					}
+					$this->assertFields($typeVal, ['robots', 'ogType', 'titleTemplate']);
+					$entry = [];
+					if (property_exists($typeVal, 'robots')) {
+						$entry['robots'] = $this->validateRobots($this->objectField($typeVal, 'robots'), false);
+					}
+					if (property_exists($typeVal, 'ogType')) {
+						$entry['ogType'] = $this->stringField($typeVal, 'ogType', 24);
+					}
+					if (property_exists($typeVal, 'titleTemplate')) {
+						$entry['titleTemplate'] = $this->stringField($typeVal, 'titleTemplate', self::MAX_TITLE_LENGTH);
+					}
+					if ([] !== $entry) {
+						$parsedMap[$typeKey] = $entry;
+					}
+				}
+				$values[$mapField] = $parsedMap;
+			}
+		}
+		if (property_exists($seo, 'social')) {
+			$socialObj = $this->objectField($seo, 'social');
+			$this->assertFields($socialObj, ['twitterSite', 'defaultTwitterCreator']);
+			$social = [];
+			if (property_exists($socialObj, 'twitterSite')) {
+				$social['twitterSite'] = $this->stringField($socialObj, 'twitterSite', 64);
+			}
+			if (property_exists($socialObj, 'defaultTwitterCreator')) {
+				$social['defaultTwitterCreator'] = $this->stringField($socialObj, 'defaultTwitterCreator', 64);
+			}
+			if ([] !== $social) {
+				$values['social'] = $social;
+			}
+		}
 
 		return $values;
 	}
 
-	/** @return array<string,string> */
+	/** @return array<string,string|bool> */
 	private function validateRobots(\stdClass $robots, bool $required): array
 	{
-		$this->assertFields($robots, ['index', 'follow']);
+		$this->assertFields($robots, ['index', 'follow', 'noarchive', 'noimageindex', 'nosnippet']);
 		$values = [];
 		foreach (['index' => ['index', 'noindex'], 'follow' => ['follow', 'nofollow']] as $field => $allowed) {
 			if (!$required && !property_exists($robots, $field)) {
@@ -285,40 +335,80 @@ final class ContentOptimizationSettings
 			}
 			$values[$field] = $value;
 		}
+		foreach (['noarchive', 'noimageindex', 'nosnippet'] as $flag) {
+			if (property_exists($robots, $flag)) {
+				$values[$flag] = $this->booleanField($robots, $flag);
+			}
+		}
 
 		return $values;
 	}
 
-	/** @return array<string,bool> */
+	/** @return array<string,mixed> */
 	private function validateSitemap(\stdClass $sitemap, bool $required): array
 	{
-		$this->assertFields($sitemap, ['enabled']);
-		if (!$required && !property_exists($sitemap, 'enabled')) {
-			return [];
+		$this->assertFields($sitemap, ['enabled', 'news', 'video']);
+		$values = [];
+		if ($required || property_exists($sitemap, 'enabled')) {
+			$values['enabled'] = $this->booleanField($sitemap, 'enabled');
+		}
+		if (property_exists($sitemap, 'news')) {
+			$newsObj = $this->objectField($sitemap, 'news');
+			$this->assertFields($newsObj, ['enabled', 'publicationName', 'publicationLanguage']);
+			$news = [];
+			if (property_exists($newsObj, 'enabled')) {
+				$news['enabled'] = $this->booleanField($newsObj, 'enabled');
+			}
+			if (property_exists($newsObj, 'publicationName')) {
+				$news['publicationName'] = $this->stringField($newsObj, 'publicationName', 160);
+			}
+			if (property_exists($newsObj, 'publicationLanguage')) {
+				$news['publicationLanguage'] = $this->stringField($newsObj, 'publicationLanguage', 16);
+			}
+			if ([] !== $news) {
+				$values['news'] = $news;
+			}
+		}
+		if (property_exists($sitemap, 'video')) {
+			$videoObj = $this->objectField($sitemap, 'video');
+			$this->assertFields($videoObj, ['enabled']);
+			if (property_exists($videoObj, 'enabled')) {
+				$values['video'] = ['enabled' => $this->booleanField($videoObj, 'enabled')];
+			}
 		}
 
-		return ['enabled' => $this->booleanField($sitemap, 'enabled')];
+		return $values;
 	}
 
 	/** @return array<string,string> */
 	private function validateCrawlers(\stdClass $crawlers, bool $required): array
 	{
-		$this->assertFields($crawlers, ['aiAccess']);
-		if (!$required && !property_exists($crawlers, 'aiAccess')) {
-			return [];
+		$this->assertFields($crawlers, ['aiAccess', 'customRobotsPrepend', 'customRobotsAppend']);
+		$values = [];
+		if ($required || property_exists($crawlers, 'aiAccess')) {
+			$value = $this->stringField($crawlers, 'aiAccess', 8);
+			if (!in_array($value, ['allow', 'disallow'], true)) {
+				throw new \InvalidArgumentException('Crawler AI access must be allow or disallow.');
+			}
+			$values['aiAccess'] = $value;
 		}
-		$value = $this->stringField($crawlers, 'aiAccess', 8);
-		if (!in_array($value, ['allow', 'disallow'], true)) {
-			throw new \InvalidArgumentException('Crawler AI access must be allow or disallow.');
+		foreach (['customRobotsPrepend', 'customRobotsAppend'] as $customField) {
+			if (property_exists($crawlers, $customField)) {
+				$raw = $crawlers->$customField;
+				if (!is_string($raw) || 1 !== preg_match('//u', $raw) || strlen($raw) > 16384) {
+					throw new \InvalidArgumentException(sprintf('Crawler field "%s" must be valid UTF-8 up to 16 KiB.', $customField));
+				}
+				$values[$customField] = str_replace(["\r\n", "\r"], "\n", $raw);
+			}
 		}
 
-		return ['aiAccess' => $value];
+		return $values;
 	}
 
 	/** @return array<string,mixed> */
 	private function validateLlms(\stdClass $llms, bool $required): array
 	{
-		$this->assertFields($llms, ['enabled', 'fullEnabled', 'summary', 'maxFullEntries']);
+		$this->assertFields($llms, ['enabled', 'fullEnabled', 'summary', 'maxFullEntries', 'customIntroMarkdown', 'customSectionsMarkdown']);
 		$values = [];
 		if ($required || property_exists($llms, 'enabled')) {
 			$values['enabled'] = $this->requiredBoolean($llms, 'enabled');
@@ -338,6 +428,99 @@ final class ContentOptimizationSettings
 				throw new \InvalidArgumentException(sprintf('LLMs field "maxFullEntries" must be an integer between 1 and %d.', self::MAX_LLMS_FULL_ENTRIES));
 			}
 			$values['maxFullEntries'] = $rawMax;
+		}
+		foreach (['customIntroMarkdown', 'customSectionsMarkdown'] as $mdField) {
+			if (property_exists($llms, $mdField)) {
+				$raw = $llms->$mdField;
+				if (!is_string($raw) || 1 !== preg_match('//u', $raw) || strlen($raw) > 32768) {
+					throw new \InvalidArgumentException(sprintf('LLMs field "%s" must be valid UTF-8 up to 32 KiB.', $mdField));
+				}
+				$values[$mdField] = str_replace(["\r\n", "\r"], "\n", $raw);
+			}
+		}
+
+		return $values;
+	}
+
+	/** @return array<string,mixed> */
+	private function validateKnowledgeGraph(\stdClass $kg): array
+	{
+		$this->assertFields($kg, ['entityKind', 'source', 'businessId', 'locationId', 'userId', 'name', 'legalName', 'alternateName', 'description', 'logoUrl', 'sameAs', 'jobTitle', 'websiteSearchAction', 'searchUrlTemplate', 'subsetRules']);
+		$values = [];
+		if (property_exists($kg, 'entityKind')) {
+			$kind = $this->stringField($kg, 'entityKind', 16);
+			if (!in_array($kind, ['organization', 'person'], true)) {
+				throw new \InvalidArgumentException('Knowledge Graph entityKind must be organization or person.');
+			}
+			$values['entityKind'] = $kind;
+		}
+		if (property_exists($kg, 'source')) {
+			$src = $this->stringField($kg, 'source', 24);
+			if (!in_array($src, ['manual', 'business_entity', 'user'], true)) {
+				throw new \InvalidArgumentException('Knowledge Graph source is invalid.');
+			}
+			$values['source'] = $src;
+		}
+		foreach (['businessId', 'locationId', 'userId'] as $idField) {
+			if (property_exists($kg, $idField) && null !== $kg->$idField) {
+				if (!is_int($kg->$idField) || $kg->$idField < 1) {
+					throw new \InvalidArgumentException(sprintf('Knowledge Graph "%s" must be a positive integer.', $idField));
+				}
+				$values[$idField] = $kg->$idField;
+			}
+		}
+		foreach (['name' => 200, 'legalName' => 200, 'alternateName' => 200, 'description' => 1000, 'jobTitle' => 120, 'searchUrlTemplate' => 255] as $f => $max) {
+			if (property_exists($kg, $f)) {
+				$values[$f] = $this->stringField($kg, $f, $max);
+			}
+		}
+		if (property_exists($kg, 'logoUrl')) {
+			$logo = $this->stringField($kg, 'logoUrl', self::MAX_IMAGE_URL_LENGTH);
+			if ('' !== $logo && !UriHelper::isSafeInternalPath($logo) && null === UriHelper::parseAbsoluteAuthorityUrl($logo, ['https'], allowCredentials: false)) {
+				throw new \InvalidArgumentException('Knowledge Graph logoUrl must be an HTTPS or root-relative URL.');
+			}
+			$values['logoUrl'] = $logo;
+		}
+		if (property_exists($kg, 'websiteSearchAction')) {
+			$values['websiteSearchAction'] = $this->booleanField($kg, 'websiteSearchAction');
+		}
+		if (property_exists($kg, 'sameAs') && is_array($kg->sameAs)) {
+			$urls = [];
+			foreach (array_slice($kg->sameAs, 0, 20) as $u) {
+				if (is_string($u) && '' !== trim($u) && null !== UriHelper::parseAbsoluteAuthorityUrl(trim($u), ['https', 'http'], allowCredentials: false)) {
+					$urls[] = trim($u);
+				}
+			}
+			$values['sameAs'] = $urls;
+		}
+		if (property_exists($kg, 'subsetRules') && is_array($kg->subsetRules)) {
+			$rules = [];
+			foreach (array_slice($kg->subsetRules, 0, 30) as $r) {
+				if ($r instanceof \stdClass) {
+					$rules[] = (array) $r;
+				} elseif (is_array($r)) {
+					$rules[] = $r;
+				}
+			}
+			$values['subsetRules'] = $rules;
+		}
+
+		return $values;
+	}
+
+	/** @return array<string,mixed> */
+	private function validateBreadcrumbs(\stdClass $bc): array
+	{
+		$this->assertFields($bc, ['homeLabel', 'separator', 'showCurrent']);
+		$values = [];
+		if (property_exists($bc, 'homeLabel')) {
+			$values['homeLabel'] = $this->stringField($bc, 'homeLabel', 120);
+		}
+		if (property_exists($bc, 'separator')) {
+			$values['separator'] = $this->stringField($bc, 'separator', 16);
+		}
+		if (property_exists($bc, 'showCurrent')) {
+			$values['showCurrent'] = $this->booleanField($bc, 'showCurrent');
 		}
 
 		return $values;

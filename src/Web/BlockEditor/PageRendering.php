@@ -9,6 +9,7 @@ use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Content\Preview\PreviewRenderContext;
 use iikiti\CMS\Content\Release\Preview\ReleasePreviewContext;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
@@ -25,6 +26,8 @@ use iikiti\CMS\Web\BlockEditor\Collaboration\RoomChannel;
 use iikiti\CMS\Web\BlockEditor\Render\BlockRenderContext;
 use iikiti\CMS\Web\BlockEditor\Render\CustomCssCollector;
 use iikiti\CMS\Web\BlockEditor\Render\RenderCacheTagCollector;
+use iikiti\CMS\Web\BlockEditor\Schema\BlockSchemaRegistry;
+use iikiti\CMS\Web\BlockEditor\Schema\BlockStructuredDataCollector;
 use iikiti\CMS\Web\Fragment\PageFragmentResult;
 use iikiti\CMS\Web\Template\TemplateRenderer;
 use iikiti\CMS\Web\Template\TemplateResolutionContext;
@@ -68,6 +71,8 @@ final class PageRendering
 		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
 		private readonly ?ProfilerTimer $timer = null,
 		private readonly ?ReleasePreviewContext $releasePreview = null,
+		private readonly ?BlockSchemaRegistry $blockSchemas = null,
+		private readonly ?BlockStructuredDataCollector $blockStructuredData = null,
 	) {
 	}
 
@@ -554,6 +559,23 @@ final class PageRendering
 			previewAt: $preview?->previewAt,
 		);
 
+		if (!$editorMode && !$forFragment && null !== $this->blockSchemas && null !== $this->blockStructuredData) {
+			$this->blockStructuredData->reset();
+			$this->blockSchemas->collectFromRegionTrees(
+				$regionTrees,
+				$site,
+				$object,
+				$this->blockStructuredData,
+				$renderContext->dynamicBlocks,
+			);
+		}
+
+		$routeKind = $home ? 'home' : ($object instanceof Page ? 'page' : ($object instanceof CustomContentEntry ? 'custom_content' : 'page'));
+		$routeMeta = [];
+		if ($object instanceof CustomContentEntry) {
+			$routeMeta['contentTypeSlug'] = $object->getContentTypeSlug();
+		}
+
 		$this->twig->addGlobal('iikiti_can_edit', $canEdit);
 		$this->twig->addGlobal('iikiti_editor_mode', $editorMode);
 		$this->twig->addGlobal('iikiti_config', $forFragment ? null : $config);
@@ -571,6 +593,9 @@ final class PageRendering
 			'site' => $site,
 			'object' => $object,
 			'home' => $home,
+			'route_kind' => $routeKind,
+			'route_meta' => $routeMeta,
+			'block_structured_data' => (!$editorMode && !$forFragment) ? ($this->blockStructuredData?->all() ?? []) : [],
 			'published_page_settings' => $publishedPageSettings,
 			'published_home_settings' => $publishedHomeSettings,
 			'scope_classes' => array_values(array_filter([

@@ -39,6 +39,22 @@ final readonly class PublicDiscoveryController
 			$this->response($this->documents->sitemap($request));
 	}
 
+	#[Route('/news-sitemap.xml', name: 'public_news_sitemap', methods: ['GET', 'HEAD'])]
+	public function newsSitemap(Request $request): Response
+	{
+		return 'consumer' === $this->applicationRole ?
+			$this->apiProxy->proxyJsonDocument($request, '/api/public/content-optimization/news-sitemap', 'application/xml; charset=UTF-8') :
+			$this->response($this->documents->newsSitemap($request));
+	}
+
+	#[Route('/video-sitemap.xml', name: 'public_video_sitemap', methods: ['GET', 'HEAD'])]
+	public function videoSitemap(Request $request): Response
+	{
+		return 'consumer' === $this->applicationRole ?
+			$this->apiProxy->proxyJsonDocument($request, '/api/public/content-optimization/video-sitemap', 'application/xml; charset=UTF-8') :
+			$this->response($this->documents->videoSitemap($request));
+	}
+
 	#[Route('/llms.txt', name: 'public_llms_txt', methods: ['GET', 'HEAD'])]
 	public function llmsTxt(Request $request): Response
 	{

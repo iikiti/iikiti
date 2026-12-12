@@ -1,0 +1,15 @@
+{% set loc = iikiti_business_location(content.slug|default('primary')) %}
+{% if loc %}
+<article class="iikiti-location-card"{% if content.emitMicrodata %} itemscope itemtype="https://schema.org/{{ loc.schemaType|default('LocalBusiness') }}"{% endif %}>
+	<h3 class="iikiti-location-card__name"{% if content.emitMicrodata %} itemprop="name"{% endif %}>{{ loc.locationName }}</h3>
+	{% if loc.address is not empty %}
+		<address class="iikiti-location-card__address">{{ iikiti_business_field('location', loc.slug, 'address', content.emitMicrodata ? 'microdata' : 'address_multiline') }}</address>
+	{% endif %}
+	{% if loc.primaryPhone %}
+		<p class="iikiti-location-card__phone">{{ iikiti_business_field('location', loc.slug, 'phone', content.emitMicrodata ? 'microdata' : 'tel') }}</p>
+	{% endif %}
+	{% if loc.primaryEmail %}
+		<p class="iikiti-location-card__email">{{ iikiti_business_field('location', loc.slug, 'email', content.emitMicrodata ? 'microdata' : 'mailto') }}</p>
+	{% endif %}
+</article>
+{% endif %}

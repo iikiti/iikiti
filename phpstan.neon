@@ -45,6 +45,8 @@ parameters:
 		- plugins/iikiti-ecommerce-tax/migrations
 		- plugins/iikiti-communications/src
 		- plugins/iikiti-communications/migrations
+		- plugins/iikiti-business-locations/src
+		- plugins/iikiti-feeds/src
 		- tests
 	scanFiles:
 		- migrations/Version20261114170000.php

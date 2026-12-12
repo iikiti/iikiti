@@ -1,0 +1,16 @@
+{% set loc = iikiti_business_location(content.slug|default('primary')) %}
+{% set microdata = content.emitMicrodata is defined ? content.emitMicrodata : true %}
+{% if loc and loc.openingHours is not empty %}
+<dl class="iikiti-opening-hours">
+	{% for row in loc.openingHours %}
+		<div{% if microdata %} itemprop="openingHoursSpecification" itemscope itemtype="https://schema.org/OpeningHoursSpecification"{% endif %}>
+			<dt>
+				{% for day in row.days %}
+					{% if not loop.first %}, {% endif %}<span{% if microdata %} itemprop="dayOfWeek"{% endif %}>{{ day }}</span>
+				{% endfor %}
+			</dt>
+			<dd><time{% if microdata %} itemprop="opens"{% endif %}>{{ row.opens }}</time> – <time{% if microdata %} itemprop="closes"{% endif %}>{{ row.closes }}</time></dd>
+		</div>
+	{% endfor %}
+</dl>
+{% endif %}

@@ -124,6 +124,8 @@
             "iikiti\\CMS\\": "src/",
             "iikiti\\Extension\\Communications\\": "plugins/iikiti-communications/src/",
             "iikiti\\Extension\\Communications\\Migrations\\": "plugins/iikiti-communications/migrations/",
+            "iikiti\\Extension\\BusinessLocations\\": "plugins/iikiti-business-locations/src/",
+            "iikiti\\Extension\\Feeds\\": "plugins/iikiti-feeds/src/",
             "iikiti\\Extension\\Comments\\": "plugins/iikiti-comments/src/",
             "iikiti\\Extension\\Comments\\Migrations\\": "plugins/iikiti-comments/migrations/",
             "iikiti\\Extension\\Forma2026\\": "plugins/forma-2026/src/",

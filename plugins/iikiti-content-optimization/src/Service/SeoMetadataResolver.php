@@ -7,6 +7,8 @@ namespace iikiti\Extension\ContentOptimization\Service;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\DigitalAssetVariant;
+use iikiti\CMS\Entity\LogicalObjectTypeInterface;
+use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Registry\SiteRegistry;
@@ -15,6 +17,7 @@ use iikiti\CMS\Repository\DigitalAssetVariantRepository;
 use iikiti\CMS\Service\DigitalAssetSerializer;
 use iikiti\CMS\Service\LocalizedPropertyResolver;
 use iikiti\CMS\Url\UriHelper;
+use iikiti\Extension\ContentOptimization\StructuredData\KnowledgeGraphBuilder;
 use iikiti\Extension\ContentOptimization\StructuredData\StructuredDataContext;
 use iikiti\Extension\ContentOptimization\StructuredData\StructuredDataProviderRegistry;
 
@@ -30,6 +33,8 @@ final class SeoMetadataResolver
 		private readonly ?DigitalAssetVariantRepository $digitalAssetVariants = null,
 		private readonly ?LocalizedPropertyResolver $localizedProperties = null,
 		private readonly ?StructuredDataProviderRegistry $structuredDataProviders = null,
+		private readonly ?KnowledgeGraphBuilder $knowledgeGraph = null,
+		private readonly ?BreadcrumbTrailResolver $breadcrumbs = null,
 	) {
 	}
 
@@ -45,12 +50,13 @@ final class SeoMetadataResolver
 	 * @param array<string, mixed> $applicationDefaults Validated application settings
 	 * @param array<string, mixed> $siteOverrides       Validated partial site overrides
 	 * @param array<string, mixed> $pageSettings        Validated page SEO settings
+	 * @param list<int>            $objectTermIds       Taxonomy term IDs attached to the object
 	 *
 	 * @return array{
 	 *     title: string,
 	 *     description: string,
 	 *     canonicalUrl: string,
-	 *     robots: array{index: string, follow: string},
+	 *     robots: array{index: string, follow: string, noarchive?: bool, noimageindex?: bool, nosnippet?: bool, content?: string},
 	 *     openGraph: array{
 	 *         title: string,
 	 *         description: string,
@@ -69,7 +75,9 @@ final class SeoMetadataResolver
 	 *         image: string,
 	 *         imageWidth: ?int,
 	 *         imageHeight: ?int,
-	 *         imageAlt: string
+	 *         imageAlt: string,
+	 *         site?: string,
+	 *         creator?: string
 	 *     },
 	 *     structuredData: list<array<string,mixed>>
 	 * }
@@ -85,6 +93,8 @@ final class SeoMetadataResolver
 		?DbObject $object = null,
 		?Template $template = null,
 		?string $locale = null,
+		string $routeKind = 'page',
+		array $objectTermIds = [],
 	): array {
 		$effective = $this->settings->resolve($applicationDefaults, $siteOverrides)['effective'];
 		$seoDefaults = is_array($effective['seo'] ?? null) ? $effective['seo'] : [];
@@ -120,16 +130,52 @@ final class SeoMetadataResolver
 		}
 
 		$defaultRobots = is_array($seoDefaults['defaultRobots'] ?? null) ? $seoDefaults['defaultRobots'] : [];
+		$templateRobots = is_array($seoDefaults['templateTypeDefaults'][$routeKind]['robots'] ?? null)
+			? $seoDefaults['templateTypeDefaults'][$routeKind]['robots']
+			: [];
+		$logicalType = $object instanceof LogicalObjectTypeInterface
+			? $object->getLogicalObjectType()
+			: ($object instanceof Page ? 'page' : null);
+		$objectTypeRobots = null !== $logicalType && is_array($seoDefaults['objectTypeDefaults'][$logicalType]['robots'] ?? null)
+			? $seoDefaults['objectTypeDefaults'][$logicalType]['robots']
+			: [];
+
+		$effectiveRobotsBase = array_replace($defaultRobots, $templateRobots, $objectTypeRobots);
+		$robotsIndex = $this->inherit(
+			$this->pageValue($page, 'iikiti_content_optimization_robots_index'),
+			$this->stringValue($effectiveRobotsBase['index'] ?? 'index'),
+		);
+		$robotsFollow = $this->inherit(
+			$this->pageValue($page, 'iikiti_content_optimization_robots_follow'),
+			$this->stringValue($effectiveRobotsBase['follow'] ?? 'follow'),
+		);
+		$noarchivePage = $this->pageValue($page, 'iikiti_content_optimization_robots_noarchive');
+		$noarchive = 'noarchive' === $noarchivePage || ('archive' !== $noarchivePage && true === ($effectiveRobotsBase['noarchive'] ?? false));
+		$noimageindexPage = $this->pageValue($page, 'iikiti_content_optimization_robots_noimageindex');
+		$noimageindex = 'noimageindex' === $noimageindexPage || ('imageindex' !== $noimageindexPage && true === ($effectiveRobotsBase['noimageindex'] ?? false));
+		$nosnippetPage = $this->pageValue($page, 'iikiti_content_optimization_robots_nosnippet');
+		$nosnippet = 'nosnippet' === $nosnippetPage || ('snippet' !== $nosnippetPage && true === ($effectiveRobotsBase['nosnippet'] ?? false));
+
+		$directives = [$robotsIndex, $robotsFollow];
+		if ($noarchive) {
+			$directives[] = 'noarchive';
+		}
+		if ($noimageindex) {
+			$directives[] = 'noimageindex';
+		}
+		if ($nosnippet) {
+			$directives[] = 'nosnippet';
+		}
 		$robots = [
-			'index' => $this->inherit(
-				$this->pageValue($page, 'iikiti_content_optimization_robots_index'),
-				$this->stringValue($defaultRobots['index'] ?? 'index'),
-			),
-			'follow' => $this->inherit(
-				$this->pageValue($page, 'iikiti_content_optimization_robots_follow'),
-				$this->stringValue($defaultRobots['follow'] ?? 'follow'),
-			),
+			'index' => $robotsIndex,
+			'follow' => $robotsFollow,
 		];
+		if ($noarchive || $noimageindex || $nosnippet) {
+			$robots['noarchive'] = $noarchive;
+			$robots['noimageindex'] = $noimageindex;
+			$robots['nosnippet'] = $nosnippet;
+			$robots['content'] = implode(',', $directives);
+		}
 
 		$openGraphTitle = $this->inherit($this->pageValue($page, 'iikiti_content_optimization_og_title'), $title);
 		$openGraphDescription = $this->inherit($this->pageValue($page, 'iikiti_content_optimization_og_description'), $description);
@@ -156,6 +202,10 @@ final class SeoMetadataResolver
 			'url' => $canonicalUrl,
 		];
 
+		$kgSettings = is_array($effective['knowledgeGraph'] ?? null) ? $effective['knowledgeGraph'] : [];
+		$breadcrumbSettings = is_array($effective['breadcrumbs'] ?? null) ? $effective['breadcrumbs'] : [];
+		$socialDefaults = is_array($seoDefaults['social'] ?? null) ? $seoDefaults['social'] : [];
+
 		$structuredData = $this->buildStructuredData(
 			$pageTitle,
 			$description,
@@ -169,6 +219,9 @@ final class SeoMetadataResolver
 			$openGraph,
 			$locale,
 			$structuredDataSettings,
+			$kgSettings,
+			$breadcrumbSettings,
+			$objectTermIds,
 		);
 
 		return [
@@ -191,6 +244,11 @@ final class SeoMetadataResolver
 				'imageWidth' => $twitterMedia['imageWidth'],
 				'imageHeight' => $twitterMedia['imageHeight'],
 				'imageAlt' => $twitterMedia['imageAlt'],
+				'site' => $this->stringValue($socialDefaults['twitterSite'] ?? ''),
+				'creator' => $this->inherit(
+					$this->pageValue($page, 'iikiti_content_optimization_twitter_creator'),
+					$this->stringValue($socialDefaults['defaultTwitterCreator'] ?? ''),
+				),
 			],
 			'structuredData' => $structuredData,
 		];
@@ -432,6 +490,9 @@ final class SeoMetadataResolver
 	 * @param array<string, mixed> $pageSettings
 	 * @param array<string, mixed> $openGraph
 	 * @param array<string, mixed> $structuredDataSettings
+	 * @param array<string, mixed> $kgSettings
+	 * @param array<string, mixed> $breadcrumbSettings
+	 * @param list<int>            $objectTermIds
 	 *
 	 * @return list<array<string,mixed>>
 	 */
@@ -448,36 +509,41 @@ final class SeoMetadataResolver
 		array $openGraph,
 		?string $locale,
 		array $structuredDataSettings,
+		array $kgSettings = [],
+		array $breadcrumbSettings = [],
+		array $objectTermIds = [],
 	): array {
 		$siteRoot = $this->siteRoot($pageUrl);
 		if ('' === $siteName || '' === $siteRoot) {
 			return [];
 		}
 
-		$organizationId = $siteRoot.'#organization';
-		$websiteId = $siteRoot.'#website';
-		$graph = [
-			[
-				'@type' => 'Organization',
-				'@id' => $organizationId,
-				'name' => $siteName,
-				'url' => $siteRoot,
-			],
-			[
-				'@type' => 'WebSite',
-				'@id' => $websiteId,
-				'url' => $siteRoot,
-				'name' => $siteName,
-				'publisher' => ['@id' => $organizationId],
-			],
-		];
+		$kgBuilder = $this->knowledgeGraph ?? new KnowledgeGraphBuilder();
+		$base = $kgBuilder->buildBaseGraph($siteRoot, $siteName, $kgSettings, $site, $object, $objectTermIds);
+		$organizationId = $base['entityId'];
+		$websiteId = $base['websiteId'];
+		$graph = $base['nodes'];
 
 		if ('' !== trim($pageTitle) && '' !== $canonicalUrl) {
-			$items = [
-				['@type' => 'ListItem', 'position' => 1, 'name' => $siteName, 'item' => $siteRoot],
-			];
-			if ($canonicalUrl !== $siteRoot) {
-				$items[] = ['@type' => 'ListItem', 'position' => 2, 'name' => $pageTitle, 'item' => $canonicalUrl];
+			$bcResolver = $this->breadcrumbs ?? new BreadcrumbTrailResolver();
+			$trail = $bcResolver->resolve(
+				$site,
+				$object,
+				$siteRoot,
+				$siteName,
+				$pageTitle,
+				$canonicalUrl,
+				$breadcrumbSettings,
+				$this->pageValue($pageSettings, 'iikiti_content_optimization_breadcrumb_title'),
+			);
+			$items = [];
+			foreach ($trail as $idx => $crumb) {
+				$items[] = [
+					'@type' => 'ListItem',
+					'position' => $idx + 1,
+					'name' => $crumb['label'],
+					'item' => $crumb['url'],
+				];
 			}
 			$graph[] = ['@type' => 'BreadcrumbList', 'itemListElement' => $items];
 		}

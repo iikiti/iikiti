@@ -189,5 +189,15 @@
 		"entry": "./plugins/iikiti-communications/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-communications/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-business-locations/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-business-locations/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-feeds/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-feeds/public/dist",
+		"filename": "admin.js"
 	}
 ]

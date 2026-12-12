@@ -17,15 +17,25 @@ final class PageSeoSettingsNormalizer
 		'iikiti_content_optimization_canonical_url' => ['maximumLength' => 2048, 'url' => true],
 		'iikiti_content_optimization_robots_index' => ['maximumLength' => 7, 'allowed' => ['index', 'noindex']],
 		'iikiti_content_optimization_robots_follow' => ['maximumLength' => 8, 'allowed' => ['follow', 'nofollow']],
+		'iikiti_content_optimization_robots_noarchive' => ['maximumLength' => 9, 'allowed' => ['inherit', 'noarchive', 'archive']],
+		'iikiti_content_optimization_robots_noimageindex' => ['maximumLength' => 12, 'allowed' => ['inherit', 'noimageindex', 'imageindex']],
+		'iikiti_content_optimization_robots_nosnippet' => ['maximumLength' => 9, 'allowed' => ['inherit', 'nosnippet', 'snippet']],
 		'iikiti_content_optimization_llms_exclude' => ['maximumLength' => 7, 'allowed' => ['include', 'exclude']],
+		'iikiti_content_optimization_breadcrumb_title' => ['maximumLength' => 160],
+		'iikiti_content_optimization_focus_keyword' => ['maximumLength' => 120],
+		'iikiti_content_optimization_secondary_keywords' => ['maximumLength' => 500],
 		'iikiti_content_optimization_og_title' => ['maximumLength' => 200],
 		'iikiti_content_optimization_og_description' => ['maximumLength' => 1000],
-		'iikiti_content_optimization_og_type' => ['maximumLength' => 7, 'allowed' => ['website', 'article']],
+		'iikiti_content_optimization_og_type' => [
+			'maximumLength' => 20,
+			'allowed' => ['website', 'article', 'profile', 'book', 'product', 'video.other', 'video.movie', 'video.episode', 'music.song', 'music.album', 'music.playlist'],
+		],
 		'iikiti_content_optimization_og_image' => ['maximumLength' => 2048, 'url' => true, 'media' => true],
-		'iikiti_content_optimization_twitter_card' => ['maximumLength' => 20, 'allowed' => ['summary', 'summary_large_image']],
+		'iikiti_content_optimization_twitter_card' => ['maximumLength' => 20, 'allowed' => ['summary', 'summary_large_image', 'app', 'player']],
 		'iikiti_content_optimization_twitter_title' => ['maximumLength' => 200],
 		'iikiti_content_optimization_twitter_description' => ['maximumLength' => 1000],
 		'iikiti_content_optimization_twitter_image' => ['maximumLength' => 2048, 'url' => true, 'media' => true],
+		'iikiti_content_optimization_twitter_creator' => ['maximumLength' => 64],
 	];
 
 	private const ALLOWED_MEDIA_KEYS = [

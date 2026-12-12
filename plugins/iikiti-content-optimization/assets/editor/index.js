@@ -1,5 +1,6 @@
 import SeoPreviewControl from './SeoPreviewControl.svelte';
 import SchemaDataControl from './SchemaDataControl.svelte';
+import BlockSchemaControl from './BlockSchemaControl.svelte';
 import { normalizeMediaValue } from '../../../../assets/svelte/shared/lib/mediaHelpers.js';
 
 const PREFIX = 'iikiti_content_optimization_';
@@ -185,6 +186,27 @@ export function registerContentOptimizationEditor(sidebar) {
 			];
 		},
 	});
+	if (typeof sidebar.registerFieldControl === 'function') {
+		sidebar.registerFieldControl('iikiti-block-schema', BlockSchemaControl);
+	}
+	if (typeof sidebar.registerSection === 'function') {
+		sidebar.registerSection({
+			id: 'structured-data',
+			label: 'Schema',
+			order: 45,
+			build: () => [
+				{
+					kind: 'field',
+					path: 'content',
+					field: {
+						key: '_schema',
+						label: 'Widget Structured Data',
+						type: 'iikiti-block-schema',
+					},
+				},
+			],
+		});
+	}
 }
 
 if (typeof window !== 'undefined') {

@@ -101,6 +101,7 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 					(true === ($state['home'] ?? false) ? $publishedHomeSettings : []))
 		);
 
+		$routeKind = is_string($state['route_kind'] ?? null) ? $state['route_kind'] : (true === ($state['home'] ?? false) ? 'home' : 'page');
 		$metadata = $this->seoMetadataResolver->resolve(
 			$resolved['defaults'],
 			$resolved['overrides'],
@@ -112,6 +113,7 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 			$object,
 			$template,
 			$request->getLocale(),
+			$routeKind,
 		);
 		$openGraphLocale = $this->openGraphLocale($request);
 		if (null !== $openGraphLocale) {
@@ -130,9 +132,10 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 		if ('' !== $canonicalUrl) {
 			$headHtml[] = sprintf('<link rel="canonical" href="%s">', $this->escAttr($canonicalUrl));
 		}
-		$robotsIndex = $metadata['robots']['index'];
-		$robotsFollow = $metadata['robots']['follow'];
-		$headHtml[] = sprintf('<meta name="robots" content="%s">', $this->escAttr($robotsIndex.','.$robotsFollow));
+		$robotsContent = is_string($metadata['robots']['content'] ?? null) && '' !== $metadata['robots']['content']
+			? $metadata['robots']['content']
+			: $metadata['robots']['index'].','.$metadata['robots']['follow'];
+		$headHtml[] = sprintf('<meta name="robots" content="%s">', $this->escAttr($robotsContent));
 
 		$og = $metadata['openGraph'];
 		foreach ([
@@ -159,6 +162,8 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 			'twitter:description' => $tw['description'],
 			'twitter:image' => $tw['image'],
 			'twitter:image:alt' => '' !== $tw['image'] ? $tw['imageAlt'] : '',
+			'twitter:site' => $tw['site'] ?? '',
+			'twitter:creator' => $tw['creator'] ?? '',
 		] as $name => $value) {
 			if ('' !== $value) {
 				$headHtml[] = sprintf('<meta name="%s" content="%s">', $name, $this->escAttr($value));
@@ -166,6 +171,32 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 		}
 
 		$structuredData = $metadata['structuredData'];
+		$blockStructuredData = is_array($state['block_structured_data'] ?? null) ? $state['block_structured_data'] : [];
+		if ([] !== $blockStructuredData) {
+			if (isset($structuredData[0]['@graph']) && is_array($structuredData[0]['@graph'])) {
+				$seenIds = [];
+				foreach ($structuredData[0]['@graph'] as $existingNode) {
+					if (is_array($existingNode) && is_string($existingNode['@id'] ?? null) && '' !== $existingNode['@id']) {
+						$seenIds[$existingNode['@id']] = true;
+					}
+				}
+				foreach ($blockStructuredData as $blockNode) {
+					if (!is_array($blockNode)) {
+						continue;
+					}
+					$bId = is_string($blockNode['@id'] ?? null) ? $blockNode['@id'] : '';
+					if ('' !== $bId && isset($seenIds[$bId])) {
+						continue;
+					}
+					if ('' !== $bId) {
+						$seenIds[$bId] = true;
+					}
+					$structuredData[0]['@graph'][] = $blockNode;
+				}
+			} else {
+				$structuredData[] = ['@context' => 'https://schema.org', '@graph' => $blockStructuredData];
+			}
+		}
 		if ([] !== $structuredData) {
 			$ldJson = json_encode(
 				$structuredData,

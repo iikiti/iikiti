@@ -1,0 +1,27 @@
+{% set items = iikiti_breadcrumbs(object|default(null), content.homeLabel|default('')) %}
+{% set sep = content.separator|default('/') %}
+{% set showHome = content.showHome is defined ? content.showHome : true %}
+{% set showCurrent = content.showCurrent is defined ? content.showCurrent : true %}
+{% set microdata = content.emitMicrodata|default(false) %}
+{% if items is not empty %}
+<nav aria-label="Breadcrumb" class="iikiti-breadcrumbs">
+	<ol class="iikiti-breadcrumbs__list" style="display:flex;flex-wrap:wrap;gap:0.4rem;list-style:none;margin:0;padding:0;"{% if microdata %} itemscope itemtype="https://schema.org/BreadcrumbList"{% endif %}>
+		{% set pos = 0 %}
+		{% for item in items %}
+			{% if (loop.first and not showHome) or (item.isCurrent and not showCurrent) %}
+			{% else %}
+				{% set pos = pos + 1 %}
+				<li class="iikiti-breadcrumbs__item"{% if microdata %} itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"{% endif %}>
+					{% if pos > 1 %}<span class="iikiti-breadcrumbs__sep" aria-hidden="true">{{ sep }}</span> {% endif %}
+					{% if item.isCurrent %}
+						<span aria-current="page"{% if microdata %} itemprop="name"{% endif %}>{{ item.label }}</span>
+					{% else %}
+						<a href="{{ item.url }}"{% if microdata %} itemprop="item"{% endif %}><span{% if microdata %} itemprop="name"{% endif %}>{{ item.label }}</span></a>
+					{% endif %}
+					{% if microdata %}<meta itemprop="position" content="{{ pos }}">{% endif %}
+				</li>
+			{% endif %}
+		{% endfor %}
+	</ol>
+</nav>
+{% endif %}

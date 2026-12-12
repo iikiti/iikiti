@@ -1,6 +1,13 @@
 <script lang="ts">
 	import { sanitizeRichText } from '../editor/sanitizeHtml.js';
 	import { seedFragmentOnce } from '../editor/yjsTree.js';
+	import {
+		containsDynamicVariableToken,
+		createDynamicVariableNode,
+		htmlToTokens,
+		tokensToHtml,
+	} from './DynamicVariableNode.js';
+	import VariablePickerTrigger from '../editor/controls/VariablePickerTrigger.svelte';
 
 	interface Props {
 		id?: string;
@@ -101,7 +108,7 @@
 
 		void (async () => {
 			const [
-				{ Editor, Extension },
+				{ Editor, Extension, Node },
 				{ default: StarterKit },
 				{ default: Placeholder },
 			] = await Promise.all([
@@ -110,6 +117,10 @@
 				import('@tiptap/extension-placeholder'),
 			]);
 			if (cancelled) return;
+
+			const varCatalog = Array.isArray((globalThis as any)?.window?.iikiti?.config?.dynamicVariables)
+				? (globalThis as any).window.iikiti.config.dynamicVariables
+				: [];
 
 			const extensions: any[] = [
 				StarterKit.configure({
@@ -122,6 +133,7 @@
 					},
 				}),
 				Placeholder.configure({ placeholder }),
+				createDynamicVariableNode(Node, varCatalog),
 			];
 
 			if (frag) {
@@ -164,6 +176,7 @@
 
 			const initialClean = sanitizeRichText(value);
 			lastEmittedHtml = initialClean;
+			const initialHydrated = tokensToHtml(initialClean, varCatalog, false);
 
 			const attrs: Record<string, string> = {
 				role: 'textbox',
@@ -176,10 +189,19 @@
 				element: targetEl,
 				editable: !isReadonly,
 				extensions,
-				editorProps: { attributes: attrs },
-				content: frag ? undefined : initialClean,
+				editorProps: {
+					attributes: attrs,
+					handlePaste(_view: any, event: ClipboardEvent) {
+						const plain = event.clipboardData?.getData('text/plain') ?? '';
+						if (!containsDynamicVariableToken(plain)) return false;
+						event.preventDefault();
+						createdEditor?.commands.insertContent(tokensToHtml(plain, varCatalog, true));
+						return true;
+					},
+				},
+				content: frag ? undefined : initialHydrated,
 				onUpdate: ({ editor: inst, transaction }) => {
-					const clean = sanitizeRichText(inst.getHTML());
+					const clean = sanitizeRichText(htmlToTokens(inst.getHTML()));
 					lastEmittedHtml = clean;
 					refreshFormats(inst);
 					// Skip emitting onchange for remote Yjs sync transactions so peer
@@ -217,17 +239,21 @@
 		if (!editor || !yXmlFragment || !collabSynced) return;
 		if (yXmlFragment.length === 0 && editor.isEmpty) {
 			const next = sanitizeRichText(value);
+			const varCatalog = Array.isArray((globalThis as any)?.window?.iikiti?.config?.dynamicVariables)
+				? (globalThis as any).window.iikiti.config.dynamicVariables
+				: [];
+			const hydrated = tokensToHtml(next, varCatalog, false);
 			if (next !== '') {
 				if (ydoc && fragKey) {
 					seedFragmentOnce(ydoc, fragKey, () => {
 						if (yXmlFragment.length === 0 && editor?.isEmpty) {
 							lastEmittedHtml = next;
-							editor.commands.setContent(next, { emitUpdate: false });
+							editor.commands.setContent(hydrated, { emitUpdate: false });
 						}
 					});
 				} else {
 					lastEmittedHtml = next;
-					editor.commands.setContent(next, { emitUpdate: false });
+					editor.commands.setContent(hydrated, { emitUpdate: false });
 				}
 			}
 		}
@@ -236,9 +262,12 @@
 	$effect(() => {
 		if (!editor || yXmlFragment) return;
 		const next = sanitizeRichText(value);
-		if (next !== lastEmittedHtml && next !== sanitizeRichText(editor.getHTML())) {
+		if (next !== lastEmittedHtml && next !== sanitizeRichText(htmlToTokens(editor.getHTML()))) {
+			const varCatalog = Array.isArray((globalThis as any)?.window?.iikiti?.config?.dynamicVariables)
+				? (globalThis as any).window.iikiti.config.dynamicVariables
+				: [];
 			lastEmittedHtml = next;
-			editor.commands.setContent(next, { emitUpdate: false });
+			editor.commands.setContent(tokensToHtml(next, varCatalog, false), { emitUpdate: false });
 		}
 	});
 </script>
@@ -258,6 +287,12 @@
 			<button type="button" aria-label="Code" aria-pressed={Boolean(activeFormats.code)} class:active={activeFormats.code} onclick={() => editor?.chain().focus().toggleCode().run()}>&lt;/&gt;</button>
 			<button type="button" aria-label="Link" aria-pressed={Boolean(activeFormats.link)} class:active={activeFormats.link} onclick={setLink}>Link</button>
 			<button type="button" aria-label="Clear formatting" onclick={() => editor?.chain().focus().unsetAllMarks().clearNodes().run()}>Clear</button>
+			<VariablePickerTrigger
+				disabled={readonly}
+				onInsert={(token, format, label) => {
+					editor?.chain().focus().insertContent({ type: 'dynamicVariable', attrs: { token, format, label } }).run();
+				}}
+			/>
 		</div>
 	{/if}
 	<div class="iikiti-richtext__surface" bind:this={mountEl}></div>

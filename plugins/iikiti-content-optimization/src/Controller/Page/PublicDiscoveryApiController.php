@@ -43,6 +43,22 @@ final readonly class PublicDiscoveryApiController
 		return $this->jsonDocument($this->documents->sitemap($request));
 	}
 
+	#[Route('/api/public/content-optimization/news-sitemap', name: 'api_public_render_content_optimization_news_sitemap', methods: ['GET'])]
+	public function newsSitemap(Request $request): JsonResponse
+	{
+		$this->assertPublicAccess($request);
+
+		return $this->jsonDocument($this->documents->newsSitemap($request));
+	}
+
+	#[Route('/api/public/content-optimization/video-sitemap', name: 'api_public_render_content_optimization_video_sitemap', methods: ['GET'])]
+	public function videoSitemap(Request $request): JsonResponse
+	{
+		$this->assertPublicAccess($request);
+
+		return $this->jsonDocument($this->documents->videoSitemap($request));
+	}
+
 	#[Route('/api/public/content-optimization/llms-txt', name: 'api_public_render_content_optimization_llms_txt', methods: ['GET'])]
 	public function llmsTxt(Request $request): JsonResponse
 	{
