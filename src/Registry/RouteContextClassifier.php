@@ -56,6 +56,8 @@ final class RouteContextClassifier
 		'api_internal_response_headers_resolve',
 		'api_internal_firewall_resolve',
 		'firewall_challenge_verify',
+		'ops_healthz',
+		'ops_readyz',
 	];
 
 	/** @var list<string> */
@@ -247,6 +249,7 @@ final class RouteContextClassifier
 		return str_starts_with($routeName, 'api_internal_') ||
 			str_starts_with($routeName, 'api_auth_') ||
 			str_starts_with($routeName, 'api_public_render_') ||
+			in_array($routeName, ['ops_healthz', 'ops_readyz'], true) ||
 			'_api_errors' === $routeName ||
 			str_starts_with($routeName, '_api_validation_errors_');
 	}

@@ -60,6 +60,11 @@ class SecretSiteKey
 		return $this->wrappingKeyId;
 	}
 
+	public function getUpdatedAt(): \DateTimeImmutable
+	{
+		return $this->updatedAt;
+	}
+
 	public function rewrap(string $wrappedMasterKey, string $wrappingKeyId): void
 	{
 		$this->wrappedMasterKey = $wrappedMasterKey;

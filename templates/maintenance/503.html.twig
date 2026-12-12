@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="robots" content="noindex, nofollow">
+	<title>{{ title }} — {{ brandName }}</title>
+	<style>
+		:root {
+			color-scheme: light dark;
+			--bg: #f8fafc;
+			--card: #ffffff;
+			--text: #0f172a;
+			--muted: #475569;
+			--border: #e2e8f0;
+			--accent: #2563eb;
+			--badge-bg: #eff6ff;
+			--badge-text: #1d4ed8;
+		}
+		@media (prefers-color-scheme: dark) {
+			:root {
+				--bg: #0f172a;
+				--card: #1e293b;
+				--text: #f8fafc;
+				--muted: #94a3b8;
+				--border: #334155;
+				--accent: #60a5fa;
+				--badge-bg: #1e3a8a;
+				--badge-text: #bfdbfe;
+			}
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			display: grid;
+			place-items: center;
+			padding: 1.5rem;
+			font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+			background: var(--bg);
+			color: var(--text);
+			line-height: 1.6;
+		}
+		main {
+			width: 100%;
+			max-width: 34rem;
+			background: var(--card);
+			border: 1px solid var(--border);
+			border-radius: 1rem;
+			padding: 2.25rem 2rem;
+			box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.15);
+		}
+		.brand {
+			display: flex;
+			align-items: center;
+			gap: 0.75rem;
+			margin-bottom: 1.25rem;
+		}
+		.brand img {
+			max-height: 2.5rem;
+			max-width: 10rem;
+			object-fit: contain;
+		}
+		.brand-name {
+			font-weight: 600;
+			font-size: 0.95rem;
+			color: var(--muted);
+		}
+		.badge {
+			display: inline-block;
+			font-size: 0.75rem;
+			font-weight: 600;
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+			padding: 0.25rem 0.65rem;
+			border-radius: 9999px;
+			background: var(--badge-bg);
+			color: var(--badge-text);
+			margin-bottom: 0.75rem;
+		}
+		h1 {
+			margin: 0 0 0.75rem;
+			font-size: 1.6rem;
+			line-height: 1.25;
+		}
+		p {
+			margin: 0 0 1.25rem;
+			color: var(--muted);
+			white-space: pre-line;
+		}
+		.meta {
+			padding-top: 1rem;
+			border-top: 1px solid var(--border);
+			font-size: 0.875rem;
+			color: var(--muted);
+		}
+	</style>
+</head>
+<body>
+	<main role="main" aria-labelledby="maintenance-heading">
+		<div class="brand">
+			{% if logoUrl %}
+				<img src="{{ logoUrl }}" alt="{{ brandName }}">
+			{% endif %}
+			<span class="brand-name">{{ brandName }}</span>
+		</div>
+		<span class="badge">{{ mode == 'read_only' ? 'Read-Only Mode' : 'HTTP 503 • Maintenance' }}</span>
+		<h1 id="maintenance-heading">{{ title }}</h1>
+		<p>{{ message }}</p>
+		<div class="meta">
+			{% if estimatedEndAt %}
+				Estimated return: <time datetime="{{ estimatedEndAt|date('c') }}">{{ estimatedEndAt|date('Y-m-d H:i') }} UTC</time>.
+			{% elseif retryAfterSeconds > 0 %}
+				Please try again in approximately {{ (retryAfterSeconds / 60)|round(0, 'ceil') }} minute(s).
+			{% else %}
+				Please check back shortly.
+			{% endif %}
+		</div>
+	</main>
+</body>
+</html>

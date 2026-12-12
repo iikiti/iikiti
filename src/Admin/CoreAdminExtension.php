@@ -36,6 +36,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 			AdminMenuItem::create('Connected Accounts', '/connected-accounts', 'link', 51, permission: 'ROLE_SITE_MANAGER'),
 			AdminMenuItem::create('Outbound Registry', '/outbound-registry', 'send', 50, permission: 'ROLE_EDITOR'),
 			AdminMenuItem::create('Firewall', '/security/firewall', 'shield-alert', 25),
+			AdminMenuItem::create('Operations & Health', '/ops', 'heart-pulse', 22, permission: 'ROLE_SITE_MANAGER'),
 			AdminMenuItem::create('Pages', '/content/pages', 'file-text', 38, permission: 'Page:read'),
 			AdminMenuItem::create('Taxonomies', '/content/taxonomies', 'tags', 37, permission: 'Taxonomy:read'),
 			AdminMenuItem::create('Menus', '/content/menus', 'menu', 37, permission: 'NavigationMenu:read'),
@@ -162,6 +163,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 			new AdminScreen(path: '/content/reusable-blocks', title: 'Reusable Blocks', type: 'custom', component: 'ReusableBlocks', description: 'Manage Synced Components and Starter Patterns across the site', permission: 'ReusableBlock:read'),
 			new AdminScreen(path: '/content/search-replace', title: 'Search & Replace', type: 'custom', component: 'SearchReplace', description: 'Preview and replace text across content, creating new revisions'),
 			new AdminScreen(path: '/security/firewall', title: 'Firewall', type: 'custom', component: 'Firewall', description: 'Manage IP rules, rate limits, Layer 7 DoS protections, bot/AI policies, and WAF rules'),
+			new AdminScreen(path: '/ops', title: 'Operations & Health', type: 'custom', component: 'OpsConsole', description: 'Maintenance mode, system health probes, failed queue DLQ, partitions, and expiry alerts', permission: 'ROLE_SITE_MANAGER'),
 			new AdminScreen(path: '/settings', title: 'Settings', type: 'custom', component: 'SettingsCenter', description: 'Manage application, site, plugin, and personal settings with revision history'),
 		];
 	}

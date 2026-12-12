@@ -6,6 +6,7 @@ namespace iikiti\CMS\Maintenance;
 
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Maintenance\Mode\MaintenanceStateStore;
 use iikiti\CMS\Message\RunDueBatchSchedules;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -49,6 +50,7 @@ final class BackgroundQueueRunner
 		private readonly array $excludedReceivers = ['failed'],
 		#[Autowire(service: 'lock.factory')]
 		private readonly ?LockFactory $lockFactory = null,
+		private readonly ?MaintenanceStateStore $maintenanceStateStore = null,
 	) {
 	}
 
@@ -58,6 +60,10 @@ final class BackgroundQueueRunner
 	 */
 	public function run(): int
 	{
+		if (true === $this->maintenanceStateStore?->isGlobalWriteBlocked()) {
+			return 0;
+		}
+
 		$lock = $this->lockFactory?->createLock(
 			'iikiti.background_queue_runner',
 			max(10.0, $this->timeLimitSeconds + 10.0),

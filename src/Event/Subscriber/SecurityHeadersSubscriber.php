@@ -39,6 +39,13 @@ final readonly class SecurityHeadersSubscriber implements EventSubscriberInterfa
 		if ('dev' === $this->environment && $this->isProfilerRequest($request)) {
 			return;
 		}
+		if ($this->isHealthProbeRequest($request)) {
+			$response = $event->getResponse();
+			$response->headers->set('X-Content-Type-Options', 'nosniff');
+			$response->headers->set('Cache-Control', 'no-store');
+
+			return;
+		}
 		$internal = RemoteResponseHeaderResolver::PATH === $request->getPathInfo();
 		if ($internal && 'consumer' === $this->applicationRole) {
 			return;
@@ -69,6 +76,18 @@ final readonly class SecurityHeadersSubscriber implements EventSubscriberInterfa
 			}
 			$event->setResponse(new Response('Response header configuration unavailable.', Response::HTTP_SERVICE_UNAVAILABLE, ['Cache-Control' => 'no-store']));
 		}
+	}
+
+	private function isHealthProbeRequest(\Symfony\Component\HttpFoundation\Request $request): bool
+	{
+		$route = $request->attributes->get('_route');
+		if (is_string($route) && in_array($route, ['ops_healthz', 'ops_readyz'], true)) {
+			return true;
+		}
+
+		$path = $request->getPathInfo();
+
+		return '/healthz' === $path || '/readyz' === $path;
 	}
 
 	private function isProfilerRequest(\Symfony\Component\HttpFoundation\Request $request): bool

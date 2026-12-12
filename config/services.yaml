@@ -111,6 +111,10 @@ parameters:
     iikiti_default_application_id: '%env(int:default:iikiti_default_application_id_default:IIKITI_DEFAULT_APPLICATION_ID)%'
     iikiti_consumer_hosts_default: ''
     iikiti_consumer_hosts: '%env(csv:default:iikiti_consumer_hosts_default:IIKITI_CONSUMER_HOSTS)%'
+    ops_health_token_default: ''
+    ops_health_token: '%env(default:ops_health_token_default:OPS_HEALTH_TOKEN)%'
+    ops_health_allowlist_cidrs_default: ''
+    ops_health_allowlist_cidrs: '%env(csv:default:ops_health_allowlist_cidrs_default:OPS_HEALTH_ALLOWLIST_CIDRS)%'
 
 services:
     # default configuration for services in *this* file

@@ -84,7 +84,7 @@ class Initializer implements EventSubscriberInterface
 			$this->publicPageRenderViaApi,
 		);
 		if ('consumer' === $this->applicationRole) {
-			if (!$consumerProxyRoute) {
+			if (!$consumerProxyRoute && !in_array($routeName, ['ops_healthz', 'ops_readyz'], true)) {
 				throw new ServiceUnavailableHttpException(null, 'This consumer runtime only supports API-backed page, asset, and admin shell routes.');
 			}
 		} elseif (!$siteIndependentRoute && !$this->routeClassifier->matchesInternalWorkerRoute($routeName)) {

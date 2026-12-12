@@ -74,6 +74,7 @@
 		SearchFilters: () => import('./routes/SearchFilters.svelte'),
 		SearchSiteGroups: () => import('./routes/SearchSiteGroups.svelte'),
 		Firewall: () => import('./routes/Firewall.svelte'),
+		OpsConsole: () => import('./routes/OpsConsole.svelte'),
 		SettingsCenter: () => import('./routes/SettingsCenter.svelte'),
 	};
 

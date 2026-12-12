@@ -117,6 +117,10 @@ class AuditLogEntry
 		'user_deactivated',
 		'user_reactivated',
 		'user_sessions_revoked',
+		'maintenance_mode_updated',
+		'dlq_message_retried',
+		'dlq_message_discarded',
+		'partitions_ensured',
 	];
 
 	/** @var list<string> */

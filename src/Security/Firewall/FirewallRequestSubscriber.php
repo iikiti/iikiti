@@ -101,8 +101,9 @@ final readonly class FirewallRequestSubscriber
 		if (null === $site && !$this->isApiRequest($path) && !$isConsumer) {
 			return;
 		}
-		if (in_array($request->attributes->get('_route'), self::INTERNAL_RESOLVER_ROUTES, true)) {
-			// Signed internal resolvers are called only by consumer runtimes; WAF loops skip them.
+		$routeName = $request->attributes->get('_route');
+		if (in_array($routeName, self::INTERNAL_RESOLVER_ROUTES, true) || in_array($routeName, ['ops_healthz', 'ops_readyz'], true)) {
+			// Signed internal resolvers and container health probes skip WAF/rate-limit challenges.
 			return;
 		}
 
