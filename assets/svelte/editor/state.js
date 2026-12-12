@@ -1,6 +1,7 @@
 import { derived, get, writable } from 'svelte/store';
 import { notifications } from '../../js/iikiti/notifications.js';
 import { markReady } from '../../js/iikiti/ready.js';
+import { runPrePublishHooks } from './prePublishHooks.js';
 import { cloneForPaste, duplicateUserIds, pasteTarget } from './blockClipboard.js';
 import { canPlaceBlock } from './layerDrop.js';
 import { setSidebarMode } from './extensions.js';
@@ -1169,6 +1170,15 @@ export async function publish() {
 	publishInFlight = true;
 	cancelAutosave();
 	try {
+		const preCheck = await runPrePublishHooks({
+			action: 'publish',
+			transition: 'publish_now',
+			tree: get(state).tree,
+			config: get(state).config,
+		});
+		if (!preCheck.proceed) {
+			return false;
+		}
 		let current = get(state);
 		while (current.dirty) {
 			const saved = await saveDraft();
@@ -1356,6 +1366,17 @@ export async function applyPublishingTransition(transition, payload = {}) {
 	const cfg = get(publishingConfig);
 	const base = cfg?.endpoints?.transitionBase;
 	if (!base) return false;
+	if (['publish_now', 'submit_for_review', 'approve', 'schedule', 'reschedule'].includes(String(transition))) {
+		const preCheck = await runPrePublishHooks({
+			action: 'transition',
+			transition: String(transition),
+			tree: get(state).tree,
+			config: get(state).config,
+		});
+		if (!preCheck.proceed) {
+			return false;
+		}
+	}
 	const res = await fetch(`${base}/${encodeURIComponent(transition)}`, {
 		method: 'POST',
 		credentials: 'same-origin',
@@ -1376,6 +1397,17 @@ export async function schedulePublishing(publishAt, unpublishAt = null) {
 	const cfg = get(publishingConfig);
 	const url = cfg?.endpoints?.schedule;
 	if (!url) return false;
+	if (publishAt) {
+		const preCheck = await runPrePublishHooks({
+			action: 'schedule',
+			transition: 'schedule',
+			tree: get(state).tree,
+			config: get(state).config,
+		});
+		if (!preCheck.proceed) {
+			return false;
+		}
+	}
 	const res = await fetch(url, {
 		method: 'POST',
 		credentials: 'same-origin',
@@ -1851,6 +1883,7 @@ export function installDocumentApi() {
 		getTree: () => structuredClone(get(state).tree),
 		getActiveRegion: () => get(activeRegion),
 		getSelected: () => get(state).selected,
+		select: (blockId) => select(blockId ? String(blockId) : null),
 		getRegions: () => structuredClone(get(state).regions),
 		applyServerDraftTree,
 		reloadLatest: () => void reloadEditorLatest(),

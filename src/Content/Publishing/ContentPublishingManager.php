@@ -69,6 +69,7 @@ final readonly class ContentPublishingManager
 		private ?DigitalAssetAccessPolicy $assetAccessPolicy = null,
 		private ?LoggerInterface $logger = null,
 		private ?ProfilerTimer $profiler = null,
+		private ?PrePublishCheckRunner $prePublishChecks = null,
 	) {
 	}
 
@@ -179,6 +180,7 @@ final readonly class ContentPublishingManager
 			$context['unpublish_at'] = is_scalar($rawUnpublish) && '' !== trim((string) $rawUnpublish) ? trim((string) $rawUnpublish) : null;
 		}
 
+		$this->prePublishChecks?->assertPasses($subject->object, $instance->getSite(), $actor, $transitionName, $context);
 		$this->workflowInstances->applyTransition($instance, $transitionName, $actor, $context);
 		$freshState = $this->states->findByObjectId($subject->objectId) ?? $state;
 
@@ -495,6 +497,7 @@ final readonly class ContentPublishingManager
 		$enabled = array_column($this->workflowInstances->getEnabledTransitionMetadata($instance, $actor, $subject), 'name');
 		if (in_array('publish_now', $enabled, true)) {
 			$context = null !== $contentLocale && '' !== $contentLocale ? ['content_locale' => $contentLocale] : [];
+			$this->prePublishChecks?->assertPasses($subject->object, $instance->getSite(), $actor, 'publish_now', $context);
 			$this->workflowInstances->applyTransition($instance, 'publish_now', $actor, $context);
 			$fresh = $this->states->findByObjectId($subject->objectId) ?? $state;
 

@@ -1,0 +1,25 @@
+{
+  "name": "Content Health",
+  "slug": "iikiti-content-health",
+  "namespace": "iikiti\\Extension\\ContentHealth",
+  "bundle_class": "iikiti\\Extension\\ContentHealth\\ContentHealthBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "default_on",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Proactive content governance: pre-publish WCAG 2.2 AA block-editor checks, scheduled SSRF-safe broken-link scanning, content staleness review-cadence policies with Workflow Task Inbox integration, and a low-priority DoS-hardened same-domain referrer 404 monitor.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true,
+    "routes": true,
+    "doctrine_mappings": true
+  },
+  "admin_ui": {
+    "entry": "dist/admin.js"
+  },
+  "editor_ui": {
+    "entry": "/admin-plugins/iikiti-content-health/dist/editor.js"
+  }
+}

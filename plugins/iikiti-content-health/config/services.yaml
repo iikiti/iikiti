@@ -1,0 +1,21 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\ContentHealth\:
+        resource: '../src/'
+        exclude:
+            - '../src/ContentHealthBundle.php'
+            - '../src/Entity/'
+            - '../src/Dto/'
+            - '../src/Message/'
+
+    iikiti\Extension\ContentHealth\EventSubscriber\InternalNotFoundMonitorSubscriber:
+        arguments:
+            $applicationRole: '%application_role%'
+            $appSecret: '%kernel.secret%'
+
+    iikiti\Extension\ContentHealth\Service\InternalNotFoundMonitorService:
+        arguments:
+            $cache: '@cache.app'

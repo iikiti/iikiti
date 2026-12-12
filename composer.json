@@ -149,6 +149,7 @@
             "iikiti\\Extension\\SemanticSearch\\": "plugins/iikiti-semantic-search/src/",
             "iikiti\\Extension\\DamEnrichment\\": "plugins/iikiti-dam-enrichment/src/",
             "iikiti\\Extension\\Redirects\\": "plugins/iikiti-redirects/src/",
+            "iikiti\\Extension\\ContentHealth\\": "plugins/iikiti-content-health/src/",
             "iikiti\\Extension\\Webhooks\\": "plugins/iikiti-webhooks/src/",
             "iikiti\\Extension\\AiAuthoring\\": "plugins/iikiti-ai-authoring/src/",
             "iikiti\\Extension\\Telemetry\\": "plugins/iikiti-telemetry/src/",

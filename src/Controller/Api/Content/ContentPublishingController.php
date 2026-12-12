@@ -7,6 +7,7 @@ namespace iikiti\CMS\Controller\Api\Content;
 use Doctrine\ORM\OptimisticLockException;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Publishing\ContentPublishingTypeRegistry;
+use iikiti\CMS\Content\Publishing\PrePublishCheckBlockedException;
 use iikiti\CMS\Content\Publishing\ScheduledListCriteria;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\User;
@@ -375,6 +376,8 @@ class ContentPublishingController extends AppController
 			return $this->json(['error' => '' !== $msg ? $msg : 'Forbidden'], Response::HTTP_FORBIDDEN);
 		} catch (DigitalAssetPublishBlockedException $e) {
 			return $this->json(['error' => $e->getMessage(), 'details' => $e->getDetails()], Response::HTTP_UNPROCESSABLE_ENTITY);
+		} catch (PrePublishCheckBlockedException $e) {
+			return $this->json(['ok' => false, 'error' => $e->getMessage(), 'violations' => $e->getViolationsAsArray()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (BadRequestHttpException $e) {
 			return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
 		} catch (ConflictHttpException $e) {

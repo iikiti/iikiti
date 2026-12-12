@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\Extension\ContentHealth\Settings;
+
+use iikiti\CMS\Settings\Schema\SettingsField;
+use iikiti\CMS\Settings\Schema\SettingsSchema;
+use iikiti\CMS\Settings\Schema\SettingsSchemaProviderInterface;
+use iikiti\CMS\Settings\Schema\SettingsScope;
+use iikiti\Extension\ContentHealth\Service\ContentHealthSettings;
+
+final readonly class ContentHealthSettingsSchemaProvider implements SettingsSchemaProviderInterface
+{
+	#[\Override]
+	public function getSettingsSchemas(): iterable
+	{
+		return [
+			new SettingsSchema(
+				namespace: ContentHealthSettings::NAMESPACE,
+				label: 'Content Health',
+				scopes: [SettingsScope::Site],
+				fields: [
+					new SettingsField(key: 'wcagMode', type: 'select', label: 'Pre-Publish WCAG 2.2 AA Mode', default: 'advisory', options: [
+						['value' => 'advisory', 'label' => 'Advisory (warn before publishing)'],
+						['value' => 'strict', 'label' => 'Strict (block publishing on AA errors)'],
+						['value' => 'off', 'label' => 'Off'],
+					], order: 10),
+					new SettingsField(key: 'linkScannerEnabled', type: 'bool', label: 'Enable Scheduled Broken-Link Scanner', default: false, order: 20),
+					new SettingsField(key: 'scanIntervalHours', type: 'int', label: 'Link Scan Interval (Hours)', default: 24, min: 1, max: 720, order: 25),
+					new SettingsField(key: 'externalLinkScanningEnabled', type: 'bool', label: 'Check External Links (SSRF-Guarded)', default: true, order: 30),
+					new SettingsField(key: 'maxExternalUrlsPerScan', type: 'int', label: 'Max External URLs per Scan', default: 500, min: 10, max: 5000, order: 35),
+					new SettingsField(key: 'transientFailureThreshold', type: 'int', label: 'Transient Failure Threshold', default: 2, min: 1, max: 10, order: 40),
+					new SettingsField(key: 'defaultReviewCadenceDays', type: 'int', label: 'Default Review Cadence (Days, 0 = Off)', default: 0, min: 0, max: 3650, order: 50),
+					new SettingsField(key: 'defaultReviewAssigneeRole', type: 'string', label: 'Default Review Assignee Role', default: 'ROLE_EDITOR', order: 55),
+					new SettingsField(key: 'resetCadenceOnPublish', type: 'bool', label: 'Reset Review Cadence on Publish', default: true, order: 60),
+					new SettingsField(key: 'updateRequestedCooldownDays', type: 'int', label: 'Update-Requested Re-Reminder Cooldown (Days)', default: 14, min: 1, max: 365, order: 65),
+					new SettingsField(key: 'notFoundMonitorEnabled', type: 'bool', label: 'Enable Same-Domain Referrer 404 Monitor', default: true, order: 70),
+					new SettingsField(key: 'notFoundMaxEntries', type: 'int', label: 'Max Stored 404 Issues per Site', default: 500, min: 50, max: 5000, order: 75),
+					new SettingsField(key: 'notFoundRetentionDays', type: 'int', label: '404 Issue Retention (Days)', default: 30, min: 1, max: 365, order: 80),
+					new SettingsField(key: 'notFoundRateLimitPerIpPerMin', type: 'int', label: '404 Monitor Per-IP Rate Limit (/min)', default: 5, min: 1, max: 60, order: 85),
+					new SettingsField(key: 'notFoundSiteSurgeLimitPerMin', type: 'int', label: '404 Monitor Site Surge Circuit Breaker (/min)', default: 30, min: 5, max: 500, order: 90),
+				],
+				pluginSlug: ContentHealthSettings::PLUGIN_SLUG,
+				description: 'Pre-publish WCAG 2.2 AA checks, broken-link scanner, staleness review cadence, and same-domain 404 monitor settings.',
+			),
+		];
+	}
+}

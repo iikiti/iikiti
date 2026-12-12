@@ -79,6 +79,16 @@
 		"filename": "admin.js"
 	},
 	{
+		"entry": "./plugins/iikiti-content-health/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-content-health/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-content-health/assets/editor/index.js",
+		"outputPath": "plugins/iikiti-content-health/public/dist",
+		"filename": "editor.js"
+	},
+	{
 		"entry": "./plugins/iikiti-webhooks/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-webhooks/public/dist",
 		"filename": "admin.js"

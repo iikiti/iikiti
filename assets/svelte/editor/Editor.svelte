@@ -20,6 +20,7 @@
 	import { setActiveSection } from './extensions.js';
 	import { registerCoreBlockActions, handleDeleteKey } from './coreBlockActions.js';
 	import { installToolbarApi } from './toolbarActions.js';
+	import { installPrePublishApi } from './prePublishHooks.js';
 	import { installDocumentApi } from './state';
 	import { connectCollab, disconnectCollab, leaveCollabRoom, retryRoomConnection, takeoverEditorLock, lockState, isEditorReadOnly } from './collab.js';
 
@@ -165,6 +166,7 @@
 		// Core block actions (copy / paste / delete) use the same registry plugins do.
 		registerCoreBlockActions();
 		installToolbarApi();
+		installPrePublishApi();
 		installDocumentApi();
 
 		// Delete removes the selected block (see coreBlockActions.handleDeleteKey).

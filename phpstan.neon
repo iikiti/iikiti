@@ -18,6 +18,7 @@ parameters:
 		- plugins/iikiti-semantic-search/src
 		- plugins/iikiti-dam-enrichment/src
 		- plugins/iikiti-redirects/src
+		- plugins/iikiti-content-health/src
 		- plugins/iikiti-webhooks/src
 		- plugins/iikiti-ai-authoring/src
 		- plugins/iikiti-telemetry/src

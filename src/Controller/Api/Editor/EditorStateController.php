@@ -7,6 +7,8 @@ namespace iikiti\CMS\Controller\Api\Editor;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
+use iikiti\CMS\Content\Publishing\PrePublishCheckBlockedException;
+use iikiti\CMS\Content\Publishing\PrePublishCheckRunner;
 use iikiti\CMS\Content\Revision\ContentAccessPolicy;
 use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\Controller\AppController;
@@ -160,6 +162,7 @@ class EditorStateController extends AppController
 		SaveWorkflowRegistry $workflows,
 		PermissionChecker $permissionChecker,
 		?RevisionTargetRegistry $targets = null,
+		?PrePublishCheckRunner $prePublishChecks = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		if (!$user instanceof User || !$this->mfaSatisfied()) {
@@ -229,6 +232,7 @@ class EditorStateController extends AppController
 		SaveWorkflowRegistry $workflows,
 		PermissionChecker $permissionChecker,
 		?RevisionTargetRegistry $targets = null,
+		?PrePublishCheckRunner $prePublishChecks = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		if (!$user instanceof User || !$this->mfaSatisfied()) {
@@ -271,12 +275,37 @@ class EditorStateController extends AppController
 
 		if (null !== $this->publishingManager) {
 			$publishingType = $this->resolvePublishingType($type, (int) $id, $targets);
-			$outcome = $this->publishingManager->requestPublish($publishingType, (int) $id, $user, $contentLocale);
+			try {
+				$outcome = $this->publishingManager->requestPublish($publishingType, (int) $id, $user, $contentLocale);
+			} catch (PrePublishCheckBlockedException $e) {
+				return $this->json([
+					'ok' => false,
+					'error' => $e->getMessage(),
+					'violations' => $e->getViolationsAsArray(),
+				], Response::HTTP_UNPROCESSABLE_ENTITY);
+			}
 			if (!$outcome['ok']) {
 				return $this->json($outcome, Response::HTTP_CONFLICT);
 			}
 
 			return $this->json($outcome);
+		}
+
+		if ($loadedTarget instanceof DbObject && null !== $prePublishChecks) {
+			try {
+				$currentSite = SiteRegistry::isInitialized() && SiteRegistry::hasCurrent() ?
+					SiteRegistry::getCurrent() :
+					null;
+				$prePublishChecks->assertPasses($loadedTarget, $currentSite, $user, 'publish_now', [
+					'content_locale' => $contentLocale,
+				]);
+			} catch (PrePublishCheckBlockedException $e) {
+				return $this->json([
+					'ok' => false,
+					'error' => $e->getMessage(),
+					'violations' => $e->getViolationsAsArray(),
+				], Response::HTTP_UNPROCESSABLE_ENTITY);
+			}
 		}
 
 		$result = $workflow instanceof LocaleAwareSaveWorkflowInterface && null !== $contentLocale ?

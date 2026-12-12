@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\Extension\ContentHealth\Table;
+
+use iikiti\CMS\Query\Table\TableAuditPolicy;
+use iikiti\CMS\Query\Table\TableColumnDefinition;
+use iikiti\CMS\Query\Table\TableDefinition;
+use iikiti\CMS\Query\Table\TableExportPolicy;
+use iikiti\CMS\Query\Table\TableProviderInterface;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthBrokenLink;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthLinkScan;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthNotFoundIssue;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthReviewPolicy;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthReviewState;
+
+final class ContentHealthTableProvider implements TableProviderInterface
+{
+	/**
+	 * @return list<TableDefinition>
+	 */
+	#[\Override]
+	public static function getTables(): array
+	{
+		return [
+			new TableDefinition(
+				name: 'content_health_link_scans',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Link Scans',
+				entityClass: ContentHealthLinkScan::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('status', 'string', 'Status', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('trigger_type', 'string', 'Trigger Type', filterable: true, selectable: true),
+					new TableColumnDefinition('sources_scanned', 'integer', 'Sources Scanned', sortable: true, selectable: true),
+					new TableColumnDefinition('links_checked', 'integer', 'Links Checked', sortable: true, selectable: true),
+					new TableColumnDefinition('broken_count', 'integer', 'Broken Count', sortable: true, selectable: true),
+					new TableColumnDefinition('started_at', 'datetime', 'Started At', sortable: true, selectable: true),
+					new TableColumnDefinition('finished_at', 'datetime', 'Finished At', sortable: true, selectable: true),
+					new TableColumnDefinition('created_at', 'datetime', 'Created At', sortable: true, selectable: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_health_broken_links',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Broken Links',
+				entityClass: ContentHealthBrokenLink::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('source_type', 'string', 'Source Type', filterable: true, selectable: true),
+					new TableColumnDefinition('source_id', 'bigint', 'Source ID', filterable: true, selectable: true),
+					new TableColumnDefinition('source_title', 'string', 'Source Title', selectable: true),
+					new TableColumnDefinition('source_path', 'string', 'Source Path', selectable: true),
+					new TableColumnDefinition('target_url', 'string', 'Target URL', filterable: true, selectable: true),
+					new TableColumnDefinition('link_scope', 'string', 'Link Scope', filterable: true, selectable: true),
+					new TableColumnDefinition('http_status', 'integer', 'HTTP Status', filterable: true, selectable: true),
+					new TableColumnDefinition('failure_reason', 'string', 'Failure Reason', filterable: true, selectable: true),
+					new TableColumnDefinition('status', 'string', 'Status', filterable: true, selectable: true),
+					new TableColumnDefinition('consecutive_failures', 'integer', 'Consecutive Failures', sortable: true, selectable: true),
+					new TableColumnDefinition('last_checked_at', 'datetime', 'Last Checked At', sortable: true, selectable: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_health_review_policies',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Review Policies',
+				entityClass: ContentHealthReviewPolicy::class,
+				exportPolicy: TableExportPolicy::SITE_SCOPED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('name', 'string', 'Name', filterable: true, selectable: true),
+					new TableColumnDefinition('content_type', 'string', 'Content Type', filterable: true, selectable: true),
+					new TableColumnDefinition('path_prefix', 'string', 'Path Prefix', filterable: true, selectable: true),
+					new TableColumnDefinition('cadence_days', 'integer', 'Cadence Days', sortable: true, selectable: true),
+					new TableColumnDefinition('assignee_type', 'string', 'Assignee Type', filterable: true, selectable: true),
+					new TableColumnDefinition('assignee_role_key', 'string', 'Assignee Role', filterable: true, selectable: true),
+					new TableColumnDefinition('priority', 'integer', 'Priority', sortable: true, selectable: true),
+					new TableColumnDefinition('enabled', 'boolean', 'Enabled', filterable: true, selectable: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_health_review_states',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Review States',
+				entityClass: ContentHealthReviewState::class,
+				exportPolicy: TableExportPolicy::SITE_SCOPED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('object_type', 'string', 'Object Type', filterable: true, selectable: true),
+					new TableColumnDefinition('object_id', 'bigint', 'Object ID', filterable: true, selectable: true),
+					new TableColumnDefinition('cadence_override_days', 'integer', 'Cadence Override', selectable: true),
+					new TableColumnDefinition('last_reviewed_at', 'datetime', 'Last Reviewed At', sortable: true, selectable: true),
+					new TableColumnDefinition('next_review_due_at', 'datetime', 'Next Review Due At', sortable: true, selectable: true),
+					new TableColumnDefinition('last_review_outcome', 'string', 'Last Review Outcome', filterable: true, selectable: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_health_not_found_issues',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Visitor 404 Issues',
+				entityClass: ContentHealthNotFoundIssue::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('path', 'string', 'Path', filterable: true, selectable: true),
+					new TableColumnDefinition('referrer_path', 'string', 'Referrer Path', filterable: true, selectable: true),
+					new TableColumnDefinition('referrer_object_id', 'bigint', 'Referrer Object ID', filterable: true, selectable: true),
+					new TableColumnDefinition('priority', 'string', 'Priority', filterable: true, selectable: true),
+					new TableColumnDefinition('status', 'string', 'Status', filterable: true, selectable: true),
+					new TableColumnDefinition('hit_count', 'bigint', 'Hit Count', sortable: true, selectable: true),
+					new TableColumnDefinition('first_seen_at', 'datetime', 'First Seen At', sortable: true, selectable: true),
+					new TableColumnDefinition('last_seen_at', 'datetime', 'Last Seen At', sortable: true, selectable: true),
+				],
+			),
+		];
+	}
+}
