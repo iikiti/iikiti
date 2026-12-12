@@ -137,9 +137,9 @@ final readonly class SchemaPropertyValidator
 		}
 
 		if ((in_array('Number', $ranges, true) || in_array('Float', $ranges, true) || in_array('Integer', $ranges, true)) && is_numeric($value)) {
-			return in_array('Integer', $ranges, true) && !in_array('Float', $ranges, true) && !in_array('Number', $ranges, true)
-				? (int) $value
-				: (float) $value;
+			return in_array('Integer', $ranges, true) && !in_array('Float', $ranges, true) && !in_array('Number', $ranges, true) ?
+				(int) $value :
+				(float) $value;
 		}
 
 		if (!is_string($value) && !is_int($value) && !is_float($value) && !is_bool($value)) {

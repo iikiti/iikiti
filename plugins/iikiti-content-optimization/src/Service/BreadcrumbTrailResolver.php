@@ -38,9 +38,9 @@ final readonly class BreadcrumbTrailResolver
 		array $breadcrumbSettings = [],
 		?string $overrideTitle = null,
 	): array {
-		$homeLabel = is_string($breadcrumbSettings['homeLabel'] ?? null) && '' !== trim($breadcrumbSettings['homeLabel'])
-			? trim($breadcrumbSettings['homeLabel'])
-			: $siteName;
+		$homeLabel = is_string($breadcrumbSettings['homeLabel'] ?? null) && '' !== trim($breadcrumbSettings['homeLabel']) ?
+			trim($breadcrumbSettings['homeLabel']) :
+			$siteName;
 
 		$items = [
 			['label' => $homeLabel, 'url' => $siteRoot, 'isCurrent' => $canonicalUrl === $siteRoot],
@@ -69,9 +69,9 @@ final readonly class BreadcrumbTrailResolver
 					break;
 				}
 				$path = $parent->getPagePath() ?? $parent->getSlug();
-				$parentUrl = is_string($path) && '' !== trim($path)
-					? rtrim($siteRoot, '/').'/'.ltrim(trim($path), '/')
-					: $siteRoot;
+				$parentUrl = is_string($path) && '' !== trim($path) ?
+					rtrim($siteRoot, '/').'/'.ltrim(trim($path), '/') :
+					$siteRoot;
 				$parentTitle = trim($parent->getTitle());
 				if ('' === $parentTitle) {
 					$parentTitle = is_string($path) ? $path : 'Page';

@@ -34,9 +34,9 @@ final class SchemaVocabularySyncCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addOption('source', null, InputOption::VALUE_REQUIRED, 'Local path or https:// URL to schemaorg-current-https.jsonld', self::DEFAULT_SOURCE)
-			->addOption('version-label', null, InputOption::VALUE_REQUIRED, 'Schema.org release version label', 'latest');
+		$this->
+			addOption('source', null, InputOption::VALUE_REQUIRED, 'Local path or https:// URL to schemaorg-current-https.jsonld', self::DEFAULT_SOURCE)->
+			addOption('version-label', null, InputOption::VALUE_REQUIRED, 'Schema.org release version label', 'latest');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

@@ -127,9 +127,9 @@ final readonly class SeoOperationsController
 			return new JsonResponse(['error' => 'No active site context.'], Response::HTTP_BAD_REQUEST);
 		}
 		$data = 'POST' === $request->getMethod() ? $this->decodeJson($request) : [];
-		$format = is_string($data['format'] ?? null)
-			? strtolower($data['format'])
-			: strtolower($request->query->getString('format', 'csv'));
+		$format = is_string($data['format'] ?? null) ?
+			strtolower($data['format']) :
+			strtolower($request->query->getString('format', 'csv'));
 		$rows = is_array($data['rows'] ?? null) ? array_slice(array_values($data['rows']), 0, self::MAX_ITEMS) : [];
 
 		$this->audit->record(

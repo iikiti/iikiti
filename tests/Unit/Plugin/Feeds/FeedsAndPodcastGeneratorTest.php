@@ -14,7 +14,7 @@ final class FeedsAndPodcastGeneratorTest extends TestCase
 {
 	public function testGeneratesRssAtomAndPodcastFeeds(): void
 	{
-		$rss = (new RssFeedGenerator())->generate(
+		$rss = new RssFeedGenerator()->generate(
 			'Acme Blog',
 			'https://acme.example/',
 			'https://acme.example/feed.xml',
@@ -27,7 +27,7 @@ final class FeedsAndPodcastGeneratorTest extends TestCase
 		self::assertStringContainsString('<rss version="2.0"', $rss);
 		self::assertStringContainsString('Hello World', $rss);
 
-		$atom = (new AtomFeedGenerator())->generate(
+		$atom = new AtomFeedGenerator()->generate(
 			'Acme Blog',
 			'https://acme.example/',
 			'https://acme.example/atom.xml',

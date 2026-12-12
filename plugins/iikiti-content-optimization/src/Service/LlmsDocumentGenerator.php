@@ -153,9 +153,9 @@ final class LlmsDocumentGenerator
 			$this->renderFullMarkdown($siteName, $summary, $sections) :
 			$this->renderIndexMarkdown($siteName, $summary, $sections);
 
-		$customIntro = is_string($effectiveSettings['llms']['customIntroMarkdown'] ?? null)
-			? trim(str_replace(["\r\n", "\r"], "\n", $effectiveSettings['llms']['customIntroMarkdown']))
-			: '';
+		$customIntro = is_string($effectiveSettings['llms']['customIntroMarkdown'] ?? null) ?
+			trim(str_replace(["\r\n", "\r"], "\n", $effectiveSettings['llms']['customIntroMarkdown'])) :
+			'';
 		if ('' !== $customIntro) {
 			$markdown = preg_replace_callback(
 				'/^(# [^\n]+\n(?:\n> [^\n]+\n)?)/',
@@ -165,9 +165,9 @@ final class LlmsDocumentGenerator
 			) ?? $markdown;
 		}
 
-		$customSections = is_string($effectiveSettings['llms']['customSectionsMarkdown'] ?? null)
-			? trim(str_replace(["\r\n", "\r"], "\n", $effectiveSettings['llms']['customSectionsMarkdown']))
-			: '';
+		$customSections = is_string($effectiveSettings['llms']['customSectionsMarkdown'] ?? null) ?
+			trim(str_replace(["\r\n", "\r"], "\n", $effectiveSettings['llms']['customSectionsMarkdown'])) :
+			'';
 		if ('' !== $customSections) {
 			$markdown = rtrim($markdown)."\n\n".$customSections."\n";
 		}

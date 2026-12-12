@@ -14,7 +14,7 @@ final class NewsAndVideoSitemapBuilderTest extends TestCase
 	public function testBuildsNewsVideoAndIndexSitemaps(): void
 	{
 		$now = new \DateTimeImmutable('2026-12-12T18:00:00Z');
-		$news = (new NewsSitemapBuilder())->build([
+		$news = new NewsSitemapBuilder()->build([
 			['loc' => 'https://acme.example/news/recent', 'title' => 'Breaking Update', 'publicationDate' => '2026-12-12T12:00:00Z'],
 			['loc' => 'https://acme.example/news/old', 'title' => 'Old Article', 'publicationDate' => '2026-12-01T12:00:00Z'],
 		], 'Acme News', 'en', $now);
@@ -23,7 +23,7 @@ final class NewsAndVideoSitemapBuilderTest extends TestCase
 		self::assertStringContainsString('Breaking Update', $news);
 		self::assertStringNotContainsString('Old Article', $news);
 
-		$video = (new VideoSitemapBuilder())->build([
+		$video = new VideoSitemapBuilder()->build([
 			[
 				'loc' => 'https://acme.example/watch',
 				'videos' => [
@@ -47,14 +47,14 @@ final class NewsAndVideoSitemapBuilderTest extends TestCase
 		self::assertStringContainsString('Product Demo', $video);
 		self::assertStringNotContainsString('Invalid Missing Thumb', $video);
 
-		$index = (new SitemapIndexBuilder())->buildIndex([
+		$index = new SitemapIndexBuilder()->buildIndex([
 			['loc' => 'https://acme.example/sitemap-pages-1.xml', 'lastmod' => '2026-12-12'],
 			['loc' => 'https://acme.example/news-sitemap.xml'],
 		]);
 		self::assertStringContainsString('<sitemapindex', $index);
 		self::assertStringContainsString('news-sitemap.xml', $index);
 
-		$urlset = (new SitemapIndexBuilder())->buildUrlSet([
+		$urlset = new SitemapIndexBuilder()->buildUrlSet([
 			[
 				'loc' => 'https://acme.example/en/about',
 				'lastmod' => '2026-12-12',

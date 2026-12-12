@@ -130,15 +130,15 @@ final class SeoMetadataResolver
 		}
 
 		$defaultRobots = is_array($seoDefaults['defaultRobots'] ?? null) ? $seoDefaults['defaultRobots'] : [];
-		$templateRobots = is_array($seoDefaults['templateTypeDefaults'][$routeKind]['robots'] ?? null)
-			? $seoDefaults['templateTypeDefaults'][$routeKind]['robots']
-			: [];
-		$logicalType = $object instanceof LogicalObjectTypeInterface
-			? $object->getLogicalObjectType()
-			: ($object instanceof Page ? 'page' : null);
-		$objectTypeRobots = null !== $logicalType && is_array($seoDefaults['objectTypeDefaults'][$logicalType]['robots'] ?? null)
-			? $seoDefaults['objectTypeDefaults'][$logicalType]['robots']
-			: [];
+		$templateRobots = is_array($seoDefaults['templateTypeDefaults'][$routeKind]['robots'] ?? null) ?
+			$seoDefaults['templateTypeDefaults'][$routeKind]['robots'] :
+			[];
+		$logicalType = $object instanceof LogicalObjectTypeInterface ?
+			$object->getLogicalObjectType() :
+			($object instanceof Page ? 'page' : null);
+		$objectTypeRobots = null !== $logicalType && is_array($seoDefaults['objectTypeDefaults'][$logicalType]['robots'] ?? null) ?
+			$seoDefaults['objectTypeDefaults'][$logicalType]['robots'] :
+			[];
 
 		$effectiveRobotsBase = array_replace($defaultRobots, $templateRobots, $objectTypeRobots);
 		$robotsIndex = $this->inherit(

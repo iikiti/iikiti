@@ -38,9 +38,9 @@ final class NewsSitemapBuilder
 			if ($count >= self::MAX_ITEMS) {
 				break;
 			}
-			$pubDate = $item['publicationDate'] instanceof \DateTimeInterface
-				? \DateTimeImmutable::createFromInterface($item['publicationDate'])
-				: \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $item['publicationDate']);
+			$pubDate = $item['publicationDate'] instanceof \DateTimeInterface ?
+				\DateTimeImmutable::createFromInterface($item['publicationDate']) :
+				\DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $item['publicationDate']);
 			if (!$pubDate instanceof \DateTimeImmutable || $pubDate < $cutoff) {
 				continue;
 			}

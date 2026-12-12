@@ -68,9 +68,9 @@ final class RssFeedGenerator
 				$writer->endElement();
 			}
 			if (isset($item['pubDate'])) {
-				$dt = $item['pubDate'] instanceof \DateTimeInterface
-					? $item['pubDate']
-					: new \DateTimeImmutable($item['pubDate']);
+				$dt = $item['pubDate'] instanceof \DateTimeInterface ?
+					$item['pubDate'] :
+					new \DateTimeImmutable($item['pubDate']);
 				$writer->writeElement('pubDate', $dt->format(\DateTimeInterface::RSS));
 			}
 			if (isset($item['author']) && '' !== $item['author']) {

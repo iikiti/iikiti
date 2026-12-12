@@ -91,12 +91,12 @@ final readonly class KnowledgeGraphBuilder
 		];
 
 		if (true === ($kgSettings['websiteSearchAction'] ?? false)) {
-			$template = is_string($kgSettings['searchUrlTemplate'] ?? null) && '' !== trim($kgSettings['searchUrlTemplate'])
-				? trim($kgSettings['searchUrlTemplate'])
-				: '/search?q={search_term_string}';
-			$targetUrl = str_starts_with($template, 'http://') || str_starts_with($template, 'https://')
-				? $template
-				: rtrim($siteRoot, '/').'/'.ltrim($template, '/');
+			$template = is_string($kgSettings['searchUrlTemplate'] ?? null) && '' !== trim($kgSettings['searchUrlTemplate']) ?
+				trim($kgSettings['searchUrlTemplate']) :
+				'/search?q={search_term_string}';
+			$targetUrl = str_starts_with($template, 'http://') || str_starts_with($template, 'https://') ?
+				$template :
+				rtrim($siteRoot, '/').'/'.ltrim($template, '/');
 			$websiteNode['potentialAction'] = [
 				'@type' => 'SearchAction',
 				'target' => $targetUrl,
@@ -124,9 +124,9 @@ final readonly class KnowledgeGraphBuilder
 			return null;
 		}
 
-		$logicalType = $object instanceof LogicalObjectTypeInterface
-			? $object->getLogicalObjectType()
-			: ($object instanceof Page ? 'page' : strtolower((new \ReflectionClass($object))->getShortName()));
+		$logicalType = $object instanceof LogicalObjectTypeInterface ?
+			$object->getLogicalObjectType() :
+			($object instanceof Page ? 'page' : strtolower(new \ReflectionClass($object)->getShortName()));
 
 		foreach ($rules as $rule) {
 			if (!is_array($rule)) {

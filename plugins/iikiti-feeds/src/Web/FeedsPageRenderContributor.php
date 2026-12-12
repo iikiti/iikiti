@@ -47,15 +47,15 @@ final readonly class FeedsPageRenderContributor implements PageRenderContributor
 
 		$scheme = $request->isSecure() ? 'https' : 'http';
 		$domain = $site->getProperties()->get(Site::DOMAIN_PROPERTY_KEY)?->getValue();
-		$origin = is_string($domain) && '' !== trim($domain) && UriHelper::isValidHost(trim($domain))
-			? $scheme.'://'.strtolower(trim($domain))
-			: $request->getSchemeAndHttpHost();
+		$origin = is_string($domain) && '' !== trim($domain) && UriHelper::isValidHost(trim($domain)) ?
+			$scheme.'://'.strtolower(trim($domain)) :
+			$request->getSchemeAndHttpHost();
 
 		$rawName = $site->getProperties()->get('name')?->getValue();
 		$rawTitle = $site->getProperties()->get('title')?->getValue();
-		$siteTitle = is_string($rawName) && '' !== trim($rawName)
-			? trim($rawName)
-			: (is_string($rawTitle) && '' !== trim($rawTitle) ? trim($rawTitle) : 'Site');
+		$siteTitle = is_string($rawName) && '' !== trim($rawName) ?
+			trim($rawName) :
+			(is_string($rawTitle) && '' !== trim($rawTitle) ? trim($rawTitle) : 'Site');
 		$escTitle = htmlspecialchars($siteTitle, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 		$escOrigin = htmlspecialchars($origin, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 

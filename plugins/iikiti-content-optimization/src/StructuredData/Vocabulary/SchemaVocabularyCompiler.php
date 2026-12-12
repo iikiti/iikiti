@@ -122,7 +122,7 @@ final class SchemaVocabularyCompiler
 	 */
 	public function writeShards(array $compiled, string $targetDir): void
 	{
-		if (!is_dir($targetDir) && !mkdir($targetDir, 0775, true) && !is_dir($targetDir)) {
+		if (!is_dir($targetDir) && !mkdir($targetDir, 0o775, true) && !is_dir($targetDir)) {
 			throw new \RuntimeException(sprintf('Unable to create schema directory "%s".', $targetDir));
 		}
 

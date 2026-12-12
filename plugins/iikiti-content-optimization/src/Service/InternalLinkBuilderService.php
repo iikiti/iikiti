@@ -75,7 +75,7 @@ final class InternalLinkBuilderService
 	}
 
 	/**
-	 * @param array{objectType:string,objectId:int,title:string,path:string,focusKeyword?:string} $target
+	 * @param array{objectType:string,objectId:int,title:string,path:string,focusKeyword?:string}                          $target
 	 * @param list<array{objectType:string,objectId:int,title:string,path:string,text:string,existingLinks?:list<string>}> $siteObjects
 	 *
 	 * @return list<array{sourceObjectType:string,sourceObjectId:int,sourceTitle:string,sourcePath:string,matchedPhrase:string}>

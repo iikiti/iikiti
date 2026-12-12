@@ -24,14 +24,14 @@ class PodcastShowRepository extends ObjectRepository
 	public function findForSite(int $siteId): array
 	{
 		/** @var list<PodcastShow> $results */
-		$results = $this->createQueryBuilder('o', null, ['filterBySite' => false])
-			->leftJoin('o.properties', 'p')
-			->addSelect('p')
-			->andWhere('o.site = :siteId')
-			->setParameter('siteId', $siteId)
-			->orderBy('o.id', 'ASC')
-			->getQuery()
-			->getResult();
+		$results = $this->createQueryBuilder('o', null, ['filterBySite' => false])->
+			leftJoin('o.properties', 'p')->
+			addSelect('p')->
+			andWhere('o.site = :siteId')->
+			setParameter('siteId', $siteId)->
+			orderBy('o.id', 'ASC')->
+			getQuery()->
+			getResult();
 
 		return $results;
 	}

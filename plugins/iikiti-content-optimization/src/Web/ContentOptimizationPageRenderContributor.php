@@ -132,9 +132,9 @@ final class ContentOptimizationPageRenderContributor implements PageRenderContri
 		if ('' !== $canonicalUrl) {
 			$headHtml[] = sprintf('<link rel="canonical" href="%s">', $this->escAttr($canonicalUrl));
 		}
-		$robotsContent = is_string($metadata['robots']['content'] ?? null) && '' !== $metadata['robots']['content']
-			? $metadata['robots']['content']
-			: $metadata['robots']['index'].','.$metadata['robots']['follow'];
+		$robotsContent = is_string($metadata['robots']['content'] ?? null) && '' !== $metadata['robots']['content'] ?
+			$metadata['robots']['content'] :
+			$metadata['robots']['index'].','.$metadata['robots']['follow'];
 		$headHtml[] = sprintf('<meta name="robots" content="%s">', $this->escAttr($robotsContent));
 
 		$og = $metadata['openGraph'];

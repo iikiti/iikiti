@@ -177,9 +177,9 @@ final readonly class PublicFeedsController
 			}
 			$rawTitle = $row['title'];
 			$title = is_string($rawTitle) && '' !== trim($rawTitle) ? trim($rawTitle) : $path;
-			$desc = is_string($settings['iikiti_content_optimization_description'] ?? null)
-				? trim($settings['iikiti_content_optimization_description'])
-				: '';
+			$desc = is_string($settings['iikiti_content_optimization_description'] ?? null) ?
+				trim($settings['iikiti_content_optimization_description']) :
+				'';
 			$items[] = [
 				'title' => $title,
 				'link' => $origin.'/'.ltrim($path, '/'),

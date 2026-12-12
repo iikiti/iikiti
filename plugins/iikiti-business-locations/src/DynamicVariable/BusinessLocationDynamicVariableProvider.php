@@ -160,12 +160,12 @@ final readonly class BusinessLocationDynamicVariableProvider implements DynamicV
 		}
 
 		return match ($field) {
-			'name' => 'microdata' === $fmt
-				? ['<span itemprop="name">'.htmlspecialchars($biz->getCompanyName(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</span>', true]
-				: [$biz->getCompanyName(), false],
-			'legal_name' => 'microdata' === $fmt
-				? ['<span itemprop="legalName">'.htmlspecialchars($biz->getLegalName(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</span>', true]
-				: [$biz->getLegalName(), false],
+			'name' => 'microdata' === $fmt ?
+				['<span itemprop="name">'.htmlspecialchars($biz->getCompanyName(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</span>', true] :
+				[$biz->getCompanyName(), false],
+			'legal_name' => 'microdata' === $fmt ?
+				['<span itemprop="legalName">'.htmlspecialchars($biz->getLegalName(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</span>', true] :
+				[$biz->getLegalName(), false],
 			'abbreviation' => [$biz->getAbbreviation(), false],
 			'dba_name' => [$biz->getDbaName(), false],
 			'description' => [$biz->getDescription(), false],

@@ -78,9 +78,9 @@ final class PublicDiscoveryDocumentGenerator
 			$effective = $this->effectiveSettings($site, $application);
 			$aiAccess = 'disallow' === ($effective['crawlers']['aiAccess'] ?? null) ? 'disallow' : 'allow';
 			$lines = [];
-			$prepend = is_string($effective['crawlers']['customRobotsPrepend'] ?? null)
-				? trim(str_replace(["\r\n", "\r"], "\n", $effective['crawlers']['customRobotsPrepend']))
-				: '';
+			$prepend = is_string($effective['crawlers']['customRobotsPrepend'] ?? null) ?
+				trim(str_replace(["\r\n", "\r"], "\n", $effective['crawlers']['customRobotsPrepend'])) :
+				'';
 			if ('' !== $prepend) {
 				$lines[] = $prepend;
 				$lines[] = '';
@@ -94,9 +94,9 @@ final class PublicDiscoveryDocumentGenerator
 				$lines[] = '';
 			}
 
-			$append = is_string($effective['crawlers']['customRobotsAppend'] ?? null)
-				? trim(str_replace(["\r\n", "\r"], "\n", $effective['crawlers']['customRobotsAppend']))
-				: '';
+			$append = is_string($effective['crawlers']['customRobotsAppend'] ?? null) ?
+				trim(str_replace(["\r\n", "\r"], "\n", $effective['crawlers']['customRobotsAppend'])) :
+				'';
 			if ('' !== $append) {
 				$lines[] = $append;
 				$lines[] = '';
@@ -203,12 +203,12 @@ final class PublicDiscoveryDocumentGenerator
 
 		return $this->rememberDocument($site, 'news_sitemap', $origin, function () use ($site, $effective): array {
 			$rawSiteName = $site->getProperties()->get('title')?->getValue();
-			$pubName = is_string($effective['sitemap']['news']['publicationName'] ?? null) && '' !== trim($effective['sitemap']['news']['publicationName'])
-				? trim($effective['sitemap']['news']['publicationName'])
-				: (is_string($rawSiteName) && '' !== trim($rawSiteName) ? trim($rawSiteName) : 'News');
-			$pubLang = is_string($effective['sitemap']['news']['publicationLanguage'] ?? null) && '' !== trim($effective['sitemap']['news']['publicationLanguage'])
-				? trim($effective['sitemap']['news']['publicationLanguage'])
-				: 'en';
+			$pubName = is_string($effective['sitemap']['news']['publicationName'] ?? null) && '' !== trim($effective['sitemap']['news']['publicationName']) ?
+				trim($effective['sitemap']['news']['publicationName']) :
+				(is_string($rawSiteName) && '' !== trim($rawSiteName) ? trim($rawSiteName) : 'News');
+			$pubLang = is_string($effective['sitemap']['news']['publicationLanguage'] ?? null) && '' !== trim($effective['sitemap']['news']['publicationLanguage']) ?
+				trim($effective['sitemap']['news']['publicationLanguage']) :
+				'en';
 
 			$builder = new Sitemap\NewsSitemapBuilder();
 

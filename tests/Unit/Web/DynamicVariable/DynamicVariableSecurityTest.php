@@ -55,7 +55,7 @@ final class DynamicVariableSecurityTest extends TestCase
 
 	public function testEscapesCdataBreakoutInRssFeedGenerator(): void
 	{
-		$xml = (new RssFeedGenerator())->generate(
+		$xml = new RssFeedGenerator()->generate(
 			'Feed',
 			'https://acme.example/',
 			'https://acme.example/feed.xml',

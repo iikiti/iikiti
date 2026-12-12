@@ -60,9 +60,9 @@ final class AtomFeedGenerator
 			$writer->startElement('link');
 			$writer->writeAttribute('href', $entry['link']);
 			$writer->endElement();
-			$dt = isset($entry['updated'])
-				? ($entry['updated'] instanceof \DateTimeInterface ? $entry['updated'] : new \DateTimeImmutable($entry['updated']))
-				: new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+			$dt = isset($entry['updated']) ?
+				($entry['updated'] instanceof \DateTimeInterface ? $entry['updated'] : new \DateTimeImmutable($entry['updated'])) :
+				new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 			$writer->writeElement('updated', $dt->format(\DateTimeInterface::ATOM));
 			if (isset($entry['summary']) && '' !== $entry['summary']) {
 				$writer->writeElement('summary', $entry['summary']);

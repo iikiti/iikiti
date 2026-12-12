@@ -60,7 +60,7 @@ final class DynamicVariableResolver implements ResetInterface
 		$found = [];
 		foreach ($matches as $match) {
 			$fullKey = $match[1];
-			$format = isset($match[2]) ? $match[2] : null;
+			$format = $match[2] ?? null;
 			$dotPos = strpos($fullKey, '.');
 			if (false === $dotPos || $dotPos < 1 || $dotPos >= strlen($fullKey) - 1) {
 				continue;
@@ -237,7 +237,7 @@ final class DynamicVariableResolver implements ResetInterface
 			self::TOKEN_PATTERN,
 			function (array $match) use ($siteKey, $allowHtml, $editorMode): string {
 				$fullKey = $match[1];
-				$format = isset($match[2]) ? $match[2] : null;
+				$format = $match[2] ?? null;
 				$tokenBody = null !== $format ? $fullKey.'|'.$format : $fullKey;
 
 				if (!array_key_exists($tokenBody, $this->resolvedValues[$siteKey] ?? [])) {

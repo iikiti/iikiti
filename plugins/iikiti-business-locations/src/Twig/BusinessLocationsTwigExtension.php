@@ -45,9 +45,9 @@ final class BusinessLocationsTwigExtension extends AbstractExtension
 			return '';
 		}
 
-		$token = '' !== $cleanFmt && 'plain' !== $cleanFmt
-			? '{{'.$ns.'.'.$cleanSlug.'.'.$cleanField.'|'.$cleanFmt.'}}'
-			: '{{'.$ns.'.'.$cleanSlug.'.'.$cleanField.'}}';
+		$token = '' !== $cleanFmt && 'plain' !== $cleanFmt ?
+			'{{'.$ns.'.'.$cleanSlug.'.'.$cleanField.'|'.$cleanFmt.'}}' :
+			'{{'.$ns.'.'.$cleanSlug.'.'.$cleanField.'}}';
 
 		$site = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
 
@@ -63,9 +63,9 @@ final class BusinessLocationsTwigExtension extends AbstractExtension
 			return null;
 		}
 		$clean = strtolower(trim($slug));
-		$loc = '' === $clean || 'primary' === $clean
-			? $this->locations->findPrimaryForSite($siteId)
-			: $this->locations->findBySlugForSite($siteId, $clean);
+		$loc = '' === $clean || 'primary' === $clean ?
+			$this->locations->findPrimaryForSite($siteId) :
+			$this->locations->findBySlugForSite($siteId, $clean);
 
 		return $loc?->toArray();
 	}

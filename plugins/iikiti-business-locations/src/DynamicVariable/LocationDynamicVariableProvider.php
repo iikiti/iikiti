@@ -143,9 +143,9 @@ final readonly class LocationDynamicVariableProvider implements DynamicVariableP
 		}
 
 		return match ($field) {
-			'name' => 'microdata' === $fmt
-				? ['<span itemprop="name">'.htmlspecialchars($loc->getLocationName(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</span>', true]
-				: [$loc->getLocationName(), false],
+			'name' => 'microdata' === $fmt ?
+				['<span itemprop="name">'.htmlspecialchars($loc->getLocationName(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</span>', true] :
+				[$loc->getLocationName(), false],
 			'website' => [$loc->getWebsiteUrl(), false],
 			'phone' => BusinessLocationDynamicVariableProvider::formatPhone($loc->getPrimaryPhone(), $fmt),
 			'email' => BusinessLocationDynamicVariableProvider::formatEmail($loc->getPrimaryEmail(), $fmt),
