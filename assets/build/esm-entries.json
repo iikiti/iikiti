@@ -199,5 +199,10 @@
 		"entry": "./plugins/iikiti-feeds/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-feeds/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-design-tokens/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-design-tokens/public/dist",
+		"filename": "admin.js"
 	}
 ]

@@ -1,0 +1,15 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\DesignTokens\:
+        resource: '../src/'
+        exclude:
+            - '../src/DesignTokensBundle.php'
+            - '../src/Entity/'
+            - '../src/Model/'
+
+    iikiti\Extension\DesignTokens\Web\DesignTokensPageRenderContributor:
+        tags:
+            - { name: 'iikiti.cms.page_render_contributor', priority: -50 }

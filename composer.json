@@ -141,6 +141,7 @@
             "iikiti\\Extension\\IconsLucide\\": "plugins/iikiti-icons-lucide/src/",
             "iikiti\\Extension\\Embeds\\": "plugins/iikiti-embeds/src/",
             "iikiti\\Extension\\CustomCss\\": "plugins/iikiti-custom-css/src/",
+            "iikiti\\Extension\\DesignTokens\\": "plugins/iikiti-design-tokens/src/",
             "iikiti\\Extension\\Forms\\": "plugins/iikiti-forms/src/",
             "iikiti\\Extension\\Captcha\\": "plugins/iikiti-captcha/src/",
             "iikiti\\Extension\\SpamAkismet\\": "plugins/iikiti-spam-akismet/src/",
