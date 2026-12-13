@@ -608,9 +608,12 @@ final readonly class PublicPageApiProxy
 			return ['token' => $guestToken, 'from_session_cache' => false];
 		}
 		if (!$forceRefresh) {
-			$cachedToken = $this->sessionTokens->cachedTokenFor($request, $siteHost);
-			if (null !== $cachedToken) {
-				return ['token' => $cachedToken, 'from_session_cache' => true];
+			$cached = $this->sessionTokens->resolveCachedToken($request, $siteHost);
+			if ($cached['hit']) {
+				return [
+					'token' => null !== $cached['token'] ? $cached['token'] : $guestToken,
+					'from_session_cache' => null !== $cached['token'],
+				];
 			}
 		}
 

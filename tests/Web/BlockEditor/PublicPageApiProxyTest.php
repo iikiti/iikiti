@@ -482,6 +482,91 @@ final class PublicPageApiProxyTest extends TestCase
 		self::assertStringContainsString('token=user-token-2', (string) $third->getContent());
 	}
 
+	public function testCachesAnonymous401SessionTokenLookupAndBypassesOnAuthOrCookieRotation(): void
+	{
+		/** @var array<string,mixed> $sessionData */
+		$sessionData = [];
+		$session = self::createStub(SessionInterface::class);
+		$session->method('getName')->willReturn('APPSESSID');
+		$session->method('get')->willReturnCallback(static function (string $key, mixed $default = null) use (&$sessionData): mixed {
+			return $sessionData[$key] ?? $default;
+		});
+		$session->method('has')->willReturnCallback(static function (string $key) use (&$sessionData): bool {
+			return array_key_exists($key, $sessionData);
+		});
+		$session->method('set')->willReturnCallback(static function (string $key, mixed $value) use (&$sessionData): void {
+			$sessionData[$key] = $value;
+		});
+		$session->method('remove')->willReturnCallback(static function (string $key) use (&$sessionData): mixed {
+			$old = $sessionData[$key] ?? null;
+			unset($sessionData[$key]);
+
+			return $old;
+		});
+
+		$state = new class {
+			public bool $authenticated = false;
+			public int $tokenExchanges = 0;
+		};
+		$client = new MockHttpClient(static function (string $method, string $url, array $options) use ($state): MockResponse {
+			$path = (string) parse_url($url, PHP_URL_PATH);
+			if ('/api/auth/session-token' === $path) {
+				++$state->tokenExchanges;
+				if (!$state->authenticated) {
+					return new MockResponse('{"message":"unauthenticated"}', ['http_code' => 401]);
+				}
+
+				return new MockResponse(json_encode(['token' => 'user-token-'.$state->tokenExchanges], JSON_THROW_ON_ERROR));
+			}
+			$token = self::header($options['headers'], 'X-AUTH-TOKEN');
+			if (str_ends_with($path, '/manifest')) {
+				return new MockResponse(self::manifest());
+			}
+
+			return new MockResponse(self::fragment('<p>token='.$token.'</p>'));
+		});
+		$api = new BusinessApiClient($client, 'https://api.example.test', 'test');
+		$proxy = new PublicPageApiProxy(
+			$api,
+			new ApiSessionTokenProvider($api),
+			new FiberTaskRunner($client),
+			new GuestApiTokenManager('test-secret'),
+		);
+
+		$request = Request::create('https://www.example.test/');
+		$request->setSession($session);
+		$request->cookies->set('APPSESSID', 'anon-1');
+
+		// 1st request exchanges session token -> 401 -> caches anonymous verdict and uses guest token.
+		$first = $proxy->home($request);
+		self::assertSame(200, $first->getStatusCode());
+		self::assertSame(1, $state->tokenExchanges);
+		self::assertStringContainsString('token=guest2.', (string) $first->getContent());
+
+		// 2nd request with same anonymous cookie skips /api/auth/session-token completely.
+		$second = $proxy->home($request);
+		self::assertSame(200, $second->getStatusCode());
+		self::assertSame(1, $state->tokenExchanges);
+		self::assertStringContainsString('token=guest2.', (string) $second->getContent());
+
+		// 3rd request: if _security_main appears in session (even with same cookie), bypass negative cache.
+		$state->authenticated = true;
+		$sessionData['_security_main'] = 'serialized-token';
+		$third = $proxy->home($request);
+		self::assertSame(200, $third->getStatusCode());
+		self::assertSame(2, $state->tokenExchanges);
+		self::assertStringContainsString('token=user-token-2', (string) $third->getContent());
+
+		// 4th request: rotated cookie misses previous cookie's cache entry.
+		unset($sessionData['_security_main']);
+		$state->authenticated = false;
+		$request->cookies->set('APPSESSID', 'anon-2');
+		$fourth = $proxy->home($request);
+		self::assertSame(200, $fourth->getStatusCode());
+		self::assertSame(3, $state->tokenExchanges);
+		self::assertStringContainsString('token=guest2.', (string) $fourth->getContent());
+	}
+
 	public function testRewritesInteractiveFormActionsToTheRemoteApiOrigin(): void
 	{
 		$client = new MockHttpClient(static function (string $method, string $url): MockResponse {
