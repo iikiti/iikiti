@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace iikiti\Tests\EcommerceAdyen;
+namespace iikiti\CMS\Tests\EcommerceAdyen;
 
 use iikiti\Extension\EcommerceAdyen\Gateway\AdyenSdkAdapter;
 use iikiti\Extension\EcommerceAdyen\Webhook\AdyenWebhookSignatureVerifier;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace iikiti\Tests\EcommerceSquare;
+namespace iikiti\CMS\Tests\EcommerceSquare;
 
 use iikiti\Extension\EcommerceSquare\Webhook\SquareWebhookSignatureVerifier;
 use PHPUnit\Framework\TestCase;

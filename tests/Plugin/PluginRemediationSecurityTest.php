@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace iikiti\Tests\Plugin;
+namespace iikiti\CMS\Tests\Plugin;
 
 use iikiti\CMS\Plugin\Composer\PluginComposerManager;
 use iikiti\CMS\Plugin\Composer\PluginComposerRunnerInterface;

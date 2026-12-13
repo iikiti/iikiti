@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace iikiti\Tests\EcommercePayPal;
+namespace iikiti\CMS\Tests\EcommercePayPal;
 
 use iikiti\Extension\EcommercePayPal\Webhook\PayPalCertFetcherInterface;
 use iikiti\Extension\EcommercePayPal\Webhook\PayPalWebhookSignatureVerifier;
