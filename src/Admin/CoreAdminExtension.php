@@ -50,6 +50,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 			AdminMenuItem::create('Plugins', '/plugins', 'puzzle', 40, [
 				AdminMenuItem::create('Installed', '/plugins'),
 				AdminMenuItem::create('Store', '/plugins/store'),
+				AdminMenuItem::create('Connectors', '/connectors'),
 			]),
 			AdminMenuItem::create('Search', '/search/indexes', 'search', 30, [
 				AdminMenuItem::create('Indexes', '/search/indexes'),
@@ -83,6 +84,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 	{
 		return [
 			new AdminScreen(path: '/dashboard', title: 'Dashboard', type: 'custom', component: 'Dashboard', description: 'System overview and quick actions'),
+			new AdminScreen(path: '/connectors', title: 'Connectors', type: 'custom', component: 'Connectors', description: 'Manage native CRM, chat, and accounting connector bindings and sync logs'),
 			new AdminScreen(path: '/users', title: 'Users', type: 'list', apiPath: '/admin/users', config: [
 				'columns' => [
 					['key' => 'id', 'label' => 'ID'],

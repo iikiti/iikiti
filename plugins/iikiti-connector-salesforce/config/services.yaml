@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\ConnectorSalesforce\:
+        resource: '../src/'
+        exclude:
+            - '../src/ConnectorSalesforceBundle.php'

@@ -76,6 +76,7 @@
 		Firewall: () => import('./routes/Firewall.svelte'),
 		OpsConsole: () => import('./routes/OpsConsole.svelte'),
 		SettingsCenter: () => import('./routes/SettingsCenter.svelte'),
+		Connectors: () => import('./routes/Connectors.svelte'),
 	};
 
 	// Match against the pathname only so dynamic-id screens (e.g.

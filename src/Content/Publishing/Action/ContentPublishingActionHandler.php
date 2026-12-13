@@ -107,7 +107,7 @@ final class ContentPublishingActionHandler
 		match ($actionKey) {
 			'core.content_publishing.submit_for_review' => $this->onSubmitForReview($subject, $state, $instance, $context, $targetPlace, $now),
 			'core.content_publishing.request_changes',
-			'core.content_publishing.return_to_draft' => $this->onReturnToDraft($subject, $state, $instance, $targetPlace),
+			'core.content_publishing.return_to_draft' => $this->onReturnToDraft($subject, $state, $instance, $targetPlace, $actionKey, $context),
 			'core.content_publishing.approve' => $this->onApprove($subject, $state, $instance, $context, $targetPlace, $now),
 			'core.content_publishing.schedule' => $this->onSchedule($subject, $state, $instance, $context, $targetPlace, $now),
 			'core.content_publishing.cancel_schedule' => $this->onCancelSchedule($subject, $state, $instance, $targetPlace),
@@ -170,6 +170,7 @@ final class ContentPublishingActionHandler
 		$instance->setContext($ctx);
 
 		$this->synchronizer->syncProjection($subject, $state, $instance);
+		$this->queuePublishingEvent(ContentPublishingEvents::SUBMITTED_FOR_REVIEW, $subject, $targetPlace, $revNumber, null, $context->actor?->getId(), false);
 	}
 
 	private function onReturnToDraft(
@@ -177,12 +178,17 @@ final class ContentPublishingActionHandler
 		\iikiti\CMS\Entity\Content\ContentPublishingState $state,
 		WorkflowInstance $instance,
 		string $targetPlace,
+		string $actionKey,
+		WorkflowActionContext $context,
 	): void {
 		$state->setLifecycleState($targetPlace);
 		$state->setPublishAt(null);
 		$state->setScheduledRevisionNumber(null);
 		$state->clearScheduleErrors();
 		$this->synchronizer->syncProjection($subject, $state, $instance);
+		if ('core.content_publishing.request_changes' === $actionKey) {
+			$this->queuePublishingEvent(ContentPublishingEvents::CHANGES_REQUESTED, $subject, $targetPlace, $state->getReviewRevisionNumber(), null, $context->actor?->getId(), false);
+		}
 	}
 
 	private function onApprove(
@@ -199,6 +205,7 @@ final class ContentPublishingActionHandler
 		$ctx['approved_at'] = $now->format(\DateTimeInterface::ATOM);
 		$instance->setContext($ctx);
 		$this->synchronizer->syncProjection($subject, $state, $instance);
+		$this->queuePublishingEvent(ContentPublishingEvents::APPROVED, $subject, $targetPlace, $state->getReviewRevisionNumber(), null, $context->actor?->getId(), false);
 	}
 
 	private function onSchedule(

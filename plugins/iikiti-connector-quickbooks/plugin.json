@@ -1,0 +1,31 @@
+{
+  "name": "iikiti QuickBooks Online Connector",
+  "slug": "iikiti-connector-quickbooks",
+  "namespace": "iikiti\\Extension\\ConnectorQuickBooks",
+  "bundle_class": "iikiti\\Extension\\ConnectorQuickBooks\\ConnectorQuickBooksBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "opt_in",
+  "scope": "site",
+  "edition": "standard",
+  "dependencies": {
+    "iikiti-ecommerce-core": "^1.0",
+    "iikiti-ecommerce-checkout": "^1.0"
+  },
+  "composer_require": {
+    "quickbooks/v3-php-sdk": "^6.4"
+  },
+  "description": "Bi-directional QuickBooks Online accounting connector (official Intuit QBO v3 PHP SDK) for e-commerce order, invoice, payment, and credit memo sync.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true
+  },
+  "privacy": {
+    "handles_personal_data": true,
+    "categories": ["necessary"],
+    "cookies": [],
+    "external_domains": ["appcenter.intuit.com", "oauth.platform.intuit.com", "quickbooks.api.intuit.com", "sandbox-quickbooks.api.intuit.com"],
+    "embed_providers": []
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "iikiti Microsoft Teams Connector",
+  "slug": "iikiti-connector-teams",
+  "namespace": "iikiti\\Extension\\ConnectorTeams",
+  "bundle_class": "iikiti\\Extension\\ConnectorTeams\\ConnectorTeamsBundle",
+  "version": "1.0.0",
+  "iikiti_version": "^1.0",
+  "activation_mode": "opt_in",
+  "scope": "site",
+  "edition": "standard",
+  "description": "Native Microsoft Teams connector (Microsoft Graph OAuth 2.0 SDK & Incoming Webhook Adaptive Cards) for editorial approval and form submission alerts.",
+  "authors": [{ "name": "iikiti" }],
+  "license": "MIT",
+  "capabilities": {
+    "services": true
+  },
+  "privacy": {
+    "handles_personal_data": true,
+    "categories": ["necessary"],
+    "cookies": [],
+    "external_domains": ["login.microsoftonline.com", "graph.microsoft.com", "webhook.office.com", "logic.azure.com"],
+    "embed_providers": []
+  }
+}

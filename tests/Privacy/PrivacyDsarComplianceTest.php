@@ -31,6 +31,8 @@ final class PrivacyDsarComplianceTest extends TestCase
 		'iikiti-forms-analytics',
 		'iikiti-forms-constant-contact',
 		'iikiti-forms-zapier',
+		'iikiti-connector-slack',
+		'iikiti-connector-teams',
 	];
 
 	public function testPersonalDataPluginsProvideDataSubjectContributors(): void

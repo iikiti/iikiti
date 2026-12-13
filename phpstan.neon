@@ -54,10 +54,20 @@ parameters:
 		- plugins/iikiti-ecommerce-paypal/src
 		- plugins/iikiti-ecommerce-adyen/src
 		- plugins/iikiti-ecommerce-square/src
+		- plugins/iikiti-connector-slack/src
+		- plugins/iikiti-connector-teams/src
+		- plugins/iikiti-connector-hubspot/src
+		- plugins/iikiti-connector-salesforce/src
+		- plugins/iikiti-connector-quickbooks/src
+		- plugins/iikiti-connector-xero/src
 	excludePaths:
 		- plugins/iikiti-ecommerce-paypal/src/Gateway/PayPalSdkAdapter.php
 		- plugins/iikiti-ecommerce-adyen/src/Gateway/AdyenSdkAdapter.php
 		- plugins/iikiti-ecommerce-square/src/Gateway/SquareSdkAdapter.php
+		- plugins/iikiti-connector-teams/src/Client/TeamsGraphSdkAdapter.php
+		- plugins/iikiti-connector-hubspot/src/Client/HubSpotSdkAdapter.php
+		- plugins/iikiti-connector-quickbooks/src/Client/QuickBooksSdkAdapter.php
+		- plugins/iikiti-connector-xero/src/Client/XeroSdkAdapter.php
 		- plugins/iikiti-sso-oidc/src/Service/SamlClientService.php
 		- plugins/iikiti-sso-oidc/src/Service/OidcClientService.php
 		- plugins/iikiti-custom-css/src/Css/CustomCssCompiler.php

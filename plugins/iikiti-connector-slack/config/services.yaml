@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\ConnectorSlack\:
+        resource: '../src/'
+        exclude:
+            - '../src/ConnectorSlackBundle.php'

@@ -10,6 +10,7 @@ use iikiti\CMS\ConnectedAccounts\Analytics\ConnectedAccountAnalyticsSyncService;
 use iikiti\CMS\ConnectedAccounts\ConnectedAccountProviderRegistry;
 use iikiti\CMS\ConnectedAccounts\ConnectedAccountTokenManager;
 use iikiti\CMS\ConnectedAccounts\ConnectedAccountUsageTracker;
+use iikiti\CMS\ConnectedAccounts\ManualCredentialValidatingProviderInterface;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\ConnectedAccountSiteLink;
 use iikiti\CMS\Entity\Object\ConnectedAccount;
@@ -120,6 +121,18 @@ final class ConnectedAccountAdminController extends AppController
 			return $this->json(['error' => 'Account label is required.'], Response::HTTP_BAD_REQUEST);
 		}
 
+		$apiKey = is_string($payload['apiKey'] ?? null) ? trim($payload['apiKey']) : '';
+		if ('' !== $apiKey) {
+			$provider = $this->providers->get($providerKey);
+			if ($provider instanceof ManualCredentialValidatingProviderInterface) {
+				try {
+					$provider->validateManualCredential($apiKey);
+				} catch (\InvalidArgumentException $e) {
+					return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+				}
+			}
+		}
+
 		$user = $this->getUser();
 		$account = new ConnectedAccount()->
 			setProvider($providerKey)->
@@ -133,8 +146,8 @@ final class ConnectedAccountAdminController extends AppController
 		$this->entityManager->persist($account);
 		$this->entityManager->flush();
 
-		if (is_string($payload['apiKey'] ?? null) && '' !== trim($payload['apiKey'])) {
-			$this->tokenManager->storeApiKey($account, trim($payload['apiKey']));
+		if ('' !== $apiKey) {
+			$this->tokenManager->storeApiKey($account, $apiKey, preserveManualStatus: true);
 		}
 
 		$this->auditRecorder->record(sprintf('Created manual connected account "%s" (%s)', $label, $providerKey), 'connected_account_created', 'connected_account', (int) $account->getId(), null, null, ['provider' => $providerKey, 'mode' => 'manual']);
@@ -219,11 +232,27 @@ final class ConnectedAccountAdminController extends AppController
 			return $this->json(['error' => 'OAuth state does not match the initiating administrator.'], Response::HTTP_FORBIDDEN);
 		}
 
+		$oauthClientConfig = [];
+		if (is_string($payload['realmId'] ?? null) && '' !== trim($payload['realmId'])) {
+			$realmId = trim($payload['realmId']);
+			if (1 !== preg_match('/^[0-9]{1,32}$/D', $realmId)) {
+				return $this->json(['error' => 'Invalid realmId format.'], Response::HTTP_BAD_REQUEST);
+			}
+			$oauthClientConfig['callback_realmId'] = $realmId;
+		}
+		if (is_string($payload['tenant'] ?? null) && '' !== trim($payload['tenant'])) {
+			$tenant = trim($payload['tenant']);
+			if (1 !== preg_match('/^(?:common|organizations|consumers|[0-9a-fA-F-]{36}|[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+)$/D', $tenant)) {
+				return $this->json(['error' => 'Invalid tenant format.'], Response::HTTP_BAD_REQUEST);
+			}
+			$oauthClientConfig['callback_tenant'] = $tenant;
+		}
+
 		$tokens = $this->providers->get($provider)->exchangeCode(
 			$code,
 			(string) ($stored['codeVerifier'] ?? ''),
 			(string) ($stored['redirectUri'] ?? ''),
-			[],
+			$oauthClientConfig,
 		);
 
 		$existing = null !== $tokens->externalId ?

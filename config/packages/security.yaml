@@ -102,6 +102,7 @@ security:
         - { path: ^/api/comments(?:/|$), roles: PUBLIC_ACCESS }
         - { path: ^/api/communications/(?:webhooks/|subscribe$), roles: PUBLIC_ACCESS }
         - { path: ^/api/ecommerce/webhooks/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/connectors/webhooks/, roles: PUBLIC_ACCESS }
         - { path: ^/api/ecommerce/v1/account(?:/|$), roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/ecommerce/v1/, roles: PUBLIC_ACCESS }
         - { path: ^/api/mcp$, roles: IS_AUTHENTICATED_FULLY }

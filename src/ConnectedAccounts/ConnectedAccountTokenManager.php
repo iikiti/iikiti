@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\ConnectedAccounts;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Connectors\ConnectorErrorSanitizer;
 use iikiti\CMS\Entity\Object\ConnectedAccount;
 use iikiti\CMS\Secrets\SecretsApi;
 use Symfony\Component\Lock\LockFactory;
@@ -34,13 +35,18 @@ final readonly class ConnectedAccountTokenManager
 		if ([] !== $tokens->scopes) {
 			$account->setScopes($tokens->scopes);
 		}
+		if ([] !== $tokens->metadata) {
+			$account->setMetadata(array_merge($account->getMetadata(), $tokens->metadata));
+		}
 		$this->entityManager->flush();
 	}
 
-	public function storeApiKey(ConnectedAccount $account, string $apiKey): void
+	public function storeApiKey(ConnectedAccount $account, string $apiKey, bool $preserveManualStatus = false): void
 	{
 		$this->secretsApi->set($account, ConnectedAccount::SECRET_API_KEY, $apiKey);
-		$account->setStatus(ConnectedAccount::STATUS_CONNECTED);
+		if (!$preserveManualStatus) {
+			$account->setStatus(ConnectedAccount::STATUS_CONNECTED);
+		}
 		$this->entityManager->flush();
 	}
 
@@ -88,7 +94,7 @@ final readonly class ConnectedAccountTokenManager
 			if (ConnectedAccount::STATUS_EXPIRED !== $account->getStatus()) {
 				$account->setStatus(ConnectedAccount::STATUS_ERROR);
 			}
-			$account->setMetadata(array_merge($account->getMetadata(), ['lastError' => mb_substr($exception->getMessage(), 0, 255)]));
+			$account->setMetadata(array_merge($account->getMetadata(), ['lastError' => ConnectorErrorSanitizer::sanitize($exception->getMessage(), 'Token refresh failed.')]));
 			$this->entityManager->flush();
 			throw $exception;
 		} finally {

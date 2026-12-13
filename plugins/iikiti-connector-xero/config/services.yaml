@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\ConnectorXero\:
+        resource: '../src/'
+        exclude:
+            - '../src/ConnectorXeroBundle.php'
