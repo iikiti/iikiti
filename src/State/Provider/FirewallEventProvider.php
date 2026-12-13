@@ -11,6 +11,7 @@ use iikiti\CMS\Audit\EventSubscriber\FirewallSecurityAuditSubscriber;
 use iikiti\CMS\Entity\AuditLogEntry;
 use iikiti\CMS\Repository\AuditLogEntryRepository;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 
 /**
@@ -25,13 +26,16 @@ final readonly class FirewallEventProvider implements ProviderInterface
 	private const MAX_RESULTS = 100;
 	private const SCAN_LIMIT = 500;
 
-	public function __construct(private AuditLogEntryRepository $entries)
-	{
+	public function __construct(
+		private AuditLogEntryRepository $entries,
+		private ?FirewallAdminScopeGuard $scopeGuard = null,
+	) {
 	}
 
 	/** @return list<FirewallEventResource> */
 	public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
 	{
+		($this->scopeGuard ?? new FirewallAdminScopeGuard())->assertScopeAccess($uriVariables);
 		$siteFilter = array_key_exists('siteId', $uriVariables) ?
 			(string) FirewallSiteScope::assertCurrent($uriVariables)->getId() :
 			null;

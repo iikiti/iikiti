@@ -12,6 +12,7 @@ use iikiti\CMS\Entity\Object\FirewallIpRule;
 use iikiti\CMS\Security\Firewall\Admin\FirewallIpRuleService;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use iikiti\CMS\State\Mapper\FirewallIpRuleMapper;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -22,12 +23,14 @@ final readonly class FirewallIpRuleProvider implements ProviderInterface
 	public function __construct(
 		private FirewallIpRuleService $rules,
 		private FirewallIpRuleMapper $mapper,
+		private ?FirewallAdminScopeGuard $scopeGuard = null,
 	) {
 	}
 
 	/** @return FirewallIpRuleResource|list<FirewallIpRuleResource> */
 	public function provide(Operation $operation, array $uriVariables = [], array $context = []): FirewallIpRuleResource|array
 	{
+		($this->scopeGuard ?? new FirewallAdminScopeGuard())->assertScopeAccess($uriVariables);
 		$siteId = $this->scopeFor($uriVariables);
 
 		if ($operation instanceof GetCollection) {

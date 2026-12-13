@@ -13,6 +13,7 @@ use iikiti\CMS\Entity\Object\FirewallTrustedAutomation;
 use iikiti\CMS\Repository\Object\FirewallTrustedAutomationRepository;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use iikiti\CMS\Security\Firewall\Bot\FirewallAutomationSecretCipher;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use iikiti\CMS\Security\SudoModeGuard;
 use iikiti\CMS\State\Mapper\FirewallTrustedAutomationMapper;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
@@ -40,11 +41,13 @@ final readonly class FirewallTrustedAutomationProcessor implements ProcessorInte
 		private EntityManagerInterface $entityManager,
 		private AuditRecorder $audit,
 		private ?SudoModeGuard $sudoMode = null,
+		private ?FirewallAdminScopeGuard $scopeGuard = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): FirewallTrustedAutomationResource
 	{
+		($this->scopeGuard ?? new FirewallAdminScopeGuard())->assertScopeAccess($uriVariables);
 		$this->sudoMode?->requireRecentAuthentication();
 
 		$siteId = array_key_exists('siteId', $uriVariables) ?

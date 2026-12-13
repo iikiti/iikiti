@@ -227,19 +227,27 @@ final readonly class SiteEdgeCacheController
 
 		$rawUrls = $payload['urls'] ?? [];
 		if (is_array($rawUrls) && [] !== $rawUrls) {
-			$allowedHost = strtolower($request->getHost());
+			$configuredDomain = $site->getProperties()->get(Site::DOMAIN_PROPERTY_KEY)?->getValue();
+			$allowedHost = is_string($configuredDomain) && '' !== trim($configuredDomain) ?
+				strtolower(trim($configuredDomain)) :
+				strtolower($request->getHost());
 			$urls = [];
 			foreach ($rawUrls as $url) {
 				if (!is_string($url) || '' === trim($url)) {
 					continue;
 				}
-				$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, ['https', 'http']);
+				$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, ['https', 'http'], allowCredentials: false, allowFragment: false);
 				if (null === $parsed) {
 					throw new BadRequestHttpException('Purge URLs must be valid HTTP(S) URLs.');
 				}
+				$port = $parsed->getPort();
+				$expectedPort = 'https' === $parsed->getScheme() ? 443 : 80;
+				if (null !== $port && $port !== $expectedPort) {
+					throw new BadRequestHttpException('Purge URLs must use the standard HTTP(S) port.');
+				}
 				$host = strtolower((string) $parsed->getAsciiHost());
 				if ('' === $host || $host !== $allowedHost) {
-					throw new BadRequestHttpException('Purge URLs must match the current site host.');
+					throw new BadRequestHttpException('Purge URLs must match the configured site host.');
 				}
 				$urls[] = trim($url);
 			}

@@ -12,6 +12,7 @@ use iikiti\CMS\Repository\FirewallIpBanRepository;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use iikiti\CMS\Security\Firewall\Dos\FirewallAutoBanManager;
 use iikiti\CMS\Security\SudoModeGuard;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -24,11 +25,13 @@ final readonly class FirewallIpBanDeleteProcessor implements ProcessorInterface
 		private FirewallAutoBanManager $autoBans,
 		private AuditRecorder $audit,
 		private ?SudoModeGuard $sudoMode = null,
+		private ?FirewallAdminScopeGuard $scopeGuard = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): null
 	{
+		($this->scopeGuard ?? new FirewallAdminScopeGuard())->assertScopeAccess($uriVariables);
 		$this->sudoMode?->requireRecentAuthentication();
 
 		// Site routes may only remove bans in the request-host site's scope, never another site's.

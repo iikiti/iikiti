@@ -367,10 +367,24 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 		);
 		self::assertSame(Response::HTTP_CONFLICT, $conflict->getStatusCode());
 
+		$admin = self::createStub(\iikiti\CMS\Entity\Object\User::class);
+		$admin->method('getGlobalRoles')->willReturn([new \iikiti\CMS\Enum\EnumCase('SUPER_ADMIN', 'ROLE_SUPER_ADMIN')]);
+		$securityStub = self::createStub(\Symfony\Bundle\SecurityBundle\Security::class);
+		$securityStub->method('getUser')->willReturn($admin);
+		$scopeGuard = new \iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard(
+			$securityStub,
+			new \iikiti\CMS\Security\SiteAccessPolicy(
+				self::createStub(\iikiti\CMS\Repository\Object\SiteRepository::class),
+				new \Symfony\Component\Security\Core\Role\RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]),
+			),
+		);
+
 		$processor = new FirewallRulePackActivationProcessor(
 			self::getService(FirewallRulePackStore::class),
 			null,
 			$contendedFactory,
+			null,
+			$scopeGuard,
 		);
 		$this->expectException(ConflictHttpException::class);
 		$processor->process(new FirewallRulePackActivationResource(key: 'core-owasp', version: '1.0.0'), new ApiPost(), ['key' => 'core-owasp']);

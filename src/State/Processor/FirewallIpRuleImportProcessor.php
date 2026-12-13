@@ -12,6 +12,7 @@ use iikiti\CMS\ApiResource\Output\FirewallIpRuleImportOutput;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\FirewallIpRule;
 use iikiti\CMS\Security\Firewall\Admin\FirewallIpRuleService;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use iikiti\CMS\Security\SudoModeGuard;
 use iikiti\CMS\State\Mapper\FirewallIpRuleMapper;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
@@ -26,11 +27,13 @@ final readonly class FirewallIpRuleImportProcessor implements ProcessorInterface
 		private FirewallIpRuleMapper $mapper,
 		private AuditRecorder $audit,
 		private ?SudoModeGuard $sudoMode = null,
+		private ?FirewallAdminScopeGuard $scopeGuard = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): FirewallIpRuleImportOutput
 	{
+		($this->scopeGuard ?? new FirewallAdminScopeGuard())->assertScopeAccess($uriVariables);
 		$this->sudoMode?->requireRecentAuthentication();
 
 		if ([] === $data->items) {

@@ -12,19 +12,23 @@ use iikiti\CMS\Entity\FirewallIpBan;
 use iikiti\CMS\Repository\FirewallIpBanRepository;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProviderInterface<FirewallIpBanResource> */
 #[AutoconfigureTag('api_platform.state_provider')]
 final readonly class FirewallIpBanProvider implements ProviderInterface
 {
-	public function __construct(private FirewallIpBanRepository $bans)
-	{
+	public function __construct(
+		private FirewallIpBanRepository $bans,
+		private ?FirewallAdminScopeGuard $scopeGuard = null,
+	) {
 	}
 
 	/** @return FirewallIpBanResource|list<FirewallIpBanResource> */
 	public function provide(Operation $operation, array $uriVariables = [], array $context = []): FirewallIpBanResource|array
 	{
+		($this->scopeGuard ?? new FirewallAdminScopeGuard())->assertScopeAccess($uriVariables);
 		$siteId = array_key_exists('siteId', $uriVariables) ?
 			FirewallSiteScope::assertCurrent($uriVariables)->getId() :
 			null;

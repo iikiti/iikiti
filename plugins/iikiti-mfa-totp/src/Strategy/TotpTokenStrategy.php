@@ -10,6 +10,8 @@ use iikiti\CMS\Authentication\Strategy\AbstractOtpTokenStrategy;
 use OTPHP\OTPInterface;
 use OTPHP\TOTP;
 use OTPHP\TOTPInterface;
+use Psr\Cache\CacheItemPoolInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 
 /**
@@ -17,6 +19,13 @@ use Symfony\Component\Security\Core\Exception\AuthenticationException;
  */
 class TotpTokenStrategy extends AbstractOtpTokenStrategy
 {
+	private const int REPLAY_TTL_SECONDS = 90;
+
+	public function __construct(
+		#[Autowire(service: 'cache.app')]
+		private readonly ?CacheItemPoolInterface $cache = null,
+	) {
+	}
 	/**
 	 * @return ChallengeInterface<TOTPInterface>
 	 */
@@ -59,8 +68,24 @@ class TotpTokenStrategy extends AbstractOtpTokenStrategy
 		}
 
 		$errors = [];
-		if (false === $otp->verify($userInput)) {
+		$normalizedInput = trim($userInput);
+		if ('' === $normalizedInput || false === $otp->verify($normalizedInput)) {
 			$errors[] = new AuthenticationException('Challenge is incorrect.');
+
+			return $errors;
+		}
+
+		if (null !== $this->cache) {
+			$replayKey = 'iikiti_totp_used_'.hash_hmac('sha256', $normalizedInput, $otp->getSecret());
+			$item = $this->cache->getItem($replayKey);
+			if ($item->isHit()) {
+				$errors[] = new AuthenticationException('Challenge has already been used.');
+
+				return $errors;
+			}
+			$item->set(true);
+			$item->expiresAfter(self::REPLAY_TTL_SECONDS);
+			$this->cache->save($item);
 		}
 
 		return $errors;

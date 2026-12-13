@@ -12,6 +12,7 @@ use iikiti\CMS\Entity\Object\FirewallTrustedAutomation;
 use iikiti\CMS\Repository\Object\FirewallTrustedAutomationRepository;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use iikiti\CMS\Security\SudoModeGuard;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -24,11 +25,13 @@ final readonly class FirewallTrustedAutomationDeleteProcessor implements Process
 		private EntityManagerInterface $entityManager,
 		private AuditRecorder $audit,
 		private ?SudoModeGuard $sudoMode = null,
+		private ?FirewallAdminScopeGuard $scopeGuard = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): null
 	{
+		($this->scopeGuard ?? new FirewallAdminScopeGuard())->assertScopeAccess($uriVariables);
 		$this->sudoMode?->requireRecentAuthentication();
 
 		$siteId = array_key_exists('siteId', $uriVariables) ?

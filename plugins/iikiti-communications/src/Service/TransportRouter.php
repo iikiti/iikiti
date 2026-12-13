@@ -172,7 +172,7 @@ final class TransportRouter implements ResetInterface
 					throw new \InvalidArgumentException('SMTP host could not be resolved.');
 				}
 				foreach ($resolvedIps as $ip) {
-					if (false === filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+					if (self::isPrivateOrReservedIp($ip)) {
 						throw new \InvalidArgumentException('SMTP host resolves to a private or reserved IP address.');
 					}
 				}
@@ -202,10 +202,26 @@ final class TransportRouter implements ResetInterface
 			return true;
 		}
 		if (false !== filter_var($lower, FILTER_VALIDATE_IP)) {
-			return false === filter_var($lower, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+			return self::isPrivateOrReservedIp($lower);
 		}
 
 		return false;
+	}
+
+	private static function isPrivateOrReservedIp(string $ip): bool
+	{
+		$normalized = strtolower(trim($ip, '[]'));
+		if (str_starts_with($normalized, '::ffff:')) {
+			$mapped = substr($normalized, 7);
+			if (false !== filter_var($mapped, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+				$normalized = $mapped;
+			}
+		}
+		if (false === filter_var($normalized, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+			return true;
+		}
+
+		return \Symfony\Component\HttpFoundation\IpUtils::checkIp($normalized, ['100.64.0.0/10', ...\Symfony\Component\HttpFoundation\IpUtils::PRIVATE_SUBNETS]);
 	}
 
 	/**

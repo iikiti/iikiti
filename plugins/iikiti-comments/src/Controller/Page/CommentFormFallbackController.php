@@ -85,7 +85,7 @@ final class CommentFormFallbackController extends AppController
 	private function sanitizeRelativeRedirect(string $candidate): string
 	{
 		$trimmed = trim($candidate);
-		if ('' === $trimmed || !str_starts_with($trimmed, '/') || str_starts_with($trimmed, '//') || str_contains($trimmed, '\\')) {
+		if ('' === $trimmed || !\iikiti\CMS\Url\UriHelper::isSafeInternalPath($trimmed)) {
 			return '/';
 		}
 

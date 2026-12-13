@@ -8,6 +8,7 @@ use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\IconSetEntity;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Security\PermissionChecker;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Web\Icon\IconSetManager;
 use iikiti\CMS\Web\Icon\SvgRejectedException;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -41,9 +42,9 @@ final class IconSetController extends AppController
 	}
 
 	#[Route('', name: 'create', methods: ['POST'])]
-	public function create(Request $request, IconSetManager $manager, PermissionChecker $permissionChecker): JsonResponse
+	public function create(Request $request, IconSetManager $manager, PermissionChecker $permissionChecker, ?SiteAccessPolicy $siteAccessPolicy = null): JsonResponse
 	{
-		if (!$this->canWrite($permissionChecker)) {
+		if (!$this->canWrite($permissionChecker, $siteAccessPolicy)) {
 			return $this->forbidden();
 		}
 
@@ -79,9 +80,9 @@ final class IconSetController extends AppController
 	}
 
 	#[Route('/{slug}', name: 'delete', methods: ['DELETE'])]
-	public function delete(string $slug, IconSetManager $manager, PermissionChecker $permissionChecker): JsonResponse
+	public function delete(string $slug, IconSetManager $manager, PermissionChecker $permissionChecker, ?SiteAccessPolicy $siteAccessPolicy = null): JsonResponse
 	{
-		if (!$this->canWrite($permissionChecker)) {
+		if (!$this->canWrite($permissionChecker, $siteAccessPolicy)) {
 			return $this->forbidden();
 		}
 
@@ -95,9 +96,9 @@ final class IconSetController extends AppController
 	}
 
 	#[Route('/{slug}/icons/{name}', name: 'put_icon', methods: ['PUT'])]
-	public function putIcon(string $slug, string $name, Request $request, IconSetManager $manager, PermissionChecker $permissionChecker): JsonResponse
+	public function putIcon(string $slug, string $name, Request $request, IconSetManager $manager, PermissionChecker $permissionChecker, ?SiteAccessPolicy $siteAccessPolicy = null): JsonResponse
 	{
-		if (!$this->canWrite($permissionChecker)) {
+		if (!$this->canWrite($permissionChecker, $siteAccessPolicy)) {
 			return $this->forbidden();
 		}
 
@@ -119,9 +120,9 @@ final class IconSetController extends AppController
 	}
 
 	#[Route('/{slug}/icons/{name}', name: 'delete_icon', methods: ['DELETE'])]
-	public function deleteIcon(string $slug, string $name, IconSetManager $manager, PermissionChecker $permissionChecker): JsonResponse
+	public function deleteIcon(string $slug, string $name, IconSetManager $manager, PermissionChecker $permissionChecker, ?SiteAccessPolicy $siteAccessPolicy = null): JsonResponse
 	{
-		if (!$this->canWrite($permissionChecker)) {
+		if (!$this->canWrite($permissionChecker, $siteAccessPolicy)) {
 			return $this->forbidden();
 		}
 
@@ -147,11 +148,18 @@ final class IconSetController extends AppController
 
 	private function canRead(PermissionChecker $permissionChecker): bool
 	{
-		return $this->canWrite($permissionChecker) || $this->hasPermission($permissionChecker, 'Page', 'write');
+		return $this->hasPermission($permissionChecker, 'Template', 'read') ||
+			$this->hasPermission($permissionChecker, 'Template', 'write') ||
+			$this->hasPermission($permissionChecker, 'Page', 'write');
 	}
 
-	private function canWrite(PermissionChecker $permissionChecker): bool
+	private function canWrite(PermissionChecker $permissionChecker, ?SiteAccessPolicy $siteAccessPolicy = null): bool
 	{
+		$user = $this->getUser();
+		if (!$user instanceof User || (null !== $siteAccessPolicy && !$siteAccessPolicy->isGlobalAdmin($user))) {
+			return false;
+		}
+
 		return $this->hasPermission($permissionChecker, 'Template', 'write');
 	}
 

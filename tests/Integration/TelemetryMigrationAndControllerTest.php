@@ -98,7 +98,15 @@ final class TelemetryMigrationAndControllerTest extends KernelTestCase
 			$manager,
 			new AnonymousReportBuilder($manager, new AttributeSanitizer()),
 		);
-		$controller = new TelemetryAdminApiController($api);
+		$admin = self::createStub(\iikiti\CMS\Entity\Object\User::class);
+		$admin->method('getGlobalRoles')->willReturn([new \iikiti\CMS\Enum\EnumCase('SUPER_ADMIN', 'ROLE_SUPER_ADMIN')]);
+		$security = self::createStub(\Symfony\Bundle\SecurityBundle\Security::class);
+		$security->method('getUser')->willReturn($admin);
+		$policy = new \iikiti\CMS\Security\SiteAccessPolicy(
+			self::createStub(\iikiti\CMS\Repository\Object\SiteRepository::class),
+			new \Symfony\Component\Security\Core\Role\RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]),
+		);
+		$controller = new TelemetryAdminApiController($api, $policy, $security);
 
 		self::assertSame(Response::HTTP_OK, $controller->status()->getStatusCode());
 		self::assertSame(Response::HTTP_OK, $controller->getSettings()->getStatusCode());

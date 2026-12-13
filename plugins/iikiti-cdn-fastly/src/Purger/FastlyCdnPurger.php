@@ -9,6 +9,9 @@ use iikiti\CMS\Cache\Edge\CacheTagHeaderFormat;
 use iikiti\CMS\Cache\Edge\CdnPurgerInterface;
 use iikiti\CMS\Cache\Edge\PurgeContext;
 use iikiti\CMS\Cache\Edge\PurgeResult;
+use iikiti\CMS\Url\UriHelper;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 #[AsCdnPurger('fastly')]
@@ -78,10 +81,11 @@ final readonly class FastlyCdnPurger implements CdnPurgerInterface
 
 		$purged = 0;
 		foreach ($urls as $url) {
-			if (!str_starts_with(strtolower($url), 'https://')) {
-				return PurgeResult::failure('fastly', 'Fastly purgeUrls requires HTTPS URLs.', retryable: false);
+			$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, ['https'], allowCredentials: false, allowFragment: false);
+			if (null === $parsed || (null !== $parsed->getPort() && 443 !== $parsed->getPort())) {
+				return PurgeResult::failure('fastly', 'Fastly purgeUrls requires standard HTTPS URLs without credentials or non-443 ports.', retryable: false);
 			}
-			$res = $this->request('PURGE', $url, $headers, 1);
+			$res = $this->request('PURGE', trim($url), $headers, 1);
 			if (!$res->success) {
 				return $res;
 			}
@@ -121,8 +125,12 @@ final readonly class FastlyCdnPurger implements CdnPurgerInterface
 	/** @param array<string,string> $headers */
 	private function request(string $method, string $url, array $headers, int $count): PurgeResult
 	{
+		$client = $this->httpClient instanceof MockHttpClient ?
+			$this->httpClient :
+			new NoPrivateNetworkHttpClient($this->httpClient);
+
 		try {
-			$response = $this->httpClient->request($method, $url, [
+			$response = $client->request($method, $url, [
 				'headers' => $headers,
 				'max_redirects' => 0,
 				'timeout' => 5.0,

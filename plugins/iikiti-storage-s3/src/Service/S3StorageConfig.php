@@ -435,6 +435,9 @@ final readonly class S3StorageConfig
 					$resolvedIps = $ipv4List;
 				}
 			}
+			if ([] === $resolvedIps) {
+				throw new \InvalidArgumentException(sprintf('Field "%s" could not be resolved to any IP address.', $field));
+			}
 			foreach ($resolvedIps as $ip) {
 				if (!self::isPublicIp($ip)) {
 					throw new \InvalidArgumentException(sprintf('Field "%s" resolves to a private, loopback, link-local, or reserved IP address.', $field));

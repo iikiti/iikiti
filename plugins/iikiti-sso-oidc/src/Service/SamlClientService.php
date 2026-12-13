@@ -39,12 +39,21 @@ class SamlClientService
 	) {
 	}
 
-	public function buildLoginRedirectUrl(SsoProvider $provider, string $acsUrl, string $metadataUrl, ?string $relayState = null): string
-	{
+	public const string COOKIE_HTTPS = '__Host-iikiti_saml_nonce';
+	public const string COOKIE_DEV = 'iikiti_saml_nonce';
+
+	public function buildLoginRedirectUrl(
+		SsoProvider $provider,
+		string $acsUrl,
+		string $metadataUrl,
+		?string $relayState = null,
+		bool $forceAuthn = false,
+		?string $correlationNonce = null,
+	): string {
 		$spPrivateKey = $this->loadSpPrivateKeyIfNeeded($provider, true);
 		try {
 			$auth = new Auth($this->buildSettings($provider, $acsUrl, $metadataUrl, $spPrivateKey));
-			$url = $auth->login($relayState ?? '/', [], false, false, true);
+			$url = $auth->login($relayState ?? '/', [], $forceAuthn, false, true);
 			$requestId = $auth->getLastRequestID();
 			if ('' === $url || '' === $requestId) {
 				throw new \RuntimeException('Failed to construct SAML AuthnRequest.');
@@ -55,6 +64,9 @@ class SamlClientService
 				'request_id' => $requestId,
 				'provider_id' => $provider->getId(),
 				'relay_state' => $relayState,
+				'force_authn' => $forceAuthn,
+				'reauth_requested_at' => $forceAuthn ? time() : null,
+				'nonce_hash' => null !== $correlationNonce && '' !== $correlationNonce ? hash('sha256', $correlationNonce) : null,
 				'expires_at' => time() + self::REQUEST_TTL_SECONDS,
 			]);
 			$item->expiresAfter(self::REQUEST_TTL_SECONDS);
@@ -86,6 +98,15 @@ class SamlClientService
 			($pending['expires_at'] ?? 0) < time() ||
 			($pending['provider_id'] ?? null) !== $provider->getId()) {
 			throw new \InvalidArgumentException('SAML InResponseTo does not match an active AuthnRequest.');
+		}
+
+		$expectedNonceHash = $pending['nonce_hash'] ?? null;
+		if (\is_string($expectedNonceHash) && '' !== $expectedNonceHash) {
+			$cookieName = $request->isSecure() ? self::COOKIE_HTTPS : self::COOKIE_DEV;
+			$cookieValue = $request->cookies->get($cookieName);
+			if (!\is_string($cookieValue) || '' === $cookieValue || !hash_equals($expectedNonceHash, hash('sha256', $cookieValue))) {
+				throw new \InvalidArgumentException('SAML login correlation cookie is missing or invalid.');
+			}
 		}
 
 		$spPrivateKey = $this->loadSpPrivateKeyIfNeeded($provider, false);

@@ -1134,6 +1134,15 @@ class PluginManager
 			throw new PluginException(sprintf('Could not open plugin package "%s".', $zipPath));
 		}
 
+		$maxEntries = 5000;
+		$maxUncompressedBytes = 100 * 1024 * 1024;
+		if ($zip->numFiles > $maxEntries) {
+			$zip->close();
+
+			throw new SecurityViolationException(sprintf('Plugin package exceeds maximum entry count (%d).', $maxEntries));
+		}
+
+		$totalBytes = 0;
 		for ($i = 0; $i < $zip->numFiles; ++$i) {
 			$name = $zip->getNameIndex($i);
 			if (false === $name) {
@@ -1146,6 +1155,23 @@ class PluginManager
 
 				throw new SecurityViolationException(sprintf('Plugin package contains an unsafe path "%s".', $name));
 			}
+
+			$opsys = 0;
+			$attr = 0;
+			if ($zip->getExternalAttributesIndex($i, $opsys, $attr) && \ZipArchive::OPSYS_UNIX === $opsys && 0o120000 === (($attr >> 16) & 0o170000)) {
+				$zip->close();
+
+				throw new SecurityViolationException(sprintf('Plugin package contains a disallowed symlink entry "%s".', $name));
+			}
+
+			$stat = $zip->statIndex($i);
+			$entrySize = is_array($stat) ? $stat['size'] : 0;
+			if ($entrySize < 0 || ($totalBytes + $entrySize) > $maxUncompressedBytes) {
+				$zip->close();
+
+				throw new SecurityViolationException('Plugin package exceeds maximum uncompressed size limit.');
+			}
+			$totalBytes += $entrySize;
 		}
 
 		if (true !== $zip->extractTo($targetDir)) {

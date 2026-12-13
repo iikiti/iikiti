@@ -10,6 +10,7 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Privacy\DataSubjectContributorRegistry;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Security\SudoModeGuard;
 use iikiti\Extension\PrivacyDsar\Entity\DsarRequest;
 use iikiti\Extension\PrivacyDsar\Entity\DsarRetentionPolicy;
@@ -59,6 +60,7 @@ final readonly class DsarAdminController
 		private SudoModeGuard $sudoModeGuard,
 		private Security $security,
 		private AuditRecorder $auditRecorder,
+		private ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
@@ -92,8 +94,8 @@ final readonly class DsarAdminController
 
 		$legalHoldOverride = (bool) ($payload['legalHoldOverride'] ?? false);
 		if ($legalHoldOverride) {
-			if (!$this->security->isGranted('ROLE_SUPER_ADMIN')) {
-				throw new AccessDeniedHttpException('Setting legalHoldOverride requires ROLE_SUPER_ADMIN.');
+			if (!$this->isGlobalAdmin()) {
+				throw new AccessDeniedHttpException('Setting legalHoldOverride requires global administrator privileges.');
 			}
 			$this->sudoModeGuard->requireRecentAuthentication();
 		}
@@ -349,7 +351,7 @@ final readonly class DsarAdminController
 
 	private function resolveAuthorizedSiteId(mixed $requestedSiteId): int
 	{
-		$isSuperAdmin = $this->security->isGranted('ROLE_SUPER_ADMIN');
+		$isSuperAdmin = $this->isGlobalAdmin();
 		$currentSiteId = $this->siteRegistry->hasCurrent() ? (int) ($this->siteRegistry->getCurrent()->getId() ?? 0) : 0;
 
 		if (null === $requestedSiteId || '' === $requestedSiteId) {
@@ -393,6 +395,13 @@ final readonly class DsarAdminController
 		}
 
 		return $dsar;
+	}
+
+	private function isGlobalAdmin(): bool
+	{
+		$user = $this->security->getUser();
+
+		return $user instanceof User && null !== $this->siteAccessPolicy && $this->siteAccessPolicy->isGlobalAdmin($user);
 	}
 
 	private function requireActor(): User

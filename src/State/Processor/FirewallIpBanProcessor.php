@@ -12,6 +12,7 @@ use iikiti\CMS\Entity\FirewallIpBan;
 use iikiti\CMS\Security\Firewall\Dos\FirewallAutoBanManager;
 use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
@@ -29,11 +30,13 @@ final readonly class FirewallIpBanProcessor implements ProcessorInterface
 		private FirewallAutoBanManager $autoBans,
 		private AuditRecorder $audit,
 		private ?SudoModeGuard $sudoMode = null,
+		private ?FirewallAdminScopeGuard $scopeGuard = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): FirewallIpBanResource
 	{
+		($this->scopeGuard ?? new FirewallAdminScopeGuard())->assertGlobalAccess();
 		$this->sudoMode?->requireRecentAuthentication();
 
 		$ttl = $data->ttlSeconds;

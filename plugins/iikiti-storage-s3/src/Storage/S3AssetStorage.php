@@ -12,6 +12,8 @@ use iikiti\Extension\StorageS3\Service\AwsSigV4Signer;
 use iikiti\Extension\StorageS3\Service\S3StorageConfig;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -31,15 +33,19 @@ final class S3AssetStorage implements AssetStorageInterface
 	private readonly string $tempDirectory;
 	private readonly AssetMimeTypeRegistry $mimeRegistry;
 	private readonly Filesystem $filesystem;
+	private readonly HttpClientInterface $httpClient;
 
 	public function __construct(
 		private readonly S3StorageConfig $config,
-		private readonly HttpClientInterface $httpClient,
+		HttpClientInterface $httpClient,
 		private readonly AwsSigV4Signer $signer = new AwsSigV4Signer(),
 		?string $cacheDirectory = null,
 		?AssetMimeTypeRegistry $mimeRegistry = null,
 		?Filesystem $filesystem = null,
 	) {
+		$this->httpClient = (S3StorageConfig::allowsPrivateEndpoints() || $httpClient instanceof MockHttpClient) ?
+			$httpClient :
+			new NoPrivateNetworkHttpClient($httpClient);
 		$baseDir = null !== $cacheDirectory && '' !== trim($cacheDirectory) ?
 			rtrim($cacheDirectory, '/') :
 			rtrim(sys_get_temp_dir(), '/');

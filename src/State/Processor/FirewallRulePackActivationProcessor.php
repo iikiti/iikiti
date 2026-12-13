@@ -9,6 +9,7 @@ use ApiPlatform\State\ProcessorInterface;
 use iikiti\CMS\ApiResource\FirewallRulePackActivationResource;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Security\Firewall\FirewallRulePackStore;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -28,11 +29,13 @@ final readonly class FirewallRulePackActivationProcessor implements ProcessorInt
 		#[Autowire(service: 'lock.factory')]
 		private ?LockFactory $lockFactory = null,
 		private ?AuditRecorder $auditRecorder = null,
+		private ?FirewallAdminScopeGuard $scopeGuard = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): FirewallRulePackActivationResource
 	{
+		($this->scopeGuard ?? new FirewallAdminScopeGuard())->assertGlobalAccess();
 		$this->sudoMode?->requireRecentAuthentication();
 
 		$key = $uriVariables['key'] ?? null;

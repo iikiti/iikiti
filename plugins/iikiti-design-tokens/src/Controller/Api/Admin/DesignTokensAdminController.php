@@ -8,10 +8,12 @@ use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\SiteGroup;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\Object\SiteGroupRepository;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\Extension\DesignTokens\Admin\DesignTokensAdminExtension;
 use iikiti\Extension\DesignTokens\Entity\DesignTokenSet;
 use iikiti\Extension\DesignTokens\Model\DesignTokenDefaults;
@@ -52,6 +54,7 @@ final readonly class DesignTokensAdminController
 		private DesignTokenPresets $presets,
 		private AuditRecorder $audit,
 		private Security $security,
+		private ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
@@ -60,7 +63,7 @@ final readonly class DesignTokensAdminController
 	{
 		$site = $this->requireCurrentSite();
 		$siteId = (int) ($site->getId() ?? 0);
-		$isAdmin = $this->security->isGranted('ROLE_ADMIN');
+		$isAdmin = $this->isGlobalAdmin();
 
 		$siteSet = $this->tokenSets->findByScope(DesignTokenSet::SCOPE_SITE, $siteId);
 
@@ -186,7 +189,7 @@ final readonly class DesignTokensAdminController
 			$targetGroup = $foundGroup;
 		}
 
-		$isAdmin = $this->security->isGranted('ROLE_ADMIN');
+		$isAdmin = $this->isGlobalAdmin();
 
 		try {
 			$validated = $this->validator->validatePayload($data, $scopeType, $targetSite, $targetGroup, allowCrossSiteLookup: $isAdmin);
@@ -270,6 +273,10 @@ final readonly class DesignTokensAdminController
 	#[IsGranted('ROLE_ADMIN')]
 	public function recompile(): JsonResponse
 	{
+		if (!$this->isGlobalAdmin()) {
+			throw new AccessDeniedHttpException('Only global administrators can recompile design tokens across all sites.');
+		}
+
 		$compiledIds = $this->manager->recompileAll();
 
 		$this->audit->record(
@@ -292,11 +299,11 @@ final readonly class DesignTokensAdminController
 			throw new BadRequestHttpException('Scope ID must be positive.');
 		}
 
-		$isAdmin = $this->security->isGranted('ROLE_ADMIN');
+		$isAdmin = $this->isGlobalAdmin();
 
 		if (DesignTokenSet::SCOPE_SITE_GROUP === $scopeType) {
 			if ($requireWrite && !$isAdmin) {
-				throw new AccessDeniedHttpException('ROLE_ADMIN is required to manage SiteGroup design tokens.');
+				throw new AccessDeniedHttpException('Global administrator privileges are required to manage SiteGroup design tokens.');
 			}
 			if (!$isAdmin) {
 				$current = SiteRegistry::getCurrent();
@@ -317,6 +324,13 @@ final readonly class DesignTokensAdminController
 				throw new AccessDeniedHttpException('You may only manage design tokens for the current site.');
 			}
 		}
+	}
+
+	private function isGlobalAdmin(): bool
+	{
+		$user = $this->security->getUser();
+
+		return $user instanceof User && null !== $this->siteAccessPolicy && $this->siteAccessPolicy->isGlobalAdmin($user);
 	}
 
 	private function requireCurrentSite(): Site

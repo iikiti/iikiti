@@ -8,8 +8,10 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Consent\ConsentCategory;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\ConsentManagement\Auditor\ConsentLeakAuditorService;
 use iikiti\Extension\ConsentManagement\Entity\ConsentGroup;
@@ -51,6 +53,7 @@ final class ConsentAdminApiController extends AbstractController
 		private readonly IabGvlSyncService $gvlSync,
 		private readonly AuditRecorder $auditRecorder,
 		private readonly ?LoggerInterface $logger = null,
+		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
@@ -82,6 +85,9 @@ final class ConsentAdminApiController extends AbstractController
 		}
 		$site = $this->site();
 		$ctx = $this->consentService->resolveGroupContext($site);
+		if (null === $ctx['group'] && !$this->isGlobalAdmin()) {
+			return new JsonResponse(['error' => 'Only global administrators can create global consent service definitions.'], Response::HTTP_FORBIDDEN);
+		}
 		$category = is_string($data['category'] ?? null) && ConsentCategory::isValid($data['category']) ?
 			$data['category'] :
 			ConsentCategory::FUNCTIONAL;
@@ -128,7 +134,7 @@ final class ConsentAdminApiController extends AbstractController
 	public function listGroups(): JsonResponse
 	{
 		$site = $this->site();
-		$groups = $this->isGranted('ROLE_SUPER_ADMIN') ?
+		$groups = $this->isGlobalAdmin() ?
 			$this->groupRepository->findAll() :
 			array_filter([$this->groupRepository->findForSiteId((int) ($site->getId() ?? 0))]);
 
@@ -158,6 +164,9 @@ final class ConsentAdminApiController extends AbstractController
 	#[IsGranted('ROLE_SUPER_ADMIN')]
 	public function createGroup(Request $request): JsonResponse
 	{
+		if (!$this->isGlobalAdmin()) {
+			return new JsonResponse(['error' => 'Only global administrators can create consent groups.'], Response::HTTP_FORBIDDEN);
+		}
 		$data = json_decode($request->getContent(), true);
 		if (!is_array($data) || !is_string($data['slug'] ?? null) || !is_string($data['name'] ?? null)) {
 			return new JsonResponse(['error' => 'slug and name are required.'], Response::HTTP_BAD_REQUEST);
@@ -305,6 +314,9 @@ final class ConsentAdminApiController extends AbstractController
 	#[Route('/api/admin/privacy/gvl/sync', name: 'api_admin_privacy_gvl_sync', methods: ['POST'])]
 	public function syncGvl(): JsonResponse
 	{
+		if (!$this->isGlobalAdmin()) {
+			return new JsonResponse(['error' => 'Only global administrators can sync the IAB Global Vendor List.'], Response::HTTP_FORBIDDEN);
+		}
 		try {
 			return new JsonResponse($this->gvlSync->sync());
 		} catch (\Throwable $e) {
@@ -312,6 +324,13 @@ final class ConsentAdminApiController extends AbstractController
 
 			return new JsonResponse(['error' => 'Unable to sync IAB Global Vendor List.'], Response::HTTP_BAD_GATEWAY);
 		}
+	}
+
+	private function isGlobalAdmin(): bool
+	{
+		$user = $this->getUser();
+
+		return $user instanceof User && null !== $this->siteAccessPolicy && $this->siteAccessPolicy->isGlobalAdmin($user);
 	}
 
 	private function site(): Site

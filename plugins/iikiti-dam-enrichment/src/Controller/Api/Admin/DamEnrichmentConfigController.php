@@ -11,6 +11,7 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Registry\ApplicationRegistry;
 use iikiti\CMS\Secrets\SecretsApi;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\Extension\DamEnrichment\Ocr\LocalTesseractOcrExtractor;
 use iikiti\Extension\DamEnrichment\Provider\AiEnrichmentProviderRegistry;
 use iikiti\Extension\DamEnrichment\Repository\DamEnrichmentProposalRepository;
@@ -68,6 +69,7 @@ final class DamEnrichmentConfigController extends AbstractController
 		private readonly LocalTesseractOcrExtractor $localOcrExtractor,
 		private readonly DamEnrichmentProposalRepository $proposals,
 		private readonly ?AuditRecorder $auditRecorder = null,
+		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
@@ -276,7 +278,7 @@ final class DamEnrichmentConfigController extends AbstractController
 	private function requireGlobalAdmin(): User
 	{
 		$user = $this->getUser();
-		if (!$user instanceof User || (!$this->isGranted('ROLE_SUPER_ADMIN') && !$this->isGranted('ROLE_SYSTEM'))) {
+		if (!$user instanceof User || null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
 			throw new AccessDeniedHttpException('Global administrator privileges are required.');
 		}
 

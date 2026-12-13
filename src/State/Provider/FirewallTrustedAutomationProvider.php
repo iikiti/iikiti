@@ -12,6 +12,7 @@ use iikiti\CMS\Entity\Object\FirewallTrustedAutomation;
 use iikiti\CMS\Repository\Object\FirewallTrustedAutomationRepository;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use iikiti\CMS\State\Mapper\FirewallTrustedAutomationMapper;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -24,12 +25,14 @@ final readonly class FirewallTrustedAutomationProvider implements ProviderInterf
 	public function __construct(
 		private FirewallTrustedAutomationRepository $automations,
 		private FirewallTrustedAutomationMapper $mapper,
+		private ?FirewallAdminScopeGuard $scopeGuard = null,
 	) {
 	}
 
 	/** @return FirewallTrustedAutomationResource|list<FirewallTrustedAutomationResource> */
 	public function provide(Operation $operation, array $uriVariables = [], array $context = []): FirewallTrustedAutomationResource|array
 	{
+		($this->scopeGuard ?? new FirewallAdminScopeGuard())->assertScopeAccess($uriVariables);
 		$siteId = array_key_exists('siteId', $uriVariables) ?
 			(FirewallSiteScope::assertCurrent($uriVariables)->getId() ?? self::GLOBAL_SITE_ID) :
 			self::GLOBAL_SITE_ID;

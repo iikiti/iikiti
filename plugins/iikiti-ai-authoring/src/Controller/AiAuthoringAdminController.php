@@ -8,6 +8,7 @@ use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Security\MfaAuthenticationGate;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\Extension\AiAuthoring\Provider\AiLayoutProviderRegistry;
 use iikiti\Extension\AiAuthoring\Service\AiAuthoringConfig;
 use iikiti\Extension\AiAuthoring\Service\AiAuthoringConfigResolver;
@@ -31,12 +32,17 @@ final class AiAuthoringAdminController extends AbstractController
 		private readonly MfaAuthenticationGate $mfaGate,
 		private readonly CacheItemPoolInterface $cache,
 		private readonly ?AuditRecorder $auditRecorder = null,
+		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
 	#[Route('/api/admin/ai-authoring/config', name: 'api_admin_ai_authoring_config_get', methods: ['GET'])]
 	public function getConfig(): JsonResponse
 	{
+		$user = $this->getUser();
+		if (!$user instanceof User || null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
+			return $this->json(['error' => 'Global administrator privileges are required.'], Response::HTTP_FORBIDDEN);
+		}
 		if (!$this->mfaGate->allowsFullyAuthenticatedUser()) {
 			return $this->json(['error' => 'Multi-factor authentication is required.'], Response::HTTP_FORBIDDEN);
 		}
@@ -48,6 +54,10 @@ final class AiAuthoringAdminController extends AbstractController
 	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
 	public function updateConfig(Request $request): JsonResponse
 	{
+		$user = $this->getUser();
+		if (!$user instanceof User || null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
+			return $this->json(['error' => 'Global administrator privileges are required.'], Response::HTTP_FORBIDDEN);
+		}
 		if (!$this->mfaGate->allowsFullyAuthenticatedUser()) {
 			return $this->json(['error' => 'Multi-factor authentication is required.'], Response::HTTP_FORBIDDEN);
 		}
@@ -83,6 +93,10 @@ final class AiAuthoringAdminController extends AbstractController
 	#[Route('/api/admin/ai-authoring/test-connection', name: 'api_admin_ai_authoring_test_connection', methods: ['POST'])]
 	public function testConnection(): JsonResponse
 	{
+		$user = $this->getUser();
+		if (!$user instanceof User || null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
+			return $this->json(['error' => 'Global administrator privileges are required.'], Response::HTTP_FORBIDDEN);
+		}
 		if (!$this->mfaGate->allowsFullyAuthenticatedUser()) {
 			return $this->json(['error' => 'Multi-factor authentication is required.'], Response::HTTP_FORBIDDEN);
 		}

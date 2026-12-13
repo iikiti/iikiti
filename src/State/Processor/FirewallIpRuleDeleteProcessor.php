@@ -12,6 +12,7 @@ use iikiti\CMS\Security\Firewall\Admin\FirewallIpRuleService;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProcessorInterface<mixed,null> */
@@ -22,11 +23,13 @@ final readonly class FirewallIpRuleDeleteProcessor implements ProcessorInterface
 		private FirewallIpRuleService $rules,
 		private AuditRecorder $audit,
 		private ?SudoModeGuard $sudoMode = null,
+		private ?FirewallAdminScopeGuard $scopeGuard = null,
 	) {
 	}
 
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): null
 	{
+		($this->scopeGuard ?? new FirewallAdminScopeGuard())->assertScopeAccess($uriVariables);
 		$this->sudoMode?->requireRecentAuthentication();
 
 		$siteId = array_key_exists('siteId', $uriVariables) ?

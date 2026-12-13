@@ -20,6 +20,8 @@ use Jose\Component\Signature\Algorithm\RS512;
 use Jose\Component\Signature\JWSVerifier;
 use Jose\Component\Signature\Serializer\CompactSerializer;
 use Psr\Cache\CacheItemPoolInterface;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -68,7 +70,7 @@ class OidcClientService
 			return $cached;
 		}
 
-		$response = $this->httpClient->request('GET', $discoveryUrl, ['timeout' => 10, 'max_redirects' => 0]);
+		$response = $this->httpClientFor($discoveryUrl)->request('GET', $discoveryUrl, ['timeout' => 10, 'max_redirects' => 0]);
 		/** @var array<string, mixed> $data */
 		$data = $response->toArray();
 		$discoveredIssuer = rtrim((string) ($data['issuer'] ?? ''), '/');
@@ -82,7 +84,7 @@ class OidcClientService
 		return $data;
 	}
 
-	public function buildAuthorizationUrl(SsoProvider $provider, string $redirectUri, ?int $siteId): string
+	public function buildAuthorizationUrl(SsoProvider $provider, string $redirectUri, ?int $siteId, bool $forceReauth = false): string
 	{
 		$config = $provider->getConfig();
 		$discovery = $this->discover($provider);
@@ -105,6 +107,7 @@ class OidcClientService
 			'code_verifier' => $codeVerifier,
 			'provider_id' => $provider->getId(),
 			'site_id' => $siteId,
+			'reauth_requested_at' => $forceReauth ? time() : null,
 			'expires_at' => time() + self::STATE_TTL_SECONDS,
 		]);
 
@@ -121,6 +124,10 @@ class OidcClientService
 			'code_challenge' => $codeChallenge,
 			'code_challenge_method' => 'S256',
 		];
+		if ($forceReauth) {
+			$params['prompt'] = 'login';
+			$params['max_age'] = '0';
+		}
 
 		$separator = str_contains($authEndpoint, '?') ? '&' : '?';
 
@@ -171,7 +178,7 @@ class OidcClientService
 			if (null !== $clientSecret) {
 				$body['client_secret'] = $clientSecret;
 			}
-			$tokenResponse = $this->httpClient->request('POST', $tokenEndpoint, [
+			$tokenResponse = $this->httpClientFor($tokenEndpoint)->request('POST', $tokenEndpoint, [
 				'body' => $body,
 				'timeout' => 10,
 				'max_redirects' => 0,
@@ -301,7 +308,7 @@ class OidcClientService
 			return JWKSet::createFromJson($item->get());
 		}
 
-		$json = $this->httpClient->request('GET', $jwksUri, ['timeout' => 10, 'max_redirects' => 0])->getContent();
+		$json = $this->httpClientFor($jwksUri)->request('GET', $jwksUri, ['timeout' => 10, 'max_redirects' => 0])->getContent();
 		$jwkSet = JWKSet::createFromJson($json);
 		$item->set($json);
 		$item->expiresAfter(self::DISCOVERY_CACHE_TTL);
@@ -370,5 +377,26 @@ class OidcClientService
 	private function base64UrlEncode(string $binary): string
 	{
 		return rtrim(strtr(base64_encode($binary), '+/', '-_'), '=');
+	}
+
+	private function httpClientFor(string $url): HttpClientInterface
+	{
+		if ($this->httpClient instanceof MockHttpClient) {
+			return $this->httpClient;
+		}
+		if ('1' === ($_SERVER['IIKITI_SSO_ALLOW_PRIVATE_NETWORKS'] ?? $_ENV['IIKITI_SSO_ALLOW_PRIVATE_NETWORKS'] ?? '')) {
+			return $this->httpClient;
+		}
+		$parsed = \iikiti\CMS\Url\UriHelper::parseAbsoluteAuthorityUrl($url, ['https', 'http']);
+		$host = null !== $parsed ? strtolower((string) $parsed->getAsciiHost()) : '';
+		$internalRaw = (string) ($_SERVER['IIKITI_SSO_INTERNAL_HOSTS'] ?? $_ENV['IIKITI_SSO_INTERNAL_HOSTS'] ?? '');
+		if ('' !== $host && '' !== trim($internalRaw)) {
+			$internalHosts = array_map(static fn (string $h): string => strtolower(trim($h)), explode(',', $internalRaw));
+			if (in_array($host, $internalHosts, true)) {
+				return $this->httpClient;
+			}
+		}
+
+		return new NoPrivateNetworkHttpClient($this->httpClient);
 	}
 }

@@ -9,6 +9,8 @@ use ApiPlatform\State\ProcessorInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\SearchActionResource;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Search\Entity\SearchConfigGroup;
 use iikiti\CMS\Search\Entity\SearchIndex;
 use iikiti\CMS\Search\Entity\SearchIndexField;
@@ -17,7 +19,10 @@ use iikiti\CMS\Search\Enum\SearchFieldSourceType;
 use iikiti\CMS\Search\Enum\SearchIndexType;
 use iikiti\CMS\Search\Repository\SearchIndexRepository;
 use iikiti\CMS\Search\Service\IndexManager;
+use iikiti\CMS\Security\SiteAccessPolicy;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -31,12 +36,20 @@ readonly class SearchActionProcessor implements ProcessorInterface
 		private IndexManager $indexManager,
 		private EntityManagerInterface $entityManager,
 		private ?AuditRecorder $auditRecorder = null,
+		private ?Security $security = null,
+		private ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
 	#[\Override]
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
 	{
+		$user = $this->security?->getUser();
+		if (!$user instanceof User || null === $this->siteAccessPolicy) {
+			throw new AccessDeniedHttpException('Authentication and site access policy are required.');
+		}
+		$isGlobalAdmin = $this->siteAccessPolicy->isGlobalAdmin($user);
+
 		$indexId = $uriVariables['id'] ?? null;
 		$index = null;
 
@@ -45,6 +58,21 @@ readonly class SearchActionProcessor implements ProcessorInterface
 			if (null === $index) {
 				throw new NotFoundHttpException(sprintf('Search index with id "%s" not found.', $indexId));
 			}
+			if (!$isGlobalAdmin) {
+				$indexSiteId = (int) $index->getSiteId();
+				if (
+					0 === $indexSiteId ||
+					!SiteRegistry::hasCurrent() ||
+					(int) (SiteRegistry::getCurrent()->getId() ?? 0) !== $indexSiteId ||
+					!$this->siteAccessPolicy->canManageSite($user, SiteRegistry::getCurrent())
+				) {
+					throw new AccessDeniedHttpException('Only global administrators can manage global or cross-site search indexes.');
+				}
+			}
+		}
+
+		if (in_array($operation->getName(), ['admin_search_rebuild_all', 'admin_search_config_init'], true) && !$isGlobalAdmin) {
+			throw new AccessDeniedHttpException('Only global administrators can run global search maintenance actions.');
 		}
 
 		return match ($operation->getName()) {

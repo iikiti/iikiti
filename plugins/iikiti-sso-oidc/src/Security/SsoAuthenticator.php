@@ -143,12 +143,14 @@ final class SsoAuthenticator extends AbstractAuthenticator
 		};
 
 		$now = time();
-		// Always record a baseline proof so Sudo Mode (IS_AUTHENTICATED_RECENTLY) works after SSO login.
+		$proofTime = null !== $assertion->authTime ? min($assertion->authTime, $now) : $now;
+		// Stamp authentication proofs from the IdP's auth_time/AuthnInstant so stale
+		// IdP sessions cannot silently re-grant Sudo Mode (IS_AUTHENTICATED_RECENTLY).
 		$proofs = [
-			AuthenticationMethod::UNSPECIFIED => $now,
+			AuthenticationMethod::UNSPECIFIED => $proofTime,
 		];
 		if ($assertion->idpAssertedMfa) {
-			$proofs[AuthenticationMethod::MULTIPLE_FACTORS] = $now;
+			$proofs[AuthenticationMethod::MULTIPLE_FACTORS] = $proofTime;
 		}
 
 		$passport = new SelfValidatingPassport(new UserBadge(
@@ -180,12 +182,17 @@ final class SsoAuthenticator extends AbstractAuthenticator
 	public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): Response
 	{
 		if ($token instanceof AuthenticationToken && !$token->isAuthenticated()) {
-			return new RedirectResponse($this->urlGenerator->generate('mfa_challenge'));
+			$response = new RedirectResponse($this->urlGenerator->generate('mfa_challenge'));
+			$this->clearSamlNonceCookies($request, $response);
+
+			return $response;
 		}
 
 		$target = $this->targetPathStorage->pull() ?? '/';
+		$response = new RedirectResponse($target);
+		$this->clearSamlNonceCookies($request, $response);
 
-		return new RedirectResponse($target);
+		return $response;
 	}
 
 	public function onAuthenticationFailure(Request $request, AuthenticationException $exception): Response
@@ -194,7 +201,19 @@ final class SsoAuthenticator extends AbstractAuthenticator
 			$request->getSession()->set(SecurityRequestAttributes::AUTHENTICATION_ERROR, $exception);
 		}
 
-		return new RedirectResponse($this->urlGenerator->generate('html_login'));
+		$response = new RedirectResponse($this->urlGenerator->generate('html_login'));
+		$this->clearSamlNonceCookies($request, $response);
+
+		return $response;
+	}
+
+	private function clearSamlNonceCookies(Request $request, RedirectResponse $response): void
+	{
+		if (!str_ends_with($request->getPathInfo(), '/acs')) {
+			return;
+		}
+		$response->headers->clearCookie(SamlClientService::COOKIE_HTTPS, '/', null, true, true, \Symfony\Component\HttpFoundation\Cookie::SAMESITE_NONE);
+		$response->headers->clearCookie(SamlClientService::COOKIE_DEV, '/', null, false, true, \Symfony\Component\HttpFoundation\Cookie::SAMESITE_LAX);
 	}
 
 	private function resolveCurrentSiteId(): ?int

@@ -8,6 +8,7 @@ use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\Content\SearchReplace\SearchReplaceService;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Registry\SiteRegistry;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -155,15 +156,17 @@ class ContentSearchReplaceController extends AppController
 	}
 
 	#[Route('/{runId}', name: 'api_content_search_replace_status', methods: ['GET'], requirements: ['runId' => '[a-f0-9]{32}'])]
-	public function status(string $runId, SearchReplaceService $service): JsonResponse
+	public function status(string $runId, SearchReplaceService $service, ?SiteAccessPolicy $siteAccessPolicy = null): JsonResponse
 	{
 		$user = $this->getUser();
 		if (!$user instanceof User) {
 			return $this->json(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
 		}
 
+		$isGlobalAdmin = null !== $siteAccessPolicy && $siteAccessPolicy->isGlobalAdmin($user);
+
 		try {
-			return $this->json($service->getRunStatus($runId, $user, $this->isGranted('ROLE_ADMIN')));
+			return $this->json($service->getRunStatus($runId, $user, $isGlobalAdmin));
 		} catch (NotFoundHttpException $e) {
 			return $this->json(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
 		} catch (AccessDeniedHttpException) {
