@@ -62,6 +62,8 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 - 2026-12-05: Added `OutboundWebhookEvent` core bridge and `event_filters` (`form_slug`) + `targetSubscriptionId` / `excludeSubscriptionIds` support to `iikiti-webhooks`.
 
 ### Fixed
+- 2026-12-13: Replaced deprecated `Symfony\Component\Security\Http\Firewall` alias reference with `Symfony\Bundle\SecurityBundle\EventListener\FirewallListener` in `ScimClientAuthListener` `#[AsEventListener]` `before` constraint (Symfony 8.2).
+- 2026-12-13: Fixed PSR-4 autoloading namespaces (`iikiti\CMS\Tests\*`) in `ContentHealthIntegrationTest`, `WcagBlockTreeAnalyzerTest`, `ExternalLinkCheckerTest`, `ContentStalenessPolicyResolverTest`, `ContentLinkExtractorTest`, and `InternalNotFoundMonitorServiceTest`.
 - 2026-12-12: Fixed narrow-terminal `SymfonyStyle` line-wrapping failures in `MakeCommandTest`, `SearchCommandsTest`, and `SemanticSearchCommandsTest` by pinning `COLUMNS=120` in `phpunit.xml.dist` and normalizing wrapped whitespace in console assertions.
 - 2026-12-06: Fixed PSR-4 autoloading namespaces (`iikiti\CMS\Tests\Unit\*`) in `ProgrammaticSpamLayersTest`, `CommentHtmlSanitizerTest`, `CommentSettingsTest`, and `CommentSerializerTest`.
 - 2026-12-05: Schema-qualified `audit_log_entries` in `migrations/Version20261206120000.php` via `ObjectLookupViewBuilder::resolveSchemaName()` so migrations succeed when using a non-default PostgreSQL schema.

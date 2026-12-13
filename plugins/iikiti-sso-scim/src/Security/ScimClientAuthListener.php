@@ -19,13 +19,13 @@ use iikiti\Extension\SsoScim\Http\ScimErrorResponse;
 use iikiti\Extension\SsoScim\Repository\ScimClientRepository;
 use iikiti\Extension\SsoScim\SsoScimBundle;
 use Symfony\Bundle\SecurityBundle\Debug\TraceableFirewallListener;
+use Symfony\Bundle\SecurityBundle\EventListener\FirewallListener;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\FinishRequestEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
-use Symfony\Component\Security\Http\Firewall;
 
 /**
  * Authenticates SCIM 2.0 Bearer tokens on `/api/scim/v2` and `/api/scim/v2/*`.
@@ -54,7 +54,7 @@ final class ScimClientAuthListener
 	#[AsEventListener(
 		event: KernelEvents::REQUEST,
 		after: [FirewallRequestSubscriber::class],
-		before: [Firewall::class, TraceableFirewallListener::class],
+		before: [FirewallListener::class, TraceableFirewallListener::class],
 	)]
 	public function onKernelRequest(RequestEvent $event): void
 	{

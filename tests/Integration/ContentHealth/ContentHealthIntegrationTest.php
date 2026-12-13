@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Integration\ContentHealth;
+namespace iikiti\CMS\Tests\Integration\ContentHealth;
 
 use iikiti\CMS\Content\Publishing\PrePublishCheckBlockedException;
 use iikiti\CMS\Content\Publishing\PrePublishCheckInterface;

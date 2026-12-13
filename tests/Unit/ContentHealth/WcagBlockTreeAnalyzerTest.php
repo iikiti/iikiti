@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\ContentHealth;
+namespace iikiti\CMS\Tests\Unit\ContentHealth;
 
 use iikiti\Extension\ContentHealth\Service\WcagBlockTreeAnalyzer;
 use PHPUnit\Framework\TestCase;
