@@ -20,6 +20,7 @@ use iikiti\Extension\EcommerceCheckout\Service\CartService;
 use iikiti\Extension\EcommerceCheckout\Service\GuestOrderAccessGuard;
 use iikiti\Extension\EcommerceCore\Contract\PriceResolverInterface;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
+use iikiti\Extension\EcommerceCore\Event\OrderPlacedEvent;
 use iikiti\Extension\EcommerceCore\Money\Money;
 use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -30,6 +31,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[RequiresPlugin(EcommerceCheckoutBundle::PLUGIN_SLUG)]
 #[Route('/api/ecommerce/v1/checkout')]
@@ -54,6 +56,7 @@ final class StorefrontCheckoutController extends AbstractController
 		private readonly RateLimiterFactory $checkoutSubmitLimiter,
 		#[AutowireIterator('iikiti.ecommerce.price_resolver')]
 		iterable $priceResolvers = [],
+		private readonly ?EventDispatcherInterface $eventDispatcher = null,
 	) {
 		foreach ($priceResolvers as $resolver) {
 			$this->priceResolvers[] = $resolver;
@@ -211,6 +214,14 @@ final class StorefrontCheckoutController extends AbstractController
 			siteId: $siteId,
 			orderId: (int) $order->getId(),
 			templateKey: 'order_confirmation',
+		));
+		$this->eventDispatcher?->dispatch(new OrderPlacedEvent(
+			siteId: $siteId,
+			orderId: (int) $order->getId(),
+			orderNumber: $order->getOrderNumber(),
+			totalMinor: $order->getTotal()->amountMinor,
+			currencyCode: $order->getTotal()->currencyCode,
+			userId: $userId,
 		));
 
 		$payload = [

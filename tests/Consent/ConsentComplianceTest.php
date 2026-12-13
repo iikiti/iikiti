@@ -54,6 +54,7 @@ final class ConsentComplianceTest extends TestCase
 			'iikiti-embeds',
 			'iikiti-content-optimization',
 			'iikiti-marketing-attribution',
+			'iikiti-experiments',
 		];
 
 		$root = dirname(__DIR__, 2).'/plugins';

@@ -1,0 +1,8 @@
+{% set exp_slug = content.experimentSlug|default('')|trim %}
+{% set anti_flicker = content.antiFlickerMs|default(250) %}
+<div class="iikiti-experiment-slot"
+     {% if exp_slug != '' %}data-iikiti-exp-slot="{{ exp_slug|e('html_attr') }}"{% endif %}
+     {% if editor_mode|default(false) %}data-iikiti-exp-editor-slot="true"{% endif %}
+     data-iikiti-exp-timeout="{{ anti_flicker|e('html_attr') }}">
+    {{ children_html|raw }}
+</div>

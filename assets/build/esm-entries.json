@@ -204,5 +204,20 @@
 		"entry": "./plugins/iikiti-design-tokens/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-design-tokens/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-experiments/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-experiments/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-experiments/assets/editor/index.js",
+		"outputPath": "plugins/iikiti-experiments/public/dist",
+		"filename": "editor.js"
+	},
+	{
+		"entry": "./plugins/iikiti-experiments/assets/frontend/experiments-runtime.ts",
+		"outputPath": "plugins/iikiti-experiments/public/dist",
+		"filename": "experiments-runtime.js"
 	}
 ]

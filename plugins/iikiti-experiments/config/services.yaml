@@ -1,0 +1,11 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\Experiments\:
+        resource: '../src/'
+        exclude:
+            - '../src/ExperimentsBundle.php'
+            - '../src/Entity/'
+            - '../src/Message/'

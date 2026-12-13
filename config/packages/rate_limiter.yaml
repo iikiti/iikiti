@@ -54,6 +54,24 @@ rate_limiter:
             interval: '15 minutes'
             cache_pool: cache.app
             lock_factory: lock.rate_limiter.factory
+        experiments_public_beacon:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        experiments_public_evaluate:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        experiments_public_page_variant:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
         dsar_public_intake_email:
             policy: sliding_window
             limit: 3
