@@ -8,6 +8,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use iikiti\CMS\ApiResource\PluginOperation;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Exception\PluginActionConflictException;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
@@ -16,8 +17,11 @@ use iikiti\CMS\Plugin\PluginDownloader;
 use iikiti\CMS\Plugin\PluginLoader;
 use iikiti\CMS\Plugin\PluginManager;
 use iikiti\CMS\Plugin\PluginValidator;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Security\SudoModeGuard;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -37,12 +41,19 @@ readonly class PluginProcessor implements ProcessorInterface
 		private PluginLoader $loader,
 		private AuditRecorder $auditRecorder,
 		private ?SudoModeGuard $sudoMode = null,
+		private ?Security $security = null,
+		private ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
 	#[\Override]
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
 	{
+		$user = $this->security?->getUser();
+		if (!$user instanceof User || null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
+			throw new AccessDeniedHttpException('Only global administrators can manage plugins.');
+		}
+
 		$this->sudoMode?->requireRecentAuthentication();
 
 		try {
@@ -82,6 +93,8 @@ readonly class PluginProcessor implements ProcessorInterface
 
 	private function install(PluginOperation $operation): void
 	{
+		$this->pluginDownloader->resolveSource($operation->storeUrl);
+
 		$version = $operation->version;
 		if (null === $version) {
 			$update = $this->pluginDownloader->checkForUpdate($operation->slug, '0.0.0', $operation->storeUrl);
@@ -120,6 +133,7 @@ readonly class PluginProcessor implements ProcessorInterface
 
 	private function update(PluginOperation $operation): void
 	{
+		$this->pluginDownloader->resolveSource($operation->storeUrl);
 		$this->requireInstalled($operation->slug);
 		$current = $this->pluginManager->getInstalled()[$operation->slug]['manifest']->version;
 

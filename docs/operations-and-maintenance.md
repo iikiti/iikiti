@@ -55,3 +55,40 @@ Administrators (`ROLE_ADMIN`) can list, filter, inspect (with automatic secret r
 - **PostgreSQL Partition Coverage:** Inspects `objects` and `content_revisions` quarterly partitions across site `0` and all sites for the current and next 3 quarters, with one-click `POST /api/admin/ops/partitions/ensure` (`partitions_ensured` audit action).
 - **Expiring Resource Alerts:** Built-in providers monitor `ApiToken`, `DeliveryToken`, `ConnectedAccount`, `SecretSiteKey` wrapping-key rotation/age, and `AbstractDigitalAsset` licenses.
 - **Plugin Extension Point:** Plugins can implement `iikiti\CMS\Maintenance\Diagnostics\OpsHealthAlertProviderInterface` (autoconfigured via `#[AutoconfigureTag('iikiti.ops.health_alert_provider')]`) to surface custom operational alerts.
+
+## 5. Production Environment Variables & Bootstrap Hardening
+
+### Required & Fail-Closed Production Variables
+
+| Variable | Format / Value | Requirement |
+| --- | --- | --- |
+| `APP_ENV` | `prod` | Defaults to `prod` in `public/index.php`; set explicitly in production env. |
+| `APP_DEBUG` | `0` | Parsed via `FILTER_VALIDATE_BOOL`. Must be `0` or `false` in production (enables Symfony `Debug::enable()` and `umask(0o000)` when truthy). |
+| `APP_SECRET` | 64-char random hex | Core Symfony signing secret (`openssl rand -hex 32`). |
+| `DATABASE_URL` | PostgreSQL DSN | Primary database connection. |
+| `SCHEDULE_TRIGGER_TOKEN` | Random secret (`≠ APP_SECRET`) | **Fail-closed in `prod`** via `ProductionSecretValidator` (HTTP & CLI). |
+| `BATCH_PROCESS_TRIGGER_TOKEN` | Random secret (`≠ APP_SECRET`) | **Fail-closed in `prod`** via `ProductionSecretValidator`. |
+| `ASSET_PROCESS_TRIGGER_TOKEN` | Random secret (`≠ APP_SECRET`) | **Fail-closed in `prod`** via `ProductionSecretValidator`. |
+| `BACKGROUND_QUEUE_TRIGGER_TOKEN` | Random secret (`≠ APP_SECRET`) | **Fail-closed in `prod`** via `ProductionSecretValidator`. |
+| `WIDGET_FRAGMENT_HMAC_KEY` | Base64 of 32 random bytes | Required for widget fragment HMAC signing (`openssl rand -base64 32`); no hardcoded fallback. |
+
+### Host, Proxy & CORS Hardening
+
+- **`TRUSTED_HOSTS`:** Comma-separated PCRE patterns (trimmed and filtered in `public/index.php`), e.g. `^(?:www\.)?example\.com$,^admin\.example\.com$`.
+- **`TRUSTED_PROXIES`:** Comma-separated proxy IPs or CIDRs when running behind a reverse proxy or load balancer.
+- **`CORS_ALLOW_ORIGIN`:** Exact production origin PCRE regex (e.g. `^https://(?:www|admin)\.example\.com$`). `allow_credentials` is disabled (`false`) in `config/packages/nelmio_cors.yaml` because API authentication uses `X-AUTH-TOKEN` / `Authorization: Bearer` headers rather than cross-origin cookies.
+- **`PLUGIN_ALLOWED_DOWNLOAD_HOSTS`:** Optional comma-separated list of additional CDN/S3 hostnames permitted for plugin package downloads beyond `PLUGIN_STORE_URL`.
+
+### Generating Independent Production Secrets
+
+```sh
+openssl rand -hex 32     # Run separately for APP_SECRET and each of the 4 *_TRIGGER_TOKEN vars
+openssl rand -base64 32  # WIDGET_FRAGMENT_HMAC_KEY
+```
+
+### Post-Deploy Production Smoke Checklist
+
+1. Run `php bin/console doctrine:migrations:migrate --no-interaction`, then `php bin/console cache:clear --env=prod` and `php bin/console iikiti:cache:warm`.
+2. Confirm `APP_DEBUG=0` does not expose Symfony debug error pages on 404/500 responses.
+3. Confirm anonymous requests to `/api/admin/*` return `401`/`403`, while `/healthz`, `/api/auth/login`, `/api/scim/v2/*` (with SCIM bearer token), and configured webhooks remain accessible.
+4. Confirm `/.env` and directory listings return `403` while `/.well-known/*` remains accessible.

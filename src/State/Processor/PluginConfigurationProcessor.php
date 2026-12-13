@@ -9,12 +9,16 @@ use ApiPlatform\State\ProcessorInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\PluginConfigurationOperation;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
 use iikiti\CMS\Plugin\PluginManager;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Security\SudoModeGuard;
 use iikiti\CMS\Service\Configuration;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
@@ -27,6 +31,8 @@ readonly class PluginConfigurationProcessor implements ProcessorInterface
 		private EntityManagerInterface $entityManager,
 		private ?SudoModeGuard $sudoMode = null,
 		private ?AuditRecorder $auditRecorder = null,
+		private ?Security $security = null,
+		private ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
@@ -69,6 +75,7 @@ readonly class PluginConfigurationProcessor implements ProcessorInterface
 			throw new PluginException('A site id is required when setting plugin configuration.');
 		}
 		if (!$hasChanges && null === $operation->siteId) {
+			$this->requireGlobalAdmin('Only global administrators can inspect global plugin configuration.');
 			$operation->configuration = [];
 			$operation->success = true;
 			$operation->message = 'Plugin configuration loaded.';
@@ -76,9 +83,13 @@ readonly class PluginConfigurationProcessor implements ProcessorInterface
 			return;
 		}
 
+		$user = $this->requireAuthenticatedUser();
 		foreach ($this->pluginManager->getSites() as $site) {
 			if ((string) $site->getId() !== $operation->siteId) {
 				continue;
+			}
+			if (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->canManageSite($user, $site)) {
+				throw new AccessDeniedHttpException('You do not have permission to configure plugins for this site.');
 			}
 
 			$configuration = $site->getConfiguration();
@@ -136,6 +147,8 @@ readonly class PluginConfigurationProcessor implements ProcessorInterface
 
 	private function migrate(PluginConfigurationOperation $operation): void
 	{
+		$this->requireGlobalAdmin('Only global administrators can migrate plugin configuration across sites.');
+
 		$migrated = 0;
 		foreach ($this->pluginManager->getSites() as $site) {
 			$configuration = $site->getConfiguration();
@@ -165,5 +178,23 @@ readonly class PluginConfigurationProcessor implements ProcessorInterface
 		$operation->success = true;
 		$operation->message = sprintf('Migrated configuration for %d site(s).', $migrated);
 		$operation->result = ['migratedSites' => $migrated];
+	}
+
+	private function requireAuthenticatedUser(): User
+	{
+		$user = $this->security?->getUser();
+		if (!$user instanceof User) {
+			throw new AccessDeniedHttpException('Authentication is required.');
+		}
+
+		return $user;
+	}
+
+	private function requireGlobalAdmin(string $message): void
+	{
+		$user = $this->requireAuthenticatedUser();
+		if (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
+			throw new AccessDeniedHttpException($message);
+		}
 	}
 }

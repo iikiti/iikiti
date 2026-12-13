@@ -19,4 +19,6 @@ api_platform:
         stateless: true
         cache_headers:
             vary: ['Content-Type', 'Authorization', 'Origin']
+        # Deny by default: Symfony ExpressionLanguage evaluates 'false' to boolean false,
+        # so every API Platform operation must declare an explicit security expression.
         security: 'false'

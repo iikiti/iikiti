@@ -91,9 +91,16 @@ readonly class ShellProcessor implements ProcessorInterface
 	private function assignOwnership(Shell $shell): void
 	{
 		$user = $this->security->getUser();
+		if (!$user instanceof User || !SiteRegistry::hasCurrent()) {
+			throw new AccessDeniedHttpException('Site context is required to create a shell.');
+		}
+		$site = SiteRegistry::getCurrent();
+		if (null === $this->siteAccessPolicy || !$this->siteAccessPolicy->canManageSite($user, $site)) {
+			throw new AccessDeniedHttpException('You do not have permission to create shells for this site.');
+		}
 		$shell->setProperties(new ArrayCollection());
-		$shell->setSite(SiteRegistry::getCurrent());
-		$shell->setCreatorId($user instanceof User ? (int) $user->getId() : 0);
+		$shell->setSite($site);
+		$shell->setCreatorId((int) ($user->getId() ?? 0));
 		$shell->setCreatedDate(new \DateTimeImmutable());
 	}
 

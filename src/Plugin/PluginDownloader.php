@@ -9,7 +9,9 @@ use iikiti\CMS\Async\FiberTaskRunner;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
 use iikiti\CMS\Plugin\Exception\SecurityViolationException;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -44,6 +46,10 @@ class PluginDownloader
 		#[Autowire('%iikiti.plugin.store_timeout%')]
 		private readonly int $timeout = 30,
 		private readonly ?FiberTaskRunner $fiberTaskRunner = null,
+		/** @var list<string> */
+		#[Autowire('%iikiti.plugin.allowed_download_hosts%')]
+		private readonly array $allowedDownloadHosts = [],
+		private readonly bool $allowPrivateNetwork = false,
 	) {
 	}
 
@@ -291,9 +297,44 @@ class PluginDownloader
 
 	private function downloadFile(string $url, string $targetPath): void
 	{
+		$client = ($this->allowPrivateNetwork || $this->httpClient instanceof \Symfony\Component\HttpClient\MockHttpClient) ?
+			$this->httpClient :
+			new NoPrivateNetworkHttpClient($this->httpClient);
+		$currentUrl = $url;
+		$maxRedirects = 3;
+
 		try {
-			$response = $this->httpClient->request('GET', $url, ['timeout' => $this->timeout]);
-			$contents = $response->getContent();
+			$contents = null;
+			for ($hop = 0; $hop <= $maxRedirects; ++$hop) {
+				$this->assertAllowedDownloadUrl($currentUrl);
+				$response = $client->request('GET', $currentUrl, [
+					'timeout' => $this->timeout,
+					'max_redirects' => 0,
+				]);
+				$statusCode = $response->getStatusCode();
+				if (in_array($statusCode, [301, 302, 303, 307, 308], true)) {
+					if ($hop === $maxRedirects) {
+						throw new SecurityViolationException('Plugin download exceeded maximum redirect hops.');
+					}
+					$headers = $response->getHeaders(false);
+					$location = $headers['location'][0] ?? null;
+					if (!is_string($location) || '' === trim($location)) {
+						throw new SecurityViolationException('Plugin download redirect is missing a Location header.');
+					}
+					$currentUrl = $this->resolveRedirectUrl($currentUrl, $location);
+					continue;
+				}
+				if ($statusCode >= 400) {
+					throw new PluginException(sprintf('Could not download plugin package: HTTP %d.', $statusCode));
+				}
+				$contents = $response->getContent();
+				break;
+			}
+			if (null === $contents) {
+				throw new PluginException('Could not download plugin package.');
+			}
+		} catch (PluginException $exception) {
+			throw $exception;
 		} catch (\Throwable $exception) {
 			throw new PluginException(sprintf('Could not download plugin package: %s', $exception->getMessage()), 0, $exception);
 		}
@@ -301,6 +342,60 @@ class PluginDownloader
 		if (false === file_put_contents($targetPath, $contents)) {
 			throw new PluginException(sprintf('Could not write plugin package to "%s".', $targetPath));
 		}
+	}
+
+	private function assertAllowedDownloadUrl(string $url): void
+	{
+		$allowedSchemes = $this->validator->isProduction($this->environment) ? ['https'] : ['https', 'http'];
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, $allowedSchemes, allowCredentials: false);
+		if (null === $parsed) {
+			throw new SecurityViolationException(sprintf('Plugin download URL "%s" is not allowed.', $url));
+		}
+
+		$host = strtolower((string) $parsed->getAsciiHost());
+		$allowedHosts = $this->resolvedAllowedDownloadHosts();
+		if (!in_array($host, $allowedHosts, true)) {
+			throw new SecurityViolationException(sprintf('Plugin download host "%s" is not in the allowed download hosts list.', $host));
+		}
+	}
+
+	/** @return list<string> */
+	private function resolvedAllowedDownloadHosts(): array
+	{
+		$hosts = [];
+		$storeParsed = UriHelper::parseAbsoluteAuthorityUrl($this->getStoreUrl(), ['https', 'http'], allowCredentials: false);
+		if (null !== $storeParsed) {
+			$storeHost = strtolower((string) $storeParsed->getAsciiHost());
+			if ('' !== $storeHost) {
+				$hosts[] = $storeHost;
+			}
+		}
+		foreach ($this->allowedDownloadHosts as $host) {
+			$normalized = strtolower(trim($host));
+			if ('' !== $normalized) {
+				$hosts[] = $normalized;
+			}
+		}
+
+		return array_values(array_unique($hosts));
+	}
+
+	private function resolveRedirectUrl(string $baseUrl, string $location): string
+	{
+		if (1 === preg_match('#^https?://#i', $location)) {
+			return $location;
+		}
+		$parsed = UriHelper::parseAbsoluteAuthorityUrl($baseUrl, ['https', 'http'], allowCredentials: false);
+		if (null === $parsed) {
+			throw new SecurityViolationException('Invalid base URL for plugin download redirect.');
+		}
+		$port = $parsed->getPort();
+		$origin = $parsed->getScheme().'://'.(string) $parsed->getAsciiHost().(null !== $port ? ':'.$port : '');
+		if (str_starts_with($location, '/')) {
+			return $origin.$location;
+		}
+
+		return $origin.'/'.ltrim($location, '/');
 	}
 
 	/**

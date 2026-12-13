@@ -24,6 +24,12 @@ class ApiToken extends DbObject
 	#[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
 	private ?string $token = null;
 
+	#[ORM\Column(name: 'api_token_hash', type: Types::STRING, length: 64, nullable: true)]
+	private ?string $tokenHash = null;
+
+	/** Transient raw token held in memory only when freshly minted or matched from session. */
+	private ?string $plainToken = null;
+
 	#[ORM\ManyToOne(targetEntity: User::class)]
 	#[ORM\JoinColumn(name: 'api_token_user_id', referencedColumnName: 'id', nullable: true)]
 	private ?User $user = null;
@@ -37,17 +43,43 @@ class ApiToken extends DbObject
 
 	public function getToken(): string
 	{
-		return $this->token ?? throw new \LogicException('API token value is missing.');
+		return $this->plainToken ?? $this->token ?? throw new \LogicException('API token value is missing.');
 	}
 
 	public function setToken(string $token): void
 	{
-		$this->token = $token;
+		$this->token = null;
+		$this->plainToken = $token;
+		$this->tokenHash = hash('sha256', $token);
+	}
+
+	public function getTokenHash(): ?string
+	{
+		return $this->tokenHash;
+	}
+
+	public function setTokenHash(?string $tokenHash): void
+	{
+		$this->tokenHash = $tokenHash;
+	}
+
+	public function clearLegacyPlaintextToken(): void
+	{
+		$this->token = null;
+	}
+
+	public function setPlainToken(?string $plainToken): void
+	{
+		$this->plainToken = $plainToken;
 	}
 
 	public function isCurrentVersion(): bool
 	{
-		return str_starts_with($this->getToken(), self::TOKEN_PREFIX);
+		if (null !== $this->tokenHash && '' !== $this->tokenHash) {
+			return true;
+		}
+
+		return null !== $this->token && str_starts_with($this->token, self::TOKEN_PREFIX);
 	}
 
 	public function getUser(): User

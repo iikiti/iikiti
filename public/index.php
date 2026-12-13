@@ -11,7 +11,8 @@ define('PSR4LOADER', require dirname(__DIR__).'/vendor/autoload.php');
 
 new Dotenv()->bootEnv(dirname(__DIR__).'/.env');
 
-if (((bool) ($_SERVER['APP_DEBUG'] ?? '0')) == false) {
+$debug = filter_var($_SERVER['APP_DEBUG'] ?? false, FILTER_VALIDATE_BOOL);
+if ($debug) {
 	umask(0o000);
 
 	Debug::enable();
@@ -25,11 +26,19 @@ if ($trustedProxies = $_SERVER['TRUSTED_PROXIES'] ?? '') {
 	);
 }
 
-if ($trustedHosts = ((bool) ($_SERVER['TRUSTED_HOSTS'] ?? false))) {
-	Request::setTrustedHosts([$trustedHosts]);
+$trustedHostsRaw = trim((string) ($_SERVER['TRUSTED_HOSTS'] ?? ''));
+if ('' !== $trustedHostsRaw) {
+	$trustedHosts = array_values(array_filter(
+		array_map('trim', explode(',', $trustedHostsRaw)),
+		static fn (string $host): bool => '' !== $host,
+	));
+	if ([] !== $trustedHosts) {
+		Request::setTrustedHosts($trustedHosts);
+	}
 }
 
-$kernel = new Kernel($_SERVER['APP_ENV'] ?? 'DEV', (bool) ($_SERVER['APP_DEBUG'] ?? false));
+$appEnv = trim((string) ($_SERVER['APP_ENV'] ?? ''));
+$kernel = new Kernel('' !== $appEnv ? $appEnv : 'prod', $debug);
 $request = Request::createFromGlobals();
 $response = $kernel->handle($request);
 $response->send();

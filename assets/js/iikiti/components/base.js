@@ -207,7 +207,12 @@ export class LayoutComponent {
   /** Override in subclass. @param {string} reason */
   onHide(reason) {}
 
-  /** @param {string} html */
+  /**
+   * Replaces component content with server-sanitized same-origin HTML.
+   * Callers must only pass trusted, server-sanitized HTML.
+   *
+   * @param {string} html
+   */
   setContent(html) {
     if (!this.contentEl) {
       this.contentEl = this.el.querySelector('[data-iikiti-content]');
@@ -237,7 +242,11 @@ export class LayoutComponent {
     const source = el.dataset.iikitiSource;
     if (!source) return null;
     try {
-      const res = await fetch(source, { credentials: 'same-origin' });
+      const resolved = new URL(source, window.location.href);
+      if (resolved.origin !== window.location.origin) {
+        throw new Error(`Refusing cross-origin component refresh: ${resolved.origin}`);
+      }
+      const res = await fetch(resolved.href, { credentials: 'same-origin' });
       if (!res.ok) throw new Error(`refresh ${res.status}`);
       const html = await res.text();
       this.setContent(html);

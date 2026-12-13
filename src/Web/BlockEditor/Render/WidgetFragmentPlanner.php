@@ -13,7 +13,7 @@ final class WidgetFragmentPlanner
 	public function __construct(
 		private readonly BlockTypeRegistry $registry,
 		#[Autowire('%widget_fragment_hmac_key%')]
-		private readonly string $secret = '01234567890123456789012345678901',
+		private readonly string $secret,
 	) {
 		if (32 !== strlen($secret)) {
 			throw new \InvalidArgumentException('The widget fragment HMAC key must contain exactly 32 bytes.');

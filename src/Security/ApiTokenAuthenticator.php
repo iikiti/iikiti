@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Security;
 
+use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\DeliveryToken;
 use iikiti\CMS\Registry\RouteContextClassifier;
@@ -32,6 +33,7 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 		private GuestApiTokenManager $guestTokens,
 		?RouteContextClassifier $routeClassifier = null,
 		private ?DeliveryTokenRepository $deliveryTokenRepository = null,
+		private ?EntityManagerInterface $entityManager = null,
 	) {
 		$this->routeClassifier = $routeClassifier ?? new RouteContextClassifier();
 	}
@@ -91,7 +93,18 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 			throw new CustomUserMessageAuthenticationException('Invalid API token version');
 		}
 
-		$token = $this->apiTokenRepository->findOneBy(['token' => $apiToken]);
+		$tokenHash = hash('sha256', $apiToken);
+		$token = $this->apiTokenRepository->findOneBy(['tokenHash' => $tokenHash]);
+		if (null === $token) {
+			// One-time legacy fallback for unmigrated plaintext tokens: upgrade to hash in place.
+			$legacy = $this->apiTokenRepository->findOneBy(['token' => $apiToken]);
+			if ($legacy instanceof ApiToken && !$legacy->isExpired()) {
+				$legacy->setTokenHash($tokenHash);
+				$legacy->clearLegacyPlaintextToken();
+				$this->entityManager?->flush();
+				$token = $legacy;
+			}
+		}
 		if (null === $token || $token->isExpired()) {
 			throw new CustomUserMessageAuthenticationException('Invalid API token');
 		}

@@ -7,15 +7,21 @@ namespace iikiti\CMS\Tests\State\Processor;
 use ApiPlatform\Metadata\Post;
 use iikiti\CMS\ApiResource\PluginOperation;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Enum\EnumCase;
 use iikiti\CMS\Plugin\Exception\PluginActionConflictException;
 use iikiti\CMS\Plugin\PluginDownloader;
 use iikiti\CMS\Plugin\PluginLoader;
 use iikiti\CMS\Plugin\PluginManager;
 use iikiti\CMS\Plugin\PluginManifest;
 use iikiti\CMS\Plugin\PluginValidator;
+use iikiti\CMS\Repository\Object\SiteRepository;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\State\Processor\PluginProcessor;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\Security\Core\Role\RoleHierarchy;
 
 final class PluginProcessorConflictTest extends TestCase
 {
@@ -72,12 +78,24 @@ final class PluginProcessorConflictTest extends TestCase
 
 	private function processor(PluginManager $manager, AuditRecorder $audit): PluginProcessor
 	{
+		$admin = self::createStub(User::class);
+		$admin->method('getGlobalRoles')->willReturn([new EnumCase('SUPER_ADMIN', 'ROLE_SUPER_ADMIN')]);
+		$security = self::createStub(Security::class);
+		$security->method('getUser')->willReturn($admin);
+		$policy = new SiteAccessPolicy(
+			self::createStub(SiteRepository::class),
+			new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]),
+		);
+
 		return new PluginProcessor(
 			$manager,
 			self::createStub(PluginDownloader::class),
 			self::createStub(PluginValidator::class),
 			self::createStub(PluginLoader::class),
 			$audit,
+			null,
+			$security,
+			$policy,
 		);
 	}
 

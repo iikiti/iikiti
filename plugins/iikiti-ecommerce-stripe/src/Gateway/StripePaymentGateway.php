@@ -9,14 +9,17 @@ use iikiti\Extension\EcommerceCore\Money\Money;
 use iikiti\Extension\EcommercePayments\Contract\PaymentGatewayInterface;
 use iikiti\Extension\EcommercePayments\Contract\RecurringBillingGatewayInterface;
 use iikiti\Extension\EcommercePayments\Entity\PaymentTransaction;
+use iikiti\Extension\EcommerceStripe\Config\StripeCredentialResolver;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final class StripePaymentGateway implements PaymentGatewayInterface, RecurringBillingGatewayInterface
 {
 	private const API_BASE = 'https://api.stripe.com/v1';
+	private const ALLOWED_REFUND_REASONS = ['duplicate', 'fraudulent', 'requested_by_customer'];
 
 	public function __construct(
 		private readonly HttpClientInterface $httpClient,
+		private readonly ?StripeCredentialResolver $credentialResolver = null,
 	) {
 	}
 
@@ -46,22 +49,28 @@ final class StripePaymentGateway implements PaymentGatewayInterface, RecurringBi
 	#[\Override]
 	public function authorize(PaymentTransaction $transaction, array $context = []): array
 	{
-		$secretKey = is_string($context['secret_key'] ?? null) ? $context['secret_key'] : '';
+		$secretKey = is_string($context['secret_key'] ?? null) && '' !== trim($context['secret_key']) ?
+			trim($context['secret_key']) :
+			($this->credentialResolver?->resolveSecretKey($transaction->getSiteId()) ?? '');
 		if ('' === $secretKey) {
 			return ['status' => 'failed', 'reference' => null, 'message' => 'Stripe secret key is not configured.'];
 		}
 
 		$amount = $transaction->getAmount();
-		$response = $this->post('/payment_intents', $secretKey, [
+		$result = $this->post('/payment_intents', $secretKey, [
 			'amount' => $amount->amountMinor,
 			'currency' => strtolower($amount->currencyCode),
 			'capture_method' => 'manual',
 		], $transaction->getIdempotencyKey());
 
+		if (!$result['ok'] || !is_string($result['body']['id'] ?? null) || '' === $result['body']['id']) {
+			return ['status' => 'failed', 'reference' => null, 'message' => $result['error'] ?? 'Stripe authorization failed.'];
+		}
+
 		return [
-			'status' => isset($response['id']) ? 'authorized' : 'failed',
-			'reference' => is_string($response['id'] ?? null) ? $response['id'] : null,
-			'message' => is_string($response['error']['message'] ?? null) ? $response['error']['message'] : null,
+			'status' => 'authorized',
+			'reference' => $result['body']['id'],
+			'message' => null,
 		];
 	}
 
@@ -71,12 +80,37 @@ final class StripePaymentGateway implements PaymentGatewayInterface, RecurringBi
 	#[\Override]
 	public function capture(PaymentTransaction $transaction, ?Money $amount = null): array
 	{
-		$ref = $transaction->getGatewayReference();
-		if (null === $ref || '' === $ref) {
-			return ['status' => 'failed', 'reference' => null, 'message' => 'Missing Stripe PaymentIntent reference.'];
+		$ref = $this->validatedReference($transaction->getGatewayReference());
+		if (null === $ref) {
+			return ['status' => 'failed', 'reference' => null, 'message' => 'Missing or invalid Stripe PaymentIntent reference.'];
 		}
 
-		return ['status' => 'captured', 'reference' => $ref, 'message' => null];
+		$secretKey = $this->credentialResolver?->resolveSecretKey($transaction->getSiteId()) ?? '';
+		if ('' === $secretKey) {
+			return ['status' => 'failed', 'reference' => null, 'message' => 'Stripe secret key is not configured.'];
+		}
+
+		$body = [];
+		if (null !== $amount) {
+			$body['amount_to_capture'] = $amount->amountMinor;
+		}
+
+		$result = $this->post(
+			'/payment_intents/'.$ref.'/capture',
+			$secretKey,
+			$body,
+			$transaction->getIdempotencyKey().':capture',
+		);
+
+		if (
+			!$result['ok'] ||
+			'succeeded' !== ($result['body']['status'] ?? null) ||
+			!is_string($result['body']['id'] ?? null)
+		) {
+			return ['status' => 'failed', 'reference' => null, 'message' => $result['error'] ?? 'Stripe capture failed.'];
+		}
+
+		return ['status' => 'captured', 'reference' => $result['body']['id'], 'message' => null];
 	}
 
 	/**
@@ -85,7 +119,32 @@ final class StripePaymentGateway implements PaymentGatewayInterface, RecurringBi
 	#[\Override]
 	public function void(PaymentTransaction $transaction): array
 	{
-		return ['status' => 'voided', 'reference' => $transaction->getGatewayReference(), 'message' => null];
+		$ref = $this->validatedReference($transaction->getGatewayReference());
+		if (null === $ref) {
+			return ['status' => 'failed', 'reference' => null, 'message' => 'Missing or invalid Stripe PaymentIntent reference.'];
+		}
+
+		$secretKey = $this->credentialResolver?->resolveSecretKey($transaction->getSiteId()) ?? '';
+		if ('' === $secretKey) {
+			return ['status' => 'failed', 'reference' => null, 'message' => 'Stripe secret key is not configured.'];
+		}
+
+		$result = $this->post(
+			'/payment_intents/'.$ref.'/cancel',
+			$secretKey,
+			[],
+			$transaction->getIdempotencyKey().':void',
+		);
+
+		if (
+			!$result['ok'] ||
+			'canceled' !== ($result['body']['status'] ?? null) ||
+			!is_string($result['body']['id'] ?? null)
+		) {
+			return ['status' => 'failed', 'reference' => null, 'message' => $result['error'] ?? 'Stripe void failed.'];
+		}
+
+		return ['status' => 'voided', 'reference' => $result['body']['id'], 'message' => null];
 	}
 
 	/**
@@ -94,10 +153,44 @@ final class StripePaymentGateway implements PaymentGatewayInterface, RecurringBi
 	#[\Override]
 	public function refund(PaymentTransaction $transaction, Money $amount, string $idempotencyKey, ?string $reason = null): array
 	{
-		return ['status' => 'refunded', 'reference' => $transaction->getGatewayReference(), 'message' => null];
+		$ref = $this->validatedReference($transaction->getGatewayReference());
+		if (null === $ref) {
+			return ['status' => 'failed', 'reference' => null, 'message' => 'Missing or invalid Stripe PaymentIntent reference.'];
+		}
+
+		$secretKey = $this->credentialResolver?->resolveSecretKey($transaction->getSiteId()) ?? '';
+		if ('' === $secretKey) {
+			return ['status' => 'failed', 'reference' => null, 'message' => 'Stripe secret key is not configured.'];
+		}
+
+		$body = [
+			'payment_intent' => $ref,
+			'amount' => $amount->amountMinor,
+		];
+		if (null !== $reason && in_array($reason, self::ALLOWED_REFUND_REASONS, true)) {
+			$body['reason'] = $reason;
+		}
+
+		$result = $this->post('/refunds', $secretKey, $body, $idempotencyKey);
+
+		if (
+			!$result['ok'] ||
+			!is_string($result['body']['id'] ?? null) ||
+			!in_array($result['body']['status'] ?? null, ['succeeded', 'pending'], true)
+		) {
+			return ['status' => 'failed', 'reference' => null, 'message' => $result['error'] ?? 'Stripe refund failed.'];
+		}
+
+		return ['status' => 'refunded', 'reference' => $result['body']['id'], 'message' => null];
 	}
 
 	/**
+	 * Charges a saved payment method off-session via Stripe PaymentIntents.
+	 *
+	 * Note: Attached Stripe PaymentMethods require a Stripe Customer ID; if
+	 * customer-attached methods are used, RecurringBillingGatewayInterface
+	 * will need a customer reference parameter in a future update.
+	 *
 	 * @return array{status: string, reference: string|null, message: string|null}
 	 */
 	#[\Override]
@@ -108,34 +201,80 @@ final class StripePaymentGateway implements PaymentGatewayInterface, RecurringBi
 		Money $amount,
 		string $idempotencyKey,
 	): array {
-		return ['status' => 'captured', 'reference' => 'pi_offsession_'.substr($idempotencyKey, 0, 16), 'message' => null];
+		$tokenRef = trim($paymentMethodTokenRef);
+		if ('' === $tokenRef) {
+			return ['status' => 'failed', 'reference' => null, 'message' => 'Missing Stripe payment method reference.'];
+		}
+
+		$secretKey = $this->credentialResolver?->resolveSecretKey($siteId) ?? '';
+		if ('' === $secretKey) {
+			return ['status' => 'failed', 'reference' => null, 'message' => 'Stripe secret key is not configured.'];
+		}
+
+		$result = $this->post('/payment_intents', $secretKey, [
+			'amount' => $amount->amountMinor,
+			'currency' => strtolower($amount->currencyCode),
+			'payment_method' => $tokenRef,
+			'confirm' => 'true',
+			'off_session' => 'true',
+		], $idempotencyKey);
+
+		if (
+			!$result['ok'] ||
+			'succeeded' !== ($result['body']['status'] ?? null) ||
+			!is_string($result['body']['id'] ?? null)
+		) {
+			return ['status' => 'failed', 'reference' => null, 'message' => $result['error'] ?? 'Stripe off-session charge failed.'];
+		}
+
+		return ['status' => 'captured', 'reference' => $result['body']['id'], 'message' => null];
+	}
+
+	private function validatedReference(?string $reference): ?string
+	{
+		if (null === $reference || 1 !== preg_match('/^[A-Za-z0-9_]+$/', $reference)) {
+			return null;
+		}
+
+		return $reference;
 	}
 
 	/**
 	 * @param array<string, scalar> $body
 	 *
-	 * @return array<string, mixed>
+	 * @return array{ok: bool, body: array<string, mixed>, error: string|null}
 	 */
 	private function post(string $path, #[\SensitiveParameter] string $secretKey, array $body, string $idempotencyKey): array
 	{
 		$url = self::API_BASE.$path;
 		$parsed = UriHelper::parseAbsoluteAuthorityUrl($url, ['https'], allowCredentials: false);
 		if (null === $parsed) {
-			throw new \RuntimeException('Invalid Stripe API URL.');
+			return ['ok' => false, 'body' => [], 'error' => 'Invalid Stripe API URL.'];
 		}
 
-		$response = $this->httpClient->request('POST', $url, [
-			'headers' => [
-				'Authorization' => 'Bearer '.$secretKey,
-				'Idempotency-Key' => $idempotencyKey,
-			],
-			'body' => $body,
-			'max_redirects' => 0,
-			'timeout' => 15.0,
-		]);
+		try {
+			$response = $this->httpClient->request('POST', $url, [
+				'headers' => [
+					'Authorization' => 'Bearer '.$secretKey,
+					'Idempotency-Key' => $idempotencyKey,
+				],
+				'body' => $body,
+				'max_redirects' => 0,
+				'timeout' => 15.0,
+			]);
 
-		$decoded = json_decode($response->getContent(false), true);
+			$statusCode = $response->getStatusCode();
+			$decoded = json_decode($response->getContent(false), true);
+			$payload = is_array($decoded) ? $decoded : [];
+			$error = is_string($payload['error']['message'] ?? null) ? $payload['error']['message'] : null;
 
-		return is_array($decoded) ? $decoded : [];
+			return [
+				'ok' => $statusCode >= 200 && $statusCode < 300,
+				'body' => $payload,
+				'error' => $error ?? ($statusCode >= 400 ? sprintf('Stripe returned HTTP %d.', $statusCode) : null),
+			];
+		} catch (\Throwable $exception) {
+			return ['ok' => false, 'body' => [], 'error' => $exception->getMessage()];
+		}
 	}
 }

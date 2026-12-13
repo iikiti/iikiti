@@ -81,7 +81,7 @@ final class BlockRenderer
 		private readonly ?DynamicVariableResolver $dynamicVariables = null,
 		private readonly ?BlockSchemaRegistry $blockSchemas = null,
 	) {
-		$this->fragmentPlanner = $fragmentPlanner ?? new WidgetFragmentPlanner($registry);
+		$this->fragmentPlanner = $fragmentPlanner ?? new WidgetFragmentPlanner($registry, random_bytes(32));
 	}
 
 	/**

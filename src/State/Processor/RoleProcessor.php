@@ -8,11 +8,15 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\RoleResource;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Role;
 use iikiti\CMS\Plugin\PluginContainerRebuilder;
 use iikiti\CMS\Repository\RoleRepository;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Security\SudoModeGuard;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -34,12 +38,19 @@ readonly class RoleProcessor implements ProcessorInterface
 		private readonly EntityManagerInterface $entityManager,
 		private readonly PluginContainerRebuilder $containerRebuilder,
 		private readonly ?SudoModeGuard $sudoMode = null,
+		private readonly ?Security $security = null,
+		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
 	#[\Override]
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
 	{
+		$user = $this->security?->getUser();
+		if (!$user instanceof User || null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
+			throw new AccessDeniedHttpException('Only global administrators can modify roles.');
+		}
+
 		$this->sudoMode?->requireRecentAuthentication();
 
 		return match ($operation->getName()) {

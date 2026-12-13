@@ -43,6 +43,15 @@ DirectoryIndex index.php
 # when compiling LESS/Sass/CoffeScript assets.
 # Options +FollowSymlinks
 
+# Disable directory listings and block direct access to dotfiles and sensitive files.
+Options -Indexes
+
+<FilesMatch "(?:^\.(?!well-known(?:/|$))|\.env(?:\..+)?$|\.(?:map|bak|sql|log|orig)$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>
+
 # Disabling MultiViews prevents unwanted negotiation, e.g. "/index" should not resolve
 # to the front controller "/index.php" but be rewritten to "/index.php/index".
 <IfModule mod_negotiation.c>

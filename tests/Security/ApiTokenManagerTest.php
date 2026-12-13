@@ -14,7 +14,10 @@ use iikiti\CMS\Security\ApiTokenLogoutSubscriber;
 use iikiti\CMS\Security\ApiTokenManager;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Http\Event\LogoutEvent;
 
@@ -25,12 +28,15 @@ final class ApiTokenManagerTest extends TestCase
 		$user = self::createStub(User::class);
 		$user->method('getId')->willReturn(12);
 		$user->method('getUserIdentifier')->willReturn('editor');
+		$legacyRaw = bin2hex(random_bytes(32));
 		$legacy = new ApiToken();
-		$legacy->setToken(bin2hex(random_bytes(32)));
+		$legacy->setToken($legacyRaw);
+		$legacy->setTokenHash(null);
 		$legacy->setUser($user);
 		$legacy->setExpiresAt(new \DateTimeImmutable()->modify('+30 minutes'));
 		$repository = $this->createMock(ApiTokenRepository::class);
-		$repository->expects(self::once())->method('findOneBy')->with(['user' => $user])->willReturn($legacy);
+		$repository->expects(self::once())->method('findOneBy')->with(['user' => $user, 'tokenHash' => hash('sha256', $legacyRaw)])->willReturn($legacy);
+		$repository->method('findBy')->willReturn([]);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->expects(self::once())->method('getRepository')->with(ApiToken::class)->willReturn($repository);
 		$entityManager->expects(self::once())->method('remove')->with($legacy);
@@ -41,7 +47,14 @@ final class ApiTokenManagerTest extends TestCase
 		$recorder = $this->createMock(AuditRecorder::class);
 		$recorder->expects(self::exactly(2))->method('record');
 
-		$token = new ApiTokenManager($entityManager, $recorder)->getOrCreateToken($user);
+		$session = new Session(new MockArraySessionStorage());
+		$session->set('_iikiti_ephemeral_api_token', ['userId' => 12, 'token' => $legacyRaw]);
+		$request = Request::create('/admin');
+		$request->setSession($session);
+		$stack = new RequestStack();
+		$stack->push($request);
+
+		$token = new ApiTokenManager($entityManager, $recorder, $stack)->getOrCreateToken($user);
 
 		self::assertTrue($token->isCurrentVersion());
 		self::assertSame(ApiToken::TOKEN_PREFIX, substr($token->getToken(), 0, strlen(ApiToken::TOKEN_PREFIX)));
@@ -50,12 +63,14 @@ final class ApiTokenManagerTest extends TestCase
 	public function testReusesAnUnexpiredCurrentVersionToken(): void
 	{
 		$user = self::createStub(User::class);
+		$user->method('getId')->willReturn(12);
+		$raw = ApiToken::TOKEN_PREFIX.bin2hex(random_bytes(32));
 		$token = new ApiToken();
-		$token->setToken(ApiToken::TOKEN_PREFIX.bin2hex(random_bytes(32)));
+		$token->setToken($raw);
 		$token->setUser($user);
 		$token->setExpiresAt(new \DateTimeImmutable()->modify('+30 minutes'));
 		$repository = $this->createMock(ApiTokenRepository::class);
-		$repository->expects(self::once())->method('findOneBy')->with(['user' => $user])->willReturn($token);
+		$repository->expects(self::once())->method('findOneBy')->with(['user' => $user, 'tokenHash' => hash('sha256', $raw)])->willReturn($token);
 		$entityManager = $this->createMock(EntityManagerInterface::class);
 		$entityManager->expects(self::once())->method('getRepository')->with(ApiToken::class)->willReturn($repository);
 		$entityManager->expects(self::never())->method('remove');
@@ -63,7 +78,14 @@ final class ApiTokenManagerTest extends TestCase
 		$recorder = $this->createMock(AuditRecorder::class);
 		$recorder->expects(self::never())->method('record');
 
-		self::assertSame($token, new ApiTokenManager($entityManager, $recorder)->getOrCreateToken($user));
+		$session = new Session(new MockArraySessionStorage());
+		$session->set('_iikiti_ephemeral_api_token', ['userId' => 12, 'token' => $raw]);
+		$request = Request::create('/admin');
+		$request->setSession($session);
+		$stack = new RequestStack();
+		$stack->push($request);
+
+		self::assertSame($token, new ApiTokenManager($entityManager, $recorder, $stack)->getOrCreateToken($user));
 	}
 
 	public function testRevokesAllUserTokensWithoutReadingCacheAndLogsCapturedId(): void

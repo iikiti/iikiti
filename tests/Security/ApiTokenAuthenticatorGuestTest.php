@@ -93,7 +93,7 @@ final class ApiTokenAuthenticatorGuestTest extends TestCase
 		$token->method('getUser')->willReturn($user);
 		$token->method('isExpired')->willReturn(false);
 		$repository = $this->createMock(ApiTokenRepository::class);
-		$repository->expects(self::once())->method('findOneBy')->with(['token' => ApiToken::TOKEN_PREFIX.'valid-token'])->willReturn($token);
+		$repository->expects(self::once())->method('findOneBy')->with(['tokenHash' => hash('sha256', ApiToken::TOKEN_PREFIX.'valid-token')])->willReturn($token);
 		$authenticator = new ApiTokenAuthenticator($repository, new GuestApiTokenManager('test-secret'));
 		$request = Request::create('/api/admin/menu', 'GET');
 		$request->headers->set('X-AUTH-TOKEN', ApiToken::TOKEN_PREFIX.'valid-token');

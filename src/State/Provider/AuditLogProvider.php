@@ -8,16 +8,14 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
 use iikiti\CMS\ApiResource\AuditLogResource;
+use iikiti\CMS\Audit\AuditLogAccessScope;
 use iikiti\CMS\Audit\AuditLogFilter;
 use iikiti\CMS\Entity\AuditLogEntry;
-use iikiti\CMS\Entity\Object\User;
-use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\AuditLogEntryRepository;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
@@ -34,6 +32,7 @@ readonly class AuditLogProvider implements ProviderInterface
 		private ?Security $security = null,
 		#[Autowire('%api/default_pagination_page_size%')]
 		private int $pageSize = 25,
+		private ?AuditLogAccessScope $accessScope = null,
 	) {
 	}
 
@@ -136,19 +135,8 @@ readonly class AuditLogProvider implements ProviderInterface
 
 	private function resolveEnforcedSiteId(): ?int
 	{
-		$user = $this->security?->getUser();
-		if ($user instanceof User && true === $this->siteAccessPolicy?->isGlobalAdmin($user)) {
-			return null;
-		}
-		if (!$user instanceof User || !SiteRegistry::hasCurrent()) {
-			throw new AccessDeniedHttpException('Site context is required to view audit logs.');
-		}
-		$site = SiteRegistry::getCurrent();
-		$siteId = $site->getId();
-		if (null === $siteId || (int) $siteId <= 0 || true !== $this->siteAccessPolicy?->canManageSite($user, $site, ['ROLE_ADMIN', 'ROLE_SYSTEM'])) {
-			throw new AccessDeniedHttpException('You do not have permission to view audit logs for this site.');
-		}
+		$scope = $this->accessScope ?? new AuditLogAccessScope($this->siteAccessPolicy, $this->security);
 
-		return (int) $siteId;
+		return $scope->resolveEnforcedSiteId();
 	}
 }

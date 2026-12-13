@@ -10,7 +10,11 @@ const requestWaiters = [];
  * @typedef {{ provider: string, params?: Record<string, unknown>, id?: string, dependsOn?: string[] }} FragmentDescriptor
  */
 
-/** Fetches a same-origin fragment, validates it, then applies its styles and HTML. */
+/**
+ * Fetches a same-origin fragment, validates its envelope, then applies its styles and HTML.
+ * Security contract: fragment HTML is rendered by same-origin server providers and must be
+ * sanitized server-side before being returned.
+ */
 export async function load(provider, options = {}) {
 	if (typeof provider !== 'string' || provider.trim() === '') {
 		throw new TypeError('Fragment provider must be a non-empty string.');

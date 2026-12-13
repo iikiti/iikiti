@@ -104,3 +104,8 @@ Any plugin that sets non-necessary cookies, uses browser storage (`localStorage`
 3. Wrap third-party embeds via `iikiti\CMS\Consent\EmbedConsentGateInterface` (strictly after any oEmbed caching) or `iikiti_consent_embed()` in Twig.
 
 Enforced by `NoUndeclaredPluginCookieRule` (PHPStan) and `tests/Consent/ConsentComplianceTest.php`.
+
+## Global-Admin Authorization & Download SSRF Protection
+
+- **Global-Admin Enforcement:** All `/api/admin/plugins/*` lifecycle operations (`install`, `update`, `remove`, `enable`, `disable`, `verify`) and `/api/admin/plugins/migrate-configuration` require a **global administrator** (`SiteAccessPolicy::isGlobalAdmin()`, which inspects `getGlobalRoles()` only—site-scoped `ROLE_ADMIN` or `ROLE_SUPER_ADMIN` grants are rejected with HTTP `403`). Per-site `/api/admin/plugins/configure` requires `SiteAccessPolicy::canManageSite()` for the target `siteId`.
+- **Store & Download URL Validation:** `PluginProcessor` validates `storeUrl` via `PluginDownloader::resolveSource()` before downloading. `PluginDownloader::downloadFile()` wraps outbound requests in `NoPrivateNetworkHttpClient`, validates every URL via `UriHelper::parseAbsoluteAuthorityUrl()` (HTTPS-only in `prod`, no embedded credentials), enforces an allow-list of the configured `PLUGIN_STORE_URL` host plus `PLUGIN_ALLOWED_DOWNLOAD_HOSTS` (CSV), and manually follows up to 3 redirects with full per-hop re-validation.

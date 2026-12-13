@@ -220,3 +220,15 @@ retired site-secret and transfer-credential keys. `iikiti:secrets:rotate-keys`
 remains available when only site-secret master keys need re-wrapping. Guest-token
 and widget-fragment key changes are handled through their configured keyrings
 and do not require this database command.
+
+## Ephemeral `ApiToken` Hashing at Rest
+
+Ephemeral admin/session `ApiToken` records (`v2_...`) are stored **hashed at rest** using SHA-256 in the nullable `api_token_hash` column on `objects` (with `token = NULL` after migration `Version20261213000000`, which also refreshes `object_lookup` via `ObjectLookupViewBuilder`).
+
+- `ApiTokenManager::getOrCreateToken()` supports multiple active hashed tokens per user (pruning expired rows on creation) and caches the raw token in the user's PHP session so concurrent browser sessions do not invalidate each other. `revokeForUser()` revokes all active tokens for the user and clears the current session cache.
+- `ApiTokenAuthenticator` hashes presented `X-AUTH-TOKEN` values with SHA-256 and looks up `api_token_hash` (with a one-time legacy upgrade fallback for any unmigrated plaintext row).
+- `WidgetFragmentPlanner` has no hardcoded fallback secret; `WIDGET_FRAGMENT_HMAC_KEY` must be a valid base64-encoded 32-byte key in production.
+
+## Stripe Payment Gateway Credentials (`iikiti-ecommerce-stripe`)
+
+`StripePaymentGateway` resolves per-site Stripe API keys via `StripeCredentialResolver`, which reads encrypted `SecretsApi` storage on the target `Site` entity under property `iikiti_ecommerce_stripe_credentials` (`{"secret_key": "sk_live_..."}`)—never from plaintext plugin configuration JSON. An optional `STRIPE_SECRET_KEY` environment variable fallback is supported for single-site deployments; missing credentials fail closed.

@@ -129,16 +129,19 @@ final class SudoModeAndLogoutTest extends TestCase
 	public function testApiTokenManagerRotatesBearerSecretWhenProofsUpgradeAndReusesOtherwise(): void
 	{
 		$user = new User();
+		new \ReflectionProperty(\iikiti\CMS\Entity\DbObject::class, 'id')->setValue($user, 77);
 		$user->setProperties(new ArrayCollection());
 		$user->setProperty('username', 'alice');
 
+		$existingRaw = ApiToken::TOKEN_PREFIX.str_repeat('a', 64);
 		$existing = new ApiToken();
-		$existing->setToken(ApiToken::TOKEN_PREFIX.str_repeat('a', 64));
+		$existing->setToken($existingRaw);
 		$existing->setExpiresAt(new \DateTimeImmutable()->modify('+30 minutes'));
 		$existing->setAuthenticationProofs([AuthenticationMethod::PASSWORD => 1_700_000_100]);
 
 		$repo = self::createStub(ApiTokenRepository::class);
 		$repo->method('findOneBy')->willReturn($existing);
+		$repo->method('findBy')->willReturn([]);
 
 		$em = $this->createMock(EntityManagerInterface::class);
 		$em->method('getRepository')->willReturn($repo);
@@ -149,7 +152,14 @@ final class SudoModeAndLogoutTest extends TestCase
 		$audit = $this->createMock(AuditRecorder::class);
 		$audit->expects(self::exactly(2))->method('record');
 
-		$manager = new ApiTokenManager($em, $audit);
+		$session = new Session(new MockArraySessionStorage());
+		$session->set('_iikiti_ephemeral_api_token', ['userId' => 77, 'token' => $existingRaw]);
+		$req = Request::create('/admin');
+		$req->setSession($session);
+		$stack = new RequestStack();
+		$stack->push($req);
+
+		$manager = new ApiTokenManager($em, $audit, $stack);
 
 		// Same/older proof timestamp -> reuses existing token without rotation or DB writes.
 		$reused = $manager->getOrCreateToken($user, [AuthenticationMethod::PASSWORD => 1_700_000_100]);

@@ -26,6 +26,11 @@ parameters:
     # Timeout (seconds) for store HTTP requests.
     iikiti.plugin.store_timeout: 30
 
+    # Additional allowed hostnames (CSV) for plugin package download URLs
+    # (e.g. CDN/S3 buckets). The configured store_url host is always allowed.
+    iikiti.plugin.allowed_download_hosts_fallback: ''
+    iikiti.plugin.allowed_download_hosts: '%env(csv:default:iikiti.plugin.allowed_download_hosts_fallback:PLUGIN_ALLOWED_DOWNLOAD_HOSTS)%'
+
     # Automatically rebuild the container after plugin files change. Deployments
     # that clear the cache themselves can disable this via PLUGIN_AUTO_REBUILD.
     iikiti.plugin.auto_rebuild_fallback: 'true'

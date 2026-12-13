@@ -8,6 +8,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\User;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Manages ephemeral API tokens for authenticated users accessing admin endpoints.
@@ -19,10 +20,12 @@ use iikiti\CMS\Entity\Object\User;
 class ApiTokenManager
 {
 	public const TOKEN_TTL_SECONDS = 3600;
+	private const SESSION_KEY = '_iikiti_ephemeral_api_token';
 
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
 		private readonly AuditRecorder $recorder,
+		private readonly ?RequestStack $requestStack = null,
 	) {
 	}
 
@@ -31,11 +34,18 @@ class ApiTokenManager
 	 */
 	public function getOrCreateToken(User $user, array $authenticationProofs = []): ApiToken
 	{
-		$existing = $this->entityManager->
-			getRepository(ApiToken::class)->
-			findOneBy(['user' => $user]);
+		$repository = $this->entityManager->getRepository(ApiToken::class);
+		$sessionRaw = $this->readSessionToken($user);
+		$existing = null;
 
-		if (null !== $existing && !$existing->isExpired() && $existing->isCurrentVersion()) {
+		if (null !== $sessionRaw) {
+			$existing = $repository->findOneBy([
+				'user' => $user,
+				'tokenHash' => hash('sha256', $sessionRaw),
+			]);
+		}
+
+		if ($existing instanceof ApiToken && !$existing->isExpired() && $existing->isCurrentVersion()) {
 			$merged = $existing->getAuthenticationProofs();
 			$needsUpgrade = false;
 			foreach ($authenticationProofs as $method => $timestamp) {
@@ -46,6 +56,8 @@ class ApiTokenManager
 			}
 
 			if (!$needsUpgrade) {
+				$existing->setPlainToken($sessionRaw);
+
 				return $existing;
 			}
 
@@ -56,7 +68,7 @@ class ApiTokenManager
 
 		$username = $user->getUserIdentifier();
 
-		if (null !== $existing) {
+		if ($existing instanceof ApiToken) {
 			$this->entityManager->remove($existing);
 			$this->entityManager->flush();
 			$this->recorder->record(
@@ -70,9 +82,12 @@ class ApiTokenManager
 			);
 		}
 
+		$this->pruneExpiredForUser($repository, $user);
+
+		$rawToken = ApiToken::TOKEN_PREFIX.bin2hex(random_bytes(32));
 		$token = new ApiToken();
 		$createdDate = new \DateTimeImmutable();
-		$token->setToken(ApiToken::TOKEN_PREFIX.bin2hex(random_bytes(32)));
+		$token->setToken($rawToken);
 		$token->setSiteId(0);
 		$token->setCreatedDate($createdDate);
 		$token->setUser($user);
@@ -83,6 +98,7 @@ class ApiTokenManager
 
 		$this->entityManager->persist($token);
 		$this->entityManager->flush();
+		$this->writeSessionToken($user, $rawToken);
 
 		$this->recorder->record(
 			sprintf('Created API token for %s', $username),
@@ -103,6 +119,8 @@ class ApiTokenManager
 	 */
 	public function revokeForUser(User $user, string $reason = 'logout'): void
 	{
+		$this->clearSessionToken();
+
 		/** @var \iikiti\CMS\Repository\Object\ApiTokenRepository $repository */
 		$repository = $this->entityManager->getRepository(ApiToken::class);
 		/** @var list<ApiToken> $tokens */
@@ -134,5 +152,68 @@ class ApiTokenManager
 				$details,
 			);
 		}
+	}
+
+	/**
+	 * @param \Doctrine\Persistence\ObjectRepository<ApiToken> $repository
+	 */
+	private function pruneExpiredForUser(\Doctrine\Persistence\ObjectRepository $repository, User $user): void
+	{
+		/** @var list<ApiToken> $tokens */
+		$tokens = $repository->findBy(['user' => $user]);
+		$removed = false;
+		foreach ($tokens as $candidate) {
+			if ($candidate->isExpired()) {
+				$this->entityManager->remove($candidate);
+				$removed = true;
+			}
+		}
+		if ($removed) {
+			$this->entityManager->flush();
+		}
+	}
+
+	private function readSessionToken(User $user): ?string
+	{
+		$request = $this->requestStack?->getCurrentRequest();
+		if (null === $request || !$request->hasSession()) {
+			return null;
+		}
+		$session = $request->getSession();
+		$stored = $session->get(self::SESSION_KEY);
+		if (!is_array($stored)) {
+			return null;
+		}
+		$userId = (int) ($user->getId() ?? 0);
+		if ($userId <= 0 || ($stored['userId'] ?? null) !== $userId || !is_string($stored['token'] ?? null)) {
+			return null;
+		}
+
+		return $stored['token'];
+	}
+
+	private function writeSessionToken(User $user, string $rawToken): void
+	{
+		$request = $this->requestStack?->getCurrentRequest();
+		if (null === $request || !$request->hasSession()) {
+			return;
+		}
+		$userId = (int) ($user->getId() ?? 0);
+		if ($userId <= 0) {
+			return;
+		}
+		$request->getSession()->set(self::SESSION_KEY, [
+			'userId' => $userId,
+			'token' => $rawToken,
+		]);
+	}
+
+	private function clearSessionToken(): void
+	{
+		$request = $this->requestStack?->getCurrentRequest();
+		if (null === $request || !$request->hasSession()) {
+			return;
+		}
+		$request->getSession()->remove(self::SESSION_KEY);
 	}
 }

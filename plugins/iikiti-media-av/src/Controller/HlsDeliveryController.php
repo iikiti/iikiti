@@ -15,7 +15,10 @@ use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\DigitalAssetVariantRepository;
 use iikiti\CMS\Security\GuestApiUser;
 use iikiti\CMS\Security\MfaAuthenticationGate;
+use iikiti\CMS\Security\SectionAccessDecision;
+use iikiti\CMS\Security\SectionAccessEvaluator;
 use iikiti\CMS\Service\AssetStreamResponseFactory;
+use iikiti\CMS\Value\IntranetSiteConfig;
 use iikiti\CMS\Web\BlockEditor\PublicAssetApiProxy;
 use iikiti\Extension\MediaAv\Service\HlsTranscoder;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -24,6 +27,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -41,6 +45,7 @@ final class HlsDeliveryController extends AbstractController
 		#[Autowire('%application_role%')]
 		private readonly string $applicationRole = 'standalone',
 		private readonly ?PluginActivationChecker $activationChecker = null,
+		private readonly ?SectionAccessEvaluator $sectionAccessEvaluator = null,
 	) {
 	}
 
@@ -124,12 +129,39 @@ final class HlsDeliveryController extends AbstractController
 		}
 
 		$isEffectivelyPrivate = $asset->isEffectivelyPrivate();
+		$effectiveVisibility = $isEffectivelyPrivate ?
+			AbstractDigitalAsset::VISIBILITY_PRIVATE :
+			$asset->getVisibility();
 		if ($isEffectivelyPrivate) {
 			if (!$user instanceof User) {
 				throw $this->createAccessDeniedException();
 			}
 			if (!$this->mfaGate->allowsFullyAuthenticatedUser()) {
 				throw new AccessDeniedHttpException('Complete the MFA challenge before accessing private assets.');
+			}
+		}
+
+		$folderRestricted = false;
+		if (null !== $this->sectionAccessEvaluator) {
+			$authenticatedUser = ($user instanceof User && $this->mfaGate->allowsFullyAuthenticatedUser()) ? $user : null;
+			$folder = $asset->getFolder();
+			$decision = null !== $folder ?
+				$this->sectionAccessEvaluator->evaluate($authenticatedUser, $folder, $site) :
+				$this->sectionAccessEvaluator->evaluateSiteDefault($authenticatedUser, $site);
+
+			if (SectionAccessDecision::REQUIRE_LOGIN === $decision) {
+				throw new UnauthorizedHttpException('Bearer', 'Authentication required to access this asset.');
+			}
+			if (SectionAccessDecision::DENY_FORBIDDEN === $decision) {
+				throw new AccessDeniedHttpException('You do not have access to this asset folder.');
+			}
+
+			$isPublic = null !== $folder ?
+				$this->sectionAccessEvaluator->isPubliclyAccessible($folder, $site) :
+				!IntranetSiteConfig::fromSite($site)->isIntranetMode();
+			if (!$isPublic) {
+				$folderRestricted = true;
+				$effectiveVisibility = AbstractDigitalAsset::VISIBILITY_PRIVATE;
 			}
 		}
 
@@ -150,11 +182,7 @@ final class HlsDeliveryController extends AbstractController
 			throw $this->createNotFoundException();
 		}
 
-		$effectiveVisibility = $isEffectivelyPrivate ?
-			AbstractDigitalAsset::VISIBILITY_PRIVATE :
-			AbstractDigitalAsset::VISIBILITY_PUBLIC;
-
-		return $this->responseFactory->createResponse(
+		$response = $this->responseFactory->createResponse(
 			$request,
 			$record->getStorageKey(),
 			$record->getMimeType(),
@@ -167,5 +195,13 @@ final class HlsDeliveryController extends AbstractController
 			true,
 			!str_ends_with($segment, '.m3u8'),
 		);
+
+		if ($folderRestricted) {
+			$response->headers->set('CDN-Cache-Control', 'private, no-store');
+			$response->headers->set('Vary', 'Cookie, Authorization, X-AUTH-TOKEN');
+			$response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+		}
+
+		return $response;
 	}
 }

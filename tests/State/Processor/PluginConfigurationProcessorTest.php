@@ -8,10 +8,16 @@ use ApiPlatform\Metadata\Post;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\PluginConfigurationOperation;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Enum\EnumCase;
 use iikiti\CMS\Plugin\PluginManager;
+use iikiti\CMS\Repository\Object\SiteRepository;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Service\Configuration;
 use iikiti\CMS\State\Processor\PluginConfigurationProcessor;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Security\Core\Role\RoleHierarchy;
 
 final class PluginConfigurationProcessorTest extends TestCase
 {
@@ -35,7 +41,7 @@ final class PluginConfigurationProcessorTest extends TestCase
 			set: ['new=value=with=equals'],
 			unset: ['remove-me'],
 		);
-		$result = new PluginConfigurationProcessor($manager, $entityManager)->process(
+		$result = $this->processor($manager, $entityManager)->process(
 			$operation,
 			new Post(name: 'admin_plugin_configure'),
 		);
@@ -68,12 +74,26 @@ final class PluginConfigurationProcessorTest extends TestCase
 		$entityManager->expects(self::once())->method('flush');
 
 		$operation = new PluginConfigurationOperation();
-		$result = new PluginConfigurationProcessor($manager, $entityManager)->process(
+		$result = $this->processor($manager, $entityManager)->process(
 			$operation,
 			new Post(name: 'admin_plugin_migrate_configuration'),
 		);
 
 		self::assertTrue($result->success);
 		self::assertSame(['migratedSites' => 1], $result->result);
+	}
+
+	private function processor(PluginManager $manager, EntityManagerInterface $entityManager): PluginConfigurationProcessor
+	{
+		$admin = self::createStub(User::class);
+		$admin->method('getGlobalRoles')->willReturn([new EnumCase('SUPER_ADMIN', 'ROLE_SUPER_ADMIN')]);
+		$security = self::createStub(Security::class);
+		$security->method('getUser')->willReturn($admin);
+		$policy = new SiteAccessPolicy(
+			self::createStub(SiteRepository::class),
+			new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]),
+		);
+
+		return new PluginConfigurationProcessor($manager, $entityManager, null, null, $security, $policy);
 	}
 }

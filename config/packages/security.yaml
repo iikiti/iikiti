@@ -92,8 +92,21 @@ security:
         - { path: ^/api/forms/public/, roles: PUBLIC_ACCESS }
         - { path: ^/api/forms/submit/, roles: PUBLIC_ACCESS }
         - { path: ^/api/forms/, roles: IS_AUTHENTICATED_FULLY }
+        - { path: ^/api/scim/v2(?:/|$), roles: PUBLIC_ACCESS }
+        - { path: ^/api/internal/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/public/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/delivery/v1/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/graphql$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/search(?:/|$), roles: PUBLIC_ACCESS }
+        - { path: ^/api/privacy/(?:bootstrap|consent|dsar), roles: PUBLIC_ACCESS }
+        - { path: ^/api/comments(?:/|$), roles: PUBLIC_ACCESS }
+        - { path: ^/api/communications/(?:webhooks/|subscribe$), roles: PUBLIC_ACCESS }
+        - { path: ^/api/ecommerce/webhooks/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/ecommerce/v1/account(?:/|$), roles: IS_AUTHENTICATED_FULLY }
+        - { path: ^/api/ecommerce/v1/, roles: PUBLIC_ACCESS }
         - { path: ^/api/mcp$, roles: IS_AUTHENTICATED_FULLY }
-        - { path: ^/api, roles: PUBLIC_ACCESS }
+        - { path: ^/api/admin, roles: IS_AUTHENTICATED_FULLY }
+        - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/admin, roles: PUBLIC_ACCESS }
         - { path: ^/login, roles: PUBLIC_ACCESS }
         - { path: ^/mfa, roles: PUBLIC_ACCESS }

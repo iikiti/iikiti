@@ -9,8 +9,12 @@ use ApiPlatform\State\ProcessorInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\SiteGroupResource;
 use iikiti\CMS\Entity\Object\SiteGroup;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Repository\Object\SiteGroupRepository;
+use iikiti\CMS\Security\SiteAccessPolicy;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -28,12 +32,19 @@ readonly class SiteGroupProcessor implements ProcessorInterface
 	public function __construct(
 		private SiteGroupRepository $siteGroupRepository,
 		private EntityManagerInterface $entityManager,
+		private ?Security $security = null,
+		private ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
 	}
 
 	#[\Override]
 	public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
 	{
+		$user = $this->security?->getUser();
+		if (!$user instanceof User || null === $this->siteAccessPolicy || !$this->siteAccessPolicy->isGlobalAdmin($user)) {
+			throw new AccessDeniedHttpException('Only global administrators can manage site groups.');
+		}
+
 		return match ($operation->getName()) {
 			'admin_site_group_create' => $data instanceof SiteGroupResource ?
 				$this->create($data) :

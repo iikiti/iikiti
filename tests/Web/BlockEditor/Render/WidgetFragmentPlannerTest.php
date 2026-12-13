@@ -18,6 +18,7 @@ final class WidgetFragmentPlannerTest extends TestCase
 	{
 		$this->planner = new WidgetFragmentPlanner(
 			new BlockTypeRegistry([new CoreBlockTypeProvider()]),
+			str_repeat('a', 32),
 		);
 	}
 
