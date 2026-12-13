@@ -1,6 +1,12 @@
 import { afterEach, expect, test } from 'bun:test';
+import { interceptors as undiciInterceptors } from 'undici';
 import { JSDOM } from 'jsdom';
 import { sanitizeRichText } from '../../assets/svelte/editor/sanitizeHtml.js';
+
+// Bun's built-in `undici` shim omits `interceptors.decompress`, which jsdom >= 31.3.0 requires when constructing a JSDOM instance.
+if (undiciInterceptors && typeof undiciInterceptors.decompress !== 'function') {
+	undiciInterceptors.decompress = () => (dispatch) => dispatch;
+}
 
 const originalWindow = globalThis.window;
 
