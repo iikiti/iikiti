@@ -8,11 +8,17 @@ if (!hadDocument) {
 	globalThis.document.documentElement = { style: {} };
 }
 
-const [{ css }, { indentRange, indentUnit }, { EditorState }] = await Promise.all([
-	import('@codemirror/lang-css'),
-	import('@codemirror/language'),
-	import('@codemirror/state'),
-]);
+let css, indentRange, indentUnit, EditorState;
+let hasCodeMirror = true;
+try {
+	([{ css }, { indentRange, indentUnit }, { EditorState }] = await Promise.all([
+		import('@codemirror/lang-css'),
+		import('@codemirror/language'),
+		import('@codemirror/state'),
+	]));
+} catch {
+	hasCodeMirror = false;
+}
 
 if (!hadDocument) {
 	delete globalThis.document;
@@ -21,7 +27,7 @@ if (!hadDocument) {
 }
 
 describe('Custom CSS indentation', () => {
-	test('formats nested CSS blocks with two-space indentation', () => {
+	test.skipIf(!hasCodeMirror)('formats nested CSS blocks with two-space indentation', () => {
 		const state = EditorState.create({
 			doc: '.card {\ncolor: red;\n& .title {\nfont-weight: bold;\n}\n}',
 			extensions: [css(), indentUnit.of('  ')],

@@ -34,4 +34,17 @@ Enable plugins per site in dependency order (enforced automatically by `PluginMa
 
 - **Coupons:** Nested `AND`/`OR` JSONB AST (`MAX_DEPTH=4`, `MAX_NODES=50`), zero-ReDoS `CouponPatternMatcher` (email exact/domain boundary, E.164 phone exact/prefix/suffix), `CouponRedemptionService` (dual sorted advisory locks + conditional `UPDATE`), `/api/admin/ecommerce/coupons/dry-run`, and `CouponRestrictionBuilder.svelte`.
 - **Customer Types & Bulk Tiers:** `PriceListResolver` (`lowest` | `highest_priority`), `UserGroup` memberships (`site_id`-scoped), quantity ranges & subtotal thresholds, 3-tier coupon stacking (`coupon ?? site ?? false`).
+## Regional Shipping
 - **Regional Shipping:** `ShippingZoneResolver` (`postal > state > country > fallback`), `FreeShippingCalculator`, `FlatRateCalculator`, `WeightTierCalculator`, `SubtotalTierCalculator`, and `CarrierApiCalculatorInterface`.
+
+## Retention & Additional Payment Gateway Suite (Companion Plugins)
+
+Seven modular companion plugins extend the core e-commerce suite:
+
+1. **`iikiti-ecommerce-abandoned-cart`** *(requires `core`, `checkout`)* — Consent-gated (`ConsentCategory::MARKETING` + `MarketingConsentRecorderInterface`) reminder sequences via Symfony Scheduler (`DetectAbandonedCartsTask`) + Messenger (`ecommerce_notifications`), optional single-use coupon minting, `OrderPlacedEvent` recovery stop, and scanner-safe RFC 8058 `POST`-only unsubscribe (`GET` renders confirmation form).
+2. **`iikiti-ecommerce-gift-cards`** *(requires `core`, `checkout`)* — Ledger-backed `GiftCard` (HMAC-SHA256 code hashes, plaintext returned once on issue) and `StoreCreditAccount` with PostgreSQL transaction-scoped advisory locks (`pg_advisory_xact_lock`), implementing `CheckoutTenderInterface` for atomic split-tender checkout and automatic cancellation reversal.
+3. **`iikiti-ecommerce-reviews`** *(requires `core`, `catalog`, `checkout`, `iikiti-comments`)* — Extends `iikiti-comments` `Comment` moderation with `OrderOwnershipVerifier` (`verified_buyer`), denormalized `ecommerce_product_rating_summary` synced via `workflow.comment_moderation.completed`, and `AggregateRatingJsonLdContributor` (`ProductJsonLdContributorInterface`).
+4. **`iikiti-ecommerce-wishlists`** *(requires `core`, `catalog`, `inventory`)* — Saved customer/guest wishlists (functional-consent-gated `iikiti_wishlist` cookie) plus automated chunked back-in-stock alerts triggered by post-commit `StockAvailabilityChangedEvent` (`0 -> >0`).
+5. **`iikiti-ecommerce-paypal`** *(requires `core`, `payments`, `paypal/paypal-server-sdk`)* — PayPal REST Orders v2 + Payments v2 + Payment Tokens v3 Vault gateway, anti-SSRF `PAYPAL-CERT-URL` verification (`UriHelper`), and active-site CSP directives.
+6. **`iikiti-ecommerce-adyen`** *(requires `core`, `payments`, `adyen/php-api-library`)* — Adyen Checkout & Modifications gateway, fail-closed per-item `HmacSignature` batch verification (`NormalizedWebhookBatch` with `[accepted]` HTTP `200` ack), and active-site CSP directives.
+7. **`iikiti-ecommerce-square`** *(requires `core`, `payments`, `square/square`)* — Square Payments & Refunds gateway, `WebhooksHelper::verifySignature()` dual-secret verification, and active-site CSP directives.

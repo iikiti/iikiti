@@ -40,7 +40,7 @@ readonly class PluginProcessor implements ProcessorInterface
 		private PluginValidator $validator,
 		private PluginLoader $loader,
 		private AuditRecorder $auditRecorder,
-		private ?SudoModeGuard $sudoMode = null,
+		private SudoModeGuard $sudoMode,
 		private ?Security $security = null,
 		private ?SiteAccessPolicy $siteAccessPolicy = null,
 	) {
@@ -54,7 +54,7 @@ readonly class PluginProcessor implements ProcessorInterface
 			throw new AccessDeniedHttpException('Only global administrators can manage plugins.');
 		}
 
-		$this->sudoMode?->requireRecentAuthentication();
+		$this->sudoMode->requireRecentAuthentication();
 
 		try {
 			match ($operation->getName()) {
@@ -181,7 +181,13 @@ readonly class PluginProcessor implements ProcessorInterface
 	private function remove(PluginOperation $operation): void
 	{
 		$this->requireInstalled($operation->slug);
-		$this->pluginManager->remove($operation->slug);
+		$this->pluginManager->remove($operation->slug, $operation->purgeData);
+		$this->auditRecorder->record(
+			summary: sprintf('Removed plugin "%s"%s', $operation->slug, $operation->purgeData ? ' (purged database tables)' : ''),
+			action: 'removed_plugin',
+			objectType: 'plugin',
+			details: ['slug' => $operation->slug, 'purgeData' => $operation->purgeData],
+		);
 
 		$operation->success = true;
 		$operation->message = sprintf('Removed plugin "%s".', $operation->slug);

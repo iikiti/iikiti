@@ -1,0 +1,31 @@
+{
+	"slug": "iikiti-ecommerce-square",
+	"name": "iikiti E-Commerce Square Gateway",
+	"version": "1.0.0",
+	"description": "Square Payments & Refunds payment gateway plugin using square/square.",
+	"namespace": "iikiti\\Extension\\EcommerceSquare",
+	"bundle_class": "iikiti\\Extension\\EcommerceSquare\\EcommerceSquareBundle",
+	"iikiti_version": "^1.0",
+	"activation_mode": "opt_in",
+	"scope": "site",
+	"edition": "standard",
+	"dependencies": {
+		"iikiti-ecommerce-core": "^1.0",
+		"iikiti-ecommerce-payments": "^1.0"
+	},
+	"composer_require": {
+		"square/square": "^47.1"
+	},
+	"capabilities": {
+		"services": true,
+		"routes": false,
+		"doctrine_mappings": false
+	},
+	"privacy": {
+		"handles_personal_data": false,
+		"categories": ["necessary"],
+		"cookies": [],
+		"external_domains": ["web.squarecdn.com", "sandbox.web.squarecdn.com", "pci-connect.squareup.com", "connect.squareup.com"],
+		"embed_providers": []
+	}
+}

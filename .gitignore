@@ -24,6 +24,16 @@ yarn-error.log
 
 ###> iikiti ###
 /cms/extensions/
+/cms/extensions/composer.json
+/cms/extensions/composer.lock
+/cms/extensions/.composer-sync.*
+/cms/extensions/vendor/
+/cms/extensions/package.json
+/cms/extensions/package-lock.json
+/cms/extensions/bun.lock
+/cms/extensions/.npmrc
+/cms/extensions/.npm-sync.*
+/cms/extensions/node_modules/
 ###< iikiti ###
 
 ### VS CODE ###

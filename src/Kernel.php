@@ -266,6 +266,9 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 		$this->pluginsDiscovered = true;
 		$startedAt = hrtime(true);
 
+		// Register isolated plugin Composer vendor classmaps/PSR-4 without shadowing root Composer\InstalledVersions.
+		$this->registerPluginVendorAutoloader();
+
 		$cacheFile = $this->getCacheDir().'/'.self::PLUGIN_BOOT_CACHE_FILE;
 		$loaded = $this->tryLoadPluginBootCache($cacheFile);
 		if (null !== $loaded) {
@@ -295,6 +298,76 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 			$this->pluginErrors = array_merge($this->pluginErrors, [$exception->getMessage()]);
 		} finally {
 			$this->pluginBootDurationMs = (hrtime(true) - $startedAt) / 1_000_000;
+		}
+	}
+
+	private static bool $pluginVendorAutoloadRegistered = false;
+
+	public static function resetPluginVendorAutoloader(): void
+	{
+		self::$pluginVendorAutoloadRegistered = false;
+	}
+
+	/**
+	 * Registers isolated plugin Composer packages (`cms/extensions/vendor/`) on an appended
+	 * ClassLoader without loading `cms/extensions/vendor/autoload.php`, which would otherwise
+	 * overwrite root `Composer\InstalledVersions` and break Symfony Web Profiler.
+	 */
+	private function registerPluginVendorAutoloader(): void
+	{
+		if (self::$pluginVendorAutoloadRegistered) {
+			return;
+		}
+
+		$vendorDir = $this->getProjectDir().'/cms/extensions/vendor';
+		$composerDir = $vendorDir.'/composer';
+		if (!is_dir($composerDir)) {
+			return;
+		}
+		self::$pluginVendorAutoloadRegistered = true;
+
+		$loader = new \Composer\Autoload\ClassLoader($vendorDir);
+
+		$namespacesFile = $composerDir.'/autoload_namespaces.php';
+		if (is_file($namespacesFile)) {
+			$map = require $namespacesFile;
+			if (is_array($map)) {
+				foreach ($map as $namespace => $paths) {
+					$loader->set($namespace, $paths);
+				}
+			}
+		}
+
+		$psr4File = $composerDir.'/autoload_psr4.php';
+		if (is_file($psr4File)) {
+			$psr4Map = require $psr4File;
+			if (is_array($psr4Map)) {
+				foreach ($psr4Map as $psr4Prefix => $psr4Paths) {
+					$loader->setPsr4($psr4Prefix, $psr4Paths);
+				}
+			}
+		}
+
+		$classmapFile = $composerDir.'/autoload_classmap.php';
+		if (is_file($classmapFile)) {
+			$classMap = require $classmapFile;
+			if (is_array($classMap)) {
+				$loader->addClassMap($classMap);
+			}
+		}
+
+		$loader->register(false);
+
+		$filesFile = $composerDir.'/autoload_files.php';
+		if (is_file($filesFile)) {
+			$includeFiles = require $filesFile;
+			if (is_array($includeFiles)) {
+				foreach ($includeFiles as $file) {
+					if (is_string($file) && is_file($file)) {
+						require_once $file;
+					}
+				}
+			}
 		}
 	}
 

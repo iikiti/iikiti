@@ -32,6 +32,9 @@ class Cart
 	#[ORM\Column(name: 'applied_coupon_code', type: Types::STRING, length: 64, nullable: true)]
 	private ?string $appliedCouponCode = null;
 
+	#[ORM\Column(name: 'customer_email', type: Types::STRING, length: 191, nullable: true)]
+	private ?string $customerEmail = null;
+
 	#[ORM\Column(name: 'expires_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
 	private ?\DateTimeImmutable $expiresAt = null;
 
@@ -99,5 +102,23 @@ class Cart
 		$this->updatedAt = new \DateTimeImmutable();
 
 		return $this;
+	}
+
+	public function getCustomerEmail(): ?string
+	{
+		return $this->customerEmail;
+	}
+
+	public function setCustomerEmail(?string $email): self
+	{
+		$this->customerEmail = null !== $email && '' !== trim($email) ? strtolower(trim($email)) : null;
+		$this->updatedAt = new \DateTimeImmutable();
+
+		return $this;
+	}
+
+	public function getUpdatedAt(): \DateTimeImmutable
+	{
+		return $this->updatedAt;
 	}
 }

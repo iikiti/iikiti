@@ -1,0 +1,11 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceAbandonedCart\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceAbandonedCartBundle.php'
+            - '../src/Entity/'
+            - '../src/Message/'

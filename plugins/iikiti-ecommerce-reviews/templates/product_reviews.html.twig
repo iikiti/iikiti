@@ -1,0 +1,19 @@
+<section class="iikiti-product-reviews">
+	{% if summary is defined and summary and summary.approvedCount > 0 %}
+		<div class="iikiti-product-reviews__summary">
+			<strong>{{ summary.averageRating }} / 5</strong>
+			<span>({{ summary.approvedCount }} reviews, {{ summary.verifiedCount }} verified)</span>
+		</div>
+	{% endif %}
+	{% if reviews is defined and reviews|length > 0 %}
+		<ul class="iikiti-product-reviews__list">
+			{% for review in reviews %}
+				<li class="iikiti-product-reviews__item">
+					<span class="iikiti-product-reviews__rating">{{ review.rating }}/5</span>
+					{% if review.verifiedBuyer %}<span class="iikiti-product-reviews__verified">Verified Buyer</span>{% endif %}
+					{% if review.title %}<h3>{{ review.title }}</h3>{% endif %}
+				</li>
+			{% endfor %}
+		</ul>
+	{% endif %}
+</section>

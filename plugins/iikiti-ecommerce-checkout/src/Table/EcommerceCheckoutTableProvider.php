@@ -68,6 +68,7 @@ final class EcommerceCheckoutTableProvider implements TableProviderInterface
 					new TableColumnDefinition('guest_token_hash', 'string', 'Guest Token Hash', sensitive: true),
 					new TableColumnDefinition('currency_code', 'string', 'Currency Code'),
 					new TableColumnDefinition('applied_coupon_code', 'string', 'Applied Coupon Code'),
+					new TableColumnDefinition('customer_email', 'string', 'Customer Email', sensitive: true),
 					new TableColumnDefinition('expires_at', 'datetime', 'Expires At'),
 					new TableColumnDefinition('updated_at', 'datetime', 'Updated At'),
 				],

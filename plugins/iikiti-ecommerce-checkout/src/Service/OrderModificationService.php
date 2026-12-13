@@ -9,14 +9,23 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Doctrine\ObjectLookupViewBuilder;
 use iikiti\Extension\EcommerceCheckout\Entity\Order;
+use iikiti\Extension\EcommerceCore\Contract\CheckoutTenderInterface;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
 use iikiti\Extension\EcommerceCore\Event\OrderModifiedEvent;
+use iikiti\Extension\EcommerceCore\Money\Money;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\Workflow\WorkflowInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 final class OrderModificationService
 {
+	/** @var list<CheckoutTenderInterface> */
+	private array $checkoutTenders = [];
+
+	/**
+	 * @param iterable<CheckoutTenderInterface> $checkoutTenders
+	 */
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
 		private readonly OrderModificationPolicy $policy,
@@ -24,7 +33,12 @@ final class OrderModificationService
 		private readonly WorkflowInterface $orderWorkflow,
 		private readonly EventDispatcherInterface $eventDispatcher,
 		private readonly AuditRecorder $auditRecorder,
+		#[AutowireIterator('iikiti.ecommerce.checkout_tender')]
+		iterable $checkoutTenders = [],
 	) {
+		foreach ($checkoutTenders as $tender) {
+			$this->checkoutTenders[] = $tender;
+		}
 	}
 
 	public function selfCancel(int $orderId, StoreSettings $settings, bool $hasDownloadedDigitalItem = false): Order
@@ -58,6 +72,17 @@ final class OrderModificationService
 				throw new \DomainException('Order state does not allow cancellation.');
 			}
 			$this->orderWorkflow->apply($locked, 'cancel');
+
+			// Reverse any applied non-gateway tenders (gift cards / store credit) atomically on cancellation.
+			foreach ($this->checkoutTenders as $tender) {
+				$tender->refundInTransaction(
+					siteId: $locked->getSiteId(),
+					orderId: $orderId,
+					amount: $locked->getTotal(),
+					idempotencyKey: sprintf('cancel:%d:%s', $orderId, $tender->getCode()),
+				);
+			}
+
 			$this->entityManager->flush();
 
 			return $locked;

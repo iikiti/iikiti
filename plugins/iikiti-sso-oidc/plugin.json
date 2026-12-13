@@ -1,42 +1,52 @@
 {
-  "name": "iikiti Enterprise SSO (OIDC & SAML 2.0)",
-  "slug": "iikiti-sso-oidc",
-  "namespace": "iikiti\\Extension\\SsoOidc",
-  "bundle_class": "iikiti\\Extension\\SsoOidc\\SsoOidcBundle",
-  "version": "1.0.0",
-  "iikiti_version": "^1.0",
-  "activation_mode": "default_on",
-  "scope": "both",
-  "edition": "standard",
-  "description": "Enterprise Single Sign-On supporting OIDC (Authorization Code + PKCE + JWKS) and SAML 2.0 with JIT provisioning and reconciled group-to-role mapping.",
-  "authors": [{ "name": "iikiti" }],
-  "license": "MIT",
-  "capabilities": {
-    "services": true,
-    "routes": true,
-    "doctrine_mappings": true
-  },
-  "admin_ui": {
-    "entry": "dist/admin.js"
-  },
-  "privacy": {
-    "handles_personal_data": true,
-    "categories": ["necessary"],
-    "cookies": [
-      {
-        "name": "__Host-iikiti_saml_nonce",
-        "category": "necessary",
-        "purpose": "Binds SAML 2.0 AuthnRequest callbacks to the initiating HTTPS browser session to prevent Login CSRF.",
-        "duration": "10 minutes"
-      },
-      {
-        "name": "iikiti_saml_nonce",
-        "category": "necessary",
-        "purpose": "Binds SAML 2.0 AuthnRequest callbacks to the initiating non-HTTPS dev/test browser session to prevent Login CSRF.",
-        "duration": "10 minutes"
-      }
+    "name": "iikiti Enterprise SSO (OIDC & SAML 2.0)",
+    "slug": "iikiti-sso-oidc",
+    "namespace": "iikiti\\Extension\\SsoOidc",
+    "bundle_class": "iikiti\\Extension\\SsoOidc\\SsoOidcBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "default_on",
+    "scope": "both",
+    "edition": "standard",
+    "description": "Enterprise Single Sign-On supporting OIDC (Authorization Code + PKCE + JWKS) and SAML 2.0 with JIT provisioning and reconciled group-to-role mapping.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
     ],
-    "external_domains": [],
-    "embed_providers": []
-  }
+    "license": "MIT",
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": true
+    },
+    "admin_ui": {
+        "entry": "dist/admin.js"
+    },
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [
+            {
+                "name": "__Host-iikiti_saml_nonce",
+                "category": "necessary",
+                "purpose": "Binds SAML 2.0 AuthnRequest callbacks to the initiating HTTPS browser session to prevent Login CSRF.",
+                "duration": "10 minutes"
+            },
+            {
+                "name": "iikiti_saml_nonce",
+                "category": "necessary",
+                "purpose": "Binds SAML 2.0 AuthnRequest callbacks to the initiating non-HTTPS dev/test browser session to prevent Login CSRF.",
+                "duration": "10 minutes"
+            }
+        ],
+        "external_domains": [],
+        "embed_providers": []
+    },
+    "composer_require": {
+        "onelogin/php-saml": "^4.0",
+        "web-token/jwt-library": "^4.0"
+    }
 }

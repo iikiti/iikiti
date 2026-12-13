@@ -1,0 +1,31 @@
+{
+	"slug": "iikiti-ecommerce-adyen",
+	"name": "iikiti E-Commerce Adyen Gateway",
+	"version": "1.0.0",
+	"description": "Adyen Checkout & Modifications payment gateway plugin using adyen/php-api-library.",
+	"namespace": "iikiti\\Extension\\EcommerceAdyen",
+	"bundle_class": "iikiti\\Extension\\EcommerceAdyen\\EcommerceAdyenBundle",
+	"iikiti_version": "^1.0",
+	"activation_mode": "opt_in",
+	"scope": "site",
+	"edition": "standard",
+	"dependencies": {
+		"iikiti-ecommerce-core": "^1.0",
+		"iikiti-ecommerce-payments": "^1.0"
+	},
+	"composer_require": {
+		"adyen/php-api-library": "^30.1"
+	},
+	"capabilities": {
+		"services": true,
+		"routes": false,
+		"doctrine_mappings": false
+	},
+	"privacy": {
+		"handles_personal_data": false,
+		"categories": ["necessary"],
+		"cookies": [],
+		"external_domains": ["checkoutshopper-live.adyen.com", "checkoutshopper-test.adyen.com"],
+		"embed_providers": []
+	}
+}

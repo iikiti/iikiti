@@ -1,0 +1,31 @@
+{
+	"slug": "iikiti-ecommerce-paypal",
+	"name": "iikiti E-Commerce PayPal Gateway",
+	"version": "1.0.0",
+	"description": "PayPal REST Orders v2, Payments v2, and Payment Tokens v3 payment gateway plugin.",
+	"namespace": "iikiti\\Extension\\EcommercePayPal",
+	"bundle_class": "iikiti\\Extension\\EcommercePayPal\\EcommercePayPalBundle",
+	"iikiti_version": "^1.0",
+	"activation_mode": "opt_in",
+	"scope": "site",
+	"edition": "standard",
+	"dependencies": {
+		"iikiti-ecommerce-core": "^1.0",
+		"iikiti-ecommerce-payments": "^1.0"
+	},
+	"composer_require": {
+		"paypal/paypal-server-sdk": "^2.4"
+	},
+	"capabilities": {
+		"services": true,
+		"routes": false,
+		"doctrine_mappings": false
+	},
+	"privacy": {
+		"handles_personal_data": false,
+		"categories": ["necessary"],
+		"cookies": [],
+		"external_domains": ["www.paypal.com", "www.sandbox.paypal.com", "api-m.paypal.com", "api-m.sandbox.paypal.com"],
+		"embed_providers": []
+	}
+}

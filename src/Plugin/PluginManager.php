@@ -10,12 +10,19 @@ use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Plugin\PluginRecord;
 use iikiti\CMS\ORM\QueryBuilder as OrmQueryBuilder;
+use iikiti\CMS\Plugin\Composer\PluginComposerManager;
+use iikiti\CMS\Plugin\Composer\PluginComposerSyncResult;
 use iikiti\CMS\Plugin\Exception\PluginActionConflictException;
 use iikiti\CMS\Plugin\Exception\PluginDependencyException;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
 use iikiti\CMS\Plugin\Exception\SecurityViolationException;
 use iikiti\CMS\Plugin\Lifecycle\PluginLifecycleHandler;
+use iikiti\CMS\Plugin\Migration\PluginMigrationManager;
+use iikiti\CMS\Plugin\Migration\PluginMigrationResult;
+use iikiti\CMS\Plugin\Migration\PluginMigrationStatus;
+use iikiti\CMS\Plugin\Npm\PluginNpmManager;
+use iikiti\CMS\Plugin\Npm\PluginNpmSyncResult;
 use iikiti\CMS\Query\QueryBuilderFactory;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -47,7 +54,102 @@ class PluginManager
 		#[Autowire('%iikiti.plugin.allow_non_approved%')]
 		private readonly bool $allowNonApproved = false,
 		private readonly ?LoggerInterface $logger = null,
+		private readonly ?PluginComposerManager $composerManager = null,
+		private readonly ?PluginNpmManager $npmManager = null,
+		private readonly ?PluginMigrationManager $migrationManager = null,
 	) {
+	}
+
+	public function getMigrationStatus(string $slug): ?PluginMigrationStatus
+	{
+		if (null === $this->migrationManager) {
+			return null;
+		}
+		$installed = $this->getInstalled();
+		if (!isset($installed[$slug])) {
+			throw new PluginNotFoundException(sprintf('Plugin "%s" is not installed.', $slug));
+		}
+
+		return $this->migrationManager->getStatus($installed[$slug]['manifest'], $installed[$slug]['path']);
+	}
+
+	public function migratePluginDb(string $slug, bool $down = false, bool $dryRun = false): PluginMigrationResult
+	{
+		if (null === $this->migrationManager) {
+			throw new PluginException('PluginMigrationManager is not configured.');
+		}
+		$installed = $this->getInstalled();
+		if (!isset($installed[$slug])) {
+			throw new PluginNotFoundException(sprintf('Plugin "%s" is not installed.', $slug));
+		}
+
+		return $down
+			? $this->migrationManager->migrateDown($installed[$slug]['manifest'], $installed[$slug]['path'], $dryRun)
+			: $this->migrationManager->migrateUp($installed[$slug]['manifest'], $installed[$slug]['path'], $dryRun, isAuto: false);
+	}
+
+	/**
+	 * Synchronizes isolated plugin Composer (`cms/extensions/vendor/`) and JS (`cms/extensions/node_modules/`)
+	 * packages for all currently active plugins (plus optional `$extraActiveSlugs` projected pre-flush).
+	 *
+	 * @param list<string> $extraActiveSlugs
+	 *
+	 * @return array{composer: ?PluginComposerSyncResult, npm: ?PluginNpmSyncResult}
+	 */
+	public function syncPluginPackages(
+		array $extraActiveSlugs = [],
+		bool $dryRun = false,
+		bool $syncComposer = true,
+		bool $syncNpm = true,
+	): array {
+		$active = $this->collectActivePluginPackages($extraActiveSlugs);
+		$composerResult = null;
+		$npmResult = null;
+
+		if ($syncComposer && null !== $this->composerManager) {
+			$composerResult = $this->composerManager->syncForActivePlugins($active, $dryRun);
+			if ($composerResult->didMutate()) {
+				$this->rebuilder->schedule();
+			}
+		}
+
+		if ($syncNpm && null !== $this->npmManager) {
+			$npmResult = $this->npmManager->syncForActivePlugins($active, $dryRun);
+		}
+
+		return ['composer' => $composerResult, 'npm' => $npmResult];
+	}
+
+	/**
+	 * @param list<string> $extraActiveSlugs
+	 *
+	 * @return array<string, array{manifest: PluginManifest, source: PluginSource}>
+	 */
+	private function collectActivePluginPackages(array $extraActiveSlugs = []): array
+	{
+		$installed = $this->getInstalled();
+		$extra = array_flip($extraActiveSlugs);
+		$active = [];
+
+		foreach ($installed as $slug => $entry) {
+			$manifest = $entry['manifest'];
+			if ([] === $manifest->composerRequire && [] === $manifest->npmRequire) {
+				continue;
+			}
+			$isProjected = isset($extra[$slug]);
+			$isAppScoped = in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true);
+			$isActive = $isProjected
+				|| PluginManifest::ACTIVATION_REQUIRED === $manifest->activationMode
+				|| [] !== $this->getActiveSites($slug)
+				|| ($isAppScoped && [] !== $this->getActiveApplications($slug));
+			if (!$isActive) {
+				continue;
+			}
+			$source = $entry['installInfo']->source ?? (($entry['builtIn'] ?? false) ? PluginSource::BuiltIn : PluginSource::Manual);
+			$active[$slug] = ['manifest' => $manifest, 'source' => $source];
+		}
+
+		return $active;
 	}
 
 	/**
@@ -205,9 +307,21 @@ class PluginManager
 		$siteIds = array_map(static fn (Site $site): string => (string) $site->getId(), $sitesToEnable);
 		$this->assertCanActivateForSites($manifest, $siteIds, $overrideConflicts);
 
+		if ([] !== $sitesToEnable || in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+			if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
+				$this->syncPluginPackages(extraActiveSlugs: [$slug]);
+			}
+			if (null !== $this->migrationManager) {
+				$installed = $this->getInstalled();
+				if (isset($installed[$slug])) {
+					$this->migrationManager->migrateUp($manifest, $installed[$slug]['path'], isAuto: true);
+				}
+			}
+		}
+
 		$count = 0;
 		foreach ($sitesToEnable as $site) {
-			if ($this->activateForSiteUnchecked($manifest, $site)) {
+			if ($this->activateForSiteUnchecked($manifest, $site, syncAndMigrate: false)) {
 				++$count;
 			}
 		}
@@ -221,8 +335,10 @@ class PluginManager
 
 		$this->entityManager->flush();
 		$this->syncDiscriminators($manifest);
-		if (!$this->isBuiltIn($slug)) {
-			$this->syncSymlink($slug);
+		if (!$this->isBuiltIn($slug) || [] !== $manifest->composerRequire) {
+			if (!$this->isBuiltIn($slug)) {
+				$this->syncSymlink($slug);
+			}
 			$this->rebuilder->schedule();
 			$this->rebuilder->flush();
 		}
@@ -291,13 +407,25 @@ class PluginManager
 		return $this->activateForSiteUnchecked($manifest, $site);
 	}
 
-	private function activateForSiteUnchecked(PluginManifest $manifest, Site $site): bool
+	private function activateForSiteUnchecked(PluginManifest $manifest, Site $site, bool $syncAndMigrate = true): bool
 	{
 		$slug = $manifest->slug;
 		$siteId = (string) $site->getId();
 		$configuration = $site->getConfiguration();
 		if ($this->isManifestActiveOnConfiguration($manifest, $configuration)) {
 			return false;
+		}
+
+		if ($syncAndMigrate) {
+			if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
+				$this->syncPluginPackages(extraActiveSlugs: [$slug]);
+			}
+			if (null !== $this->migrationManager) {
+				$installed = $this->getInstalled();
+				if (isset($installed[$slug])) {
+					$this->migrationManager->migrateUp($manifest, $installed[$slug]['path'], isAuto: true);
+				}
+			}
 		}
 
 		$defaultActive = $this->isDefaultActiveManifest($manifest);
@@ -355,9 +483,14 @@ class PluginManager
 		}
 
 		$this->entityManager->flush();
+		if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
+			$this->syncPluginPackages();
+		}
 		$this->syncDiscriminatorsForSlug($slug);
-		if (!$this->isBuiltIn($slug)) {
-			$this->syncSymlink($slug);
+		if (!$this->isBuiltIn($slug) || [] !== $manifest->composerRequire) {
+			if (!$this->isBuiltIn($slug)) {
+				$this->syncSymlink($slug);
+			}
 			$this->rebuilder->schedule();
 			$this->rebuilder->flush();
 		}
@@ -397,9 +530,14 @@ class PluginManager
 		}
 
 		$this->entityManager->flush();
+		if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
+			$this->syncPluginPackages();
+		}
 		$this->syncDiscriminatorsForSlug($slug);
-		if (!$this->isBuiltIn($slug)) {
-			$this->syncSymlink($slug);
+		if (!$this->isBuiltIn($slug) || [] !== $manifest->composerRequire) {
+			if (!$this->isBuiltIn($slug)) {
+				$this->syncSymlink($slug);
+			}
 			$this->rebuilder->schedule();
 			$this->rebuilder->flush();
 		}
@@ -429,6 +567,10 @@ class PluginManager
 		$site->setConfiguration($configuration);
 
 		$this->lifecycle->deactivate($this->contextFor($manifest, $siteId), $this->createBundleFromInstalled($slug));
+
+		if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
+			$this->syncPluginPackages();
+		}
 
 		return true;
 	}
@@ -488,6 +630,16 @@ class PluginManager
 			$this->registry->add($manifest);
 			PluginAutoloader::registerPlugin($manifest, $target);
 
+			$isAppScoped = in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true);
+			if ([] !== $activeSiteIds || ($isAppScoped && [] !== $this->getActiveApplications($manifest->slug))) {
+				if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
+					$this->syncPluginPackages(extraActiveSlugs: [$manifest->slug]);
+				}
+				if (null !== $this->migrationManager) {
+					$this->migrationManager->migrateUp($manifest, $target, isAuto: true);
+				}
+			}
+
 			foreach ($activeSiteIds as $siteId) {
 				$this->lifecycle->update(
 					$this->contextFor($manifest, $siteId, $package),
@@ -513,17 +665,28 @@ class PluginManager
 	}
 
 	/**
-	 * Remove a plugin entirely: disable for all sites, fire UNINSTALL, delete the
-	 * package.
+	 * Remove a plugin entirely: disable for all sites, fire UNINSTALL, optionally
+	 * purge database tables via down() migrations, and delete the package.
 	 */
-	public function remove(string $slug): void
+	public function remove(string $slug, bool $purgeData = false): void
 	{
 		$manifest = $this->requireInstalled($slug);
 		if ($this->isBuiltIn($slug)) {
 			throw new PluginException(sprintf('Built-in plugin "%s" is managed with the application and cannot be removed.', $slug));
 		}
+		$this->assertDisableAllowed($manifest);
 
-		foreach ($this->getActiveSites($slug) as $site) {
+		$activeSites = $this->getActiveSites($slug);
+		foreach ($activeSites as $site) {
+			$this->assertNoActiveDependentsForSite($slug, $site);
+		}
+		if (in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+			foreach ($this->getActiveApplications($slug) as $application) {
+				$this->assertNoActiveDependentsForApplication($slug, $application);
+			}
+		}
+
+		foreach ($activeSites as $site) {
 			$siteId = (string) $site->getId();
 			$configuration = $site->getConfiguration();
 			$configuration->disablePlugin($slug, $this->isDefaultActiveManifest($manifest));
@@ -538,17 +701,24 @@ class PluginManager
 			$this->entityManager->flush();
 		}
 
+		$target = $this->loader->getInstalledPath().'/'.$slug;
+		if ($purgeData && null !== $this->migrationManager && is_dir($target)) {
+			$this->migrationManager->migrateDown($manifest, $target);
+		}
+
 		$linkPath = $this->loader->getActivePath().'/'.$slug;
 		if (is_link($linkPath)) {
 			unlink($linkPath);
 		}
 
-		$target = $this->loader->getInstalledPath().'/'.$slug;
 		if (is_dir($target)) {
 			$this->deleteDirectory($target);
 		}
 
 		$this->invalidateInstalledCache();
+		if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
+			$this->syncPluginPackages();
+		}
 		$this->recordRemove($slug);
 		$this->rebuilder->schedule();
 		$this->rebuilder->flush();
@@ -614,6 +784,28 @@ class PluginManager
 		} catch (\Throwable) {
 			return [];
 		}
+	}
+
+	/**
+	 * Applications that currently have the plugin active.
+	 *
+	 * @return list<Application>
+	 */
+	public function getActiveApplications(string $slug): array
+	{
+		$installed = $this->getInstalled();
+		if (!isset($installed[$slug])) {
+			return [];
+		}
+		$manifest = $installed[$slug]['manifest'];
+		$active = [];
+		foreach ($this->getApplications() as $application) {
+			if ($this->isManifestActiveOnConfiguration($manifest, $application->getConfiguration())) {
+				$active[] = $application;
+			}
+		}
+
+		return $active;
 	}
 
 	private function activateForApplications(PluginManifest $manifest): int
@@ -1111,6 +1303,8 @@ class PluginManager
 
 			$manifest = PluginManifest::fromFile($temp.'/'.PluginManifest::FILENAME);
 			$this->validator->validateManifest($manifest, $package->source->isTrusted());
+			$this->validator->validateComposerRequire($manifest, $package->source);
+			$this->validator->validateNpmRequire($manifest, $package->source);
 
 			PluginAutoloader::registerPlugin($manifest, $temp);
 			$this->validator->validateBundleClass($manifest, $temp);

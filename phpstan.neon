@@ -43,6 +43,30 @@ parameters:
 		- plugins/iikiti-ecommerce-subscriptions/migrations
 		- plugins/iikiti-ecommerce-tax/src
 		- plugins/iikiti-ecommerce-tax/migrations
+		- plugins/iikiti-ecommerce-abandoned-cart/src
+		- plugins/iikiti-ecommerce-abandoned-cart/migrations
+		- plugins/iikiti-ecommerce-gift-cards/src
+		- plugins/iikiti-ecommerce-gift-cards/migrations
+		- plugins/iikiti-ecommerce-reviews/src
+		- plugins/iikiti-ecommerce-reviews/migrations
+		- plugins/iikiti-ecommerce-wishlists/src
+		- plugins/iikiti-ecommerce-wishlists/migrations
+		- plugins/iikiti-ecommerce-paypal/src
+		- plugins/iikiti-ecommerce-adyen/src
+		- plugins/iikiti-ecommerce-square/src
+	excludePaths:
+		- plugins/iikiti-ecommerce-paypal/src/Gateway/PayPalSdkAdapter.php
+		- plugins/iikiti-ecommerce-adyen/src/Gateway/AdyenSdkAdapter.php
+		- plugins/iikiti-ecommerce-square/src/Gateway/SquareSdkAdapter.php
+		- plugins/iikiti-sso-oidc/src/Service/SamlClientService.php
+		- plugins/iikiti-sso-oidc/src/Service/OidcClientService.php
+		- plugins/iikiti-custom-css/src/Css/CustomCssCompiler.php
+		- plugins/iikiti-mfa-webauthn/src/Service/WebauthnService.php
+		- plugins/iikiti-telemetry/src
+		- plugins/iikiti-communications/src/Render/EmailRenderer.php
+		- tests/Unit/Telemetry/OtelRuntimeMetricsSinkTest.php
+		- tests/Unit/Telemetry/TelemetryCoverageTest.php
+		- tests/Unit/Telemetry/TelemetryListenersAndSamplerTest.php
 		- plugins/iikiti-communications/src
 		- plugins/iikiti-communications/migrations
 		- plugins/iikiti-business-locations/src

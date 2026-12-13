@@ -1,4 +1,7 @@
 <article class="iikiti-product-detail">
+	{% if product.id is defined %}
+		{{ iikiti_product_jsonld(product, variants|default([])) }}
+	{% endif %}
 	<h1 class="iikiti-product-detail__title">{{ product.title|default('') }}</h1>
 	{% if variants is defined and variants|length > 0 %}
 		<form class="iikiti-product-detail__form" method="post" action="/api/ecommerce/v1/cart/items">

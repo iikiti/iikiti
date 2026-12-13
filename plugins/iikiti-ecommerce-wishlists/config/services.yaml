@@ -1,0 +1,11 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceWishlists\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceWishlistsBundle.php'
+            - '../src/Entity/'
+            - '../src/Message/'

@@ -39,7 +39,7 @@ use Webauthn\TrustPath\EmptyTrustPath;
  */
 class WebauthnService
 {
-	private readonly SerializerInterface $serializer;
+	private ?SerializerInterface $serializer = null;
 
 	public function __construct(
 		private readonly WebauthnCredentialRepository $credentials,
@@ -49,9 +49,20 @@ class WebauthnService
 		private readonly WebauthnChallengeStore $challengeStore,
 		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
+	}
+
+	private function getSerializer(): SerializerInterface
+	{
+		if (null !== $this->serializer) {
+			return $this->serializer;
+		}
+		if (!class_exists(AttestationStatementSupportManager::class)) {
+			throw new \RuntimeException('Required package web-auth/webauthn-lib is not installed. Run "php bin/console iikiti:plugin:sync-packages".');
+		}
 		$attestationManager = AttestationStatementSupportManager::create();
 		$attestationManager->add(NoneAttestationStatementSupport::create());
-		$this->serializer = new WebauthnSerializerFactory($attestationManager)->create();
+
+		return $this->serializer = new WebauthnSerializerFactory($attestationManager)->create();
 	}
 
 	/**
@@ -105,7 +116,7 @@ class WebauthnService
 			timeout: 60000,
 		);
 
-		$json = $this->serializer->serialize($options, 'json');
+		$json = $this->getSerializer()->serialize($options, 'json');
 		/** @var array<string, mixed> $decoded */
 		$decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
@@ -148,7 +159,7 @@ class WebauthnService
 			attestation: PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
 		);
 
-		$credential = $this->serializer->deserialize($attestationJson, PublicKeyCredential::class, 'json');
+		$credential = $this->getSerializer()->deserialize($attestationJson, PublicKeyCredential::class, 'json');
 		if (!$credential->response instanceof AuthenticatorAttestationResponse) {
 			throw new \InvalidArgumentException('Invalid WebAuthn attestation payload.');
 		}
@@ -222,7 +233,7 @@ class WebauthnService
 			timeout: 60000,
 		);
 
-		$json = $this->serializer->serialize($options, 'json');
+		$json = $this->getSerializer()->serialize($options, 'json');
 		/** @var array<string, mixed> $decoded */
 		$decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
@@ -245,7 +256,7 @@ class WebauthnService
 			throw new \InvalidArgumentException('WebAuthn challenge is missing or expired.');
 		}
 
-		$publicKeyCredential = $this->serializer->deserialize($assertionJson, PublicKeyCredential::class, 'json');
+		$publicKeyCredential = $this->getSerializer()->deserialize($assertionJson, PublicKeyCredential::class, 'json');
 		if (!$publicKeyCredential->response instanceof AuthenticatorAssertionResponse) {
 			$this->audit('webauthn_auth_failed', 'WebAuthn authentication failed: invalid assertion payload', ['reason' => 'invalid_payload']);
 			throw new \InvalidArgumentException('Invalid WebAuthn assertion payload.');

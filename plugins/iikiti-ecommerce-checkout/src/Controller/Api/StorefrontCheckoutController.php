@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\EcommerceCheckout\Controller\Api;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
@@ -17,7 +18,12 @@ use iikiti\Extension\EcommerceCheckout\Entity\CartItem;
 use iikiti\Extension\EcommerceCheckout\Entity\Order;
 use iikiti\Extension\EcommerceCheckout\Message\SendOrderEmailMessage;
 use iikiti\Extension\EcommerceCheckout\Service\CartService;
+use iikiti\Extension\EcommerceCheckout\Service\CheckoutOrchestrator;
 use iikiti\Extension\EcommerceCheckout\Service\GuestOrderAccessGuard;
+use iikiti\Extension\EcommerceCheckout\Service\PriceableCartSnapshot;
+use iikiti\Extension\EcommerceCore\Contract\CheckoutTenderContext;
+use iikiti\Extension\EcommerceCore\Contract\CheckoutTenderInterface;
+use iikiti\Extension\EcommerceCore\Contract\PriceableLineItem;
 use iikiti\Extension\EcommerceCore\Contract\PriceResolverInterface;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
 use iikiti\Extension\EcommerceCore\Event\OrderPlacedEvent;
@@ -26,11 +32,13 @@ use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Workflow\WorkflowInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[RequiresPlugin(EcommerceCheckoutBundle::PLUGIN_SLUG)]
@@ -42,8 +50,12 @@ final class StorefrontCheckoutController extends AbstractController
 	/** @var list<PriceResolverInterface> */
 	private array $priceResolvers = [];
 
+	/** @var list<CheckoutTenderInterface> */
+	private array $checkoutTenders = [];
+
 	/**
-	 * @param iterable<PriceResolverInterface> $priceResolvers
+	 * @param iterable<PriceResolverInterface>  $priceResolvers
+	 * @param iterable<CheckoutTenderInterface> $checkoutTenders
 	 */
 	public function __construct(
 		private readonly CartService $cartService,
@@ -57,11 +69,20 @@ final class StorefrontCheckoutController extends AbstractController
 		#[AutowireIterator('iikiti.ecommerce.price_resolver')]
 		iterable $priceResolvers = [],
 		private readonly ?EventDispatcherInterface $eventDispatcher = null,
+		private readonly ?CheckoutOrchestrator $checkoutOrchestrator = null,
+		#[AutowireIterator('iikiti.ecommerce.checkout_tender')]
+		iterable $checkoutTenders = [],
+		#[Target('ecommerce_order')]
+		private readonly ?WorkflowInterface $orderStateMachine = null,
 	) {
 		foreach ($priceResolvers as $resolver) {
 			$this->priceResolvers[] = $resolver;
 		}
 		usort($this->priceResolvers, static fn (PriceResolverInterface $a, PriceResolverInterface $b): int => $b->getPriority() <=> $a->getPriority());
+		foreach ($checkoutTenders as $tender) {
+			$this->checkoutTenders[] = $tender;
+		}
+		usort($this->checkoutTenders, static fn (CheckoutTenderInterface $a, CheckoutTenderInterface $b): int => $b->getPriority() <=> $a->getPriority());
 	}
 
 	#[Route('/place-order', name: 'api_ecommerce_v1_checkout_place_order', methods: ['POST'])]
@@ -100,10 +121,29 @@ final class StorefrontCheckoutController extends AbstractController
 			$customerGroupIds = array_map('intval', $rows);
 		}
 
+		$requestedTenders = [];
+		if (is_array($data['tenders'] ?? null)) {
+			foreach ($data['tenders'] as $t) {
+				if (is_array($t)) {
+					$requestedTenders[] = $t;
+				}
+			}
+		}
+		$destination = ['country' => ''];
+		if (is_array($data['shippingAddress'] ?? null) && is_string($data['shippingAddress']['country'] ?? null)) {
+			$destination = [
+				'country' => strtoupper(trim($data['shippingAddress']['country'])),
+				'state' => is_string($data['shippingAddress']['state'] ?? null) ? trim($data['shippingAddress']['state']) : null,
+				'postalCode' => is_string($data['shippingAddress']['postalCode'] ?? null) ? trim($data['shippingAddress']['postalCode']) : null,
+			];
+		}
+
 		$rawGuestToken = null;
+		$remainingDueMinor = 0;
+		$appliedTenders = [];
 		try {
 			/** @var Order $order */
-			$order = $this->entityManager->wrapInTransaction(function () use ($siteId, $cartId, $email, $userId, $customerGroupIds, &$rawGuestToken): Order {
+			$order = $this->entityManager->wrapInTransaction(function () use ($siteId, $cartId, $email, $userId, $customerGroupIds, $requestedTenders, $destination, &$rawGuestToken, &$remainingDueMinor, &$appliedTenders): Order {
 				$conn = $this->entityManager->getConnection();
 				$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
 
@@ -129,12 +169,23 @@ final class StorefrontCheckoutController extends AbstractController
 
 				$subtotalMinor = 0;
 				$orderLineSnapshots = [];
+				$priceableItems = [];
+
+				// Batch-load all variants in a single query to avoid N+1 selects.
+				$variantIds = array_values(array_unique(array_map(static fn (CartItem $i): int => $i->getVariantId(), $items)));
+				$variantRows = $conn->fetchAllAssociative(
+					sprintf('SELECT id, product_id, sku, price_minor FROM %s.ecommerce_product_variants WHERE id IN (:ids) AND site_id = :siteId AND enabled = TRUE', $qSchema),
+					['ids' => $variantIds, 'siteId' => $siteId],
+					['ids' => ArrayParameterType::INTEGER],
+				);
+				$variantsById = [];
+				foreach ($variantRows as $vRow) {
+					$variantsById[(int) $vRow['id']] = $vRow;
+				}
+
 				foreach ($items as $item) {
-					$variantRow = $conn->fetchAssociative(
-						sprintf('SELECT sku, price_minor FROM %s.ecommerce_product_variants WHERE id = :id AND site_id = :siteId AND enabled = TRUE', $qSchema),
-						['id' => $item->getVariantId(), 'siteId' => $siteId],
-					);
-					if (false === $variantRow) {
+					$variantRow = $variantsById[$item->getVariantId()] ?? null;
+					if (null === $variantRow) {
 						throw new \DomainException('One or more cart items are no longer available.');
 					}
 					$unitPriceMinor = (int) ($variantRow['price_minor'] ?? 0);
@@ -145,7 +196,8 @@ final class StorefrontCheckoutController extends AbstractController
 							break;
 						}
 					}
-					$lineTotal = max(0, $unitPriceMinor) * $item->getQuantity();
+					$safeUnitPrice = max(0, $unitPriceMinor);
+					$lineTotal = $safeUnitPrice * $item->getQuantity();
 					$subtotalMinor += $lineTotal;
 					$sku = is_string($variantRow['sku'] ?? null) ? $variantRow['sku'] : 'SKU-'.$item->getVariantId();
 					$orderLineSnapshots[] = [
@@ -153,16 +205,49 @@ final class StorefrontCheckoutController extends AbstractController
 						'sku' => $sku,
 						'title' => $sku,
 						'quantity' => $item->getQuantity(),
-						'unitPriceMinor' => max(0, $unitPriceMinor),
+						'unitPriceMinor' => $safeUnitPrice,
 						'totalMinor' => $lineTotal,
 					];
+					$priceableItems[] = new PriceableLineItem(
+						productId: (int) ($variantRow['product_id'] ?? 0),
+						variantId: $item->getVariantId(),
+						sku: $sku,
+						quantity: $item->getQuantity(),
+						unitPrice: Money::ofMinor($safeUnitPrice, $currency),
+						lineTotal: Money::ofMinor($lineTotal, $currency),
+					);
+				}
+
+				$subtotalMoney = Money::ofMinor($subtotalMinor, $currency);
+				$grandTotalMoney = $subtotalMoney;
+				$taxMoney = Money::zero($currency);
+				if (null !== $this->checkoutOrchestrator && '' !== $destination['country']) {
+					$snapshot = new PriceableCartSnapshot(
+						siteId: $siteId,
+						currencyCode: $currency,
+						userId: $userId,
+						customerGroupIds: $customerGroupIds,
+						items: $priceableItems,
+						subtotal: $subtotalMoney,
+						shippingTotal: Money::zero($currency),
+						appliedCouponCode: $lockedCart->getAppliedCouponCode(),
+					);
+					$totals = $this->checkoutOrchestrator->computeTotals(
+						cart: $snapshot,
+						destination: $destination,
+						shippingAmount: Money::zero($currency),
+						discountAmount: Money::zero($currency),
+						taxInclusive: $settings->isTaxInclusive(),
+					);
+					$taxMoney = $totals['tax'];
+					$grandTotalMoney = $totals['grandTotal'];
 				}
 
 				$seq = $settings->getNextOrderSequence();
 				$settings->setNextOrderSequence($seq + 1);
 				$orderNumber = $settings->getOrderNumberPrefix().$seq;
 
-				$createdOrder = new Order($siteId, $orderNumber, $email, Money::ofMinor($subtotalMinor, $currency), $userId);
+				$createdOrder = new Order($siteId, $orderNumber, $email, $grandTotalMoney, $userId);
 				if (null === $userId) {
 					$rawGuestToken = $this->guestGuard->mintToken();
 					$createdOrder->setGuestAccessTokenHash(
@@ -189,6 +274,71 @@ final class StorefrontCheckoutController extends AbstractController
 						],
 					);
 				}
+
+				if ($taxMoney->amountMinor > 0) {
+					$conn->executeStatement(
+						sprintf('INSERT INTO %s.ecommerce_order_adjustments (order_id, type, label, amount_minor) VALUES (:orderId, :type, :label, :amountMinor)', $qSchema),
+						[
+							'orderId' => $orderId,
+							'type' => 'tax',
+							'label' => 'Tax',
+							'amountMinor' => $taxMoney->amountMinor,
+						],
+					);
+				}
+
+				$remainingDue = $grandTotalMoney;
+				if ([] !== $requestedTenders && [] !== $this->checkoutTenders) {
+					$tenderContext = new CheckoutTenderContext(
+						siteId: $siteId,
+						orderId: $orderId,
+						orderNumber: $orderNumber,
+						userId: $userId,
+						customerEmail: $email,
+						currencyCode: $currency,
+						requestedTenders: $requestedTenders,
+					);
+					foreach ($this->checkoutTenders as $tender) {
+						if ($remainingDue->amountMinor <= 0) {
+							break;
+						}
+						$result = $tender->applyInTransaction($tenderContext, $remainingDue);
+						if ($result->appliedAmount->amountMinor <= 0) {
+							continue;
+						}
+						$appliedMinor = min($remainingDue->amountMinor, $result->appliedAmount->amountMinor);
+						$remainingDue = Money::ofMinor($remainingDue->amountMinor - $appliedMinor, $currency);
+						$appliedTenders[] = [
+							'type' => $tender->getCode(),
+							'amountMinor' => $appliedMinor,
+							'metadata' => $result->metadata,
+						];
+						foreach ($result->adjustments as $adj) {
+							$conn->executeStatement(
+								sprintf('INSERT INTO %s.ecommerce_order_adjustments (order_id, type, label, amount_minor) VALUES (:orderId, :type, :label, :amountMinor)', $qSchema),
+								[
+									'orderId' => $orderId,
+									'type' => $adj['type'],
+									'label' => $adj['label'],
+									'amountMinor' => -abs($adj['amountMinor']),
+								],
+							);
+						}
+					}
+					if ([] !== $appliedTenders) {
+						if (null !== $this->orderStateMachine) {
+							if ($this->orderStateMachine->can($createdOrder, 'submit_checkout')) {
+								$this->orderStateMachine->apply($createdOrder, 'submit_checkout');
+							}
+							if (0 === $remainingDue->amountMinor && $this->orderStateMachine->can($createdOrder, 'confirm_payment')) {
+								$this->orderStateMachine->apply($createdOrder, 'confirm_payment');
+							}
+						} else {
+							$createdOrder->setState(0 === $remainingDue->amountMinor ? Order::STATE_PAID : Order::STATE_AWAITING_PAYMENT);
+						}
+					}
+				}
+				$remainingDueMinor = $remainingDue->amountMinor;
 
 				foreach ($items as $item) {
 					$this->entityManager->remove($item);
@@ -228,7 +378,9 @@ final class StorefrontCheckoutController extends AbstractController
 			'orderNumber' => $order->getOrderNumber(),
 			'state' => $order->getState(),
 			'grandTotalMinor' => $order->getTotal()->amountMinor,
+			'remainingDueMinor' => $remainingDueMinor,
 			'currencyCode' => $order->getTotal()->currencyCode,
+			'appliedTenders' => $appliedTenders,
 		];
 		if (null !== $rawGuestToken) {
 			$payload['guestOrderToken'] = $rawGuestToken;

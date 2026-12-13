@@ -1,0 +1,39 @@
+{
+	"slug": "iikiti-ecommerce-wishlists",
+	"name": "iikiti E-Commerce Wishlists & Back-in-Stock Alerts",
+	"version": "1.0.0",
+	"description": "Customer saved wishlists plus automated restock notifications triggered by iikiti-ecommerce-inventory ledger events.",
+	"namespace": "iikiti\\Extension\\EcommerceWishlists",
+	"bundle_class": "iikiti\\Extension\\EcommerceWishlists\\EcommerceWishlistsBundle",
+	"iikiti_version": "^1.0",
+	"activation_mode": "opt_in",
+	"scope": "site",
+	"edition": "standard",
+	"dependencies": {
+		"iikiti-ecommerce-core": "^1.0",
+		"iikiti-ecommerce-catalog": "^1.0",
+		"iikiti-ecommerce-inventory": "^1.0"
+	},
+	"capabilities": {
+		"services": true,
+		"routes": true,
+		"doctrine_mappings": true
+	},
+	"admin_ui": {
+		"entry": "dist/admin.js"
+	},
+	"privacy": {
+		"handles_personal_data": true,
+		"categories": ["necessary", "functional", "marketing"],
+		"cookies": [
+			{
+				"name": "iikiti_wishlist",
+				"category": "functional",
+				"duration": "30 days",
+				"purpose": "Persists guest wishlist across sessions"
+			}
+		],
+		"external_domains": [],
+		"embed_providers": []
+	}
+}

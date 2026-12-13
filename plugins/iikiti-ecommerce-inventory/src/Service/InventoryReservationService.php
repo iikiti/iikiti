@@ -7,10 +7,12 @@ namespace iikiti\Extension\EcommerceInventory\Service;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\Extension\EcommerceCore\Event\StockAvailabilityChangedEvent;
 use iikiti\Extension\EcommerceInventory\Entity\InventoryItem;
 use iikiti\Extension\EcommerceInventory\Entity\InventoryLedgerEntry;
 use iikiti\Extension\EcommerceInventory\Entity\StockReservation;
 use iikiti\Extension\EcommerceInventory\Entity\Warehouse;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 final class InventoryReservationService
 {
@@ -18,6 +20,7 @@ final class InventoryReservationService
 		private readonly EntityManagerInterface $entityManager,
 		private readonly InventoryAllocator $allocator,
 		private readonly AuditRecorder $auditRecorder,
+		private readonly ?EventDispatcherInterface $eventDispatcher = null,
 	) {
 	}
 
@@ -122,8 +125,14 @@ final class InventoryReservationService
 			return;
 		}
 
-		$this->entityManager->wrapInTransaction(function () use ($reservation, $reservationId, $reason): void {
-			$lockKey = sprintf('ecom_stock:%d:%d', $reservation->getSiteId(), $reservation->getVariantId());
+		$previousAvailable = 0;
+		$newAvailable = 0;
+		$released = false;
+		$siteId = $reservation->getSiteId();
+		$variantId = $reservation->getVariantId();
+
+		$this->entityManager->wrapInTransaction(function () use ($reservationId, $reason, $siteId, $variantId, &$previousAvailable, &$newAvailable, &$released): void {
+			$lockKey = sprintf('ecom_stock:%d:%d', $siteId, $variantId);
 			$this->entityManager->getConnection()->executeStatement(
 				'SELECT pg_advisory_xact_lock(hashtextextended(:lockKey, 0))',
 				['lockKey' => $lockKey],
@@ -134,6 +143,14 @@ final class InventoryReservationService
 			if (null === $lockedReservation || StockReservation::STATUS_ACTIVE !== $lockedReservation->getStatus()) {
 				return;
 			}
+
+			$previousAvailable = (int) $this->entityManager->getConnection()->fetchOne(
+				'SELECT COALESCE(SUM(GREATEST(0, i.on_hand - i.reserved)), 0)
+				 FROM ecommerce_inventory_items i
+				 INNER JOIN ecommerce_warehouses w ON w.id = i.warehouse_id
+				 WHERE i.site_id = :siteId AND i.variant_id = :variantId AND w.enabled = TRUE',
+				['siteId' => $siteId, 'variantId' => $variantId],
+			);
 
 			/** @var InventoryItem|null $item */
 			$item = $this->entityManager->createQueryBuilder()->
@@ -165,7 +182,26 @@ final class InventoryReservationService
 				referenceId: $lockedReservation->getOwnerId(),
 			));
 			$this->entityManager->flush();
+
+			$newAvailable = (int) $this->entityManager->getConnection()->fetchOne(
+				'SELECT COALESCE(SUM(GREATEST(0, i.on_hand - i.reserved)), 0)
+				 FROM ecommerce_inventory_items i
+				 INNER JOIN ecommerce_warehouses w ON w.id = i.warehouse_id
+				 WHERE i.site_id = :siteId AND i.variant_id = :variantId AND w.enabled = TRUE',
+				['siteId' => $siteId, 'variantId' => $variantId],
+			);
+			$released = true;
 		});
+
+		if ($released && $previousAvailable !== $newAvailable) {
+			$this->eventDispatcher?->dispatch(new StockAvailabilityChangedEvent(
+				siteId: $siteId,
+				variantId: $variantId,
+				previousAvailable: max(0, $previousAvailable),
+				newAvailable: max(0, $newAvailable),
+				reason: $reason,
+			));
+		}
 	}
 
 	public function releaseExpired(?\DateTimeImmutable $now = null, int $limit = 100): int

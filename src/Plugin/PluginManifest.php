@@ -68,6 +68,10 @@ final class PluginManifest
 		public readonly array $requiredBundles = [],
 		/** @var array<string,mixed> declared privacy/consent metadata */
 		public readonly array $privacy = [],
+		/** @var array<string,string> Composer package => semver constraint */
+		public readonly array $composerRequire = [],
+		/** @var array<string,string> npm/Bun package => semver constraint */
+		public readonly array $npmRequire = [],
 	) {
 	}
 
@@ -179,7 +183,32 @@ final class PluginManifest
 			scope: $scope,
 			requiredBundles: $requiredBundles,
 			privacy: $privacy,
+			composerRequire: self::parsePackageRequireMap($data['composer_require'] ?? null, 'composer_require'),
+			npmRequire: self::parsePackageRequireMap($data['npm_require'] ?? null, 'npm_require'),
 		);
+	}
+
+	/**
+	 * @return array<string,string>
+	 */
+	private static function parsePackageRequireMap(mixed $value, string $field): array
+	{
+		if (null === $value) {
+			return [];
+		}
+		if (!is_array($value) || (array_is_list($value) && [] !== $value)) {
+			throw new InvalidManifestException(sprintf('Plugin "%s" must be a JSON object mapping package names to version constraints.', $field));
+		}
+		$map = [];
+		foreach ($value as $pkg => $constraint) {
+			if (!is_string($pkg) || '' === trim($pkg) || !is_string($constraint) || '' === trim($constraint)) {
+				throw new InvalidManifestException(sprintf('Plugin "%s" entries must map non-empty package names to non-empty version strings.', $field));
+			}
+			$map[trim($pkg)] = trim($constraint);
+		}
+		ksort($map);
+
+		return $map;
 	}
 
 	/**
@@ -432,6 +461,8 @@ final class PluginManifest
 			'scope' => $this->scope,
 			'required_bundles' => $this->requiredBundles,
 			'privacy' => $this->privacy,
+			'composer_require' => $this->composerRequire,
+			'npm_require' => $this->npmRequire,
 		];
 	}
 

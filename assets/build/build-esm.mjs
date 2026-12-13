@@ -293,8 +293,24 @@ async function build() {
 		.filter((file) => file.endsWith('.mjs'))
 		.map((file) => path.join(esmOutputDir, file));
 	let bundledCount = 0;
+	const hasNpmPackage = (pkgName) =>
+		fs.existsSync(path.join(rootDir, 'node_modules', pkgName, 'package.json'))
+		|| fs.existsSync(path.join(rootDir, 'cms/extensions/node_modules', pkgName, 'package.json'));
+	const hasRequiredPluginNpmPackages = (entryPath) => {
+		const m = String(entryPath).match(/^\.?\/?plugins\/([^/]+)\//);
+		if (!m) return true;
+		const manifestPath = path.join(rootDir, 'plugins', m[1], 'plugin.json');
+		if (!fs.existsSync(manifestPath)) return true;
+		const mData = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+		const reqs = mData && typeof mData.npm_require === 'object' && mData.npm_require ? Object.keys(mData.npm_require) : [];
+		return reqs.every((pkg) => hasNpmPackage(pkg));
+	};
 	for (const spec of pluginEntries) {
 		if (spec.entry && spec.outputPath && spec.filename) {
+			if (!hasRequiredPluginNpmPackages(spec.entry)) {
+				console.warn(`[build-esm] Skipping plugin bundle "${spec.entry}": one or more npm_require packages are not installed in cms/extensions/node_modules. Run "php bin/console iikiti:plugin:sync-packages" if this plugin is active.`);
+				continue;
+			}
 			const outDir = path.join(rootDir, spec.outputPath);
 			fs.mkdirSync(outDir, { recursive: true });
 			await runWebpack({
@@ -316,6 +332,7 @@ async function build() {
 				externals: svelteExternals({ includeUi: true }),
 				resolve: {
 					alias: commonAliases(),
+					modules: ['node_modules', path.join(rootDir, 'cms/extensions/node_modules')],
 					conditionNames: ['import', 'svelte', 'browser', 'default'],
 					extensions: ['.ts', '.js', '.mjs', '.svelte'],
 				},
@@ -329,7 +346,10 @@ async function build() {
 
 		if (Array.isArray(spec.copy)) {
 			for (const copySpec of spec.copy) {
-				const srcDir = path.resolve(rootDir, copySpec.from);
+				let srcDir = path.resolve(rootDir, copySpec.from);
+				if (!fs.existsSync(srcDir) && String(copySpec.from).startsWith('node_modules/')) {
+					srcDir = path.resolve(rootDir, 'cms/extensions', copySpec.from);
+				}
 				const destDir = path.resolve(rootDir, copySpec.to);
 				if (!fs.existsSync(srcDir)) continue;
 				const matcher = copySpec.pattern ? new RegExp(copySpec.pattern) : null;

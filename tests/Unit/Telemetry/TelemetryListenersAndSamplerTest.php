@@ -35,6 +35,15 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
 
 final class TelemetryListenersAndSamplerTest extends TestCase
 {
+	#[\Override]
+	protected function setUp(): void
+	{
+		if (!class_exists(\OpenTelemetry\SDK\Metrics\MeterProvider::class)) {
+			self::markTestSkipped("Optional plugin package open-telemetry/sdk is not installed.");
+		}
+		parent::setUp();
+	}
+
 	public function testFirewallAndHttpListenersRecordBoundedMetrics(): void
 	{
 		$exporter = new InMemoryExporter();

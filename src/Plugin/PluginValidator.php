@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Plugin;
 
 use Composer\Semver\Semver;
+use Composer\Semver\VersionParser;
 use iikiti\CMS\Plugin\Exception\InvalidManifestException;
 use iikiti\CMS\Plugin\Exception\NamespaceViolationException;
 use iikiti\CMS\Plugin\Exception\PluginStateException;
@@ -18,6 +19,126 @@ use iikiti\CMS\Plugin\Exception\SecurityViolationException;
  */
 class PluginValidator
 {
+	private const COMPOSER_PACKAGE_PATTERN = '/^[a-z0-9](?:[_.-]?[a-z0-9]+)*\/[a-z0-9](?:(?:[_.]|-{1,2})?[a-z0-9]+)*$/D';
+	private const NPM_PACKAGE_PATTERN = '/^(?:@[a-z0-9][a-z0-9._-]{0,213}\/)?[a-z0-9][a-z0-9._-]{0,213}$/D';
+	private const FORBIDDEN_NPM_CONSTRAINT_TOKENS = ['*', 'latest', 'next', 'canary', 'file:', 'link:', 'git+', 'http://', 'https://', 'github:', 'bitbucket:', 'gitlab:', 'npm:', '.tgz'];
+
+	/**
+	 * Validate plugin-declared `composer_require` packages and trust policy.
+	 *
+	 * @throws InvalidManifestException
+	 * @throws SecurityViolationException
+	 */
+	public function validateComposerRequire(
+		PluginManifest $manifest,
+		PluginSource $source,
+		bool $allowThirdPartyComposer = false,
+	): void {
+		if ([] === $manifest->composerRequire) {
+			return;
+		}
+		if (PluginSource::BuiltIn !== $source && !$source->isTrusted() && !$allowThirdPartyComposer) {
+			throw new SecurityViolationException(sprintf(
+				'Plugin "%s" declares composer_require packages, which is restricted to BuiltIn/IikitiStore plugins unless PLUGIN_ALLOW_THIRD_PARTY_COMPOSER=true.',
+				$manifest->slug,
+			));
+		}
+
+		$parser = new VersionParser();
+		foreach ($manifest->composerRequire as $package => $constraint) {
+			$lowerPkg = strtolower($package);
+			if ('php' === $lowerPkg || 'iikiti/cms' === $lowerPkg || str_starts_with($lowerPkg, 'ext-') || str_starts_with($lowerPkg, 'lib-')) {
+				throw new InvalidManifestException(sprintf('Plugin "%s" cannot declare core/platform package "%s" in composer_require.', $manifest->slug, $package));
+			}
+			if (1 !== preg_match(self::COMPOSER_PACKAGE_PATTERN, $package)) {
+				throw new InvalidManifestException(sprintf('Plugin "%s" declares invalid Composer package name "%s".', $manifest->slug, $package));
+			}
+			$trimmedConstraint = trim($constraint);
+			$lowerConstraint = strtolower($trimmedConstraint);
+			if (
+				'' === $lowerConstraint
+				|| '*' === $lowerConstraint
+				|| str_contains($lowerConstraint, '*')
+				|| str_contains($lowerConstraint, '||')
+				|| str_contains($lowerConstraint, ' as ')
+				|| str_contains($lowerConstraint, 'dev-')
+				|| str_contains($lowerConstraint, '-dev')
+				|| str_contains($lowerConstraint, '@dev')
+				|| str_contains($lowerConstraint, '@alpha')
+				|| str_contains($lowerConstraint, '@beta')
+				|| str_contains($lowerConstraint, '@rc')
+				|| str_contains($lowerConstraint, '://')
+				|| str_starts_with($lowerConstraint, '-')
+				|| 1 === preg_match('/^(?:>=|>)\s*0(?:\.0)*$/', $lowerConstraint)
+				|| 1 !== preg_match('/^(?:[~^]|>=|>|<=|<)?\d+(?:\.\d+){0,2}(?:\s*,\s*(?:[~^]|>=|>|<=|<)?\d+(?:\.\d+){0,2})*$/D', $trimmedConstraint)
+			) {
+				throw new InvalidManifestException(sprintf('Plugin "%s" declares disallowed Composer version constraint "%s" for "%s".', $manifest->slug, $constraint, $package));
+			}
+			try {
+				$parser->parseConstraints($constraint);
+			} catch (\UnexpectedValueException $e) {
+				throw new InvalidManifestException(sprintf('Plugin "%s" declares unparseable Composer constraint "%s" for "%s": %s', $manifest->slug, $constraint, $package, $e->getMessage()), 0, $e);
+			}
+		}
+	}
+
+	/**
+	 * Validate plugin-declared `npm_require` packages and trust policy.
+	 *
+	 * @throws InvalidManifestException
+	 * @throws SecurityViolationException
+	 */
+	public function validateNpmRequire(
+		PluginManifest $manifest,
+		PluginSource $source,
+		bool $allowThirdPartyNpm = false,
+	): void {
+		if ([] === $manifest->npmRequire) {
+			return;
+		}
+		if (PluginSource::BuiltIn !== $source && !$source->isTrusted() && !$allowThirdPartyNpm) {
+			throw new SecurityViolationException(sprintf(
+				'Plugin "%s" declares npm_require packages, which is restricted to BuiltIn/IikitiStore plugins unless PLUGIN_ALLOW_THIRD_PARTY_NPM=true.',
+				$manifest->slug,
+			));
+		}
+
+		$parser = new VersionParser();
+		foreach ($manifest->npmRequire as $package => $constraint) {
+			if (1 !== preg_match(self::NPM_PACKAGE_PATTERN, $package) || str_contains($package, '..')) {
+				throw new InvalidManifestException(sprintf('Plugin "%s" declares invalid npm package name "%s".', $manifest->slug, $package));
+			}
+			$trimmedConstraint = trim($constraint);
+			$lowerConstraint = strtolower($trimmedConstraint);
+			if (
+				'' === $lowerConstraint
+				|| str_starts_with($lowerConstraint, '-')
+				|| str_contains($lowerConstraint, '*')
+				|| str_contains($lowerConstraint, '||')
+				|| str_contains($lowerConstraint, 'git://')
+				|| str_contains($lowerConstraint, 'ssh://')
+				|| str_contains($lowerConstraint, 'workspace:')
+				|| str_contains($lowerConstraint, 'patch:')
+				|| str_contains($lowerConstraint, 'jsr:')
+				|| str_contains($lowerConstraint, 'portal:')
+				|| str_contains($lowerConstraint, '.tar.gz')
+				|| 1 === preg_match('/^(?:>=|>)\s*0(?:\.0)*$/', $lowerConstraint)
+				|| 1 !== preg_match('/^(?:[~^]|>=|>|<=|<)?\d+(?:\.\d+){0,2}(?:-[0-9A-Za-z.-]+)?(?:\s+(?:>=|>|<=|<)\d+(?:\.\d+){0,2})*$/D', $trimmedConstraint)
+			) {
+				throw new InvalidManifestException(sprintf('Plugin "%s" declares disallowed npm version constraint "%s" for "%s".', $manifest->slug, $constraint, $package));
+			}
+			foreach (self::FORBIDDEN_NPM_CONSTRAINT_TOKENS as $forbidden) {
+				if ($lowerConstraint === $forbidden || str_contains($lowerConstraint, $forbidden)) {
+					throw new InvalidManifestException(sprintf('Plugin "%s" declares disallowed npm version constraint "%s" for "%s".', $manifest->slug, $constraint, $package));
+				}
+			}
+			try {
+				$parser->parseConstraints($constraint);
+			} catch (\UnexpectedValueException $e) {
+				throw new InvalidManifestException(sprintf('Plugin "%s" declares unparseable npm constraint "%s" for "%s": %s', $manifest->slug, $constraint, $package, $e->getMessage()), 0, $e);
+			}
+		}
+	}
 	/**
 	 * Validate manifest semantics that do not require reading the filesystem.
 	 *

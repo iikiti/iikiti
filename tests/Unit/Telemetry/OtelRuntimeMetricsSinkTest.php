@@ -26,6 +26,15 @@ use Symfony\Component\Routing\RequestContext;
 
 final class OtelRuntimeMetricsSinkTest extends TestCase
 {
+	#[\Override]
+	protected function setUp(): void
+	{
+		if (!class_exists(\OpenTelemetry\SDK\Metrics\MeterProvider::class)) {
+			self::markTestSkipped("Optional plugin package open-telemetry/sdk is not installed.");
+		}
+		parent::setUp();
+	}
+
 	public function testConsumerGateNeverTouchesDatabaseOrActivationChecker(): void
 	{
 		$gate = new TelemetryGate(

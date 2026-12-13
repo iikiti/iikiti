@@ -80,8 +80,11 @@ final class PluginProcessorConflictTest extends TestCase
 	{
 		$admin = self::createStub(User::class);
 		$admin->method('getGlobalRoles')->willReturn([new EnumCase('SUPER_ADMIN', 'ROLE_SUPER_ADMIN')]);
+		$decision = new \Symfony\Component\Security\Core\Authorization\AccessDecision();
+		$decision->isGranted = true;
 		$security = self::createStub(Security::class);
 		$security->method('getUser')->willReturn($admin);
+		$security->method('getAccessDecision')->willReturn($decision);
 		$policy = new SiteAccessPolicy(
 			self::createStub(SiteRepository::class),
 			new RoleHierarchy(['ROLE_SUPER_ADMIN' => ['ROLE_ADMIN']]),
@@ -93,7 +96,7 @@ final class PluginProcessorConflictTest extends TestCase
 			self::createStub(PluginValidator::class),
 			self::createStub(PluginLoader::class),
 			$audit,
-			null,
+			new \iikiti\CMS\Security\SudoModeGuard($security),
 			$security,
 			$policy,
 		);

@@ -182,6 +182,8 @@ messenger:
         'iikiti\Extension\Comments\Message\SendCommentNotification': comments_notifications
         'iikiti\Extension\Comments\Message\DispatchCommentIntegration': comments_integrations
         'iikiti\Extension\EcommerceCheckout\Message\SendOrderEmailMessage': ecommerce_notifications
+        'iikiti\Extension\EcommerceAbandonedCart\Message\SendAbandonedCartReminderMessage': ecommerce_notifications
+        'iikiti\Extension\EcommerceWishlists\Message\DispatchBackInStockAlertsMessage': ecommerce_notifications
         'iikiti\Extension\EcommerceCheckout\Message\GenerateInvoicePdfMessage': ecommerce_documents
         'iikiti\Extension\EcommercePayments\Message\ProcessPaymentWebhookMessage': ecommerce_webhooks
         'iikiti\Extension\EcommerceTax\Message\SyncTaxRatesMessage': ecommerce_integrations

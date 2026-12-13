@@ -55,6 +55,15 @@ use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 
 final class TelemetryCoverageTest extends TestCase
 {
+	#[\Override]
+	protected function setUp(): void
+	{
+		if (!class_exists(\OpenTelemetry\SDK\Metrics\MeterProvider::class)) {
+			self::markTestSkipped("Optional plugin package open-telemetry/sdk is not installed.");
+		}
+		parent::setUp();
+	}
+
 	public function testExporterFactoryCreatesMetricExporter(): void
 	{
 		$config = new TelemetryConfig(enabled: true, otlpHeadersRaw: 'X-Key=val');

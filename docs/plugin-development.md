@@ -1687,3 +1687,29 @@ to render responsive AVIF/WebP `<picture>` markup with focal-point
 - **Workflow recommendations:** Implement `WorkflowRecommendationProviderInterface` (`iikiti.workflow.recommendation_provider`) to suggest additive workflow graph patches (`add_place`, `add_transition`, `update_transition_guards`, `update_transition_action`, `insert_place_before`, `insert_place_after`) or `recommend_policy_default` changes, which site managers review via dry-run diff in **Workflows → Definitions**. See [editorial-workflows-and-previews.md](editorial-workflows-and-previews.md).
 
 
+
+## Per-Plugin PHP (Composer) & JS (Bun/npm) Dependencies
+
+Plugins may declare their own external PHP and JS packages in `plugin.json`:
+
+```json
+{
+  "composer_require": {
+    "paypal/paypal-server-sdk": "^2.4"
+  },
+  "npm_require": {
+    "chart.js": "^4.4.0"
+  }
+}
+```
+
+- **Isolation:** Packages are installed into `cms/extensions/vendor/` (PHP) and `cms/extensions/node_modules/` (JS) without mutating root `composer.json`, `composer.lock`, `package.json`, or `bun.lock`.
+- **Automatic Lifecycle:** Activating a plugin installs its required packages pre-flush; deactivating it on all sites/applications or removing it prunes any packages no longer needed by any other active plugin.
+- **Immutable / Read-Only Deployments:** Set `PLUGIN_COMPOSER_AUTO_MANAGE=false` and `PLUGIN_NPM_AUTO_MANAGE=false` and run `php bin/console iikiti:plugin:sync-packages` during build/deploy.
+- **Optional SDK Guard Pattern:** Bundled plugins under `plugins/` are always compiled into the Symfony container; guard optional SDK classes with `class_exists(...)` inside runtime adapter methods so inactive plugins never fail container boot.
+
+## Automatic Per-Plugin Database Migrations
+
+- **Auto-Execution on Activate & Update:** `PluginMigrationManager` automatically runs pending migrations in `<PluginNamespace>\Migrations` against the shared `doctrine_migration_versions` table when a plugin is activated or updated while active (for both bundled and store-installed plugins).
+- **Safe Data Retention & `--purge-data`:** Disabling or removing a plugin preserves its database tables by default. Passing `--purge-data` to `iikiti:plugin:remove <slug>` (or `purgeData: true` to `POST /api/admin/plugins/remove`, guarded by Global Admin + Sudo Mode) executes `down()` strictly for that plugin's namespace before deleting its files.
+- **CLI & Immutable Deployments:** Use `php bin/console iikiti:plugin:migrate-db [slug|--all] [--status] [--dry-run] [--down --force]`. Set `PLUGIN_MIGRATIONS_AUTO_RUN=false` in read-only/immutable deployments to fail closed on activation if pending migrations have not been applied during deploy.

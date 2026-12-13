@@ -1,17 +1,33 @@
 {
-  "name": "iikiti Custom CSS",
-  "slug": "iikiti-custom-css",
-  "namespace": "iikiti\\Extension\\CustomCss",
-  "bundle_class": "iikiti\\Extension\\CustomCss\\CustomCssBundle",
-  "version": "1.0.0",
-  "iikiti_version": "^1.0",
-  "activation_mode": "default_on",
-  "scope": "site",
-  "editor_ui": {
-    "entry": "/admin-plugins/iikiti-custom-css/dist/editor.js"
-  },
-  "description": "Scoped SCSS/CSS compiler and CodeMirror CSS editor control with plugin autocomplete.",
-  "authors": [{ "name": "iikiti" }],
-  "license": "MIT",
-  "edition": "standard"
+    "name": "iikiti Custom CSS",
+    "slug": "iikiti-custom-css",
+    "namespace": "iikiti\\Extension\\CustomCss",
+    "bundle_class": "iikiti\\Extension\\CustomCss\\CustomCssBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "default_on",
+    "scope": "site",
+    "editor_ui": {
+        "entry": "/admin-plugins/iikiti-custom-css/dist/editor.js"
+    },
+    "description": "Scoped SCSS/CSS compiler and CodeMirror CSS editor control with plugin autocomplete.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "edition": "standard",
+    "composer_require": {
+        "scssphp/scssphp": "^2.1"
+    },
+    "npm_require": {
+        "@codemirror/autocomplete": "^6.20.4",
+        "@codemirror/commands": "^6.11.2",
+        "@codemirror/lang-css": "^6.3.1",
+        "@codemirror/language": "^6.7.6",
+        "@codemirror/state": "^6.7.6",
+        "@codemirror/theme-one-dark": "^6.1.3",
+        "@codemirror/view": "^6.44.3"
+    }
 }

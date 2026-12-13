@@ -54,6 +54,9 @@ final class CustomCssCompiler implements PluginCustomCssCompilerInterface
 		if (null !== $minWidth) {
 			$scopedRules = '@media (min-width:'.$minWidth.'px){'.$scopedRules.'}';
 		}
+		if (!class_exists(Compiler::class)) {
+			throw new \RuntimeException('Required package scssphp/scssphp is not installed. Run "php bin/console iikiti:plugin:sync-packages".');
+		}
 		$compiler = new Compiler();
 		$compiler->setOutputStyle(OutputStyle::COMPRESSED);
 

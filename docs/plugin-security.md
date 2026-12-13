@@ -109,3 +109,9 @@ Enforced by `NoUndeclaredPluginCookieRule` (PHPStan) and `tests/Consent/ConsentC
 
 - **Global-Admin Enforcement:** All `/api/admin/plugins/*` lifecycle operations (`install`, `update`, `remove`, `enable`, `disable`, `verify`) and `/api/admin/plugins/migrate-configuration` require a **global administrator** (`SiteAccessPolicy::isGlobalAdmin()`, which inspects `getGlobalRoles()` only—site-scoped `ROLE_ADMIN` or `ROLE_SUPER_ADMIN` grants are rejected with HTTP `403`). Per-site `/api/admin/plugins/configure` requires `SiteAccessPolicy::canManageSite()` for the target `siteId`.
 - **Store & Download URL Validation:** `PluginProcessor` validates `storeUrl` via `PluginDownloader::resolveSource()` before downloading. `PluginDownloader::downloadFile()` wraps outbound requests in `NoPrivateNetworkHttpClient`, validates every URL via `UriHelper::parseAbsoluteAuthorityUrl()` (HTTPS-only in `prod`, no embedded credentials), enforces an allow-list of the configured `PLUGIN_STORE_URL` host plus `PLUGIN_ALLOWED_DOWNLOAD_HOSTS` (CSV), and manually follows up to 3 redirects with full per-hop re-validation.
+
+## Per-Plugin Composer & JS Package Supply-Chain Controls
+
+- **Trust Gate:** `composer_require` and `npm_require` are allowed for `BuiltIn` and `IikitiStore` plugins by default. Third-party/manual plugins require explicit opt-in via `PLUGIN_ALLOW_THIRD_PARTY_COMPOSER=true` / `PLUGIN_ALLOW_THIRD_PARTY_NPM=true`.
+- **Strict Validation:** Package names must match strict Composer/npm regexes; unstable/wildcard/URL/VCS constraints (`dev-*`, `*`, `latest`, `file:`, `git+`, tarballs) and core/platform overrides (`php`, `ext-*`, `iikiti/cms`) are rejected.
+- **Execution Hardening:** Composer runs Packagist-only with `--no-scripts --no-plugins --no-dev`, `allow-plugins: false`, `secure-http: true`, and `audit.block-insecure: true`. Bun/npm runs with `--ignore-scripts` and a generated `cms/extensions/.npmrc` pinning `registry=https://registry.npmjs.org/`.

@@ -73,6 +73,7 @@ class PluginOperation
 		public bool $dryRun = false,
 		public bool $activate = true,
 		public bool $forceConflicts = false,
+		public bool $purgeData = false,
 		public bool $success = false,
 		public ?string $message = null,
 		public array $result = [],

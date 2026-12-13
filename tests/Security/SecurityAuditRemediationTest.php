@@ -56,7 +56,7 @@ final class SecurityAuditRemediationTest extends TestCase
 			self::createStub(PluginValidator::class),
 			self::createStub(PluginLoader::class),
 			self::createStub(AuditRecorder::class),
-			null,
+			new \iikiti\CMS\Security\SudoModeGuard($security),
 			$security,
 			$policy,
 		);
