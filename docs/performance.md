@@ -42,7 +42,7 @@ php bin/console iikiti:cache:warm --http-origin=https://your-site.example
 ## Cache TTLs & Optional Backends
 
 - `CACHE_DATABASE_TTL=300` (default content queries)
-- `CACHE_BOOTSTRAP_TTL=3600` (stable bootstrap queries: `Site::findByDomain`, `Application`, `Template`, `Shell`, `ResponseHeaderResolver`, `ConnectedAccountHeadTagContributor`, all invalidated immediately on ORM writes)
+- `CACHE_BOOTSTRAP_TTL=3600` (stable bootstrap queries: `Site::findByDomain`, `Application`, `Template`, `Shell`, `ContentTypeDefinition`, `ResponseHeaderResolver`, `ConnectedAccountHeadTagContributor`, all invalidated immediately on ORM writes)
 - `cache.database` does not enable `tags: true` (invalidation uses per-entity generation numbers); `cache.rendered_fragments` retains `tags: true`.
 - For multi-worker production deployments, consider configuring `cache.app` with `cache.adapter.redis` or `cache.adapter.apcu` in `config/packages/cache.yaml`.
 
@@ -70,6 +70,30 @@ xdebug.mode=off
 ```
 
 In development, consider Monolog `rotating_file` to prevent `var/log/dev.log` from growing unbounded.
+
+## Local Dev Workflow (`composer dev:refresh`)
+
+In `APP_DEBUG=1` (`dev`), Symfony's `ConfigCache::isFresh()` checks ~3,500 container `.meta` resources (`ReflectionClassResource`, `FileExistenceResource`, etc.) on every request. When you edit PHP method bodies without changing DI signatures, `ReflectionClassResource::isFresh()` sees `filemtime >= containerMtime`, re-reflects and re-hashes the class, sees the hash still matches, and **does not rebuild the container or advance its mtime**—leaving every edited class (and its subclasses/implementors) on the reflection slow-path on every subsequent request until the cache is cleared. New/moved classes also fall back from the optimized classmap (`"optimize-autoloader": true`) to PSR-4 scanning.
+
+Instead of running `composer update` after code edits, run:
+
+```bash
+composer dev:refresh
+```
+
+This runs `composer dump-autoload --optimize` and `php bin/console cache:clear --no-interaction` (~3 s) without touching `composer.lock` or Packagist. For production-like local profiling without the `ConfigCache::isFresh()` tax, test with `APP_DEBUG=0` or `APP_ENV=prod`.
+
+## Public Page Composition (`PUBLIC_PAGE_INLINE_MAIN`) & Worker Budget
+
+When `PUBLIC_PAGE_RENDER_VIA_API=1` is enabled:
+- Default (`PUBLIC_PAGE_INLINE_MAIN=1`, `public_page_inline_main_default: true`): collapses `wave1` to a single `manifest?_iikiti_inline_main=1` call, reducing concurrency to **2 PHP-FPM workers** per page view and eliminating duplicate kernel boot and bootstrap work.
+- Opt-out (`PUBLIC_PAGE_INLINE_MAIN=0`): `PublicPageApiProxy` issues two parallel `wave1` loopback calls (`manifest` + `@main` region), holding **3 PHP-FPM workers** per page view.
+
+Local warm benchmark progression (`http://iikiti.localhost`, `warm_runs=5`, `dev`, `PUBLIC_PAGE_RENDER_VIA_API=1`):
+- Initial baseline (default OPcache, Xdebug `develop`, broken `iikiti_plugin_boot.php`): `GET /` p50 **180.94 ms** (`wave1` 99.90 ms)
+- After OPcache tuning + Xdebug removed: `GET /` p50 **154.03 ms** (`wave1` 83.60 ms)
+- After Phase 1 (`iikiti_plugin_boot.php` restored, `ApplicationRegistry` `WeakMap` memoization, `ContentTypeDefinitionRepository` bootstrap cache) + fresh cache: `GET /` p50 **74.98 ms** (`wave1` 43.10 ms)
+- With `PUBLIC_PAGE_INLINE_MAIN=1`: `GET /` p50 **45.93 ms** (`wave1` 21.60 ms, −39% vs `0` and −75% vs initial baseline)
 
 ## Optional Shared-Page Edge Caching (`edge_cache`) Rollout Checklist
 

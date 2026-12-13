@@ -6,6 +6,7 @@ namespace iikiti\CMS\Repository\Object;
 
 use Doctrine\Persistence\ManagerRegistry;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
+use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\ObjectRepository;
 use iikiti\CMS\Service\DatabaseCacheManager;
@@ -27,40 +28,68 @@ class ContentTypeDefinitionRepository extends ObjectRepository
 	/** @return list<ContentTypeDefinition> */
 	public function findAllWithProperties(): array
 	{
-		/** @var list<ContentTypeDefinition> */
-		return $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])->
+		$qb = $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])->
 			leftJoin('ct.properties', 'props')->
 			addSelect('props')->
-			orderBy('ct.id', 'ASC')->
-			getQuery()->
-			getResult();
+			orderBy('ct.id', 'ASC');
+
+		/** @var list<ContentTypeDefinition> */
+		return $this->_executeAndCache($qb, [
+			'operation' => 'findAllWithProperties',
+			'dependentClasses' => [ObjectProperty::class],
+			'options' => [
+				'filterBySite' => false,
+				'filterByPublished' => false,
+				'cacheTTL' => $this->getBootstrapCacheTtl(),
+			],
+		]);
 	}
 
 	/** @return list<ContentTypeDefinition> */
 	public function findAvailableForSite(int $siteId): array
 	{
-		/** @var list<ContentTypeDefinition> */
-		return $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])->
+		$qb = $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])->
 			leftJoin('ct.properties', 'props')->
 			addSelect('props')->
 			where('ct.site IN (:siteIds)')->
 			setParameter('siteIds', [$siteId, 0])->
-			orderBy('ct.id', 'ASC')->
-			getQuery()->
-			getResult();
+			orderBy('ct.id', 'ASC');
+
+		/** @var list<ContentTypeDefinition> */
+		return $this->_executeAndCache($qb, [
+			'operation' => 'findAvailableForSite',
+			'siteId' => $siteId,
+			'dependentClasses' => [ObjectProperty::class],
+			'options' => [
+				'filterBySite' => false,
+				'filterByPublished' => false,
+				'cacheTTL' => $this->getBootstrapCacheTtl(),
+			],
+		]);
 	}
 
 	public function findBySlugForSite(string $slug, int $siteId): ?ContentTypeDefinition
 	{
-		$results = $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])->
+		$qb = $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])->
 			leftJoin('ct.properties', 'props')->
 			addSelect('props')->
 			where('ct.slug = :slug')->
 			andWhere('ct.site IN (:siteIds)')->
 			setParameter('slug', $slug)->
-			setParameter('siteIds', [$siteId, 0])->
-			getQuery()->
-			getResult();
+			setParameter('siteIds', [$siteId, 0]);
+
+		/** @var list<ContentTypeDefinition> $results */
+		$results = $this->_executeAndCache($qb, [
+			'operation' => 'findBySlugForSite',
+			'slug' => $slug,
+			'siteId' => $siteId,
+			'dependentClasses' => [ObjectProperty::class],
+			'options' => [
+				'filterBySite' => false,
+				'filterByPublished' => false,
+				'cacheTTL' => $this->getBootstrapCacheTtl(),
+			],
+		]);
 
 		return $results[0] ?? null;
 	}

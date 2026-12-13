@@ -240,6 +240,10 @@
 			"@test:db:check",
 			"@test:ci"
 		],
+		"dev:refresh": [
+			"@composer dump-autoload --optimize",
+			"php -d memory_limit=512M bin/console cache:clear --no-interaction"
+		],
 		"test:unit": [
 			"XDEBUG_MODE=off php -d opcache.enable_cli=1 vendor/bin/phpunit --testsuite=unit"
 		],

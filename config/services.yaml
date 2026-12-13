@@ -3,7 +3,7 @@ parameters:
     application_role: '%env(default:application_role_default:APPLICATION_ROLE)%'
     public_page_render_via_api_default: false
     public_page_render_via_api: '%env(bool:default:public_page_render_via_api_default:PUBLIC_PAGE_RENDER_VIA_API)%'
-    public_page_inline_main_default: false
+    public_page_inline_main_default: true
     public_page_inline_main: '%env(bool:default:public_page_inline_main_default:PUBLIC_PAGE_INLINE_MAIN)%'
     inline_css_minify_default: true
     inline_css_minify: '%env(bool:default:inline_css_minify_default:INLINE_CSS_MINIFY)%'

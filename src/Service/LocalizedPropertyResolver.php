@@ -39,9 +39,7 @@ final readonly class LocalizedPropertyResolver
 		$definition = $this->definitions->get($objectType, $propertyName) ??
 			$this->definitions->get($object::class, $propertyName);
 		$site = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
-		$application = $site instanceof Site && $this->applications->hasCurrentApplication() ?
-			$this->applications->getCurrent() :
-			null;
+		$application = $site instanceof Site ? $this->applications->findCurrent() : null;
 		$user = $this->security->getUser();
 		$userLocale = $requestedLocale ?? ($user instanceof User ? $user->getPreferredLocale() : null);
 		$objectLocale = $object->getDefaultLocale() ?? $definition?->defaultLocale;

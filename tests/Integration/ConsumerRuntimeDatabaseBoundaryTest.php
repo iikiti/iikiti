@@ -51,12 +51,22 @@ final class ConsumerRuntimeDatabaseBoundaryTest extends WebTestCase
 			self::assertStringStartsWith('guest2.', (string) self::header($options['headers'], 'X-AUTH-TOKEN'));
 			$path = (string) parse_url($url, PHP_URL_PATH);
 			if (str_ends_with($path, '/manifest')) {
+				parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+				self::assertSame('1', $query['_iikiti_inline_main'] ?? null);
+
 				return new MockResponse(json_encode([
 					'html' => '<!DOCTYPE html><html><head><template data-iikiti-fragment="custom-css"></template></head><body><main><template data-iikiti-region-slot="'.str_repeat('a', 32).'"></template><template data-iikiti-provider-slot="'.str_repeat('b', 32).'"></template><template data-iikiti-provider-slot="'.str_repeat('c', 32).'"></template><template data-iikiti-provider-slot="'.str_repeat('d', 32).'"></template></main></body></html>',
 					'styles' => [],
 					'editor_mode' => false,
 					'revision' => str_repeat('a', 64),
 					'inline_asset_minification' => ['css_minify' => true, 'js_minify' => true, 'js_uglify' => false],
+					'main_fragment' => [
+						'found' => true,
+						'id' => 'main',
+						'revision' => str_repeat('a', 64),
+						'html' => '<p>served by API</p>',
+						'styles' => [],
+					],
 					'fragments' => [
 						['kind' => 'region', 'id' => 'main', 'role' => 'main', 'slot' => str_repeat('a', 32)],
 						['kind' => 'provider', 'id' => 'sample-plugin.first', 'role' => 'provider', 'slot' => str_repeat('b', 32), 'depth' => 0, 'key' => 'first', 'dependsOn' => [], 'params' => ['value' => 'one']],
@@ -104,7 +114,7 @@ final class ConsumerRuntimeDatabaseBoundaryTest extends WebTestCase
 		self::assertSelectorTextContains('main', 'sample-plugin.third');
 		self::assertLessThan(array_search('sample-plugin.second', $providerRequests, true), array_search('sample-plugin.first', $providerRequests, true));
 		self::assertSame('noindex', $client->getResponse()->headers->get('X-Robots-Tag'));
-		self::assertSame(6, $http->getRequestsCount());
+		self::assertSame(5, $http->getRequestsCount());
 	}
 
 	public function testSameOriginFragmentRequestRelaysWithoutDatabaseAccess(): void

@@ -8,7 +8,7 @@
   "dependencies": {
     "iikiti-forms": "^1.0"
   },
-  "activation_mode": "default_off",
+  "activation_mode": "opt_in",
   "scope": "site",
   "edition": "standard",
   "description": "Consent-aware GA4 and Google Tag Manager form event tracking powered by Core Connected Accounts with global/local scoping, per-form overrides, and PII guardrails.",

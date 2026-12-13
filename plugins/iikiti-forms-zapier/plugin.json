@@ -8,7 +8,7 @@
   "dependencies": {
     "iikiti-forms": "^1.0"
   },
-  "activation_mode": "default_off",
+  "activation_mode": "opt_in",
   "scope": "site",
   "edition": "standard",
   "description": "Global and per-form Zapier Catch Hook integration for iikiti Forms with SSRF-safe delivery and field overrides.",
