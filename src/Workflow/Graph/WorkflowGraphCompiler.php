@@ -73,7 +73,10 @@ final class WorkflowGraphCompiler
 			if (!is_string($id) || 1 !== preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/D', $id)) {
 				throw new \InvalidArgumentException('Workflow place IDs must be stable identifiers.');
 			}
-			$metadata = $this->validateMetadata($metadata, ['label', 'form', 'humanTask', 'mfaFactorKey', 'publishingRole', 'liveState', 'visibility']);
+			$metadata = $this->validateMetadata($metadata, ['label', 'form', 'humanTask', 'mfaFactorKey', 'publishingRole', 'liveState', 'visibility', 'position']);
+			if (array_key_exists('position', $metadata)) {
+				$this->validatePosition($metadata['position'], $id);
+			}
 			if (isset($metadata['mfaFactorKey']) && !$this->isProviderKey($metadata['mfaFactorKey'])) {
 				throw new \InvalidArgumentException(sprintf('Workflow place "%s" references an invalid MFA factor key.', $id));
 			}
@@ -161,7 +164,10 @@ final class WorkflowGraphCompiler
 
 		$initialPlaces = $this->placeList($document['initialPlaces'] ?? null, 'initial');
 		$finalPlaces = $this->placeList($document['finalPlaces'] ?? null, 'final');
-		$workflowMetadata = $this->validateMetadata($document['metadata'] ?? [], ['label', 'policyKey', 'mode', 'assetProcessor', 'contentPublishing']);
+		$workflowMetadata = $this->validateMetadata($document['metadata'] ?? [], ['label', 'policyKey', 'mode', 'assetProcessor', 'contentPublishing', 'viewport']);
+		if (array_key_exists('viewport', $workflowMetadata)) {
+			$this->validateViewport($workflowMetadata['viewport']);
+		}
 		$workflowMetadata['mode'] ??= 'durable';
 		if (!in_array($workflowMetadata['mode'], ['durable', 'session'], true)) {
 			throw new \InvalidArgumentException('Workflow mode must be durable or session.');
@@ -204,7 +210,7 @@ final class WorkflowGraphCompiler
 			}
 		}
 
-		return $places;
+		return array_values(array_unique($places));
 	}
 
 	/**
@@ -499,6 +505,36 @@ final class WorkflowGraphCompiler
 		}
 		if (!$hasPublishAction && !$hasLivePlace) {
 			throw new \InvalidArgumentException('Content publishing workflow must define at least one publish action or liveState place.');
+		}
+	}
+
+	private function validatePosition(mixed $position, string $placeId): void
+	{
+		if (!is_array($position) || 2 !== count($position) || [] !== array_diff(array_keys($position), ['x', 'y'])) {
+			throw new \InvalidArgumentException(sprintf('Workflow place "%s" position must be an object with exact numeric x and y coordinates.', $placeId));
+		}
+		foreach (['x', 'y'] as $axis) {
+			$value = $position[$axis];
+			if ((!is_int($value) && !is_float($value)) || !is_finite((float) $value) || $value < -50000.0 || $value > 50000.0) {
+				throw new \InvalidArgumentException(sprintf('Workflow place "%s" position.%s must be a finite number between -50000 and 50000.', $placeId, $axis));
+			}
+		}
+	}
+
+	private function validateViewport(mixed $viewport): void
+	{
+		if (!is_array($viewport) || 3 !== count($viewport) || [] !== array_diff(array_keys($viewport), ['x', 'y', 'zoom'])) {
+			throw new \InvalidArgumentException('Workflow metadata viewport must be an object with exact numeric x, y, and zoom values.');
+		}
+		foreach (['x', 'y'] as $axis) {
+			$value = $viewport[$axis];
+			if ((!is_int($value) && !is_float($value)) || !is_finite((float) $value) || $value < -50000.0 || $value > 50000.0) {
+				throw new \InvalidArgumentException(sprintf('Workflow viewport.%s must be a finite number between -50000 and 50000.', $axis));
+			}
+		}
+		$zoom = $viewport['zoom'];
+		if ((!is_int($zoom) && !is_float($zoom)) || !is_finite((float) $zoom) || $zoom < 0.1 || $zoom > 4.0) {
+			throw new \InvalidArgumentException('Workflow viewport.zoom must be a finite number between 0.1 and 4.0.');
 		}
 	}
 

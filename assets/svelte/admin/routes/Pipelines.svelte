@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { PageHeader, Button, Badge, Card } from '../../shared/components';
-	import PipelineCanvas from './pipelines/PipelineCanvas.svelte';
+	import { PageHeader, Button, Badge, Card, NodeGraphCanvas } from '../../shared/components';
 	import type { CatalogEntry, GraphNode, PipelineGraphData, SocketTypeDescriptor } from './pipelines/types';
 
 	let { api, id = null }: { api: any; id?: string | number | null } = $props();
@@ -311,13 +310,14 @@
 					</div>
 
 					<div class="col-span-6">
-						<PipelineCanvas
+						<NodeGraphCanvas
 							bind:graph
 							{catalogByKey}
 							{socketTypes}
 							editable={selectedPipeline.locks?.editable ?? true}
 							bind:selectedNodeId
 							{runStepStatus}
+							ariaLabel="Visual Pipeline Node Graph Canvas"
 							onMutate={() => (statusMessage = '')}
 						/>
 					</div>

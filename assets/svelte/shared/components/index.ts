@@ -51,6 +51,17 @@ export { default as NotificationCenter } from './NotificationCenter.svelte';
 export { default as BatchProgress } from './BatchProgress.svelte';
 export { default as MediaPickerModal } from './MediaPickerModal.svelte';
 export { default as PipelineLinkCard } from './PipelineLinkCard.svelte';
+export { default as NodeGraphCanvas } from './NodeGraphCanvas.svelte';
+export type {
+	SocketDefinition,
+	SocketTypeDescriptor,
+	NodeLocks,
+	GraphNode,
+	GraphEdge,
+	NodeGraphData,
+	PipelineGraphData,
+	CatalogEntry,
+} from '../lib/nodeGraph.ts';
 export {
 	normalizeMediaValue,
 	buildAssetMediaValue,

@@ -66,6 +66,9 @@ final class TelemetryCoverageTest extends TestCase
 
 	public function testExporterFactoryCreatesMetricExporter(): void
 	{
+		if (!class_exists(\OpenTelemetry\Contrib\Otlp\ContentTypes::class)) {
+			self::markTestSkipped('Optional plugin package open-telemetry/exporter-otlp is not installed.');
+		}
 		$config = new TelemetryConfig(enabled: true, otlpHeadersRaw: 'X-Key=val');
 		$exporter = new ExporterFactory($config)->create();
 

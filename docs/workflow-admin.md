@@ -10,7 +10,7 @@ All three use Symfony Workflow transitions; the interactive and durable graph mo
 
 ## Admin UI and authorization
 
-Open the admin SPA's **Workflows → Definitions** screen to create/edit site-owned graphs, inspect versions, assign shared definitions, or fork a core/plugin definition. **Workflows → Task inbox** shows assigned direct-user and site-role tasks. The graph editor persists a bounded JSON graph and displays registered policy, action, assignment, MFA-factor, and asset-processor keys.
+Open the admin SPA's **Workflows → Definitions** screen to create/edit site-owned graphs, inspect versions, assign shared definitions, or fork a core/plugin definition. **Workflows → Task inbox** shows assigned direct-user and site-role tasks. The editor shares the visual node-graph canvas (`NodeGraphCanvas`) with **Pipelines**, providing a Place preset palette, interactive pan/zoom/wiring canvas (supporting cycles, self-loops, and multi-place Petri-net transitions), structured **Place** and **Transition** inspectors, an **Auto-Layout** action, and a **Canvas / JSON** tab toggle for raw JSON editing. Optional bounded canvas layout coordinates (`places[*].metadata.position` with `{x, y}` in `[-50000, 50000]` and `metadata.viewport` with `{x, y, zoom}` where `zoom` is in `[0.1, 4.0]`) are validated by `WorkflowGraphCompiler` and persisted with each immutable version.
 
 - Global admins can create core definitions and assign shared definitions to one or more sites.
 - Site managers can create/edit definitions owned by their site and perform workflow operations within sites they manage. They cannot mutate shared core or plugin source graphs; they must create a site-owned fork first.
