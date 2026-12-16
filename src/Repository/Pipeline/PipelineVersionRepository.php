@@ -21,12 +21,12 @@ class PipelineVersionRepository extends ServiceEntityRepository
 
 	public function getNextVersionNumber(Pipeline $pipeline): int
 	{
-		$max = $this->createQueryBuilder('v')
-			->select('MAX(v.versionNumber)')
-			->where('v.pipeline = :pipeline')
-			->setParameter('pipeline', $pipeline)
-			->getQuery()
-			->getSingleScalarResult();
+		$max = $this->createQueryBuilder('v')->
+			select('MAX(v.versionNumber)')->
+			where('v.pipeline = :pipeline')->
+			setParameter('pipeline', $pipeline)->
+			getQuery()->
+			getSingleScalarResult();
 
 		return ((int) $max) + 1;
 	}

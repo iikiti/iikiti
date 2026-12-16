@@ -10,9 +10,9 @@ namespace iikiti\Extension\Experiments\Service;
 final readonly class VisitorContext
 {
 	/**
-	 * @param list<int>                  $userGroupIds
-	 * @param array<string, string>      $utm
-	 * @param array<string, bool|int>    $ecommerce
+	 * @param list<int>               $userGroupIds
+	 * @param array<string, string>   $utm
+	 * @param array<string, bool|int> $ecommerce
 	 */
 	public function __construct(
 		public ?int $userId = null,

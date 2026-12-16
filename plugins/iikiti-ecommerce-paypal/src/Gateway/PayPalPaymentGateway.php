@@ -101,9 +101,9 @@ final readonly class PayPalPaymentGateway implements PaymentGatewayInterface, Re
 	 */
 	private function resolveCredentials(int $siteId, array $context = []): ?array
 	{
-		$creds = is_array($context['credentials'] ?? null)
-			? $context['credentials']
-			: $this->credentialResolver->resolveApiCredentials($siteId, 'paypal');
+		$creds = is_array($context['credentials'] ?? null) ?
+			$context['credentials'] :
+			$this->credentialResolver->resolveApiCredentials($siteId, 'paypal');
 
 		if (!is_string($creds['client_id'] ?? null) || '' === $creds['client_id'] || !is_string($creds['client_secret'] ?? null) || '' === $creds['client_secret']) {
 			return null;

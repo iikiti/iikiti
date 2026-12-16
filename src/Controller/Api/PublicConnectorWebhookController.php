@@ -86,11 +86,11 @@ final readonly class PublicConnectorWebhookController
 
 		$binding = $this->bindings->find($bindingId);
 		if (
-			!$binding instanceof ConnectorBinding
-			|| !$binding->isEnabled()
-			|| $binding->getSiteId() !== $siteId
-			|| $binding->getConnectorKey() !== $connectorKey
-			|| ConnectorBinding::DIRECTION_OUTBOUND === $binding->getDirection()
+			!$binding instanceof ConnectorBinding ||
+			!$binding->isEnabled() ||
+			$binding->getSiteId() !== $siteId ||
+			$binding->getConnectorKey() !== $connectorKey ||
+			ConnectorBinding::DIRECTION_OUTBOUND === $binding->getDirection()
 		) {
 			return new JsonResponse(['error' => 'Connector binding not found or disabled.'], Response::HTTP_NOT_FOUND);
 		}

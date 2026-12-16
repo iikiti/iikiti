@@ -10,9 +10,9 @@ use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\FirewallIpRule;
 use iikiti\CMS\Security\Firewall\Admin\FirewallIpRuleService;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
+use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
-use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProcessorInterface<mixed,null> */

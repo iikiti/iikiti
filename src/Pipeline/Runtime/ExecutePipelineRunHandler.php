@@ -263,6 +263,7 @@ final readonly class ExecutePipelineRunHandler
 	/**
 	 * @param array<string, bool>                 $activeNodes
 	 * @param array<string, array<string, mixed>> $outputsByNode
+	 *
 	 * @return array{0: bool, 1: array<string, mixed>}
 	 */
 	private function collectInputs(PipelineGraph $graph, string $nodeId, array $activeNodes, array $outputsByNode): array

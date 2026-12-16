@@ -31,17 +31,16 @@ final readonly class PipelineDomainEventBridge implements EventSubscriberInterfa
 
 	public function onUserDeactivated(UserDeactivatedEvent $event): void
 	{
-		$siteId = SiteRegistry::hasCurrent() ? (int) SiteRegistry::getCurrent()->getId() : 0;
+		$siteId = $event->siteId ?? (SiteRegistry::hasCurrent() ? (int) SiteRegistry::getCurrent()->getId() : 0);
 		$this->dispatcher->dispatch($siteId, 'core.user.deactivated', [
-			'user' => ['id' => $event->userId],
+			'user' => ['id' => $event->user->getId(), 'source' => $event->source],
 		]);
 	}
 
 	public function onPagePathsChanged(PagePathsChangedEvent $event): void
 	{
-		$siteId = SiteRegistry::hasCurrent() ? (int) SiteRegistry::getCurrent()->getId() : 0;
-		$this->dispatcher->dispatch($siteId, 'core.page.paths_changed', [
-			'record' => ['pageId' => $event->pageId ?? null],
+		$this->dispatcher->dispatch($event->siteId, 'core.page.paths_changed', [
+			'record' => ['changes' => $event->changes],
 		]);
 	}
 
@@ -49,7 +48,7 @@ final readonly class PipelineDomainEventBridge implements EventSubscriberInterfa
 	{
 		$siteId = SiteRegistry::hasCurrent() ? (int) SiteRegistry::getCurrent()->getId() : 0;
 		$this->dispatcher->dispatch($siteId, 'core.asset.uploaded', [
-			'asset' => ['id' => $event->asset->getId()],
+			'asset' => ['id' => $event->getAsset()->getId()],
 		]);
 	}
 
@@ -57,7 +56,7 @@ final readonly class PipelineDomainEventBridge implements EventSubscriberInterfa
 	{
 		$siteId = SiteRegistry::hasCurrent() ? (int) SiteRegistry::getCurrent()->getId() : 0;
 		$this->dispatcher->dispatch($siteId, 'core.asset.processed', [
-			'asset' => ['id' => $event->asset->getId()],
+			'asset' => ['id' => $event->getAsset()->getId()],
 		]);
 	}
 }

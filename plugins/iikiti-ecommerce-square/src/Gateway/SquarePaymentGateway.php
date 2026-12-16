@@ -101,9 +101,9 @@ final readonly class SquarePaymentGateway implements PaymentGatewayInterface, Re
 	 */
 	private function resolveCredentials(int $siteId, array $context = []): ?array
 	{
-		$creds = is_array($context['credentials'] ?? null)
-			? $context['credentials']
-			: $this->credentialResolver->resolveApiCredentials($siteId, 'square');
+		$creds = is_array($context['credentials'] ?? null) ?
+			$context['credentials'] :
+			$this->credentialResolver->resolveApiCredentials($siteId, 'square');
 
 		if (!is_string($creds['access_token'] ?? null) || '' === $creds['access_token']) {
 			return null;

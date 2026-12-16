@@ -86,8 +86,8 @@ final class PipelineAdminController extends AbstractController
 		$mode = $request->query->get('executionMode');
 		$contextType = $request->query->get('contextType');
 		$contextId = $request->query->get('contextId');
-		$search = trim((string) $request->query->get('search', ''));
-		$groupBy = (string) $request->query->get('groupBy', 'plugin');
+		$search = trim($request->query->getString('search', ''));
+		$groupBy = $request->query->getString('groupBy', 'plugin');
 
 		$criteria = ['siteId' => $siteId];
 		if (is_string($plugin) && '' !== $plugin) {
@@ -127,7 +127,7 @@ final class PipelineAdminController extends AbstractController
 
 		$items = [];
 		foreach ($pipelines as $pipeline) {
-			if ('' !== $search && !str_contains(strtolower($pipeline->getName() . ' ' . $pipeline->getSlug()), strtolower($search))) {
+			if ('' !== $search && !str_contains(strtolower($pipeline->getName().' '.$pipeline->getSlug()), strtolower($search))) {
 				continue;
 			}
 			$items[] = $this->serializePipeline($pipeline, includeGraph: false, versionsById: $versionsById);
@@ -163,16 +163,16 @@ final class PipelineAdminController extends AbstractController
 			return new JsonResponse(['error' => sprintf('Pipeline slug "%s" already exists for this scope.', $slug)], Response::HTTP_CONFLICT);
 		}
 
-		$pipeline = (new Pipeline(
+		$pipeline = new Pipeline(
 			siteId: $siteId,
 			slug: $slug,
 			name: $name,
 			category: $category,
 			executionMode: $mode->value,
 			ownerType: 0 === $siteId ? 'app' : 'site',
-		))
-			->setDescription(is_string($data['description'] ?? null) ? $data['description'] : null)
-			->setContext(
+		)->
+			setDescription(is_string($data['description'] ?? null) ? $data['description'] : null)->
+			setContext(
 				is_string($data['contextType'] ?? null) ? $data['contextType'] : null,
 				is_string($data['contextId'] ?? null) ? $data['contextId'] : null,
 			);
@@ -421,15 +421,15 @@ final class PipelineAdminController extends AbstractController
 			return new JsonResponse(['error' => 'Pipeline cannot be duplicated.'], Response::HTTP_FORBIDDEN);
 		}
 
-		$cloneSlug = $pipeline->getSlug() . '-copy-' . substr(bin2hex(random_bytes(3)), 0, 6);
-		$clone = (new Pipeline(
+		$cloneSlug = $pipeline->getSlug().'-copy-'.substr(bin2hex(random_bytes(3)), 0, 6);
+		$clone = new Pipeline(
 			siteId: $pipeline->getSiteId(),
 			slug: $cloneSlug,
-			name: $pipeline->getName() . ' (Copy)',
+			name: $pipeline->getName().' (Copy)',
 			category: $pipeline->getCategory(),
 			executionMode: $pipeline->getExecutionMode(),
 			ownerType: 0 === $pipeline->getSiteId() ? 'app' : 'site',
-		))->setDescription($pipeline->getDescription());
+		)->setDescription($pipeline->getDescription());
 
 		$this->entityManager->persist($clone);
 		$this->entityManager->flush();
@@ -563,7 +563,7 @@ final class PipelineAdminController extends AbstractController
 
 	private function resolveScopedSiteId(Request $request): int
 	{
-		$scope = (string) $request->query->get('scope', '');
+		$scope = $request->query->getString('scope', '');
 		if ('app' === $scope) {
 			if (!$this->isGranted('ROLE_SUPER_ADMIN')) {
 				throw $this->createAccessDeniedException('App-global pipeline scope requires ROLE_SUPER_ADMIN.');
@@ -601,6 +601,7 @@ final class PipelineAdminController extends AbstractController
 
 	/**
 	 * @param array<int, PipelineVersion> $versionsById
+	 *
 	 * @return array<string, mixed>
 	 */
 	private function serializePipeline(Pipeline $pipeline, bool $includeGraph, array $versionsById = []): array
@@ -641,7 +642,7 @@ final class PipelineAdminController extends AbstractController
 		];
 
 		if ($includeGraph) {
-			$data['graph'] = $activeVersion?->getGraphJson() ?? (new PipelineGraph())->toArray();
+			$data['graph'] = $activeVersion?->getGraphJson() ?? new PipelineGraph()->toArray();
 		}
 
 		return $data;

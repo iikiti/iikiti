@@ -29,31 +29,50 @@ final class PipelinePayloadRedactor
 	];
 
 	/**
-	 * @param array<int|string, mixed> $payload
-	 * @param list<string>             $sensitiveSockets
+	 * @param array<string, mixed> $payload
+	 * @param list<string>         $sensitiveSockets
 	 *
-	 * @return array<int|string, mixed>
+	 * @return array<string, mixed>
 	 */
 	public function redact(array $payload, array $sensitiveSockets = []): array
 	{
 		$result = [];
 		foreach ($payload as $key => $value) {
-			$keyStr = (string) $key;
-			if (in_array($keyStr, $sensitiveSockets, true) || $this->isSensitiveKey($keyStr)) {
+			if (in_array($key, $sensitiveSockets, true) || $this->isSensitiveKey($key)) {
 				$result[$key] = self::REDACTED;
 				continue;
 			}
 
-			if (is_array($value)) {
-				$result[$key] = $this->redact($value, $sensitiveSockets);
-			} elseif (is_string($value) && strlen($value) > 2048) {
-				$result[$key] = substr($value, 0, 2048) . '…[truncated]';
-			} else {
-				$result[$key] = $value;
-			}
+			$result[$key] = $this->redactValue($value, $sensitiveSockets);
 		}
 
 		return $result;
+	}
+
+	/**
+	 * @param list<string> $sensitiveSockets
+	 */
+	private function redactValue(mixed $value, array $sensitiveSockets): mixed
+	{
+		if (is_array($value)) {
+			$out = [];
+			foreach ($value as $k => $v) {
+				$keyStr = (string) $k;
+				if (in_array($keyStr, $sensitiveSockets, true) || $this->isSensitiveKey($keyStr)) {
+					$out[$k] = self::REDACTED;
+				} else {
+					$out[$k] = $this->redactValue($v, $sensitiveSockets);
+				}
+			}
+
+			return $out;
+		}
+
+		if (is_string($value) && strlen($value) > 2048) {
+			return substr($value, 0, 2048).'…[truncated]';
+		}
+
+		return $value;
 	}
 
 	private function isSensitiveKey(string $key): bool

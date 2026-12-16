@@ -88,9 +88,9 @@ final readonly class XeroAccountingConnector implements AccountingSyncConnectorI
 	{
 		$tenantId = is_string($binding->getConfigJson()['xeroTenantId'] ?? null) ? trim($binding->getConfigJson()['xeroTenantId']) : '';
 		$accountCode = is_string($binding->getConfigJson()['defaultAccountCode'] ?? null) ? trim($binding->getConfigJson()['defaultAccountCode']) : '';
-		$paymentCode = is_string($binding->getConfigJson()['paymentAccountCode'] ?? null) && '' !== trim($binding->getConfigJson()['paymentAccountCode'])
-			? trim($binding->getConfigJson()['paymentAccountCode'])
-			: $accountCode;
+		$paymentCode = is_string($binding->getConfigJson()['paymentAccountCode'] ?? null) && '' !== trim($binding->getConfigJson()['paymentAccountCode']) ?
+			trim($binding->getConfigJson()['paymentAccountCode']) :
+			$accountCode;
 		if ('' === $tenantId || '' === $accountCode) {
 			return new ConnectorDeliveryResult(success: false, error: 'Xero xeroTenantId and defaultAccountCode are required in binding config.');
 		}
@@ -129,7 +129,7 @@ final readonly class XeroAccountingConnector implements AccountingSyncConnectorI
 			}
 		}
 		$customerName = '' !== $customerName ? $customerName : $customerEmail;
-		$amountDecimal = (new Money($totalMinor, $currency))->toMajorDecimalString();
+		$amountDecimal = new Money($totalMinor, $currency)->toMajorDecimalString();
 
 		try {
 			$token = $this->tokenManager->getValidAccessToken($account);

@@ -66,10 +66,10 @@ final class PipelineLockEnforcer
 
 			// Monotonic lock flag preservation (prevents 2-step lock-stripping bypass)
 			if (
-				($baseNode->locks->lockedDelete && !$incNode->locks->lockedDelete)
-				|| ($baseNode->locks->lockedEdit && !$incNode->locks->lockedEdit)
-				|| ($baseNode->locks->lockedConnections && !$incNode->locks->lockedConnections)
-				|| ($baseNode->locks->lockedPosition && !$incNode->locks->lockedPosition)
+				($baseNode->locks->lockedDelete && !$incNode->locks->lockedDelete) ||
+				($baseNode->locks->lockedEdit && !$incNode->locks->lockedEdit) ||
+				($baseNode->locks->lockedConnections && !$incNode->locks->lockedConnections) ||
+				($baseNode->locks->lockedPosition && !$incNode->locks->lockedPosition)
 			) {
 				$errors[] = new PipelineValidationError(
 					'node_lock_downgrade',

@@ -23,7 +23,7 @@ final readonly class XeroSdkAdapter implements XeroClientAdapterInterface
 	#[\Override]
 	public function listTenants(#[\SensitiveParameter] string $accessToken): array
 	{
-		$config = (new Configuration())->setAccessToken($accessToken);
+		$config = new Configuration()->setAccessToken($accessToken);
 		$identityApi = new IdentityApi(new Client(['timeout' => 10, 'connect_timeout' => 5, 'allow_redirects' => false]), $config);
 		$connections = $identityApi->getConnections();
 		$out = [];
@@ -66,20 +66,20 @@ final readonly class XeroSdkAdapter implements XeroClientAdapterInterface
 	{
 		try {
 			$api = $this->buildAccountingApi($accessToken);
-			$contact = (new Contact())->setContactId($contactId);
-			$line = (new LineItem())
-				->setDescription('Order #'.$invoiceNumber)
-				->setQuantity(1.0)
-				->setUnitAmount((float) $amountDecimal)
-				->setAccountCode($accountCode);
-			$invoice = (new Invoice())
-				->setType(Invoice::TYPE_ACCREC)
-				->setContact($contact)
-				->setInvoiceNumber($invoiceNumber)
-				->setCurrencyCode($currencyCode)
-				->setLineItems([$line])
-				->setStatus(Invoice::STATUS_AUTHORISED);
-			$invoices = (new Invoices())->setInvoices([$invoice]);
+			$contact = new Contact()->setContactId($contactId);
+			$line = new LineItem()->
+				setDescription('Order #'.$invoiceNumber)->
+				setQuantity(1.0)->
+				setUnitAmount((float) $amountDecimal)->
+				setAccountCode($accountCode);
+			$invoice = new Invoice()->
+				setType(Invoice::TYPE_ACCREC)->
+				setContact($contact)->
+				setInvoiceNumber($invoiceNumber)->
+				setCurrencyCode($currencyCode)->
+				setLineItems([$line])->
+				setStatus(Invoice::STATUS_AUTHORISED);
+			$invoices = new Invoices()->setInvoices([$invoice]);
 			$res = $api->createInvoices($tenantId, $invoices, true, null, $idempotencyKey);
 			$first = $res->getInvoices()[0] ?? null;
 
@@ -96,10 +96,10 @@ final readonly class XeroSdkAdapter implements XeroClientAdapterInterface
 	{
 		try {
 			$api = $this->buildAccountingApi($accessToken);
-			$payment = (new Payment())
-				->setInvoice((new Invoice())->setInvoiceId($invoiceId))
-				->setAccount((new Account())->setCode($accountCode))
-				->setAmount((float) $amountDecimal);
+			$payment = new Payment()->
+				setInvoice(new Invoice()->setInvoiceId($invoiceId))->
+				setAccount(new Account()->setCode($accountCode))->
+				setAmount((float) $amountDecimal);
 			$res = $api->createPayment($tenantId, $payment);
 			$first = $res->getPayments()[0] ?? null;
 
@@ -116,17 +116,17 @@ final readonly class XeroSdkAdapter implements XeroClientAdapterInterface
 	{
 		try {
 			$api = $this->buildAccountingApi($accessToken);
-			$line = (new LineItem())
-				->setDescription('Order Refund')
-				->setQuantity(1.0)
-				->setUnitAmount((float) $amountDecimal)
-				->setAccountCode($accountCode);
-			$cn = (new CreditNote())
-				->setType(CreditNote::TYPE_ACCRECCREDIT)
-				->setContact((new Contact())->setContactId($contactId))
-				->setCurrencyCode($currencyCode)
-				->setLineItems([$line]);
-			$res = $api->createCreditNotes($tenantId, (new CreditNotes())->setCreditNotes([$cn]));
+			$line = new LineItem()->
+				setDescription('Order Refund')->
+				setQuantity(1.0)->
+				setUnitAmount((float) $amountDecimal)->
+				setAccountCode($accountCode);
+			$cn = new CreditNote()->
+				setType(CreditNote::TYPE_ACCRECCREDIT)->
+				setContact(new Contact()->setContactId($contactId))->
+				setCurrencyCode($currencyCode)->
+				setLineItems([$line]);
+			$res = $api->createCreditNotes($tenantId, new CreditNotes()->setCreditNotes([$cn]));
 			$first = $res->getCreditNotes()[0] ?? null;
 
 			return ['ok' => true, 'status' => 200, 'id' => null !== $first ? (string) $first->getCreditNoteId() : null, 'error' => null];
@@ -174,7 +174,7 @@ final readonly class XeroSdkAdapter implements XeroClientAdapterInterface
 
 	private function buildAccountingApi(#[\SensitiveParameter] string $accessToken): AccountingApi
 	{
-		$config = (new Configuration())->setAccessToken($accessToken);
+		$config = new Configuration()->setAccessToken($accessToken);
 
 		return new AccountingApi(new Client(['timeout' => 10, 'connect_timeout' => 5, 'allow_redirects' => false]), $config);
 	}

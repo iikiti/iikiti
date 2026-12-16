@@ -21,6 +21,7 @@ final readonly class CoreSystemActionProvider implements PipelineActionProviderI
 		private ?EventDispatcherInterface $eventDispatcher = null,
 	) {
 	}
+
 	/**
 	 * @return list<PipelineActionDescriptor>
 	 */
@@ -130,7 +131,8 @@ final readonly class CoreSystemActionProvider implements PipelineActionProviderI
 			'core.mfa.proof_gate' => new class implements PipelineActionHandlerInterface {
 				public function execute(PipelineNodeContext $context): PipelineNodeResult
 				{
-					if (empty($context->inputs['proof'])) {
+					$proof = $context->inputs['proof'] ?? null;
+					if (null === $proof || false === $proof || '' === $proof || [] === $proof) {
 						return PipelineNodeResult::throwError('mfa_proof_missing', 'Required MFA proof is missing.');
 					}
 
@@ -151,7 +153,7 @@ final readonly class CoreSystemActionProvider implements PipelineActionProviderI
 				{
 					if (null !== $this->dispatcher) {
 						$event = new PipelineActionDispatchedEvent($context);
-						$this->dispatcher->dispatch($event, 'iikiti.pipeline.action.' . $context->nodeKey);
+						$this->dispatcher->dispatch($event, 'iikiti.pipeline.action.'.$context->nodeKey);
 						if ($event->isHandled() && null !== $event->getResult()) {
 							return $event->getResult();
 						}

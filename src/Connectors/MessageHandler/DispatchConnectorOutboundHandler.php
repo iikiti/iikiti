@@ -48,10 +48,10 @@ final readonly class DispatchConnectorOutboundHandler
 		}
 		$binding = $this->bindings->find($message->bindingId);
 		if (
-			!$binding instanceof ConnectorBinding
-			|| !$binding->isEnabled()
-			|| $binding->getSiteId() !== $message->siteId
-			|| ConnectorBinding::DIRECTION_INBOUND === $binding->getDirection()
+			!$binding instanceof ConnectorBinding ||
+			!$binding->isEnabled() ||
+			$binding->getSiteId() !== $message->siteId ||
+			ConnectorBinding::DIRECTION_INBOUND === $binding->getDirection()
 		) {
 			return;
 		}

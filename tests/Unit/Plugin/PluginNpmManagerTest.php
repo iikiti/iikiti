@@ -23,7 +23,7 @@ final class PluginNpmManagerTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->tempDir = sys_get_temp_dir().'/iikiti-npm-test-'.bin2hex(random_bytes(6));
-		mkdir($this->tempDir.'/node_modules/dompurify', 0775, true);
+		mkdir($this->tempDir.'/node_modules/dompurify', 0o775, true);
 		file_put_contents($this->tempDir.'/package.json', json_encode([
 			'dependencies' => ['dompurify' => '^3.5.1'],
 		], JSON_THROW_ON_ERROR));
@@ -36,7 +36,7 @@ final class PluginNpmManagerTest extends TestCase
 	#[\Override]
 	protected function tearDown(): void
 	{
-		(new Filesystem())->remove($this->tempDir);
+		new Filesystem()->remove($this->tempDir);
 	}
 
 	public function testValidatorRejectsThirdPartyAndUnsafeNpmSpecs(): void
@@ -68,7 +68,7 @@ final class PluginNpmManagerTest extends TestCase
 			public function runInstall(string $workingDir, string $cacheDir): array
 			{
 				++$this->calls;
-				@mkdir($workingDir.'/node_modules/chart.js', 0775, true);
+				@mkdir($workingDir.'/node_modules/chart.js', 0o775, true);
 				file_put_contents($workingDir.'/node_modules/chart.js/package.json', '{"name":"chart.js","version":"4.4.1"}');
 
 				return ['exitCode' => 0, 'output' => 'ok', 'errorOutput' => ''];

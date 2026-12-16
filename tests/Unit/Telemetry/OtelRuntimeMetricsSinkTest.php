@@ -30,7 +30,7 @@ final class OtelRuntimeMetricsSinkTest extends TestCase
 	protected function setUp(): void
 	{
 		if (!class_exists(\OpenTelemetry\SDK\Metrics\MeterProvider::class)) {
-			self::markTestSkipped("Optional plugin package open-telemetry/sdk is not installed.");
+			self::markTestSkipped('Optional plugin package open-telemetry/sdk is not installed.');
 		}
 		parent::setUp();
 	}

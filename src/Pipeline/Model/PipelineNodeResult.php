@@ -12,7 +12,7 @@ final readonly class PipelineNodeResult
 	public const STATUS_SUSPEND = 'suspend';
 
 	/**
-	 * @param array<string, mixed> $outputs       Map of output socket name => value
+	 * @param array<string, mixed> $outputs        Map of output socket name => value
 	 * @param list<string>|null    $activeBranches If non-null, only edges from these output sockets fire
 	 * @param array<string, mixed> $metadata
 	 */

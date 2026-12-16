@@ -105,15 +105,15 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 		$requestedSender = is_string($context->config['senderKey'] ?? null) ? $context->config['senderKey'] : 'pipeline.notification';
 		$senderKey = in_array($requestedSender, self::ALLOWED_EMAIL_SENDERS, true) ? $requestedSender : 'pipeline.notification';
 
-		$subject = is_string($context->inputs['subject'] ?? $context->config['subject'] ?? null)
-			? (string) ($context->inputs['subject'] ?? $context->config['subject'])
-			: null;
-		$text = is_string($context->inputs['text'] ?? $context->config['text'] ?? null)
-			? (string) ($context->inputs['text'] ?? $context->config['text'])
-			: null;
-		$html = is_string($context->inputs['html'] ?? $context->config['html'] ?? null)
-			? (string) ($context->inputs['html'] ?? $context->config['html'])
-			: null;
+		$subject = is_string($context->inputs['subject'] ?? $context->config['subject'] ?? null) ?
+			(string) ($context->inputs['subject'] ?? $context->config['subject']) :
+			null;
+		$text = is_string($context->inputs['text'] ?? $context->config['text'] ?? null) ?
+			(string) ($context->inputs['text'] ?? $context->config['text']) :
+			null;
+		$html = is_string($context->inputs['html'] ?? $context->config['html'] ?? null) ?
+			(string) ($context->inputs['html'] ?? $context->config['html']) :
+			null;
 
 		$result = $this->emailSender->send(new OutboundEmail(
 			senderKey: $senderKey,
@@ -134,9 +134,9 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 
 	private function handleAuditLog(PipelineNodeContext $context): PipelineNodeResult
 	{
-		$summary = is_string($context->inputs['summary'] ?? $context->config['summary'] ?? null)
-			? (string) ($context->inputs['summary'] ?? $context->config['summary'])
-			: sprintf('Pipeline node %s executed', $context->nodeId);
+		$summary = is_string($context->inputs['summary'] ?? $context->config['summary'] ?? null) ?
+			(string) ($context->inputs['summary'] ?? $context->config['summary']) :
+			sprintf('Pipeline node %s executed', $context->nodeId);
 
 		$this->auditRecorder->record(
 			action: 'pipeline_action_logged',
@@ -152,9 +152,9 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 
 	private function handleHttpRequest(PipelineNodeContext $context): PipelineNodeResult
 	{
-		$url = is_string($context->inputs['url'] ?? $context->config['url'] ?? null)
-			? trim((string) ($context->inputs['url'] ?? $context->config['url']))
-			: '';
+		$url = is_string($context->inputs['url'] ?? $context->config['url'] ?? null) ?
+			trim((string) ($context->inputs['url'] ?? $context->config['url'])) :
+			'';
 
 		try {
 			$validatedUrl = $this->urlValidator->assertValid($url);

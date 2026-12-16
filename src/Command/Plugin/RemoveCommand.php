@@ -32,9 +32,9 @@ class RemoveCommand extends AbstractPluginCommand
 		$slug = (string) $input->getArgument('slug');
 		$purgeData = (bool) $input->getOption('purge-data');
 
-		$prompt = $purgeData
-			? sprintf('Remove plugin "%s", delete all of its files, AND PERMANENTLY DROP its database tables/data?', $slug)
-			: sprintf('Remove plugin "%s" and all of its files?', $slug);
+		$prompt = $purgeData ?
+			sprintf('Remove plugin "%s", delete all of its files, AND PERMANENTLY DROP its database tables/data?', $slug) :
+			sprintf('Remove plugin "%s" and all of its files?', $slug);
 
 		if (true !== $input->getOption('force') && !$io->confirm($prompt, false)) {
 			$io->warning('Aborted.');

@@ -128,7 +128,7 @@ final readonly class QuickBooksAccountingConnector implements AccountingSyncConn
 			}
 		}
 		$customerName = '' !== $customerName ? $customerName : $customerEmail;
-		$amountDecimal = (new Money($totalMinor, $currency))->toMajorDecimalString();
+		$amountDecimal = new Money($totalMinor, $currency)->toMajorDecimalString();
 
 		try {
 			$token = $this->tokenManager->getValidAccessToken($account);

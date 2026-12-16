@@ -20,7 +20,9 @@ final class PipelineCatalogCache implements ResetInterface
 
 	/**
 	 * @template T
+	 *
 	 * @param callable(): T $loader
+	 *
 	 * @return T
 	 */
 	public function getForSite(int $siteId, string $key, callable $loader): mixed

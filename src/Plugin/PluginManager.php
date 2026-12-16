@@ -83,9 +83,9 @@ class PluginManager
 			throw new PluginNotFoundException(sprintf('Plugin "%s" is not installed.', $slug));
 		}
 
-		return $down
-			? $this->migrationManager->migrateDown($installed[$slug]['manifest'], $installed[$slug]['path'], $dryRun)
-			: $this->migrationManager->migrateUp($installed[$slug]['manifest'], $installed[$slug]['path'], $dryRun, isAuto: false);
+		return $down ?
+			$this->migrationManager->migrateDown($installed[$slug]['manifest'], $installed[$slug]['path'], $dryRun) :
+			$this->migrationManager->migrateUp($installed[$slug]['manifest'], $installed[$slug]['path'], $dryRun, isAuto: false);
 	}
 
 	/**
@@ -138,10 +138,10 @@ class PluginManager
 			}
 			$isProjected = isset($extra[$slug]);
 			$isAppScoped = in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true);
-			$isActive = $isProjected
-				|| PluginManifest::ACTIVATION_REQUIRED === $manifest->activationMode
-				|| [] !== $this->getActiveSites($slug)
-				|| ($isAppScoped && [] !== $this->getActiveApplications($slug));
+			$isActive = $isProjected ||
+				PluginManifest::ACTIVATION_REQUIRED === $manifest->activationMode ||
+				[] !== $this->getActiveSites($slug) ||
+				($isAppScoped && [] !== $this->getActiveApplications($slug));
 			if (!$isActive) {
 				continue;
 			}

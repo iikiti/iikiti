@@ -38,10 +38,7 @@ class PluginValidator
 			return;
 		}
 		if (PluginSource::BuiltIn !== $source && !$source->isTrusted() && !$allowThirdPartyComposer) {
-			throw new SecurityViolationException(sprintf(
-				'Plugin "%s" declares composer_require packages, which is restricted to BuiltIn/IikitiStore plugins unless PLUGIN_ALLOW_THIRD_PARTY_COMPOSER=true.',
-				$manifest->slug,
-			));
+			throw new SecurityViolationException(sprintf('Plugin "%s" declares composer_require packages, which is restricted to BuiltIn/IikitiStore plugins unless PLUGIN_ALLOW_THIRD_PARTY_COMPOSER=true.', $manifest->slug));
 		}
 
 		$parser = new VersionParser();
@@ -56,21 +53,21 @@ class PluginValidator
 			$trimmedConstraint = trim($constraint);
 			$lowerConstraint = strtolower($trimmedConstraint);
 			if (
-				'' === $lowerConstraint
-				|| '*' === $lowerConstraint
-				|| str_contains($lowerConstraint, '*')
-				|| str_contains($lowerConstraint, '||')
-				|| str_contains($lowerConstraint, ' as ')
-				|| str_contains($lowerConstraint, 'dev-')
-				|| str_contains($lowerConstraint, '-dev')
-				|| str_contains($lowerConstraint, '@dev')
-				|| str_contains($lowerConstraint, '@alpha')
-				|| str_contains($lowerConstraint, '@beta')
-				|| str_contains($lowerConstraint, '@rc')
-				|| str_contains($lowerConstraint, '://')
-				|| str_starts_with($lowerConstraint, '-')
-				|| 1 === preg_match('/^(?:>=|>)\s*0(?:\.0)*$/', $lowerConstraint)
-				|| 1 !== preg_match('/^(?:[~^]|>=|>|<=|<)?\d+(?:\.\d+){0,2}(?:\s*,\s*(?:[~^]|>=|>|<=|<)?\d+(?:\.\d+){0,2})*$/D', $trimmedConstraint)
+				'' === $lowerConstraint ||
+				'*' === $lowerConstraint ||
+				str_contains($lowerConstraint, '*') ||
+				str_contains($lowerConstraint, '||') ||
+				str_contains($lowerConstraint, ' as ') ||
+				str_contains($lowerConstraint, 'dev-') ||
+				str_contains($lowerConstraint, '-dev') ||
+				str_contains($lowerConstraint, '@dev') ||
+				str_contains($lowerConstraint, '@alpha') ||
+				str_contains($lowerConstraint, '@beta') ||
+				str_contains($lowerConstraint, '@rc') ||
+				str_contains($lowerConstraint, '://') ||
+				str_starts_with($lowerConstraint, '-') ||
+				1 === preg_match('/^(?:>=|>)\s*0(?:\.0)*$/', $lowerConstraint) ||
+				1 !== preg_match('/^(?:[~^]|>=|>|<=|<)?\d+(?:\.\d+){0,2}(?:\s*,\s*(?:[~^]|>=|>|<=|<)?\d+(?:\.\d+){0,2})*$/D', $trimmedConstraint)
 			) {
 				throw new InvalidManifestException(sprintf('Plugin "%s" declares disallowed Composer version constraint "%s" for "%s".', $manifest->slug, $constraint, $package));
 			}
@@ -97,10 +94,7 @@ class PluginValidator
 			return;
 		}
 		if (PluginSource::BuiltIn !== $source && !$source->isTrusted() && !$allowThirdPartyNpm) {
-			throw new SecurityViolationException(sprintf(
-				'Plugin "%s" declares npm_require packages, which is restricted to BuiltIn/IikitiStore plugins unless PLUGIN_ALLOW_THIRD_PARTY_NPM=true.',
-				$manifest->slug,
-			));
+			throw new SecurityViolationException(sprintf('Plugin "%s" declares npm_require packages, which is restricted to BuiltIn/IikitiStore plugins unless PLUGIN_ALLOW_THIRD_PARTY_NPM=true.', $manifest->slug));
 		}
 
 		$parser = new VersionParser();
@@ -111,19 +105,19 @@ class PluginValidator
 			$trimmedConstraint = trim($constraint);
 			$lowerConstraint = strtolower($trimmedConstraint);
 			if (
-				'' === $lowerConstraint
-				|| str_starts_with($lowerConstraint, '-')
-				|| str_contains($lowerConstraint, '*')
-				|| str_contains($lowerConstraint, '||')
-				|| str_contains($lowerConstraint, 'git://')
-				|| str_contains($lowerConstraint, 'ssh://')
-				|| str_contains($lowerConstraint, 'workspace:')
-				|| str_contains($lowerConstraint, 'patch:')
-				|| str_contains($lowerConstraint, 'jsr:')
-				|| str_contains($lowerConstraint, 'portal:')
-				|| str_contains($lowerConstraint, '.tar.gz')
-				|| 1 === preg_match('/^(?:>=|>)\s*0(?:\.0)*$/', $lowerConstraint)
-				|| 1 !== preg_match('/^(?:[~^]|>=|>|<=|<)?\d+(?:\.\d+){0,2}(?:-[0-9A-Za-z.-]+)?(?:\s+(?:>=|>|<=|<)\d+(?:\.\d+){0,2})*$/D', $trimmedConstraint)
+				'' === $lowerConstraint ||
+				str_starts_with($lowerConstraint, '-') ||
+				str_contains($lowerConstraint, '*') ||
+				str_contains($lowerConstraint, '||') ||
+				str_contains($lowerConstraint, 'git://') ||
+				str_contains($lowerConstraint, 'ssh://') ||
+				str_contains($lowerConstraint, 'workspace:') ||
+				str_contains($lowerConstraint, 'patch:') ||
+				str_contains($lowerConstraint, 'jsr:') ||
+				str_contains($lowerConstraint, 'portal:') ||
+				str_contains($lowerConstraint, '.tar.gz') ||
+				1 === preg_match('/^(?:>=|>)\s*0(?:\.0)*$/', $lowerConstraint) ||
+				1 !== preg_match('/^(?:[~^]|>=|>|<=|<)?\d+(?:\.\d+){0,2}(?:-[0-9A-Za-z.-]+)?(?:\s+(?:>=|>|<=|<)\d+(?:\.\d+){0,2})*$/D', $trimmedConstraint)
 			) {
 				throw new InvalidManifestException(sprintf('Plugin "%s" declares disallowed npm version constraint "%s" for "%s".', $manifest->slug, $constraint, $package));
 			}
@@ -139,6 +133,7 @@ class PluginValidator
 			}
 		}
 	}
+
 	/**
 	 * Validate manifest semantics that do not require reading the filesystem.
 	 *

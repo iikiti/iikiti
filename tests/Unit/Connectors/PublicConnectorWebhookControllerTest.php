@@ -48,10 +48,10 @@ final class PublicConnectorWebhookControllerTest extends TestCase
 			$this->createStub(ConnectedAccountRepository::class),
 			$this->createStub(SiteRepository::class),
 			$this->createStub(ConnectorSyncEventRepository::class),
-			(new \ReflectionClass(PluginActivationChecker::class))->newInstanceWithoutConstructor(),
-			(new \ReflectionClass(SecretsApi::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(PluginActivationChecker::class)->newInstanceWithoutConstructor(),
+			new \ReflectionClass(SecretsApi::class)->newInstanceWithoutConstructor(),
 			$this->createStub(MessageBusInterface::class),
-			(new \ReflectionClass(AuditRecorder::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(AuditRecorder::class)->newInstanceWithoutConstructor(),
 			new ArrayAdapter(),
 		);
 	}

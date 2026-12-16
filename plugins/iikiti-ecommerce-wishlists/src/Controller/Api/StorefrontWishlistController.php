@@ -16,7 +16,6 @@ use iikiti\Extension\EcommerceInventory\Service\InventoryAdjustmentService;
 use iikiti\Extension\EcommerceWishlists\EcommerceWishlistsBundle;
 use iikiti\Extension\EcommerceWishlists\Entity\BackInStockSubscription;
 use iikiti\Extension\EcommerceWishlists\Entity\Wishlist;
-use iikiti\Extension\EcommerceWishlists\Entity\WishlistItem;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -122,12 +121,12 @@ final class StorefrontWishlistController extends AbstractController
 		// Only set guest wishlist cookie when functional consent is granted.
 		if (null !== $newGuestToken && $this->consentGate->isCategoryAllowed($request, $site, ConsentCategory::FUNCTIONAL)) {
 			$response->headers->setCookie(
-				Cookie::create(self::WISHLIST_COOKIE)
-					->withValue($newGuestToken)
-					->withExpires(new \DateTimeImmutable('+30 days'))
-					->withHttpOnly(true)
-					->withSameSite(Cookie::SAMESITE_LAX)
-					->withSecure($request->isSecure())
+				Cookie::create(self::WISHLIST_COOKIE)->
+					withValue($newGuestToken)->
+					withExpires(new \DateTimeImmutable('+30 days'))->
+					withHttpOnly(true)->
+					withSameSite(Cookie::SAMESITE_LAX)->
+					withSecure($request->isSecure())
 			);
 		}
 

@@ -12,7 +12,6 @@ use iikiti\Extension\EcommerceCheckout\Entity\Order;
 use iikiti\Extension\EcommerceCore\Contract\CheckoutTenderInterface;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
 use iikiti\Extension\EcommerceCore\Event\OrderModifiedEvent;
-use iikiti\Extension\EcommerceCore\Money\Money;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\Workflow\WorkflowInterface;

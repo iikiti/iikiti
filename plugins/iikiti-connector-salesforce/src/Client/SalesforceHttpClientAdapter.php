@@ -31,9 +31,9 @@ final readonly class SalesforceHttpClientAdapter implements SalesforceClientAdap
 		$base = rtrim($this->urlValidator->assertValidForHosts($instanceUrl, self::ALLOWED_INSTANCE_HOSTS), '/');
 		$safeClient = new NoPrivateNetworkHttpClient($this->httpClient);
 		$method = null !== $existingId && '' !== $existingId ? 'PATCH' : 'POST';
-		$url = null !== $existingId && '' !== $existingId
-			? sprintf('%s/services/data/%s/sobjects/%s/%s', $base, self::API_VERSION, rawurlencode($sObject), rawurlencode($existingId))
-			: sprintf('%s/services/data/%s/sobjects/%s', $base, self::API_VERSION, rawurlencode($sObject));
+		$url = null !== $existingId && '' !== $existingId ?
+			sprintf('%s/services/data/%s/sobjects/%s/%s', $base, self::API_VERSION, rawurlencode($sObject), rawurlencode($existingId)) :
+			sprintf('%s/services/data/%s/sobjects/%s', $base, self::API_VERSION, rawurlencode($sObject));
 
 		$response = $safeClient->request($method, $url, [
 			'timeout' => 10,
@@ -64,12 +64,12 @@ final readonly class SalesforceHttpClientAdapter implements SalesforceClientAdap
 	): array {
 		$base = rtrim($this->urlValidator->assertValidForHosts($instanceUrl, self::ALLOWED_INSTANCE_HOSTS), '/');
 		$allowedObject = in_array($sObject, ['Lead', 'Contact'], true) ? $sObject : 'Lead';
-		$selectCols = 'Lead' === $allowedObject
-			? 'Id, FirstName, LastName, Email, Phone, Company, Status, SystemModstamp'
-			: 'Id, FirstName, LastName, Email, Phone, SystemModstamp';
+		$selectCols = 'Lead' === $allowedObject ?
+			'Id, FirstName, LastName, Email, Phone, Company, Status, SystemModstamp' :
+			'Id, FirstName, LastName, Email, Phone, SystemModstamp';
 		$soql = sprintf('SELECT %s FROM %s', $selectCols, $allowedObject);
 		if (null !== $since) {
-			$soql .= sprintf(" WHERE SystemModstamp > %s", $since->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'));
+			$soql .= sprintf(' WHERE SystemModstamp > %s', $since->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'));
 		}
 		$soql .= ' ORDER BY SystemModstamp DESC LIMIT 50';
 

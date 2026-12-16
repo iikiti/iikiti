@@ -97,9 +97,9 @@ final readonly class SalesforceCrmConnector implements CrmSyncConnectorInterface
 		if ('' === $email || false === filter_var($email, FILTER_VALIDATE_EMAIL)) {
 			return new ConnectorDeliveryResult(success: false, error: 'Valid email is required for Salesforce sync.');
 		}
-		$sObject = is_string($binding->getConfigJson()['sObject'] ?? null) && in_array($binding->getConfigJson()['sObject'], ['Lead', 'Contact'], true)
-			? $binding->getConfigJson()['sObject']
-			: 'Lead';
+		$sObject = is_string($binding->getConfigJson()['sObject'] ?? null) && in_array($binding->getConfigJson()['sObject'], ['Lead', 'Contact'], true) ?
+			$binding->getConfigJson()['sObject'] :
+			'Lead';
 		$localId = is_scalar($record['localId'] ?? null) ? (string) $record['localId'] : $email;
 		if ($this->loopGuard->isOutboundSuppressed($binding->getSiteId(), self::KEY, 'contact', $localId)) {
 			return new ConnectorDeliveryResult(success: true, httpStatus: 204);
@@ -176,9 +176,9 @@ final readonly class SalesforceCrmConnector implements CrmSyncConnectorInterface
 	{
 		$records = is_array($payload['records'] ?? null) ? $payload['records'] : [$payload];
 		$sObject = is_string($binding->getConfigJson()['sObject'] ?? null) ? strtolower($binding->getConfigJson()['sObject']) : 'lead';
-		$policy = is_string($binding->getConfigJson()['conflictPolicy'] ?? null)
-			? $binding->getConfigJson()['conflictPolicy']
-			: ConnectorConflictResolver::POLICY_NEWEST_WINS;
+		$policy = is_string($binding->getConfigJson()['conflictPolicy'] ?? null) ?
+			$binding->getConfigJson()['conflictPolicy'] :
+			ConnectorConflictResolver::POLICY_NEWEST_WINS;
 
 		$extIds = [];
 		foreach ($records as $rec) {
@@ -252,9 +252,9 @@ final readonly class SalesforceCrmConnector implements CrmSyncConnectorInterface
 		if ('' === $instanceUrl) {
 			return new ConnectorSyncSummary(errors: 1, lastError: 'Salesforce instance_url is missing.');
 		}
-		$sObject = is_string($binding->getConfigJson()['sObject'] ?? null) && in_array($binding->getConfigJson()['sObject'], ['Lead', 'Contact'], true)
-			? $binding->getConfigJson()['sObject']
-			: 'Lead';
+		$sObject = is_string($binding->getConfigJson()['sObject'] ?? null) && in_array($binding->getConfigJson()['sObject'], ['Lead', 'Contact'], true) ?
+			$binding->getConfigJson()['sObject'] :
+			'Lead';
 
 		try {
 			$token = $this->tokenManager->getValidAccessToken($account);

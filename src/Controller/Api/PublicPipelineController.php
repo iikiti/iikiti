@@ -134,8 +134,8 @@ final class PublicPipelineController extends AbstractController
 		}
 
 		$siteId = (int) SiteRegistry::getCurrent()->getId();
-		$pipeline = $this->pipelineRepository->findOneBySiteAndSlug($siteId, $slug)
-			?? $this->pipelineRepository->findOneBySiteAndSlug(0, $slug);
+		$pipeline = $this->pipelineRepository->findOneBySiteAndSlug($siteId, $slug) ??
+			$this->pipelineRepository->findOneBySiteAndSlug(0, $slug);
 
 		if (null === $pipeline || !$pipeline->isEnabled() || PipelineExecutionMode::INTERACTIVE->value !== $pipeline->getExecutionMode()) {
 			return new JsonResponse(['error' => 'Interactive pipeline not found.'], Response::HTTP_NOT_FOUND);
@@ -148,13 +148,13 @@ final class PublicPipelineController extends AbstractController
 		}
 
 		$graph = PipelineGraph::fromArray($version->getGraphJson());
-		$fingerprint = hash('sha256', $version->getGraphHash() . ':' . $siteId);
+		$fingerprint = hash('sha256', $version->getGraphHash().':'.$siteId);
 		$isAuthenticated = null !== $this->getUser();
 		$flowToken = null;
 
 		if ('POST' === $request->getMethod()) {
 			// Same-origin / Sec-Fetch-Site CSRF guard for public interactive POSTs
-			$secFetchSite = strtolower((string) $request->headers->get('Sec-Fetch-Site', ''));
+			$secFetchSite = strtolower($request->headers->get('Sec-Fetch-Site') ?? '');
 			if ('' !== $secFetchSite && !in_array($secFetchSite, ['same-origin', 'same-site', 'none'], true)) {
 				return new JsonResponse(['error' => 'Cross-site request rejected.'], Response::HTTP_FORBIDDEN);
 			}
@@ -220,17 +220,18 @@ final class PublicPipelineController extends AbstractController
 	 * Strips secret reference fields and internal/admin-only keys before exposing node configs publicly.
 	 *
 	 * @param array<string, mixed> $config
+	 *
 	 * @return array<string, mixed>
 	 */
 	private function sanitizeFrontendNodeConfig(string $nodeKey, array $config): array
 	{
 		$descriptor = $this->actionRegistry->get($nodeKey);
-		$blocked = $descriptor?->secretReferenceFields ?? [];
+		$blocked = null !== $descriptor ? $descriptor->secretReferenceFields : [];
 		$blocked = array_merge($blocked, ['_notes', '_adminNote', 'credentialRef', 'secretRef']);
 
 		$sanitized = [];
 		foreach ($config as $k => $v) {
-			if (in_array((string) $k, $blocked, true) || str_starts_with((string) $k, '_')) {
+			if (in_array($k, $blocked, true) || str_starts_with($k, '_')) {
 				continue;
 			}
 			$sanitized[$k] = $v;

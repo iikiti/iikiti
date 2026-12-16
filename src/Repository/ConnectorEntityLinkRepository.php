@@ -67,17 +67,17 @@ class ConnectorEntityLinkRepository extends ServiceEntityRepository
 		}
 
 		/** @var list<ConnectorEntityLink> $rows */
-		$rows = $this->createQueryBuilder('l')
-			->where('l.siteId = :siteId')
-			->andWhere('l.connectorKey = :connectorKey')
-			->andWhere('l.externalEntityType = :extType')
-			->andWhere('l.externalEntityId IN (:ids)')
-			->setParameter('siteId', $siteId)
-			->setParameter('connectorKey', $connectorKey)
-			->setParameter('extType', $externalEntityType)
-			->setParameter('ids', $ids)
-			->getQuery()
-			->getResult();
+		$rows = $this->createQueryBuilder('l')->
+			where('l.siteId = :siteId')->
+			andWhere('l.connectorKey = :connectorKey')->
+			andWhere('l.externalEntityType = :extType')->
+			andWhere('l.externalEntityId IN (:ids)')->
+			setParameter('siteId', $siteId)->
+			setParameter('connectorKey', $connectorKey)->
+			setParameter('extType', $externalEntityType)->
+			setParameter('ids', $ids)->
+			getQuery()->
+			getResult();
 
 		$map = [];
 		foreach ($rows as $row) {
@@ -99,15 +99,15 @@ class ConnectorEntityLinkRepository extends ServiceEntityRepository
 		}
 
 		/** @var list<ConnectorEntityLink> $rows */
-		$rows = $this->createQueryBuilder('l')
-			->where('l.siteId = :siteId')
-			->andWhere('l.pluginSlug = :pluginSlug')
-			->andWhere('l.localEntityId IN (:ids)')
-			->setParameter('siteId', $siteId)
-			->setParameter('pluginSlug', $pluginSlug)
-			->setParameter('ids', array_map('strval', $localEntityIds))
-			->getQuery()
-			->getResult();
+		$rows = $this->createQueryBuilder('l')->
+			where('l.siteId = :siteId')->
+			andWhere('l.pluginSlug = :pluginSlug')->
+			andWhere('l.localEntityId IN (:ids)')->
+			setParameter('siteId', $siteId)->
+			setParameter('pluginSlug', $pluginSlug)->
+			setParameter('ids', array_map('strval', $localEntityIds))->
+			getQuery()->
+			getResult();
 
 		return $rows;
 	}

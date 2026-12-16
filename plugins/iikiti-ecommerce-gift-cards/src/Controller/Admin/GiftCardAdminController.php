@@ -65,9 +65,9 @@ final class GiftCardAdminController extends AbstractController
 			return $this->json(['error' => 'userId, positive amountMinor, and currencyCode are required.'], 422);
 		}
 
-		$idempotencyKey = is_string($data['idempotencyKey'] ?? null) && '' !== trim($data['idempotencyKey'])
-			? trim($data['idempotencyKey'])
-			: 'admin_sc:'.bin2hex(random_bytes(8));
+		$idempotencyKey = is_string($data['idempotencyKey'] ?? null) && '' !== trim($data['idempotencyKey']) ?
+			trim($data['idempotencyKey']) :
+			'admin_sc:'.bin2hex(random_bytes(8));
 
 		$account = $this->storeCreditLedger->credit(
 			siteId: $siteId,

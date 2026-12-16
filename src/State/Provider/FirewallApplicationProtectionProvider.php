@@ -8,8 +8,8 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use iikiti\CMS\ApiResource\FirewallApplicationProtectionResource;
 use iikiti\CMS\Security\Firewall\Admin\FirewallApplicationLookup;
-use iikiti\CMS\Security\Firewall\Policy\FirewallProtectionPolicyStore;
 use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
+use iikiti\CMS\Security\Firewall\Policy\FirewallProtectionPolicyStore;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 
 /** @implements ProviderInterface<FirewallApplicationProtectionResource> */

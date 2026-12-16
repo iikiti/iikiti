@@ -23,7 +23,7 @@ final class PluginComposerManagerTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->tempDir = sys_get_temp_dir().'/iikiti-composer-test-'.bin2hex(random_bytes(6));
-		mkdir($this->tempDir.'/vendor/composer', 0775, true);
+		mkdir($this->tempDir.'/vendor/composer', 0o775, true);
 		file_put_contents($this->tempDir.'/vendor/composer/installed.json', json_encode([
 			'packages' => [
 				['name' => 'symfony/http-client', 'version' => '8.2.1'],
@@ -34,7 +34,7 @@ final class PluginComposerManagerTest extends TestCase
 	#[\Override]
 	protected function tearDown(): void
 	{
-		(new Filesystem())->remove($this->tempDir);
+		new Filesystem()->remove($this->tempDir);
 	}
 
 	public function testValidatorRejectsThirdPartyWithoutOptInAndDangerousConstraints(): void
@@ -74,7 +74,7 @@ final class PluginComposerManagerTest extends TestCase
 			public function runUpdate(string $workingDir, string $cacheDir): array
 			{
 				++$this->calls;
-				@mkdir($workingDir.'/vendor', 0775, true);
+				@mkdir($workingDir.'/vendor', 0o775, true);
 				file_put_contents($workingDir.'/vendor/autoload.php', "<?php\n");
 
 				return ['exitCode' => 0, 'output' => 'ok', 'errorOutput' => ''];

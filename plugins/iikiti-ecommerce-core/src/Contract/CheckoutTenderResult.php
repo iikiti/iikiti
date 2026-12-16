@@ -10,7 +10,7 @@ final readonly class CheckoutTenderResult
 {
 	/**
 	 * @param list<array{type: string, label: string, amountMinor: int, referenceType: string, referenceId: int}> $adjustments
-	 * @param array<string, mixed>                                                                              $metadata
+	 * @param array<string, mixed>                                                                                $metadata
 	 */
 	public function __construct(
 		public Money $appliedAmount,

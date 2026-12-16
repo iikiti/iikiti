@@ -70,6 +70,7 @@ final class FlowControlNodeHandler implements PipelineActionHandlerInterface
 
 	/**
 	 * @param list<mixed> $items
+	 *
 	 * @return array<string, mixed>
 	 */
 	private function mergeRecords(array $items): array

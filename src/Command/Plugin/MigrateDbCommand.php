@@ -28,13 +28,13 @@ final class MigrateDbCommand extends Command
 	#[\Override]
 	protected function configure(): void
 	{
-		$this
-			->addArgument('slug', InputArgument::OPTIONAL, 'Target plugin slug.')
-			->addOption('all', null, InputOption::VALUE_NONE, 'Run pending migrations for all installed plugins with active sites.')
-			->addOption('status', null, InputOption::VALUE_NONE, 'Show migration status without executing.')
-			->addOption('dry-run', null, InputOption::VALUE_NONE, 'Preview migrations without modifying the database.')
-			->addOption('down', null, InputOption::VALUE_NONE, 'Revert all executed migrations for the specified plugin (requires --force).')
-			->addOption('force', 'f', InputOption::VALUE_NONE, 'Confirm destructive --down rollback.');
+		$this->
+			addArgument('slug', InputArgument::OPTIONAL, 'Target plugin slug.')->
+			addOption('all', null, InputOption::VALUE_NONE, 'Run pending migrations for all installed plugins with active sites.')->
+			addOption('status', null, InputOption::VALUE_NONE, 'Show migration status without executing.')->
+			addOption('dry-run', null, InputOption::VALUE_NONE, 'Preview migrations without modifying the database.')->
+			addOption('down', null, InputOption::VALUE_NONE, 'Revert all executed migrations for the specified plugin (requires --force).')->
+			addOption('force', 'f', InputOption::VALUE_NONE, 'Confirm destructive --down rollback.');
 	}
 
 	#[\Override]
@@ -67,8 +67,8 @@ final class MigrateDbCommand extends Command
 		} elseif ($all) {
 			foreach ($this->pluginManager->getInstalled() as $installedSlug => $info) {
 				$isAppScoped = in_array($info['manifest']->scope, [\iikiti\CMS\Plugin\PluginManifest::SCOPE_APPLICATION, \iikiti\CMS\Plugin\PluginManifest::SCOPE_BOTH], true);
-				$isActive = [] !== $this->pluginManager->getActiveSites($installedSlug)
-					|| ($isAppScoped && [] !== $this->pluginManager->getActiveApplications($installedSlug));
+				$isActive = [] !== $this->pluginManager->getActiveSites($installedSlug) ||
+					($isAppScoped && [] !== $this->pluginManager->getActiveApplications($installedSlug));
 				if ($isActive) {
 					$slugs[] = $installedSlug;
 				}

@@ -26,9 +26,9 @@ final class ConnectorsSyncCommand extends Command
 	#[\Override]
 	protected function configure(): void
 	{
-		$this
-			->addOption('plugin', null, InputOption::VALUE_OPTIONAL, 'Restrict to a specific connector plugin slug')
-			->addOption('site', null, InputOption::VALUE_OPTIONAL, 'Restrict to a specific site ID');
+		$this->
+			addOption('plugin', null, InputOption::VALUE_OPTIONAL, 'Restrict to a specific connector plugin slug')->
+			addOption('site', null, InputOption::VALUE_OPTIONAL, 'Restrict to a specific site ID');
 	}
 
 	#[\Override]

@@ -40,13 +40,13 @@ final readonly class PayPalWebhookSignatureVerifier implements WebhookSignatureV
 		$authAlgo = $request->headers->get('PAYPAL-AUTH-ALGO', '');
 
 		if (
-			'' === $transmissionId
-			|| '' === $transmissionTime
-			|| '' === $certUrl
-			|| '' === $signature
-			|| 'sha256withrsa' !== strtolower(trim($authAlgo))
-			|| [] === $signingSecrets
-			|| null === $this->certFetcher
+			'' === $transmissionId ||
+			'' === $transmissionTime ||
+			'' === $certUrl ||
+			'' === $signature ||
+			'sha256withrsa' !== strtolower(trim($authAlgo)) ||
+			[] === $signingSecrets ||
+			null === $this->certFetcher
 		) {
 			return false;
 		}

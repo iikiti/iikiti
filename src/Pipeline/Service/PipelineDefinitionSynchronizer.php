@@ -38,7 +38,7 @@ final readonly class PipelineDefinitionSynchronizer
 					continue;
 				}
 
-				$pipeline = (new Pipeline(
+				$pipeline = new Pipeline(
 					siteId: $siteId,
 					slug: $def->slug,
 					name: $def->name,
@@ -46,14 +46,14 @@ final readonly class PipelineDefinitionSynchronizer
 					executionMode: $def->executionMode->value,
 					ownerType: $def->ownerType,
 					ownerPlugin: $def->ownerPlugin,
-				))
-					->setDescription($def->description)
-					->setDefinitionKey($def->definitionKey)
-					->setEnabled($def->enabledByDefault)
-					->setDeletable($def->lockPolicy->deletable)
-					->setEditable($def->lockPolicy->editable)
-					->setDisableable($def->lockPolicy->disableable)
-					->setDuplicatable($def->lockPolicy->duplicatable);
+				)->
+					setDescription($def->description)->
+					setDefinitionKey($def->definitionKey)->
+					setEnabled($def->enabledByDefault)->
+					setDeletable($def->lockPolicy->deletable)->
+					setEditable($def->lockPolicy->editable)->
+					setDisableable($def->lockPolicy->disableable)->
+					setDuplicatable($def->lockPolicy->duplicatable);
 
 				$this->entityManager->persist($pipeline);
 				$this->entityManager->flush();

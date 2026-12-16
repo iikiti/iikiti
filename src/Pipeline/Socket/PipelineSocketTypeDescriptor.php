@@ -7,7 +7,7 @@ namespace iikiti\CMS\Pipeline\Socket;
 final readonly class PipelineSocketTypeDescriptor
 {
 	/**
-	 * @param list<string>                            $acceptsFrom
+	 * @param list<string>                              $acceptsFrom
 	 * @param class-string<SocketCoercerInterface>|null $coercerClass
 	 */
 	public function __construct(

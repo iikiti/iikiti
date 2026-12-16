@@ -31,18 +31,18 @@ final class InventoryAdjustmentAdminController extends AbstractController
 		$siteId = $this->requireSiteId();
 		$data = json_decode($request->getContent(), true);
 		if (
-			!is_array($data)
-			|| !is_int($data['warehouseId'] ?? null)
-			|| !is_int($data['variantId'] ?? null)
-			|| !is_int($data['delta'] ?? null)
-			|| 0 === $data['delta']
+			!is_array($data) ||
+			!is_int($data['warehouseId'] ?? null) ||
+			!is_int($data['variantId'] ?? null) ||
+			!is_int($data['delta'] ?? null) ||
+			0 === $data['delta']
 		) {
 			return $this->json(['error' => 'warehouseId, variantId, and non-zero integer delta are required.'], 422);
 		}
 
-		$reason = is_string($data['reason'] ?? null) && '' !== trim($data['reason'])
-			? substr(trim($data['reason']), 0, 64)
-			: 'manual_adjustment';
+		$reason = is_string($data['reason'] ?? null) && '' !== trim($data['reason']) ?
+			substr(trim($data['reason']), 0, 64) :
+			'manual_adjustment';
 
 		try {
 			$item = $this->adjustmentService->adjust(

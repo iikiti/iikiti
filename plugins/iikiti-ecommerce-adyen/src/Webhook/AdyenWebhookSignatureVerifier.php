@@ -10,6 +10,7 @@ use Symfony\Component\HttpFoundation\Request;
 final readonly class AdyenWebhookSignatureVerifier implements WebhookSignatureVerifierInterface
 {
 	private const REPLAY_TOLERANCE_SECONDS = 300;
+
 	#[\Override]
 	public function getGatewayCode(): string
 	{
@@ -44,9 +45,9 @@ final readonly class AdyenWebhookSignatureVerifier implements WebhookSignatureVe
 					return false;
 				}
 			}
-			$provided = is_array($item['additionalData'] ?? null) && is_string($item['additionalData']['hmacSignature'] ?? null)
-				? $item['additionalData']['hmacSignature']
-				: '';
+			$provided = is_array($item['additionalData'] ?? null) && is_string($item['additionalData']['hmacSignature'] ?? null) ?
+				$item['additionalData']['hmacSignature'] :
+				'';
 			if ('' === $provided) {
 				return false;
 			}

@@ -333,6 +333,7 @@ final readonly class InteractivePipelineRunner
 
 	/**
 	 * @param array<string, array<string, mixed>> $outputsByNode
+	 *
 	 * @return array<string, mixed>
 	 */
 	private function collectInputs(PipelineGraph $graph, string $nodeId, array $outputsByNode): array

@@ -105,9 +105,9 @@ final class StorefrontReviewController extends AbstractController
 
 		$user = $this->getUser();
 		$userId = $user instanceof User && null !== $user->getId() ? (int) $user->getId() : null;
-		$email = null !== $userId
-			? strtolower($user->getUserIdentifier())
-			: (is_string($data['email'] ?? null) ? strtolower(trim($data['email'])) : '');
+		$email = null !== $userId ?
+			strtolower($user->getUserIdentifier()) :
+			(is_string($data['email'] ?? null) ? strtolower(trim($data['email'])) : '');
 		$authorKey = hash_hmac('sha256', null !== $userId ? sprintf('u:%d:%d', $siteId, $userId) : sprintf('e:%d:%s', $siteId, $email), $this->appSecret);
 
 		$site = SiteRegistry::getCurrent();
@@ -141,9 +141,9 @@ final class StorefrontReviewController extends AbstractController
 			/** @var Comment $comment */
 			$comment = $submission['comment'];
 			// Only verify purchase ownership for authenticated users (never trust unverified guest email).
-			$verifiedOrderId = null !== $userId
-				? $this->ownershipVerifier->findVerifiedOrderId($siteId, $productId, $userId, null)
-				: null;
+			$verifiedOrderId = null !== $userId ?
+				$this->ownershipVerifier->findVerifiedOrderId($siteId, $productId, $userId, null) :
+				null;
 
 			$meta = new ProductReviewMeta(
 				siteId: $siteId,

@@ -43,9 +43,9 @@ final class StoreCreditCheckoutTender implements CheckoutTenderInterface
 		$requestedMinor = null;
 		foreach ($context->requestedTenders as $tender) {
 			if (($tender['type'] ?? null) === 'store_credit') {
-				$requestedMinor = is_int($tender['amountMinor'] ?? null) && $tender['amountMinor'] > 0
-					? min($remainingDue->amountMinor, $tender['amountMinor'])
-					: $remainingDue->amountMinor;
+				$requestedMinor = is_int($tender['amountMinor'] ?? null) && $tender['amountMinor'] > 0 ?
+					min($remainingDue->amountMinor, $tender['amountMinor']) :
+					$remainingDue->amountMinor;
 				break;
 			}
 		}

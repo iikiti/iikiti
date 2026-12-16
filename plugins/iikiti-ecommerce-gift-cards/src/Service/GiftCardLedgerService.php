@@ -264,9 +264,9 @@ final class GiftCardLedgerService
 			$chars[] = $alphabet[random_int(0, $max)];
 		}
 
-		return implode('', array_slice($chars, 0, 4)).'-'
-			.implode('', array_slice($chars, 4, 4)).'-'
-			.implode('', array_slice($chars, 8, 4)).'-'
-			.implode('', array_slice($chars, 12, 4));
+		return implode('', array_slice($chars, 0, 4)).'-'.
+			implode('', array_slice($chars, 4, 4)).'-'.
+			implode('', array_slice($chars, 8, 4)).'-'.
+			implode('', array_slice($chars, 12, 4));
 	}
 }

@@ -35,15 +35,15 @@ final class SyncExperimentScheduleCommand extends Command
 		$completed = 0;
 
 		/** @var list<Experiment> $dueToStart */
-		$dueToStart = $this->entityManager->createQueryBuilder()
-			->select('e')
-			->from(Experiment::class, 'e')
-			->where('e.status = :status')
-			->andWhere('e.startAt IS NOT NULL AND e.startAt <= :now')
-			->setParameter('status', Experiment::STATUS_SCHEDULED)
-			->setParameter('now', $now)
-			->getQuery()
-			->getResult();
+		$dueToStart = $this->entityManager->createQueryBuilder()->
+			select('e')->
+			from(Experiment::class, 'e')->
+			where('e.status = :status')->
+			andWhere('e.startAt IS NOT NULL AND e.startAt <= :now')->
+			setParameter('status', Experiment::STATUS_SCHEDULED)->
+			setParameter('now', $now)->
+			getQuery()->
+			getResult();
 
 		foreach ($dueToStart as $experiment) {
 			try {
@@ -55,15 +55,15 @@ final class SyncExperimentScheduleCommand extends Command
 		}
 
 		/** @var list<Experiment> $dueToComplete */
-		$dueToComplete = $this->entityManager->createQueryBuilder()
-			->select('e')
-			->from(Experiment::class, 'e')
-			->where('e.status = :status')
-			->andWhere('e.endAt IS NOT NULL AND e.endAt <= :now')
-			->setParameter('status', Experiment::STATUS_RUNNING)
-			->setParameter('now', $now)
-			->getQuery()
-			->getResult();
+		$dueToComplete = $this->entityManager->createQueryBuilder()->
+			select('e')->
+			from(Experiment::class, 'e')->
+			where('e.status = :status')->
+			andWhere('e.endAt IS NOT NULL AND e.endAt <= :now')->
+			setParameter('status', Experiment::STATUS_RUNNING)->
+			setParameter('now', $now)->
+			getQuery()->
+			getResult();
 
 		foreach ($dueToComplete as $experiment) {
 			try {

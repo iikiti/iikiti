@@ -62,7 +62,7 @@ final class PluginComposerManager
 		}
 
 		if (!is_dir($extensionsDir)) {
-			@mkdir($extensionsDir, 0775, true);
+			@mkdir($extensionsDir, 0o775, true);
 		}
 
 		$lockHandle = $this->acquireFileLock($extensionsDir.'/.composer-sync.lock');
@@ -108,11 +108,7 @@ final class PluginComposerManager
 				}
 				@unlink($hashFile);
 
-				throw new PluginDependencyException(sprintf(
-					'Failed to install plugin Composer packages (exit %d): %s',
-					$result['exitCode'],
-					'' !== trim($result['errorOutput']) ? trim($result['errorOutput']) : trim($result['output']),
-				));
+				throw new PluginDependencyException(sprintf('Failed to install plugin Composer packages (exit %d): %s', $result['exitCode'], '' !== trim($result['errorOutput']) ? trim($result['errorOutput']) : trim($result['output'])));
 			}
 
 			file_put_contents($hashFile, $fingerprint);
@@ -166,12 +162,7 @@ final class PluginComposerManager
 			$combined = implode(', ', array_values(array_unique($constraints)));
 			if (isset($rootInstalled[$pkg])) {
 				if (!Semver::satisfies($rootInstalled[$pkg], $combined)) {
-					throw new PluginDependencyException(sprintf(
-						'Plugin Composer dependency "%s" (%s) conflicts with root installed version "%s".',
-						$pkg,
-						$combined,
-						$rootInstalled[$pkg],
-					));
+					throw new PluginDependencyException(sprintf('Plugin Composer dependency "%s" (%s) conflicts with root installed version "%s".', $pkg, $combined, $rootInstalled[$pkg]));
 				}
 				continue;
 			}
@@ -190,9 +181,9 @@ final class PluginComposerManager
 		$installedFile = $this->projectDir.'/vendor/composer/installed.json';
 		if (is_file($installedFile)) {
 			$decoded = json_decode((string) file_get_contents($installedFile), true);
-			$packages = is_array($decoded) && is_array($decoded['packages'] ?? null)
-				? $decoded['packages']
-				: (is_array($decoded) ? $decoded : []);
+			$packages = is_array($decoded) && is_array($decoded['packages'] ?? null) ?
+				$decoded['packages'] :
+				(is_array($decoded) ? $decoded : []);
 			foreach ($packages as $pkg) {
 				if (is_array($pkg) && is_string($pkg['name'] ?? null) && is_string($pkg['version'] ?? null)) {
 					$installed[strtolower($pkg['name'])] = $pkg['version'];
@@ -261,9 +252,9 @@ final class PluginComposerManager
 		$pluginInstalled = [];
 		if (is_file($installedFile)) {
 			$decoded = json_decode((string) file_get_contents($installedFile), true);
-			$packages = is_array($decoded) && is_array($decoded['packages'] ?? null)
-				? $decoded['packages']
-				: (is_array($decoded) ? $decoded : []);
+			$packages = is_array($decoded) && is_array($decoded['packages'] ?? null) ?
+				$decoded['packages'] :
+				(is_array($decoded) ? $decoded : []);
 			foreach ($packages as $pkg) {
 				if (is_array($pkg) && is_string($pkg['name'] ?? null) && is_string($pkg['version'] ?? null)) {
 					$pluginInstalled[strtolower($pkg['name'])] = $pkg['version'];
@@ -273,11 +264,7 @@ final class PluginComposerManager
 
 		foreach ($desired as $pkg => $constraint) {
 			if (!isset($pluginInstalled[$pkg]) || !Semver::satisfies($pluginInstalled[$pkg], $constraint)) {
-				throw new PluginDependencyException(sprintf(
-					'Missing required plugin Composer package "%s" (%s) while PLUGIN_COMPOSER_AUTO_MANAGE is disabled. Run "php bin/console iikiti:plugin:sync-packages" during build/deploy.',
-					$pkg,
-					$constraint,
-				));
+				throw new PluginDependencyException(sprintf('Missing required plugin Composer package "%s" (%s) while PLUGIN_COMPOSER_AUTO_MANAGE is disabled. Run "php bin/console iikiti:plugin:sync-packages" during build/deploy.', $pkg, $constraint));
 			}
 		}
 	}

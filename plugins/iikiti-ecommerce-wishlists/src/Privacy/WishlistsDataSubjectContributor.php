@@ -134,9 +134,9 @@ final readonly class WishlistsDataSubjectContributor implements DataSubjectContr
 			);
 		}
 
-		return 0 === $deleted
-			? DataSubjectErasureResult::noData(self::KEY, EcommerceWishlistsBundle::PLUGIN_SLUG)
-			: new DataSubjectErasureResult(self::KEY, EcommerceWishlistsBundle::PLUGIN_SLUG, DataSubjectErasureOutcome::ERASED, $deleted);
+		return 0 === $deleted ?
+			DataSubjectErasureResult::noData(self::KEY, EcommerceWishlistsBundle::PLUGIN_SLUG) :
+			new DataSubjectErasureResult(self::KEY, EcommerceWishlistsBundle::PLUGIN_SLUG, DataSubjectErasureOutcome::ERASED, $deleted);
 	}
 
 	#[\Override]

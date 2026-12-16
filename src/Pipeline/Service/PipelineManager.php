@@ -126,7 +126,7 @@ final readonly class PipelineManager
 			$effectivePolicyKey,
 		);
 		if (!$recheck->valid) {
-			throw new \RuntimeException('Draft failed pre-publish validation: ' . ($recheck->errors[0]->message ?? 'invalid graph'));
+			throw new \RuntimeException('Draft failed pre-publish validation: '.($recheck->errors[0]->message ?? 'invalid graph'));
 		}
 
 		$this->connection->transactional(function () use ($pipeline, $draft, $current, $currentId): void {
@@ -231,16 +231,5 @@ final readonly class PipelineManager
 				],
 			);
 		}
-	}
-
-	private function resolveBaselineGraph(Pipeline $pipeline): ?PipelineGraph
-	{
-		$currentId = $pipeline->getCurrentVersionId();
-		if (null === $currentId) {
-			return null;
-		}
-		$version = $this->entityManager->find(PipelineVersion::class, $currentId);
-
-		return null !== $version ? PipelineGraph::fromArray($version->getGraphJson()) : null;
 	}
 }

@@ -11,8 +11,8 @@ use iikiti\CMS\ApiResource\FirewallTrustedAutomationResource;
 use iikiti\CMS\Entity\Object\FirewallTrustedAutomation;
 use iikiti\CMS\Repository\Object\FirewallTrustedAutomationRepository;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
-use iikiti\CMS\State\Mapper\FirewallTrustedAutomationMapper;
 use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
+use iikiti\CMS\State\Mapper\FirewallTrustedAutomationMapper;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 

@@ -18,7 +18,7 @@ final readonly class ProcessPluginComposerRunner implements PluginComposerRunner
 	public function runUpdate(string $workingDir, string $cacheDir): array
 	{
 		if (!is_dir($cacheDir)) {
-			@mkdir($cacheDir, 0775, true);
+			@mkdir($cacheDir, 0o775, true);
 		}
 
 		$process = new Process(

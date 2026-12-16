@@ -96,9 +96,9 @@ final readonly class EmailRenderer
 				$bodyHtml,
 			);
 
-			$inlinedHtml = class_exists(CssToInlineStyles::class)
-				? new CssToInlineStyles()->convert($rawHtml, self::BASE_CSS)
-				: str_replace('</style>', "\n".self::BASE_CSS.'</style>', $rawHtml);
+			$inlinedHtml = class_exists(CssToInlineStyles::class) ?
+				new CssToInlineStyles()->convert($rawHtml, self::BASE_CSS) :
+				str_replace('</style>', "\n".self::BASE_CSS.'</style>', $rawHtml);
 			$text = $this->htmlToPlainText($bodyHtml);
 
 			return new RenderedEmail(

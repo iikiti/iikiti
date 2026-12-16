@@ -101,9 +101,9 @@ final readonly class AdyenPaymentGateway implements PaymentGatewayInterface, Rec
 	 */
 	private function resolveCredentials(int $siteId, array $context = []): ?array
 	{
-		$creds = is_array($context['credentials'] ?? null)
-			? $context['credentials']
-			: $this->credentialResolver->resolveApiCredentials($siteId, 'adyen');
+		$creds = is_array($context['credentials'] ?? null) ?
+			$context['credentials'] :
+			$this->credentialResolver->resolveApiCredentials($siteId, 'adyen');
 
 		if (!is_string($creds['api_key'] ?? null) || '' === $creds['api_key'] || !is_string($creds['merchant_account'] ?? null) || '' === $creds['merchant_account']) {
 			return null;

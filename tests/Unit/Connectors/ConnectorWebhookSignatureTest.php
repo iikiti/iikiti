@@ -5,14 +5,11 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Unit\Connectors;
 
 use Doctrine\ORM\EntityManagerInterface;
-use iikiti\CMS\ConnectedAccounts\ConnectedAccountProviderRegistry;
 use iikiti\CMS\ConnectedAccounts\ConnectedAccountTokenManager;
 use iikiti\CMS\Connectors\ConnectorConflictResolver;
 use iikiti\CMS\Connectors\ConnectorSyncLoopGuard;
 use iikiti\CMS\Entity\ConnectorBinding;
 use iikiti\CMS\Repository\ConnectorEntityLinkRepository;
-use iikiti\CMS\Secrets\SecretsApi;
-use iikiti\CMS\Secrets\SiteMasterKeyManager;
 use iikiti\Extension\ConnectorHubSpot\Client\HubSpotClientAdapterInterface;
 use iikiti\Extension\ConnectorHubSpot\Connector\HubSpotCrmConnector;
 use iikiti\Extension\ConnectorQuickBooks\Client\QuickBooksClientAdapterInterface;
@@ -24,14 +21,12 @@ use iikiti\Extension\ConnectorXero\Connector\XeroAccountingConnector;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Lock\LockFactory;
-use Symfony\Component\Lock\Store\InMemoryStore;
 
 final class ConnectorWebhookSignatureTest extends TestCase
 {
 	private function createTokenManager(): ConnectedAccountTokenManager
 	{
-		return (new \ReflectionClass(ConnectedAccountTokenManager::class))->newInstanceWithoutConstructor();
+		return new \ReflectionClass(ConnectedAccountTokenManager::class)->newInstanceWithoutConstructor();
 	}
 
 	public function testHubSpotV3SignatureVerification(): void

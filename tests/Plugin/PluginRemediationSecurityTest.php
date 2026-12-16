@@ -26,12 +26,12 @@ final class PluginRemediationSecurityTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->tmpDir = sys_get_temp_dir().'/iikiti-plugin-sec-'.bin2hex(random_bytes(6));
-		mkdir($this->tmpDir, 0775, true);
+		mkdir($this->tmpDir, 0o775, true);
 	}
 
 	protected function tearDown(): void
 	{
-		(new Filesystem())->remove($this->tmpDir);
+		new Filesystem()->remove($this->tmpDir);
 	}
 
 	public function testValidatorRejectsComposerAndNpmConstraintBypasses(): void
@@ -81,7 +81,7 @@ final class PluginRemediationSecurityTest extends TestCase
 		$manager = new PluginMigrationManager($runner, null, null, true);
 
 		$pluginDir = $this->tmpDir.'/plugin-sub';
-		mkdir($pluginDir.'/migrations/sub', 0775, true);
+		mkdir($pluginDir.'/migrations/sub', 0o775, true);
 		file_put_contents($pluginDir.'/migrations/sub/Version20261213000001.php', "<?php\nnamespace Acme\\Test\\Migrations;\nclass Version20261213000001 {}\n");
 
 		$manifest = PluginManifest::fromArray([
@@ -101,7 +101,7 @@ final class PluginRemediationSecurityTest extends TestCase
 		}
 
 		$pluginDir2 = $this->tmpDir.'/plugin-multi-ns';
-		mkdir($pluginDir2.'/migrations', 0775, true);
+		mkdir($pluginDir2.'/migrations', 0o775, true);
 		file_put_contents($pluginDir2.'/migrations/Version20261213000002.php', "<?php\nnamespace Acme\\Test\\Migrations { class A {} }\nnamespace Evil { class B {} }\n");
 
 		try {
@@ -131,7 +131,7 @@ final class PluginRemediationSecurityTest extends TestCase
 	public function testNpmManagerChecksSemverVersionWhenAutoManageDisabled(): void
 	{
 		$pkgDir = $this->tmpDir.'/cms/extensions/node_modules/chart.js';
-		mkdir($pkgDir, 0775, true);
+		mkdir($pkgDir, 0o775, true);
 		file_put_contents($pkgDir.'/package.json', json_encode(['name' => 'chart.js', 'version' => '3.9.1'], JSON_THROW_ON_ERROR));
 
 		$runner = self::createStub(PluginNpmRunnerInterface::class);

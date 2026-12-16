@@ -11,12 +11,12 @@ use iikiti\CMS\Pipeline\Socket\PipelineSocketDefinition;
 final readonly class PipelineActionDescriptor
 {
 	/**
-	 * @param list<PipelineExecutionMode>   $executionModes
+	 * @param list<PipelineExecutionMode>    $executionModes
 	 * @param list<PipelineSocketDefinition> $inputSockets
 	 * @param list<PipelineSocketDefinition> $outputSockets
-	 * @param array<string, mixed>          $configSchema
-	 * @param list<string>                  $secretReferenceFields Config field names that must store credential IDs, never plaintext secrets
-	 * @param list<string>                  $requiredConsentCategories
+	 * @param array<string, mixed>           $configSchema
+	 * @param list<string>                   $secretReferenceFields     Config field names that must store credential IDs, never plaintext secrets
+	 * @param list<string>                   $requiredConsentCategories
 	 */
 	public function __construct(
 		public string $key,
@@ -65,8 +65,8 @@ final readonly class PipelineActionDescriptor
 			return true;
 		}
 
-		return in_array($mode, $this->executionModes, true)
-			|| in_array(PipelineExecutionMode::HYBRID, $this->executionModes, true);
+		return in_array($mode, $this->executionModes, true) ||
+			in_array(PipelineExecutionMode::HYBRID, $this->executionModes, true);
 	}
 
 	/** @return array<string, mixed> */

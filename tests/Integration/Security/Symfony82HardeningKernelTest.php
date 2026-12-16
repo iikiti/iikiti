@@ -367,7 +367,7 @@ final class Symfony82HardeningKernelTest extends WebTestCase
 		);
 		self::assertSame(Response::HTTP_CONFLICT, $conflict->getStatusCode());
 
-		$admin = self::createStub(\iikiti\CMS\Entity\Object\User::class);
+		$admin = self::createStub(User::class);
 		$admin->method('getGlobalRoles')->willReturn([new \iikiti\CMS\Enum\EnumCase('SUPER_ADMIN', 'ROLE_SUPER_ADMIN')]);
 		$securityStub = self::createStub(\Symfony\Bundle\SecurityBundle\Security::class);
 		$securityStub->method('getUser')->willReturn($admin);

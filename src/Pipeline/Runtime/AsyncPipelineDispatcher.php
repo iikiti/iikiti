@@ -38,6 +38,7 @@ final readonly class AsyncPipelineDispatcher
 	 * duplicate site-customized pipelines.
 	 *
 	 * @param array<string, mixed> $triggerPayload
+	 *
 	 * @return list<PipelineRun>
 	 */
 	public function dispatch(
@@ -50,6 +51,11 @@ final readonly class AsyncPipelineDispatcher
 	): array {
 		$maxDepth = 'core.pipeline.failed' === $triggerKey ? 1 : self::MAX_RECURSION_DEPTH;
 		if ($recursionDepth >= $maxDepth) {
+			return [];
+		}
+
+		if (null === $this->connection->fetchOne("SELECT to_regclass('pipeline_trigger_index')")) {
+			// SchemaTool test schemas omit non-entity index tables; avoid aborting open PostgreSQL transactions.
 			return [];
 		}
 

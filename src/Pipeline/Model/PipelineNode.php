@@ -7,7 +7,7 @@ namespace iikiti\CMS\Pipeline\Model;
 final readonly class PipelineNode
 {
 	/**
-	 * @param array<string, mixed> $config
+	 * @param array<string, mixed>      $config
 	 * @param array{x: float, y: float} $position
 	 */
 	public function __construct(

@@ -20,18 +20,18 @@ final class PluginMigrationManagerTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->tempDir = sys_get_temp_dir().'/iikiti-mig-test-'.bin2hex(random_bytes(6));
-		mkdir($this->tempDir.'/migrations', 0775, true);
+		mkdir($this->tempDir.'/migrations', 0o775, true);
 	}
 
 	#[\Override]
 	protected function tearDown(): void
 	{
-		(new Filesystem())->remove($this->tempDir);
+		new Filesystem()->remove($this->tempDir);
 	}
 
 	public function testNoOpWhenPluginHasNoMigrationsDir(): void
 	{
-		(new Filesystem())->remove($this->tempDir.'/migrations');
+		new Filesystem()->remove($this->tempDir.'/migrations');
 		$runner = $this->createMockRunner([], []);
 		$manager = new PluginMigrationManager($runner);
 

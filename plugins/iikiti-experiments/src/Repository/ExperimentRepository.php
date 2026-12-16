@@ -28,15 +28,15 @@ final class ExperimentRepository implements ResetInterface
 	public function findForSite(int $siteId, int $id): ?Experiment
 	{
 		/** @var Experiment|null $experiment */
-		$experiment = $this->entityManager->createQueryBuilder()
-			->select('e')
-			->from(Experiment::class, 'e')
-			->where('e.siteId = :siteId')
-			->andWhere('e.id = :id')
-			->setParameter('siteId', $siteId)
-			->setParameter('id', $id)
-			->getQuery()
-			->getOneOrNullResult();
+		$experiment = $this->entityManager->createQueryBuilder()->
+			select('e')->
+			from(Experiment::class, 'e')->
+			where('e.siteId = :siteId')->
+			andWhere('e.id = :id')->
+			setParameter('siteId', $siteId)->
+			setParameter('id', $id)->
+			getQuery()->
+			getOneOrNullResult();
 
 		return $experiment;
 	}
@@ -44,15 +44,15 @@ final class ExperimentRepository implements ResetInterface
 	public function findBySlugForSite(int $siteId, string $slug): ?Experiment
 	{
 		/** @var Experiment|null $experiment */
-		$experiment = $this->entityManager->createQueryBuilder()
-			->select('e')
-			->from(Experiment::class, 'e')
-			->where('e.siteId = :siteId')
-			->andWhere('e.slug = :slug')
-			->setParameter('siteId', $siteId)
-			->setParameter('slug', $slug)
-			->getQuery()
-			->getOneOrNullResult();
+		$experiment = $this->entityManager->createQueryBuilder()->
+			select('e')->
+			from(Experiment::class, 'e')->
+			where('e.siteId = :siteId')->
+			andWhere('e.slug = :slug')->
+			setParameter('siteId', $siteId)->
+			setParameter('slug', $slug)->
+			getQuery()->
+			getOneOrNullResult();
 
 		return $experiment;
 	}
@@ -67,38 +67,38 @@ final class ExperimentRepository implements ResetInterface
 		}
 
 		/** @var list<Experiment> $experiments */
-		$experiments = $this->entityManager->createQueryBuilder()
-			->select('e')
-			->from(Experiment::class, 'e')
-			->where('e.siteId = :siteId')
-			->andWhere('e.status = :status')
-			->setParameter('siteId', $siteId)
-			->setParameter('status', Experiment::STATUS_RUNNING)
-			->orderBy('e.id', 'ASC')
-			->getQuery()
-			->getResult();
+		$experiments = $this->entityManager->createQueryBuilder()->
+			select('e')->
+			from(Experiment::class, 'e')->
+			where('e.siteId = :siteId')->
+			andWhere('e.status = :status')->
+			setParameter('siteId', $siteId)->
+			setParameter('status', Experiment::STATUS_RUNNING)->
+			orderBy('e.id', 'ASC')->
+			getQuery()->
+			getResult();
 
 		// Batch-warm variants and goals in 2 queries instead of N+1.
 		if ([] !== $experiments) {
 			$ids = array_values(array_filter(array_map(static fn (Experiment $e): ?int => $e->getId(), $experiments)));
 			if ([] !== $ids) {
-				$this->entityManager->createQueryBuilder()
-					->select('e, v')
-					->from(Experiment::class, 'e')
-					->leftJoin('e.variants', 'v')
-					->where('e.id IN (:ids)')
-					->setParameter('ids', $ids)
-					->getQuery()
-					->getResult();
+				$this->entityManager->createQueryBuilder()->
+					select('e, v')->
+					from(Experiment::class, 'e')->
+					leftJoin('e.variants', 'v')->
+					where('e.id IN (:ids)')->
+					setParameter('ids', $ids)->
+					getQuery()->
+					getResult();
 
-				$this->entityManager->createQueryBuilder()
-					->select('e, g')
-					->from(Experiment::class, 'e')
-					->leftJoin('e.goals', 'g')
-					->where('e.id IN (:ids)')
-					->setParameter('ids', $ids)
-					->getQuery()
-					->getResult();
+				$this->entityManager->createQueryBuilder()->
+					select('e, g')->
+					from(Experiment::class, 'e')->
+					leftJoin('e.goals', 'g')->
+					where('e.id IN (:ids)')->
+					setParameter('ids', $ids)->
+					getQuery()->
+					getResult();
 			}
 		}
 
@@ -112,12 +112,12 @@ final class ExperimentRepository implements ResetInterface
 	 */
 	public function listForSite(int $siteId, ?string $status = null, ?string $scope = null, ?string $search = null): array
 	{
-		$qb = $this->entityManager->createQueryBuilder()
-			->select('e')
-			->from(Experiment::class, 'e')
-			->where('e.siteId = :siteId')
-			->setParameter('siteId', $siteId)
-			->orderBy('e.updatedAt', 'DESC');
+		$qb = $this->entityManager->createQueryBuilder()->
+			select('e')->
+			from(Experiment::class, 'e')->
+			where('e.siteId = :siteId')->
+			setParameter('siteId', $siteId)->
+			orderBy('e.updatedAt', 'DESC');
 
 		if (null !== $status && '' !== $status) {
 			$qb->andWhere('e.status = :status')->setParameter('status', $status);
@@ -126,8 +126,8 @@ final class ExperimentRepository implements ResetInterface
 			$qb->andWhere('e.scope = :scope')->setParameter('scope', $scope);
 		}
 		if (null !== $search && '' !== trim($search)) {
-			$qb->andWhere('(LOWER(e.name) LIKE :q OR LOWER(e.slug) LIKE :q)')
-				->setParameter('q', '%'.strtolower(trim($search)).'%');
+			$qb->andWhere('(LOWER(e.name) LIKE :q OR LOWER(e.slug) LIKE :q)')->
+				setParameter('q', '%'.strtolower(trim($search)).'%');
 		}
 
 		/** @var list<Experiment> $result */
@@ -136,23 +136,23 @@ final class ExperimentRepository implements ResetInterface
 		if ([] !== $result) {
 			$ids = array_values(array_filter(array_map(static fn (Experiment $e): ?int => $e->getId(), $result)));
 			if ([] !== $ids) {
-				$this->entityManager->createQueryBuilder()
-					->select('e, v')
-					->from(Experiment::class, 'e')
-					->leftJoin('e.variants', 'v')
-					->where('e.id IN (:ids)')
-					->setParameter('ids', $ids)
-					->getQuery()
-					->getResult();
+				$this->entityManager->createQueryBuilder()->
+					select('e, v')->
+					from(Experiment::class, 'e')->
+					leftJoin('e.variants', 'v')->
+					where('e.id IN (:ids)')->
+					setParameter('ids', $ids)->
+					getQuery()->
+					getResult();
 
-				$this->entityManager->createQueryBuilder()
-					->select('e, g')
-					->from(Experiment::class, 'e')
-					->leftJoin('e.goals', 'g')
-					->where('e.id IN (:ids)')
-					->setParameter('ids', $ids)
-					->getQuery()
-					->getResult();
+				$this->entityManager->createQueryBuilder()->
+					select('e, g')->
+					from(Experiment::class, 'e')->
+					leftJoin('e.goals', 'g')->
+					where('e.id IN (:ids)')->
+					setParameter('ids', $ids)->
+					getQuery()->
+					getResult();
 			}
 		}
 
@@ -187,10 +187,10 @@ final class ExperimentRepository implements ResetInterface
 		$schema = new ObjectLookupViewBuilder()->resolveSchemaName($this->connection);
 		$table = '' !== $schema ? $schema.'.experiment_daily_rollups' : 'experiment_daily_rollups';
 
-		return (int) $this->connection->fetchOne(
+		return 1 === (int) $this->connection->fetchOne(
 			sprintf('SELECT 1 FROM %s WHERE site_id = :siteId AND variant_id = :variantId LIMIT 1', $table),
 			['siteId' => $siteId, 'variantId' => $variantId],
-		) === 1;
+		);
 	}
 
 	public function invalidateSiteCache(int $siteId): void

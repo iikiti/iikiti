@@ -59,7 +59,7 @@ final class MfaPipelineProofValidator implements PipelineGraphValidatorInterface
 			$visited = [];
 			while ([] !== $stack) {
 				[$curId, $seenProof] = array_pop($stack);
-				$visitKey = $curId . ':' . ($seenProof ? '1' : '0');
+				$visitKey = $curId.':'.($seenProof ? '1' : '0');
 				if (isset($visited[$visitKey])) {
 					continue;
 				}

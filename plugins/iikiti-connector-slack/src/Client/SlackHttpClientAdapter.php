@@ -99,9 +99,9 @@ final readonly class SlackHttpClientAdapter implements SlackClientAdapterInterfa
 		return [
 			'ok' => $ok,
 			'status' => $status,
-			'message' => $ok
-				? sprintf('Connected to Slack workspace "%s".', is_string($data['team'] ?? null) ? $data['team'] : 'unknown')
-				: (is_string($data['error'] ?? null) ? 'Slack auth.test failed: '.$data['error'] : 'Slack auth.test failed.'),
+			'message' => $ok ?
+				sprintf('Connected to Slack workspace "%s".', is_string($data['team'] ?? null) ? $data['team'] : 'unknown') :
+				(is_string($data['error'] ?? null) ? 'Slack auth.test failed: '.$data['error'] : 'Slack auth.test failed.'),
 		];
 	}
 }

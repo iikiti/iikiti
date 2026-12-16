@@ -38,6 +38,7 @@ final readonly class FirstPartyPluginPipelineProvider implements
 		private ?EventDispatcherInterface $eventDispatcher = null,
 	) {
 	}
+
 	/**
 	 * @return list<PipelineSocketTypeDescriptor>
 	 */
@@ -248,7 +249,7 @@ final readonly class FirstPartyPluginPipelineProvider implements
 		];
 	}
 
-	public function getHandler(string $actionKey): ?PipelineActionHandlerInterface
+	public function getHandler(string $actionKey): PipelineActionHandlerInterface
 	{
 		return new class($this->eventDispatcher) implements PipelineActionHandlerInterface {
 			public function __construct(private readonly ?EventDispatcherInterface $dispatcher)
@@ -259,7 +260,7 @@ final readonly class FirstPartyPluginPipelineProvider implements
 			{
 				if (null !== $this->dispatcher) {
 					$event = new PipelineActionDispatchedEvent($context);
-					$this->dispatcher->dispatch($event, 'iikiti.pipeline.action.' . $context->nodeKey);
+					$this->dispatcher->dispatch($event, 'iikiti.pipeline.action.'.$context->nodeKey);
 					if ($event->isHandled() && null !== $event->getResult()) {
 						return $event->getResult();
 					}

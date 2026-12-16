@@ -63,7 +63,7 @@ final readonly class PageExperimentSubscriber implements EventSubscriberInterfac
 		if ('GET' !== $request->getMethod() || true === $request->attributes->get('_iikiti_edge_candidate')) {
 			return;
 		}
-		if ($event->getResponse()->getStatusCode() !== Response::HTTP_OK) {
+		if (Response::HTTP_OK !== $event->getResponse()->getStatusCode()) {
 			return;
 		}
 

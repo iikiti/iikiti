@@ -11,7 +11,7 @@ require dirname(__DIR__).'/vendor/autoload.php';
 $pluginVendorDir = dirname(__DIR__).'/cms/extensions/vendor';
 $pluginComposerDir = $pluginVendorDir.'/composer';
 if (is_dir($pluginComposerDir)) {
-	$pluginLoader = new \Composer\Autoload\ClassLoader($pluginVendorDir);
+	$pluginLoader = new Composer\Autoload\ClassLoader($pluginVendorDir);
 	if (is_file($pluginComposerDir.'/autoload_namespaces.php')) {
 		$map = require $pluginComposerDir.'/autoload_namespaces.php';
 		if (is_array($map)) {

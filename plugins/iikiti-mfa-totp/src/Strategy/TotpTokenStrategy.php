@@ -26,6 +26,7 @@ class TotpTokenStrategy extends AbstractOtpTokenStrategy
 		private readonly ?CacheItemPoolInterface $cache = null,
 	) {
 	}
+
 	/**
 	 * @return ChallengeInterface<TOTPInterface>
 	 */

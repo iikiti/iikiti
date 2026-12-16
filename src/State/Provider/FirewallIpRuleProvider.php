@@ -11,8 +11,8 @@ use iikiti\CMS\ApiResource\FirewallIpRuleResource;
 use iikiti\CMS\Entity\Object\FirewallIpRule;
 use iikiti\CMS\Security\Firewall\Admin\FirewallIpRuleService;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
-use iikiti\CMS\State\Mapper\FirewallIpRuleMapper;
 use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
+use iikiti\CMS\State\Mapper\FirewallIpRuleMapper;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 

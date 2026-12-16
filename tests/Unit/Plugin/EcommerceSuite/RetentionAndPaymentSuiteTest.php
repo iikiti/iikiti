@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Unit\Plugin\EcommerceSuite;
 
 use iikiti\CMS\Plugin\PluginActivationChecker;
-use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\Extension\EcommerceAdyen\Gateway\AdyenPaymentGateway;
 use iikiti\Extension\EcommerceAdyen\Gateway\AdyenSdkAdapterInterface;
 use iikiti\Extension\EcommerceAdyen\Security\AdyenCspDirectiveContributor;
@@ -237,16 +236,16 @@ final class RetentionAndPaymentSuiteTest extends TestCase
 	public function testGatewayCspContributorsFailClosedWithoutSiteContext(): void
 	{
 		/** @var PluginActivationChecker $checker */
-		$checker = (new \ReflectionClass(PluginActivationChecker::class))->newInstanceWithoutConstructor();
-		self::assertSame([], (new PayPalCspDirectiveContributor($checker))->getDirectives('prod'));
-		self::assertSame([], (new AdyenCspDirectiveContributor($checker))->getDirectives('prod'));
-		self::assertSame([], (new SquareCspDirectiveContributor($checker))->getDirectives('prod'));
+		$checker = new \ReflectionClass(PluginActivationChecker::class)->newInstanceWithoutConstructor();
+		self::assertSame([], new PayPalCspDirectiveContributor($checker)->getDirectives('prod'));
+		self::assertSame([], new AdyenCspDirectiveContributor($checker)->getDirectives('prod'));
+		self::assertSame([], new SquareCspDirectiveContributor($checker)->getDirectives('prod'));
 	}
 
 	public function testPaymentGatewaysAuthorizeViaMockedSdkAdapters(): void
 	{
 		/** @var GatewayCredentialResolver $resolver */
-		$resolver = (new \ReflectionClass(GatewayCredentialResolver::class))->newInstanceWithoutConstructor();
+		$resolver = new \ReflectionClass(GatewayCredentialResolver::class)->newInstanceWithoutConstructor();
 		$tx = new PaymentTransaction(1, 10, 'paypal', 'idem-1', Money::ofMinor(2500, 'USD'));
 
 		$ppAdapter = self::createStub(PayPalSdkAdapterInterface::class);

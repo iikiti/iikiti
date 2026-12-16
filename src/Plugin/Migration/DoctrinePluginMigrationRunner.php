@@ -45,9 +45,9 @@ final readonly class DoctrinePluginMigrationRunner implements PluginMigrationRun
 		$versions = array_map(static fn (string $v): Version => new Version($v), $status['pending']);
 		$plan = $factory->getMigrationPlanCalculator()->getPlanForVersions($versions, Direction::UP);
 
-		$config = (new MigratorConfiguration())
-			->setDryRun($dryRun)
-			->setAllOrNothing(true);
+		$config = new MigratorConfiguration()->
+			setDryRun($dryRun)->
+			setAllOrNothing(true);
 
 		$factory->getMigrator()->migrate($plan, $config);
 
@@ -73,9 +73,9 @@ final readonly class DoctrinePluginMigrationRunner implements PluginMigrationRun
 		$versions = array_map(static fn (string $v): Version => new Version($v), $toRevert);
 		$plan = $factory->getMigrationPlanCalculator()->getPlanForVersions($versions, Direction::DOWN);
 
-		$config = (new MigratorConfiguration())
-			->setDryRun($dryRun)
-			->setAllOrNothing(true);
+		$config = new MigratorConfiguration()->
+			setDryRun($dryRun)->
+			setAllOrNothing(true);
 
 		$factory->getMigrator()->migrate($plan, $config);
 

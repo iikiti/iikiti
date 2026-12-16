@@ -82,7 +82,7 @@ final class DispatchBackInStockAlertsHandler
 			actorType: 'system',
 		);
 
-		if (count($subs) === self::BATCH_SIZE) {
+		if (self::BATCH_SIZE === count($subs)) {
 			$this->messageBus->dispatch(new DispatchBackInStockAlertsMessage(
 				siteId: $message->siteId,
 				variantId: $message->variantId,

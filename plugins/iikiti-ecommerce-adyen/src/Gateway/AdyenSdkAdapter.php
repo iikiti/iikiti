@@ -28,7 +28,7 @@ final class AdyenSdkAdapter implements AdyenSdkAdapterInterface
 			$req = new PaymentRequest();
 			$req->setMerchantAccount((string) ($credentials['merchant_account'] ?? ''));
 			$req->setReference($idempotencyKey);
-			$req->setAmount((new Amount())->setCurrency($amount->currencyCode)->setValue($amount->amountMinor));
+			$req->setAmount(new Amount()->setCurrency($amount->currencyCode)->setValue($amount->amountMinor));
 			$req->setReturnUrl(is_string($context['return_url'] ?? null) ? $context['return_url'] : 'https://localhost/checkout/return');
 
 			$res = $api->payments($req, ['idempotencyKey' => $idempotencyKey]);
@@ -53,7 +53,7 @@ final class AdyenSdkAdapter implements AdyenSdkAdapterInterface
 			$api = new ModificationsApi($client);
 			$req = new PaymentCaptureRequest();
 			$req->setMerchantAccount((string) ($credentials['merchant_account'] ?? ''));
-			$req->setAmount((new Amount())->setCurrency($amount->currencyCode)->setValue($amount->amountMinor));
+			$req->setAmount(new Amount()->setCurrency($amount->currencyCode)->setValue($amount->amountMinor));
 			$req->setReference($idempotencyKey);
 
 			$res = $api->captureAuthorisedPayment($pspReference, $req, ['idempotencyKey' => $idempotencyKey]);
@@ -98,7 +98,7 @@ final class AdyenSdkAdapter implements AdyenSdkAdapterInterface
 			$api = new ModificationsApi($client);
 			$req = new PaymentRefundRequest();
 			$req->setMerchantAccount((string) ($credentials['merchant_account'] ?? ''));
-			$req->setAmount((new Amount())->setCurrency($amount->currencyCode)->setValue($amount->amountMinor));
+			$req->setAmount(new Amount()->setCurrency($amount->currencyCode)->setValue($amount->amountMinor));
 			$req->setReference($idempotencyKey);
 
 			$res = $api->refundCapturedPayment($pspReference, $req, ['idempotencyKey' => $idempotencyKey]);
@@ -122,10 +122,10 @@ final class AdyenSdkAdapter implements AdyenSdkAdapterInterface
 			$req = new PaymentRequest();
 			$req->setMerchantAccount((string) ($credentials['merchant_account'] ?? ''));
 			$req->setReference($idempotencyKey);
-			$req->setAmount((new Amount())->setCurrency($amount->currencyCode)->setValue($amount->amountMinor));
+			$req->setAmount(new Amount()->setCurrency($amount->currencyCode)->setValue($amount->amountMinor));
 			$req->setShopperInteraction(PaymentRequest::SHOPPER_INTERACTION_CONT_AUTH);
 			$req->setRecurringProcessingModel(PaymentRequest::RECURRING_PROCESSING_MODEL_SUBSCRIPTION);
-			$req->setPaymentMethod(new CheckoutPaymentMethod((new CardDetails())->setStoredPaymentMethodId($storedPaymentMethodId)));
+			$req->setPaymentMethod(new CheckoutPaymentMethod(new CardDetails()->setStoredPaymentMethodId($storedPaymentMethodId)));
 			$req->setReturnUrl('https://localhost/checkout/return');
 
 			$res = $api->payments($req, ['idempotencyKey' => $idempotencyKey]);

@@ -88,7 +88,7 @@ final class PipelineConditionEvaluator
 			return false;
 		}
 
-		$delimited = '/' . str_replace('/', '\/', $pattern) . '/u';
+		$delimited = '/'.str_replace('/', '\/', $pattern).'/u';
 		$prevLimit = ini_get('pcre.backtrack_limit');
 		ini_set('pcre.backtrack_limit', '10000');
 		try {

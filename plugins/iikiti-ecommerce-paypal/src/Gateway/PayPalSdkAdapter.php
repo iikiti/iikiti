@@ -62,9 +62,9 @@ final class PayPalSdkAdapter implements PayPalSdkAdapterInterface
 				'paypalRequestId' => $idempotencyKey,
 			];
 			if (null !== $amount) {
-				$params['body'] = CaptureRequestBuilder::init()
-					->amount(MoneyBuilder::init($amount->currencyCode, $amount->toMajorDecimalString())->build())
-					->build();
+				$params['body'] = CaptureRequestBuilder::init()->
+					amount(MoneyBuilder::init($amount->currencyCode, $amount->toMajorDecimalString())->build())->
+					build();
 			}
 			$response = $client->getPaymentsController()->captureAuthorizedPayment($params);
 			$result = $response->getResult();
@@ -140,13 +140,13 @@ final class PayPalSdkAdapter implements PayPalSdkAdapterInterface
 						AmountWithBreakdownBuilder::init($amount->currencyCode, $amount->toMajorDecimalString())->build()
 					)->build(),
 				],
-			)
-				->paymentSource(
-					PaymentSourceBuilder::init()
-						->card(CardRequestBuilder::init()->vaultId($vaultId)->build())
-						->build()
-				)
-				->build();
+			)->
+				paymentSource(
+					PaymentSourceBuilder::init()->
+						card(CardRequestBuilder::init()->vaultId($vaultId)->build())->
+						build()
+				)->
+				build();
 
 			$response = $client->getOrdersController()->createOrder([
 				'body' => $orderBody,
@@ -172,16 +172,16 @@ final class PayPalSdkAdapter implements PayPalSdkAdapterInterface
 	{
 		$clientId = is_string($credentials['client_id'] ?? null) ? $credentials['client_id'] : '';
 		$clientSecret = is_string($credentials['client_secret'] ?? null) ? $credentials['client_secret'] : '';
-		$env = 'production' === ($credentials['environment'] ?? 'sandbox')
-			? Environment::PRODUCTION
-			: Environment::SANDBOX;
+		$env = 'production' === ($credentials['environment'] ?? 'sandbox') ?
+			Environment::PRODUCTION :
+			Environment::SANDBOX;
 
-		return PaypalServerSdkClientBuilder::init()
-			->clientCredentialsAuthCredentials(
+		return PaypalServerSdkClientBuilder::init()->
+			clientCredentialsAuthCredentials(
 				ClientCredentialsAuthCredentialsBuilder::init($clientId, $clientSecret)
-			)
-			->environment($env)
-			->timeout(15)
-			->build();
+			)->
+			environment($env)->
+			timeout(15)->
+			build();
 	}
 }

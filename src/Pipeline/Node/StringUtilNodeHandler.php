@@ -21,7 +21,7 @@ final class StringUtilNodeHandler implements PipelineActionHandlerInterface
 			'lower' => PipelineNodeResult::continue(['result' => mb_strtolower($str)]),
 			'upper' => PipelineNodeResult::continue(['result' => mb_strtoupper($str)]),
 			'slugify' => PipelineNodeResult::continue(['result' => trim((string) preg_replace('/[^a-z0-9]+/', '-', mb_strtolower($str)), '-')]),
-			'concat' => PipelineNodeResult::continue(['result' => $str . (is_scalar($context->inputs['append'] ?? $context->config['append'] ?? '') ? (string) ($context->inputs['append'] ?? $context->config['append'] ?? '') : '')]),
+			'concat' => PipelineNodeResult::continue(['result' => $str.(is_scalar($context->inputs['append'] ?? $context->config['append'] ?? '') ? (string) ($context->inputs['append'] ?? $context->config['append'] ?? '') : '')]),
 			'truncate' => PipelineNodeResult::continue(['result' => mb_substr($str, 0, max(0, (int) ($context->config['length'] ?? 100)))]),
 			'replace' => PipelineNodeResult::continue([
 				'result' => str_replace(
@@ -31,20 +31,20 @@ final class StringUtilNodeHandler implements PipelineActionHandlerInterface
 				),
 			]),
 			'split' => PipelineNodeResult::continue([
-				'list' => '' === (string) ($context->config['delimiter'] ?? ',')
-					? [$str]
-					: explode((string) ($context->config['delimiter'] ?? ','), $str),
+				'list' => '' === (string) ($context->config['delimiter'] ?? ',') ?
+					[$str] :
+					explode((string) ($context->config['delimiter'] ?? ','), $str),
 			]),
 			'join' => PipelineNodeResult::continue([
-				'result' => is_array($context->inputs['list'] ?? null)
-					? implode((string) ($context->config['delimiter'] ?? ','), array_map(static fn (mixed $v): string => is_scalar($v) ? (string) $v : '', $context->inputs['list']))
-					: $str,
+				'result' => is_array($context->inputs['list'] ?? null) ?
+					implode((string) ($context->config['delimiter'] ?? ','), array_map(static fn (mixed $v): string => is_scalar($v) ? (string) $v : '', $context->inputs['list'])) :
+					$str,
 			]),
 			'url_encode' => PipelineNodeResult::continue(['result' => rawurlencode($str)]),
 			'base64_encode' => PipelineNodeResult::continue(['result' => base64_encode($str)]),
-			'base64_decode' => false === ($decoded = base64_decode($str, true))
-				? PipelineNodeResult::throwError('invalid_base64', 'Input is not valid base64.')
-				: PipelineNodeResult::continue(['result' => $decoded]),
+			'base64_decode' => false === ($decoded = base64_decode($str, true)) ?
+				PipelineNodeResult::throwError('invalid_base64', 'Input is not valid base64.') :
+				PipelineNodeResult::continue(['result' => $decoded]),
 			'template' => PipelineNodeResult::continue(['result' => $this->renderTemplate((string) ($context->config['template'] ?? $str), $context->inputs)]),
 			'regex_extract' => $this->regexExtract($str, (string) ($context->config['pattern'] ?? '')),
 			default => PipelineNodeResult::throwError('invalid_string_operation', sprintf('Unsupported string operation "%s".', $op)),
@@ -66,7 +66,7 @@ final class StringUtilNodeHandler implements PipelineActionHandlerInterface
 		if ('' === $pattern || strlen($pattern) > 256) {
 			return PipelineNodeResult::throwError('invalid_regex', 'Regex pattern must be 1–256 characters.');
 		}
-		$delimited = '/' . str_replace('/', '\/', $pattern) . '/u';
+		$delimited = '/'.str_replace('/', '\/', $pattern).'/u';
 		$prev = ini_get('pcre.backtrack_limit');
 		ini_set('pcre.backtrack_limit', '10000');
 		try {

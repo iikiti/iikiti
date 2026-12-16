@@ -50,8 +50,8 @@ final readonly class ArrayUtilNodeHandler implements PipelineActionHandlerInterf
 			'filter' => PipelineNodeResult::continue([
 				'list' => array_values(array_filter(
 					$list,
-					fn (mixed $item): bool => is_array($context->config['rule'] ?? null)
-						&& $this->conditionEvaluator->evaluate($context->config['rule'], is_array($item) ? $item : ['value' => $item]),
+					fn (mixed $item): bool => is_array($context->config['rule'] ?? null) &&
+						$this->conditionEvaluator->evaluate($context->config['rule'], is_array($item) ? $item : ['value' => $item]),
 				)),
 			]),
 			'find' => PipelineNodeResult::continue(['item' => $this->findFirst($list, is_array($context->config['rule'] ?? null) ? $context->config['rule'] : [])]),
@@ -61,6 +61,7 @@ final readonly class ArrayUtilNodeHandler implements PipelineActionHandlerInterf
 
 	/**
 	 * @param list<mixed> $list
+	 *
 	 * @return list<mixed>
 	 */
 	private function flatten(array $list): array
@@ -81,6 +82,7 @@ final readonly class ArrayUtilNodeHandler implements PipelineActionHandlerInterf
 
 	/**
 	 * @param list<mixed> $list
+	 *
 	 * @return list<mixed>
 	 */
 	private function sortList(array $list, string $direction): array

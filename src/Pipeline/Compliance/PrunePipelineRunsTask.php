@@ -49,6 +49,7 @@ final readonly class PrunePipelineRunsTask implements ScheduledTaskProviderInter
 
 	/**
 	 * @param array<string, mixed> $options
+	 *
 	 * @return array<string, mixed>
 	 */
 	public function validateOptions(array $options): array
@@ -60,6 +61,7 @@ final readonly class PrunePipelineRunsTask implements ScheduledTaskProviderInter
 
 	/**
 	 * @param array<string, mixed> $options
+	 *
 	 * @return array<string, mixed>
 	 */
 	public function getBatchConfiguration(array $options, int|string|null $siteId): array
@@ -69,12 +71,13 @@ final readonly class PrunePipelineRunsTask implements ScheduledTaskProviderInter
 
 	/**
 	 * @param array<string, mixed> $options
+	 *
 	 * @return iterable<\iikiti\CMS\Batch\BatchMessage>
 	 */
 	public function createMessages(array $options, int|string|null $siteId): iterable
 	{
 		$validated = $this->validateOptions($options);
-		$cutoff = (new \DateTimeImmutable(sprintf('-%d days', (int) $validated['retention_days'])))->format(\DateTimeInterface::ATOM);
+		$cutoff = new \DateTimeImmutable(sprintf('-%d days', (int) $validated['retention_days']))->format(\DateTimeInterface::ATOM);
 		$this->connection->executeStatement(
 			'DELETE FROM pipeline_runs WHERE created_at < :cutoff',
 			['cutoff' => $cutoff],

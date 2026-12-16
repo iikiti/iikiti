@@ -35,7 +35,7 @@ final class PipelineSessionStorage implements ResetInterface
 	{
 		$session = $this->resolveSession();
 		if (null !== $session) {
-			$data = $session->get(self::SESSION_PREFIX . $flowKey);
+			$data = $session->get(self::SESSION_PREFIX.$flowKey);
 
 			return is_array($data) ? $data : null;
 		}
@@ -57,7 +57,7 @@ final class PipelineSessionStorage implements ResetInterface
 	{
 		$session = $this->resolveSession();
 		if (null !== $session) {
-			$session->set(self::SESSION_PREFIX . $flowKey, $state);
+			$session->set(self::SESSION_PREFIX.$flowKey, $state);
 
 			return;
 		}
@@ -78,7 +78,7 @@ final class PipelineSessionStorage implements ResetInterface
 	{
 		$session = $this->resolveSession();
 		if (null !== $session) {
-			$session->remove(self::SESSION_PREFIX . $flowKey);
+			$session->remove(self::SESSION_PREFIX.$flowKey);
 
 			return;
 		}
@@ -99,7 +99,7 @@ final class PipelineSessionStorage implements ResetInterface
 
 	private function cacheKey(string $flowKey): string
 	{
-		return 'pipeline_state_' . hash('sha256', $flowKey);
+		return 'pipeline_state_'.hash('sha256', $flowKey);
 	}
 
 	private function resolveSession(): ?SessionInterface

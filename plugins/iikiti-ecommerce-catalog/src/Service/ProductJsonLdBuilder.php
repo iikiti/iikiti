@@ -57,9 +57,9 @@ final class ProductJsonLdBuilder
 					'sku' => is_string($variant['sku'] ?? null) ? $variant['sku'] : '',
 					'priceCurrency' => $currency,
 					'price' => Money::ofMinor(max(0, $priceMinor), $currency)->toMajorDecimalString(),
-					'availability' => !isset($variant['inStock']) || true === $variant['inStock']
-						? 'https://schema.org/InStock'
-						: 'https://schema.org/OutOfStock',
+					'availability' => !isset($variant['inStock']) || true === $variant['inStock'] ?
+						'https://schema.org/InStock' :
+						'https://schema.org/OutOfStock',
 				];
 			}
 			$schema['offers'] = 1 === count($offers) ? $offers[0] : $offers;

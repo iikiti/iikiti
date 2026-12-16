@@ -110,9 +110,9 @@ final readonly class ReviewsDataSubjectContributor implements DataSubjectContrib
 			['siteId' => $context->siteId, 'keys' => '{'.implode(',', $keys).'}'],
 		);
 
-		return 0 === $deleted
-			? DataSubjectErasureResult::noData(self::KEY, EcommerceReviewsBundle::PLUGIN_SLUG)
-			: new DataSubjectErasureResult(self::KEY, EcommerceReviewsBundle::PLUGIN_SLUG, DataSubjectErasureOutcome::ERASED, $deleted);
+		return 0 === $deleted ?
+			DataSubjectErasureResult::noData(self::KEY, EcommerceReviewsBundle::PLUGIN_SLUG) :
+			new DataSubjectErasureResult(self::KEY, EcommerceReviewsBundle::PLUGIN_SLUG, DataSubjectErasureOutcome::ERASED, $deleted);
 	}
 
 	#[\Override]

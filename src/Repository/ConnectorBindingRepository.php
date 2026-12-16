@@ -53,11 +53,11 @@ class ConnectorBindingRepository extends ServiceEntityRepository
 	/** @return list<ConnectorBinding> */
 	public function findAllEnabledInbound(?int $siteId = null, ?string $pluginSlug = null): array
 	{
-		$qb = $this->createQueryBuilder('b')
-			->where('b.enabled = true')
-			->andWhere('b.direction IN (:directions)')
-			->setParameter('directions', [ConnectorBinding::DIRECTION_INBOUND, ConnectorBinding::DIRECTION_BIDIRECTIONAL])
-			->orderBy('b.id', 'ASC');
+		$qb = $this->createQueryBuilder('b')->
+			where('b.enabled = true')->
+			andWhere('b.direction IN (:directions)')->
+			setParameter('directions', [ConnectorBinding::DIRECTION_INBOUND, ConnectorBinding::DIRECTION_BIDIRECTIONAL])->
+			orderBy('b.id', 'ASC');
 
 		if (null !== $siteId) {
 			$qb->andWhere('b.siteId = :siteId')->setParameter('siteId', $siteId);

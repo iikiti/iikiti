@@ -109,9 +109,9 @@ final readonly class SlackConnectedAccountProvider implements ConnectedAccountPr
 		return new ConnectedAccountTokenSet(
 			accessToken: (string) ($data['access_token'] ?? ''),
 			refreshToken: is_string($data['refresh_token'] ?? null) ? $data['refresh_token'] : null,
-			expiresAt: is_numeric($data['expires_in'] ?? null)
-				? new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d seconds', max(60, (int) $data['expires_in'])))
-				: null,
+			expiresAt: is_numeric($data['expires_in'] ?? null) ?
+				new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d seconds', max(60, (int) $data['expires_in']))) :
+				null,
 			externalId: $teamId,
 			label: $teamName,
 			scopes: $this->getRequiredScopes(),

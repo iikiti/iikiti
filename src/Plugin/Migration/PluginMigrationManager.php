@@ -61,12 +61,7 @@ final readonly class PluginMigrationManager
 		if ($isAuto && !$this->autoRun && !$dryRun) {
 			$status = $this->runner->getStatus($namespace, $migrationsDir);
 			if ([] !== $status['pending']) {
-				throw new PluginDependencyException(sprintf(
-					'Plugin "%s" has %d pending database migration(s) while PLUGIN_MIGRATIONS_AUTO_RUN is disabled. Run "php bin/console iikiti:plugin:migrate-db %s" during deploy.',
-					$manifest->slug,
-					count($status['pending']),
-					$manifest->slug,
-				));
+				throw new PluginDependencyException(sprintf('Plugin "%s" has %d pending database migration(s) while PLUGIN_MIGRATIONS_AUTO_RUN is disabled. Run "php bin/console iikiti:plugin:migrate-db %s" during deploy.', $manifest->slug, count($status['pending']), $manifest->slug));
 			}
 
 			return new PluginMigrationResult($manifest->slug, 'up', false, [], 'All plugin migrations already applied.');
@@ -172,12 +167,7 @@ final readonly class PluginMigrationManager
 			}
 			$declaredNamespace = $this->extractSinglePhpNamespace((string) file_get_contents($realFile));
 			if ($declaredNamespace !== $expectedNamespace) {
-				throw new SecurityViolationException(sprintf(
-					'Plugin "%s" migration file "%s" must declare a single non-bracketed namespace "%s".',
-					$manifest->slug,
-					$entry->getFilename(),
-					$expectedNamespace,
-				));
+				throw new SecurityViolationException(sprintf('Plugin "%s" migration file "%s" must declare a single non-bracketed namespace "%s".', $manifest->slug, $entry->getFilename(), $expectedNamespace));
 			}
 		}
 

@@ -73,11 +73,11 @@ class ConnectorSyncEventRepository extends ServiceEntityRepository
 	/** @return list<ConnectorSyncEvent> */
 	public function findRecentBySite(int $siteId, ?string $connectorKey = null, int $limit = 50): array
 	{
-		$qb = $this->createQueryBuilder('e')
-			->where('e.siteId = :siteId')
-			->setParameter('siteId', $siteId)
-			->orderBy('e.createdAt', 'DESC')
-			->setMaxResults(max(1, min(200, $limit)));
+		$qb = $this->createQueryBuilder('e')->
+			where('e.siteId = :siteId')->
+			setParameter('siteId', $siteId)->
+			orderBy('e.createdAt', 'DESC')->
+			setMaxResults(max(1, min(200, $limit)));
 
 		if (null !== $connectorKey && '' !== $connectorKey) {
 			$qb->andWhere('e.connectorKey = :connectorKey')->setParameter('connectorKey', $connectorKey);
@@ -91,11 +91,11 @@ class ConnectorSyncEventRepository extends ServiceEntityRepository
 
 	public function pruneOlderThan(\DateTimeImmutable $cutoff): int
 	{
-		return $this->createQueryBuilder('e')
-			->delete()
-			->where('e.createdAt < :cutoff')
-			->setParameter('cutoff', $cutoff)
-			->getQuery()
-			->execute();
+		return $this->createQueryBuilder('e')->
+			delete()->
+			where('e.createdAt < :cutoff')->
+			setParameter('cutoff', $cutoff)->
+			getQuery()->
+			execute();
 	}
 }

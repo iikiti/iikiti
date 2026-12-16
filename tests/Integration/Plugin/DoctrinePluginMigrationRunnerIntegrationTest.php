@@ -23,26 +23,26 @@ final class DoctrinePluginMigrationRunnerIntegrationTest extends KernelTestCase
 		$this->tempDir = sys_get_temp_dir().'/iikiti-mig-int-'.$suffix;
 		$this->tableName = 'plugin_mig_test_'.$suffix;
 		$this->namespace = 'Acme\\MigTest'.strtoupper($suffix).'\\Migrations';
-		mkdir($this->tempDir, 0775, true);
+		mkdir($this->tempDir, 0o775, true);
 
 		$classCode = sprintf(<<<'PHP'
-<?php
-declare(strict_types=1);
-namespace %s;
-use Doctrine\DBAL\Schema\Schema;
-use Doctrine\Migrations\AbstractMigration;
-final class Version20261213235959 extends AbstractMigration
-{
-	public function up(Schema $schema): void
-	{
-		$this->addSql('CREATE TABLE IF NOT EXISTS %s (id BIGSERIAL PRIMARY KEY, label VARCHAR(64) NOT NULL)');
-	}
-	public function down(Schema $schema): void
-	{
-		$this->addSql('DROP TABLE IF EXISTS %s');
-	}
-}
-PHP, $this->namespace, $this->tableName, $this->tableName);
+			<?php
+			declare(strict_types=1);
+			namespace %s;
+			use Doctrine\DBAL\Schema\Schema;
+			use Doctrine\Migrations\AbstractMigration;
+			final class Version20261213235959 extends AbstractMigration
+			{
+				public function up(Schema $schema): void
+				{
+					$this->addSql('CREATE TABLE IF NOT EXISTS %s (id BIGSERIAL PRIMARY KEY, label VARCHAR(64) NOT NULL)');
+				}
+				public function down(Schema $schema): void
+				{
+					$this->addSql('DROP TABLE IF EXISTS %s');
+				}
+			}
+			PHP, $this->namespace, $this->tableName, $this->tableName);
 
 		file_put_contents($this->tempDir.'/Version20261213235959.php', $classCode);
 	}
@@ -54,7 +54,7 @@ PHP, $this->namespace, $this->tableName, $this->tableName);
 		$conn = self::getContainer()->get(Connection::class);
 		$conn->executeStatement('DROP TABLE IF EXISTS '.$this->tableName);
 		$conn->executeStatement('DELETE FROM doctrine_migration_versions WHERE version LIKE :prefix', ['prefix' => $this->namespace.'\\%']);
-		(new Filesystem())->remove($this->tempDir);
+		new Filesystem()->remove($this->tempDir);
 		parent::tearDown();
 	}
 

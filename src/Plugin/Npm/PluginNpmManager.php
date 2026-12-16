@@ -67,7 +67,7 @@ final class PluginNpmManager
 		}
 
 		if (!is_dir($extensionsDir)) {
-			@mkdir($extensionsDir, 0775, true);
+			@mkdir($extensionsDir, 0o775, true);
 		}
 
 		$lockHandle = $this->acquireFileLock($extensionsDir.'/.npm-sync.lock');
@@ -124,11 +124,7 @@ final class PluginNpmManager
 				}
 				@unlink($hashFile);
 
-				throw new PluginDependencyException(sprintf(
-					'Failed to install plugin JS packages (exit %d): %s',
-					$result['exitCode'],
-					'' !== trim($result['errorOutput']) ? trim($result['errorOutput']) : trim($result['output']),
-				));
+				throw new PluginDependencyException(sprintf('Failed to install plugin JS packages (exit %d): %s', $result['exitCode'], '' !== trim($result['errorOutput']) ? trim($result['errorOutput']) : trim($result['output'])));
 			}
 
 			file_put_contents($hashFile, $fingerprint);
@@ -170,12 +166,7 @@ final class PluginNpmManager
 			if (isset($rootInstalled[$pkg])) {
 				$semverCombined = implode(', ', array_values(array_unique($constraints)));
 				if (!Semver::satisfies($rootInstalled[$pkg], $semverCombined)) {
-					throw new PluginDependencyException(sprintf(
-						'Plugin JS dependency "%s" (%s) conflicts with root installed version "%s".',
-						$pkg,
-						$combined,
-						$rootInstalled[$pkg],
-					));
+					throw new PluginDependencyException(sprintf('Plugin JS dependency "%s" (%s) conflicts with root installed version "%s".', $pkg, $combined, $rootInstalled[$pkg]));
 				}
 				continue;
 			}
@@ -235,22 +226,13 @@ final class PluginNpmManager
 		foreach ($desired as $pkg => $constraint) {
 			$pkgJson = $extensionsDir.'/node_modules/'.$pkg.'/package.json';
 			if (!is_file($pkgJson)) {
-				throw new PluginDependencyException(sprintf(
-					'Missing required plugin JS package "%s" (%s) while PLUGIN_NPM_AUTO_MANAGE is disabled. Run "php bin/console iikiti:plugin:sync-packages" during build/deploy.',
-					$pkg,
-					$constraint,
-				));
+				throw new PluginDependencyException(sprintf('Missing required plugin JS package "%s" (%s) while PLUGIN_NPM_AUTO_MANAGE is disabled. Run "php bin/console iikiti:plugin:sync-packages" during build/deploy.', $pkg, $constraint));
 			}
 			$meta = json_decode((string) file_get_contents($pkgJson), true);
 			$installedVersion = is_array($meta) && is_string($meta['version'] ?? null) ? $meta['version'] : '';
 			try {
 				if ('' === $installedVersion || !Semver::satisfies($installedVersion, $constraint)) {
-					throw new PluginDependencyException(sprintf(
-						'Installed plugin JS package "%s" (%s) does not satisfy constraint "%s" while PLUGIN_NPM_AUTO_MANAGE is disabled.',
-						$pkg,
-						'' !== $installedVersion ? $installedVersion : 'unknown',
-						$constraint,
-					));
+					throw new PluginDependencyException(sprintf('Installed plugin JS package "%s" (%s) does not satisfy constraint "%s" while PLUGIN_NPM_AUTO_MANAGE is disabled.', $pkg, '' !== $installedVersion ? $installedVersion : 'unknown', $constraint));
 				}
 			} catch (\UnexpectedValueException $e) {
 				throw new PluginDependencyException(sprintf('Unable to verify plugin JS package "%s" version "%s" against "%s".', $pkg, $installedVersion, $constraint), 0, $e);

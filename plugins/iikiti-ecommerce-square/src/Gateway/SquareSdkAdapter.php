@@ -130,9 +130,9 @@ final class SquareSdkAdapter implements SquareSdkAdapterInterface
 	private function buildClient(array $credentials): SquareClient
 	{
 		$token = is_string($credentials['access_token'] ?? null) ? $credentials['access_token'] : '';
-		$baseUrl = 'production' === ($credentials['environment'] ?? 'sandbox')
-			? Environments::Production->value
-			: Environments::Sandbox->value;
+		$baseUrl = 'production' === ($credentials['environment'] ?? 'sandbox') ?
+			Environments::Production->value :
+			Environments::Sandbox->value;
 
 		return new SquareClient(
 			token: $token,

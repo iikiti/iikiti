@@ -119,9 +119,9 @@ final readonly class GiftCardsDataSubjectContributor implements DataSubjectContr
 			['siteId' => $context->siteId, 'email' => $subject->email],
 		);
 
-		return 0 === $updated
-			? DataSubjectErasureResult::noData(self::KEY, EcommerceGiftCardsBundle::PLUGIN_SLUG)
-			: new DataSubjectErasureResult(self::KEY, EcommerceGiftCardsBundle::PLUGIN_SLUG, DataSubjectErasureOutcome::ANONYMIZED, $updated);
+		return 0 === $updated ?
+			DataSubjectErasureResult::noData(self::KEY, EcommerceGiftCardsBundle::PLUGIN_SLUG) :
+			new DataSubjectErasureResult(self::KEY, EcommerceGiftCardsBundle::PLUGIN_SLUG, DataSubjectErasureOutcome::ANONYMIZED, $updated);
 	}
 
 	#[\Override]

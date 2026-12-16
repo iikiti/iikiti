@@ -20,12 +20,12 @@ final class NumberUtilNodeHandler implements PipelineActionHandlerInterface
 			'add' => PipelineNodeResult::continue(['result' => $a + $b]),
 			'subtract' => PipelineNodeResult::continue(['result' => $a - $b]),
 			'multiply' => PipelineNodeResult::continue(['result' => $a * $b]),
-			'divide' => 0.0 === $b
-				? PipelineNodeResult::throwError('division_by_zero', 'Cannot divide by zero.')
-				: PipelineNodeResult::continue(['result' => $a / $b]),
-			'modulo' => 0.0 === $b
-				? PipelineNodeResult::throwError('division_by_zero', 'Cannot compute modulo by zero.')
-				: PipelineNodeResult::continue(['result' => fmod($a, $b)]),
+			'divide' => 0.0 === $b ?
+				PipelineNodeResult::throwError('division_by_zero', 'Cannot divide by zero.') :
+				PipelineNodeResult::continue(['result' => $a / $b]),
+			'modulo' => 0.0 === $b ?
+				PipelineNodeResult::throwError('division_by_zero', 'Cannot compute modulo by zero.') :
+				PipelineNodeResult::continue(['result' => fmod($a, $b)]),
 			'round' => PipelineNodeResult::continue(['result' => round($a, (int) ($context->config['precision'] ?? 0))]),
 			'floor' => PipelineNodeResult::continue(['result' => floor($a)]),
 			'ceil' => PipelineNodeResult::continue(['result' => ceil($a)]),

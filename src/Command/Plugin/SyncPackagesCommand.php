@@ -27,10 +27,10 @@ final class SyncPackagesCommand extends Command
 	#[\Override]
 	protected function configure(): void
 	{
-		$this
-			->addOption('dry-run', null, InputOption::VALUE_NONE, 'Show required packages without running Composer or Bun/npm.')
-			->addOption('composer-only', null, InputOption::VALUE_NONE, 'Only sync PHP Composer packages.')
-			->addOption('npm-only', null, InputOption::VALUE_NONE, 'Only sync JS (Bun/npm) packages.');
+		$this->
+			addOption('dry-run', null, InputOption::VALUE_NONE, 'Show required packages without running Composer or Bun/npm.')->
+			addOption('composer-only', null, InputOption::VALUE_NONE, 'Only sync PHP Composer packages.')->
+			addOption('npm-only', null, InputOption::VALUE_NONE, 'Only sync JS (Bun/npm) packages.');
 	}
 
 	#[\Override]

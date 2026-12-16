@@ -34,9 +34,9 @@ use iikiti\CMS\Pipeline\Registry\PipelineTriggerRegistry;
 use iikiti\CMS\Pipeline\Socket\CoreSocketTypeProvider;
 use iikiti\CMS\Pipeline\Socket\PipelineSocketTypeRegistry;
 use iikiti\CMS\Pipeline\Socket\SocketCompatibilityChecker;
+use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
-use PHPUnit\Framework\TestCase;
 
 final class PluginPipelineCatalogTest extends TestCase
 {
@@ -110,7 +110,7 @@ final class PluginPipelineCatalogTest extends TestCase
 			new PipelineGraphValidatorRegistry([new MfaPipelineProofValidator()]),
 		);
 
-		foreach ((new CorePipelineDefinitionProvider())->getDefinitions() as $def) {
+		foreach (new CorePipelineDefinitionProvider()->getDefinitions() as $def) {
 			$res = $compiler->compile($def->graph, $def->executionMode, null, $def->lockPolicy, $def->policyKey);
 			self::assertTrue($res->valid, sprintf('Definition "%s" failed to compile: %s', $def->definitionKey, json_encode(array_map(static fn ($e) => $e->toArray(), $res->errors))));
 		}

@@ -20,7 +20,7 @@ final readonly class ProcessPluginNpmRunner implements PluginNpmRunnerInterface
 	public function runInstall(string $workingDir, string $cacheDir): array
 	{
 		if (!is_dir($cacheDir)) {
-			@mkdir($cacheDir, 0775, true);
+			@mkdir($cacheDir, 0o775, true);
 		}
 
 		$finder = new ExecutableFinder();

@@ -182,7 +182,7 @@ final readonly class PipelineGraphCompiler
 				);
 			}
 
-			$socketKey = $targetNode->id . ':' . $targetSocket->name;
+			$socketKey = $targetNode->id.':'.$targetSocket->name;
 			$incomingCountBySocket[$socketKey] = ($incomingCountBySocket[$socketKey] ?? 0) + 1;
 			if (null !== $targetSocket->maxConnections && $incomingCountBySocket[$socketKey] > $targetSocket->maxConnections) {
 				$errors[] = new PipelineValidationError(
@@ -251,8 +251,8 @@ final readonly class PipelineGraphCompiler
 	}
 
 	/**
-	 * @param array<string, PipelineNode>                         $nodesById
-	 * @param list<\iikiti\CMS\Pipeline\Model\PipelineEdge>       $edges
+	 * @param array<string, PipelineNode>                   $nodesById
+	 * @param list<\iikiti\CMS\Pipeline\Model\PipelineEdge> $edges
 	 *
 	 * @return list<string>|null Null if cycle detected
 	 */

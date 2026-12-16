@@ -127,9 +127,9 @@ final readonly class AbandonedCartDataSubjectContributor implements DataSubjectC
 			$params,
 		);
 
-		return 0 === $deleted
-			? DataSubjectErasureResult::noData(self::KEY, EcommerceAbandonedCartBundle::PLUGIN_SLUG)
-			: new DataSubjectErasureResult(self::KEY, EcommerceAbandonedCartBundle::PLUGIN_SLUG, DataSubjectErasureOutcome::ERASED, $deleted);
+		return 0 === $deleted ?
+			DataSubjectErasureResult::noData(self::KEY, EcommerceAbandonedCartBundle::PLUGIN_SLUG) :
+			new DataSubjectErasureResult(self::KEY, EcommerceAbandonedCartBundle::PLUGIN_SLUG, DataSubjectErasureOutcome::ERASED, $deleted);
 	}
 
 	#[\Override]

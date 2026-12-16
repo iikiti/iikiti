@@ -11,9 +11,9 @@ use iikiti\CMS\Pipeline\Socket\PipelineSocketDefinition;
 final readonly class PipelineTriggerDescriptor
 {
 	/**
-	 * @param list<PipelineExecutionMode>   $executionModes
+	 * @param list<PipelineExecutionMode>    $executionModes
 	 * @param list<PipelineSocketDefinition> $outputSockets
-	 * @param array<string, mixed>          $configSchema
+	 * @param array<string, mixed>           $configSchema
 	 */
 	public function __construct(
 		public string $key,
@@ -46,8 +46,8 @@ final readonly class PipelineTriggerDescriptor
 			return true;
 		}
 
-		return in_array($mode, $this->executionModes, true)
-			|| in_array(PipelineExecutionMode::HYBRID, $this->executionModes, true);
+		return in_array($mode, $this->executionModes, true) ||
+			in_array(PipelineExecutionMode::HYBRID, $this->executionModes, true);
 	}
 
 	/** @return array<string, mixed> */

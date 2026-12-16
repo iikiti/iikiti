@@ -46,10 +46,10 @@ final readonly class ProcessConnectorInboundWebhookHandler
 		}
 		$binding = $this->bindings->find($message->bindingId);
 		if (
-			!$binding instanceof ConnectorBinding
-			|| !$binding->isEnabled()
-			|| $binding->getSiteId() !== $message->siteId
-			|| ConnectorBinding::DIRECTION_OUTBOUND === $binding->getDirection()
+			!$binding instanceof ConnectorBinding ||
+			!$binding->isEnabled() ||
+			$binding->getSiteId() !== $message->siteId ||
+			ConnectorBinding::DIRECTION_OUTBOUND === $binding->getDirection()
 		) {
 			return;
 		}

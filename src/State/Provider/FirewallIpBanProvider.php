@@ -11,8 +11,8 @@ use iikiti\CMS\ApiResource\FirewallIpBanResource;
 use iikiti\CMS\Entity\FirewallIpBan;
 use iikiti\CMS\Repository\FirewallIpBanRepository;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
-use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
+use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProviderInterface<FirewallIpBanResource> */

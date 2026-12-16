@@ -11,8 +11,8 @@ use iikiti\CMS\Entity\FirewallIpBan;
 use iikiti\CMS\Repository\FirewallIpBanRepository;
 use iikiti\CMS\Security\Firewall\Admin\FirewallSiteScope;
 use iikiti\CMS\Security\Firewall\Dos\FirewallAutoBanManager;
-use iikiti\CMS\Security\SudoModeGuard;
 use iikiti\CMS\Security\Firewall\FirewallAdminScopeGuard;
+use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 

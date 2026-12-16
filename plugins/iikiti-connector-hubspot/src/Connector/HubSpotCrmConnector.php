@@ -177,9 +177,9 @@ final readonly class HubSpotCrmConnector implements CrmSyncConnectorInterface
 		$processed = 0;
 		$updated = 0;
 		$skipped = 0;
-		$policy = is_string($binding->getConfigJson()['conflictPolicy'] ?? null)
-			? $binding->getConfigJson()['conflictPolicy']
-			: ConnectorConflictResolver::POLICY_NEWEST_WINS;
+		$policy = is_string($binding->getConfigJson()['conflictPolicy'] ?? null) ?
+			$binding->getConfigJson()['conflictPolicy'] :
+			ConnectorConflictResolver::POLICY_NEWEST_WINS;
 
 		foreach ($events as $item) {
 			if (!is_array($item) || !is_scalar($item['objectId'] ?? null)) {
@@ -197,9 +197,9 @@ final readonly class HubSpotCrmConnector implements CrmSyncConnectorInterface
 				++$skipped;
 				continue;
 			}
-			$remoteUpdated = is_numeric($item['occurredAt'] ?? null)
-				? new \DateTimeImmutable('@'.(int) ((int) $item['occurredAt'] / 1000))
-				: null;
+			$remoteUpdated = is_numeric($item['occurredAt'] ?? null) ?
+				new \DateTimeImmutable('@'.(int) ((int) $item['occurredAt'] / 1000)) :
+				null;
 			if (!$this->conflictResolver->shouldApplyRemoteUpdate($policy, $link->getLastSyncedAt(), $remoteUpdated)) {
 				++$skipped;
 				continue;
