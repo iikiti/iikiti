@@ -156,3 +156,6 @@ The following 8 tables in `plugins/consent-management/src/Entity/` are justified
 ## TranslationJob (`translationjob`)
 
 `iikiti\CMS\Entity\Object\TranslationJob` extends `DbObject` (STI discriminator `translationjob`, `SITE_SPECIFIC = true`) with nullable `translation_job_*` columns on `objects` (added in `Version20261210000000` with refreshed `object_lookup` view) and repository `TranslationJobRepository` extending `ObjectRepository`. See `docs/bulk-content-operations.md`.
+
+### Pipelines (`pipelines`, `pipeline_versions`, `pipeline_trigger_index`, `pipeline_bindings`, `pipeline_runs`, `pipeline_run_steps`)
+Standalone tables (`src/Entity/Pipeline/*`, `src/Query/Table/CoreTableProvider.php`, migration `Version20261215000000`) with the same architectural rationale as `workflow_definitions` / `workflow_instances`: composite and partial unique constraints per `site_id` (`(site_id, slug)`, `(site_id, definition_key)`, `(site_id, pipeline_id, idempotency_key)`) that cannot be enforced across partitioned `objects`, immutable versioned JSONB DAG snapshots, a fast B-tree `pipeline_trigger_index` lookup table, and high-volume operational run logs (`pipeline_runs`, `pipeline_run_steps`) requiring retention pruning and `TableExportPolicy::EXCLUDED`.

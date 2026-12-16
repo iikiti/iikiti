@@ -31,6 +31,11 @@ use iikiti\CMS\Entity\Role;
 use iikiti\CMS\Entity\SecretSiteKey;
 use iikiti\CMS\Entity\SettingsRevision;
 use iikiti\CMS\Entity\SettingsStateMeta;
+use iikiti\CMS\Entity\Pipeline\Pipeline;
+use iikiti\CMS\Entity\Pipeline\PipelineBinding;
+use iikiti\CMS\Entity\Pipeline\PipelineRun;
+use iikiti\CMS\Entity\Pipeline\PipelineRunStep;
+use iikiti\CMS\Entity\Pipeline\PipelineVersion;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinitionSiteAssignment;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinitionVersion;
@@ -190,6 +195,35 @@ final class CoreTableProvider implements TableProviderInterface
 			new TableDefinition(name: 'connected_account_sync_states', label: 'Connected Account Sync States', auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'outbound_channel_registrations', label: 'Outbound Channel Registrations', auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'outbound_channel_assignments', label: 'Outbound Channel Assignments', auditPolicy: TableAuditPolicy::DISABLED),
+
+			// Pipelines
+			new TableDefinition(name: 'pipelines', label: 'Pipelines', entityClass: Pipeline::class, exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id'),
+			new TableDefinition(name: 'pipeline_versions', label: 'Pipeline Versions', entityClass: PipelineVersion::class, exportPolicy: TableExportPolicy::EXCLUDED),
+			new TableDefinition(name: 'pipeline_trigger_index', label: 'Pipeline Trigger Index', primaryKeyColumns: ['site_id', 'trigger_key', 'pipeline_id'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id', auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'pipeline_bindings', label: 'Pipeline Bindings', entityClass: PipelineBinding::class, exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id'),
+			new TableDefinition(
+				name: 'pipeline_runs',
+				label: 'Pipeline Runs',
+				entityClass: PipelineRun::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'site_id', type: 'bigint'),
+					new TableColumnDefinition(name: 'trigger_payload_summary', type: 'json', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'pipeline_run_steps',
+				label: 'Pipeline Run Steps',
+				entityClass: PipelineRunStep::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'input_summary_json', type: 'json', sensitive: true),
+					new TableColumnDefinition(name: 'output_summary_json', type: 'json', sensitive: true),
+				],
+			),
 		];
 	}
 }

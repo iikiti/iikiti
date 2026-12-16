@@ -27,6 +27,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 			AdminMenuItem::create('Users', '/users', 'users', 100),
 			AdminMenuItem::create('User Groups', '/user-groups', 'users', 90),
 			AdminMenuItem::create('Roles & Permissions', '/roles', 'shield', 80),
+			AdminMenuItem::create('Pipelines', '/pipelines', 'git-branch', 85),
 			AdminMenuItem::create('Applications', '/applications', 'server', 70),
 			AdminMenuItem::create('Sites', '/sites', 'globe', 60),
 			AdminMenuItem::create('Assets', '/assets', 'image', 55),
@@ -85,6 +86,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 		return [
 			new AdminScreen(path: '/dashboard', title: 'Dashboard', type: 'custom', component: 'Dashboard', description: 'System overview and quick actions'),
 			new AdminScreen(path: '/connectors', title: 'Connectors', type: 'custom', component: 'Connectors', description: 'Manage native CRM, chat, and accounting connector bindings and sync logs'),
+			new AdminScreen(path: '/pipelines', title: 'Pipelines', type: 'custom', component: 'Pipelines', description: 'Visual node-graph pipelines for interactive flows, server automations, and browser scripts'),
 			new AdminScreen(path: '/users', title: 'Users', type: 'list', apiPath: '/admin/users', config: [
 				'columns' => [
 					['key' => 'id', 'label' => 'ID'],

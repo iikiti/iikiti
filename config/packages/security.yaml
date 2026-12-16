@@ -91,6 +91,8 @@ security:
         - { path: ^/api/auth/session-token$, roles: PUBLIC_ACCESS }
         - { path: ^/api/forms/public/, roles: PUBLIC_ACCESS }
         - { path: ^/api/forms/submit/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/pipelines/frontend-manifest$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/pipelines/interactive/, roles: PUBLIC_ACCESS }
         - { path: ^/api/forms/, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/scim/v2(?:/|$), roles: PUBLIC_ACCESS }
         - { path: ^/api/internal/, roles: PUBLIC_ACCESS }

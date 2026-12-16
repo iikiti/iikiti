@@ -77,6 +77,7 @@
 		OpsConsole: () => import('./routes/OpsConsole.svelte'),
 		SettingsCenter: () => import('./routes/SettingsCenter.svelte'),
 		Connectors: () => import('./routes/Connectors.svelte'),
+		Pipelines: () => import('./routes/Pipelines.svelte'),
 	};
 
 	// Match against the pathname only so dynamic-id screens (e.g.
@@ -248,7 +249,7 @@
 			}} />
 		{:else if CurrentComponent === GenericFormPage || CurrentComponent === GenericDetailPage}
 			<CurrentComponent {api} {debug} screen={currentScreen} id={currentId} />
-		{:else if currentScreen?.component === 'AuditLog' && CurrentComponent !== LoadingRoute}
+		{:else if (currentScreen?.component === 'AuditLog' || currentScreen?.component === 'Pipelines') && CurrentComponent !== LoadingRoute}
 			<CurrentComponent {api} {debug} {currentPath} id={currentId} />
 		{:else}
 			<CurrentComponent {api} {debug} screen={currentScreen} />

@@ -50,6 +50,7 @@ export { default as Tooltip } from './Tooltip.svelte';
 export { default as NotificationCenter } from './NotificationCenter.svelte';
 export { default as BatchProgress } from './BatchProgress.svelte';
 export { default as MediaPickerModal } from './MediaPickerModal.svelte';
+export { default as PipelineLinkCard } from './PipelineLinkCard.svelte';
 export {
 	normalizeMediaValue,
 	buildAssetMediaValue,

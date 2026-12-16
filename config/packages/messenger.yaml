@@ -48,6 +48,14 @@ messenger:
                 multiplier: 2
             cooldown_strategy:
                 enabled: true
+        pipelines_async:
+            dsn: 'doctrine://default?queue_name=pipelines_async'
+            sign: true
+            priority: 3
+            retry_strategy:
+                max_retries: 0
+            cooldown_strategy:
+                enabled: true
         cdn_purge:
             dsn: 'doctrine://default?queue_name=cdn_purge'
             sign: true
@@ -202,6 +210,7 @@ messenger:
         'iikiti\Extension\Communications\Message\ProcessDeliveryEventMessage': communications_webhooks
         'iikiti\CMS\Connectors\Message\DispatchConnectorOutboundMessage': connectors_sync
         'iikiti\CMS\Connectors\Message\ProcessConnectorInboundWebhookMessage': connectors_sync
+        'iikiti\CMS\Pipeline\Message\ExecutePipelineRunMessage': pipelines_async
     buses:
         messenger.bus.default:
             middleware:
@@ -268,6 +277,9 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             connectors_sync:
+                dsn: 'in-memory://'
+                sign: false
+            pipelines_async:
                 dsn: 'in-memory://'
                 sign: false
             failed:
