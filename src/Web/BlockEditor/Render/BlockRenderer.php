@@ -20,6 +20,7 @@ use iikiti\CMS\Web\BlockEditor\Reusable\SyncedComponentResolver;
 use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
 use iikiti\CMS\Web\BlockEditor\Schema\BlockSchemaRegistry;
 use iikiti\CMS\Web\DynamicVariable\DynamicVariableResolver;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Twig\Environment;
 
 /**
@@ -65,7 +66,12 @@ final class BlockRenderer
 	private array $activeSyncedComponentIds = [];
 	private int $syncedDepth = 0;
 	private readonly WidgetFragmentPlanner $fragmentPlanner;
+	/** @var list<BlockChildGateInterface> */
+	private readonly array $childGates;
 
+	/**
+	 * @param iterable<BlockChildGateInterface> $childGates
+	 */
 	public function __construct(
 		private readonly BlockTypeRegistry $registry,
 		private readonly Environment $twig,
@@ -80,8 +86,11 @@ final class BlockRenderer
 		private readonly ?RequestCacheTagCollector $requestCacheTags = null,
 		private readonly ?DynamicVariableResolver $dynamicVariables = null,
 		private readonly ?BlockSchemaRegistry $blockSchemas = null,
+		#[AutowireIterator('iikiti.cms.block_child_gate')]
+		iterable $childGates = [],
 	) {
-		$this->fragmentPlanner = $fragmentPlanner ?? new WidgetFragmentPlanner($registry, random_bytes(32));
+		$this->childGates = is_array($childGates) ? array_values($childGates) : iterator_to_array($childGates, false);
+		$this->fragmentPlanner = $fragmentPlanner ?? new WidgetFragmentPlanner($registry, random_bytes(32), $this->childGates);
 	}
 
 	/**
@@ -279,7 +288,27 @@ final class BlockRenderer
 			$content = $this->resolveDynamicVariablesInContent($content, $blockType, $context);
 		}
 
-		$childrenHtml = ($blockType->acceptsChildren && [] !== $childNodes && [] === $extraVars) ?
+		$renderChildren = $blockType->acceptsChildren && [] !== $childNodes && [] === $extraVars;
+		if (!$context->editorMode) {
+			$matchedGate = false;
+			$allAllowed = true;
+			foreach ($this->childGates as $gate) {
+				if (!$gate->supports($type)) {
+					continue;
+				}
+				$matchedGate = true;
+				if (!$gate->allowsChildren($node, $content, $context)) {
+					$allAllowed = false;
+					$renderChildren = false;
+					break;
+				}
+			}
+			if ($matchedGate) {
+				$extraVars['gate_allowed'] = $allAllowed;
+			}
+		}
+
+		$childrenHtml = $renderChildren ?
 			$this->renderNodesWithRules($childNodes, $context, $rules, $fragmentPlan, $path, $fragmentTargetPath) :
 			'';
 

@@ -6,18 +6,28 @@ namespace iikiti\CMS\Web\BlockEditor\Render;
 
 use iikiti\CMS\Web\BlockEditor\BlockType\BlockTypeRegistry;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /** Selects per-widget HTTP fragments without expanding query-row templates. */
 final class WidgetFragmentPlanner
 {
+	/** @var list<BlockChildGateInterface> */
+	private readonly array $childGates;
+
+	/**
+	 * @param iterable<BlockChildGateInterface> $childGates
+	 */
 	public function __construct(
 		private readonly BlockTypeRegistry $registry,
 		#[Autowire('%widget_fragment_hmac_key%')]
 		private readonly string $secret,
+		#[AutowireIterator('iikiti.cms.block_child_gate')]
+		iterable $childGates = [],
 	) {
 		if (32 !== strlen($secret)) {
 			throw new \InvalidArgumentException('The widget fragment HMAC key must contain exactly 32 bytes.');
 		}
+		$this->childGates = is_array($childGates) ? array_values($childGates) : iterator_to_array($childGates, false);
 	}
 
 	/**
@@ -113,9 +123,9 @@ final class WidgetFragmentPlanner
 				--$remaining;
 			}
 
-			// Query children are a per-row rendering context and cannot be safely
-			// resolved by an independent fragment request.
-			if (!$blockType->acceptsChildren || 'query' === $type) {
+			// Query children (per-row context) and gated container children (e.g.
+			// paywalls) cannot be safely resolved by an independent fragment request.
+			if (!$blockType->acceptsChildren || 'query' === $type || $this->isChildGated($type)) {
 				continue;
 			}
 
@@ -139,6 +149,17 @@ final class WidgetFragmentPlanner
 				);
 			}
 		}
+	}
+
+	private function isChildGated(string $type): bool
+	{
+		foreach ($this->childGates as $gate) {
+			if ($gate->supports($type)) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

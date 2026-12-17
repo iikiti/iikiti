@@ -1,0 +1,16 @@
+{% if render_cache is defined and render_cache is not null %}
+	{% do render_cache.markUncacheable('customer_portal') %}
+{% endif %}
+{% set rawLayout = content.layout|default('tabs') %}
+{% set safeLayout = rawLayout in ['tabs', 'sidebar', 'stacked'] ? rawLayout : 'tabs' %}
+{% set headingTag = (content.headingLevel|default('h2')) == 'h1' ? 'h1' : 'h2' %}
+<div class="iikiti-portal-hub iikiti-portal-hub--{{ safeLayout }}" data-iikiti-portal="hub" data-iikiti-portal-layout="{{ safeLayout }}">
+	{% if content.heading|default('') %}
+		<header class="iikiti-portal-hub__header">
+			<{{ headingTag }} class="iikiti-portal-hub__title">{{ content.heading }}</{{ headingTag }}>
+		</header>
+	{% endif %}
+	<div class="iikiti-portal-hub__body" data-portal-hub-body>
+		{{ children_html|raw }}
+	</div>
+</div>

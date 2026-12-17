@@ -1,0 +1,26 @@
+{% if render_cache is defined and render_cache is not null %}
+	{% do render_cache.markUncacheable('customer_portal_paywall') %}
+{% endif %}
+{% if editor_mode %}
+	<div class="iikiti-portal-paywall iikiti-portal-paywall--editor">
+		<div class="iikiti-portal-badge">Gated Content ({{ content.gateMode|default('subscription')|replace({'_': ' '}) }})</div>
+		{{ children_html|raw }}
+	</div>
+{% elseif gate_allowed is defined and gate_allowed %}
+	<div class="iikiti-portal-paywall iikiti-portal-paywall--unlocked">
+		{{ children_html|raw }}
+	</div>
+{% else %}
+	{% set rawCta = content.ctaUrl|default('/pricing')|trim %}
+	{% set safeCta = (rawCta starts with '/' and not (rawCta starts with '//') and not (rawCta starts with '/\\')) ? rawCta : '/pricing' %}
+	{% set rawLogin = content.loginUrl|default('/login')|trim %}
+	{% set safeLogin = (rawLogin starts with '/' and not (rawLogin starts with '//') and not (rawLogin starts with '/\\')) ? rawLogin : '/login' %}
+	<section class="iikiti-portal-card iikiti-portal-paywall iikiti-portal-paywall--locked" aria-labelledby="iikiti-paywall-heading-{{ block.id|default('gate') }}">
+		<h2 id="iikiti-paywall-heading-{{ block.id|default('gate') }}" class="iikiti-portal-card__title">{{ content.teaserTitle|default('Members-Only Content') }}</h2>
+		<p class="iikiti-portal-card__body">{{ content.teaserBody|default('Subscribe or sign in to unlock this content.') }}</p>
+		<div class="iikiti-portal-actions">
+			<a class="iikiti-portal-btn iikiti-portal-btn--primary" href="{{ safeCta }}">{{ content.ctaLabel|default('View Plans') }}</a>
+			<a class="iikiti-portal-btn iikiti-portal-btn--secondary" href="{{ safeLogin }}">{{ content.loginLabel|default('Sign In') }}</a>
+		</div>
+	</section>
+{% endif %}

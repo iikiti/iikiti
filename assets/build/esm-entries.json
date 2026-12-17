@@ -219,5 +219,10 @@
 		"entry": "./plugins/iikiti-experiments/assets/frontend/experiments-runtime.ts",
 		"outputPath": "plugins/iikiti-experiments/public/dist",
 		"filename": "experiments-runtime.js"
+	},
+	{
+		"entry": "./plugins/iikiti-customer-portal/assets/portal/index.ts",
+		"outputPath": "plugins/iikiti-customer-portal/public/dist",
+		"filename": "portal.js"
 	}
 ]

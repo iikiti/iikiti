@@ -95,6 +95,21 @@ class Subscription
 		return $this->planId;
 	}
 
+	public function setPlanId(int $planId): self
+	{
+		$this->planId = $planId;
+
+		return $this;
+	}
+
+	public function setCurrentPeriod(\DateTimeImmutable $start, \DateTimeImmutable $end): self
+	{
+		$this->currentPeriodStart = $start;
+		$this->currentPeriodEnd = $end;
+
+		return $this;
+	}
+
 	public function getGatewayCode(): string
 	{
 		return $this->gatewayCode;

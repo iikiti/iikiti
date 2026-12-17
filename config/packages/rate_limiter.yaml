@@ -198,3 +198,15 @@ rate_limiter:
             interval: '1 minute'
             cache_pool: cache.app
             lock_factory: lock.rate_limiter.factory
+        user_profile_write:
+            policy: sliding_window
+            limit: 15
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        mfa_manage:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory

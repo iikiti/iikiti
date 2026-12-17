@@ -1,0 +1,237 @@
+{% if data.unavailable|default(false) %}
+	{# Gracefully omit sections whose companion plugin is inactive for this site. #}
+{% else %}
+<section class="iikiti-portal-card" data-iikiti-portal-section="{{ section }}" aria-labelledby="iikiti-portal-{{ section }}-heading">
+	<header class="iikiti-portal-card__header">
+		<h2 id="iikiti-portal-{{ section }}-heading" class="iikiti-portal-card__title">{{ params.heading|default(section|capitalize) }}</h2>
+	</header>
+	<div class="iikiti-portal-status" role="status" aria-live="polite" aria-atomic="true" data-portal-status></div>
+
+	{% if section == 'orders' %}
+		{% if data.orders|default([])|length > 0 %}
+			<ul class="iikiti-portal-list" data-portal-orders-list>
+				{% for order in data.orders %}
+					<li class="iikiti-portal-list__item" data-order-number="{{ order.orderNumber }}">
+						<div class="iikiti-portal-row">
+							<strong>{{ order.orderNumber }}</strong>
+							<span class="iikiti-portal-badge" data-order-state>{{ order.state|replace({'_': ' '}) }}</span>
+							<span>{{ order.currencyCode }} {{ (order.totalMinor / 100)|number_format(2) }}</span>
+						</div>
+						<div class="iikiti-portal-actions">
+							{% if params.showInvoices|default(true) %}
+								<button type="button" class="iikiti-portal-btn iikiti-portal-btn--secondary" data-portal-action="download-invoice" data-order-number="{{ order.orderNumber }}" aria-label="Download invoice for order {{ order.orderNumber }}">Download Invoice</button>
+							{% endif %}
+							{% if params.allowSelfCancel|default(true) and order.state in ['awaiting_payment', 'payment_failed', 'paid'] %}
+								<button type="button" class="iikiti-portal-btn iikiti-portal-btn--danger" data-portal-action="cancel-order" data-order-number="{{ order.orderNumber }}" aria-label="Cancel order {{ order.orderNumber }}">Cancel Order</button>
+							{% endif %}
+						</div>
+						<details class="iikiti-portal-details" data-portal-order-details="{{ order.orderNumber }}">
+							<summary>Order details</summary>
+							<div class="iikiti-portal-details__body" data-order-detail-body>Loading details...</div>
+						</details>
+					</li>
+				{% endfor %}
+			</ul>
+		{% else %}
+			<p class="iikiti-portal-empty">You have not placed any orders yet.</p>
+		{% endif %}
+
+		{% if params.showDownloads|default(true) and data.downloads|default([])|length > 0 %}
+			<h3 class="iikiti-portal-subtitle">Digital Downloads</h3>
+			<ul class="iikiti-portal-list">
+				{% for dl in data.downloads %}
+					<li class="iikiti-portal-list__item">
+						<div class="iikiti-portal-row">
+							<strong>{{ dl.title }}</strong>
+							<span>Order {{ dl.orderNumber }} — {{ dl.remainingDownloads }} remaining</span>
+						</div>
+						<div class="iikiti-portal-actions">
+							<button type="button" class="iikiti-portal-btn iikiti-portal-btn--primary" data-portal-action="download-entitlement" data-entitlement-id="{{ dl.id }}" aria-label="Download {{ dl.title }}" {% if dl.remainingDownloads <= 0 %}disabled{% endif %}>Download</button>
+						</div>
+					</li>
+				{% endfor %}
+			</ul>
+		{% endif %}
+
+	{% elseif section == 'returns' %}
+		{% if params.policyNotice|default('') %}
+			<p class="iikiti-portal-muted">{{ params.policyNotice }}</p>
+		{% endif %}
+		<form class="iikiti-portal-form" data-portal-form="create-return">
+			<label class="iikiti-portal-field">
+				<span>Order Number</span>
+				<input type="text" name="orderNumber" required maxlength="64" placeholder="ORD-...">
+			</label>
+			<label class="iikiti-portal-field">
+				<span>Reason for Return</span>
+				<textarea name="reason" required minlength="10" maxlength="2000" rows="3"></textarea>
+			</label>
+			<button type="submit" class="iikiti-portal-btn iikiti-portal-btn--primary">Submit Return Request</button>
+		</form>
+		{% if data.returns|default([])|length > 0 %}
+			<ul class="iikiti-portal-list" data-portal-returns-list>
+				{% for rma in data.returns %}
+					<li class="iikiti-portal-list__item">
+						<strong>{{ rma.orderNumber }}</strong>
+						<span class="iikiti-portal-badge">{{ rma.state|replace({'_': ' '}) }}</span>
+						<p class="iikiti-portal-card__body">{{ rma.reason }}</p>
+					</li>
+				{% endfor %}
+			</ul>
+		{% endif %}
+
+	{% elseif section == 'subscriptions' %}
+		{% if data.subscriptions|default([])|length > 0 %}
+			<ul class="iikiti-portal-list" data-portal-subscriptions-list>
+				{% for sub in data.subscriptions %}
+					<li class="iikiti-portal-list__item" data-subscription-id="{{ sub.id }}">
+						<div class="iikiti-portal-row">
+							<strong>Subscription #{{ sub.id }}</strong>
+							<span class="iikiti-portal-badge" data-sub-state>{{ sub.state|replace({'_': ' '}) }}</span>
+							{% if sub.cancelAtPeriodEnd %}
+								<span class="iikiti-portal-badge">Cancels at period end</span>
+							{% endif %}
+							{% if sub.plan is not null %}
+								<span>{{ sub.plan.currencyCode }} {{ (sub.plan.priceMinor / 100)|number_format(2) }} / {{ sub.plan.intervalCount }} {{ sub.plan.intervalUnit }}</span>
+							{% endif %}
+						</div>
+						<div class="iikiti-portal-actions">
+							{% if params.allowPause|default(true) and sub.allowedActions.pause %}
+								<button type="button" class="iikiti-portal-btn iikiti-portal-btn--secondary" data-portal-action="sub-pause" data-subscription-id="{{ sub.id }}" aria-label="Pause subscription #{{ sub.id }}">Pause</button>
+							{% endif %}
+							{% if params.allowPause|default(true) and sub.allowedActions.resume %}
+								<button type="button" class="iikiti-portal-btn iikiti-portal-btn--primary" data-portal-action="sub-resume" data-subscription-id="{{ sub.id }}" aria-label="Resume subscription #{{ sub.id }}">Resume</button>
+							{% endif %}
+							{% if params.allowCancel|default(true) and sub.allowedActions.cancel and not sub.cancelAtPeriodEnd %}
+								{% set cancelImmediate = sub.state in ['paused', 'past_due'] %}
+								<button type="button" class="iikiti-portal-btn iikiti-portal-btn--danger" data-portal-action="sub-cancel" data-subscription-id="{{ sub.id }}" data-cancel-immediate="{{ cancelImmediate ? '1' : '0' }}" aria-label="Cancel subscription #{{ sub.id }}">Cancel</button>
+							{% endif %}
+						</div>
+						{% if params.allowPlanChange|default(true) and sub.allowedActions.changePlan and data.availablePlans|default([])|length > 1 %}
+							<div class="iikiti-portal-plan-change" data-plan-change-box="{{ sub.id }}">
+								<label class="iikiti-portal-field">
+									<span>Change Plan</span>
+									<select data-plan-select="{{ sub.id }}">
+										{% for plan in data.availablePlans %}
+											{% if plan.id != sub.planId %}
+												<option value="{{ plan.id }}">Plan #{{ plan.id }} — {{ plan.currencyCode }} {{ (plan.priceMinor / 100)|number_format(2) }} / {{ plan.intervalCount }} {{ plan.intervalUnit }}</option>
+											{% endif %}
+										{% endfor %}
+									</select>
+								</label>
+								<div class="iikiti-portal-actions">
+									<button type="button" class="iikiti-portal-btn iikiti-portal-btn--secondary" data-portal-action="sub-proration-preview" data-subscription-id="{{ sub.id }}">Preview Proration</button>
+									<button type="button" class="iikiti-portal-btn iikiti-portal-btn--primary" data-portal-action="sub-change-plan" data-subscription-id="{{ sub.id }}">Change Plan</button>
+								</div>
+								<div class="iikiti-portal-muted" aria-live="polite" data-proration-output="{{ sub.id }}"></div>
+							</div>
+						{% endif %}
+					</li>
+				{% endfor %}
+			</ul>
+		{% else %}
+			<p class="iikiti-portal-empty">No active subscriptions.</p>
+		{% endif %}
+
+	{% elseif section == 'addresses' %}
+		<form class="iikiti-portal-form" data-portal-form="create-address">
+			<div class="iikiti-portal-grid">
+				<label class="iikiti-portal-field"><span>Recipient Name</span><input type="text" name="recipientName" required maxlength="191" autocomplete="name"></label>
+				<label class="iikiti-portal-field"><span>Label (optional)</span><input type="text" name="label" maxlength="64" placeholder="Home / Work"></label>
+				<label class="iikiti-portal-field"><span>Company (optional)</span><input type="text" name="company" maxlength="191" autocomplete="organization"></label>
+				<label class="iikiti-portal-field"><span>Phone (optional)</span><input type="tel" name="phone" maxlength="32" autocomplete="tel"></label>
+				<label class="iikiti-portal-field"><span>Address Line 1</span><input type="text" name="line1" required maxlength="191" autocomplete="address-line1"></label>
+				<label class="iikiti-portal-field"><span>Address Line 2</span><input type="text" name="line2" maxlength="191" autocomplete="address-line2"></label>
+				<label class="iikiti-portal-field"><span>City</span><input type="text" name="city" required maxlength="128" autocomplete="address-level2"></label>
+				<label class="iikiti-portal-field"><span>State / Region</span><input type="text" name="region" maxlength="128" autocomplete="address-level1"></label>
+				<label class="iikiti-portal-field"><span>Postal Code</span><input type="text" name="postalCode" required maxlength="32" autocomplete="postal-code"></label>
+				<label class="iikiti-portal-field"><span>Country (ISO-2)</span><input type="text" name="countryCode" required minlength="2" maxlength="2" pattern="[A-Za-z]{2}" placeholder="US" autocomplete="country"></label>
+			</div>
+			<div class="iikiti-portal-row">
+				<label><input type="checkbox" name="isDefaultShipping" value="true"> Default shipping</label>
+				<label><input type="checkbox" name="isDefaultBilling" value="true"> Default billing</label>
+			</div>
+			<button type="submit" class="iikiti-portal-btn iikiti-portal-btn--primary">Save Address</button>
+		</form>
+		{% if data.addresses|default([])|length > 0 %}
+			<ul class="iikiti-portal-list" data-portal-addresses-list>
+				{% for addr in data.addresses %}
+					<li class="iikiti-portal-list__item" data-address-id="{{ addr.id }}">
+						<div class="iikiti-portal-row">
+							<strong>{{ addr.recipientName }}{% if addr.label %} ({{ addr.label }}){% endif %}</strong>
+							{% if addr.isDefaultShipping %}<span class="iikiti-portal-badge">Default Shipping</span>{% endif %}
+							{% if addr.isDefaultBilling %}<span class="iikiti-portal-badge">Default Billing</span>{% endif %}
+							<span>{{ addr.line1 }}, {{ addr.city }} {{ addr.postalCode }}, {{ addr.countryCode }}</span>
+						</div>
+						<div class="iikiti-portal-actions">
+							{% if not addr.isDefaultShipping %}
+								<button type="button" class="iikiti-portal-btn iikiti-portal-btn--secondary" data-portal-action="set-default-shipping" data-address-id="{{ addr.id }}" aria-label="Set {{ addr.recipientName }} as default shipping">Set Default Shipping</button>
+							{% endif %}
+							<button type="button" class="iikiti-portal-btn iikiti-portal-btn--danger" data-portal-action="delete-address" data-address-id="{{ addr.id }}" aria-label="Delete address for {{ addr.recipientName }}">Delete</button>
+						</div>
+					</li>
+				{% endfor %}
+			</ul>
+		{% endif %}
+
+	{% elseif section == 'profile' %}
+		<form class="iikiti-portal-form" data-portal-form="update-profile">
+			<label class="iikiti-portal-field">
+				<span>Primary Email</span>
+				<input type="email" name="email" value="{{ data.email|default('') }}" required maxlength="191" autocomplete="email">
+			</label>
+			{% if params.allowLocaleEdit|default(true) %}
+				<label class="iikiti-portal-field">
+					<span>Preferred Locale (BCP 47)</span>
+					<input type="text" name="locale" value="{{ data.locale|default('') }}" placeholder="en-US">
+				</label>
+			{% endif %}
+			{% if params.allowTimeZoneEdit|default(true) %}
+				<label class="iikiti-portal-field">
+					<span>Time Zone (IANA)</span>
+					<input type="text" name="timeZone" value="{{ data.timeZone|default('') }}" placeholder="America/New_York">
+				</label>
+			{% endif %}
+			<button type="submit" class="iikiti-portal-btn iikiti-portal-btn--primary">Save Preferences</button>
+		</form>
+
+	{% elseif section == 'security' %}
+		<div class="iikiti-portal-security-grid">
+			{% if params.showPasskeys|default(true) and capabilities.mfaWebauthn %}
+				<div class="iikiti-portal-subcard" data-portal-security="passkeys">
+					<h3>Passkeys & Security Keys</h3>
+					<p class="iikiti-portal-muted">Sign in securely with Face ID, Touch ID, Windows Hello, or a hardware key.</p>
+					<ul class="iikiti-portal-list" data-passkeys-list></ul>
+					<button type="button" class="iikiti-portal-btn iikiti-portal-btn--primary" data-portal-action="register-passkey">Add Passkey</button>
+				</div>
+			{% endif %}
+			{% if params.showTotp|default(true) and capabilities.mfaTotp %}
+				<div class="iikiti-portal-subcard" data-portal-security="totp">
+					<h3>Authenticator App (TOTP)</h3>
+					<div class="iikiti-portal-actions">
+						<button type="button" class="iikiti-portal-btn iikiti-portal-btn--secondary" data-portal-action="totp-start">Set Up Authenticator</button>
+						<button type="button" class="iikiti-portal-btn iikiti-portal-btn--danger" data-portal-action="totp-disable">Disable TOTP</button>
+					</div>
+					<div data-totp-enroll-box hidden></div>
+				</div>
+			{% endif %}
+			{% if params.showEmailMfa|default(true) and capabilities.mfaEmail %}
+				<div class="iikiti-portal-subcard" data-portal-security="email-mfa">
+					<h3>Email Verification Codes</h3>
+					<div class="iikiti-portal-actions">
+						<button type="button" class="iikiti-portal-btn iikiti-portal-btn--secondary" data-portal-action="email-mfa-enable">Enable Email MFA</button>
+						<button type="button" class="iikiti-portal-btn iikiti-portal-btn--danger" data-portal-action="email-mfa-disable">Disable Email MFA</button>
+					</div>
+				</div>
+			{% endif %}
+			{% if params.showBackupCodes|default(true) and capabilities.mfaBackupCodes %}
+				<div class="iikiti-portal-subcard" data-portal-security="backup-codes">
+					<h3>Backup Recovery Codes</h3>
+					<button type="button" class="iikiti-portal-btn iikiti-portal-btn--secondary" data-portal-action="backup-codes-regenerate">Generate New Backup Codes</button>
+					<div data-backup-codes-output hidden></div>
+				</div>
+			{% endif %}
+		</div>
+	{% endif %}
+</section>
+{% endif %}

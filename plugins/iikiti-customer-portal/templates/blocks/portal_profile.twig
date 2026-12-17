@@ -1,0 +1,16 @@
+{% if render_cache is defined and render_cache is not null %}
+	{% do render_cache.markUncacheable('customer_portal') %}
+{% endif %}
+{% if editor_mode %}
+	<div class="iikiti-portal-card iikiti-portal-editor-preview">
+		<h2>{{ content.heading|default('Profile & Preferences') }}</h2>
+		<p>Account email, preferred locale, and timezone preview.</p>
+	</div>
+{% else %}
+	{{ iikiti_fragment('iikiti-customer-portal.section', {
+		section: 'profile',
+		heading: content.heading|default('Profile & Preferences'),
+		allowLocaleEdit: content.allowLocaleEdit|default(true),
+		allowTimeZoneEdit: content.allowTimeZoneEdit|default(true)
+	}, { delivery: 'server' }) }}
+{% endif %}

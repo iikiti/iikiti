@@ -1,0 +1,18 @@
+{% if render_cache is defined and render_cache is not null %}
+	{% do render_cache.markUncacheable('customer_portal') %}
+{% endif %}
+{% if editor_mode %}
+	<div class="iikiti-portal-card iikiti-portal-editor-preview">
+		<h2>{{ content.heading|default('Security & Sign-In') }}</h2>
+		<p>Passkeys (WebAuthn), Authenticator App (TOTP), Email MFA, and Backup Codes preview.</p>
+	</div>
+{% else %}
+	{{ iikiti_fragment('iikiti-customer-portal.section', {
+		section: 'security',
+		heading: content.heading|default('Security & Sign-In'),
+		showPasskeys: content.showPasskeys|default(true),
+		showTotp: content.showTotp|default(true),
+		showEmailMfa: content.showEmailMfa|default(true),
+		showBackupCodes: content.showBackupCodes|default(true)
+	}, { delivery: 'server' }) }}
+{% endif %}

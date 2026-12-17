@@ -1,0 +1,9 @@
+{% set rawLogin = login_url|default('/login')|trim %}
+{% set safeLogin = (rawLogin starts with '/' and not (rawLogin starts with '//') and not (rawLogin starts with '/\\')) ? rawLogin : '/login' %}
+<section class="iikiti-portal-card iikiti-portal-signin" aria-labelledby="iikiti-portal-signin-heading">
+	<h2 id="iikiti-portal-signin-heading" class="iikiti-portal-card__title">{{ heading }}</h2>
+	<p class="iikiti-portal-card__body">Please sign in to access your account.</p>
+	<div class="iikiti-portal-actions">
+		<a class="iikiti-portal-btn iikiti-portal-btn--primary" href="{{ safeLogin }}">Sign In</a>
+	</div>
+</section>

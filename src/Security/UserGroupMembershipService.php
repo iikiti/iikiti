@@ -20,7 +20,8 @@ class UserGroupMembershipService implements ResetInterface
 	public const string SOURCE_MANUAL = 'manual';
 	public const string SOURCE_SSO_PREFIX = 'sso:';
 	public const string SOURCE_SCIM_PREFIX = 'scim:';
-	private const string SOURCE_KEY_PATTERN = '/^(manual|sso:\d+|scim:\d+)$/';
+	public const string SOURCE_SUBSCRIPTION_PREFIX = 'subscription:';
+	private const string SOURCE_KEY_PATTERN = '/^(manual|sso:\d+|scim:\d+|subscription:\d+)$/';
 
 	/** @var array<int, list<int>> */
 	private array $userGroupsCache = [];
@@ -40,6 +41,11 @@ class UserGroupMembershipService implements ResetInterface
 	public static function scimSourceKey(int $clientId): string
 	{
 		return self::SOURCE_SCIM_PREFIX.$clientId;
+	}
+
+	public static function subscriptionSourceKey(int $siteId): string
+	{
+		return self::SOURCE_SUBSCRIPTION_PREFIX.$siteId;
 	}
 
 	public static function assertValidSourceKey(string $sourceKey): void

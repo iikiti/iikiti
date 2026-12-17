@@ -112,6 +112,7 @@ final readonly class EcommerceCheckoutDataSubjectContributor implements DataSubj
 		}
 
 		$carts = [];
+		$addresses = [];
 		if ($subject->hasUserId()) {
 			$cartsTable = $this->tableNames->resolve('ecommerce_carts');
 			$cWhere = 'user_id = :uid';
@@ -124,9 +125,14 @@ final readonly class EcommerceCheckoutDataSubjectContributor implements DataSubj
 				sprintf('SELECT id, site_id, currency_code, expires_at, updated_at FROM %s WHERE %s ORDER BY id DESC LIMIT 100', $cartsTable, $cWhere),
 				$cParams,
 			);
+			$addrTable = $this->tableNames->resolve('ecommerce_customer_addresses');
+			$addresses = $this->connection->fetchAllAssociative(
+				sprintf('SELECT id, site_id, label, recipient_name, company, line1, line2, city, region, postal_code, country_code, phone, is_default_shipping, is_default_billing, created_at FROM %s WHERE %s ORDER BY id DESC LIMIT 100', $addrTable, $cWhere),
+				$cParams,
+			);
 		}
 
-		$total = \count($orders) + \count($returns) + \count($carts);
+		$total = \count($orders) + \count($returns) + \count($carts) + \count($addresses);
 
 		return new DataSubjectExportResult(
 			contributorKey: self::KEY,
@@ -135,6 +141,7 @@ final readonly class EcommerceCheckoutDataSubjectContributor implements DataSubj
 				'orders' => $orders,
 				'return_requests' => $returns,
 				'carts' => $carts,
+				'customer_addresses' => $addresses,
 			],
 			recordCount: $total,
 		);
@@ -164,6 +171,9 @@ final readonly class EcommerceCheckoutDataSubjectContributor implements DataSubj
 
 			$entTable = $this->tableNames->resolve('ecommerce_digital_entitlements');
 			$affected += (int) $this->connection->executeStatement(sprintf('UPDATE %s SET user_id = NULL WHERE %s', $entTable, $cWhere), $cParams);
+
+			$addrTable = $this->tableNames->resolve('ecommerce_customer_addresses');
+			$affected += (int) $this->connection->executeStatement(sprintf('DELETE FROM %s WHERE %s', $addrTable, $cWhere), $cParams);
 		}
 
 		$ordersTable = $this->tableNames->resolve('ecommerce_orders');

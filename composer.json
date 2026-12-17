@@ -188,6 +188,7 @@
             "iikiti\\Extension\\EcommercePayPal\\": "plugins/iikiti-ecommerce-paypal/src/",
             "iikiti\\Extension\\EcommerceAdyen\\": "plugins/iikiti-ecommerce-adyen/src/",
             "iikiti\\Extension\\EcommerceSquare\\": "plugins/iikiti-ecommerce-square/src/",
+            "iikiti\\Extension\\CustomerPortal\\": "plugins/iikiti-customer-portal/src/",
             "iikiti\\Extension\\PrivacyDsar\\": "plugins/iikiti-privacy-dsar/src/",
             "iikiti\\Extension\\PrivacyDsar\\Migrations\\": "plugins/iikiti-privacy-dsar/migrations/",
             "iikiti\\Extension\\Experiments\\": "plugins/iikiti-experiments/src/",

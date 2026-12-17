@@ -1,0 +1,18 @@
+{% if render_cache is defined and render_cache is not null %}
+	{% do render_cache.markUncacheable('customer_portal') %}
+{% endif %}
+{% if editor_mode %}
+	<div class="iikiti-portal-card iikiti-portal-editor-preview">
+		<h2>{{ content.heading|default('Orders & Downloads') }}</h2>
+		<p>Customer order history, invoices, and digital downloads preview.</p>
+	</div>
+{% else %}
+	{{ iikiti_fragment('iikiti-customer-portal.section', {
+		section: 'orders',
+		heading: content.heading|default('Orders & Downloads'),
+		pageSize: content.pageSize|default(10),
+		showInvoices: content.showInvoices|default(true),
+		showDownloads: content.showDownloads|default(true),
+		allowSelfCancel: content.allowSelfCancel|default(true)
+	}, { delivery: 'server' }) }}
+{% endif %}

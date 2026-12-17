@@ -1,0 +1,15 @@
+{% if render_cache is defined and render_cache is not null %}
+	{% do render_cache.markUncacheable('customer_portal') %}
+{% endif %}
+{% if editor_mode %}
+	<div class="iikiti-portal-card iikiti-portal-editor-preview">
+		<h2>{{ content.heading|default('Saved Addresses') }}</h2>
+		<p>Customer shipping and billing address book preview.</p>
+	</div>
+{% else %}
+	{{ iikiti_fragment('iikiti-customer-portal.section', {
+		section: 'addresses',
+		heading: content.heading|default('Saved Addresses'),
+		enableAutocomplete: content.enableAutocomplete|default(true)
+	}, { delivery: 'server' }) }}
+{% endif %}

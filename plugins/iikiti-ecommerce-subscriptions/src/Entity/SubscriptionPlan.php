@@ -106,4 +106,14 @@ class SubscriptionPlan
 	{
 		return $this->enabled;
 	}
+
+	public function getTrialDays(): int
+	{
+		return $this->trialDays;
+	}
+
+	public function getUsageAggregation(): string
+	{
+		return $this->usageAggregation;
+	}
 }

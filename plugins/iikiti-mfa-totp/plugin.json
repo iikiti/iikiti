@@ -10,5 +10,9 @@
   "description": "Authenticator app (RFC 6238 TOTP) multi-factor authentication provider.",
   "authors": [{ "name": "iikiti" }],
   "license": "MIT",
-  "edition": "standard"
+  "edition": "standard",
+  "capabilities": {
+    "services": true,
+    "routes": true
+  }
 }
