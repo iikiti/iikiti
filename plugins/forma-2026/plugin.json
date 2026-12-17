@@ -7,5 +7,7 @@
   "iikiti_version": "^1.0",
   "activation_mode": "default_on",
   "scope": "site",
+  "kind": "theme",
+  "category": "theme",
   "description": "The accessible default site theme for iikiti."
 }

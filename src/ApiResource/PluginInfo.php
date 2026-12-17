@@ -32,10 +32,18 @@ use iikiti\CMS\State\Provider\PluginProvider;
 class PluginInfo
 {
 	/**
-	 * @param list<string>        $activeSites
-	 * @param array<string,mixed> $capabilities
-	 * @param list<string>        $actions
-	 * @param list<string>        $actionConflicts
+	 * @param list<string>                                                                      $activeSites
+	 * @param array<string,mixed>                                                               $capabilities
+	 * @param list<string>                                                                      $actions
+	 * @param list<string>                                                                      $actionConflicts
+	 * @param list<string>                                                                      $tags
+	 * @param array<string,mixed>                                                               $privacy
+	 * @param array<string,array<string,mixed>>                                                 $permissions
+	 * @param list<array{type: string, name: string, destination: string, description: string}> $outboundChannels
+	 * @param list<string>                                                                      $auditActions
+	 * @param array<string,string>                                                              $dependencies
+	 * @param array<string,string>                                                              $composerRequire
+	 * @param array<string,string>                                                              $npmRequire
 	 */
 	public function __construct(
 		public string $slug = '',
@@ -56,6 +64,18 @@ class PluginInfo
 		public bool $removable = true,
 		public string $activationMode = 'opt_in',
 		public string $scope = 'site',
+		public string $kind = 'plugin',
+		public string $category = '',
+		public array $tags = [],
+		public array $privacy = [],
+		public array $permissions = [],
+		public array $outboundChannels = [],
+		public array $auditActions = [],
+		public array $dependencies = [],
+		public array $composerRequire = [],
+		public array $npmRequire = [],
+		public ?string $signedBy = null,
+		public ?string $installedAt = null,
 	) {
 	}
 }

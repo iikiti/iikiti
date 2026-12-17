@@ -94,6 +94,163 @@ class PluginDownloader
 	}
 
 	/**
+	 * Fetch a catalog page of plugins and themes from the configured store.
+	 *
+	 * @param array<string, scalar|null> $filters
+	 *
+	 * @return array{items: list<array<string, mixed>>, total: int, categories: list<string>}
+	 *
+	 * @throws PluginException
+	 */
+	public function fetchCatalog(array $filters = [], ?string $storeUrl = null): array
+	{
+		$source = $this->resolveSource($storeUrl);
+		$baseUrl = $this->resolveBaseStoreUrl($storeUrl);
+
+		$query = [];
+		foreach (['q', 'kind', 'category', 'edition', 'sort', 'page', 'per_page'] as $key) {
+			if (isset($filters[$key]) && '' !== trim((string) $filters[$key])) {
+				$query[$key] = trim((string) $filters[$key]);
+			}
+		}
+
+		$url = $baseUrl.self::API_PREFIX.([] !== $query ? '?'.http_build_query($query) : '');
+		$client = $this->createOutboundHttpClient();
+
+		try {
+			$response = $client->request('GET', $url, [
+				'timeout' => $this->timeout,
+				'max_redirects' => 0,
+				'headers' => ['Accept' => 'application/json'],
+			]);
+
+			$status = $response->getStatusCode();
+			if ($status < 200 || $status >= 300) {
+				throw new PluginException(sprintf('Plugin store catalog returned HTTP %d.', $status));
+			}
+
+			$data = $response->toArray(false);
+		} catch (PluginException $exception) {
+			throw $exception;
+		} catch (\Throwable $exception) {
+			throw new PluginException(sprintf('Could not reach the plugin store catalog: %s', $exception->getMessage()), 0, $exception);
+		}
+
+		$rawItems = is_array($data['items'] ?? null) ? $data['items'] : (array_is_list($data) ? $data : []);
+		$items = [];
+		foreach ($rawItems as $raw) {
+			if (!is_array($raw) || !is_string($raw['slug'] ?? null) || '' === trim($raw['slug'])) {
+				continue;
+			}
+			$items[] = $this->normalizeCatalogItem($raw, $source);
+		}
+
+		$categories = [];
+		if (is_array($data['categories'] ?? null)) {
+			foreach ($data['categories'] as $cat) {
+				if (is_string($cat) && '' !== trim($cat)) {
+					$categories[] = strtolower(trim($cat));
+				}
+			}
+		}
+
+		return [
+			'items' => $items,
+			'total' => is_int($data['total'] ?? null) ? $data['total'] : count($items),
+			'categories' => array_values(array_unique($categories)),
+		];
+	}
+
+	/**
+	 * @param array<string, mixed> $raw
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function normalizeCatalogItem(array $raw, PluginSource $source): array
+	{
+		$slug = trim($raw['slug']);
+		$kind = in_array($raw['kind'] ?? null, [PluginManifest::KIND_PLUGIN, PluginManifest::KIND_THEME], true) ?
+			$raw['kind'] :
+			PluginManifest::KIND_PLUGIN;
+
+		$tags = [];
+		if (is_array($raw['tags'] ?? null)) {
+			foreach ($raw['tags'] as $tag) {
+				if (is_string($tag) && '' !== trim($tag)) {
+					$tags[] = strtolower(trim($tag));
+				}
+			}
+		}
+
+		$screenshots = [];
+		if (is_array($raw['screenshots'] ?? null)) {
+			foreach ($raw['screenshots'] as $shot) {
+				if (is_string($shot) && null !== ($safe = $this->sanitizeAssetUrl($shot))) {
+					$screenshots[] = $safe;
+				}
+			}
+		}
+
+		$authors = [];
+		if (is_array($raw['authors'] ?? null)) {
+			foreach ($raw['authors'] as $author) {
+				if (is_array($author)) {
+					$authors[] = array_map(static fn (mixed $v): string => is_scalar($v) ? (string) $v : '', $author);
+				}
+			}
+		}
+
+		return [
+			'slug' => $slug,
+			'name' => is_string($raw['name'] ?? null) && '' !== trim($raw['name']) ? trim($raw['name']) : $slug,
+			'description' => is_string($raw['description'] ?? null) ? trim($raw['description']) : '',
+			'kind' => $kind,
+			'category' => is_string($raw['category'] ?? null) ? strtolower(trim($raw['category'])) : '',
+			'tags' => array_values(array_unique($tags)),
+			'latestVersion' => is_string($raw['latest_version'] ?? ($raw['version'] ?? null)) ?
+				trim((string) ($raw['latest_version'] ?? $raw['version'])) :
+				'0.0.0',
+			'edition' => is_string($raw['edition'] ?? null) ? trim($raw['edition']) : PluginManifest::EDITION_STANDARD,
+			'source' => $source->value,
+			'state' => PluginState::fromStore(isset($raw['state']) ? (string) $raw['state'] : null)->value,
+			'authors' => $authors,
+			'license' => is_string($raw['license'] ?? null) ? trim($raw['license']) : '',
+			'iconUrl' => is_string($raw['icon_url'] ?? null) ? $this->sanitizeAssetUrl($raw['icon_url']) : null,
+			'screenshots' => $screenshots,
+			'signedBy' => is_string($raw['signed_by'] ?? null) ? trim($raw['signed_by']) : null,
+			'verifiedSignature' => false,
+			'iikitiVersion' => is_string($raw['iikiti_version'] ?? null) ? trim($raw['iikiti_version']) : '',
+			'scope' => is_string($raw['scope'] ?? null) ? trim($raw['scope']) : PluginManifest::SCOPE_SITE,
+			'activationMode' => is_string($raw['activation_mode'] ?? null) ? trim($raw['activation_mode']) : PluginManifest::ACTIVATION_OPT_IN,
+		];
+	}
+
+	private function sanitizeAssetUrl(string $url): ?string
+	{
+		$allowedSchemes = $this->validator->isProduction($this->environment) ? ['https'] : ['https', 'http'];
+
+		return UriHelper::sanitizeWebUrl($url, allowedSchemes: $allowedSchemes, allowRootRelative: true, allowCredentials: false);
+	}
+
+	private function resolveBaseStoreUrl(?string $storeUrl): string
+	{
+		$baseUrl = null !== $storeUrl && '' !== trim($storeUrl) ? rtrim(trim($storeUrl), '/') : $this->getStoreUrl();
+		$allowedSchemes = $this->validator->isProduction($this->environment) ? ['https'] : ['https', 'http'];
+		if (null === UriHelper::parseAbsoluteAuthorityUrl($baseUrl, $allowedSchemes, allowCredentials: false, allowQuery: false, allowFragment: false)) {
+			throw new SecurityViolationException(sprintf('Plugin store URL "%s" is not allowed.', $baseUrl));
+		}
+
+		return $baseUrl;
+	}
+
+	private function createOutboundHttpClient(): HttpClientInterface
+	{
+		return ($this->allowPrivateNetwork || $this->httpClient instanceof \Symfony\Component\HttpClient\MockHttpClient) ?
+			$this->httpClient :
+			new NoPrivateNetworkHttpClient($this->httpClient);
+	}
+
+	/**
 	 * Fetch store metadata for a plugin version.
 	 *
 	 * @return array<string,mixed>
@@ -102,11 +259,13 @@ class PluginDownloader
 	 */
 	public function fetchMetadata(string $slug, string $version, ?string $storeUrl = null): array
 	{
-		$url = $this->getStoreUrl().self::API_PREFIX.'/'.rawurlencode($slug).'/'.rawurlencode($version).'/download';
+		$url = $this->resolveBaseStoreUrl($storeUrl).self::API_PREFIX.'/'.rawurlencode($slug).'/'.rawurlencode($version).'/download';
+		$client = $this->createOutboundHttpClient();
 
 		try {
-			$response = $this->httpClient->request('GET', $url, [
+			$response = $client->request('GET', $url, [
 				'timeout' => $this->timeout,
+				'max_redirects' => 0,
 				'headers' => ['Accept' => 'application/json'],
 			]);
 
@@ -114,7 +273,7 @@ class PluginDownloader
 				throw new PluginNotFoundException(sprintf('Plugin "%s" version "%s" was not found in the store.', $slug, $version));
 			}
 
-			if ($response->getStatusCode() >= 400) {
+			if ($response->getStatusCode() < 200 || $response->getStatusCode() >= 300) {
 				throw new PluginException(sprintf('Store returned HTTP %d for plugin "%s".', $response->getStatusCode(), $slug));
 			}
 
@@ -139,6 +298,13 @@ class PluginDownloader
 	 */
 	public function download(string $slug, string $version, ?string $storeUrl = null): PluginPackage
 	{
+		if (1 !== preg_match(PluginManifest::SLUG_PATTERN, $slug)) {
+			throw new SecurityViolationException(sprintf('Invalid plugin slug "%s".', $slug));
+		}
+		if (1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/D', $version) || str_contains($version, '..')) {
+			throw new SecurityViolationException(sprintf('Invalid plugin version "%s".', $version));
+		}
+
 		$source = $this->resolveSource($storeUrl);
 		$metadata = $this->fetchMetadata($slug, $version, $storeUrl);
 
@@ -215,15 +381,17 @@ class PluginDownloader
 			return $updates;
 		}
 
+		$baseUrl = $this->resolveBaseStoreUrl($storeUrl);
 		$updates = [];
 		foreach (array_chunk($currentVersions, 32, true) as $versionGroup) {
 			$operations = [];
 			foreach ($versionGroup as $slug => $currentVersion) {
-				$url = $this->getStoreUrl().self::API_PREFIX.'/'.rawurlencode($slug).'/updates?current='.rawurlencode($currentVersion);
+				$url = $baseUrl.self::API_PREFIX.'/'.rawurlencode($slug).'/updates?current='.rawurlencode($currentVersion);
 				$operations[$slug] = function (FiberHttpClient $http) use ($slug, $currentVersion, $url): array|PluginException|null {
 					try {
 						$response = $http->request('GET', $url, [
 							'timeout' => $this->timeout,
+							'max_redirects' => 0,
 							'headers' => ['Accept' => 'application/json'],
 						]);
 						if (404 === $response->getStatusCode()) {
@@ -252,10 +420,12 @@ class PluginDownloader
 	private function checkForUpdateSynchronously(string $slug, string $currentVersion, ?string $storeUrl): ?array
 	{
 		$this->resolveSource($storeUrl);
-		$url = $this->getStoreUrl().self::API_PREFIX.'/'.rawurlencode($slug).'/updates?current='.rawurlencode($currentVersion);
+		$url = $this->resolveBaseStoreUrl($storeUrl).self::API_PREFIX.'/'.rawurlencode($slug).'/updates?current='.rawurlencode($currentVersion);
+		$client = $this->createOutboundHttpClient();
 		try {
-			$response = $this->httpClient->request('GET', $url, [
+			$response = $client->request('GET', $url, [
 				'timeout' => $this->timeout,
+				'max_redirects' => 0,
 				'headers' => ['Accept' => 'application/json'],
 			]);
 			if (404 === $response->getStatusCode()) {
@@ -287,12 +457,18 @@ class PluginDownloader
 
 	private function cachePath(string $slug, string $version): string
 	{
+		if (1 !== preg_match(PluginManifest::SLUG_PATTERN, $slug)) {
+			throw new SecurityViolationException(sprintf('Invalid plugin slug "%s".', $slug));
+		}
+		if (1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/D', $version) || str_contains($version, '..')) {
+			throw new SecurityViolationException(sprintf('Invalid plugin version "%s".', $version));
+		}
 		$dir = $this->projectDir.'/'.PluginLoader::CACHE_DIR;
 		if (!is_dir($dir) && !mkdir($dir, 0o775, true) && !is_dir($dir)) {
 			throw new PluginException(sprintf('Could not create plugin cache directory "%s".', $dir));
 		}
 
-		return $dir.'/'.$slug.'-'.$version.'.zip';
+		return $dir.'/pkg-'.$slug.'-'.bin2hex(random_bytes(8)).'.zip';
 	}
 
 	private function downloadFile(string $url, string $targetPath): void
@@ -339,7 +515,10 @@ class PluginDownloader
 			throw new PluginException(sprintf('Could not download plugin package: %s', $exception->getMessage()), 0, $exception);
 		}
 
-		if (false === file_put_contents($targetPath, $contents)) {
+		$tmpFile = $targetPath.'.tmp.'.bin2hex(random_bytes(4));
+		if (false === file_put_contents($tmpFile, $contents) || !@rename($tmpFile, $targetPath)) {
+			@unlink($tmpFile);
+
 			throw new PluginException(sprintf('Could not write plugin package to "%s".', $targetPath));
 		}
 	}
@@ -413,7 +592,10 @@ class PluginDownloader
 			explode(':', $checksum, 2) :
 			['sha256', $checksum];
 
-		if (!in_array($algorithm, hash_algos(), true)) {
+		$algorithm = strtolower(trim($algorithm));
+		if (!in_array($algorithm, ['sha256', 'sha384', 'sha512'], true)) {
+			@unlink($filePath);
+
 			throw new SecurityViolationException(sprintf('Store returned an unsupported checksum algorithm "%s".', $algorithm));
 		}
 

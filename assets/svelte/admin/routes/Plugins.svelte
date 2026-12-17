@@ -4,6 +4,7 @@
 	import LoadingState from '$components/LoadingState.svelte';
 	import ErrorBoundary from '$components/ErrorBoundary.svelte';
 	import PageHeader from '$components/PageHeader.svelte';
+	import PluginInstallPreviewModal from './plugins/PluginInstallPreviewModal.svelte';
 	import type { PagedResult, PluginResource } from '$types/index';
 
 	interface Props {
@@ -16,15 +17,19 @@
 	let plugins: PagedResult<PluginResource> | null = $state(null);
 	let loading = $state(true);
 	let error: string | null = $state(null);
+	let statusMessage: string | null = $state(null);
+	let previewSlug: string | null = $state(null);
 
 	const columns = [
 		{ key: 'name', label: 'Name' },
 		{ key: 'slug', label: 'Slug' },
+		{ key: 'kind', label: 'Kind', render: (val: any) => (val === 'theme' ? 'Theme' : 'Plugin') },
 		{ key: 'version', label: 'Version' },
+		{ key: 'state', label: 'State' },
 		{
-			key: 'enabled',
-			label: 'Enabled',
-			render: (val: any) => (val ? 'Yes' : 'No'),
+			key: 'active',
+			label: 'Active',
+			render: (val: any, row: any) => (val || row?.enabled ? 'Yes' : 'No'),
 		},
 	];
 
@@ -46,7 +51,16 @@
 	onMount(load);
 </script>
 
-<PageHeader title="Plugins" description="Manage installed plugins and browse the store." />
+<div class="flex items-center justify-between gap-4 mb-4">
+	<PageHeader title="Plugins" description="Manage installed plugins and themes or browse the marketplace." />
+	<a href="#/plugins/store" class="px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium whitespace-nowrap">
+		Browse Marketplace
+	</a>
+</div>
+
+{#if statusMessage}
+	<div class="mb-4 p-3 rounded-lg bg-success-subtle text-success text-sm">{statusMessage}</div>
+{/if}
 
 {#if error}
 	<ErrorBoundary message={error} onRetry={load} />
@@ -57,9 +71,26 @@
 		data={plugins ?? { members: [], totalItems: 0, itemsPerPage: 25, currentPage: 1 }}
 		{columns}
 		onRowClick={(row: any) => {
-			if (row?.slug) {
-				window.location.hash = `#/settings?scope=site&namespace=plugin.${encodeURIComponent(row.slug)}`;
+			if (!row?.slug) return;
+			if (!row.active && !row.enabled) {
+				previewSlug = row.slug;
+				return;
 			}
+			window.location.hash = `#/settings?scope=site&namespace=plugin.${encodeURIComponent(row.slug)}`;
+		}}
+	/>
+{/if}
+
+{#if previewSlug}
+	<PluginInstallPreviewModal
+		{api}
+		slug={previewSlug}
+		mode="enable"
+		onClose={() => (previewSlug = null)}
+		onSuccess={(msg) => {
+			previewSlug = null;
+			statusMessage = msg;
+			load();
 		}}
 	/>
 {/if}

@@ -63,7 +63,10 @@ Admin-only (`ROLE_ADMIN`). All routes are under `/api/admin/plugins`.
 |--------|----------|--------|
 | GET | `/api/admin/plugins` | List installed plugins |
 | GET | `/api/admin/plugins/{slug}` | Plugin details |
-| POST | `/api/admin/plugins/install` | Install a plugin |
+| GET | `/api/admin/plugins/marketplace` | Browse/search merged remote + local plugin & theme catalog |
+| GET | `/api/admin/plugins/marketplace/{slug}` | Marketplace item details |
+| POST | `/api/admin/plugins/preview` | Download, verify, and preview permissions, privacy, outbound channels, audit actions, conflicts, and dry-run DB migration SQL |
+| POST | `/api/admin/plugins/install` | Install a plugin (supports `expectedChecksum` TOCTOU guard and automatic rollback on container rebuild failure) |
 | POST | `/api/admin/plugins/update` | Update a plugin |
 | POST | `/api/admin/plugins/remove` | Uninstall a plugin |
 | POST | `/api/admin/plugins/enable` | Enable a plugin |

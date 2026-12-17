@@ -111,9 +111,85 @@
  * @property {string} name
  * @property {string} slug
  * @property {string} version
- * @property {boolean} enabled
+ * @property {boolean} [enabled]
+ * @property {boolean} [active]
  * @property {boolean} installed
+ * @property {boolean} [builtIn]
+ * @property {boolean} [required]
+ * @property {boolean} [removable]
+ * @property {string} [kind]
+ * @property {string} [category]
+ * @property {string[]} [tags]
+ * @property {string} [source]
+ * @property {string} [state]
+ * @property {string} [scope]
+ * @property {string[]} [activeSites]
  * @property {string|null} description
+ */
+
+/**
+ * @typedef {Object} PluginMarketplaceItem
+ * @property {string} slug
+ * @property {string} name
+ * @property {string} description
+ * @property {'plugin'|'theme'} kind
+ * @property {string} category
+ * @property {string[]} tags
+ * @property {string} latestVersion
+ * @property {string|null} installedVersion
+ * @property {boolean} updateAvailable
+ * @property {boolean} installed
+ * @property {boolean} builtIn
+ * @property {boolean} active
+ * @property {string[]} activeSites
+ * @property {string} edition
+ * @property {string} source
+ * @property {string} state
+ * @property {Array<Object<string,string>>} authors
+ * @property {string} license
+ * @property {string|null} iconUrl
+ * @property {string[]} screenshots
+ * @property {string|null} signedBy
+ * @property {boolean} verifiedSignature
+ * @property {string} iikitiVersion
+ * @property {string} scope
+ * @property {string} activationMode
+ * @property {boolean} canInstall
+ * @property {string|null} blockReason
+ */
+
+/**
+ * @typedef {Object} PluginMarketplaceMeta
+ * @property {number} total
+ * @property {number} page
+ * @property {number} itemsPerPage
+ * @property {boolean} storeOnline
+ * @property {string} storeUrl
+ * @property {string|null} storeError
+ * @property {string} environment
+ * @property {boolean} allowNonApproved
+ * @property {string[]} categories
+ */
+
+/**
+ * @typedef {Object} PluginMigrationPreview
+ * @property {string} slug
+ * @property {string} namespace
+ * @property {string[]} pendingVersions
+ * @property {Object<string, string[]>} statementsByVersion
+ * @property {number} totalStatements
+ * @property {boolean} autoRunEnabled
+ */
+
+/**
+ * @typedef {Object} PluginRollbackResult
+ * @property {string} slug
+ * @property {string} operation
+ * @property {boolean} rolledBack
+ * @property {boolean} recoveryRebuildSucceeded
+ * @property {string|null} rebuildError
+ * @property {string[]} revertedMigrations
+ * @property {string[]} unrevertedMigrations
  */
 
 /**

@@ -54,6 +54,12 @@ use Symfony\Component\Validator\Constraints as Assert;
 			processor: PluginProcessor::class,
 			security: 'is_granted("ROLE_ADMIN")',
 		),
+		new Post(
+			uriTemplate: '/admin/plugins/preview',
+			name: 'admin_plugin_preview',
+			processor: PluginProcessor::class,
+			security: 'is_granted("ROLE_ADMIN")',
+		),
 	],
 )]
 class PluginOperation
@@ -64,7 +70,9 @@ class PluginOperation
 	 */
 	public function __construct(
 		#[Assert\NotBlank(message: 'A plugin slug is required.')]
+		#[Assert\Regex(pattern: '/^[a-z0-9][a-z0-9-]*$/D', message: 'Plugin slug must be lowercase alphanumeric with dashes.')]
 		public string $slug = '',
+		#[Assert\Regex(pattern: '/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/D', message: 'Plugin version contains invalid characters.')]
 		public ?string $version = null,
 
 		/** @var list<string> */
@@ -74,6 +82,8 @@ class PluginOperation
 		public bool $activate = true,
 		public bool $forceConflicts = false,
 		public bool $purgeData = false,
+		public ?string $expectedChecksum = null,
+		public string $mode = 'install',
 		public bool $success = false,
 		public ?string $message = null,
 		public array $result = [],

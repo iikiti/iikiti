@@ -82,6 +82,18 @@ readonly class PluginProvider implements ProviderInterface
 			removable: !$builtIn,
 			activationMode: $manifest->activationMode,
 			scope: $manifest->scope,
+			kind: $manifest->kind,
+			category: $manifest->category,
+			tags: $manifest->tags,
+			privacy: $manifest->privacy,
+			permissions: $manifest->permissions,
+			outboundChannels: $manifest->outboundChannels,
+			auditActions: $manifest->auditActions,
+			dependencies: $manifest->dependencies,
+			composerRequire: $manifest->composerRequire,
+			npmRequire: $manifest->npmRequire,
+			signedBy: $installInfo?->signedBy,
+			installedAt: $installInfo?->installedAt,
 		);
 	}
 }

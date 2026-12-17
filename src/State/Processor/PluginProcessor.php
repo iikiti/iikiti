@@ -10,17 +10,23 @@ use iikiti\CMS\ApiResource\PluginOperation;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Exception\PluginActionConflictException;
+use iikiti\CMS\Plugin\Exception\PluginContainerRebuildException;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
+use iikiti\CMS\Plugin\Exception\SecurityViolationException;
+use iikiti\CMS\Plugin\Marketplace\PluginInstallPreviewService;
 use iikiti\CMS\Plugin\PluginAutoloader;
 use iikiti\CMS\Plugin\PluginDownloader;
 use iikiti\CMS\Plugin\PluginLoader;
 use iikiti\CMS\Plugin\PluginManager;
+use iikiti\CMS\Plugin\PluginPackage;
 use iikiti\CMS\Plugin\PluginValidator;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -29,7 +35,7 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 /**
  * Handles plugin management operations issued through the admin API.
  *
- * @implements ProcessorInterface<PluginOperation, PluginOperation>
+ * @implements ProcessorInterface<PluginOperation, PluginOperation|JsonResponse>
  */
 #[AutoconfigureTag('api_platform.state_processor')]
 readonly class PluginProcessor implements ProcessorInterface
@@ -43,6 +49,9 @@ readonly class PluginProcessor implements ProcessorInterface
 		private SudoModeGuard $sudoMode,
 		private ?Security $security = null,
 		private ?SiteAccessPolicy $siteAccessPolicy = null,
+		private ?PluginInstallPreviewService $previewService = null,
+		#[Autowire('%kernel.debug%')]
+		private bool $debug = false,
 	) {
 	}
 
@@ -54,18 +63,32 @@ readonly class PluginProcessor implements ProcessorInterface
 			throw new AccessDeniedHttpException('Only global administrators can manage plugins.');
 		}
 
+		$operationName = (string) $operation->getName();
 		$this->sudoMode->requireRecentAuthentication();
 
 		try {
-			match ($operation->getName()) {
+			match ($operationName) {
 				'admin_plugin_install' => $this->install($data),
 				'admin_plugin_update' => $this->update($data),
 				'admin_plugin_remove' => $this->remove($data),
 				'admin_plugin_enable' => $this->enable($data),
 				'admin_plugin_disable' => $this->disable($data),
 				'admin_plugin_verify' => $this->verify($data),
-				default => throw new PluginException(sprintf('Unknown plugin operation "%s".', (string) $operation->getName())),
+				'admin_plugin_preview' => $this->preview($data),
+				default => throw new PluginException(sprintf('Unknown plugin operation "%s".', $operationName)),
 			};
+		} catch (PluginContainerRebuildException $exception) {
+			$result = $exception->toResultArray();
+			if (!$this->debug) {
+				$result['rebuildError'] = null;
+			}
+
+			return new JsonResponse([
+				'success' => false,
+				'error' => $exception->getMessage(),
+				'message' => $exception->getMessage(),
+				'result' => $result,
+			], 422);
 		} catch (PluginException $exception) {
 			$data->success = false;
 			$data->message = $exception->getMessage();
@@ -105,21 +128,28 @@ readonly class PluginProcessor implements ProcessorInterface
 		}
 
 		$package = $this->pluginDownloader->download($operation->slug, $version, $operation->storeUrl);
-		$siteIds = [] === $operation->sites ? null : array_map('strval', $operation->sites);
-		$manifest = $this->pluginManager->installPackage($package, $operation->activate, $siteIds, $operation->forceConflicts);
+		try {
+			$this->assertExpectedChecksum($package, $operation->expectedChecksum);
+			$siteIds = [] === $operation->sites ? null : array_map('strval', $operation->sites);
+			$installed = $this->pluginManager->installAndActivate($package, $operation->activate, $siteIds, $operation->forceConflicts);
+			$manifest = $installed['manifest'];
+			$activatedSites = $installed['activatedSites'];
+			$conflicts = $installed['conflicts'];
 
-		$activatedSites = null;
-		if ($operation->activate) {
-			$conflicts = $this->pluginManager->getActivationConflicts($manifest, $siteIds);
-			$activatedSites = $this->activateScope($operation);
-			$this->recordConflictOverride($operation, $conflicts);
-		} else {
-			$activeSiteIds = array_map(
-				static fn ($site): string => (string) $site->getId(),
-				$this->pluginManager->getActiveSites($manifest->slug),
-			);
-			$conflicts = $this->pluginManager->getActivationConflicts($manifest, $activeSiteIds);
-			$this->recordConflictOverride($operation, $conflicts);
+			if ($operation->activate) {
+				$this->recordConflictOverride($operation, $conflicts);
+			} else {
+				$activeSiteIds = array_map(
+					static fn ($site): string => (string) $site->getId(),
+					$this->pluginManager->getActiveSites($manifest->slug),
+				);
+				$inactiveConflicts = $this->pluginManager->getActivationConflicts($manifest, $activeSiteIds);
+				$this->recordConflictOverride($operation, $inactiveConflicts);
+			}
+		} finally {
+			if (is_file($package->filePath)) {
+				@unlink($package->filePath);
+			}
 		}
 
 		$operation->success = true;
@@ -165,7 +195,14 @@ readonly class PluginProcessor implements ProcessorInterface
 		}
 
 		$package = $this->pluginDownloader->download($operation->slug, $version, $operation->storeUrl);
-		$manifest = $this->pluginManager->updatePackage($package, $operation->forceConflicts);
+		try {
+			$this->assertExpectedChecksum($package, $operation->expectedChecksum);
+			$manifest = $this->pluginManager->updatePackage($package, $operation->forceConflicts);
+		} finally {
+			if (is_file($package->filePath)) {
+				@unlink($package->filePath);
+			}
+		}
 		$activeSiteIds = array_map(
 			static fn ($site): string => (string) $site->getId(),
 			$this->pluginManager->getActiveSites($manifest->slug),
@@ -224,6 +261,45 @@ readonly class PluginProcessor implements ProcessorInterface
 		$operation->success = true;
 		$operation->message = 'Plugin verified.';
 		$operation->result = $this->verifyChecks($operation->slug);
+	}
+
+	private function preview(PluginOperation $operation): void
+	{
+		if (null === $this->previewService) {
+			throw new PluginException('PluginInstallPreviewService is not configured.');
+		}
+
+		$result = $this->previewService->preview(
+			slug: $operation->slug,
+			version: $operation->version,
+			storeUrl: $operation->storeUrl,
+			siteIds: array_map('strval', $operation->sites),
+			activate: $operation->activate,
+			mode: $operation->mode,
+		);
+
+		$operation->success = true;
+		$operation->message = 'Plugin preview ready.';
+		$operation->result = $result;
+	}
+
+	private function assertExpectedChecksum(PluginPackage $package, ?string $expectedChecksum): void
+	{
+		if (null === $expectedChecksum || '' === trim($expectedChecksum)) {
+			return;
+		}
+		$actualHash = hash_file('sha256', $package->filePath);
+		if (false === $actualHash) {
+			throw new SecurityViolationException('Could not verify downloaded package checksum.');
+		}
+		$actual = 'sha256:'.strtolower($actualHash);
+		$expected = strtolower(trim($expectedChecksum));
+		if (!str_starts_with($expected, 'sha256:')) {
+			$expected = 'sha256:'.$expected;
+		}
+		if (!hash_equals($expected, $actual)) {
+			throw new SecurityViolationException('Downloaded plugin package checksum does not match the previewed package. Please re-preview before installing.');
+		}
 	}
 
 	/**

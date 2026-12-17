@@ -34,6 +34,15 @@ final class PluginManifest
 	public const SCOPE_APPLICATION = 'application';
 	public const SCOPE_BOTH = 'both';
 
+	public const KIND_PLUGIN = 'plugin';
+	public const KIND_THEME = 'theme';
+
+	public const string CATEGORY_PATTERN = '/^[a-z0-9][a-z0-9-]*$/D';
+	public const string AUDIT_ACTION_PATTERN = '/^[a-z][a-z0-9_]{1,31}$/D';
+
+	/** @var list<string> */
+	public const OUTBOUND_CHANNEL_TYPES = ['email', 'webhook', 'integration', 'other'];
+
 	public function __construct(
 		public readonly string $name,
 		public readonly string $slug,
@@ -72,6 +81,14 @@ final class PluginManifest
 		public readonly array $composerRequire = [],
 		/** @var array<string,string> npm/Bun package => semver constraint */
 		public readonly array $npmRequire = [],
+		public readonly string $kind = self::KIND_PLUGIN,
+		public readonly string $category = '',
+		/** @var list<string> */
+		public readonly array $tags = [],
+		/** @var list<array{type: string, name: string, destination: string, description: string}> */
+		public readonly array $outboundChannels = [],
+		/** @var list<string> */
+		public readonly array $auditActions = [],
 	) {
 	}
 
@@ -185,7 +202,135 @@ final class PluginManifest
 			privacy: $privacy,
 			composerRequire: self::parsePackageRequireMap($data['composer_require'] ?? null, 'composer_require'),
 			npmRequire: self::parsePackageRequireMap($data['npm_require'] ?? null, 'npm_require'),
+			kind: self::parseKind($data['kind'] ?? null),
+			category: self::parseCategory($data['category'] ?? null),
+			tags: self::parseTags($data['tags'] ?? null),
+			outboundChannels: self::parseOutboundChannels($data['outbound_channels'] ?? null),
+			auditActions: self::parseAuditActions($data['audit_actions'] ?? null),
 		);
+	}
+
+	private static function parseKind(mixed $value): string
+	{
+		if (null === $value) {
+			return self::KIND_PLUGIN;
+		}
+		if (!is_string($value) || !in_array($value, [self::KIND_PLUGIN, self::KIND_THEME], true)) {
+			throw new InvalidManifestException('Plugin "kind" must be "plugin" or "theme".');
+		}
+
+		return $value;
+	}
+
+	private static function parseCategory(mixed $value): string
+	{
+		if (null === $value || '' === $value) {
+			return '';
+		}
+		if (!is_string($value)) {
+			throw new InvalidManifestException('Plugin "category" must be a string.');
+		}
+		$trimmed = strtolower(trim($value));
+		if ('' === $trimmed) {
+			return '';
+		}
+		if (strlen($trimmed) > 64 || 1 !== preg_match(self::CATEGORY_PATTERN, $trimmed)) {
+			throw new InvalidManifestException(sprintf('Plugin "category" "%s" must be lowercase alphanumeric with dashes (max 64 chars).', $trimmed));
+		}
+
+		return $trimmed;
+	}
+
+	/**
+	 * @return list<string>
+	 */
+	private static function parseTags(mixed $value): array
+	{
+		if (null === $value) {
+			return [];
+		}
+		if (!is_array($value) || !array_is_list($value)) {
+			throw new InvalidManifestException('Plugin "tags" must be a list of strings.');
+		}
+		if (count($value) > 20) {
+			throw new InvalidManifestException('Plugin "tags" cannot contain more than 20 entries.');
+		}
+		$tags = [];
+		foreach ($value as $tag) {
+			if (!is_string($tag)) {
+				throw new InvalidManifestException('Plugin "tags" entries must be strings.');
+			}
+			$normalized = strtolower(trim($tag));
+			if ('' === $normalized || strlen($normalized) > 48 || 1 !== preg_match(self::CATEGORY_PATTERN, $normalized)) {
+				throw new InvalidManifestException(sprintf('Plugin tag "%s" must be lowercase alphanumeric with dashes (max 48 chars).', $tag));
+			}
+			$tags[] = $normalized;
+		}
+
+		return array_values(array_unique($tags));
+	}
+
+	/**
+	 * @return list<array{type: string, name: string, destination: string, description: string}>
+	 */
+	private static function parseOutboundChannels(mixed $value): array
+	{
+		if (null === $value) {
+			return [];
+		}
+		if (!is_array($value) || !array_is_list($value)) {
+			throw new InvalidManifestException('Plugin "outbound_channels" must be a list of channel objects.');
+		}
+		if (count($value) > 50) {
+			throw new InvalidManifestException('Plugin "outbound_channels" cannot contain more than 50 entries.');
+		}
+		$channels = [];
+		foreach ($value as $entry) {
+			if (!is_array($entry)) {
+				throw new InvalidManifestException('Each entry in "outbound_channels" must be an object.');
+			}
+			$type = $entry['type'] ?? null;
+			if (!is_string($type) || !in_array($type, self::OUTBOUND_CHANNEL_TYPES, true)) {
+				throw new InvalidManifestException('Each entry in "outbound_channels" must have a valid "type" (email, webhook, integration, or other).');
+			}
+			$name = $entry['name'] ?? null;
+			if (!is_string($name) || '' === trim($name)) {
+				throw new InvalidManifestException('Each entry in "outbound_channels" must have a non-empty string "name".');
+			}
+			$channels[] = [
+				'type' => $type,
+				'name' => trim($name),
+				'destination' => is_string($entry['destination'] ?? null) ? trim($entry['destination']) : '',
+				'description' => is_string($entry['description'] ?? null) ? trim($entry['description']) : '',
+			];
+		}
+
+		return $channels;
+	}
+
+	/**
+	 * @return list<string>
+	 */
+	private static function parseAuditActions(mixed $value): array
+	{
+		if (null === $value) {
+			return [];
+		}
+		if (!is_array($value) || !array_is_list($value)) {
+			throw new InvalidManifestException('Plugin "audit_actions" must be a list of action identifiers.');
+		}
+		if (count($value) > 100) {
+			throw new InvalidManifestException('Plugin "audit_actions" cannot contain more than 100 entries.');
+		}
+		$actions = [];
+		foreach ($value as $action) {
+			if (!is_string($action) || 1 !== preg_match(self::AUDIT_ACTION_PATTERN, $action)) {
+				throw new InvalidManifestException(sprintf('Plugin "audit_actions" contains invalid identifier "%s".', is_scalar($action) ? (string) $action : get_debug_type($action)));
+			}
+			$actions[] = $action;
+		}
+
+		return array_values(array_unique($actions));
 	}
 
 	/**
@@ -463,6 +608,11 @@ final class PluginManifest
 			'privacy' => $this->privacy,
 			'composer_require' => $this->composerRequire,
 			'npm_require' => $this->npmRequire,
+			'kind' => $this->kind,
+			'category' => $this->category,
+			'tags' => $this->tags,
+			'outbound_channels' => $this->outboundChannels,
+			'audit_actions' => $this->auditActions,
 		];
 	}
 

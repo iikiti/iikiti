@@ -23,6 +23,8 @@ class PluginContainerRebuilder
 
 	private bool $lastRebuildSuccessful = true;
 
+	private ?string $lastError = null;
+
 	public function __construct(
 		#[Autowire('%kernel.project_dir%')]
 		private readonly string $projectDir,
@@ -55,6 +57,11 @@ class PluginContainerRebuilder
 		return $this->rebuild();
 	}
 
+	public function isEnabled(): bool
+	{
+		return $this->enabled;
+	}
+
 	/**
 	 * Whether the most recent rebuild (if any) completed successfully.
 	 */
@@ -63,9 +70,15 @@ class PluginContainerRebuilder
 		return $this->lastRebuildSuccessful;
 	}
 
+	public function getLastError(): ?string
+	{
+		return $this->lastError;
+	}
+
 	public function rebuild(): bool
 	{
 		$this->lastRebuildSuccessful = true;
+		$this->lastError = null;
 		$this->invalidateBootCaches();
 
 		if (!$this->enabled) {
@@ -75,6 +88,7 @@ class PluginContainerRebuilder
 		$console = $this->projectDir.'/bin/console';
 		if (!is_file($console)) {
 			$this->lastRebuildSuccessful = false;
+			$this->lastError = sprintf('Console binary not found at "%s".', $console);
 
 			return false;
 		}
@@ -85,8 +99,11 @@ class PluginContainerRebuilder
 
 		if (!$process->isSuccessful()) {
 			$this->lastRebuildSuccessful = false;
+			$errOut = $process->getErrorOutput();
+			$rawError = trim('' !== $errOut ? $errOut : $process->getOutput());
+			$this->lastError = '' !== $rawError ? substr($rawError, 0, 2000) : 'Container cache:clear exited with a non-zero status.';
 			$this->logger?->error('Plugin container rebuild failed.', [
-				'output' => $process->getErrorOutput(),
+				'output' => $this->lastError,
 			]);
 
 			return false;

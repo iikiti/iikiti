@@ -120,6 +120,29 @@ final class PluginMigrationManagerTest extends TestCase
 
 				return $reverted;
 			}
+
+			#[\Override]
+			public function previewUp(string $namespace, string $migrationsDir): array
+			{
+				$preview = [];
+				foreach ($this->pending as $ver) {
+					$preview[$ver] = ['-- dry-run '.$ver];
+				}
+
+				return $preview;
+			}
+
+			#[\Override]
+			public function migrateDownVersions(string $namespace, string $migrationsDir, array $versions, bool $dryRun = false): array
+			{
+				$reverted = array_values(array_intersect($this->executed, $versions));
+				if (!$dryRun && [] !== $reverted) {
+					$this->executed = array_values(array_diff($this->executed, $reverted));
+					$this->pending = array_values(array_unique(array_merge($this->pending, $reverted)));
+				}
+
+				return $reverted;
+			}
 		};
 	}
 

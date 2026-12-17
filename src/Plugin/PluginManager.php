@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Plugin;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
@@ -13,6 +14,7 @@ use iikiti\CMS\ORM\QueryBuilder as OrmQueryBuilder;
 use iikiti\CMS\Plugin\Composer\PluginComposerManager;
 use iikiti\CMS\Plugin\Composer\PluginComposerSyncResult;
 use iikiti\CMS\Plugin\Exception\PluginActionConflictException;
+use iikiti\CMS\Plugin\Exception\PluginContainerRebuildException;
 use iikiti\CMS\Plugin\Exception\PluginDependencyException;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
@@ -26,6 +28,7 @@ use iikiti\CMS\Plugin\Npm\PluginNpmSyncResult;
 use iikiti\CMS\Query\QueryBuilderFactory;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * High-level orchestration of the plugin lifecycle.
@@ -35,10 +38,16 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * activation symlink in `cms/extensions/active/` is synchronised so that a
  * plugin's bundle is only compiled when it is active for at least one site.
  */
-class PluginManager
+class PluginManager implements ResetInterface
 {
 	/** @var array<string,array{manifest:PluginManifest,path:string,installInfo:?PluginInstallInfo,builtIn?:bool}>|null */
 	private ?array $installedCache = null;
+
+	#[\Override]
+	public function reset(): void
+	{
+		$this->installedCache = null;
+	}
 
 	public function __construct(
 		private readonly PluginLoader $loader,
@@ -57,6 +66,7 @@ class PluginManager
 		private readonly ?PluginComposerManager $composerManager = null,
 		private readonly ?PluginNpmManager $npmManager = null,
 		private readonly ?PluginMigrationManager $migrationManager = null,
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 	}
 
@@ -235,6 +245,147 @@ class PluginManager
 	}
 
 	/**
+	 * Extract and validate a downloaded package into a temporary staging directory.
+	 * Callers are responsible for unregistering the autoloader and deleting the directory.
+	 *
+	 * @return array{0: string, 1: PluginManifest}
+	 */
+	public function extractAndValidatePackage(PluginPackage $package): array
+	{
+		return $this->extractPackage($package);
+	}
+
+	/**
+	 * Install a package and optionally activate it, rolling back all changes
+	 * (files, symlink, site/app configs, newly executed migrations, and packages)
+	 * if any post-install step or the Symfony container rebuild fails.
+	 *
+	 * @param list<string>|null $siteIds null means all sites when activation is requested
+	 *
+	 * @return array{manifest: PluginManifest, activatedSites: ?int, conflicts: list<array{site: string, plugin: string, action: string}>}
+	 */
+	public function installAndActivate(
+		PluginPackage $package,
+		bool $activate = true,
+		?array $siteIds = null,
+		bool $overrideConflicts = false,
+	): array {
+		if ($this->isInstalled($package->slug)) {
+			throw new PluginException(sprintf('Plugin "%s" is already installed. Use update instead.', $package->slug));
+		}
+
+		$manifest = $this->installPackage($package, $activate, $siteIds, $overrideConflicts);
+		$slug = $manifest->slug;
+		$target = $this->loader->getInstalledPath().'/'.$slug;
+
+		if (!$activate) {
+			$this->rebuilder->flush();
+			if ($this->didRebuildFail()) {
+				$rebuildError = $this->rebuilder->getLastError();
+				$this->rollbackFreshInstall($manifest, $target, [], [], [], [], false, false);
+				$recoveryOk = $this->rebuilder->rebuild();
+				$this->recordRollbackAudit($slug, 'install', $rebuildError, [], [], $recoveryOk);
+
+				throw new PluginContainerRebuildException($slug, 'install', $rebuildError, true, $recoveryOk);
+			}
+
+			return ['manifest' => $manifest, 'activatedSites' => null, 'conflicts' => []];
+		}
+
+		$siteSnapshots = [];
+		$appSnapshots = [];
+		$executedMigrations = [];
+		$packagesMutated = false;
+
+		try {
+			$sites = null === $siteIds ? $this->getSites() : $this->resolveSites($siteIds);
+			$sitesToEnable = $this->sitesNeedingActivation($manifest, $sites);
+			foreach ($sitesToEnable as $site) {
+				$siteSnapshots[] = ['site' => $site, 'config' => clone $site->getConfiguration()];
+			}
+			if (in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+				foreach ($this->getApplications() as $app) {
+					$appSnapshots[] = ['app' => $app, 'config' => clone $app->getConfiguration()];
+				}
+			}
+
+			$this->assertStateAllowed($manifest);
+			$this->assertDependenciesActiveForSites($manifest, $sitesToEnable);
+			$targetSiteIds = array_map(static fn (Site $site): string => (string) $site->getId(), $sitesToEnable);
+			$conflicts = $this->getActivationConflicts($manifest, $siteIds);
+			$this->assertCanActivateForSites($manifest, $targetSiteIds, $overrideConflicts);
+
+			if ([] !== $sitesToEnable || in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+				if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
+					$syncResult = $this->syncPluginPackages(extraActiveSlugs: [$slug]);
+					$packagesMutated = ($syncResult['composer']?->didMutate() ?? false) || ($syncResult['npm']?->didMutate() ?? false);
+				}
+				if (null !== $this->migrationManager) {
+					$migrationResult = $this->migrationManager->migrateUp($manifest, $target, isAuto: true);
+					$executedMigrations = $migrationResult->executedVersions;
+				}
+			}
+
+			$count = 0;
+			foreach ($sitesToEnable as $site) {
+				if ($this->activateForSiteUnchecked($manifest, $site, syncAndMigrate: false)) {
+					++$count;
+				}
+			}
+			if (in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+				$appCount = $this->activateForApplications($manifest);
+				if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
+					$count = max($count, $appCount);
+				}
+			}
+
+			$this->entityManager->flush();
+			$this->syncDiscriminators($manifest);
+			$this->syncSymlink($slug);
+			$this->rebuilder->schedule();
+			$this->rebuilder->flush();
+
+			if ($this->didRebuildFail()) {
+				$rebuildError = $this->rebuilder->getLastError();
+				$revertedMigrations = $this->rollbackFreshInstall(
+					$manifest,
+					$target,
+					$siteSnapshots,
+					$appSnapshots,
+					$executedMigrations,
+					[],
+					$packagesMutated,
+					false,
+				);
+				$unrevertedMigrations = array_values(array_diff($executedMigrations, $revertedMigrations));
+				$recoveryOk = $this->rebuilder->rebuild();
+				$this->recordRollbackAudit($slug, 'install', $rebuildError, $revertedMigrations, $unrevertedMigrations, $recoveryOk);
+
+				throw new PluginContainerRebuildException($slug, 'install', $rebuildError, true, $recoveryOk, $revertedMigrations, $unrevertedMigrations);
+			}
+
+			return ['manifest' => $manifest, 'activatedSites' => $count, 'conflicts' => $conflicts];
+		} catch (PluginContainerRebuildException $exception) {
+			throw $exception;
+		} catch (\Throwable $exception) {
+			$revertedMigrations = $this->rollbackFreshInstall(
+				$manifest,
+				$target,
+				$siteSnapshots,
+				$appSnapshots,
+				$executedMigrations,
+				[],
+				$packagesMutated,
+				false,
+			);
+			$unrevertedMigrations = array_values(array_diff($executedMigrations, $revertedMigrations));
+			$this->recordRollbackAudit($slug, 'install', $exception->getMessage(), $revertedMigrations, $unrevertedMigrations, true);
+
+			throw $exception;
+		}
+	}
+
+	/**
 	 * Install a downloaded package onto disk.
 	 *
 	 * @param list<string>|null $siteIds null means all sites when activation is requested
@@ -307,14 +458,29 @@ class PluginManager
 		$siteIds = array_map(static fn (Site $site): string => (string) $site->getId(), $sitesToEnable);
 		$this->assertCanActivateForSites($manifest, $siteIds, $overrideConflicts);
 
-		if ([] !== $sitesToEnable || in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+		$siteSnapshots = [];
+		foreach ($sitesToEnable as $site) {
+			$siteSnapshots[] = ['site' => $site, 'config' => clone $site->getConfiguration()];
+		}
+		$appSnapshots = [];
+		if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
+			foreach ($this->getApplications() as $app) {
+				$appSnapshots[] = ['app' => $app, 'config' => clone $app->getConfiguration()];
+			}
+		}
+
+		$executedMigrations = [];
+		$packagesMutated = false;
+		if ([] !== $sitesToEnable || PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
 			if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
-				$this->syncPluginPackages(extraActiveSlugs: [$slug]);
+				$syncResult = $this->syncPluginPackages(extraActiveSlugs: [$slug]);
+				$packagesMutated = ($syncResult['composer']?->didMutate() ?? false) || ($syncResult['npm']?->didMutate() ?? false);
 			}
 			if (null !== $this->migrationManager) {
 				$installed = $this->getInstalled();
 				if (isset($installed[$slug])) {
-					$this->migrationManager->migrateUp($manifest, $installed[$slug]['path'], isAuto: true);
+					$migrationResult = $this->migrationManager->migrateUp($manifest, $installed[$slug]['path'], isAuto: true);
+					$executedMigrations = $migrationResult->executedVersions;
 				}
 			}
 		}
@@ -326,11 +492,9 @@ class PluginManager
 			}
 		}
 
-		if (in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+		if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
 			$appCount = $this->activateForApplications($manifest);
-			if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
-				$count = max($count, $appCount);
-			}
+			$count = max($count, $appCount);
 		}
 
 		$this->entityManager->flush();
@@ -341,6 +505,21 @@ class PluginManager
 			}
 			$this->rebuilder->schedule();
 			$this->rebuilder->flush();
+
+			if ($this->didRebuildFail()) {
+				$rebuildError = $this->rebuilder->getLastError();
+				$this->restoreSnapshots($siteSnapshots, $appSnapshots);
+				if (!$this->isBuiltIn($slug)) {
+					$this->syncSymlink($slug);
+				}
+				if ($packagesMutated) {
+					$this->syncPluginPackages();
+				}
+				$recoveryOk = $this->rebuilder->rebuild();
+				$this->recordRollbackAudit($slug, 'enable', $rebuildError, [], $executedMigrations, $recoveryOk);
+
+				throw new PluginContainerRebuildException($slug, 'enable', $rebuildError, true, $recoveryOk, [], $executedMigrations);
+			}
 		}
 
 		return $count;
@@ -363,9 +542,36 @@ class PluginManager
 		$targetSiteIds = array_map(static fn (Site $site): string => (string) $site->getId(), $sitesToEnable);
 		$this->assertCanActivateForSites($manifest, $targetSiteIds, $overrideConflicts);
 
+		$siteSnapshots = [];
+		foreach ($sitesToEnable as $site) {
+			$siteSnapshots[] = ['site' => $site, 'config' => clone $site->getConfiguration()];
+		}
+		$appSnapshots = [];
+		if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
+			foreach ($this->getApplications() as $app) {
+				$appSnapshots[] = ['app' => $app, 'config' => clone $app->getConfiguration()];
+			}
+		}
+
+		$executedMigrations = [];
+		$packagesMutated = false;
+		if ([] !== $sitesToEnable || PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
+			if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
+				$syncResult = $this->syncPluginPackages(extraActiveSlugs: [$slug]);
+				$packagesMutated = ($syncResult['composer']?->didMutate() ?? false) || ($syncResult['npm']?->didMutate() ?? false);
+			}
+			if (null !== $this->migrationManager) {
+				$installed = $this->getInstalled();
+				if (isset($installed[$slug])) {
+					$migrationResult = $this->migrationManager->migrateUp($manifest, $installed[$slug]['path'], isAuto: true);
+					$executedMigrations = $migrationResult->executedVersions;
+				}
+			}
+		}
+
 		$count = 0;
 		foreach ($sitesToEnable as $site) {
-			if ($this->activateForSiteUnchecked($manifest, $site)) {
+			if ($this->activateForSiteUnchecked($manifest, $site, syncAndMigrate: false)) {
 				++$count;
 			}
 		}
@@ -377,10 +583,27 @@ class PluginManager
 
 		$this->entityManager->flush();
 		$this->syncDiscriminators($manifest);
-		if (!$this->isBuiltIn($slug)) {
-			$this->syncSymlink($slug);
+		if (!$this->isBuiltIn($slug) || [] !== $manifest->composerRequire) {
+			if (!$this->isBuiltIn($slug)) {
+				$this->syncSymlink($slug);
+			}
 			$this->rebuilder->schedule();
 			$this->rebuilder->flush();
+
+			if ($this->didRebuildFail()) {
+				$rebuildError = $this->rebuilder->getLastError();
+				$this->restoreSnapshots($siteSnapshots, $appSnapshots);
+				if (!$this->isBuiltIn($slug)) {
+					$this->syncSymlink($slug);
+				}
+				if ($packagesMutated) {
+					$this->syncPluginPackages();
+				}
+				$recoveryOk = $this->rebuilder->rebuild();
+				$this->recordRollbackAudit($slug, 'enable', $rebuildError, [], $executedMigrations, $recoveryOk);
+
+				throw new PluginContainerRebuildException($slug, 'enable', $rebuildError, true, $recoveryOk, [], $executedMigrations);
+			}
 		}
 
 		return $count;
@@ -598,13 +821,18 @@ class PluginManager
 			throw new PluginException(sprintf('Built-in plugin "%s" is managed with the application and cannot be updated from the store.', $package->slug));
 		}
 
-		$fromVersion = $installed[$package->slug]['manifest']->version;
+		$previousManifest = $installed[$package->slug]['manifest'];
+		$previousInstallInfo = $installed[$package->slug]['installInfo'];
+		$fromVersion = $previousManifest->version;
 		$activeSiteIds = array_map(
 			static fn (Site $site): string => (string) $site->getId(),
 			$this->getActiveSites($package->slug),
 		);
 
 		[$temp, $manifest] = $this->extractPackage($package);
+		$backupDir = null;
+		$executedMigrations = [];
+		$packagesMutated = false;
 
 		try {
 			if ($manifest->slug !== $package->slug) {
@@ -621,45 +849,81 @@ class PluginManager
 			$target = $this->loader->getInstalledPath().'/'.$manifest->slug;
 			$this->ensureDirectory($this->loader->getInstalledPath());
 			if (is_dir($target)) {
-				$this->deleteDirectory($target);
+				$this->ensureDirectory($this->loader->getCachePath());
+				$backupDir = $this->loader->getCachePath().'/rollback-'.$manifest->slug.'-'.bin2hex(random_bytes(6));
+				$this->moveDirectory($target, $backupDir);
 			}
 			$this->moveDirectory($temp, $target);
 
-			PluginInstallInfo::fromArray($package->toInstallInfoArray())->writeTo($target);
+			try {
+				PluginInstallInfo::fromArray($package->toInstallInfoArray())->writeTo($target);
 
-			$this->registry->add($manifest);
-			PluginAutoloader::registerPlugin($manifest, $target);
+				$this->registry->add($manifest);
+				PluginAutoloader::registerPlugin($manifest, $target);
 
-			$isAppScoped = in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true);
-			if ([] !== $activeSiteIds || ($isAppScoped && [] !== $this->getActiveApplications($manifest->slug))) {
-				if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
-					$this->syncPluginPackages(extraActiveSlugs: [$manifest->slug]);
+				$isAppScoped = in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true);
+				if ([] !== $activeSiteIds || ($isAppScoped && [] !== $this->getActiveApplications($manifest->slug))) {
+					if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
+						$syncResult = $this->syncPluginPackages(extraActiveSlugs: [$manifest->slug]);
+						$packagesMutated = ($syncResult['composer']?->didMutate() ?? false) || ($syncResult['npm']?->didMutate() ?? false);
+					}
+					if (null !== $this->migrationManager) {
+						$migrationResult = $this->migrationManager->migrateUp($manifest, $target, isAuto: true);
+						$executedMigrations = $migrationResult->executedVersions;
+					}
 				}
-				if (null !== $this->migrationManager) {
-					$this->migrationManager->migrateUp($manifest, $target, isAuto: true);
+
+				if ([] === $activeSiteIds) {
+					$this->auditRecorder?->record(
+						summary: sprintf('Updated inactive plugin "%s" from %s to %s', $manifest->slug, $fromVersion, $manifest->version),
+						action: 'installed_plugin',
+						objectType: 'plugin',
+						details: ['slug' => $manifest->slug, 'fromVersion' => $fromVersion, 'toVersion' => $manifest->version],
+					);
+				} else {
+					foreach ($activeSiteIds as $siteId) {
+						$this->lifecycle->update(
+							$this->contextFor($manifest, $siteId, $package),
+							$fromVersion,
+							$this->createBundle($manifest, $target),
+						);
+					}
 				}
-			}
 
-			foreach ($activeSiteIds as $siteId) {
-				$this->lifecycle->update(
-					$this->contextFor($manifest, $siteId, $package),
-					$fromVersion,
-					$this->createBundle($manifest, $target),
-				);
-			}
+				$this->recordInstall($manifest, $package);
+				$this->syncDiscriminators($manifest);
 
-			$this->recordInstall($manifest, $package);
-			$this->syncDiscriminators($manifest);
+				$this->invalidateInstalledCache();
+				$this->syncSymlink($manifest->slug);
+				$this->rebuilder->schedule();
+				$this->rebuilder->flush();
+
+				if ($this->didRebuildFail()) {
+					$rebuildError = $this->rebuilder->getLastError();
+					$this->restoreUpdatedPlugin($target, $backupDir, $previousManifest, $previousInstallInfo, $packagesMutated);
+					$backupDir = null;
+					$recoveryOk = $this->rebuilder->rebuild();
+					$this->recordRollbackAudit($manifest->slug, 'update', $rebuildError, [], $executedMigrations, $recoveryOk);
+
+					throw new PluginContainerRebuildException($manifest->slug, 'update', $rebuildError, true, $recoveryOk, [], $executedMigrations);
+				}
+			} catch (PluginContainerRebuildException $exception) {
+				throw $exception;
+			} catch (\Throwable $exception) {
+				$this->restoreUpdatedPlugin($target, $backupDir, $previousManifest, $previousInstallInfo, $packagesMutated);
+				$backupDir = null;
+				$this->recordRollbackAudit($manifest->slug, 'update', $exception->getMessage(), [], $executedMigrations, true);
+
+				throw $exception;
+			}
 		} finally {
 			if (is_dir($temp)) {
 				$this->deleteDirectory($temp);
 			}
+			if (null !== $backupDir && is_dir($backupDir)) {
+				$this->deleteDirectory($backupDir);
+			}
 		}
-
-		$this->invalidateInstalledCache();
-		$this->syncSymlink($manifest->slug);
-		$this->rebuilder->schedule();
-		$this->rebuilder->flush();
 
 		return $manifest;
 	}
@@ -1290,6 +1554,9 @@ class PluginManager
 	 */
 	private function extractPackage(PluginPackage $package): array
 	{
+		if (1 !== preg_match(PluginManifest::SLUG_PATTERN, $package->slug)) {
+			throw new SecurityViolationException(sprintf('Invalid plugin slug "%s".', $package->slug));
+		}
 		if (!is_file($package->filePath)) {
 			throw new PluginNotFoundException(sprintf('Plugin package file "%s" does not exist.', $package->filePath));
 		}
@@ -1298,6 +1565,8 @@ class PluginManager
 		$temp = $this->loader->getCachePath().'/extract-'.$package->slug.'-'.bin2hex(random_bytes(6));
 		$this->ensureDirectory($temp);
 
+		$previousPrefixDir = null;
+		$registeredNamespace = null;
 		try {
 			$this->extractZip($package->filePath, $temp);
 
@@ -1306,12 +1575,22 @@ class PluginManager
 			$this->validator->validateComposerRequire($manifest, $package->source);
 			$this->validator->validateNpmRequire($manifest, $package->source);
 
+			$prefix = trim($manifest->namespace, '\\').'\\';
+			$previousPrefixDir = PluginAutoloader::getPrefixes()[$prefix] ?? null;
+			$registeredNamespace = $manifest->namespace;
 			PluginAutoloader::registerPlugin($manifest, $temp);
 			$this->validator->validateBundleClass($manifest, $temp);
-			PluginAutoloader::unregister($manifest->namespace);
 		} catch (\Throwable $exception) {
 			$this->deleteDirectory($temp);
 			throw $exception;
+		} finally {
+			if (null !== $registeredNamespace) {
+				if (null !== $previousPrefixDir) {
+					PluginAutoloader::register($registeredNamespace, $previousPrefixDir);
+				} else {
+					PluginAutoloader::unregister($registeredNamespace);
+				}
+			}
 		}
 
 		return [$temp, $manifest];
@@ -1592,6 +1871,159 @@ class PluginManager
 		}
 
 		return '' === $schema ? $table : $schema.'.'.$table;
+	}
+
+	private function didRebuildFail(): bool
+	{
+		return $this->rebuilder->isEnabled() && !$this->rebuilder->wasLastRebuildSuccessful();
+	}
+
+	/**
+	 * @param list<array{site: Site, config: \iikiti\CMS\Service\Configuration}>       $siteSnapshots
+	 * @param list<array{app: Application, config: \iikiti\CMS\Service\Configuration}> $appSnapshots
+	 * @param list<string>                                                             $executedMigrations
+	 * @param list<string>                                                             $unused
+	 *
+	 * @return list<string> reverted migration versions
+	 */
+	private function rollbackFreshInstall(
+		PluginManifest $manifest,
+		string $target,
+		array $siteSnapshots,
+		array $appSnapshots,
+		array $executedMigrations,
+		array $unused,
+		bool $packagesMutated,
+		bool $wasAlreadyInstalled,
+	): array {
+		$this->restoreSnapshots($siteSnapshots, $appSnapshots);
+
+		$linkPath = $this->loader->getActivePath().'/'.$manifest->slug;
+		if (is_link($linkPath)) {
+			@unlink($linkPath);
+		}
+
+		$revertedMigrations = [];
+		if ([] !== $executedMigrations && null !== $this->migrationManager && is_dir($target)) {
+			try {
+				$revertedMigrations = $this->migrationManager->migrateDownVersions($manifest, $target, $executedMigrations)->executedVersions;
+			} catch (\Throwable $exception) {
+				$this->logger?->error('Failed to revert plugin migrations during install rollback.', [
+					'plugin' => $manifest->slug,
+					'exception' => $exception,
+				]);
+			}
+		}
+
+		if (!$wasAlreadyInstalled) {
+			if (is_dir($target)) {
+				$this->deleteDirectory($target);
+			}
+			$this->recordRemove($manifest->slug);
+		}
+
+		$this->invalidateInstalledCache();
+		if ($packagesMutated) {
+			try {
+				$this->syncPluginPackages();
+			} catch (\Throwable $exception) {
+				$this->logger?->error('Failed to re-sync plugin packages during rollback.', [
+					'plugin' => $manifest->slug,
+					'exception' => $exception,
+				]);
+			}
+		}
+
+		return $revertedMigrations;
+	}
+
+	/**
+	 * @param list<array{site: Site, config: \iikiti\CMS\Service\Configuration}>       $siteSnapshots
+	 * @param list<array{app: Application, config: \iikiti\CMS\Service\Configuration}> $appSnapshots
+	 */
+	private function restoreSnapshots(array $siteSnapshots, array $appSnapshots): void
+	{
+		foreach ($siteSnapshots as $snapshot) {
+			$snapshot['site']->setConfiguration($snapshot['config']);
+		}
+		foreach ($appSnapshots as $snapshot) {
+			$snapshot['app']->setConfiguration($snapshot['config']);
+		}
+		if ([] !== $siteSnapshots || [] !== $appSnapshots) {
+			$this->entityManager->flush();
+		}
+	}
+
+	/**
+	 * @param list<string> $revertedMigrations
+	 * @param list<string> $unrevertedMigrations
+	 */
+	private function recordRollbackAudit(
+		string $slug,
+		string $operation,
+		?string $rebuildError,
+		array $revertedMigrations,
+		array $unrevertedMigrations,
+		bool $recoveryRebuildSucceeded,
+	): void {
+		$this->auditRecorder?->record(
+			summary: sprintf('Automatically rolled back %s of plugin "%s" after container rebuild failure', $operation, $slug),
+			action: 'plugin_rollback',
+			objectType: 'plugin',
+			details: [
+				'slug' => $slug,
+				'operation' => $operation,
+				'rebuildError' => $rebuildError,
+				'revertedMigrations' => $revertedMigrations,
+				'unrevertedMigrations' => $unrevertedMigrations,
+				'recoveryRebuildSucceeded' => $recoveryRebuildSucceeded,
+			],
+			actorType: 'system',
+		);
+	}
+
+	private function restoreUpdatedPlugin(
+		string $target,
+		?string $backupDir,
+		PluginManifest $previousManifest,
+		?PluginInstallInfo $previousInstallInfo,
+		bool $packagesMutated,
+	): void {
+		if (is_dir($target)) {
+			$this->deleteDirectory($target);
+		}
+		if (null !== $backupDir && is_dir($backupDir)) {
+			$this->moveDirectory($backupDir, $target);
+		}
+		$this->registry->add($previousManifest);
+		if (is_dir($target)) {
+			PluginAutoloader::registerPlugin($previousManifest, $target);
+		}
+		if (null !== $previousInstallInfo) {
+			$this->recordInstall($previousManifest, new PluginPackage(
+				slug: $previousManifest->slug,
+				version: $previousManifest->version,
+				filePath: '',
+				source: $previousInstallInfo->source,
+				state: $previousInstallInfo->state,
+				checksum: $previousInstallInfo->checksum,
+				signature: $previousInstallInfo->signature,
+				signedBy: $previousInstallInfo->signedBy,
+			));
+		}
+		$this->syncDiscriminators($previousManifest);
+		$this->invalidateInstalledCache();
+		$this->syncSymlink($previousManifest->slug);
+		if ($packagesMutated) {
+			try {
+				$this->syncPluginPackages();
+			} catch (\Throwable $exception) {
+				$this->logger?->error('Failed to re-sync plugin packages during update rollback.', [
+					'plugin' => $previousManifest->slug,
+					'exception' => $exception,
+				]);
+			}
+		}
 	}
 
 	private function deleteDirectory(string $path): void

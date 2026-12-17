@@ -41,6 +41,7 @@ class AuditLogEntry
 		'plugin_packages_synced',
 		'plugin_migrations_executed',
 		'plugin_migrations_reverted',
+		'plugin_rollback',
 		'updated_configuration',
 		'audit_purged',
 		'logged_in',

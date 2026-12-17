@@ -132,6 +132,71 @@ final readonly class PluginMigrationManager
 		}
 	}
 
+	public function previewUp(PluginManifest $manifest, string $pluginPath): PluginMigrationPreview
+	{
+		$namespace = $manifest->namespace.'\\Migrations';
+		$migrationsDir = $this->resolveValidatedMigrationsDir($manifest, $pluginPath);
+		if (null === $migrationsDir) {
+			return new PluginMigrationPreview($manifest->slug, $namespace, [], [], $this->autoRun);
+		}
+
+		$statementsByVersion = $this->runner->previewUp($namespace, $migrationsDir);
+
+		return new PluginMigrationPreview(
+			slug: $manifest->slug,
+			namespace: $namespace,
+			pendingVersions: array_keys($statementsByVersion),
+			statementsByVersion: $statementsByVersion,
+			autoRunEnabled: $this->autoRun,
+		);
+	}
+
+	/**
+	 * @param list<string> $versions
+	 */
+	public function migrateDownVersions(
+		PluginManifest $manifest,
+		string $pluginPath,
+		array $versions,
+		bool $dryRun = false,
+	): PluginMigrationResult {
+		if ([] === $versions) {
+			return new PluginMigrationResult($manifest->slug, 'down', $dryRun, [], 'No migrations specified to revert.');
+		}
+
+		$namespace = $manifest->namespace.'\\Migrations';
+		$migrationsDir = $this->resolveValidatedMigrationsDir($manifest, $pluginPath);
+		if (null === $migrationsDir) {
+			return new PluginMigrationResult($manifest->slug, 'down', $dryRun, [], 'Plugin has no migrations directory.');
+		}
+
+		$locked = $this->acquireAdvisoryLock($manifest->slug);
+		try {
+			$reverted = $this->runner->migrateDownVersions($namespace, $migrationsDir, $versions, $dryRun);
+			if (!$dryRun && [] !== $reverted) {
+				$this->auditRecorder?->record(
+					summary: sprintf('Reverted %d database migration(s) for plugin "%s"', count($reverted), $manifest->slug),
+					action: 'plugin_migrations_reverted',
+					objectType: 'plugin_migrations',
+					details: ['slug' => $manifest->slug, 'direction' => 'down', 'versions' => $reverted],
+					actorType: 'system',
+				);
+			}
+
+			return new PluginMigrationResult(
+				slug: $manifest->slug,
+				direction: 'down',
+				dryRun: $dryRun,
+				executedVersions: $reverted,
+				message: [] === $reverted ? 'No executed migrations to revert.' : sprintf('Reverted %d migration(s).', count($reverted)),
+			);
+		} finally {
+			if ($locked) {
+				$this->releaseAdvisoryLock($manifest->slug);
+			}
+		}
+	}
+
 	private function resolveValidatedMigrationsDir(PluginManifest $manifest, string $pluginPath): ?string
 	{
 		$migrationsDir = $pluginPath.'/migrations';

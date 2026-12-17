@@ -26,6 +26,11 @@ class Configuration implements ContainerInterface
 		$this->config = new ArrayCollection($config);
 	}
 
+	public function __clone(): void
+	{
+		$this->config = new ArrayCollection($this->config->toArray());
+	}
+
 	/**
 	 * @return array<string,mixed>
 	 */

@@ -26,3 +26,6 @@ cache:
         cache.firewall_ratelimit:
             adapter: cache.app
             default_lifetime: 86400
+        cache.plugin_marketplace:
+            adapter: cache.app
+            default_lifetime: 300
