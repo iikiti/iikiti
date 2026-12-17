@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
 	import PageHeader from '$components/PageHeader.svelte';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 	import RuleBuilder, { type RuleItem } from '../../shared/RuleBuilder.svelte';
 
 	interface ShellItem {
@@ -202,35 +203,34 @@
 	{:else if filtered.length === 0}
 		<p>No layouts found.</p>
 	{:else}
-		<table class="iikiti-admin-table">
-			<thead>
-				<tr>
-					<th>ID</th>
-					<th>Name</th>
-					<th>Role</th>
-					<th>Priority</th>
-					<th>Enabled</th>
-					<th>Actions</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each filtered as item (item.id)}
-					<tr>
-						<td>{item.id}</td>
-						<td><strong>{item.name}</strong></td>
-						<td>{item.role}</td>
-						<td>{item.priority}</td>
-						<td>{item.enabled ? 'Yes' : 'No'}</td>
-						<td style="display:flex;gap:6px;flex-wrap:wrap;">
-							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => startEdit(item)}>Edit</button>
-							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => toggleEnabled(item)}>
-								{item.enabled ? 'Disable' : 'Enable'}
-							</button>
-							<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => remove(item)}>Delete</button>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+		{#snippet nameCell(item: ShellItem)}
+			<strong>{item.name}</strong>
+		{/snippet}
+
+		{#snippet actionsCell(item: ShellItem)}
+			<div style="display:flex;gap:6px;flex-wrap:wrap;">
+				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => startEdit(item)}>Edit</button>
+				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => toggleEnabled(item)}>
+					{item.enabled ? 'Disable' : 'Enable'}
+				</button>
+				<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => remove(item)}>Delete</button>
+			</div>
+		{/snippet}
+
+		{@const columns: DataTableColumn<ShellItem>[] = [
+			{ key: 'id', label: 'ID' },
+			{ key: 'name', label: 'Name', cell: nameCell },
+			{ key: 'role', label: 'Role' },
+			{ key: 'priority', label: 'Priority' },
+			{ key: 'enabled', label: 'Enabled', render: (v) => (v ? 'Yes' : 'No') },
+			{ key: 'actions', label: 'Actions', sortable: false, cell: actionsCell },
+		]}
+
+		<DataTable
+			data={filtered}
+			{columns}
+			rowKey={(row, idx) => row.id ?? idx}
+			emptyMessage="No layouts found."
+		/>
 	{/if}
 </div>

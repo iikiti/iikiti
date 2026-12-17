@@ -24,6 +24,7 @@ use iikiti\CMS\Entity\DigitalAssetUsage;
 use iikiti\CMS\Entity\DigitalAssetVariant;
 use iikiti\CMS\Entity\DigitalAssetVersion;
 use iikiti\CMS\Entity\FirewallIpBan;
+use iikiti\CMS\Entity\FirewallVisitor;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Entity\Pipeline\Pipeline;
 use iikiti\CMS\Entity\Pipeline\PipelineBinding;
@@ -72,6 +73,7 @@ final class CoreTableProvider implements TableProviderInterface
 			new TableDefinition(name: 'audit_log_entries', label: 'Audit Log Entries', entityClass: AuditLogEntry::class, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'roles', label: 'Roles', entityClass: Role::class),
 			new TableDefinition(name: 'firewall_ip_bans', label: 'Firewall IP Bans', entityClass: FirewallIpBan::class),
+			new TableDefinition(name: 'firewall_visitors', label: 'Firewall Visitors', entityClass: FirewallVisitor::class, auditPolicy: TableAuditPolicy::DISABLED, exportPolicy: TableExportPolicy::EXCLUDED),
 			new TableDefinition(name: 'secret_site_keys', label: 'Secret Site Keys', primaryKeyColumns: ['scope_key'], autoIncrementPrimaryKey: false, entityClass: SecretSiteKey::class, auditPolicy: TableAuditPolicy::DISABLED),
 
 			// Plugins & Messenger

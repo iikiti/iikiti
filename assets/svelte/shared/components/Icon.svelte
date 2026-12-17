@@ -88,6 +88,10 @@
     'sliders-horizontal': Lucide.SlidersHorizontal,
     'lock': Lucide.Lock,
     'sparkles': Lucide.Sparkles,
+    'arrow-up': Lucide.ArrowUp,
+    'arrow-down': Lucide.ArrowDown,
+    'arrow-up-down': Lucide.ArrowUpDown,
+    'columns': Lucide.Columns3,
   };
 
 	const Comp: Component<any> = $derived(map[name] ?? Lucide.Search);

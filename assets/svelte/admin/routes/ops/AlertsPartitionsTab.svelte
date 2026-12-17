@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { ApiClient } from '$lib/api';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 
 	interface Props {
 		api: ApiClient;
@@ -112,30 +113,22 @@
 		</div>
 
 		{#if partitions?.supported && partitions.missing.length > 0}
-			<table class="w-full text-sm">
-				<thead class="bg-gray-50 dark:bg-gray-800 text-left text-xs uppercase text-gray-500">
-					<tr>
-						<th class="px-3 py-2">Severity</th>
-						<th class="px-3 py-2">Table</th>
-						<th class="px-3 py-2">Site</th>
-						<th class="px-3 py-2">Quarter</th>
-						<th class="px-3 py-2">Missing Partition</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-					{#each partitions.missing as m}
-						<tr>
-							<td class="px-3 py-2">
-								<span class={`px-2 py-0.5 text-xs font-medium rounded-full ${sevClass(m.severity)}`}>{m.severity}</span>
-							</td>
-							<td class="px-3 py-2 font-mono text-xs">{m.table}</td>
-							<td class="px-3 py-2">{m.siteDomain} (#{m.siteId})</td>
-							<td class="px-3 py-2">{m.quarter}</td>
-							<td class="px-3 py-2 font-mono text-xs">{m.partitionName}</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+			{#snippet partitionSeverityCell(m: NonNullable<Props['partitions']>['missing'][number])}
+				<span class={`px-2 py-0.5 text-xs font-medium rounded-full ${sevClass(m.severity)}`}>{m.severity}</span>
+			{/snippet}
+
+			<DataTable
+				data={partitions.missing}
+				columns={[
+					{ key: 'severity', label: 'Severity', cell: partitionSeverityCell },
+					{ key: 'table', label: 'Table', cellClass: 'font-mono text-xs' },
+					{ key: 'siteDomain', label: 'Site', render: (_v, m) => `${m.siteDomain} (#${m.siteId})` },
+					{ key: 'quarter', label: 'Quarter' },
+					{ key: 'partitionName', label: 'Missing Partition', cellClass: 'font-mono text-xs' },
+				]}
+				rowKey={(m) => `${m.table}:${m.siteId}:${m.quarter}`}
+				emptyMessage="No missing partitions."
+			/>
 		{:else if partitions?.supported}
 			<p class="text-sm text-emerald-700 dark:text-emerald-300">All current and upcoming quarterly partitions are present.</p>
 		{/if}
@@ -155,42 +148,38 @@
 			</select>
 		</div>
 
-		<div class="overflow-x-auto">
-			<table class="w-full text-sm">
-				<thead class="bg-gray-50 dark:bg-gray-800 text-left text-xs uppercase text-gray-500">
-					<tr>
-						<th class="px-3 py-2">Severity</th>
-						<th class="px-3 py-2">Category</th>
-						<th class="px-3 py-2">Alert</th>
-						<th class="px-3 py-2">Expires</th>
-						<th class="px-3 py-2 text-right">Action</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-					{#each filteredAlerts as alert}
-						<tr>
-							<td class="px-3 py-2">
-								<span class={`px-2 py-0.5 text-xs font-medium rounded-full ${sevClass(alert.severity)}`}>{alert.severity}</span>
-							</td>
-							<td class="px-3 py-2 text-xs">{alert.category}</td>
-							<td class="px-3 py-2">
-								<div class="font-medium">{alert.title}</div>
-								<div class="text-xs text-gray-500">{alert.summary}</div>
-							</td>
-							<td class="px-3 py-2 text-xs font-mono">{formatUtc(alert.expiresAt)}</td>
-							<td class="px-3 py-2 text-right">
-								{#if alert.actionPath}
-									<a href={`#${alert.actionPath}`} class="text-xs text-blue-600 underline">Open</a>
-								{/if}
-							</td>
-						</tr>
-					{:else}
-						<tr>
-							<td colspan="5" class="px-4 py-6 text-center text-gray-500">No expiring credentials, secrets, or licenses found.</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+		{#snippet alertSeverityCell(alert: Props['alerts'][number])}
+			<span class={`px-2 py-0.5 text-xs font-medium rounded-full ${sevClass(alert.severity)}`}>{alert.severity}</span>
+		{/snippet}
+
+		{#snippet alertCell(alert: Props['alerts'][number])}
+			<div class="font-medium">{alert.title}</div>
+			<div class="text-xs text-gray-500">{alert.summary}</div>
+		{/snippet}
+
+		{#snippet alertActionCell(alert: Props['alerts'][number])}
+			{#if alert.actionPath}
+				<a href={`#${alert.actionPath}`} class="text-xs text-blue-600 underline">Open</a>
+			{/if}
+		{/snippet}
+
+		<DataTable
+			data={filteredAlerts}
+			columns={[
+				{ key: 'severity', label: 'Severity', cell: alertSeverityCell },
+				{ key: 'category', label: 'Category', cellClass: 'text-xs' },
+				{ key: 'title', label: 'Alert', cell: alertCell },
+				{
+					key: 'expiresAt',
+					label: 'Expires',
+					cellClass: 'text-xs font-mono',
+					render: (_v, a) => formatUtc(a.expiresAt),
+					sortValue: (a) => a.expiresAt ?? '',
+				},
+				{ key: 'action', label: 'Action', align: 'right', sortable: false, cell: alertActionCell },
+			]}
+			rowKey={(a) => a.id}
+			emptyMessage="No expiring credentials, secrets, or licenses found."
+		/>
 	</section>
 </div>

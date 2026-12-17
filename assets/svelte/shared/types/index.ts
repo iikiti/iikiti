@@ -23,6 +23,24 @@
  */
 
 /**
+ * @typedef {Object} FirewallVisitor
+ * @property {number|string|null} id
+ * @property {number|string} siteId
+ * @property {string} ipAddress
+ * @property {string[]|null} ipChain
+ * @property {string|null} hostname
+ * @property {string} hostnameStatus
+ * @property {boolean} hostnameVerified
+ * @property {string|null} hostnameResolvedAt
+ * @property {string|null} firstSeenAt
+ * @property {string|null} lastSeenAt
+ * @property {number} hitCount
+ * @property {string|null} lastPath
+ * @property {string|null} lastMethod
+ * @property {string} lastAction
+ */
+
+/**
  * @typedef {Object} AuditLogResource
  * @property {number} id
  * @property {number|null} userId
@@ -67,6 +85,7 @@
  * @property {number|null} creatorId
  * @property {string|null} createdDate
  * @property {string|null} updatedDate
+ * @property {string|null} [lastLoginAt]
  */
 
 /**

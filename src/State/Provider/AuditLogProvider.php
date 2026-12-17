@@ -7,6 +7,7 @@ namespace iikiti\CMS\State\Provider;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
+use iikiti\CMS\Api\SortParamParser;
 use iikiti\CMS\ApiResource\AuditLogResource;
 use iikiti\CMS\Audit\AuditLogAccessScope;
 use iikiti\CMS\Audit\AuditLogFilter;
@@ -26,6 +27,14 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 #[AutoconfigureTag('api_platform.state_provider')]
 readonly class AuditLogProvider implements ProviderInterface
 {
+	private const array SORT_ALLOWLIST = [
+		'id' => 'l.id',
+		'summary' => 'l.summary',
+		'username' => 'l.usernameSnapshot',
+		'action' => 'l.action',
+		'createdAt' => 'l.createdAt',
+	];
+
 	public function __construct(
 		private AuditLogEntryRepository $auditLogRepository,
 		private ?SiteAccessPolicy $siteAccessPolicy = null,
@@ -111,9 +120,22 @@ readonly class AuditLogProvider implements ProviderInterface
 			}
 		}
 
-		$qb->orderBy('l.createdAt', 'DESC')->
-			addOrderBy('l.id', 'DESC')->
-			setMaxResults($itemsPerPage)->
+		$sorts = SortParamParser::parse(
+			$filters['sort'] ?? null,
+			self::SORT_ALLOWLIST,
+			[['field' => 'createdAt', 'column' => 'l.createdAt', 'direction' => 'DESC']],
+			['field' => 'id', 'column' => 'l.id', 'direction' => 'DESC'],
+		);
+
+		foreach ($sorts as $idx => $sort) {
+			if (0 === $idx) {
+				$qb->orderBy($sort['column'], $sort['direction']);
+			} else {
+				$qb->addOrderBy($sort['column'], $sort['direction']);
+			}
+		}
+
+		$qb->setMaxResults($itemsPerPage)->
 			setFirstResult($offset);
 
 		/** @var list<AuditLogEntry> $results */

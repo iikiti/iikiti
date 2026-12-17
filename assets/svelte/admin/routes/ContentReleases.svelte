@@ -1,4 +1,6 @@
 <script lang="ts">
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
+
 	interface ReleaseSummary {
 		id: number;
 		name: string;
@@ -151,56 +153,61 @@
 			No releases found{activeStatus ? ` with status "${activeStatus}"` : ''}.
 		</div>
 	{:else}
-		<div class="overflow-x-auto border rounded-lg">
-			<table class="w-full text-sm text-left">
-				<thead class="bg-gray-50 dark:bg-gray-800/60 border-b">
-					<tr>
-						<th class="px-4 py-3 font-medium">Release</th>
-						<th class="px-4 py-3 font-medium">Status</th>
-						<th class="px-4 py-3 font-medium">Items</th>
-						<th class="px-4 py-3 font-medium">Scheduled / Published</th>
-						<th class="px-4 py-3 font-medium text-right">Actions</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y">
-					{#each releases as rel}
-						<tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40">
-							<td class="px-4 py-3">
-								<a href="/admin/content/releases/detail?id={rel.id}" class="font-medium text-blue-600 hover:underline">
-									{rel.name}
-								</a>
-								{#if rel.description}
-									<div class="text-xs opacity-70 truncate max-w-md">{rel.description}</div>
-								{/if}
-							</td>
-							<td class="px-4 py-3">
-								<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-200 dark:bg-gray-700">
-									{rel.status}
-								</span>
-							</td>
-							<td class="px-4 py-3">{rel.itemCount}</td>
-							<td class="px-4 py-3 text-xs opacity-80">
-								{#if rel.publishedAt}
-									Published: {new Date(rel.publishedAt).toLocaleString()}
-								{:else if rel.scheduledAt}
-									Scheduled: {new Date(rel.scheduledAt).toLocaleString()}
-								{:else}
-									—
-								{/if}
-							</td>
-							<td class="px-4 py-3 text-right">
-								<a
-									href="/admin/content/releases/detail?id={rel.id}"
-									class="px-3 py-1 rounded border text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-800"
-								>
-									Open
-								</a>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+		{#snippet releaseCell(rel: ReleaseSummary)}
+			<a href="/admin/content/releases/detail?id={rel.id}" class="font-medium text-blue-600 hover:underline">
+				{rel.name}
+			</a>
+			{#if rel.description}
+				<div class="text-xs opacity-70 truncate max-w-md">{rel.description}</div>
+			{/if}
+		{/snippet}
+
+		{#snippet statusCell(rel: ReleaseSummary)}
+			<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-200 dark:bg-gray-700">
+				{rel.status}
+			</span>
+		{/snippet}
+
+		{#snippet scheduleCell(rel: ReleaseSummary)}
+			<span class="text-xs opacity-80">
+				{#if rel.publishedAt}
+					Published: {new Date(rel.publishedAt).toLocaleString()}
+				{:else if rel.scheduledAt}
+					Scheduled: {new Date(rel.scheduledAt).toLocaleString()}
+				{:else}
+					—
+				{/if}
+			</span>
+		{/snippet}
+
+		{#snippet actionsCell(rel: ReleaseSummary)}
+			<a
+				href="/admin/content/releases/detail?id={rel.id}"
+				class="px-3 py-1 rounded border text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-800"
+			>
+				Open
+			</a>
+		{/snippet}
+
+		{@const columns: DataTableColumn<ReleaseSummary>[] = [
+			{ key: 'name', label: 'Release', cell: releaseCell },
+			{ key: 'status', label: 'Status', cell: statusCell },
+			{ key: 'itemCount', label: 'Items' },
+			{
+				key: 'scheduledAt',
+				label: 'Scheduled / Published',
+				sortValue: (row) => row.publishedAt ?? row.scheduledAt ?? '',
+				cell: scheduleCell,
+			},
+			{ key: 'actions', label: 'Actions', sortable: false, align: 'right', cell: actionsCell },
+		]}
+
+		<DataTable
+			data={releases}
+			{columns}
+			rowKey={(row) => row.id}
+			emptyMessage={`No releases found${activeStatus ? ` with status "${activeStatus}"` : ''}.`}
+		/>
 		<p class="text-xs opacity-60">Showing {releases.length} of {total} release(s).</p>
 	{/if}
 </div>

@@ -126,7 +126,10 @@
 		}
 		if (closeOnEsc) {
 			const key = (e: KeyboardEvent) => {
-				if (e.key === 'Escape') close();
+				if (e.key === 'Escape' && active) {
+					close();
+					anchor?.focus();
+				}
 			};
 			window.addEventListener('keydown', key);
 			cleanups.push(() => window.removeEventListener('keydown', key));

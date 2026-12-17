@@ -13,6 +13,7 @@ use iikiti\CMS\Security\Firewall\Ip\FirewallIpRuleStore;
 use iikiti\CMS\Security\Firewall\Policy\FirewallProtectionPolicyResolverInterface;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimiterManager;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRouteClassifier;
+use iikiti\CMS\Security\Firewall\Visitor\FirewallVisitorTracker;
 
 /**
  * Collaborators for the metadata-only Stage 1 gate. Grouped so the subscriber's constructor
@@ -30,6 +31,7 @@ final readonly class FirewallStageOneServices
 		public FirewallAnomalyDetector $anomalies,
 		public FirewallAutoBanManager $autoBans,
 		public FirewallRouteClassifier $routes,
+		public ?FirewallVisitorTracker $visitorTracker = null,
 	) {
 	}
 }

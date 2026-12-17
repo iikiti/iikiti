@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
 	import PageHeader from '$components/PageHeader.svelte';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 	import RuleBuilder, { type RuleItem } from '../../shared/RuleBuilder.svelte';
 
 	interface TemplateItem {
@@ -190,33 +191,42 @@
 	{:else if items.length === 0}
 		<p>No templates found.</p>
 	{:else}
-		<table class="iikiti-admin-table">
-			<thead>
-				<tr>
-					<th>ID</th>
-					<th>Title</th>
-					<th>Layout</th>
-					<th>Regions</th>
-					<th>Rules</th>
-					<th>Actions</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each items as item (item.id)}
-					<tr>
-						<td>{item.id}</td>
-						<td><strong>{item.title || '(Untitled)'}</strong></td>
-						<td>{item.layout}</td>
-						<td>{item.regions?.length ?? 0}</td>
-						<td>{item.assignments?.length ?? 0}</td>
-						<td style="display:flex;gap:6px;flex-wrap:wrap;">
-							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => startEdit(item)}>Edit</button>
-							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => cloneTemplate(item)}>Clone</button>
-							<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => deleteTemplate(item)}>Delete</button>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+		{#snippet titleCell(item: TemplateItem)}
+			<strong>{item.title || '(Untitled)'}</strong>
+		{/snippet}
+
+		{#snippet actionsCell(item: TemplateItem)}
+			<div style="display:flex;gap:6px;flex-wrap:wrap;">
+				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => startEdit(item)}>Edit</button>
+				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => cloneTemplate(item)}>Clone</button>
+				<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => deleteTemplate(item)}>Delete</button>
+			</div>
+		{/snippet}
+
+		{@const columns: DataTableColumn<TemplateItem>[] = [
+			{ key: 'id', label: 'ID' },
+			{ key: 'title', label: 'Title', cell: titleCell },
+			{ key: 'layout', label: 'Layout' },
+			{
+				key: 'regions',
+				label: 'Regions',
+				sortValue: (row) => row.regions?.length ?? 0,
+				render: (_v, row) => String(row.regions?.length ?? 0),
+			},
+			{
+				key: 'assignments',
+				label: 'Rules',
+				sortValue: (row) => row.assignments?.length ?? 0,
+				render: (_v, row) => String(row.assignments?.length ?? 0),
+			},
+			{ key: 'actions', label: 'Actions', sortable: false, cell: actionsCell },
+		]}
+
+		<DataTable
+			data={items}
+			{columns}
+			rowKey={(row, idx) => row.id ?? idx}
+			emptyMessage="No templates found."
+		/>
 	{/if}
 </div>

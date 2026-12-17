@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
 	import PageHeader from '$components/PageHeader.svelte';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 
 	interface FieldDef {
 		name: string;
@@ -496,25 +497,47 @@
 	{:else if items.length === 0}
 		<p>No custom content types defined yet.</p>
 	{:else}
-		<table class="iikiti-admin-table">
-			<thead><tr><th>Label</th><th>Slug / Logical Type</th><th>Route Prefix</th><th>Fields</th><th>Actions</th></tr></thead>
-			<tbody>
-				{#each items as item (item.id)}
-					<tr>
-						<td><strong>{item.label}</strong></td>
-						<td><code>{item.logicalType}</code></td>
-						<td>{item.hasPublicRoutes ? `/${item.routePrefix || item.slug}` : '—'}</td>
-						<td>{item.fields?.length ?? 0}</td>
-						<td style="display:flex;gap:6px;">
-							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => openSchemaEditor(item)}>Edit Schema (v{item.schemaVersion})</button>
-							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => checkDrift(item)}>Check Drift</button>
-							<a class="iikiti-btn iikiti-btn--small" href="#/content/entries/{item.slug}">Entries</a>
-							<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => remove(item)}>Delete</button>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+		{#snippet labelCell(item: ContentTypeItem)}
+			<strong>{item.label}</strong>
+		{/snippet}
+
+		{#snippet logicalTypeCell(item: ContentTypeItem)}
+			<code>{item.logicalType}</code>
+		{/snippet}
+
+		{#snippet actionsCell(item: ContentTypeItem)}
+			<div style="display:flex;gap:6px;">
+				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => openSchemaEditor(item)}>Edit Schema (v{item.schemaVersion})</button>
+				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => checkDrift(item)}>Check Drift</button>
+				<a class="iikiti-btn iikiti-btn--small" href="#/content/entries/{item.slug}">Entries</a>
+				<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => remove(item)}>Delete</button>
+			</div>
+		{/snippet}
+
+		{@const columns: DataTableColumn<ContentTypeItem>[] = [
+			{ key: 'label', label: 'Label', cell: labelCell },
+			{ key: 'logicalType', label: 'Slug / Logical Type', cell: logicalTypeCell },
+			{
+				key: 'routePrefix',
+				label: 'Route Prefix',
+				sortValue: (row) => (row.hasPublicRoutes ? `/${row.routePrefix || row.slug}` : ''),
+				render: (_v, row) => (row.hasPublicRoutes ? `/${row.routePrefix || row.slug}` : '—'),
+			},
+			{
+				key: 'fields',
+				label: 'Fields',
+				sortValue: (row) => row.fields?.length ?? 0,
+				render: (_v, row) => String(row.fields?.length ?? 0),
+			},
+			{ key: 'actions', label: 'Actions', sortable: false, cell: actionsCell },
+		]}
+
+		<DataTable
+			data={items}
+			{columns}
+			rowKey={(row) => row.id}
+			emptyMessage="No custom content types defined yet."
+		/>
 	{/if}
 
 	{#if editingSchema}
@@ -576,28 +599,34 @@
 			</div>
 
 			{#if editingSchema.runs.length > 0}
+				{#snippet runActionsCell(run: MigrationRun)}
+					{#if editingSchema && (run.status === 'completed' || run.status === 'completed_with_followups') && !run.prunedAt && run.toVersion === editingSchema.ct.schemaVersion}
+						<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => restoreRun(run.id)}>Restore</button>
+					{:else}
+						—
+					{/if}
+				{/snippet}
+
+				{@const runColumns: DataTableColumn<MigrationRun>[] = [
+					{ key: 'id', label: 'Run', render: (v) => `#${v}` },
+					{
+						key: 'toVersion',
+						label: 'Versions',
+						render: (_v, row) => `v${row.fromVersion} → v${row.toVersion}`,
+					},
+					{ key: 'status', label: 'Status' },
+					{ key: 'affectedEntries', label: 'Entries' },
+					{ key: 'actions', label: 'Actions', sortable: false, cell: runActionsCell },
+				]}
+
 				<div>
 					<h3>Schema Migration History</h3>
-					<table class="iikiti-admin-table">
-						<thead><tr><th>Run</th><th>Versions</th><th>Status</th><th>Entries</th><th>Actions</th></tr></thead>
-						<tbody>
-							{#each editingSchema.runs as run (run.id)}
-								<tr>
-									<td>#{run.id}</td>
-									<td>v{run.fromVersion} → v{run.toVersion}</td>
-									<td>{run.status}</td>
-									<td>{run.affectedEntries}</td>
-									<td>
-										{#if (run.status === 'completed' || run.status === 'completed_with_followups') && !run.prunedAt && run.toVersion === editingSchema.ct.schemaVersion}
-											<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => restoreRun(run.id)}>Restore</button>
-										{:else}
-											—
-										{/if}
-									</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
+					<DataTable
+						data={editingSchema.runs}
+						columns={runColumns}
+						rowKey={(row) => row.id}
+						emptyMessage="No schema migrations yet."
+					/>
 				</div>
 			{/if}
 		</section>

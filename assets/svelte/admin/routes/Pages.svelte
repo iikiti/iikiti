@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
 	import PageHeader from '$components/PageHeader.svelte';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
+	import { sortRows, type SortSpec } from '$lib/dataTable';
 	import BulkContentActionBar from '../components/BulkContentActionBar.svelte';
 
 	interface PageItem {
@@ -17,6 +19,11 @@
 		editorUrl: string | null;
 	}
 
+	interface PageTreeRow {
+		item: PageItem;
+		depth: number;
+	}
+
 	let { api }: { api: ApiClient } = $props();
 
 	let items = $state<PageItem[]>([]);
@@ -28,6 +35,7 @@
 	let notice = $state('');
 	let creating = $state<{ title: string; slug: string; parentId: number | null } | null>(null);
 	let selectedIds = $state<number[]>([]);
+	let tableSorts = $state<SortSpec[]>([]);
 	let loadSeq = 0;
 
 	const selectedBulkItems = $derived(
@@ -210,45 +218,84 @@
 	{:else if orderedTree.length === 0}
 		<p>No pages found.</p>
 	{:else}
-		<table class="iikiti-admin-table">
-			<thead>
-				<tr>
-					<th style="width:2rem;"><input type="checkbox" checked={allSelected} onchange={toggleSelectAll} aria-label="Select all pages" /></th>
-					<th>Title</th>
-					<th>Path</th>
-					<th>Status</th>
-					<th>Locales</th>
-					<th>Actions</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each orderedTree as { item, depth } (item.id)}
-					<tr>
-						<td><input type="checkbox" checked={selectedIds.includes(item.id)} onchange={() => toggleSelect(item.id)} aria-label={`Select ${item.title || item.id}`} /></td>
-						<td style="padding-left:{12 + depth * 20}px;">
-							{#if depth > 0}<span style="opacity:0.5;">↳ </span>{/if}
-							<strong>{item.title || '(Untitled)'}</strong>
-						</td>
-						<td><code>/{item.path.replace(/^\/+/, '')}</code></td>
-						<td>{item.isPublished ? 'Published' : item.publishState || 'Draft'}</td>
-						<td style="display:flex;gap:4px;flex-wrap:wrap;">
-							{#each item.locales as loc (loc)}
-								<a class="iikiti-btn iikiti-btn--small" href="/{item.path.replace(/^\/+/, '')}?edit&contentLocale={encodeURIComponent(loc)}" target="_blank" rel="noopener noreferrer">{loc}</a>
-							{/each}
-							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => addLocaleVariant(item)}>+ Locale</button>
-						</td>
-						<td style="display:flex;gap:6px;flex-wrap:wrap;">
-							{#if item.editorUrl}
-								<a class="iikiti-btn iikiti-btn--small" href={item.editorUrl} target="_blank" rel="noopener noreferrer">Edit</a>
-							{/if}
-							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => (creating = { title: '', slug: '', parentId: item.id })}>+ Child</button>
-							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => clonePage(item)}>Clone</button>
-							<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => deletePage(item)}>Delete</button>
-						</td>
-					</tr>
+		{#snippet selectAllHeader()}
+			<input type="checkbox" checked={allSelected} onchange={toggleSelectAll} aria-label="Select all pages" />
+		{/snippet}
+
+		{#snippet selectCell(row: PageTreeRow)}
+			<input type="checkbox" checked={selectedIds.includes(row.item.id)} onchange={() => toggleSelect(row.item.id)} aria-label={`Select ${row.item.title || row.item.id}`} />
+		{/snippet}
+
+		{#snippet titleCell(row: PageTreeRow)}
+			<div style={tableSorts.length === 0 && row.depth > 0 ? `padding-left:${row.depth * 20}px;` : ''}>
+				{#if tableSorts.length === 0 && row.depth > 0}<span style="opacity:0.5;">↳ </span>{/if}
+				<strong>{row.item.title || '(Untitled)'}</strong>
+			</div>
+		{/snippet}
+
+		{#snippet pathCell(row: PageTreeRow)}
+			<code>/{row.item.path.replace(/^\/+/, '')}</code>
+		{/snippet}
+
+		{#snippet localesCell(row: PageTreeRow)}
+			<div style="display:flex;gap:4px;flex-wrap:wrap;">
+				{#each row.item.locales as loc (loc)}
+					<a class="iikiti-btn iikiti-btn--small" href="/{row.item.path.replace(/^\/+/, '')}?edit&contentLocale={encodeURIComponent(loc)}" target="_blank" rel="noopener noreferrer">{loc}</a>
 				{/each}
-			</tbody>
-		</table>
+				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => addLocaleVariant(row.item)}>+ Locale</button>
+			</div>
+		{/snippet}
+
+		{#snippet actionsCell(row: PageTreeRow)}
+			<div style="display:flex;gap:6px;flex-wrap:wrap;">
+				{#if row.item.editorUrl}
+					<a class="iikiti-btn iikiti-btn--small" href={row.item.editorUrl} target="_blank" rel="noopener noreferrer">Edit</a>
+				{/if}
+				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => (creating = { title: '', slug: '', parentId: row.item.id })}>+ Child</button>
+				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => clonePage(row.item)}>Clone</button>
+				<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => deletePage(row.item)}>Delete</button>
+			</div>
+		{/snippet}
+
+		{@const columns: DataTableColumn<PageTreeRow>[] = [
+			{ key: 'select', label: '', sortable: false, headerClass: 'w-8', header: selectAllHeader, cell: selectCell },
+			{
+				key: 'title',
+				label: 'Title',
+				sortValue: (row) => row.item.title || '',
+				cell: titleCell,
+			},
+			{
+				key: 'path',
+				label: 'Path',
+				sortValue: (row) => row.item.path.replace(/^\/+/, ''),
+				cell: pathCell,
+			},
+			{
+				key: 'status',
+				label: 'Status',
+				sortValue: (row) => (row.item.isPublished ? 'Published' : row.item.publishState || 'Draft'),
+				render: (_v, row) => (row.item.isPublished ? 'Published' : row.item.publishState || 'Draft'),
+			},
+			{
+				key: 'locales',
+				label: 'Locales',
+				sortValue: (row) => row.item.locales.join(','),
+				cell: localesCell,
+			},
+			{ key: 'actions', label: 'Actions', sortable: false, cell: actionsCell },
+		]}
+
+		{@const displayRows = tableSorts.length === 0 ? orderedTree : sortRows(orderedTree, tableSorts, columns)}
+
+		<DataTable
+			data={displayRows}
+			{columns}
+			sorts={tableSorts}
+			onSortChange={(next) => (tableSorts = next)}
+			rowKey={(row) => row.item.id}
+			emptyMessage="No pages found."
+		/>
 		<BulkContentActionBar
 			{api}
 			selectedItems={selectedBulkItems}

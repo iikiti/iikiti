@@ -309,6 +309,25 @@ test('rule packs list unwraps the collection and activation posts the version', 
 	expect(JSON.parse(calls[1].options.body)).toEqual({ version: '2' });
 });
 
+test('visitors list passes pagination, sort, and filters to scope endpoint', async () => {
+	const api = new ApiClient('tok', '/api');
+	nextBody = {
+		'hydra:member': [{ id: 1, ipAddress: '93.184.216.34', hostname: 'example.org', hitCount: 3 }],
+		'hydra:totalItems': 1,
+	};
+
+	const result = await api.getFirewallVisitors('site', 4, {
+		page: 2,
+		sort: 'hitCount:desc,ipAddress:asc',
+		status: 'resolved',
+	});
+
+	expect(calls[0].url).toBe('/api/site/4/security/firewall/visitors?page=2&sort=hitCount%3Adesc%2CipAddress%3Aasc&status=resolved');
+	expect(result.members).toHaveLength(1);
+	expect(result.totalItems).toBe(1);
+	expect(result.currentPage).toBe(2);
+});
+
 test('non-OK responses surface the status and API error message', async () => {
 	const api = new ApiClient('tok', '/api');
 	globalThis.fetch = async () => jsonResponse({ title: 'Forbidden for scope' }, 403);

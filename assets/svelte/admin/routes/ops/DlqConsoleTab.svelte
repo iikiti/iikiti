@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 
 	interface DlqItem {
 		id: number | string;
@@ -166,53 +167,51 @@
 		</div>
 	{/if}
 
-	<div class="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 overflow-x-auto">
-		<table class="w-full text-sm">
-			<thead class="bg-gray-50 dark:bg-gray-800 text-left text-xs uppercase text-gray-500">
-				<tr>
-					<th class="px-3 py-2 w-8">
-						<input
-							type="checkbox"
-							aria-label="Select all failed messages"
-							checked={items.length > 0 && activeSelection().length === items.length}
-							onchange={(e) => toggleSelectAll((e.currentTarget as HTMLInputElement).checked)}
-						/>
-					</th>
-					<th class="px-3 py-2">ID</th>
-					<th class="px-3 py-2">Message</th>
-					<th class="px-3 py-2">Transport</th>
-					<th class="px-3 py-2">Error</th>
-					<th class="px-3 py-2">Retries</th>
-					<th class="px-3 py-2 text-right">Actions</th>
-				</tr>
-			</thead>
-			<tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-				{#each items as item}
-					<tr>
-						<td class="px-3 py-2">
-							<input type="checkbox" aria-label={`Select message ${item.id}`} bind:checked={selectedIds[String(item.id)]} />
-						</td>
-						<td class="px-3 py-2 font-mono text-xs">{item.id}</td>
-						<td class="px-3 py-2 font-mono text-xs">{item.messageClass}</td>
-						<td class="px-3 py-2">{item.originalTransport}</td>
-						<td class="px-3 py-2 max-w-md truncate text-red-700 dark:text-red-300" title={item.errorMessage}>{item.errorMessage || item.errorClass}</td>
-						<td class="px-3 py-2">{item.retryCount}</td>
-						<td class="px-3 py-2 text-right space-x-2 whitespace-nowrap">
-							<button type="button" class="text-xs underline" onclick={() => inspectItem(item.id)}>Inspect</button>
-							{#if !item.decodeFailed}
-								<button type="button" class="text-xs text-blue-600 underline disabled:opacity-50" disabled={busy} onclick={() => retryItem(item.id)}>Retry</button>
-							{/if}
-							<button type="button" class="text-xs text-red-600 underline disabled:opacity-50" disabled={busy} onclick={() => discardItem(item.id)}>Discard</button>
-						</td>
-					</tr>
-				{:else}
-					<tr>
-						<td colspan="7" class="px-4 py-6 text-center text-gray-500">No failed messages in DLQ.</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
+	{#snippet selectAllHeader()}
+		<input
+			type="checkbox"
+			aria-label="Select all failed messages"
+			checked={items.length > 0 && activeSelection().length === items.length}
+			onchange={(e) => toggleSelectAll((e.currentTarget as HTMLInputElement).checked)}
+		/>
+	{/snippet}
+
+	{#snippet selectRowCell(item: DlqItem)}
+		<input type="checkbox" aria-label={`Select message ${item.id}`} bind:checked={selectedIds[String(item.id)]} />
+	{/snippet}
+
+	{#snippet errorCell(item: DlqItem)}
+		<span title={item.errorMessage}>{item.errorMessage || item.errorClass}</span>
+	{/snippet}
+
+	{#snippet actionsCell(item: DlqItem)}
+		<button type="button" class="text-xs underline" onclick={() => inspectItem(item.id)}>Inspect</button>
+		{#if !item.decodeFailed}
+			<button type="button" class="text-xs text-blue-600 underline disabled:opacity-50" disabled={busy} onclick={() => retryItem(item.id)}>Retry</button>
+		{/if}
+		<button type="button" class="text-xs text-red-600 underline disabled:opacity-50" disabled={busy} onclick={() => discardItem(item.id)}>Discard</button>
+	{/snippet}
+
+	<DataTable
+		data={items}
+		columns={[
+			{ key: 'select', label: '', sortable: false, headerClass: 'w-8', header: selectAllHeader, cell: selectRowCell },
+			{ key: 'id', label: 'ID', cellClass: 'font-mono text-xs' },
+			{ key: 'messageClass', label: 'Message', cellClass: 'font-mono text-xs' },
+			{ key: 'originalTransport', label: 'Transport' },
+			{
+				key: 'errorMessage',
+				label: 'Error',
+				cellClass: 'max-w-md truncate text-red-700 dark:text-red-300',
+				sortValue: (item) => item.errorMessage || item.errorClass,
+				cell: errorCell,
+			},
+			{ key: 'retryCount', label: 'Retries' },
+			{ key: 'actions', label: 'Actions', align: 'right', sortable: false, cellClass: 'space-x-2 whitespace-nowrap', cell: actionsCell },
+		]}
+		rowKey={(item) => String(item.id)}
+		emptyMessage="No failed messages in DLQ."
+	/>
 
 	{#if inspected}
 		<div class="p-4 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 space-y-3">

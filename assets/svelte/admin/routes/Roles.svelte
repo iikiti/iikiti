@@ -3,6 +3,7 @@
 	import PageHeader from '$components/PageHeader.svelte';
 	import LoadingState from '$components/LoadingState.svelte';
 	import ErrorBoundary from '$components/ErrorBoundary.svelte';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 	import type { RoleResource } from '$types/index';
 
 	interface Props {
@@ -54,50 +55,50 @@
 {:else if loading}
 	<LoadingState label="Loading roles…" />
 {:else}
-	<div class="overflow-x-auto rounded-lg border border-border">
-		<table class="admin-table min-w-full divide-y divide-border">
-			<thead>
-				<tr>
-					<th class="px-4 py-2">Role</th>
-					<th class="px-4 py-2">Value</th>
-					<th class="px-4 py-2">Default Permissions</th>
-					<th class="px-4 py-2">Custom Permissions</th>
-					<th class="px-4 py-2">System</th>
-					<th class="px-4 py-2">Hidden</th>
-				</tr>
-			</thead>
-			<tbody class="divide-y divide-border">
-				{#each roles as role (role.id)}
-					<tr>
-						<td class="px-4 py-2 font-medium text-text">{role.name}</td>
-						<td class="px-4 py-2 text-sm text-text-muted">{role.value}</td>
-						<td class="px-4 py-2 text-xs text-text-muted">
-							{permissionString(role.defaultPermissions)}
-						</td>
-						<td class="px-4 py-2">
-							<button
-								class="text-xs text-accent hover:text-accent-hover"
-								onclick={() => api.updateRole(role.id, { ...role, customPermissions: { ...role.customPermissions, profile: ['read'] } })}
-							>
-								Edit custom permissions
-							</button>
-						</td>
-						<td class="px-4 py-2">{role.isDefault ? 'Yes' : 'No'}</td>
-						<td class="px-4 py-2">
-							{#if !role.isDefault}
-								<button
-									class="text-xs text-text-muted hover:text-text"
-									onclick={() => toggleHidden(role)}
-								>
-									{role.isHidden ? 'Show' : 'Hide'}
-								</button>
-							{:else}
-								&mdash;
-							{/if}
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
+	{#snippet customPermissionsCell(role: RoleResource)}
+		<button
+			class="text-xs text-accent hover:text-accent-hover"
+			onclick={() => api.updateRole(role.id, { ...role, customPermissions: { ...role.customPermissions, profile: ['read'] } })}
+		>
+			Edit custom permissions
+		</button>
+	{/snippet}
+
+	{#snippet hiddenCell(role: RoleResource)}
+		{#if !role.isDefault}
+			<button
+				class="text-xs text-text-muted hover:text-text"
+				onclick={() => toggleHidden(role)}
+			>
+				{role.isHidden ? 'Show' : 'Hide'}
+			</button>
+		{:else}
+			&mdash;
+		{/if}
+	{/snippet}
+
+	<DataTable
+		data={roles}
+		columns={[
+			{ key: 'name', label: 'Role', cellClass: 'font-medium text-text' },
+			{ key: 'value', label: 'Value', cellClass: 'text-sm text-text-muted' },
+			{
+				key: 'defaultPermissions',
+				label: 'Default Permissions',
+				cellClass: 'text-xs text-text-muted',
+				render: (_v, role) => permissionString(role.defaultPermissions),
+				sortValue: (role) => permissionString(role.defaultPermissions),
+			},
+			{ key: 'customPermissions', label: 'Custom Permissions', sortable: false, cell: customPermissionsCell },
+			{
+				key: 'isDefault',
+				label: 'System',
+				render: (_v, role) => (role.isDefault ? 'Yes' : 'No'),
+				sortValue: (role) => (role.isDefault ? 1 : 0),
+			},
+			{ key: 'isHidden', label: 'Hidden', sortable: false, cell: hiddenCell },
+		]}
+		rowKey={(role) => role.id}
+		emptyMessage="No roles found."
+	/>
 {/if}

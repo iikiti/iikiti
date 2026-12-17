@@ -29,7 +29,7 @@ use iikiti\CMS\State\Provider\UserProvider;
 			security: 'is_granted("ROLE_ADMIN")',
 		),
 	],
-	normalizationContext: ['attributes' => ['id', 'username', 'emails', 'groupIds']],
+	normalizationContext: ['attributes' => ['id', 'username', 'emails', 'groupIds', 'lastLoginAt']],
 )]
 class UserResource
 {
@@ -50,6 +50,7 @@ class UserResource
 		public ?int $creatorId = null,
 		public ?\DateTimeInterface $createdDate = null,
 		public ?\DateTimeInterface $updatedDate = null,
+		public ?\DateTimeInterface $lastLoginAt = null,
 	) {
 	}
 
@@ -85,6 +86,7 @@ class UserResource
 			groupIds: $groupIds,
 			creatorId: null !== $creatorId ? (int) $creatorId : null,
 			createdDate: $user->getCreatedDate(),
+			lastLoginAt: $user->getLastLoginAt(),
 		);
 	}
 }

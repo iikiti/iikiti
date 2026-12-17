@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
 	import PageHeader from '$components/PageHeader.svelte';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 
 	interface ReusableItem {
 		id: number;
@@ -166,49 +167,62 @@
 	{:else if items.length === 0}
 		<p>No reusable blocks found. Save any block or container from the front-end editor to create one.</p>
 	{:else}
-		<table class="iikiti-admin-table">
-			<thead>
-				<tr>
-					<th>Title</th>
-					<th>Type</th>
-					<th>Category</th>
-					<th>Scope</th>
-					<th>Usage</th>
-					<th>Status</th>
-					<th>Actions</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each items as item (item.id)}
-					<tr>
-						<td>
-							<strong>{item.title}</strong>
-							{#if item.description}
-								<div style="font-size:0.85rem;opacity:0.75;">{item.description}</div>
-							{/if}
-						</td>
-						<td>{item.kind === 'synced' ? 'Synced Component' : 'Starter Pattern'}</td>
-						<td>{item.category}</td>
-						<td>{item.isGlobal ? 'Global' : 'Site'}</td>
-						<td>{item.kind === 'synced' ? item.usageCount : '—'}</td>
-						<td>{item.isPublished ? 'Published' : 'Draft'}</td>
-						<td style="display:flex;gap:6px;flex-wrap:wrap;">
-							<a class="iikiti-btn iikiti-btn--small" href={item.editorUrl} target="_blank" rel="noopener noreferrer">
-								Edit Blocks
-							</a>
-							<button type="button" class="iikiti-btn iikiti-btn--small" disabled={busyId === item.id} onclick={() => renameItem(item)}>
-								Rename
-							</button>
-							<button type="button" class="iikiti-btn iikiti-btn--small" disabled={busyId === item.id} onclick={() => togglePublish(item)}>
-								{item.isPublished ? 'Unpublish' : 'Publish'}
-							</button>
-							<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" disabled={busyId === item.id} onclick={() => removeItem(item)}>
-								Delete
-							</button>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+		{#snippet titleCell(item: ReusableItem)}
+			<strong>{item.title}</strong>
+			{#if item.description}
+				<div style="font-size:0.85rem;opacity:0.75;">{item.description}</div>
+			{/if}
+		{/snippet}
+
+		{#snippet actionsCell(item: ReusableItem)}
+			<div style="display:flex;gap:6px;flex-wrap:wrap;">
+				<a class="iikiti-btn iikiti-btn--small" href={item.editorUrl} target="_blank" rel="noopener noreferrer">
+					Edit Blocks
+				</a>
+				<button type="button" class="iikiti-btn iikiti-btn--small" disabled={busyId === item.id} onclick={() => renameItem(item)}>
+					Rename
+				</button>
+				<button type="button" class="iikiti-btn iikiti-btn--small" disabled={busyId === item.id} onclick={() => togglePublish(item)}>
+					{item.isPublished ? 'Unpublish' : 'Publish'}
+				</button>
+				<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" disabled={busyId === item.id} onclick={() => removeItem(item)}>
+					Delete
+				</button>
+			</div>
+		{/snippet}
+
+		{@const columns: DataTableColumn<ReusableItem>[] = [
+			{ key: 'title', label: 'Title', cell: titleCell },
+			{
+				key: 'kind',
+				label: 'Type',
+				render: (v) => (v === 'synced' ? 'Synced Component' : 'Starter Pattern'),
+			},
+			{ key: 'category', label: 'Category' },
+			{
+				key: 'isGlobal',
+				label: 'Scope',
+				render: (v) => (v ? 'Global' : 'Site'),
+			},
+			{
+				key: 'usageCount',
+				label: 'Usage',
+				sortValue: (row) => (row.kind === 'synced' ? row.usageCount : -1),
+				render: (_v, row) => (row.kind === 'synced' ? String(row.usageCount) : '—'),
+			},
+			{
+				key: 'isPublished',
+				label: 'Status',
+				render: (v) => (v ? 'Published' : 'Draft'),
+			},
+			{ key: 'actions', label: 'Actions', sortable: false, cell: actionsCell },
+		]}
+
+		<DataTable
+			data={items}
+			{columns}
+			rowKey={(row) => row.id}
+			emptyMessage="No reusable blocks found. Save any block or container from the front-end editor to create one."
+		/>
 	{/if}
 </div>

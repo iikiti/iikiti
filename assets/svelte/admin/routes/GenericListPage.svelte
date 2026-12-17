@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import DataTable from '$components/DataTable.svelte';
 	import PageHeader from '$components/PageHeader.svelte';
 	import LoadingState from '$components/LoadingState.svelte';
 	import ErrorBoundary from '$components/ErrorBoundary.svelte';
 	import EmptyState from '$components/EmptyState.svelte';
-	import Pagination from '$components/Pagination.svelte';
+	import { serializeSortParam, type SortSpec } from '$lib/dataTable';
 	import type { AdminScreen, PagedResult } from '$types';
 
 	interface Props {
@@ -20,6 +21,7 @@
 	let loading = $state(true);
 	let error: string | null = $state(null);
 	let currentPage = $state(1);
+	let sorts = $state<SortSpec[]>([]);
 	let loadSeq = 0;
 
 	const columns = $derived(screen?.config?.columns ?? []);
@@ -36,9 +38,12 @@
 		error = null;
 		try {
 			const sep = screen.apiPath.includes('?') ? '&' : '?';
-			const res = await api.request(`${screen.apiPath}${sep}page=${page}`);
+			const sortStr = serializeSortParam(sorts);
+			const sortQs = sortStr ? `&sort=${encodeURIComponent(sortStr)}` : '';
+			const res = await api.request(`${screen.apiPath}${sep}page=${page}${sortQs}`);
 			if (seq !== loadSeq) return;
 			data = res && !res.members ? api.parsePaged(res, page) : res;
+			currentPage = page;
 		} catch (e: any) {
 			if (seq !== loadSeq) return;
 			error = e.message ?? 'Failed to load data';
@@ -50,9 +55,13 @@
 	}
 
 	$effect(() => {
-		if (screen) {
-			currentPage = 1;
-			load(1);
+		const target = screen?.apiPath ?? screen?.path;
+		if (target) {
+			untrack(() => {
+				currentPage = 1;
+				sorts = [];
+				void load(1);
+			});
 		}
 	});
 </script>
@@ -70,24 +79,22 @@
 		<EmptyState title={`No ${screen.title.toLowerCase()} found`} description="There are no records to display yet." />
 	{:else if data}
 		<DataTable
-			data={data}
+			{data}
 			{columns}
+			{sorts}
+			onSortChange={(next) => {
+				sorts = next;
+				void load(1);
+			}}
+			onPageChange={(page: number) => {
+				void load(page);
+			}}
 			onRowClick={(row: Record<string, any>) => {
 				if (onRowClick) {
 					onRowClick(row);
 				} else if (screen?.config?.editPath && row?.id !== undefined) {
 					window.location.hash = `#${screen.config.editPath}?id=${encodeURIComponent(String(row.id))}`;
 				}
-			}}
-		/>
-		<Pagination
-			currentPage={currentPage}
-			totalPages={data.itemsPerPage > 0 ? Math.max(1, Math.ceil(data.totalItems / data.itemsPerPage)) : 1}
-			totalItems={data.totalItems}
-			itemsPerPage={data.itemsPerPage}
-			onPageChange={(page: number) => {
-				currentPage = page;
-				load(page);
 			}}
 		/>
 	{/if}

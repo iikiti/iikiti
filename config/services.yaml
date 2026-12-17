@@ -45,7 +45,7 @@ parameters:
     # Production deployments running dedicated webhook workers should set
     # BACKGROUND_RUNNER_EXCLUDED_RECEIVERS=failed,webhooks and run
     # `php bin/console messenger:consume webhooks`.
-    background_runner_excluded_receivers_default: 'failed'
+    background_runner_excluded_receivers_default: 'failed,firewall_dns'
     background_runner_excluded_receivers: '%env(csv:default:background_runner_excluded_receivers_default:BACKGROUND_RUNNER_EXCLUDED_RECEIVERS)%'
     iikiti_webhooks_allow_http_default: false
     iikiti_webhooks_allow_http: '%env(bool:default:iikiti_webhooks_allow_http_default:IIKITI_WEBHOOKS_ALLOW_HTTP)%'

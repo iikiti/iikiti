@@ -344,3 +344,13 @@ requests that clear Stage 1 (unless bypassed by a verified trusted automation):
 - **Active Bans**: `GET/POST /api/admin/security/firewall/bans`, `DELETE /api/admin/security/firewall/bans/{id}`, `GET/DELETE /api/site/{siteId}/security/firewall/bans*`
 - **Bots & Trusted Automations**: `GET /api/admin/security/firewall/bots/catalog`, `GET/POST/PUT/DELETE /api/admin/security/firewall/automations*`, `GET/POST/PUT/DELETE /api/site/{siteId}/security/firewall/automations*`
 - **Events & Dry-Run Simulator**: `GET /api/admin/security/firewall/events`, `GET /api/site/{siteId}/security/firewall/events`, `POST /api/admin/security/firewall/simulate`, `POST /api/site/{siteId}/security/firewall/simulate`
+
+
+## Visitor IP Logging & Background Hostname Resolution
+
+The firewall tracks aggregated visitor IP records per `(site_id, ip_address)` in `firewall_visitors` (including forwarded IP chains up to 8 canonical addresses) and resolves reverse-DNS (PTR) hostnames asynchronously so page rendering is never blocked:
+
+- **Visit-time event (`iikiti.firewall.visitor_seen`, `FirewallVisitorSeenEvent`):** Dispatched synchronously in Stage 1 after static IP blocklist checks, carrying the normalized client IP, IP chain, route metadata, and any previously cached PTR hostname from `cache.firewall_ratelimit`. Listeners can monotonically call `deny()`, `challenge()`, or `recordStrike()`.
+- **Post-response persistence (`kernel.terminate`):** `FirewallFeedbackSubscriber` invokes `FirewallVisitorTracker::recordAndScheduleResolution()` after the HTTP response is flushed, using 30-second write-coalescing in `cache.firewall_ratelimit` to prevent L7 flood DB amplification. Non-public IPs are marked `unresolved` without queuing DNS.
+- **Background DNS resolution (`firewall_dns` Messenger transport):** `ResolveFirewallVisitorHostnameHandler` performs reverse-DNS (`DnsLookupInterface::reverseLookup()`) and forward confirmation (`forwardLookup()`), updates `firewall_visitors` across all matching IP rows, caches the result in `cache.firewall_ratelimit` (6h resolved / 1h unresolved), and dispatches `iikiti.firewall.hostname_resolved` (`FirewallHostnameResolvedEvent`). Listeners can call `requestBan()` or `requestStrike()` to block malicious hostnames on subsequent visits.
+- **Admin API & UI:** `GET /api/admin/security/firewall/visitors` (`ROLE_ADMIN`) and `GET /api/site/{siteId}/security/firewall/visitors` (`ROLE_SITE_MANAGER`) support pagination, search, status filtering, and multi-column `?sort=`, surfaced in the Firewall **Visitors** tab.

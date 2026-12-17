@@ -2,6 +2,7 @@
 	import type { ApiClient } from '$lib/api';
 	import type { AdminScreen } from '$types';
 	import PageHeader from '$components/PageHeader.svelte';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 	import BulkContentActionBar from '../components/BulkContentActionBar.svelte';
 	import RichTextEditor from '../../shared/RichTextEditor.svelte';
 
@@ -355,29 +356,54 @@
 	{:else if items.length === 0}
 		<p>No entries yet.</p>
 	{:else}
-		<table class="iikiti-admin-table">
-			<thead><tr><th style="width:2rem;"><input type="checkbox" checked={allSelected} onchange={toggleSelectAll} aria-label="Select all entries" /></th><th>Title</th><th>Path</th><th>Status</th><th>Actions</th></tr></thead>
-			<tbody>
-				{#each items as item (item.id)}
-					<tr>
-						<td><input type="checkbox" checked={selectedIds.includes(item.id)} onchange={() => toggleSelect(item.id)} aria-label={`Select ${item.title || item.id}`} /></td>
-						<td><strong>{item.title}</strong></td>
-						<td><code>{item.path ? `/${item.path}` : '—'}</code></td>
-						<td>{item.isPublished ? 'Published' : item.publishState || 'Draft'}</td>
-						<td style="display:flex;gap:6px;flex-wrap:wrap;">
-							<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => startEdit(item)}>Edit</button>
-							{#if contentType?.isPublishable !== false && !item.isPublished}
-								<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => publishEntry(item)}>Publish</button>
-							{/if}
-							{#if item.editorUrl}
-								<a class="iikiti-btn iikiti-btn--small" href={item.editorUrl} target="_blank" rel="noopener noreferrer">Edit Blocks</a>
-							{/if}
-							<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => deleteEntry(item)}>Delete</button>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+		{#snippet selectAllHeader()}
+			<input type="checkbox" checked={allSelected} onchange={toggleSelectAll} aria-label="Select all entries" />
+		{/snippet}
+
+		{#snippet selectCell(item: EntryItem)}
+			<input type="checkbox" checked={selectedIds.includes(item.id)} onchange={() => toggleSelect(item.id)} aria-label={`Select ${item.title || item.id}`} />
+		{/snippet}
+
+		{#snippet titleCell(item: EntryItem)}
+			<strong>{item.title}</strong>
+		{/snippet}
+
+		{#snippet pathCell(item: EntryItem)}
+			<code>{item.path ? `/${item.path}` : '—'}</code>
+		{/snippet}
+
+		{#snippet actionsCell(item: EntryItem)}
+			<div style="display:flex;gap:6px;flex-wrap:wrap;">
+				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => startEdit(item)}>Edit</button>
+				{#if contentType?.isPublishable !== false && !item.isPublished}
+					<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => publishEntry(item)}>Publish</button>
+				{/if}
+				{#if item.editorUrl}
+					<a class="iikiti-btn iikiti-btn--small" href={item.editorUrl} target="_blank" rel="noopener noreferrer">Edit Blocks</a>
+				{/if}
+				<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => deleteEntry(item)}>Delete</button>
+			</div>
+		{/snippet}
+
+		{@const columns: DataTableColumn<EntryItem>[] = [
+			{ key: 'select', label: '', sortable: false, headerClass: 'w-8', header: selectAllHeader, cell: selectCell },
+			{ key: 'title', label: 'Title', cell: titleCell },
+			{ key: 'path', label: 'Path', sortValue: (row) => row.path ?? '', cell: pathCell },
+			{
+				key: 'publishState',
+				label: 'Status',
+				sortValue: (row) => (row.isPublished ? 'Published' : row.publishState || 'Draft'),
+				render: (_v, row) => (row.isPublished ? 'Published' : row.publishState || 'Draft'),
+			},
+			{ key: 'actions', label: 'Actions', sortable: false, cell: actionsCell },
+		]}
+
+		<DataTable
+			data={items}
+			{columns}
+			rowKey={(row) => row.id}
+			emptyMessage="No entries yet."
+		/>
 		<BulkContentActionBar
 			{api}
 			selectedItems={selectedBulkItems}

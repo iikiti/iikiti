@@ -198,8 +198,9 @@ export class ApiClient {
 		const members = data['hydra:member'] ?? data.members ?? data.member ?? data;
 		const total = data['hydra:totalItems'] ?? data.totalItems ?? members.length;
 		const perPage = data['hydra:itemsPerPage'] ?? data.itemsPerPage ?? 25;
-		let page = data['hydra:view']?.['hydra:page'] ?? data.page ?? fallbackPage;
-		const viewId = data['hydra:view']?.['@id'];
+		const view = data['hydra:view'] ?? data.view;
+		let page = view?.['hydra:page'] ?? view?.page ?? data.page ?? fallbackPage;
+		const viewId = view?.['@id'];
 		if (typeof viewId === 'string' && viewId.includes('?')) {
 			const query = viewId.split('?')[1] ?? '';
 			const parsed = Number(new URLSearchParams(query).get('page'));
@@ -260,7 +261,7 @@ export class ApiClient {
 		const query = new URLSearchParams(params || {}).toString();
 		const path = query ? `/admin/users?${query}` : '/admin/users';
 		const data = await this.request(path);
-		return this.parsePaged(data);
+		return this.parsePaged(data, Number(params?.page) || 1);
 	}
 
 	async getUser(id) {
@@ -345,7 +346,7 @@ export class ApiClient {
 		const query = new URLSearchParams(params || {}).toString();
 		const path = query ? `/admin/audit-logs?${query}` : '/admin/audit-logs';
 		const data = await this.request(path);
-		return this.parsePaged(data);
+		return this.parsePaged(data, Number(params?.page) || 1);
 	}
 
 	async getAuditLog(id) {
@@ -582,6 +583,25 @@ export class ApiClient {
 	async getFirewallEvents(scope, siteId = null) {
 		const data = await this.firewallRequest(scope, siteId, '/events', { method: 'GET' });
 		return this.unwrapCollection(data);
+	}
+
+	/**
+	 * @param {'global'|'site'} scope
+	 * @param {string|number|null} [siteId]
+	 * @param {Record<string, string|number>} [params]
+	 */
+	async getFirewallVisitors(scope, siteId = null, params = {}) {
+		const query = new URLSearchParams(
+			Object.fromEntries(
+				Object.entries(params || {})
+					.filter(([, v]) => v !== null && v !== undefined && v !== '')
+					.map(([k, v]) => [k, String(v)]),
+			),
+		).toString();
+		const suffix = query ? `/visitors?${query}` : '/visitors';
+		const data = await this.firewallRequest(scope, siteId, suffix, { method: 'GET' });
+		const pageNum = Number(params?.page) || 1;
+		return this.parsePaged(data, pageNum);
 	}
 
 	async simulateFirewallRequest(scope, siteId, payload) {

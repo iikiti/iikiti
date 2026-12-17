@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
+	import { getPaginationWindow } from '$lib/dataTable';
 
 	interface Props {
 		currentPage?: number;
@@ -17,51 +18,61 @@
 		onPageChange,
 	}: Props = $props();
 
-	const startItem = $derived((currentPage - 1) * itemsPerPage + 1);
-	const endItem = $derived(Math.min(currentPage * itemsPerPage, totalItems));
+	const safePerPage = $derived(Math.max(1, itemsPerPage || 25));
+	const safeTotalPages = $derived(Math.max(1, totalPages || 1));
+	const safeCurrentPage = $derived(Math.max(1, Math.min(currentPage || 1, safeTotalPages)));
+	const startItem = $derived((safeCurrentPage - 1) * safePerPage + 1);
+	const endItem = $derived(Math.min(safeCurrentPage * safePerPage, totalItems));
+	const pageWindow = $derived(getPaginationWindow(safeCurrentPage, safeTotalPages));
 
 	function gotoPage(page: number) {
-		const clamped = Math.max(1, Math.min(page, totalPages));
-		if (clamped !== currentPage) {
+		const clamped = Math.max(1, Math.min(page, safeTotalPages));
+		if (clamped !== safeCurrentPage) {
 			onPageChange?.(clamped);
 		}
 	}
 </script>
 
 {#if totalItems > 0}
-	<div class="flex items-center justify-between mt-4">
+	<div class="flex flex-wrap items-center justify-between gap-2 mt-4">
 		<div class="text-sm text-text-muted">
-			Showing {startItem}-{endItem} of {totalItems} items
+			Showing {startItem}–{endItem} of {totalItems} items
 		</div>
-		{#if totalPages > 1}
-			<div class="flex gap-1">
+		{#if safeTotalPages > 1}
+			<nav class="flex items-center gap-1" aria-label="Pagination">
 				<button
-					class="admin-btn admin-btn-secondary"
+					type="button"
+					class="admin-btn admin-btn-secondary admin-btn-sm"
 					disabled={currentPage <= 1}
 					onclick={() => gotoPage(currentPage - 1)}
 				>
 					<Icon name="chevron-left" size={16} />
 					Prev
 				</button>
-				{#each Array.from({ length: totalPages }, (_, i) => i + 1) as page}
-					{#if Math.abs(page - currentPage) <= 2 || page === 1 || page === totalPages}
+				{#each pageWindow as entry, idx (`${entry}-${idx}`)}
+					{#if entry === 'ellipsis'}
+						<span class="px-2 text-sm text-text-muted" aria-hidden="true">…</span>
+					{:else}
 						<button
-							class="admin-btn"
-							class:admin-btn-primary={page === currentPage}
-							class:admin-btn-secondary={page !== currentPage}
-							onclick={() => gotoPage(page)}
-						>{page}</button>
+							type="button"
+							class="admin-btn admin-btn-sm"
+							class:admin-btn-primary={entry === currentPage}
+							class:admin-btn-secondary={entry !== currentPage}
+							aria-current={entry === currentPage ? 'page' : undefined}
+							onclick={() => gotoPage(entry)}
+						>{entry}</button>
 					{/if}
 				{/each}
 				<button
-					class="admin-btn admin-btn-secondary"
-					disabled={currentPage >= totalPages}
+					type="button"
+					class="admin-btn admin-btn-secondary admin-btn-sm"
+					disabled={currentPage >= safeTotalPages}
 					onclick={() => gotoPage(currentPage + 1)}
 				>
 					Next
 					<Icon name="chevron-right" size={16} />
 				</button>
-			</div>
+			</nav>
 		{/if}
 	</div>
 {/if}

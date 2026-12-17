@@ -154,6 +154,7 @@ final readonly class UserDataSubjectContributor implements DataSubjectContributo
 			'emails' => $user->getEmails() ?? [],
 			'accountStatus' => $user->getAccountStatus(),
 			'createdDate' => $user->getCreatedDate()?->format(\DateTimeInterface::ATOM),
+			'lastLoginAt' => $user->getLastLoginAt()?->format(\DateTimeInterface::ATOM),
 			'preferences' => $prefs,
 			'roles' => $scopedRoles,
 		];
@@ -263,6 +264,7 @@ final readonly class UserDataSubjectContributor implements DataSubjectContributo
 		$this->setOrReplaceProperty($user, 'password', '');
 		$this->setOrReplaceProperty($user, 'preferences', []);
 		$this->setOrReplaceProperty($user, 'roles', []);
+		$this->setOrReplaceProperty($user, User::LAST_LOGIN_AT_KEY, null);
 		$this->entityManager->flush();
 
 		return new DataSubjectErasureResult(

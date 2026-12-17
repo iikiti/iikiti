@@ -40,6 +40,7 @@ class User extends DbObject implements
 	public const string DEACTIVATED_AT_KEY = 'deactivated_at';
 	public const string DEACTIVATION_SOURCE_KEY = 'deactivation_source';
 	public const string CREDENTIALS_VERSION_KEY = 'credentials_version';
+	public const string LAST_LOGIN_AT_KEY = 'last_login_at';
 
 	private ?Site $currentSite = null;
 
@@ -279,6 +280,26 @@ class User extends DbObject implements
 		$this->setScalarProperty(self::CREDENTIALS_VERSION_KEY, $next);
 
 		return $next;
+	}
+
+	public function getLastLoginAt(): ?\DateTimeImmutable
+	{
+		$raw = $this->getProperties()->get(self::LAST_LOGIN_AT_KEY)?->getValue();
+		if (!\is_string($raw) || '' === $raw) {
+			return null;
+		}
+
+		try {
+			return new \DateTimeImmutable($raw);
+		} catch (\Throwable) {
+			return null;
+		}
+	}
+
+	public function setLastLoginAt(?\DateTimeImmutable $lastLoginAt): void
+	{
+		$normalized = $lastLoginAt?->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+		$this->setScalarProperty(self::LAST_LOGIN_AT_KEY, $normalized);
 	}
 
 	private function setScalarProperty(string $name, mixed $value): void

@@ -8,6 +8,7 @@
 	import SelectInput from '$components/SelectInput.svelte';
 	import ToggleInput from '$components/ToggleInput.svelte';
 	import Badge from '$components/Badge.svelte';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 	import { blankRateLimit, errorMessage, linesToList, listToLines, toInt } from './firewallHelpers';
 	import { loadProtectionPolicy, saveProtectionPolicy } from './policy';
 
@@ -182,38 +183,65 @@
 			</div>
 		</div>
 
-		<div class="overflow-x-auto rounded-lg border border-border">
-			<table class="admin-table min-w-full">
-				<thead><tr><th>Name</th><th>Source</th><th>Algorithm</th><th>Limit</th><th>Key</th><th>Action</th><th>Status</th><th></th></tr></thead>
-				<tbody>
-					{#each displayRules as { rule, source } (rule.id)}
-						<tr>
-							<td>{rule.name || rule.id}</td>
-							<td>
-								{#if source === 'inherited'}<Badge status="info">inherited</Badge>
-								{:else if source === 'site'}<Badge status="primary">site</Badge>
-								{:else}<Badge status="primary">application</Badge>{/if}
-							</td>
-							<td>{rule.algorithm}</td>
-							<td>{rule.limit} / {rule.interval}s{rule.burst ? ` (burst ${rule.burst})` : ''}</td>
-							<td>{rule.keyBy}</td>
-							<td>{rule.action}</td>
-							<td><Badge status={rule.enabled ? 'success' : 'warning'}>{rule.enabled ? 'enabled' : 'disabled'}</Badge></td>
-							<td class="text-right">
-								{#if source !== 'inherited'}
-									<button type="button" class="admin-link" onclick={() => openEdit(rule)}>Edit</button>
-									<button type="button" class="admin-link text-danger" onclick={() => removeRule(rule)}>Remove</button>
-								{:else}
-									<span class="text-xs text-text-muted">Locked by application</span>
-								{/if}
-							</td>
-						</tr>
-					{:else}
-						<tr><td colspan="8" class="text-center text-text-muted">No rate-limit rules configured.</td></tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+		{#snippet sourceCell(row: { rule: FirewallRateLimitRule; source: 'own' | 'site' | 'inherited' })}
+			{#if row.source === 'inherited'}<Badge status="info">inherited</Badge>
+			{:else if row.source === 'site'}<Badge status="primary">site</Badge>
+			{:else}<Badge status="primary">application</Badge>{/if}
+		{/snippet}
+
+		{#snippet statusCell(row: { rule: FirewallRateLimitRule; source: 'own' | 'site' | 'inherited' })}
+			<Badge status={row.rule.enabled ? 'success' : 'warning'}>{row.rule.enabled ? 'enabled' : 'disabled'}</Badge>
+		{/snippet}
+
+		{#snippet actionsCell(row: { rule: FirewallRateLimitRule; source: 'own' | 'site' | 'inherited' })}
+			{#if row.source !== 'inherited'}
+				<button type="button" class="admin-link" onclick={() => openEdit(row.rule)}>Edit</button>
+				<button type="button" class="admin-link text-danger" onclick={() => removeRule(row.rule)}>Remove</button>
+			{:else}
+				<span class="text-xs text-text-muted">Locked by application</span>
+			{/if}
+		{/snippet}
+
+		<DataTable
+			data={displayRules}
+			columns={[
+				{
+					key: 'name',
+					label: 'Name',
+					render: (_v, row) => row.rule.name || row.rule.id,
+					sortValue: (row) => row.rule.name || row.rule.id,
+				},
+				{ key: 'source', label: 'Source', cell: sourceCell },
+				{
+					key: 'algorithm',
+					label: 'Algorithm',
+					render: (_v, row) => row.rule.algorithm,
+					sortValue: (row) => row.rule.algorithm,
+				},
+				{
+					key: 'limit',
+					label: 'Limit',
+					render: (_v, row) => `${row.rule.limit} / ${row.rule.interval}s${row.rule.burst ? ` (burst ${row.rule.burst})` : ''}`,
+					sortValue: (row) => row.rule.limit,
+				},
+				{
+					key: 'keyBy',
+					label: 'Key',
+					render: (_v, row) => row.rule.keyBy,
+					sortValue: (row) => row.rule.keyBy,
+				},
+				{
+					key: 'action',
+					label: 'Action',
+					render: (_v, row) => row.rule.action,
+					sortValue: (row) => row.rule.action,
+				},
+				{ key: 'enabled', label: 'Status', sortValue: (row) => (row.rule.enabled ? 1 : 0), cell: statusCell },
+				{ key: 'actions', label: '', align: 'right', sortable: false, cell: actionsCell },
+			]}
+			rowKey={(row) => row.rule.id}
+			emptyMessage="No rate-limit rules configured."
+		/>
 	</div>
 {/if}
 

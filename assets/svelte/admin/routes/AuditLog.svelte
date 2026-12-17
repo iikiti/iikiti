@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import DataTable from '$components/DataTable.svelte';
 	import PageHeader from '$components/PageHeader.svelte';
 	import LoadingState from '$components/LoadingState.svelte';
 	import ErrorBoundary from '$components/ErrorBoundary.svelte';
 	import DateTime from '$components/DateTime.svelte';
 	import { ensureTemporal, formatDateTime, hasNativeTemporal } from '$iikiti/time/temporal.js';
+	import { serializeSortParam, type SortSpec } from '$lib/dataTable';
 	import type { PagedResult, AuditLogResource } from '$types/index';
 
 	interface Props {
@@ -27,6 +29,9 @@
 	let filterTo = $state('');
 	let filterAction = $state('');
 	let filterSearch = $state('');
+	let currentPage = $state(1);
+	let sorts = $state<SortSpec[]>([{ key: 'createdAt', direction: 'desc' }]);
+	let listLoadSeq = 0;
 	let exportFormat = $state<'ndjson' | 'csv'>('ndjson');
 	let exportBundle = $state(true);
 	let exporting = $state(false);
@@ -101,8 +106,24 @@
 		return params;
 	}
 
-	async function loadList() {
-		logs = await api.getAuditLogs(activeFilterParams());
+	async function loadList(page = currentPage) {
+		const seq = ++listLoadSeq;
+		error = null;
+		try {
+			const params: Record<string, string> = {
+				...activeFilterParams(),
+				page: String(page),
+			};
+			const sortStr = serializeSortParam(sorts);
+			if (sortStr) params.sort = sortStr;
+			const result = await api.getAuditLogs(params);
+			if (seq !== listLoadSeq) return;
+			logs = result;
+			currentPage = page;
+		} catch (e: any) {
+			if (seq !== listLoadSeq) return;
+			error = e.message ?? 'Failed to load audit log';
+		}
 	}
 
 	async function exportAuditLog() {
@@ -172,7 +193,9 @@
 	// Re-run when the hash changes between list and detail (or between entries).
 	$effect(() => {
 		void id;
-		load();
+		untrack(() => {
+			void load();
+		});
 	});
 
 </script>
@@ -250,7 +273,7 @@
 			<span>Search</span>
 			<input type="text" class="admin-input" placeholder="Summary or username" bind:value={filterSearch} />
 		</label>
-		<button type="button" class="admin-btn" onclick={load}>Filter</button>
+		<button type="button" class="admin-btn" onclick={() => loadList(1)}>Filter</button>
 		<div class="ml-auto flex items-center gap-2">
 			<select class="admin-input" bind:value={exportFormat} aria-label="Export format">
 				<option value="ndjson">NDJSON</option>
@@ -268,5 +291,17 @@
 	{#if exportError}
 		<div class="mb-4 text-sm text-danger">{exportError}</div>
 	{/if}
-	<DataTable data={logs} {columns} onRowClick={openEntry} />
+	<DataTable
+		data={logs}
+		{columns}
+		{sorts}
+		onSortChange={(next) => {
+			sorts = next;
+			void loadList(1);
+		}}
+		onPageChange={(page) => {
+			void loadList(page);
+		}}
+		onRowClick={openEntry}
+	/>
 {/if}

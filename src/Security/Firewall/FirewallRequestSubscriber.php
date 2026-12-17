@@ -8,6 +8,7 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Event\Subscriber\Initializer;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\Firewall\Bot\FirewallBotEvaluationResult;
+use iikiti\CMS\Security\Firewall\Event\FirewallVisitorSeenEvent;
 use iikiti\CMS\Security\Firewall\Policy\FirewallResolvedPolicy;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitContext;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitDecision;
@@ -38,6 +39,7 @@ final readonly class FirewallRequestSubscriber
 	public const CONTEXT_ATTRIBUTE = '_iikiti_firewall_context';
 	public const RATE_LIMIT_ATTRIBUTE = '_iikiti_firewall_rate_limit';
 	public const CONCURRENCY_SLOT_ATTRIBUTE = '_iikiti_firewall_concurrency_slot';
+	public const VISITOR_ATTRIBUTE = '_iikiti_firewall_visitor';
 
 	private const CHALLENGE_VERIFY_ROUTE = 'firewall_challenge_verify';
 	private const INTERNAL_RESOLVER_ROUTES = ['api_internal_firewall_resolve', 'api_internal_response_headers_resolve'];
@@ -62,6 +64,7 @@ final readonly class FirewallRequestSubscriber
 		'site_firewall_automations_post',
 		'site_firewall_automation_put',
 		'site_firewall_automation_delete',
+		'site_firewall_visitors_get',
 	];
 
 	public function __construct(
@@ -144,6 +147,19 @@ final readonly class FirewallRequestSubscriber
 		$dos = $policy->dos;
 		$metadata = ['ip_action' => 'none', 'bot' => null, 'rate_limit' => null, 'dos_status' => 'allowed', 'bypass_waf' => false];
 
+		$ipInfo = $services->visitorTracker?->extractIpChain($request) ?? ['clientIp' => '' !== $clientIp ? $clientIp : null, 'ipChain' => '' !== $clientIp ? [$clientIp] : []];
+		$trackedIp = $ipInfo['clientIp'] ?? $clientIp;
+		if ('' !== $trackedIp) {
+			$request->attributes->set(self::VISITOR_ATTRIBUTE, [
+				'clientIp' => $trackedIp,
+				'ipChain' => $ipInfo['ipChain'],
+				'siteId' => null !== $siteId ? (int) $siteId : 0,
+				'method' => $request->getMethod(),
+				'path' => $request->getPathInfo(),
+				'action' => 'allow',
+			]);
+		}
+
 		// The API runtime's authoritative ipMatch (consumer mode) takes precedence over local rules.
 		$ipAction = $policy->ipMatch['action'] ?? null;
 		if (null === $ipAction) {
@@ -151,9 +167,67 @@ final readonly class FirewallRequestSubscriber
 		}
 		$metadata['ip_action'] = $ipAction;
 		if ('block' === $ipAction) {
+			$this->updateVisitorAction($request, 'ip_block');
 			$this->denyStageOne($event, $request, $siteId, $clientIp, [new FirewallFinding('core:ip-block', 'Client IP matched a block rule.', FirewallAction::Deny)], $metadata, FirewallBlockReason::IpBlock, Response::HTTP_FORBIDDEN, 'Request blocked by security policy.');
 
 			return null;
+		}
+
+		if ('' !== $trackedIp) {
+			$cachedPtr = $services->visitorTracker?->getCachedHostname($trackedIp);
+			$visitorEvent = new FirewallVisitorSeenEvent(
+				clientIp: $trackedIp,
+				ipChain: $ipInfo['ipChain'],
+				siteId: $siteId,
+				method: $request->getMethod(),
+				path: $request->getPathInfo(),
+				routeGroup: $routeGroup,
+				cachedHostname: $cachedPtr['hostname'] ?? null,
+				cachedHostnameVerified: $cachedPtr['verified'] ?? null,
+				dosPolicy: $dos,
+			);
+			try {
+				$this->eventDispatcher->dispatch($visitorEvent, FirewallVisitorSeenEvent::NAME);
+			} catch (\Throwable $exception) {
+				$this->logger->warning('A listener for iikiti.firewall.visitor_seen failed.', [
+					'site_id' => $siteId,
+					'exception' => $exception,
+				]);
+			}
+
+			foreach ($visitorEvent->getStrikes() as $strike) {
+				$services->autoBans->recordStrike(
+					$trackedIp,
+					$strike['reasonCode'],
+					$strike['reasonMessage'],
+					$dos,
+					$siteId,
+					$strike['weight'],
+				);
+			}
+
+			if ($visitorEvent->isDenied()) {
+				$this->updateVisitorAction($request, 'deny');
+				$findings = $visitorEvent->getFindings();
+				if ([] === $findings) {
+					$findings = [new FirewallFinding('core:visitor-policy', 'Visitor blocked by policy.', FirewallAction::Deny)];
+				}
+				$this->denyStageOne($event, $request, $siteId, $trackedIp, $findings, $metadata, FirewallBlockReason::VisitorPolicy, $visitorEvent->getStatusCode(), $visitorEvent->getDenyMessage());
+
+				return null;
+			}
+
+			if ($visitorEvent->isChallengeRequested() &&
+				self::CHALLENGE_VERIFY_ROUTE !== $request->attributes->get('_route') &&
+				!$services->challenges->hasValidClearance($request, $policy->bots)
+			) {
+				$this->updateVisitorAction($request, 'challenge');
+				$findings = $visitorEvent->getFindings();
+				$this->dispatchSecurityEvent($request, $siteId, $trackedIp, $findings, FirewallAction::Deny, $metadata, null, FirewallBlockReason::VisitorPolicy);
+				$event->setResponse($services->challenges->challenge($request, $policy->bots, 'visitor_challenge') ?? $this->denyResponse($request, 'Request blocked by security policy.', Response::HTTP_FORBIDDEN));
+
+				return null;
+			}
 		}
 
 		$bot = FirewallBotEvaluationResult::none();
@@ -167,6 +241,7 @@ final readonly class FirewallRequestSubscriber
 				return null;
 			}
 			if ('challenge' === $bot->action && !$services->challenges->hasValidClearance($request, $policy->bots)) {
+				$this->updateVisitorAction($request, 'challenge');
 				$this->dispatchSecurityEvent($request, $siteId, $clientIp, $bot->findings, FirewallAction::Deny, $metadata, null, FirewallBlockReason::BotChallenge);
 				$event->setResponse($services->challenges->challenge($request, $policy->bots, 'bot_challenge') ?? $this->denyResponse($request, 'Request blocked by security policy.', Response::HTTP_FORBIDDEN));
 
@@ -265,6 +340,7 @@ final readonly class FirewallRequestSubscriber
 			$context = $this->contexts->create($request, $siteId);
 			$result = $this->evaluator->evaluate($rules, $context);
 		} catch (FirewallInspectionException $exception) {
+			$this->updateVisitorAction($request, 'deny');
 			$this->logger->warning('Firewall could not inspect the complete request.', [
 				'site_id' => $siteId,
 				'method' => $request->getMethod(),
@@ -285,6 +361,7 @@ final readonly class FirewallRequestSubscriber
 
 			return;
 		} catch (\Throwable $exception) {
+			$this->updateVisitorAction($request, 'deny');
 			$this->logger->error('Firewall request evaluation failed closed.', [
 				'site_id' => $siteId,
 				'method' => $request->getMethod(),
@@ -319,6 +396,7 @@ final readonly class FirewallRequestSubscriber
 		);
 
 		if (FirewallAction::Deny === $result->getAction()) {
+			$this->updateVisitorAction($request, 'deny');
 			$this->recordWafStrike($request, $siteId);
 			$event->setResponse($this->denyResponse($request, 'Request blocked by security policy.', Response::HTTP_FORBIDDEN));
 		}
@@ -344,6 +422,9 @@ final readonly class FirewallRequestSubscriber
 		array $headers = [],
 	): void {
 		$metadata['denied_by'] = $reason->value;
+		if (FirewallBlockReason::IpBlock !== $reason) {
+			$this->updateVisitorAction($request, FirewallBlockReason::RateLimit === $reason ? 'throttle' : 'deny');
+		}
 		$this->dispatchSecurityEvent($request, $siteId, $clientIp, $findings, FirewallAction::Deny, $metadata, null, $reason);
 
 		$response = $this->denyResponse($request, $message, $status);
@@ -477,6 +558,15 @@ final readonly class FirewallRequestSubscriber
 		$context = $request->attributes->get(self::CONTEXT_ATTRIBUTE);
 
 		return is_array($context) && is_array($context['stage'] ?? null) ? $context['stage'] : [];
+	}
+
+	private function updateVisitorAction(Request $request, string $action): void
+	{
+		$visitor = $request->attributes->get(self::VISITOR_ATTRIBUTE);
+		if (is_array($visitor)) {
+			$visitor['action'] = $action;
+			$request->attributes->set(self::VISITOR_ATTRIBUTE, $visitor);
+		}
 	}
 
 	private function isApiRequest(string $path): bool

@@ -11,6 +11,7 @@ use iikiti\CMS\Security\Firewall\Dos\FirewallAutoBanManager;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitContext;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimitDecision;
 use iikiti\CMS\Security\Firewall\RateLimit\FirewallRateLimiterManager;
+use iikiti\CMS\Security\Firewall\Visitor\FirewallVisitorTracker;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Debug\TraceableFirewallListener;
 use Symfony\Bundle\SecurityBundle\EventListener\FirewallListener;
@@ -38,6 +39,7 @@ final readonly class FirewallFeedbackSubscriber
 		private LoggerInterface $logger,
 		#[Autowire('%firewall_enabled%')]
 		private readonly bool $enabled = true,
+		private ?FirewallVisitorTracker $visitorTracker = null,
 	) {
 	}
 
@@ -90,6 +92,12 @@ final readonly class FirewallFeedbackSubscriber
 			return;
 		}
 
+		$visitor = $request->attributes->get(FirewallRequestSubscriber::VISITOR_ATTRIBUTE);
+		if (is_array($visitor)) {
+			$visitor['action'] = 'throttle';
+			$request->attributes->set(FirewallRequestSubscriber::VISITOR_ATTRIBUTE, $visitor);
+		}
+
 		$response = new JsonResponse(['error' => 'Too many requests.'], Response::HTTP_TOO_MANY_REQUESTS);
 		foreach ($rejected->toHeaders() as $name => $value) {
 			$response->headers->set($name, $value);
@@ -140,11 +148,30 @@ final readonly class FirewallFeedbackSubscriber
 		if (!$this->enabled) {
 			return;
 		}
-		$slotKey = $event->getRequest()->attributes->get(FirewallRequestSubscriber::CONCURRENCY_SLOT_ATTRIBUTE);
-		if (!is_string($slotKey) || '' === $slotKey) {
-			return;
+		$request = $event->getRequest();
+
+		$slotKey = $request->attributes->get(FirewallRequestSubscriber::CONCURRENCY_SLOT_ATTRIBUTE);
+		if (is_string($slotKey) && '' !== $slotKey) {
+			$this->anomalies->releaseConcurrencySlot($slotKey);
 		}
-		$this->anomalies->releaseConcurrencySlot($slotKey);
+
+		$visitor = $request->attributes->get(FirewallRequestSubscriber::VISITOR_ATTRIBUTE);
+		if (null !== $this->visitorTracker && is_array($visitor) && is_string($visitor['clientIp'] ?? null) && '' !== $visitor['clientIp']) {
+			try {
+				/** @var list<string> $ipChain */
+				$ipChain = is_array($visitor['ipChain'] ?? null) ? array_values(array_filter($visitor['ipChain'], 'is_string')) : [];
+				$this->visitorTracker->recordAndScheduleResolution(
+					clientIp: $visitor['clientIp'],
+					ipChain: $ipChain,
+					siteId: is_int($visitor['siteId'] ?? null) ? $visitor['siteId'] : 0,
+					method: is_string($visitor['method'] ?? null) ? $visitor['method'] : $request->getMethod(),
+					path: is_string($visitor['path'] ?? null) ? $visitor['path'] : $request->getPathInfo(),
+					action: is_string($visitor['action'] ?? null) ? $visitor['action'] : 'allow',
+				);
+			} catch (\Throwable $exception) {
+				$this->logger->warning('Firewall visitor post-response tracking failed.', ['exception' => $exception]);
+			}
+		}
 	}
 
 	/** @param list<array<string,mixed>> $rules */

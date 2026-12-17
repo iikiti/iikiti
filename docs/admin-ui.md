@@ -260,3 +260,13 @@ vs **Site** scope selector:
 
 - **Content Revisions** (`ContentRevisions.svelte`): Select a `template`, `object`, or `site_home` target to browse its immutable revision timeline, compare any two snapshots (structured + word diff + sandboxed side-by-side preview), and restore drafts with scope selection (`both`, `blocks`, `settings`) and optional immediate publish.
 - **Search & Replace** (`SearchReplace.svelte`): Run a dry-run preview (site-wide or single target, literal or bounded regex, optional locale filter), toggle individual matches, and apply changes to create new `replace` revisions (batched automatically for > 25 targets with live `BatchProgress`). See [content-revisions.md](content-revisions.md).
+
+
+## Shared `DataTable` Component
+
+Admin list screens share `assets/svelte/shared/components/DataTable.svelte` (backed by `assets/svelte/shared/lib/dataTable.ts` and `Pagination.svelte`):
+
+- **Pagination:** Built into `DataTable` for both server-paginated (`onPageChange`) and client-side arrays (default 25 items per page) with bounded page-window controls.
+- **Single & Shift+Click Multi-Column Sorting:** Clicking a sortable column header sorts ascending/descending (`aria-sort` + directional arrow). Holding **Shift** and clicking additional column headers appends secondary/tertiary sorts in click order (with numeric priority badges `1`, `2`, …); Shift+clicking a descending column removes it from the sort list. Server-paginated endpoints accept `?sort=colA:asc,colB:desc` parsed via `iikiti\CMS\Api\SortParamParser`.
+- **Optional Columns:** Columns marked `optional: true` (such as **Last Login** on the Users list) are toggled via the built-in **Columns** popover and persisted per `tableId` in `localStorage`.
+- **Rich Cells:** Columns support Svelte 5 `cell` and `header` snippets for badges, checkboxes, links, and inline actions, with automatic interactive-element guards on `onRowClick`.

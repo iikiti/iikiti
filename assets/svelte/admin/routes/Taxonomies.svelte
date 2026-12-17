@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
 	import PageHeader from '$components/PageHeader.svelte';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 
 	interface TaxonomyItem {
 		id: number;
@@ -233,18 +234,31 @@
 					{#if terms.length === 0}
 						<p>No terms yet.</p>
 					{:else}
-						<table class="iikiti-admin-table">
-							<thead><tr><th>Name</th><th>Path</th><th>Actions</th></tr></thead>
-							<tbody>
-								{#each terms as term (term.id)}
-									<tr>
-										<td>{term.name}</td>
-										<td><code>{term.path || term.slug}</code></td>
-										<td><button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => deleteTerm(term)}>Delete</button></td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
+						{#snippet pathCell(term: TermItem)}
+							<code>{term.path || term.slug}</code>
+						{/snippet}
+
+						{#snippet actionsCell(term: TermItem)}
+							<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => deleteTerm(term)}>Delete</button>
+						{/snippet}
+
+						{@const termColumns: DataTableColumn<TermItem>[] = [
+							{ key: 'name', label: 'Name' },
+							{
+								key: 'path',
+								label: 'Path',
+								sortValue: (row) => row.path || row.slug,
+								cell: pathCell,
+							},
+							{ key: 'actions', label: 'Actions', sortable: false, cell: actionsCell },
+						]}
+
+						<DataTable
+							data={terms}
+							columns={termColumns}
+							rowKey={(row) => row.id}
+							emptyMessage="No terms yet."
+						/>
 					{/if}
 				{/if}
 			</div>

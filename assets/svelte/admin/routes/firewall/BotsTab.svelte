@@ -18,6 +18,7 @@
 	import SelectInput from '$components/SelectInput.svelte';
 	import ToggleInput from '$components/ToggleInput.svelte';
 	import Badge from '$components/Badge.svelte';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 	import {
 		BOT_CATEGORIES,
 		BOT_CATEGORY_LABELS,
@@ -295,33 +296,40 @@
 
 		<section class="space-y-3">
 			<h2 class="font-semibold text-text">Known bot &amp; AI directory</h2>
-			<div class="overflow-x-auto rounded-lg border border-border">
-				<table class="admin-table min-w-full">
-					<thead><tr><th>Bot</th><th>Category</th><th>Verification</th><th>Override</th></tr></thead>
-					<tbody>
-						{#each catalog as bot (bot.id)}
-							<tr>
-								<td>
-									<div class="font-medium text-text">{bot.name}</div>
-									<div class="text-xs text-text-muted">{bot.description}</div>
-								</td>
-								<td>{BOT_CATEGORY_LABELS[bot.category as FirewallBotCategory] ?? bot.category}</td>
-								<td><Badge status="info">{bot.verificationMethod}</Badge></td>
-								<td class="min-w-40">
-									<SelectInput
-										name={`override-${bot.id}`}
-										value={bots.botOverrides?.[bot.id]?.posture ?? ''}
-										options={OVERRIDE_OPTIONS}
-										onchange={(v) => setOverride(bot.id, v)}
-									/>
-								</td>
-							</tr>
-						{:else}
-							<tr><td colspan="4" class="text-center text-text-muted">No known bots in the catalog.</td></tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+			{#snippet botNameCell(bot: FirewallBotCatalogEntry)}
+				<div class="font-medium text-text">{bot.name}</div>
+				<div class="text-xs text-text-muted">{bot.description}</div>
+			{/snippet}
+
+			{#snippet verificationCell(bot: FirewallBotCatalogEntry)}
+				<Badge status="info">{bot.verificationMethod}</Badge>
+			{/snippet}
+
+			{#snippet overrideCell(bot: FirewallBotCatalogEntry)}
+				<SelectInput
+					name={`override-${bot.id}`}
+					value={bots.botOverrides?.[bot.id]?.posture ?? ''}
+					options={OVERRIDE_OPTIONS}
+					onchange={(v) => setOverride(bot.id, v)}
+				/>
+			{/snippet}
+
+			<DataTable
+				data={catalog}
+				columns={[
+					{ key: 'name', label: 'Bot', cell: botNameCell },
+					{
+						key: 'category',
+						label: 'Category',
+						render: (_v, bot) => BOT_CATEGORY_LABELS[bot.category as FirewallBotCategory] ?? bot.category,
+						sortValue: (bot) => BOT_CATEGORY_LABELS[bot.category as FirewallBotCategory] ?? bot.category,
+					},
+					{ key: 'verificationMethod', label: 'Verification', cell: verificationCell },
+					{ key: 'override', label: 'Override', sortable: false, cellClass: 'min-w-40', cell: overrideCell },
+				]}
+				rowKey={(bot) => bot.id}
+				emptyMessage="No known bots in the catalog."
+			/>
 			{#if overrideEntries.length > 0}
 				<p class="text-xs text-text-muted">{overrideEntries.length} per-bot override(s) active. Save the bot policy to persist changes.</p>
 			{/if}
@@ -332,28 +340,41 @@
 				<h2 class="font-semibold text-text">Custom trusted automations</h2>
 				<button type="button" class="admin-btn admin-btn-secondary admin-btn-sm" onclick={() => openAutomation()}>Add automation</button>
 			</div>
-			<div class="overflow-x-auto rounded-lg border border-border">
-				<table class="admin-table min-w-full">
-					<thead><tr><th>Name</th><th>Auth</th><th>Secret</th><th>Bypass WAF</th><th>Status</th><th></th></tr></thead>
-					<tbody>
-						{#each automations as item (item.id)}
-							<tr>
-								<td>{item.name} <span class="text-xs text-text-muted">({item.handle})</span></td>
-								<td>{item.authMode}</td>
-								<td>{#if item.hasSecret}<Badge status="success">Configured</Badge>{:else}<span class="text-text-muted">—</span>{/if}</td>
-								<td>{item.bypassWaf ? 'Yes' : 'No'}</td>
-								<td><Badge status={item.enabled ? 'success' : 'warning'}>{item.enabled ? 'enabled' : 'disabled'}</Badge></td>
-								<td class="space-x-3 text-right">
-									<button type="button" class="admin-link" onclick={() => openAutomation(item)}>Edit</button>
-									<button type="button" class="admin-link text-danger" onclick={() => void removeAutomation(item)}>Delete</button>
-								</td>
-							</tr>
-						{:else}
-							<tr><td colspan="6" class="text-center text-text-muted">No trusted automations configured.</td></tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+			{#snippet automationNameCell(item: FirewallTrustedAutomation)}
+				{item.name} <span class="text-xs text-text-muted">({item.handle})</span>
+			{/snippet}
+
+			{#snippet secretCell(item: FirewallTrustedAutomation)}
+				{#if item.hasSecret}<Badge status="success">Configured</Badge>{:else}<span class="text-text-muted">—</span>{/if}
+			{/snippet}
+
+			{#snippet statusCell(item: FirewallTrustedAutomation)}
+				<Badge status={item.enabled ? 'success' : 'warning'}>{item.enabled ? 'enabled' : 'disabled'}</Badge>
+			{/snippet}
+
+			{#snippet automationActionsCell(item: FirewallTrustedAutomation)}
+				<button type="button" class="admin-link" onclick={() => openAutomation(item)}>Edit</button>
+				<button type="button" class="admin-link text-danger" onclick={() => void removeAutomation(item)}>Delete</button>
+			{/snippet}
+
+			<DataTable
+				data={automations}
+				columns={[
+					{ key: 'name', label: 'Name', cell: automationNameCell },
+					{ key: 'authMode', label: 'Auth' },
+					{ key: 'hasSecret', label: 'Secret', sortValue: (item) => (item.hasSecret ? 1 : 0), cell: secretCell },
+					{
+						key: 'bypassWaf',
+						label: 'Bypass WAF',
+						render: (_v, item) => (item.bypassWaf ? 'Yes' : 'No'),
+						sortValue: (item) => (item.bypassWaf ? 1 : 0),
+					},
+					{ key: 'enabled', label: 'Status', sortValue: (item) => (item.enabled ? 1 : 0), cell: statusCell },
+					{ key: 'actions', label: '', align: 'right', sortable: false, cellClass: 'space-x-3', cell: automationActionsCell },
+				]}
+				rowKey={(item) => item.id ?? item.handle}
+				emptyMessage="No trusted automations configured."
+			/>
 		</section>
 	</div>
 {/if}

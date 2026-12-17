@@ -2,6 +2,7 @@
 	import type { ApiClient } from '$lib/api';
 	import PageHeader from '$components/PageHeader.svelte';
 	import BatchProgress from '$components/BatchProgress.svelte';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 	import { toggleAllMatches, toggleMatchSelection } from '../../shared/revisions/diffHelpers.js';
 
 	interface Props {
@@ -154,49 +155,49 @@
 				</button>
 			</div>
 
-			<table class="ik-sr-table">
-				<thead>
-					<tr>
-						<th>
-							<input
-								type="checkbox"
-								aria-label="Select all"
-								checked={selectedIds.size === preview.matches.length}
-								onchange={(e) => {
-									selectedIds = toggleAllMatches(selectedIds, preview.matches, (e.currentTarget as HTMLInputElement).checked);
-								}}
-							/>
-						</th>
-						<th>Target</th>
-						<th>Field</th>
-						<th>Locale</th>
-						<th>Context</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each preview.matches as m (m.matchId)}
-						<tr>
-							<td>
-								<input
-									type="checkbox"
-									checked={selectedIds.has(m.matchId)}
-									onchange={(e) => {
-										selectedIds = toggleMatchSelection(selectedIds, m.matchId, (e.currentTarget as HTMLInputElement).checked);
-									}}
-								/>
-							</td>
-							<td>{m.targetLabel} ({m.targetType} #{m.targetId})</td>
-							<td><code>{m.fieldPath}</code></td>
-							<td>{m.locale ?? '—'}</td>
-							<td>
-								<span>{m.before}</span>
-								<mark>{m.matched}</mark>
-								<span>{m.after}</span>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+			{#snippet selectAllHeader()}
+				<input
+					type="checkbox"
+					aria-label="Select all"
+					checked={selectedIds.size === preview.matches.length}
+					onchange={(e) => {
+						selectedIds = toggleAllMatches(selectedIds, preview.matches, (e.currentTarget as HTMLInputElement).checked);
+					}}
+				/>
+			{/snippet}
+
+			{#snippet selectRowCell(m: any)}
+				<input
+					type="checkbox"
+					checked={selectedIds.has(m.matchId)}
+					onchange={(e) => {
+						selectedIds = toggleMatchSelection(selectedIds, m.matchId, (e.currentTarget as HTMLInputElement).checked);
+					}}
+				/>
+			{/snippet}
+
+			{#snippet fieldPathCell(m: any)}
+				<code>{m.fieldPath}</code>
+			{/snippet}
+
+			{#snippet contextCell(m: any)}
+				<span>{m.before}</span>
+				<mark>{m.matched}</mark>
+				<span>{m.after}</span>
+			{/snippet}
+
+			<DataTable
+				data={preview.matches}
+				columns={[
+					{ key: 'select', label: '', sortable: false, header: selectAllHeader, cell: selectRowCell },
+					{ key: 'targetLabel', label: 'Target', render: (_v, m) => `${m.targetLabel} (${m.targetType} #${m.targetId})` },
+					{ key: 'fieldPath', label: 'Field', cell: fieldPathCell },
+					{ key: 'locale', label: 'Locale', render: (_v, m) => m.locale ?? '—' },
+					{ key: 'matched', label: 'Context', cell: contextCell },
+				]}
+				rowKey={(m) => m.matchId}
+				emptyMessage="No matches found."
+			/>
 		{/if}
 	</section>
 {/if}
@@ -265,17 +266,6 @@
 		gap: 10px;
 		align-items: center;
 		margin: 10px 0;
-	}
-	.ik-sr-table {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 0.85rem;
-	}
-	.ik-sr-table th,
-	.ik-sr-table td {
-		border-bottom: 1px solid var(--ik-panel-border, #e2e8f0);
-		padding: 8px;
-		text-align: left;
 	}
 	.ik-sr-err { color: #dc2626; }
 </style>

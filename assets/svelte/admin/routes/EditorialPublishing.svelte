@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 	import { toLocalDateTimeInput, fromLocalDateTimeInput, formatLocalDateTime } from '$lib/publishingDate';
 	import CalendarView from './editorial/CalendarView.svelte';
 	import PlanningBoard from './editorial/PlanningBoard.svelte';
@@ -553,104 +554,123 @@
 		{#if scheduledItems.length === 0}
 			<p class="empty">No items match the current scheduled publishing filters.</p>
 		{:else}
-			<table class="data-table">
-				<thead>
-					<tr>
-						<th><input type="checkbox" checked={allSelected} onchange={toggleSelectAll} aria-label="Select all" /></th>
-						<th>Target</th>
-						<th>State</th>
-						<th>Publish At</th>
-						<th>Unpublish At</th>
-						<th>Attempts / Status</th>
-						<th>Actions</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each scheduledItems as item (itemKey(item))}
-						<tr>
-							<td><input type="checkbox" checked={selectedKeys.includes(itemKey(item))} onchange={() => toggleSelectItem(item)} aria-label="Select item" /></td>
-							<td>
-								<strong>{item.title || `${item.objectType}#${item.objectId}`}</strong>
-								<div class="meta">{item.objectType} #{item.objectId}</div>
-							</td>
-							<td>
-								<span class="badge">{item.lifecycleState}</span>
-								{#if item.isHalted}
-									<span class="badge badge-danger">Halted</span>
-								{/if}
-							</td>
-							<td>{formatLocalDateTime(item.publishAt)}</td>
-							<td>{formatLocalDateTime(item.unpublishAt)}</td>
-							<td>
-								{item.scheduleAttempts}
-								{#if item.scheduleLastError}
-									<div class="error-text">{item.scheduleLastError}</div>
-								{/if}
-								{#if item.scheduleNextRetryAt && !item.isHalted}
-									<div class="meta">Next retry: {formatLocalDateTime(item.scheduleNextRetryAt)}</div>
-								{/if}
-							</td>
-							<td class="actions">
-								{#if isSafeEditorUrl(item.editorUrl)}
-									<a href={item.editorUrl} target="_blank" rel="noopener noreferrer">Open</a>
-								{/if}
-								<button type="button" onclick={() => openRescheduleModal([item])} disabled={busy}>Reschedule</button>
-								{#if item.scheduleAttempts > 0 || item.scheduleLastError}
-									<button type="button" class="primary" onclick={() => retryItem(item)} disabled={busy}>Retry</button>
-								{/if}
-								{#if item.publishAt}
-									<button type="button" onclick={() => cancelSchedule(item, 'all')} disabled={busy}>Cancel</button>
-								{:else if item.unpublishAt}
-									<button type="button" onclick={() => cancelSchedule(item, 'unpublish')} disabled={busy}>Clear unpublish</button>
-								{/if}
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+			{#snippet selectAllHeader()}
+				<input type="checkbox" checked={allSelected} onchange={toggleSelectAll} aria-label="Select all" />
+			{/snippet}
+
+			{#snippet selectItemCell(item: ScheduledItem)}
+				<input type="checkbox" checked={selectedKeys.includes(itemKey(item))} onchange={() => toggleSelectItem(item)} aria-label="Select item" />
+			{/snippet}
+
+			{#snippet targetCell(item: ScheduledItem)}
+				<strong>{item.title || `${item.objectType}#${item.objectId}`}</strong>
+				<div class="meta">{item.objectType} #{item.objectId}</div>
+			{/snippet}
+
+			{#snippet stateCell(item: ScheduledItem)}
+				<span class="badge">{item.lifecycleState}</span>
+				{#if item.isHalted}
+					<span class="badge badge-danger">Halted</span>
+				{/if}
+			{/snippet}
+
+			{#snippet attemptsCell(item: ScheduledItem)}
+				{item.scheduleAttempts}
+				{#if item.scheduleLastError}
+					<div class="error-text">{item.scheduleLastError}</div>
+				{/if}
+				{#if item.scheduleNextRetryAt && !item.isHalted}
+					<div class="meta">Next retry: {formatLocalDateTime(item.scheduleNextRetryAt)}</div>
+				{/if}
+			{/snippet}
+
+			{#snippet scheduledActionsCell(item: ScheduledItem)}
+				<div class="actions">
+					{#if isSafeEditorUrl(item.editorUrl)}
+						<a href={item.editorUrl} target="_blank" rel="noopener noreferrer">Open</a>
+					{/if}
+					<button type="button" onclick={() => openRescheduleModal([item])} disabled={busy}>Reschedule</button>
+					{#if item.scheduleAttempts > 0 || item.scheduleLastError}
+						<button type="button" class="primary" onclick={() => retryItem(item)} disabled={busy}>Retry</button>
+					{/if}
+					{#if item.publishAt}
+						<button type="button" onclick={() => cancelSchedule(item, 'all')} disabled={busy}>Cancel</button>
+					{:else if item.unpublishAt}
+						<button type="button" onclick={() => cancelSchedule(item, 'unpublish')} disabled={busy}>Clear unpublish</button>
+					{/if}
+				</div>
+			{/snippet}
+
+			{@const scheduledColumns: DataTableColumn<ScheduledItem>[] = [
+				{ key: 'select', label: '', sortable: false, header: selectAllHeader, cell: selectItemCell },
+				{
+					key: 'title',
+					label: 'Target',
+					sortValue: (row) => row.title || `${row.objectType}#${row.objectId}`,
+					cell: targetCell,
+				},
+				{ key: 'lifecycleState', label: 'State', cell: stateCell },
+				{ key: 'publishAt', label: 'Publish At', render: (v) => formatLocalDateTime(v) },
+				{ key: 'unpublishAt', label: 'Unpublish At', render: (v) => formatLocalDateTime(v) },
+				{ key: 'scheduleAttempts', label: 'Attempts / Status', cell: attemptsCell },
+				{ key: 'actions', label: 'Actions', sortable: false, cell: scheduledActionsCell },
+			]}
+
+			<DataTable
+				data={scheduledItems}
+				columns={scheduledColumns}
+				rowKey={(row) => itemKey(row)}
+				emptyMessage="No items match the current scheduled publishing filters."
+			/>
 		{/if}
 	{:else}
-		<table class="data-table">
-			<thead>
-				<tr>
-					<th>Object Type</th>
-					<th>Source</th>
-					<th>Default Workflow</th>
-					<th>Editor Selection</th>
-					<th>Actions</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each policies as row (row.objectType)}
-					<tr>
-						<td>
-							<strong>{row.label}</strong>
-							<div class="meta">{row.objectType}</div>
-						</td>
-						<td><span class="badge">{row.source}</span></td>
-						<td>
-							<select bind:value={row.defaultDefinitionId}>
-								{#each workflows as wf (wf.id)}
-									<option value={wf.id}>{wf.name} ({wf.key})</option>
-								{/each}
-							</select>
-						</td>
-						<td>
-							<label class="checkbox">
-								<input type="checkbox" bind:checked={row.allowEditorSelection} />
-								Allow editors to switch
-							</label>
-						</td>
-						<td class="actions">
-							<button type="button" class="primary" onclick={() => savePolicy(row)}>Save</button>
-							{#if row.source === 'site'}
-								<button type="button" onclick={() => resetPolicy(row)}>Reset</button>
-							{/if}
-						</td>
-					</tr>
+		{#snippet policyTypeCell(row: PolicyRow)}
+			<strong>{row.label}</strong>
+			<div class="meta">{row.objectType}</div>
+		{/snippet}
+
+		{#snippet policySourceCell(row: PolicyRow)}
+			<span class="badge">{row.source}</span>
+		{/snippet}
+
+		{#snippet policyWorkflowCell(row: PolicyRow)}
+			<select bind:value={row.defaultDefinitionId}>
+				{#each workflows as wf (wf.id)}
+					<option value={wf.id}>{wf.name} ({wf.key})</option>
 				{/each}
-			</tbody>
-		</table>
+			</select>
+		{/snippet}
+
+		{#snippet policySelectionCell(row: PolicyRow)}
+			<label class="checkbox">
+				<input type="checkbox" bind:checked={row.allowEditorSelection} />
+				Allow editors to switch
+			</label>
+		{/snippet}
+
+		{#snippet policyActionsCell(row: PolicyRow)}
+			<div class="actions">
+				<button type="button" class="primary" onclick={() => savePolicy(row)}>Save</button>
+				{#if row.source === 'site'}
+					<button type="button" onclick={() => resetPolicy(row)}>Reset</button>
+				{/if}
+			</div>
+		{/snippet}
+
+		{@const policyColumns: DataTableColumn<PolicyRow>[] = [
+			{ key: 'label', label: 'Object Type', cell: policyTypeCell },
+			{ key: 'source', label: 'Source', cell: policySourceCell },
+			{ key: 'defaultDefinitionKey', label: 'Default Workflow', cell: policyWorkflowCell },
+			{ key: 'allowEditorSelection', label: 'Editor Selection', cell: policySelectionCell },
+			{ key: 'actions', label: 'Actions', sortable: false, cell: policyActionsCell },
+		]}
+
+		<DataTable
+			data={policies}
+			columns={policyColumns}
+			rowKey={(row) => row.objectType}
+			emptyMessage="No object-type policies configured."
+		/>
 	{/if}
 
 	{#if rescheduleTargets.length > 0}

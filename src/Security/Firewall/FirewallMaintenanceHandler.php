@@ -10,6 +10,7 @@ use iikiti\CMS\Batch\BatchMessageContext;
 use iikiti\CMS\Batch\BatchMessageHandlerInterface;
 use iikiti\CMS\Entity\Object\FirewallIpRule;
 use iikiti\CMS\Repository\FirewallIpBanRepository;
+use iikiti\CMS\Repository\FirewallVisitorRepository;
 use iikiti\CMS\Repository\Object\FirewallIpRuleRepository;
 use iikiti\CMS\Security\Firewall\Ip\FirewallIpRuleStore;
 
@@ -19,12 +20,14 @@ use iikiti\CMS\Security\Firewall\Ip\FirewallIpRuleStore;
 final readonly class FirewallMaintenanceHandler implements BatchMessageHandlerInterface
 {
 	public const TYPE = 'security.firewall.maintenance';
+	public const int DEFAULT_VISITOR_RETENTION_DAYS = 30;
 
 	public function __construct(
 		private FirewallIpBanRepository $bans,
 		private FirewallIpRuleRepository $ipRules,
 		private EntityManagerInterface $entityManager,
 		private FirewallIpRuleStore $ruleStore,
+		private ?FirewallVisitorRepository $visitors = null,
 	) {
 	}
 
@@ -38,10 +41,15 @@ final readonly class FirewallMaintenanceHandler implements BatchMessageHandlerIn
 		$now = new \DateTimeImmutable();
 		$deletedBans = $this->bans->deleteExpired($now);
 		$deletedRules = $this->purgeExpiredRules($now);
+		$deletedVisitors = $this->visitors?->deleteOlderThan($now->modify(sprintf('-%d days', self::DEFAULT_VISITOR_RETENTION_DAYS))) ?? 0;
 		if ($deletedRules > 0) {
 			$this->ruleStore->invalidateAll();
 		}
-		$context->report('Expired firewall entries purged.', ['bans' => $deletedBans, 'ip_rules' => $deletedRules]);
+		$context->report('Expired firewall entries purged.', [
+			'bans' => $deletedBans,
+			'ip_rules' => $deletedRules,
+			'visitors' => $deletedVisitors,
+		]);
 	}
 
 	/** Expiry is an object property, so expired rules are identified in PHP rather than in SQL. */

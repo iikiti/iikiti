@@ -53,6 +53,5 @@
 	<DataTable
 		data={groups ?? { members: [], totalItems: 0, itemsPerPage: 25, currentPage: 1 }}
 		{columns}
-		onRowClick={() => {}}
 	/>
 {/if}

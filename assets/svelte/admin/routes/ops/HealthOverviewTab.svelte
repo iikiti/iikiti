@@ -1,5 +1,13 @@
 <script lang="ts">
+	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
+
 	interface CheckItem {
+		status: string;
+		latencyMs: number;
+	}
+
+	interface CheckRow {
+		name: string;
 		status: string;
 		latencyMs: number;
 	}
@@ -36,6 +44,14 @@
 	}
 
 	let { health, loading, onRefresh }: Props = $props();
+
+	const checkRows = $derived<CheckRow[]>(
+		Object.entries(health?.readiness?.checks ?? {}).map(([name, check]) => ({
+			name,
+			status: check.status,
+			latencyMs: check.latencyMs,
+		})),
+	);
 
 	function badgeClass(status: string): string {
 		if (status === 'ok' || status === 'normal') return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
@@ -114,32 +130,30 @@
 			</div>
 		</div>
 
-		<div class="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 overflow-hidden">
-			<div class="px-4 py-3 border-b border-gray-200 dark:border-gray-700 font-medium text-sm">
-				Subsystem Readiness Checks
-			</div>
-			<table class="w-full text-sm">
-				<thead class="bg-gray-50 dark:bg-gray-800 text-left text-xs uppercase text-gray-500">
-					<tr>
-						<th class="px-4 py-2">Subsystem</th>
-						<th class="px-4 py-2">Status</th>
-						<th class="px-4 py-2">Latency</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-					{#each Object.entries(health.readiness?.checks ?? {}) as [name, check]}
-						<tr>
-							<td class="px-4 py-2.5 font-medium capitalize">{name}</td>
-							<td class="px-4 py-2.5">
-								<span class={`px-2 py-0.5 text-xs font-medium rounded-full ${badgeClass(check.status)}`}>
-									{check.status}
-								</span>
-							</td>
-							<td class="px-4 py-2.5 text-gray-500">{check.latencyMs} ms</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+		<div class="space-y-2">
+			<h3 class="font-medium text-sm">Subsystem Readiness Checks</h3>
+			{#snippet statusCell(row: CheckRow)}
+				<span class={`px-2 py-0.5 text-xs font-medium rounded-full ${badgeClass(row.status)}`}>
+					{row.status}
+				</span>
+			{/snippet}
+
+			<DataTable
+				data={checkRows}
+				columns={[
+					{ key: 'name', label: 'Subsystem', cellClass: 'font-medium capitalize' },
+					{ key: 'status', label: 'Status', cell: statusCell },
+					{
+						key: 'latencyMs',
+						label: 'Latency',
+						cellClass: 'text-gray-500',
+						render: (_v, row) => `${row.latencyMs} ms`,
+						sortValue: (row) => row.latencyMs,
+					},
+				]}
+				rowKey={(row) => row.name}
+				emptyMessage="No readiness checks reported."
+			/>
 		</div>
 	{:else if loading}
 		<p class="text-sm text-gray-500">Loading subsystem health…</p>

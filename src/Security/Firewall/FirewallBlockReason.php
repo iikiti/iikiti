@@ -17,5 +17,6 @@ enum FirewallBlockReason: string
 	case Concurrency = 'concurrency';
 	case InspectionLimit = 'inspection_limit';
 	case EvaluationFailed = 'evaluation_failed';
+	case VisitorPolicy = 'visitor_policy';
 	case Rule = 'rule';
 }

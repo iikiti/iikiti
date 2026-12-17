@@ -12,6 +12,7 @@
 	import FirewallDosTab from './firewall/DosTab.svelte';
 	import FirewallBotsTab from './firewall/BotsTab.svelte';
 	import FirewallWafTab from './firewall/WafTab.svelte';
+	import FirewallVisitorsTab from './firewall/VisitorsTab.svelte';
 	import type { FirewallScope } from '$types';
 
 	interface Props {
@@ -22,12 +23,13 @@
 	interface ApplicationOption { id: number | string; name: string; }
 	interface SiteOption { id: number | string; name?: string | null; domain?: string | null; }
 
-	type TabValue = 'overview' | 'ip-rules' | 'bans' | 'rate-limits' | 'dos' | 'bots' | 'waf';
+	type TabValue = 'overview' | 'visitors' | 'ip-rules' | 'bans' | 'rate-limits' | 'dos' | 'bots' | 'waf';
 
 	let { api }: Props = $props();
 
 	const TABS: Array<{ label: string; value: TabValue }> = [
 		{ label: 'Overview & Simulator', value: 'overview' },
+		{ label: 'Visitors', value: 'visitors' },
 		{ label: 'IP Allow & Blocklist', value: 'ip-rules' },
 		{ label: 'Active Bans', value: 'bans' },
 		{ label: 'Rate Limiting', value: 'rate-limits' },
@@ -162,6 +164,8 @@
 	{#key `${scope}:${scope === 'global' ? applicationId : siteId}`}
 		{#if activeTab === 'overview'}
 			<FirewallOverviewTab {api} {scope} siteId={scopeSiteId} onError={fail} />
+		{:else if activeTab === 'visitors'}
+			<FirewallVisitorsTab {api} {scope} siteId={scopeSiteId} onNotify={notify} onError={fail} />
 		{:else if activeTab === 'ip-rules'}
 			<FirewallIpRulesTab {api} {scope} siteId={scopeSiteId} onNotify={notify} onError={fail} />
 		{:else if activeTab === 'bans'}
