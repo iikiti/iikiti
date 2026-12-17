@@ -49,8 +49,18 @@ final class TelemetryAdminExtension implements PluginOwnedAdminExtensionInterfac
 					'fields' => [
 						['name' => 'anonymous_report_enabled', 'label' => 'Send anonymous product telemetry to iikiti', 'type' => 'boolean'],
 						['name' => 'report_cadence', 'label' => 'Anonymous report cadence', 'type' => 'select', 'options' => ['daily', 'weekly']],
+						['name' => 'query_telemetry_enabled', 'label' => 'Enable query pattern & index telemetry', 'type' => 'boolean'],
+						['name' => 'plugin_telemetry_sharing_enabled', 'label' => 'Allow central telemetry service to share plugin telemetry', 'type' => 'boolean'],
+						['name' => 'opted_out_plugins', 'label' => 'Opted-out plugin slugs (never shared)', 'type' => 'tags'],
 					],
 				],
+			),
+			AdminScreen::create(
+				path: '/settings/telemetry/database',
+				title: 'Database Query & Index Insights',
+				type: 'detail',
+				apiPath: '/api/admin/telemetry/query-insights',
+				permission: 'ROLE_ADMIN',
 			),
 		];
 	}

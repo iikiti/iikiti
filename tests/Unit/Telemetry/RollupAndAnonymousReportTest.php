@@ -93,7 +93,7 @@ final class RollupAndAnonymousReportTest extends TestCase
 
 		$payload = $builder->build($settings);
 
-		self::assertSame(1, $payload['schema_version']);
+		self::assertSame(2, $payload['schema_version']);
 		self::assertSame('11111111-2222-4333-8444-555555555555', $payload['install_id']);
 		self::assertSame('daily', $payload['cadence']);
 		self::assertArrayNotHasKey('faulty-plugin', $payload['plugins']);

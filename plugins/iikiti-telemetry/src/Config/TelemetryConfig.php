@@ -21,6 +21,9 @@ final readonly class TelemetryConfig
 	public int $queueSampleIntervalSeconds;
 	public int $workerFlushIntervalSeconds;
 	public ?string $remoteReportEndpoint;
+	public float $querySampleRate;
+	public int $querySlowMs;
+	public int $queryMaxShapesPerDay;
 
 	public function __construct(
 		#[Autowire('%env(bool:default:telemetry_default_false:TELEMETRY_ENABLED)%')]
@@ -39,12 +42,21 @@ final readonly class TelemetryConfig
 		public bool $siteAttributeEnabled = false,
 		#[Autowire('%env(default:telemetry_default_empty:TELEMETRY_REMOTE_REPORT_ENDPOINT)%')]
 		string $remoteReportEndpoint = '',
+		#[Autowire('%env(float:default:telemetry_default_query_sample_rate:TELEMETRY_QUERY_SAMPLE_RATE)%')]
+		float $querySampleRate = 0.05,
+		#[Autowire('%env(int:default:telemetry_default_query_slow_ms:TELEMETRY_QUERY_SLOW_MS)%')]
+		int $querySlowMs = 50,
+		#[Autowire('%env(int:default:telemetry_default_query_max_shapes:TELEMETRY_QUERY_MAX_SHAPES_PER_DAY)%')]
+		int $queryMaxShapesPerDay = 2000,
 	) {
 		$this->otlpEndpoint = $this->validateOtlpEndpoint($otlpEndpoint, '' !== trim($otlpHeadersRaw));
 		$this->exportTimeoutMs = max(50, min(5000, $exportTimeoutMs));
 		$this->queueSampleIntervalSeconds = max(5, min(3600, $queueSampleIntervalSeconds));
 		$this->workerFlushIntervalSeconds = max(5, min(300, $workerFlushIntervalSeconds));
 		$this->remoteReportEndpoint = $this->validateRemoteReportEndpoint($remoteReportEndpoint);
+		$this->querySampleRate = is_finite($querySampleRate) ? max(0.0, min(1.0, $querySampleRate)) : 0.05;
+		$this->querySlowMs = max(1, min(60000, $querySlowMs));
+		$this->queryMaxShapesPerDay = max(100, min(10000, $queryMaxShapesPerDay));
 	}
 
 	public function getOtlpMetricsEndpoint(): string

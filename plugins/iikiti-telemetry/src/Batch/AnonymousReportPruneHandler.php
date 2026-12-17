@@ -44,9 +44,21 @@ final readonly class AnonymousReportPruneHandler implements BatchMessageHandlerI
 		$cutoff = $this->clock->now()->modify(sprintf('-%d days', self::RETENTION_DAYS))->format('Y-m-d');
 		$table = $this->tableResolver?->resolve('telemetry_daily_rollups') ?? 'telemetry_daily_rollups';
 
-		return (int) $this->connection->executeStatement(
+		$deleted = (int) $this->connection->executeStatement(
 			sprintf('DELETE FROM %s WHERE bucket_date < :cutoff', $table),
 			['cutoff' => $cutoff],
 		);
+
+		try {
+			$queryTable = $this->tableResolver?->resolve('telemetry_query_pattern_rollups') ?? 'telemetry_query_pattern_rollups';
+			$deleted += (int) $this->connection->executeStatement(
+				sprintf('DELETE FROM %s WHERE bucket_date < :cutoff', $queryTable),
+				['cutoff' => $cutoff],
+			);
+		} catch (\Throwable) {
+			// Table may not exist yet before migration runs.
+		}
+
+		return $deleted;
 	}
 }

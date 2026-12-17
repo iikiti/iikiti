@@ -194,17 +194,13 @@ final class TelemetryCoverageTest extends TestCase
 		self::assertContains('iikiti.messenger.messages', $names);
 		self::assertContains('iikiti.messenger.handling.duration', $names);
 
-		// Prune handler
+		// Prune handler (prunes both telemetry_daily_rollups and telemetry_query_pattern_rollups)
 		$conn = $this->createMock(Connection::class);
-		$conn->expects(self::once())->
+		$conn->expects(self::exactly(2))->
 			method('executeStatement')->
-			with(
-				self::stringContains('DELETE FROM telemetry_daily_rollups WHERE bucket_date < :cutoff'),
-				['cutoff' => '2026-11-21'],
-			)->
-			willReturn(5);
+			willReturnOnConsecutiveCalls(5, 3);
 		$prune = new AnonymousReportPruneHandler($conn, new MockClock('2026-12-05 12:00:00'));
-		self::assertSame(5, $prune->pruneRollups());
+		self::assertSame(8, $prune->pruneRollups());
 
 		// Task providers
 		$reportMsgs = iterator_to_array(new AnonymousReportTaskProvider()->createMessages([], null));

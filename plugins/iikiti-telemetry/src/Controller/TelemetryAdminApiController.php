@@ -74,6 +74,57 @@ final class TelemetryAdminApiController extends AbstractController
 		return new JsonResponse($this->api->getReportPreview());
 	}
 
+	#[Route('/query-insights', name: 'api_admin_telemetry_query_insights', methods: ['GET'])]
+	public function queryInsights(Request $request): JsonResponse
+	{
+		$this->requireGlobalAdmin();
+		$days = $request->query->getInt('days', 7);
+		$table = trim($request->query->getString('table'));
+		$owner = trim($request->query->getString('owner'));
+		$coverage = trim($request->query->getString('coverage'));
+		$limit = $request->query->getInt('limit', 50);
+
+		if ('' !== $table && 1 !== preg_match('/^[a-z_][a-z0-9_]{0,62}$/', $table)) {
+			return new JsonResponse(['error' => 'Invalid table parameter.'], Response::HTTP_BAD_REQUEST);
+		}
+		if ('' !== $owner && !in_array($owner, ['core', 'unowned'], true) && 1 !== preg_match(\iikiti\CMS\Plugin\PluginManifest::SLUG_PATTERN, $owner)) {
+			return new JsonResponse(['error' => 'Invalid owner parameter.'], Response::HTTP_BAD_REQUEST);
+		}
+		if ('' !== $coverage && !in_array($coverage, ['all', 'covered', 'partially_covered', 'uncovered'], true)) {
+			return new JsonResponse(['error' => 'Invalid coverage parameter.'], Response::HTTP_BAD_REQUEST);
+		}
+
+		return new JsonResponse($this->api->getQueryInsights(
+			$days,
+			'' !== $table ? $table : null,
+			'' !== $owner ? $owner : null,
+			'' !== $coverage ? $coverage : null,
+			$limit,
+		));
+	}
+
+	#[Route('/indexes', name: 'api_admin_telemetry_indexes', methods: ['GET'])]
+	public function indexes(Request $request): JsonResponse
+	{
+		$this->requireGlobalAdmin();
+		$table = trim($request->query->getString('table'));
+		$owner = trim($request->query->getString('owner'));
+		$unusedOnly = $request->query->getBoolean('unused_only', false);
+
+		if ('' !== $table && 1 !== preg_match('/^[a-z_][a-z0-9_]{0,62}$/', $table)) {
+			return new JsonResponse(['error' => 'Invalid table parameter.'], Response::HTTP_BAD_REQUEST);
+		}
+		if ('' !== $owner && !in_array($owner, ['core', 'unowned'], true) && 1 !== preg_match(\iikiti\CMS\Plugin\PluginManifest::SLUG_PATTERN, $owner)) {
+			return new JsonResponse(['error' => 'Invalid owner parameter.'], Response::HTTP_BAD_REQUEST);
+		}
+
+		return new JsonResponse($this->api->getIndexes(
+			'' !== $table ? $table : null,
+			'' !== $owner ? $owner : null,
+			$unusedOnly,
+		));
+	}
+
 	private function requireGlobalAdmin(): void
 	{
 		$user = $this->security?->getUser();

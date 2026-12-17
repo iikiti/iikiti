@@ -6,6 +6,7 @@ namespace iikiti\Extension\Telemetry\Listener;
 
 use iikiti\CMS\Security\Firewall\FirewallAction;
 use iikiti\CMS\Security\Firewall\FirewallSecurityEvent;
+use iikiti\Extension\Telemetry\Query\QueryPatternFlusher;
 use iikiti\Extension\Telemetry\Rollup\RollupBuffer;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\Console\Event\ConsoleTerminateEvent;
@@ -26,6 +27,7 @@ final class RollupFlushListener implements ResetInterface
 
 	public function __construct(
 		private readonly RollupBuffer $buffer,
+		private readonly ?QueryPatternFlusher $queryPatternFlusher = null,
 	) {
 	}
 
@@ -54,6 +56,7 @@ final class RollupFlushListener implements ResetInterface
 	{
 		$this->buffer->increment('messenger_handled');
 		$this->buffer->flush();
+		$this->queryPatternFlusher?->flush();
 	}
 
 	#[AsEventListener(event: WorkerMessageFailedEvent::class)]
@@ -61,6 +64,7 @@ final class RollupFlushListener implements ResetInterface
 	{
 		$this->buffer->increment('messenger_failed');
 		$this->buffer->flush();
+		$this->queryPatternFlusher?->flush();
 	}
 
 	#[AsEventListener(event: KernelEvents::TERMINATE, priority: -2048)]
@@ -77,12 +81,14 @@ final class RollupFlushListener implements ResetInterface
 		}
 
 		$this->buffer->flush();
+		$this->queryPatternFlusher?->flush();
 	}
 
 	#[AsEventListener(event: ConsoleEvents::TERMINATE, priority: -2048)]
 	public function onConsoleTerminate(ConsoleTerminateEvent $event): void
 	{
 		$this->buffer->flush();
+		$this->queryPatternFlusher?->flush();
 	}
 
 	public function reset(): void

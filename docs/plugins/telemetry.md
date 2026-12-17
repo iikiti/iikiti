@@ -124,3 +124,36 @@ Other plugins can contribute telemetry using core `iikiti\CMS\Telemetry\*` contr
 
 1. **Runtime metrics (OTLP):** Implement `iikiti\CMS\Telemetry\PluginMetricProviderInterface` (`#[AutoconfigureTag('iikiti.telemetry.metric_provider')]`) returning `PluginMetricDefinition`s (`iikiti.plugin.<slug>.<name>`, max 16 metrics/plugin, max 4 attributes/metric), and inject `iikiti\CMS\Telemetry\RuntimeMetrics` to call `recordPluginCounter()` / `recordPluginHistogram()`. Unregistered attributes and PII/IPs/URLs are stripped/collapsed by `AttributeSanitizer`.
 2. **Anonymous report stats:** Implement `iikiti\CMS\Telemetry\AnonymousTelemetryContributorInterface` (`#[AutoconfigureTag('iikiti.telemetry.anonymous_contributor')]`) returning a flat key-value map (`<= 20` scalar keys, no nested arrays or PII).
+
+
+---
+
+## Purpose 3: Query Pattern & Index Telemetry (Advisory)
+
+`iikiti-telemetry` can track normalized SQL query shapes (`SELECT`, `UPDATE`, `DELETE`, and `WITH` / `WITH RECURSIVE` CTEs — extracting tables, `WHERE`, `JOIN`, `GROUP BY`, and `ORDER BY` columns, exact comparison operators (`EQ`, `NEQ`, `LT`, `LTE`, `GT`, `GTE`, `BETWEEN`, `IN`, `NOT_IN`, `LIKE`, `NOT_LIKE`, `LIKE_PREFIX`, `LIKE_CONTAINS`, `IS_NULL`, `IS_NOT_NULL`, `JSONB_CONTAINS`, `JSONB_PATH`), SQL functions applied to columns (e.g. `lower`, `date_trunc`, `coalesce`), and `ORDER BY` direction/`NULLS` ordering with zero literal values or PII) and correlate them against live PostgreSQL index metadata and usage statistics (`pg_index`, `pg_stat_user_indexes`, `pg_stat_user_tables`, and recursive `pg_inherits` rollups for partitioned tables/indexes such as `objects` and `content_revisions`). Anonymous reports also include `environment.iikiti_version`, `plugin_versions`, and per-owner `plugin_version`.
+
+### Configuration
+
+- **Admin toggle:** Enable **Query Pattern & Index Telemetry** in **Settings → Telemetry** (`/settings/telemetry`) or via `PUT /api/admin/telemetry/settings` (`{"query_telemetry_enabled": true}`). Disabled by default.
+- **Environment variables:**
+  - `TELEMETRY_QUERY_SAMPLE_RATE` (default `0.05`, clamped `0.0`–`1.0`): fraction of normal queries sampled.
+  - `TELEMETRY_QUERY_SLOW_MS` (default `50`, clamped `1`–`60000`): slow-query threshold in ms; 100% of queries `>=` this threshold are captured.
+  - `TELEMETRY_QUERY_MAX_SHAPES_PER_DAY` (default `2000`, clamped `100`–`10000`): daily distinct shape cap in `telemetry_query_pattern_rollups` (14-day retention pruned automatically).
+
+### Local Observability (Admin API, UI & CLI)
+
+- **Admin API (global admin only):**
+  - `GET /api/admin/telemetry/query-insights?days=7&table=&owner=&coverage=&limit=50` — hot query shapes, coverage (`covered` / `partially_covered` / `uncovered`), and advisory `CREATE INDEX` DDL (never auto-applied).
+  - `GET /api/admin/telemetry/indexes?table=&owner=&unused_only=0` — partition-aware PostgreSQL index inventory, scan counts, and unused/redundant index candidates.
+- **Admin UI:** `/settings/telemetry/database`
+- **CLI:**
+  ```bash
+  php bin/console iikiti:telemetry:query-insights --days=7 --uncovered-only
+  php bin/console iikiti:telemetry:indexes --unused-only
+  ```
+
+### Centralized Plugin Telemetry Policy & Opt-Out
+
+Anonymous product telemetry (schema v2) collects across core, first-party, and third-party plugins by default, partitioned by owner slug under `database_telemetry.by_owner` and `plugins` so the central iikiti telemetry service can forward per-plugin slices to plugins that request them. **Third-party plugins must never collect or transmit telemetry directly to their own endpoints.**
+
+Administrators can opt out of plugin telemetry sharing globally (`plugin_telemetry_sharing_enabled: false`) or per plugin slug (`opted_out_plugins: ["some-plugin"]`). Opt-out is enforced at the source before the report leaves the installation, and opted-out plugin slugs are never transmitted.

@@ -1713,3 +1713,14 @@ Plugins may declare their own external PHP and JS packages in `plugin.json`:
 - **Auto-Execution on Activate & Update:** `PluginMigrationManager` automatically runs pending migrations in `<PluginNamespace>\Migrations` against the shared `doctrine_migration_versions` table when a plugin is activated or updated while active (for both bundled and store-installed plugins).
 - **Safe Data Retention & `--purge-data`:** Disabling or removing a plugin preserves its database tables by default. Passing `--purge-data` to `iikiti:plugin:remove <slug>` (or `purgeData: true` to `POST /api/admin/plugins/remove`, guarded by Global Admin + Sudo Mode) executes `down()` strictly for that plugin's namespace before deleting its files.
 - **CLI & Immutable Deployments:** Use `php bin/console iikiti:plugin:migrate-db [slug|--all] [--status] [--dry-run] [--down --force]`. Set `PLUGIN_MIGRATIONS_AUTO_RUN=false` in read-only/immutable deployments to fail closed on activation if pending migrations have not been applied during deploy.
+
+
+---
+
+## Telemetry Policy (No Direct Third-Party Telemetry)
+
+Third-party plugins **must not** collect or send telemetry directly to external vendor endpoints. Instead:
+
+1. Register all plugin tables via `TableProviderInterface` (with `owner` set to your plugin slug) and optional coarse metrics via `iikiti\CMS\Telemetry\AnonymousTelemetryContributorInterface`.
+2. Installations that opt in to iikiti's centralized anonymous telemetry report send a single owner-partitioned payload (schema v2) to the central iikiti telemetry service, which forwards per-plugin slices to requesting plugin vendors for installations that have not opted out globally or for that plugin slug.
+3. See [`docs/plugins/telemetry.md`](plugins/telemetry.md) for the full schema and opt-out controls.

@@ -9,6 +9,7 @@ use iikiti\CMS\Query\Table\TableDefinition;
 use iikiti\CMS\Query\Table\TableExportPolicy;
 use iikiti\CMS\Query\Table\TableProviderInterface;
 use iikiti\Extension\Telemetry\Entity\TelemetryDailyRollup;
+use iikiti\Extension\Telemetry\Entity\TelemetryQueryPatternRollup;
 
 final class TelemetryTableProvider implements TableProviderInterface
 {
@@ -21,6 +22,14 @@ final class TelemetryTableProvider implements TableProviderInterface
 				owner: 'iikiti-telemetry',
 				label: 'Telemetry Daily Rollups',
 				entityClass: TelemetryDailyRollup::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				auditPolicy: TableAuditPolicy::DISABLED,
+			),
+			new TableDefinition(
+				name: 'telemetry_query_pattern_rollups',
+				owner: 'iikiti-telemetry',
+				label: 'Telemetry Query Pattern Rollups',
+				entityClass: TelemetryQueryPatternRollup::class,
 				exportPolicy: TableExportPolicy::EXCLUDED,
 				auditPolicy: TableAuditPolicy::DISABLED,
 			),

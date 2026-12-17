@@ -8,6 +8,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use iikiti\CMS\Entity\Attribute\DbObjectDiscriminator;
 use iikiti\CMS\Entity\DbObject;
+use iikiti\CMS\Plugin\PluginManifest;
 use iikiti\Extension\Telemetry\Repository\TelemetrySettingsRepository;
 
 /**
@@ -43,6 +44,16 @@ class TelemetrySettings extends DbObject
 
 	#[ORM\Column(name: 'telemetry_last_succeeded_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
 	private ?\DateTimeImmutable $lastReportSucceededAt = null;
+
+	#[ORM\Column(name: 'telemetry_query_enabled', type: Types::BOOLEAN, nullable: true)]
+	private ?bool $queryTelemetryEnabled = false;
+
+	#[ORM\Column(name: 'telemetry_plugin_sharing_enabled', type: Types::BOOLEAN, nullable: true)]
+	private ?bool $pluginTelemetrySharingEnabled = true;
+
+	/** @var list<string>|null */
+	#[ORM\Column(name: 'telemetry_opted_out_plugins', type: Types::JSON, nullable: true)]
+	private ?array $optedOutPlugins = [];
 
 	public function getInstallId(): ?string
 	{
@@ -105,6 +116,71 @@ class TelemetrySettings extends DbObject
 	public function setLastReportSucceededAt(?\DateTimeImmutable $at): static
 	{
 		$this->lastReportSucceededAt = $at;
+
+		return $this;
+	}
+
+	public function isQueryTelemetryEnabled(): bool
+	{
+		return true === $this->queryTelemetryEnabled;
+	}
+
+	public function setQueryTelemetryEnabled(bool $enabled): static
+	{
+		$this->queryTelemetryEnabled = $enabled;
+
+		return $this;
+	}
+
+	public function isPluginTelemetrySharingEnabled(): bool
+	{
+		return false !== $this->pluginTelemetrySharingEnabled;
+	}
+
+	public function setPluginTelemetrySharingEnabled(bool $enabled): static
+	{
+		$this->pluginTelemetrySharingEnabled = $enabled;
+
+		return $this;
+	}
+
+	/** @return list<string> */
+	public function getOptedOutPlugins(): array
+	{
+		if (!is_array($this->optedOutPlugins)) {
+			return [];
+		}
+
+		$clean = [];
+		foreach ($this->optedOutPlugins as $slug) {
+			if (is_string($slug) && 1 === preg_match(PluginManifest::SLUG_PATTERN, $slug)) {
+				$clean[$slug] = true;
+			}
+		}
+		$list = array_keys($clean);
+		sort($list);
+
+		return $list;
+	}
+
+	/** @param list<string> $slugs */
+	public function setOptedOutPlugins(array $slugs): static
+	{
+		$clean = [];
+		foreach ($slugs as $slug) {
+			$normalized = strtolower(trim($slug));
+			if ('' === $normalized) {
+				continue;
+			}
+			if (1 !== preg_match(PluginManifest::SLUG_PATTERN, $normalized)) {
+				throw new \InvalidArgumentException(sprintf('Invalid plugin slug "%s" in opted_out_plugins.', $slug));
+			}
+			$clean[$normalized] = true;
+		}
+
+		$list = array_keys($clean);
+		sort($list);
+		$this->optedOutPlugins = $list;
 
 		return $this;
 	}

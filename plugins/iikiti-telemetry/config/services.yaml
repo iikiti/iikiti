@@ -5,6 +5,9 @@ parameters:
     telemetry_default_timeout_ms: 250
     telemetry_default_queue_interval: 30
     telemetry_default_flush_interval: 15
+    telemetry_default_query_sample_rate: 0.05
+    telemetry_default_query_slow_ms: 50
+    telemetry_default_query_max_shapes: 2000
 
 services:
     _defaults:
@@ -16,3 +19,7 @@ services:
         exclude:
             - '../src/TelemetryBundle.php'
             - '../src/Entity/'
+            - '../src/Query/NormalizedQueryShape.php'
+            - '../src/Doctrine/QueryTelemetryDriver.php'
+            - '../src/Doctrine/QueryTelemetryConnection.php'
+            - '../src/Doctrine/QueryTelemetryStatement.php'

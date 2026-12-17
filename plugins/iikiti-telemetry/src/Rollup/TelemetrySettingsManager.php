@@ -11,14 +11,19 @@ use iikiti\Extension\Telemetry\Repository\TelemetrySettingsRepository;
 use Psr\Cache\CacheItemPoolInterface;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Manages global TelemetrySettings (site_id = 0) and caches the anonymous-report
- * opt-in flag so opted-out requests incur zero DB queries.
+ * Manages global TelemetrySettings (site_id = 0) and caches opt-in flags
+ * so opted-out requests incur zero DB queries.
  */
-final class TelemetrySettingsManager
+final class TelemetrySettingsManager implements ResetInterface
 {
 	private const string CACHE_KEY = 'iikiti_telemetry.anon_report_enabled';
+	private const string QUERY_CACHE_KEY = 'iikiti_telemetry.query_telemetry_enabled';
+
+	private ?bool $memoAnonEnabled = null;
+	private ?bool $memoQueryEnabled = null;
 
 	public function __construct(
 		#[Autowire('%application_role%')]
@@ -32,21 +37,25 @@ final class TelemetrySettingsManager
 
 	public function isAnonymousReportEnabled(): bool
 	{
+		if (null !== $this->memoAnonEnabled) {
+			return $this->memoAnonEnabled;
+		}
+
 		if ('consumer' === $this->applicationRole || null === $this->repository) {
-			return false;
+			return $this->memoAnonEnabled = false;
 		}
 
 		if (null !== $this->cache) {
 			$item = $this->cache->getItem(self::CACHE_KEY);
 			if ($item->isHit()) {
-				return true === $item->get();
+				return $this->memoAnonEnabled = (true === $item->get());
 			}
 		}
 
 		try {
 			$enabled = $this->repository->findGlobal()?->isAnonymousReportEnabled() ?? false;
 		} catch (\Throwable) {
-			return false;
+			return $this->memoAnonEnabled = false;
 		}
 
 		if (null !== $this->cache) {
@@ -56,7 +65,40 @@ final class TelemetrySettingsManager
 			$this->cache->save($item);
 		}
 
-		return $enabled;
+		return $this->memoAnonEnabled = $enabled;
+	}
+
+	public function isQueryTelemetryEnabled(): bool
+	{
+		if (null !== $this->memoQueryEnabled) {
+			return $this->memoQueryEnabled;
+		}
+
+		if ('consumer' === $this->applicationRole || null === $this->repository) {
+			return $this->memoQueryEnabled = false;
+		}
+
+		if (null !== $this->cache) {
+			$item = $this->cache->getItem(self::QUERY_CACHE_KEY);
+			if ($item->isHit()) {
+				return $this->memoQueryEnabled = (true === $item->get());
+			}
+		}
+
+		try {
+			$enabled = $this->repository->findGlobal()?->isQueryTelemetryEnabled() ?? false;
+		} catch (\Throwable) {
+			return $this->memoQueryEnabled = false;
+		}
+
+		if (null !== $this->cache) {
+			$item = $this->cache->getItem(self::QUERY_CACHE_KEY);
+			$item->set($enabled);
+			$item->expiresAfter(300);
+			$this->cache->save($item);
+		}
+
+		return $this->memoQueryEnabled = $enabled;
 	}
 
 	public function getSettingsReadOnly(): TelemetrySettings
@@ -74,7 +116,10 @@ final class TelemetrySettingsManager
 		return new TelemetrySettings()->
 			setInstallId(null)->
 			setAnonymousReportEnabled(false)->
-			setReportCadence(TelemetrySettings::CADENCE_DAILY);
+			setReportCadence(TelemetrySettings::CADENCE_DAILY)->
+			setQueryTelemetryEnabled(false)->
+			setPluginTelemetrySharingEnabled(true)->
+			setOptedOutPlugins([]);
 	}
 
 	public function getOrInitializeSettings(): TelemetrySettings
@@ -91,7 +136,10 @@ final class TelemetrySettingsManager
 		$settings = new TelemetrySettings()->
 			setInstallId(Uuid::uuid4()->toString())->
 			setAnonymousReportEnabled(false)->
-			setReportCadence(TelemetrySettings::CADENCE_DAILY);
+			setReportCadence(TelemetrySettings::CADENCE_DAILY)->
+			setQueryTelemetryEnabled(false)->
+			setPluginTelemetrySharingEnabled(true)->
+			setOptedOutPlugins([]);
 		$settings->setSiteId(0);
 		$settings->setCreatorId(0);
 
@@ -101,22 +149,58 @@ final class TelemetrySettingsManager
 		return $settings;
 	}
 
-	public function updateSettings(bool $anonymousReportEnabled, string $reportCadence): TelemetrySettings
-	{
+	/**
+	 * @param list<string>|null $optedOutPlugins
+	 */
+	public function updateSettings(
+		bool $anonymousReportEnabled,
+		string $reportCadence,
+		?bool $queryTelemetryEnabled = null,
+		?bool $pluginTelemetrySharingEnabled = null,
+		?array $optedOutPlugins = null,
+	): TelemetrySettings {
 		$settings = $this->getOrInitializeSettings();
 		if (null === $settings->getInstallId() || '' === $settings->getInstallId()) {
 			$settings->setInstallId(Uuid::uuid4()->toString());
 		}
 		$settings->setAnonymousReportEnabled($anonymousReportEnabled);
 		$settings->setReportCadence($reportCadence);
-		$this->syncBatchSchedules($anonymousReportEnabled, $reportCadence);
+		if (null !== $queryTelemetryEnabled) {
+			$settings->setQueryTelemetryEnabled($queryTelemetryEnabled);
+		}
+		if (null !== $pluginTelemetrySharingEnabled) {
+			$settings->setPluginTelemetrySharingEnabled($pluginTelemetrySharingEnabled);
+		}
+		if (null !== $optedOutPlugins) {
+			$settings->setOptedOutPlugins($optedOutPlugins);
+		}
+
+		$this->syncBatchSchedules(
+			$settings->isAnonymousReportEnabled(),
+			$settings->isQueryTelemetryEnabled(),
+			$reportCadence,
+		);
 		$this->entityManager?->flush();
-		$this->cache?->deleteItem(self::CACHE_KEY);
+		$this->invalidateCache();
 
 		return $settings;
 	}
 
-	private function syncBatchSchedules(bool $enabled, string $cadence): void
+	public function invalidateCache(): void
+	{
+		$this->memoAnonEnabled = null;
+		$this->memoQueryEnabled = null;
+		$this->cache?->deleteItem(self::CACHE_KEY);
+		$this->cache?->deleteItem(self::QUERY_CACHE_KEY);
+	}
+
+	public function reset(): void
+	{
+		$this->memoAnonEnabled = null;
+		$this->memoQueryEnabled = null;
+	}
+
+	private function syncBatchSchedules(bool $anonEnabled, bool $queryEnabled, string $cadence): void
 	{
 		if (null === $this->entityManager) {
 			return;
@@ -129,8 +213,8 @@ final class TelemetrySettingsManager
 		}
 
 		$reportCron = TelemetrySettings::CADENCE_WEEKLY === $cadence ? '0 3 * * 0' : '0 3 * * *';
-		$this->upsertSchedule($repo, 'Anonymous Telemetry Report', 'telemetry.anonymous_report', $reportCron, $enabled);
-		$this->upsertSchedule($repo, 'Prune Telemetry Rollups', 'telemetry.prune_rollups', '0 4 * * *', $enabled);
+		$this->upsertSchedule($repo, 'Anonymous Telemetry Report', 'telemetry.anonymous_report', $reportCron, $anonEnabled);
+		$this->upsertSchedule($repo, 'Prune Telemetry Rollups', 'telemetry.prune_rollups', '0 4 * * *', $anonEnabled || $queryEnabled);
 	}
 
 	/** @param \Doctrine\ORM\EntityRepository<BatchSchedule> $repo */
