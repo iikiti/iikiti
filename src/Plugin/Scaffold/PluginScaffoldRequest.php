@@ -61,10 +61,14 @@ final readonly class PluginScaffoldRequest
 	public bool $noWire;
 	public bool $enable;
 	public bool $dryRun;
+	public string $primaryCategory;
+	/** @var list<string> */
+	public array $secondaryCategories;
 
 	/**
 	 * @param list<string> $ui
 	 * @param list<string> $with
+	 * @param list<string> $secondaryCategories
 	 */
 	public function __construct(
 		string $slug,
@@ -80,6 +84,8 @@ final readonly class PluginScaffoldRequest
 		bool $noWire = false,
 		bool $enable = false,
 		bool $dryRun = false,
+		?string $primaryCategory = null,
+		array $secondaryCategories = [],
 	) {
 		$normalizedTarget = strtolower(trim($target));
 		if (!in_array($normalizedTarget, self::ALLOWED_TARGETS, true)) {
@@ -157,6 +163,45 @@ final readonly class PluginScaffoldRequest
 			trim($name) :
 			PluginScaffoldNaming::defaultHumanName($validatedSlug);
 
+		if (null === $primaryCategory) {
+			$defaultCategory = str_starts_with($validatedSlug, 'iikiti-') ? substr($validatedSlug, 7) : $validatedSlug;
+			$resolvedPrimaryCategory = '' !== $defaultCategory && 1 === preg_match(PluginManifest::HIERARCHICAL_CATEGORY_PATTERN, $defaultCategory) ?
+				$defaultCategory :
+				'plugin.'.$validatedSlug;
+		} else {
+			$resolvedPrimaryCategory = strtolower(trim($primaryCategory));
+			if (
+				'' === $resolvedPrimaryCategory ||
+				strlen($resolvedPrimaryCategory) > PluginManifest::MAX_CATEGORY_LENGTH ||
+				1 !== preg_match(PluginManifest::HIERARCHICAL_CATEGORY_PATTERN, $resolvedPrimaryCategory)
+			) {
+				throw new \InvalidArgumentException(sprintf('Invalid primary category "%s". Must be dot-delimited lowercase alphanumeric segments with dashes (max %d chars).', $primaryCategory, PluginManifest::MAX_CATEGORY_LENGTH));
+			}
+		}
+
+		$normalizedSecondary = [];
+		foreach ($secondaryCategories as $entry) {
+			$normalized = strtolower(trim($entry));
+			if ('' === $normalized) {
+				continue;
+			}
+			if (
+				strlen($normalized) > PluginManifest::MAX_CATEGORY_LENGTH ||
+				1 !== preg_match(PluginManifest::HIERARCHICAL_CATEGORY_PATTERN, $normalized)
+			) {
+				throw new \InvalidArgumentException(sprintf('Invalid secondary category "%s". Must be dot-delimited lowercase alphanumeric segments with dashes (max %d chars).', $entry, PluginManifest::MAX_CATEGORY_LENGTH));
+			}
+			if ($normalized === $resolvedPrimaryCategory) {
+				throw new \InvalidArgumentException(sprintf('Secondary category "%s" cannot duplicate the primary category.', $normalized));
+			}
+			if (!in_array($normalized, $normalizedSecondary, true)) {
+				$normalizedSecondary[] = $normalized;
+			}
+		}
+		if (count($normalizedSecondary) > PluginManifest::MAX_SECONDARY_CATEGORIES) {
+			throw new \InvalidArgumentException(sprintf('Cannot declare more than %d secondary categories.', PluginManifest::MAX_SECONDARY_CATEGORIES));
+		}
+
 		$this->target = $normalizedTarget;
 		$this->slug = $validatedSlug;
 		$this->pascalName = $pascalName;
@@ -172,5 +217,7 @@ final readonly class PluginScaffoldRequest
 		$this->noWire = $noWire;
 		$this->enable = $enable;
 		$this->dryRun = $dryRun;
+		$this->primaryCategory = $resolvedPrimaryCategory;
+		$this->secondaryCategories = $normalizedSecondary;
 	}
 }

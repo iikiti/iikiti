@@ -79,6 +79,9 @@ class UpdateCommand extends AbstractPluginCommand
 				], siteHost: $this->siteHost($input));
 				$message = $this->operationMessage($response);
 				$io->text($dryRun ? sprintf('%s: %s', $candidateSlug, $message) : $message);
+				if (!$dryRun) {
+					$this->renderCategoryWarnings($io, $response);
+				}
 				if (!$dryRun && is_array($response['result'] ?? null) && isset($response['result']['version'])) {
 					++$updated;
 				}

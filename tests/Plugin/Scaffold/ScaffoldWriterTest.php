@@ -103,6 +103,7 @@ final class ScaffoldWriterTest extends TestCase
 			'bundle_class' => 'iikiti\\Extension\\Escape\\EscapeBundle',
 			'version' => '0.1.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 		]);
 
 		$maliciousPlan = new PluginScaffoldPlan(
@@ -133,6 +134,7 @@ final class ScaffoldWriterTest extends TestCase
 			'bundle_class' => 'iikiti\\Extension\\EscapeRoot\\EscapeRootBundle',
 			'version' => '0.1.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 		]);
 
 		$maliciousPlan = new PluginScaffoldPlan(

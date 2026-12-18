@@ -1,27 +1,41 @@
 {
-  "name": "iikiti HubSpot Connector",
-  "slug": "iikiti-connector-hubspot",
-  "namespace": "iikiti\\Extension\\ConnectorHubSpot",
-  "bundle_class": "iikiti\\Extension\\ConnectorHubSpot\\ConnectorHubSpotBundle",
-  "version": "1.0.0",
-  "iikiti_version": "^1.0",
-  "activation_mode": "opt_in",
-  "scope": "site",
-  "edition": "standard",
-  "description": "Bi-directional HubSpot CRM connector (official HubSpot PHP SDK) for lead and customer sync via ConnectedAccount and OutboundRegistry.",
-  "authors": [{ "name": "iikiti" }],
-  "license": "MIT",
-  "composer_require": {
-    "hubspot/api-client": "^15.1"
-  },
-  "capabilities": {
-    "services": true
-  },
-  "privacy": {
-    "handles_personal_data": true,
-    "categories": ["necessary"],
-    "cookies": [],
-    "external_domains": ["app.hubspot.com", "api.hubapi.com"],
-    "embed_providers": []
-  }
+    "name": "iikiti HubSpot Connector",
+    "slug": "iikiti-connector-hubspot",
+    "namespace": "iikiti\\Extension\\ConnectorHubSpot",
+    "bundle_class": "iikiti\\Extension\\ConnectorHubSpot\\ConnectorHubSpotBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "connector.crm.hubspot",
+    "secondary_categories": [
+        "connector.crm",
+        "marketing.leads"
+    ],
+    "edition": "standard",
+    "description": "Bi-directional HubSpot CRM connector (official HubSpot PHP SDK) for lead and customer sync via ConnectedAccount and OutboundRegistry.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "composer_require": {
+        "hubspot/api-client": "^15.1"
+    },
+    "capabilities": {
+        "services": true
+    },
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [],
+        "external_domains": [
+            "app.hubspot.com",
+            "api.hubapi.com"
+        ],
+        "embed_providers": []
+    }
 }

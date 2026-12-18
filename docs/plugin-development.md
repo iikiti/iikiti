@@ -1724,3 +1724,37 @@ Third-party plugins **must not** collect or send telemetry directly to external 
 1. Register all plugin tables via `TableProviderInterface` (with `owner` set to your plugin slug) and optional coarse metrics via `iikiti\CMS\Telemetry\AnonymousTelemetryContributorInterface`.
 2. Installations that opt in to iikiti's centralized anonymous telemetry report send a single owner-partitioned payload (schema v2) to the central iikiti telemetry service, which forwards per-plugin slices to requesting plugin vendors for installations that have not opted out globally or for that plugin slug.
 3. See [`docs/plugins/telemetry.md`](plugins/telemetry.md) for the full schema and opt-out controls.
+
+## Plugin Primary & Secondary Categories
+
+Every plugin MUST declare a `primary_category` in `plugin.json` and MAY declare an optional `secondary_categories` list to describe the abstract feature areas it provides:
+
+```json
+{
+  "primary_category": "security.firewall",
+  "secondary_categories": [
+    "security.monitor",
+    "security.logging"
+  ]
+}
+```
+
+### Rules & Conventions
+- **Format:** Dot-delimited lowercase alphanumeric segments with dashes (`^[a-z][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*$`, max 128 chars). Examples: `telemetry`, `ecommerce`, `ecommerce.payment.stripe`, `security.firewall`.
+- **Primary Category Exclusivity (Hard Deny):** Only one installed plugin may own a given `primary_category`. Attempting to install, update into, or activate a second plugin with the same `primary_category` is strictly denied (HTTP `409 Conflict` with `X-Plugin-Primary-Category-Conflict`, non-overridable even with `--force-conflicts`).
+- **Secondary Category Overlaps (Warning):** Multiple plugins may share `secondary_categories` (or overlap a secondary category with another plugin's primary category). Installation succeeds with a warning surfaced in the Admin UI, API responses (`categoryWarnings`), and CLI output.
+- **Themes (`kind: "theme"`):** Use `primary_category: "theme.<slug>"` (e.g. `theme.forma-2026`) with `secondary_categories: ["theme"]` so multiple themes can be installed while remaining discoverable under `theme`.
+- **Scaffolding:** `php bin/console iikiti:plugin:make` accepts `--primary-category` and `--secondary-category` (and prompts interactively) and rejects primary categories already claimed by bundled or installed plugins.
+
+### Discovering Peer Plugins by Category (`PluginCategoryRegistry`)
+Plugins can inject `iikiti\CMS\Plugin\PluginCategoryRegistry` to find peer plugins sharing a category (exact or segment-boundary prefix) and display conflict or coexistence notifications:
+
+```php
+use iikiti\CMS\Plugin\PluginCategoryRegistry;
+
+// Exact or hierarchical prefix lookup (e.g., all payment gateways or security plugins)
+$securityPlugins = $categoryRegistry->findByCategory('security', site: $site, includeSubcategories: true);
+
+// Inspect all secondary/primary-secondary overlaps for this plugin
+$overlaps = $categoryRegistry->findSecondaryOverlaps('my-plugin-slug', site: $site);
+```

@@ -45,6 +45,7 @@ final class CspReportingPluginTest extends TestCase
 			'bundle_class' => 'iikiti\\Extension\\CspReporting\\CspReportingBundle',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 			'activation_mode' => 'opt_in',
 			'scope' => 'application',
 		]));

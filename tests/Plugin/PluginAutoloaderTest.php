@@ -46,6 +46,7 @@ final class PluginAutoloaderTest extends TestCase
 			'bundle_class' => 'Acme\\Plugin\\Auto\\AutoBundle',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 		]);
 
 		// Register the fixture namespace explicitly against the temp source dir.

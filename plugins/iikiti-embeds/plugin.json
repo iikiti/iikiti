@@ -1,23 +1,47 @@
 {
-  "name": "iikiti Embeds",
-  "slug": "iikiti-embeds",
-  "namespace": "iikiti\\Extension\\Embeds",
-  "bundle_class": "iikiti\\Extension\\Embeds\\EmbedsBundle",
-  "version": "1.0.0",
-  "iikiti_version": "^1.0",
-  "activation_mode": "default_on",
-  "scope": "site",
-  "editor_ui": {
-    "entry": "/admin-plugins/iikiti-embeds/dist/editor.js"
-  },
-  "description": "YouTube, Vimeo, direct media, and allowlisted social oEmbed providers and blocks.",
-  "privacy": {
-    "handles_personal_data": true,
-    "categories": ["embedded_media"],
-    "external_domains": ["www.youtube.com", "www.youtube-nocookie.com", "player.vimeo.com", "publish.twitter.com", "embed.bsky.app", "www.reddit.com"],
-    "embed_providers": ["youtube", "vimeo", "twitter", "bluesky", "reddit"]
-  },
-  "authors": [{ "name": "iikiti" }],
-  "license": "MIT",
-  "edition": "standard"
+    "name": "iikiti Embeds",
+    "slug": "iikiti-embeds",
+    "namespace": "iikiti\\Extension\\Embeds",
+    "bundle_class": "iikiti\\Extension\\Embeds\\EmbedsBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "default_on",
+    "scope": "site",
+    "primary_category": "media.embeds",
+    "secondary_categories": [
+        "editor.blocks",
+        "privacy.embeds"
+    ],
+    "editor_ui": {
+        "entry": "/admin-plugins/iikiti-embeds/dist/editor.js"
+    },
+    "description": "YouTube, Vimeo, direct media, and allowlisted social oEmbed providers and blocks.",
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "embedded_media"
+        ],
+        "external_domains": [
+            "www.youtube.com",
+            "www.youtube-nocookie.com",
+            "player.vimeo.com",
+            "publish.twitter.com",
+            "embed.bsky.app",
+            "www.reddit.com"
+        ],
+        "embed_providers": [
+            "youtube",
+            "vimeo",
+            "twitter",
+            "bluesky",
+            "reddit"
+        ]
+    },
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "edition": "standard"
 }

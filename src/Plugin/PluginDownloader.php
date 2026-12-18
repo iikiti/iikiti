@@ -200,12 +200,58 @@ class PluginDownloader
 			}
 		}
 
+		$primaryCategory = '';
+		$rawPrimary = $raw['primary_category'] ?? ($raw['primaryCategory'] ?? null);
+		if (is_string($rawPrimary)) {
+			$normalizedPrimary = strtolower(trim($rawPrimary));
+			if (
+				'' !== $normalizedPrimary &&
+				strlen($normalizedPrimary) <= PluginManifest::MAX_CATEGORY_LENGTH &&
+				1 === preg_match(PluginManifest::HIERARCHICAL_CATEGORY_PATTERN, $normalizedPrimary)
+			) {
+				$primaryCategory = $normalizedPrimary;
+			}
+		}
+
+		$secondaryCategories = [];
+		$rawSecondary = $raw['secondary_categories'] ?? ($raw['secondaryCategories'] ?? null);
+		if (is_array($rawSecondary)) {
+			foreach ($rawSecondary as $entry) {
+				if (!is_string($entry)) {
+					continue;
+				}
+				$normalizedSecondary = strtolower(trim($entry));
+				if (
+					'' !== $normalizedSecondary &&
+					$normalizedSecondary !== $primaryCategory &&
+					strlen($normalizedSecondary) <= PluginManifest::MAX_CATEGORY_LENGTH &&
+					1 === preg_match(PluginManifest::HIERARCHICAL_CATEGORY_PATTERN, $normalizedSecondary)
+				) {
+					$secondaryCategories[] = $normalizedSecondary;
+				}
+			}
+			$secondaryCategories = array_slice(array_values(array_unique($secondaryCategories)), 0, PluginManifest::MAX_SECONDARY_CATEGORIES);
+		}
+
+		$rawCategory = is_string($raw['category'] ?? null) ? strtolower(trim($raw['category'])) : '';
+		$category = '' !== $rawCategory &&
+			strlen($rawCategory) <= PluginManifest::MAX_CATEGORY_LENGTH &&
+			1 === preg_match(PluginManifest::HIERARCHICAL_CATEGORY_PATTERN, $rawCategory) ?
+			$rawCategory :
+			'';
+		if ('' === $category && '' !== $primaryCategory) {
+			$dotPos = strpos($primaryCategory, '.');
+			$category = false === $dotPos ? $primaryCategory : substr($primaryCategory, 0, $dotPos);
+		}
+
 		return [
 			'slug' => $slug,
 			'name' => is_string($raw['name'] ?? null) && '' !== trim($raw['name']) ? trim($raw['name']) : $slug,
 			'description' => is_string($raw['description'] ?? null) ? trim($raw['description']) : '',
 			'kind' => $kind,
-			'category' => is_string($raw['category'] ?? null) ? strtolower(trim($raw['category'])) : '',
+			'category' => $category,
+			'primaryCategory' => $primaryCategory,
+			'secondaryCategories' => $secondaryCategories,
 			'tags' => array_values(array_unique($tags)),
 			'latestVersion' => is_string($raw['latest_version'] ?? ($raw['version'] ?? null)) ?
 				trim((string) ($raw['latest_version'] ?? $raw['version'])) :

@@ -7,6 +7,7 @@ namespace iikiti\CMS\Plugin\Marketplace;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginStateException;
 use iikiti\CMS\Plugin\Exception\SecurityViolationException;
+use iikiti\CMS\Plugin\PluginCategoryMatcher;
 use iikiti\CMS\Plugin\PluginDownloader;
 use iikiti\CMS\Plugin\PluginManager;
 use iikiti\CMS\Plugin\PluginManifest;
@@ -33,6 +34,7 @@ final readonly class PluginMarketplaceCatalogService
 		private string $environment = 'prod',
 		#[Autowire('%iikiti.plugin.allow_non_approved%')]
 		private bool $allowNonApproved = false,
+		private PluginCategoryMatcher $categoryMatcher = new PluginCategoryMatcher(),
 	) {
 	}
 
@@ -72,14 +74,27 @@ final readonly class PluginMarketplaceCatalogService
 		$merged = $this->mergeWithInstalled($remoteItems);
 		$categories = $this->collectCategories($merged, $remoteCategories);
 
+		$matcher = $this->categoryMatcher;
 		$filtered = array_values(array_filter(
 			$merged,
-			static function (array $item) use ($q, $kind, $category, $status): bool {
+			static function (array $item) use ($q, $kind, $category, $status, $matcher): bool {
 				if ('all' !== $kind && '' !== $kind && $item['kind'] !== $kind) {
 					return false;
 				}
-				if ('' !== $category && $item['category'] !== $category) {
-					return false;
+				if ('' !== $category) {
+					$matchesCategory = $item['category'] === $category ||
+						$matcher->matches((string) ($item['primaryCategory'] ?? ''), $category, true);
+					if (!$matchesCategory && is_array($item['secondaryCategories'] ?? null)) {
+						foreach ($item['secondaryCategories'] as $sec) {
+							if (is_string($sec) && $matcher->matches($sec, $category, true)) {
+								$matchesCategory = true;
+								break;
+							}
+						}
+					}
+					if (!$matchesCategory) {
+						return false;
+					}
 				}
 				if ('installed' === $status && true !== $item['installed']) {
 					return false;
@@ -96,6 +111,8 @@ final readonly class PluginMarketplaceCatalogService
 						(string) $item['name'],
 						(string) $item['description'],
 						(string) $item['category'],
+						(string) ($item['primaryCategory'] ?? ''),
+						implode(' ', is_array($item['secondaryCategories'] ?? null) ? $item['secondaryCategories'] : []),
 						implode(' ', is_array($item['tags']) ? $item['tags'] : []),
 					]));
 					if (!str_contains($haystack, $q)) {
@@ -185,12 +202,35 @@ final readonly class PluginMarketplaceCatalogService
 	{
 		$installed = $this->pluginManager->getInstalled();
 		$activeByPlugin = $this->pluginManager->getActiveSiteIdsByPlugin();
+		$installedByPrimary = [];
+		foreach ($installed as $installedSlug => $installedEntry) {
+			$primary = $installedEntry['manifest']->primaryCategory;
+			if ('' !== $primary && !isset($installedByPrimary[$primary])) {
+				$installedByPrimary[$primary] = [
+					'slug' => $installedSlug,
+					'name' => $installedEntry['manifest']->name,
+				];
+			}
+		}
 		$bySlug = [];
 
 		foreach ($remoteItems as $remote) {
 			$slug = (string) $remote['slug'];
 			$state = PluginState::fromStore((string) ($remote['state'] ?? 'published'));
 			[$canInstall, $blockReason] = $this->evaluateInstallability($state, false);
+			$remotePrimary = is_string($remote['primaryCategory'] ?? null) ? strtolower(trim($remote['primaryCategory'])) : '';
+			$remoteSecondary = is_array($remote['secondaryCategories'] ?? null) ? array_values($remote['secondaryCategories']) : [];
+
+			if ($canInstall && '' !== $remotePrimary && isset($installedByPrimary[$remotePrimary]) && $installedByPrimary[$remotePrimary]['slug'] !== $slug) {
+				$owner = $installedByPrimary[$remotePrimary];
+				$canInstall = false;
+				$blockReason = sprintf(
+					'Primary category "%s" is already claimed by installed plugin "%s" (%s).',
+					$remotePrimary,
+					$owner['name'],
+					$owner['slug'],
+				);
+			}
 
 			$bySlug[$slug] = [
 				'slug' => $slug,
@@ -198,6 +238,8 @@ final readonly class PluginMarketplaceCatalogService
 				'description' => (string) $remote['description'],
 				'kind' => (string) $remote['kind'],
 				'category' => (string) $remote['category'],
+				'primaryCategory' => $remotePrimary,
+				'secondaryCategories' => $remoteSecondary,
 				'tags' => is_array($remote['tags']) ? $remote['tags'] : [],
 				'latestVersion' => (string) $remote['latestVersion'],
 				'installedVersion' => null,
@@ -250,6 +292,27 @@ final readonly class PluginMarketplaceCatalogService
 				$bySlug[$slug]['permissions'] = $manifest->permissions;
 				$bySlug[$slug]['outboundChannels'] = $manifest->outboundChannels;
 				$bySlug[$slug]['auditActions'] = $manifest->auditActions;
+				$remotePrimary = $bySlug[$slug]['primaryCategory'];
+				if (!$updateAvailable || '' === $remotePrimary) {
+					$bySlug[$slug]['category'] = $manifest->getTopLevelCategory();
+					$bySlug[$slug]['primaryCategory'] = $manifest->primaryCategory;
+					$bySlug[$slug]['secondaryCategories'] = $manifest->secondaryCategories;
+					if (!$builtIn) {
+						$localState = null !== $installInfo ? $installInfo->state : PluginState::PendingReview;
+						[$recomputedCanInstall, $recomputedBlockReason] = $this->evaluateInstallability($localState, false);
+						$bySlug[$slug]['canInstall'] = $recomputedCanInstall;
+						$bySlug[$slug]['blockReason'] = $recomputedBlockReason;
+					}
+				} elseif (isset($installedByPrimary[$remotePrimary]) && $installedByPrimary[$remotePrimary]['slug'] !== $slug) {
+					$owner = $installedByPrimary[$remotePrimary];
+					$bySlug[$slug]['canInstall'] = false;
+					$bySlug[$slug]['blockReason'] = sprintf(
+						'Primary category "%s" is already claimed by installed plugin "%s" (%s).',
+						$remotePrimary,
+						$owner['name'],
+						$owner['slug'],
+					);
+				}
 				if ($builtIn) {
 					$bySlug[$slug]['canInstall'] = false;
 					$bySlug[$slug]['blockReason'] = null;
@@ -265,7 +328,9 @@ final readonly class PluginMarketplaceCatalogService
 				'name' => $manifest->name,
 				'description' => $manifest->description,
 				'kind' => $manifest->kind,
-				'category' => $manifest->category,
+				'category' => $manifest->getTopLevelCategory(),
+				'primaryCategory' => $manifest->primaryCategory,
+				'secondaryCategories' => $manifest->secondaryCategories,
 				'tags' => $manifest->tags,
 				'latestVersion' => $manifest->version,
 				'installedVersion' => $manifest->version,

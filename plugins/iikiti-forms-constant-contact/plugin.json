@@ -1,20 +1,29 @@
 {
-  "name": "iikiti Forms Constant Contact Integration",
-  "slug": "iikiti-forms-constant-contact",
-  "namespace": "iikiti\\Extension\\FormsConstantContact",
-  "bundle_class": "iikiti\\Extension\\FormsConstantContact\\FormsConstantContactBundle",
-  "version": "1.0.0",
-  "iikiti_version": "^1.0",
-  "dependencies": {
-    "iikiti-forms": "^1.0"
-  },
-  "activation_mode": "opt_in",
-  "scope": "site",
-  "edition": "standard",
-  "description": "Constant Contact v3 OAuth Connected Account provider and global/per-form contact list sync for iikiti Forms.",
-  "authors": [{ "name": "iikiti" }],
-  "license": "MIT",
-  "capabilities": {
-    "services": true
-  }
+    "name": "iikiti Forms Constant Contact Integration",
+    "slug": "iikiti-forms-constant-contact",
+    "namespace": "iikiti\\Extension\\FormsConstantContact",
+    "bundle_class": "iikiti\\Extension\\FormsConstantContact\\FormsConstantContactBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "dependencies": {
+        "iikiti-forms": "^1.0"
+    },
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "forms.connector.constant-contact",
+    "secondary_categories": [
+        "marketing.email",
+        "forms.integrations"
+    ],
+    "edition": "standard",
+    "description": "Constant Contact v3 OAuth Connected Account provider and global/per-form contact list sync for iikiti Forms.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "capabilities": {
+        "services": true
+    }
 }

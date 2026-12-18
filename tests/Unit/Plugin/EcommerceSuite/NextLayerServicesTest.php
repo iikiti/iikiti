@@ -80,9 +80,12 @@ final class NextLayerServicesTest extends TestCase
 		}
 
 		$registry = new PluginRegistry([
-			'iikiti-ecommerce-core' => ['manifest' => ['name' => 'Core', 'slug' => 'iikiti-ecommerce-core', 'namespace' => 'iikiti\\Extension\\EcommerceCore', 'bundle_class' => 'iikiti\\Extension\\EcommerceCore\\EcommerceCoreBundle', 'version' => '1.0.0', 'iikiti_version' => '^1.0', 'scope' => PluginManifest::SCOPE_SITE, 'activation_mode' => PluginManifest::ACTIVATION_OPT_IN], 'path' => '/tmp/core'],
-			'iikiti-ecommerce-payments' => ['manifest' => ['name' => 'Payments', 'slug' => 'iikiti-ecommerce-payments', 'namespace' => 'iikiti\\Extension\\EcommercePayments', 'bundle_class' => 'iikiti\\Extension\\EcommercePayments\\EcommercePaymentsBundle', 'version' => '1.0.0', 'iikiti_version' => '^1.0', 'scope' => PluginManifest::SCOPE_SITE, 'activation_mode' => PluginManifest::ACTIVATION_OPT_IN, 'dependencies' => ['iikiti-ecommerce-core' => '^1.0']], 'path' => '/tmp/pay'],
-			EcommerceStripeBundle::PLUGIN_SLUG => ['manifest' => ['name' => 'Stripe', 'slug' => EcommerceStripeBundle::PLUGIN_SLUG, 'namespace' => 'iikiti\\Extension\\EcommerceStripe', 'bundle_class' => EcommerceStripeBundle::class, 'version' => '1.0.0', 'iikiti_version' => '^1.0', 'scope' => PluginManifest::SCOPE_SITE, 'activation_mode' => PluginManifest::ACTIVATION_OPT_IN, 'dependencies' => ['iikiti-ecommerce-core' => '^1.0', 'iikiti-ecommerce-payments' => '^1.0']], 'path' => '/tmp/stripe'],
+			'iikiti-ecommerce-core' => ['manifest' => ['name' => 'Core', 'slug' => 'iikiti-ecommerce-core', 'namespace' => 'iikiti\\Extension\\EcommerceCore', 'bundle_class' => 'iikiti\\Extension\\EcommerceCore\\EcommerceCoreBundle', 'version' => '1.0.0', 'iikiti_version' => '^1.0',
+				'primary_category' => 'testing.fixture', 'scope' => PluginManifest::SCOPE_SITE, 'activation_mode' => PluginManifest::ACTIVATION_OPT_IN], 'path' => '/tmp/core'],
+			'iikiti-ecommerce-payments' => ['manifest' => ['name' => 'Payments', 'slug' => 'iikiti-ecommerce-payments', 'namespace' => 'iikiti\\Extension\\EcommercePayments', 'bundle_class' => 'iikiti\\Extension\\EcommercePayments\\EcommercePaymentsBundle', 'version' => '1.0.0', 'iikiti_version' => '^1.0',
+				'primary_category' => 'testing.fixture', 'scope' => PluginManifest::SCOPE_SITE, 'activation_mode' => PluginManifest::ACTIVATION_OPT_IN, 'dependencies' => ['iikiti-ecommerce-core' => '^1.0']], 'path' => '/tmp/pay'],
+			EcommerceStripeBundle::PLUGIN_SLUG => ['manifest' => ['name' => 'Stripe', 'slug' => EcommerceStripeBundle::PLUGIN_SLUG, 'namespace' => 'iikiti\\Extension\\EcommerceStripe', 'bundle_class' => EcommerceStripeBundle::class, 'version' => '1.0.0', 'iikiti_version' => '^1.0',
+				'primary_category' => 'testing.fixture', 'scope' => PluginManifest::SCOPE_SITE, 'activation_mode' => PluginManifest::ACTIVATION_OPT_IN, 'dependencies' => ['iikiti-ecommerce-core' => '^1.0', 'iikiti-ecommerce-payments' => '^1.0']], 'path' => '/tmp/stripe'],
 		]);
 		$checker = new PluginActivationChecker($registry, self::createStub(SiteRegistry::class));
 		$contributor = new StripeCspDirectiveContributor($checker);

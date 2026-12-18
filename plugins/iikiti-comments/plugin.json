@@ -7,6 +7,11 @@
     "iikiti_version": "^1.0",
     "activation_mode": "opt_in",
     "scope": "site",
+    "primary_category": "community.comments",
+    "secondary_categories": [
+        "content.moderation",
+        "editor.blocks"
+    ],
     "edition": "standard",
     "description": "Threaded user-generated comments with durable moderation workflow, Tiptap rich-text composer, programmatic iikiti-forms spam/CAPTCHA protection, and OutboundRegistry-backed notifications, webhooks, and third-party integrations.",
     "authors": [

@@ -76,6 +76,38 @@ final class PluginProcessorConflictTest extends TestCase
 		self::assertTrue($result->success);
 	}
 
+	public function testPrimaryCategoryConflictReturnsHttp409EvenWithForceConflicts(): void
+	{
+		$manifest = $this->manifest();
+		$manager = $this->createStub(PluginManager::class);
+		$manager->method('getInstalled')->willReturn([$manifest->slug => ['manifest' => $manifest, 'path' => '/tmp/opt', 'installInfo' => null]]);
+		$manager->method('getActivationConflicts')->willReturn([]);
+		$manager->method('activateForAllSites')->willThrowException(
+			new \iikiti\CMS\Plugin\Exception\PluginPrimaryCategoryConflictException(
+				candidateSlug: $manifest->slug,
+				primaryCategory: 'seo',
+				conflictingPluginSlug: 'iikiti-content-optimization',
+				conflictingPluginName: 'Content Optimization',
+			),
+		);
+		$audit = $this->createMock(AuditRecorder::class);
+		$audit->expects(self::never())->method('record');
+		$processor = $this->processor($manager, $audit);
+
+		try {
+			$processor->process(new PluginOperation(slug: $manifest->slug, forceConflicts: true), new Post(name: 'admin_plugin_enable'));
+			self::fail('Expected ConflictHttpException to be thrown.');
+		} catch (ConflictHttpException $exception) {
+			self::assertSame(409, $exception->getStatusCode());
+			$headers = $exception->getHeaders();
+			self::assertArrayHasKey('X-Plugin-Primary-Category-Conflict', $headers);
+			$decoded = json_decode((string) $headers['X-Plugin-Primary-Category-Conflict'], true, 512, JSON_THROW_ON_ERROR);
+			self::assertSame('seo', $decoded['category']);
+			self::assertSame('seo', $decoded['primaryCategory']);
+			self::assertSame('iikiti-content-optimization', $decoded['plugin']);
+		}
+	}
+
 	private function processor(PluginManager $manager, AuditRecorder $audit): PluginProcessor
 	{
 		$admin = self::createStub(User::class);

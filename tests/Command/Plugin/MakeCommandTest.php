@@ -226,6 +226,8 @@ final class MakeCommandTest extends TestCase
 			'Beta',             // vendor
 			'Beta Interactive', // name
 			'Interactive demo', // description
+			'beta.interactive', // primary-category
+			'demo.interactive', // secondary-categories
 			'opt_in',           // activation-mode
 			'site',             // scope
 			'',                 // ui

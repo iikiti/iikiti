@@ -23,6 +23,7 @@
 	const columns = [
 		{ key: 'name', label: 'Name' },
 		{ key: 'slug', label: 'Slug' },
+		{ key: 'primaryCategory', label: 'Primary Category' },
 		{ key: 'kind', label: 'Kind', render: (val: any) => (val === 'theme' ? 'Theme' : 'Plugin') },
 		{ key: 'version', label: 'Version' },
 		{ key: 'state', label: 'State' },

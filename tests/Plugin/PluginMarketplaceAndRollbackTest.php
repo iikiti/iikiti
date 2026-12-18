@@ -61,6 +61,8 @@ final class PluginMarketplaceAndRollbackTest extends TestCase
 			'bundle_class' => 'Acme\\Newsletter\\NewsletterBundle',
 			'version' => '1.2.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'marketing.newsletter',
+			'secondary_categories' => ['marketing.email'],
 			'kind' => 'theme',
 			'category' => 'marketing',
 			'tags' => ['email', 'newsletter', 'email'],
@@ -100,6 +102,7 @@ final class PluginMarketplaceAndRollbackTest extends TestCase
 			'bundle_class' => 'Acme\\Bad\\BadBundle',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 			'kind' => 'widget',
 		]);
 	}
@@ -263,6 +266,8 @@ final class PluginMarketplaceAndRollbackTest extends TestCase
 			'bundle_class' => 'iikiti\\Extension\\FormaTheme\\FormaThemeBundle',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'marketing.newsletter',
+			'secondary_categories' => ['marketing.email'],
 			'kind' => 'theme',
 			'category' => 'theme',
 		]);
@@ -301,6 +306,7 @@ final class PluginMarketplaceAndRollbackTest extends TestCase
 			'bundle_class' => 'Acme\\Mig\\MigBundle',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 		]);
 
 		$runner = self::createStub(PluginMigrationRunnerInterface::class);
@@ -449,6 +455,7 @@ final class PluginMarketplaceAndRollbackTest extends TestCase
 			'bundle_class' => $namespace.'\\'.$bundleShortName,
 			'version' => $version,
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 		], JSON_THROW_ON_ERROR));
 		$zip->addFromString('src/'.$bundleShortName.'.php', sprintf(
 			"<?php\nnamespace %s;\nuse iikiti\\CMS\\Plugin\\PluginBundle;\nfinal class %s extends PluginBundle {}\n",

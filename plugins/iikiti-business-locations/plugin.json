@@ -1,14 +1,23 @@
 {
-  "name": "iikiti Businesses & Local Locations",
-  "slug": "iikiti-business-locations",
-  "namespace": "iikiti\\Extension\\BusinessLocations",
-  "bundle_class": "iikiti\\Extension\\BusinessLocations\\BusinessLocationsBundle",
-  "version": "1.0.0",
-  "iikiti_version": "^1.0",
-  "activation_mode": "default_on",
-  "scope": "site",
-  "description": "Manage multiple businesses and local locations with reusable dynamic variables, custom block widgets, and LocalBusiness schema integration.",
-  "authors": [{ "name": "iikiti" }],
-  "license": "MIT",
-  "edition": "standard"
+    "name": "iikiti Businesses & Local Locations",
+    "slug": "iikiti-business-locations",
+    "namespace": "iikiti\\Extension\\BusinessLocations",
+    "bundle_class": "iikiti\\Extension\\BusinessLocations\\BusinessLocationsBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "default_on",
+    "scope": "site",
+    "primary_category": "content.locations",
+    "secondary_categories": [
+        "seo.schema",
+        "editor.blocks"
+    ],
+    "description": "Manage multiple businesses and local locations with reusable dynamic variables, custom block widgets, and LocalBusiness schema integration.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "edition": "standard"
 }

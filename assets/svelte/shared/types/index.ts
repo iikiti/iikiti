@@ -138,6 +138,9 @@
  * @property {boolean} [removable]
  * @property {string} [kind]
  * @property {string} [category]
+ * @property {string} [primaryCategory]
+ * @property {string[]} [secondaryCategories]
+ * @property {Array<{plugin: string, pluginName: string, category: string, candidateRole: string, existingRole: string}>} [categoryWarnings]
  * @property {string[]} [tags]
  * @property {string} [source]
  * @property {string} [state]
@@ -153,6 +156,8 @@
  * @property {string} description
  * @property {'plugin'|'theme'} kind
  * @property {string} category
+ * @property {string} [primaryCategory]
+ * @property {string[]} [secondaryCategories]
  * @property {string[]} tags
  * @property {string} latestVersion
  * @property {string|null} installedVersion

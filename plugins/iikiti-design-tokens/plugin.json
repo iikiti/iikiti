@@ -1,14 +1,23 @@
 {
-  "name": "iikiti Design Tokens",
-  "slug": "iikiti-design-tokens",
-  "namespace": "iikiti\\Extension\\DesignTokens",
-  "bundle_class": "iikiti\\Extension\\DesignTokens\\DesignTokensBundle",
-  "version": "1.0.0",
-  "iikiti_version": "^1.0",
-  "activation_mode": "default_on",
-  "scope": "site",
-  "description": "Visual Design Token Studio for multi-brand theming with Site/SiteGroup inheritance, live WCAG contrast checking, DAM-backed WOFF2 webfonts, and content-hashed /build/ CSS compilation.",
-  "authors": [{ "name": "iikiti" }],
-  "license": "MIT",
-  "edition": "standard"
+    "name": "iikiti Design Tokens",
+    "slug": "iikiti-design-tokens",
+    "namespace": "iikiti\\Extension\\DesignTokens",
+    "bundle_class": "iikiti\\Extension\\DesignTokens\\DesignTokensBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "default_on",
+    "scope": "site",
+    "primary_category": "theming.design-tokens",
+    "secondary_categories": [
+        "theming.styles",
+        "accessibility.contrast"
+    ],
+    "description": "Visual Design Token Studio for multi-brand theming with Site/SiteGroup inheritance, live WCAG contrast checking, DAM-backed WOFF2 webfonts, and content-hashed /build/ CSS compilation.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "edition": "standard"
 }

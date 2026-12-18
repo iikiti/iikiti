@@ -13,6 +13,7 @@ use iikiti\CMS\Plugin\Exception\PluginActionConflictException;
 use iikiti\CMS\Plugin\Exception\PluginContainerRebuildException;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
+use iikiti\CMS\Plugin\Exception\PluginPrimaryCategoryConflictException;
 use iikiti\CMS\Plugin\Exception\SecurityViolationException;
 use iikiti\CMS\Plugin\Marketplace\PluginInstallPreviewService;
 use iikiti\CMS\Plugin\PluginAutoloader;
@@ -92,6 +93,14 @@ readonly class PluginProcessor implements ProcessorInterface
 		} catch (PluginException $exception) {
 			$data->success = false;
 			$data->message = $exception->getMessage();
+			if ($exception instanceof PluginPrimaryCategoryConflictException) {
+				$headers = [
+					'X-Plugin-Primary-Category-Conflict' => json_encode($exception->toArray(), JSON_THROW_ON_ERROR),
+				];
+
+				throw new ConflictHttpException($exception->getMessage(), $exception, 0, $headers);
+			}
+
 			if ($exception instanceof PluginActionConflictException) {
 				$headerConflicts = array_slice($exception->getConflicts(), 0, 32);
 				$headers = [
@@ -135,6 +144,7 @@ readonly class PluginProcessor implements ProcessorInterface
 			$manifest = $installed['manifest'];
 			$activatedSites = $installed['activatedSites'];
 			$conflicts = $installed['conflicts'];
+			$categoryWarnings = $installed['categoryWarnings'];
 
 			if ($operation->activate) {
 				$this->recordConflictOverride($operation, $conflicts);
@@ -154,10 +164,17 @@ readonly class PluginProcessor implements ProcessorInterface
 
 		$operation->success = true;
 		$operation->message = sprintf('Installed %s %s.', $manifest->name, $manifest->version);
-		$operation->result = ['slug' => $manifest->slug, 'version' => $manifest->version];
+		$operation->result = [
+			'slug' => $manifest->slug,
+			'version' => $manifest->version,
+			'categoryWarnings' => $categoryWarnings,
+		];
 		if (null !== $activatedSites) {
 			$operation->message .= sprintf(' Enabled for %d site(s).', $activatedSites);
 			$operation->result['activatedSites'] = $activatedSites;
+		}
+		if ([] !== $categoryWarnings) {
+			$operation->message .= sprintf(' Warning: %d secondary category overlap(s) detected.', count($categoryWarnings));
 		}
 	}
 
@@ -209,10 +226,18 @@ readonly class PluginProcessor implements ProcessorInterface
 		);
 		$conflicts = $this->pluginManager->getActivationConflicts($manifest, $activeSiteIds);
 		$this->recordConflictOverride($operation, $conflicts);
+		$categoryWarnings = $this->pluginManager->getSecondaryCategoryWarnings($manifest);
 
 		$operation->success = true;
 		$operation->message = sprintf('Updated to %s.', $manifest->version);
-		$operation->result = ['slug' => $manifest->slug, 'version' => $manifest->version];
+		$operation->result = [
+			'slug' => $manifest->slug,
+			'version' => $manifest->version,
+			'categoryWarnings' => $categoryWarnings,
+		];
+		if ([] !== $categoryWarnings) {
+			$operation->message .= sprintf(' Warning: %d secondary category overlap(s) detected.', count($categoryWarnings));
+		}
 	}
 
 	private function remove(PluginOperation $operation): void
@@ -238,10 +263,17 @@ readonly class PluginProcessor implements ProcessorInterface
 		$conflicts = $this->pluginManager->getActivationConflicts($manifest, $siteIds, true);
 		$count = $this->activateScope($operation);
 		$this->recordConflictOverride($operation, $conflicts);
+		$categoryWarnings = $this->pluginManager->getSecondaryCategoryWarnings($manifest);
 
 		$operation->success = true;
 		$operation->message = sprintf('Enabled plugin "%s" for %d site(s).', $operation->slug, $count);
-		$operation->result = ['count' => $count];
+		$operation->result = [
+			'count' => $count,
+			'categoryWarnings' => $categoryWarnings,
+		];
+		if ([] !== $categoryWarnings) {
+			$operation->message .= sprintf(' Warning: %d secondary category overlap(s) detected.', count($categoryWarnings));
+		}
 	}
 
 	private function disable(PluginOperation $operation): void
@@ -363,10 +395,12 @@ readonly class PluginProcessor implements ProcessorInterface
 		}
 
 		$installInfo = $plugin['installInfo'];
+		$primaryConflict = $this->pluginManager->getPrimaryCategoryConflict($manifest);
 
 		return [
 			'manifest' => true,
 			'bundle' => true,
+			'primaryCategory' => null === $primaryConflict,
 			'active' => $active,
 			'checksum' => null !== $installInfo ? ($installInfo->checksum ?? 'not recorded') : 'not recorded',
 			'signature' => null !== $installInfo ? ($installInfo->signature ?? 'not recorded') : 'not recorded',

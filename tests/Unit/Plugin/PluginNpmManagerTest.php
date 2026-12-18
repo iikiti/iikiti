@@ -125,6 +125,7 @@ final class PluginNpmManagerTest extends TestCase
 			'bundle_class' => 'Acme\\Test\\TestBundle',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 			'npm_require' => $npmRequire,
 		]);
 	}

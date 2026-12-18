@@ -38,6 +38,9 @@ final class PluginManifest
 	public const KIND_THEME = 'theme';
 
 	public const string CATEGORY_PATTERN = '/^[a-z0-9][a-z0-9-]*$/D';
+	public const string HIERARCHICAL_CATEGORY_PATTERN = '/^[a-z][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*$/D';
+	public const int MAX_CATEGORY_LENGTH = 128;
+	public const int MAX_SECONDARY_CATEGORIES = 30;
 	public const string AUDIT_ACTION_PATTERN = '/^[a-z][a-z0-9_]{1,31}$/D';
 
 	/** @var list<string> */
@@ -89,7 +92,24 @@ final class PluginManifest
 		public readonly array $outboundChannels = [],
 		/** @var list<string> */
 		public readonly array $auditActions = [],
+		public readonly string $primaryCategory = '',
+		/** @var list<string> */
+		public readonly array $secondaryCategories = [],
 	) {
+	}
+
+	/**
+	 * Top-level category facet derived from the first dot-segment of
+	 * `$primaryCategory` (e.g. `ecommerce.payment.stripe` -> `ecommerce`).
+	 */
+	public function getTopLevelCategory(): string
+	{
+		if ('' === $this->primaryCategory) {
+			return $this->category;
+		}
+		$dotPos = strpos($this->primaryCategory, '.');
+
+		return false === $dotPos ? $this->primaryCategory : substr($this->primaryCategory, 0, $dotPos);
 	}
 
 	/**
@@ -176,6 +196,10 @@ final class PluginManifest
 		$scope = self::parseScope($data['scope'] ?? null);
 		$requiredBundles = self::parseRequiredBundles($data['required_bundles'] ?? null);
 		$privacy = self::parsePrivacy($data['privacy'] ?? null);
+		$primaryCategory = self::parsePrimaryCategory($data['primary_category'] ?? null);
+		$secondaryCategories = self::parseSecondaryCategories($data['secondary_categories'] ?? null, $primaryCategory);
+		$dotPos = strpos($primaryCategory, '.');
+		$topLevelCategory = false === $dotPos ? $primaryCategory : substr($primaryCategory, 0, $dotPos);
 
 		return new self(
 			name: trim($data['name']),
@@ -203,10 +227,12 @@ final class PluginManifest
 			composerRequire: self::parsePackageRequireMap($data['composer_require'] ?? null, 'composer_require'),
 			npmRequire: self::parsePackageRequireMap($data['npm_require'] ?? null, 'npm_require'),
 			kind: self::parseKind($data['kind'] ?? null),
-			category: self::parseCategory($data['category'] ?? null),
+			category: $topLevelCategory,
 			tags: self::parseTags($data['tags'] ?? null),
 			outboundChannels: self::parseOutboundChannels($data['outbound_channels'] ?? null),
 			auditActions: self::parseAuditActions($data['audit_actions'] ?? null),
+			primaryCategory: $primaryCategory,
+			secondaryCategories: $secondaryCategories,
 		);
 	}
 
@@ -222,23 +248,53 @@ final class PluginManifest
 		return $value;
 	}
 
-	private static function parseCategory(mixed $value): string
+	private static function parsePrimaryCategory(mixed $value): string
 	{
-		if (null === $value || '' === $value) {
-			return '';
+		if (!is_string($value) || '' === trim($value)) {
+			throw new InvalidManifestException('Plugin manifest is missing required string field "primary_category".');
 		}
-		if (!is_string($value)) {
-			throw new InvalidManifestException('Plugin "category" must be a string.');
-		}
-		$trimmed = strtolower(trim($value));
-		if ('' === $trimmed) {
-			return '';
-		}
-		if (strlen($trimmed) > 64 || 1 !== preg_match(self::CATEGORY_PATTERN, $trimmed)) {
-			throw new InvalidManifestException(sprintf('Plugin "category" "%s" must be lowercase alphanumeric with dashes (max 64 chars).', $trimmed));
+		$normalized = strtolower(trim($value));
+		if (strlen($normalized) > self::MAX_CATEGORY_LENGTH || 1 !== preg_match(self::HIERARCHICAL_CATEGORY_PATTERN, $normalized)) {
+			throw new InvalidManifestException(sprintf('Plugin "primary_category" "%s" must be dot-delimited lowercase alphanumeric segments with dashes (max %d chars).', $normalized, self::MAX_CATEGORY_LENGTH));
 		}
 
-		return $trimmed;
+		return $normalized;
+	}
+
+	/**
+	 * @return list<string>
+	 */
+	private static function parseSecondaryCategories(mixed $value, string $primaryCategory): array
+	{
+		if (null === $value) {
+			return [];
+		}
+		if (!is_array($value) || !array_is_list($value)) {
+			throw new InvalidManifestException('Plugin "secondary_categories" must be a list of strings.');
+		}
+		if (count($value) > self::MAX_SECONDARY_CATEGORIES) {
+			throw new InvalidManifestException(sprintf('Plugin "secondary_categories" cannot contain more than %d entries.', self::MAX_SECONDARY_CATEGORIES));
+		}
+
+		$parsed = [];
+		foreach ($value as $entry) {
+			if (!is_string($entry)) {
+				throw new InvalidManifestException('Plugin "secondary_categories" entries must be strings.');
+			}
+			$normalized = strtolower(trim($entry));
+			if ('' === $normalized || strlen($normalized) > self::MAX_CATEGORY_LENGTH || 1 !== preg_match(self::HIERARCHICAL_CATEGORY_PATTERN, $normalized)) {
+				throw new InvalidManifestException(sprintf('Plugin secondary category "%s" must be dot-delimited lowercase alphanumeric segments with dashes (max %d chars).', $entry, self::MAX_CATEGORY_LENGTH));
+			}
+			if ($normalized === $primaryCategory) {
+				throw new InvalidManifestException(sprintf('Plugin "secondary_categories" cannot repeat primary category "%s".', $primaryCategory));
+			}
+			if (in_array($normalized, $parsed, true)) {
+				throw new InvalidManifestException(sprintf('Plugin "secondary_categories" contains duplicate category "%s".', $normalized));
+			}
+			$parsed[] = $normalized;
+		}
+
+		return $parsed;
 	}
 
 	/**
@@ -609,7 +665,9 @@ final class PluginManifest
 			'composer_require' => $this->composerRequire,
 			'npm_require' => $this->npmRequire,
 			'kind' => $this->kind,
-			'category' => $this->category,
+			'category' => $this->getTopLevelCategory(),
+			'primary_category' => $this->primaryCategory,
+			'secondary_categories' => $this->secondaryCategories,
 			'tags' => $this->tags,
 			'outbound_channels' => $this->outboundChannels,
 			'audit_actions' => $this->auditActions,

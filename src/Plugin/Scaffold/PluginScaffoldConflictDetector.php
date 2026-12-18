@@ -6,6 +6,7 @@ namespace iikiti\CMS\Plugin\Scaffold;
 
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\PluginLoader;
+use iikiti\CMS\Plugin\PluginManifest;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\When;
 
@@ -63,8 +64,10 @@ final class PluginScaffoldConflictDetector
 			}
 		}
 
+		$checkedSlugs = [];
 		foreach ($this->pluginLoader->discover() as $discovered) {
 			$manifest = $discovered['manifest'];
+			$checkedSlugs[strtolower($manifest->slug)] = true;
 			if (strtolower($manifest->slug) === strtolower($request->slug)) {
 				$conflicts[] = sprintf(
 					'Plugin slug "%s" is already used by discovered plugin "%s" at "%s".',
@@ -80,6 +83,48 @@ final class PluginScaffoldConflictDetector
 					$manifest->name,
 					$manifest->slug,
 				);
+			}
+			if ('' !== $manifest->primaryCategory && $manifest->primaryCategory === $request->primaryCategory) {
+				$conflicts[] = sprintf(
+					'Primary category "%s" is already claimed by plugin "%s" (slug "%s").',
+					$request->primaryCategory,
+					$manifest->name,
+					$manifest->slug,
+				);
+			}
+		}
+
+		// Also scan inactive developer/store plugins under cms/extensions/installed/.
+		$installedRoot = $this->pluginLoader->getInstalledPath();
+		if (is_dir($installedRoot)) {
+			$entries = scandir($installedRoot);
+			if (false !== $entries) {
+				foreach ($entries as $entry) {
+					if ('.' === $entry || '..' === $entry) {
+						continue;
+					}
+					$manifestPath = $installedRoot.'/'.$entry.'/'.PluginManifest::FILENAME;
+					if (!is_file($manifestPath)) {
+						continue;
+					}
+					try {
+						$manifest = PluginManifest::fromFile($manifestPath);
+					} catch (\Throwable) {
+						continue;
+					}
+					if (isset($checkedSlugs[strtolower($manifest->slug)])) {
+						continue;
+					}
+					$checkedSlugs[strtolower($manifest->slug)] = true;
+					if ('' !== $manifest->primaryCategory && $manifest->primaryCategory === $request->primaryCategory) {
+						$conflicts[] = sprintf(
+							'Primary category "%s" is already claimed by installed plugin "%s" (slug "%s").',
+							$request->primaryCategory,
+							$manifest->name,
+							$manifest->slug,
+						);
+					}
+				}
 			}
 		}
 

@@ -65,6 +65,8 @@ final class MakeCommand extends Command
 			addOption('vendor', null, InputOption::VALUE_REQUIRED, 'Vendor namespace prefix (required for developer; default "iikiti" for bundled)')->
 			addOption('namespace', null, InputOption::VALUE_REQUIRED, 'PHP namespace (derived from vendor and slug by default)')->
 			addOption('description', null, InputOption::VALUE_REQUIRED, 'Short plugin description')->
+			addOption('primary-category', null, InputOption::VALUE_REQUIRED, 'Required unique hierarchical primary category (e.g. security.firewall, ecommerce.payment.stripe)')->
+			addOption('secondary-category', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Optional secondary feature categories (repeatable or comma-separated)')->
 			addOption('activation-mode', null, InputOption::VALUE_REQUIRED, 'Activation mode: opt_in, default_on, or required')->
 			addOption('scope', null, InputOption::VALUE_REQUIRED, 'Plugin scope: site, application, or both')->
 			addOption('ui', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'UI entries to scaffold (editor, admin, site; repeatable or comma-separated)')->
@@ -218,6 +220,26 @@ final class MakeCommand extends Command
 			$description = '';
 		}
 
+		$rawPrimaryCategory = $input->getOption('primary-category');
+		$primaryCategory = is_string($rawPrimaryCategory) && '' !== trim($rawPrimaryCategory) ? trim($rawPrimaryCategory) : null;
+		if (null === $primaryCategory && $interactive && '' !== $slug) {
+			$candidateCat = str_starts_with($slug, 'iikiti-') ? substr($slug, 7) : $slug;
+			$defaultCat = '' !== $candidateCat && 1 === preg_match(PluginManifest::HIERARCHICAL_CATEGORY_PATTERN, $candidateCat) ?
+				$candidateCat :
+				'plugin.'.$slug;
+			$primaryAnswer = $helper->ask($input, $output, new Question(sprintf('Primary category [%s]: ', $defaultCat), $defaultCat));
+			$primaryCategory = is_string($primaryAnswer) && '' !== trim($primaryAnswer) ? trim($primaryAnswer) : $defaultCat;
+		}
+
+		$rawSecondaryCategories = $input->getOption('secondary-category');
+		$secondaryCategories = is_array($rawSecondaryCategories) ? $this->parseCsvOption($rawSecondaryCategories) : [];
+		if ([] === $secondaryCategories && $interactive) {
+			$secAnswer = $helper->ask($input, $output, new Question('Secondary categories (comma-separated, optional): ', ''));
+			if (is_string($secAnswer) && '' !== trim($secAnswer)) {
+				$secondaryCategories = $this->parseCsvOption([$secAnswer]);
+			}
+		}
+
 		$rawActivationMode = $input->getOption('activation-mode');
 		if (is_string($rawActivationMode) && '' !== trim($rawActivationMode)) {
 			$activationMode = trim($rawActivationMode);
@@ -288,6 +310,8 @@ final class MakeCommand extends Command
 			noWire: (bool) $input->getOption('no-wire'),
 			enable: (bool) $input->getOption('enable'),
 			dryRun: (bool) $input->getOption('dry-run'),
+			primaryCategory: $primaryCategory,
+			secondaryCategories: $secondaryCategories,
 		);
 	}
 

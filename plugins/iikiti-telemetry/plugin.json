@@ -7,6 +7,11 @@
     "iikiti_version": ">=1.0.0",
     "activation_mode": "opt_in",
     "scope": "application",
+    "primary_category": "telemetry",
+    "secondary_categories": [
+        "observability.metrics",
+        "observability.otlp"
+    ],
     "description": "Production OpenTelemetry (OTLP) metrics export and opt-in periodic anonymous product telemetry.",
     "authors": [
         {

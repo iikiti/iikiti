@@ -18,6 +18,7 @@ use iikiti\CMS\Plugin\Exception\PluginContainerRebuildException;
 use iikiti\CMS\Plugin\Exception\PluginDependencyException;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
+use iikiti\CMS\Plugin\Exception\PluginPrimaryCategoryConflictException;
 use iikiti\CMS\Plugin\Exception\SecurityViolationException;
 use iikiti\CMS\Plugin\Lifecycle\PluginLifecycleHandler;
 use iikiti\CMS\Plugin\Migration\PluginMigrationManager;
@@ -43,6 +44,9 @@ class PluginManager implements ResetInterface
 	/** @var array<string,array{manifest:PluginManifest,path:string,installInfo:?PluginInstallInfo,builtIn?:bool}>|null */
 	private ?array $installedCache = null;
 
+	/** @var int re-entrant depth counter for the exclusive lifecycle file lock */
+	private int $lifecycleLockDepth = 0;
+
 	#[\Override]
 	public function reset(): void
 	{
@@ -67,6 +71,7 @@ class PluginManager implements ResetInterface
 		private readonly ?PluginNpmManager $npmManager = null,
 		private readonly ?PluginMigrationManager $migrationManager = null,
 		private readonly ?AuditRecorder $auditRecorder = null,
+		private readonly PluginCategoryMatcher $categoryMatcher = new PluginCategoryMatcher(),
 	) {
 	}
 
@@ -262,7 +267,7 @@ class PluginManager implements ResetInterface
 	 *
 	 * @param list<string>|null $siteIds null means all sites when activation is requested
 	 *
-	 * @return array{manifest: PluginManifest, activatedSites: ?int, conflicts: list<array{site: string, plugin: string, action: string}>}
+	 * @return array{manifest: PluginManifest, activatedSites: ?int, conflicts: list<array{site: string, plugin: string, action: string}>, categoryWarnings: list<array{plugin: string, pluginName: string, category: string, candidateRole: string, existingRole: string}>}
 	 */
 	public function installAndActivate(
 		PluginPackage $package,
@@ -270,83 +275,107 @@ class PluginManager implements ResetInterface
 		?array $siteIds = null,
 		bool $overrideConflicts = false,
 	): array {
-		if ($this->isInstalled($package->slug)) {
-			throw new PluginException(sprintf('Plugin "%s" is already installed. Use update instead.', $package->slug));
-		}
-
-		$manifest = $this->installPackage($package, $activate, $siteIds, $overrideConflicts);
-		$slug = $manifest->slug;
-		$target = $this->loader->getInstalledPath().'/'.$slug;
-
-		if (!$activate) {
-			$this->rebuilder->flush();
-			if ($this->didRebuildFail()) {
-				$rebuildError = $this->rebuilder->getLastError();
-				$this->rollbackFreshInstall($manifest, $target, [], [], [], [], false, false);
-				$recoveryOk = $this->rebuilder->rebuild();
-				$this->recordRollbackAudit($slug, 'install', $rebuildError, [], [], $recoveryOk);
-
-				throw new PluginContainerRebuildException($slug, 'install', $rebuildError, true, $recoveryOk);
+		return $this->withLifecycleLock(function () use ($package, $activate, $siteIds, $overrideConflicts): array {
+			$this->invalidateInstalledCache();
+			if ($this->isInstalled($package->slug)) {
+				throw new PluginException(sprintf('Plugin "%s" is already installed. Use update instead.', $package->slug));
 			}
 
-			return ['manifest' => $manifest, 'activatedSites' => null, 'conflicts' => []];
-		}
+			$manifest = $this->installPackage($package, $activate, $siteIds, $overrideConflicts);
+			$categoryWarnings = $this->getSecondaryCategoryWarnings($manifest);
+			$slug = $manifest->slug;
+			$target = $this->loader->getInstalledPath().'/'.$slug;
 
-		$siteSnapshots = [];
-		$appSnapshots = [];
-		$executedMigrations = [];
-		$packagesMutated = false;
+			if (!$activate) {
+				$this->rebuilder->flush();
+				if ($this->didRebuildFail()) {
+					$rebuildError = $this->rebuilder->getLastError();
+					$this->rollbackFreshInstall($manifest, $target, [], [], [], [], false, false);
+					$recoveryOk = $this->rebuilder->rebuild();
+					$this->recordRollbackAudit($slug, 'install', $rebuildError, [], [], $recoveryOk);
 
-		try {
-			$sites = null === $siteIds ? $this->getSites() : $this->resolveSites($siteIds);
-			$sitesToEnable = $this->sitesNeedingActivation($manifest, $sites);
-			foreach ($sitesToEnable as $site) {
-				$siteSnapshots[] = ['site' => $site, 'config' => clone $site->getConfiguration()];
-			}
-			if (in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
-				foreach ($this->getApplications() as $app) {
-					$appSnapshots[] = ['app' => $app, 'config' => clone $app->getConfiguration()];
+					throw new PluginContainerRebuildException($slug, 'install', $rebuildError, true, $recoveryOk);
 				}
+
+				return ['manifest' => $manifest, 'activatedSites' => null, 'conflicts' => [], 'categoryWarnings' => $categoryWarnings];
 			}
 
-			$this->assertStateAllowed($manifest);
-			$this->assertDependenciesActiveForSites($manifest, $sitesToEnable);
-			$targetSiteIds = array_map(static fn (Site $site): string => (string) $site->getId(), $sitesToEnable);
-			$conflicts = $this->getActivationConflicts($manifest, $siteIds);
-			$this->assertCanActivateForSites($manifest, $targetSiteIds, $overrideConflicts);
+			$siteSnapshots = [];
+			$appSnapshots = [];
+			$executedMigrations = [];
+			$packagesMutated = false;
 
-			if ([] !== $sitesToEnable || in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
-				if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
-					$syncResult = $this->syncPluginPackages(extraActiveSlugs: [$slug]);
-					$packagesMutated = ($syncResult['composer']?->didMutate() ?? false) || ($syncResult['npm']?->didMutate() ?? false);
+			try {
+				$sites = null === $siteIds ? $this->getSites() : $this->resolveSites($siteIds);
+				$sitesToEnable = $this->sitesNeedingActivation($manifest, $sites);
+				foreach ($sitesToEnable as $site) {
+					$siteSnapshots[] = ['site' => $site, 'config' => clone $site->getConfiguration()];
 				}
-				if (null !== $this->migrationManager) {
-					$migrationResult = $this->migrationManager->migrateUp($manifest, $target, isAuto: true);
-					$executedMigrations = $migrationResult->executedVersions;
+				if (in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+					foreach ($this->getApplications() as $app) {
+						$appSnapshots[] = ['app' => $app, 'config' => clone $app->getConfiguration()];
+					}
 				}
-			}
 
-			$count = 0;
-			foreach ($sitesToEnable as $site) {
-				if ($this->activateForSiteUnchecked($manifest, $site, syncAndMigrate: false)) {
-					++$count;
-				}
-			}
-			if (in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
-				$appCount = $this->activateForApplications($manifest);
-				if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
-					$count = max($count, $appCount);
-				}
-			}
+				$this->assertStateAllowed($manifest);
+				$this->assertDependenciesActiveForSites($manifest, $sitesToEnable);
+				$targetSiteIds = array_map(static fn (Site $site): string => (string) $site->getId(), $sitesToEnable);
+				$conflicts = $this->getActivationConflicts($manifest, $siteIds);
+				$this->assertCanActivateForSites($manifest, $targetSiteIds, $overrideConflicts);
 
-			$this->entityManager->flush();
-			$this->syncDiscriminators($manifest);
-			$this->syncSymlink($slug);
-			$this->rebuilder->schedule();
-			$this->rebuilder->flush();
+				if ([] !== $sitesToEnable || in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+					if ([] !== $manifest->composerRequire || [] !== $manifest->npmRequire) {
+						$syncResult = $this->syncPluginPackages(extraActiveSlugs: [$slug]);
+						$packagesMutated = ($syncResult['composer']?->didMutate() ?? false) || ($syncResult['npm']?->didMutate() ?? false);
+					}
+					if (null !== $this->migrationManager) {
+						$migrationResult = $this->migrationManager->migrateUp($manifest, $target, isAuto: true);
+						$executedMigrations = $migrationResult->executedVersions;
+					}
+				}
 
-			if ($this->didRebuildFail()) {
-				$rebuildError = $this->rebuilder->getLastError();
+				$count = 0;
+				foreach ($sitesToEnable as $site) {
+					if ($this->activateForSiteUnchecked($manifest, $site, syncAndMigrate: false)) {
+						++$count;
+					}
+				}
+				if (in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true)) {
+					$appCount = $this->activateForApplications($manifest);
+					if (PluginManifest::SCOPE_APPLICATION === $manifest->scope) {
+						$count = max($count, $appCount);
+					}
+				}
+
+				$this->entityManager->flush();
+				$this->syncDiscriminators($manifest);
+				$this->syncSymlink($slug);
+				$this->rebuilder->schedule();
+				$this->rebuilder->flush();
+
+				if ($this->didRebuildFail()) {
+					$rebuildError = $this->rebuilder->getLastError();
+					$revertedMigrations = $this->rollbackFreshInstall(
+						$manifest,
+						$target,
+						$siteSnapshots,
+						$appSnapshots,
+						$executedMigrations,
+						[],
+						$packagesMutated,
+						false,
+					);
+					$unrevertedMigrations = array_values(array_diff($executedMigrations, $revertedMigrations));
+					$recoveryOk = $this->rebuilder->rebuild();
+					$this->recordRollbackAudit($slug, 'install', $rebuildError, $revertedMigrations, $unrevertedMigrations, $recoveryOk);
+
+					throw new PluginContainerRebuildException($slug, 'install', $rebuildError, true, $recoveryOk, $revertedMigrations, $unrevertedMigrations);
+				}
+
+				return ['manifest' => $manifest, 'activatedSites' => $count, 'conflicts' => $conflicts, 'categoryWarnings' => $categoryWarnings];
+			} catch (PluginContainerRebuildException $exception) {
+				throw $exception;
+			} catch (\Throwable $exception) {
 				$revertedMigrations = $this->rollbackFreshInstall(
 					$manifest,
 					$target,
@@ -358,31 +387,11 @@ class PluginManager implements ResetInterface
 					false,
 				);
 				$unrevertedMigrations = array_values(array_diff($executedMigrations, $revertedMigrations));
-				$recoveryOk = $this->rebuilder->rebuild();
-				$this->recordRollbackAudit($slug, 'install', $rebuildError, $revertedMigrations, $unrevertedMigrations, $recoveryOk);
+				$this->recordRollbackAudit($slug, 'install', $exception->getMessage(), $revertedMigrations, $unrevertedMigrations, true);
 
-				throw new PluginContainerRebuildException($slug, 'install', $rebuildError, true, $recoveryOk, $revertedMigrations, $unrevertedMigrations);
+				throw $exception;
 			}
-
-			return ['manifest' => $manifest, 'activatedSites' => $count, 'conflicts' => $conflicts];
-		} catch (PluginContainerRebuildException $exception) {
-			throw $exception;
-		} catch (\Throwable $exception) {
-			$revertedMigrations = $this->rollbackFreshInstall(
-				$manifest,
-				$target,
-				$siteSnapshots,
-				$appSnapshots,
-				$executedMigrations,
-				[],
-				$packagesMutated,
-				false,
-			);
-			$unrevertedMigrations = array_values(array_diff($executedMigrations, $revertedMigrations));
-			$this->recordRollbackAudit($slug, 'install', $exception->getMessage(), $revertedMigrations, $unrevertedMigrations, true);
-
-			throw $exception;
-		}
+		});
 	}
 
 	/**
@@ -396,51 +405,63 @@ class PluginManager implements ResetInterface
 	 */
 	public function installPackage(PluginPackage $package, bool $activate = false, ?array $siteIds = null, bool $overrideConflicts = false): PluginManifest
 	{
-		[$temp, $manifest] = $this->extractPackage($package);
+		return $this->withLifecycleLock(function () use ($package, $activate, $siteIds, $overrideConflicts): PluginManifest {
+			$this->invalidateInstalledCache();
+			[$temp, $manifest] = $this->extractPackage($package);
 
-		try {
-			if ($manifest->slug !== $package->slug) {
-				throw new PluginException(sprintf('Package slug "%s" does not match manifest slug "%s".', $package->slug, $manifest->slug));
+			try {
+				if ($manifest->slug !== $package->slug) {
+					throw new PluginException(sprintf('Package slug "%s" does not match manifest slug "%s".', $package->slug, $manifest->slug));
+				}
+				if ($this->isBuiltIn($manifest->slug)) {
+					throw new PluginException(sprintf('Built-in plugin "%s" is managed with the application and cannot be installed from the store.', $manifest->slug));
+				}
+				$this->assertNoPrimaryCategoryConflict($manifest);
+				$secondaryWarnings = $this->getSecondaryCategoryWarnings($manifest);
+				if ([] !== $secondaryWarnings) {
+					$this->logger?->warning('Installing plugin "{slug}" with secondary category overlaps.', [
+						'slug' => $manifest->slug,
+						'primaryCategory' => $manifest->primaryCategory,
+						'overlaps' => $secondaryWarnings,
+					]);
+				}
+				$activeSiteIds = $activate ? [] : array_map(
+					static fn (Site $site): string => (string) $site->getId(),
+					$this->getActiveSites($manifest->slug),
+				);
+				$sitesToCheck = $activate ? $siteIds : $activeSiteIds;
+				if ($activate || [] !== $activeSiteIds) {
+					$this->assertCanActivateForSites($manifest, $sitesToCheck, $overrideConflicts, false);
+				}
+
+				$this->validateDependenciesFor($manifest, $package->slug);
+
+				$target = $this->loader->getInstalledPath().'/'.$manifest->slug;
+				$this->ensureDirectory($this->loader->getInstalledPath());
+				if (is_dir($target)) {
+					$this->deleteDirectory($target);
+				}
+				$this->moveDirectory($temp, $target);
+
+				PluginInstallInfo::fromArray($package->toInstallInfoArray())->writeTo($target);
+
+				$this->registry->add($manifest);
+				PluginAutoloader::registerPlugin($manifest, $target);
+
+				$this->lifecycle->install($this->contextFor($manifest, null, $package), $this->createBundle($manifest, $target));
+				$this->recordInstall($manifest, $package);
+				$this->syncDiscriminators($manifest);
+			} finally {
+				if (is_dir($temp)) {
+					$this->deleteDirectory($temp);
+				}
 			}
-			if ($this->isBuiltIn($manifest->slug)) {
-				throw new PluginException(sprintf('Built-in plugin "%s" is managed with the application and cannot be installed from the store.', $manifest->slug));
-			}
-			$activeSiteIds = $activate ? [] : array_map(
-				static fn (Site $site): string => (string) $site->getId(),
-				$this->getActiveSites($manifest->slug),
-			);
-			$sitesToCheck = $activate ? $siteIds : $activeSiteIds;
-			if ($activate || [] !== $activeSiteIds) {
-				$this->assertCanActivateForSites($manifest, $sitesToCheck, $overrideConflicts, false);
-			}
 
-			$this->validateDependenciesFor($manifest, $package->slug);
+			$this->invalidateInstalledCache();
+			$this->rebuilder->schedule();
 
-			$target = $this->loader->getInstalledPath().'/'.$manifest->slug;
-			$this->ensureDirectory($this->loader->getInstalledPath());
-			if (is_dir($target)) {
-				$this->deleteDirectory($target);
-			}
-			$this->moveDirectory($temp, $target);
-
-			PluginInstallInfo::fromArray($package->toInstallInfoArray())->writeTo($target);
-
-			$this->registry->add($manifest);
-			PluginAutoloader::registerPlugin($manifest, $target);
-
-			$this->lifecycle->install($this->contextFor($manifest, null, $package), $this->createBundle($manifest, $target));
-			$this->recordInstall($manifest, $package);
-			$this->syncDiscriminators($manifest);
-		} finally {
-			if (is_dir($temp)) {
-				$this->deleteDirectory($temp);
-			}
-		}
-
-		$this->invalidateInstalledCache();
-		$this->rebuilder->schedule();
-
-		return $manifest;
+			return $manifest;
+		});
 	}
 
 	/**
@@ -452,6 +473,7 @@ class PluginManager implements ResetInterface
 	{
 		$manifest = $this->requireInstalled($slug);
 		$this->assertStateAllowed($manifest);
+		$this->assertNoPrimaryCategoryConflict($manifest);
 		$sites = $this->getSites();
 		$sitesToEnable = $this->sitesNeedingActivation($manifest, $sites);
 		$this->assertDependenciesActiveForSites($manifest, $sitesToEnable);
@@ -536,6 +558,7 @@ class PluginManager implements ResetInterface
 	{
 		$manifest = $this->requireInstalled($slug);
 		$this->assertStateAllowed($manifest);
+		$this->assertNoPrimaryCategoryConflict($manifest);
 		$sites = $this->resolveSites($siteIds);
 		$sitesToEnable = $this->sitesNeedingActivation($manifest, $sites);
 		$this->assertDependenciesActiveForSites($manifest, $sitesToEnable);
@@ -619,6 +642,7 @@ class PluginManager implements ResetInterface
 	{
 		$manifest = $this->requireInstalled($slug);
 		$this->assertStateAllowed($manifest);
+		$this->assertNoPrimaryCategoryConflict($manifest);
 
 		$site = $this->findSite($siteId);
 		if ($this->isManifestActiveOnConfiguration($manifest, $site->getConfiguration())) {
@@ -840,6 +864,15 @@ class PluginManager implements ResetInterface
 			}
 			if ($this->isBuiltIn($manifest->slug)) {
 				throw new PluginException(sprintf('Built-in plugin "%s" is managed with the application and cannot be installed from the store.', $manifest->slug));
+			}
+			$this->assertNoPrimaryCategoryConflict($manifest);
+			$secondaryWarnings = $this->getSecondaryCategoryWarnings($manifest);
+			if ([] !== $secondaryWarnings) {
+				$this->logger?->warning('Updating plugin "{slug}" with secondary category overlaps.', [
+					'slug' => $manifest->slug,
+					'primaryCategory' => $manifest->primaryCategory,
+					'overlaps' => $secondaryWarnings,
+				]);
 			}
 
 			$this->assertStateAllowed($manifest);
@@ -1270,10 +1303,88 @@ class PluginManager implements ResetInterface
 		return $map;
 	}
 
+	public function getPrimaryCategoryConflict(PluginManifest $candidate): ?PluginCategoryOverlap
+	{
+		$installed = $this->getInstalled();
+		$candidateBuiltIn = true === ($installed[$candidate->slug]['builtIn'] ?? false);
+		$others = [];
+		foreach ($installed as $slug => $plugin) {
+			// Built-in plugins take precedence over inactive/manual directories in cms/extensions/installed/.
+			if ($candidateBuiltIn && true !== ($plugin['builtIn'] ?? false)) {
+				continue;
+			}
+			$others[$slug] = $plugin['manifest'];
+		}
+
+		return $this->categoryMatcher->findPrimaryConflict($candidate, $others);
+	}
+
 	/**
-	 * Find declared hard conflicts if the candidate were enabled for the selected sites.
-	 * A null site list means every site; an empty list selects no sites.
+	 * Execute a plugin install/update operation under an exclusive filesystem lock
+	 * to prevent concurrent TOCTOU races on primary-category uniqueness.
 	 *
+	 * @template T
+	 *
+	 * @param callable(): T $callback
+	 *
+	 * @return T
+	 */
+	private function withLifecycleLock(callable $callback): mixed
+	{
+		if ($this->lifecycleLockDepth > 0) {
+			return $callback();
+		}
+
+		$cachePath = $this->loader->getCachePath();
+		$this->ensureDirectory($cachePath);
+		$lockPath = $cachePath.'/.plugin-lifecycle.lock';
+		$handle = @fopen($lockPath, 'c+');
+		if (false === $handle) {
+			return $callback();
+		}
+
+		++$this->lifecycleLockDepth;
+		try {
+			flock($handle, LOCK_EX);
+
+			return $callback();
+		} finally {
+			--$this->lifecycleLockDepth;
+			flock($handle, LOCK_UN);
+			fclose($handle);
+		}
+	}
+
+	/**
+	 * Strictly enforce that no other installed plugin owns the candidate's primary category.
+	 *
+	 * @throws PluginPrimaryCategoryConflictException
+	 */
+	public function assertNoPrimaryCategoryConflict(PluginManifest $candidate): void
+	{
+		$conflict = $this->getPrimaryCategoryConflict($candidate);
+		if (null !== $conflict) {
+			throw new PluginPrimaryCategoryConflictException(candidateSlug: $candidate->slug, primaryCategory: $conflict->category, conflictingPluginSlug: $conflict->pluginSlug, conflictingPluginName: $conflict->pluginName);
+		}
+	}
+
+	/**
+	 * @return list<array{plugin: string, pluginName: string, category: string, candidateRole: string, existingRole: string}>
+	 */
+	public function getSecondaryCategoryWarnings(PluginManifest $candidate): array
+	{
+		$installedManifests = array_map(
+			static fn (array $plugin): PluginManifest => $plugin['manifest'],
+			$this->getInstalled(),
+		);
+
+		return array_map(
+			static fn (PluginCategoryOverlap $overlap): array => $overlap->toArray(),
+			$this->categoryMatcher->findSecondaryOverlaps($candidate, $installedManifests),
+		);
+	}
+
+	/**
 	 * @param list<string>|null $siteIds
 	 *
 	 * @return list<array{site:string,plugin:string,action:string}>

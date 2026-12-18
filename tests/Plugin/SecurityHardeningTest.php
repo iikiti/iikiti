@@ -53,6 +53,7 @@ final class SecurityHardeningTest extends TestCase
 			'bundle_class' => 'Acme\\Opt\\OptBundle',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 			'activation_mode' => PluginManifest::ACTIVATION_OPT_IN,
 		]));
 		$siteRegistry = new SiteRegistry(

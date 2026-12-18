@@ -135,6 +135,7 @@ final class ScimClientAuthListenerTest extends TestCase
 					'bundle_class' => 'iikiti\\Extension\\SsoScim\\SsoScimBundle',
 					'version' => '1.0.0',
 					'iikiti_version' => '^1.0',
+					'primary_category' => 'testing.fixture',
 					'activation_mode' => $pluginActive ? 'default_on' : 'opt_in',
 					'scope' => 'both',
 				],

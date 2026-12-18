@@ -196,6 +196,7 @@ final class PluginScaffoldPlanner
 			'iikiti_version' => '^1.0',
 			'activation_mode' => $request->activationMode,
 			'scope' => $request->scope,
+			'primary_category' => $request->primaryCategory,
 			'description' => $request->description,
 			'authors' => [
 				['name' => $request->vendor],
@@ -203,6 +204,10 @@ final class PluginScaffoldPlanner
 			'license' => $isBundled ? 'MIT' : 'proprietary',
 			'edition' => PluginManifest::EDITION_STANDARD,
 		];
+
+		if ([] !== $request->secondaryCategories) {
+			$data['secondary_categories'] = $request->secondaryCategories;
+		}
 
 		if (in_array('editor', $request->ui, true)) {
 			$data['editor_ui'] = [

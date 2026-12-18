@@ -7,6 +7,11 @@
     "iikiti_version": "^1.0",
     "activation_mode": "default_on",
     "scope": "both",
+    "primary_category": "identity.sso.oidc",
+    "secondary_categories": [
+        "identity.sso",
+        "identity.authentication"
+    ],
     "edition": "standard",
     "description": "Enterprise Single Sign-On supporting OIDC (Authorization Code + PKCE + JWKS) and SAML 2.0 with JIT provisioning and reconciled group-to-role mapping.",
     "authors": [

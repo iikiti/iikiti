@@ -78,6 +78,7 @@ final class PluginScaffoldConflictDetectorTest extends TestCase
 			'bundle_class' => 'iikiti\\Extension\\ExistingPlugin\\ExistingPluginBundle',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 		], JSON_THROW_ON_ERROR));
 		file_put_contents(
 			$pluginDir.'/src/ExistingPluginBundle.php',

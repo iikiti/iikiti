@@ -32,18 +32,20 @@ use iikiti\CMS\State\Provider\PluginProvider;
 class PluginInfo
 {
 	/**
-	 * @param list<string>                                                                      $activeSites
-	 * @param array<string,mixed>                                                               $capabilities
-	 * @param list<string>                                                                      $actions
-	 * @param list<string>                                                                      $actionConflicts
-	 * @param list<string>                                                                      $tags
-	 * @param array<string,mixed>                                                               $privacy
-	 * @param array<string,array<string,mixed>>                                                 $permissions
-	 * @param list<array{type: string, name: string, destination: string, description: string}> $outboundChannels
-	 * @param list<string>                                                                      $auditActions
-	 * @param array<string,string>                                                              $dependencies
-	 * @param array<string,string>                                                              $composerRequire
-	 * @param array<string,string>                                                              $npmRequire
+	 * @param list<string>                                                                                                   $activeSites
+	 * @param array<string,mixed>                                                                                            $capabilities
+	 * @param list<string>                                                                                                   $actions
+	 * @param list<string>                                                                                                   $actionConflicts
+	 * @param list<string>                                                                                                   $tags
+	 * @param array<string,mixed>                                                                                            $privacy
+	 * @param array<string,array<string,mixed>>                                                                              $permissions
+	 * @param list<array{type: string, name: string, destination: string, description: string}>                              $outboundChannels
+	 * @param list<string>                                                                                                   $auditActions
+	 * @param array<string,string>                                                                                           $dependencies
+	 * @param array<string,string>                                                                                           $composerRequire
+	 * @param array<string,string>                                                                                           $npmRequire
+	 * @param list<string>                                                                                                   $secondaryCategories
+	 * @param list<array{plugin: string, pluginName: string, category: string, candidateRole: string, existingRole: string}> $categoryWarnings
 	 */
 	public function __construct(
 		public string $slug = '',
@@ -76,6 +78,9 @@ class PluginInfo
 		public array $npmRequire = [],
 		public ?string $signedBy = null,
 		public ?string $installedAt = null,
+		public string $primaryCategory = '',
+		public array $secondaryCategories = [],
+		public array $categoryWarnings = [],
 	) {
 	}
 }

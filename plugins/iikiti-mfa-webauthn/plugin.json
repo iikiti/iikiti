@@ -7,6 +7,12 @@
     "iikiti_version": "^1.0",
     "activation_mode": "default_on",
     "scope": "both",
+    "primary_category": "security.mfa.webauthn",
+    "secondary_categories": [
+        "security.mfa",
+        "identity.authentication",
+        "security.passkeys"
+    ],
     "edition": "standard",
     "description": "WebAuthn / FIDO2 Passkeys and hardware security keys supporting both MFA second-factor and passwordless discoverable sign-in.",
     "authors": [

@@ -7,6 +7,11 @@
     "iikiti_version": "^1.0",
     "activation_mode": "default_on",
     "scope": "site",
+    "primary_category": "theming.custom-css",
+    "secondary_categories": [
+        "theming.styles",
+        "editor.styling"
+    ],
     "editor_ui": {
         "entry": "/admin-plugins/iikiti-custom-css/dist/editor.js"
     },

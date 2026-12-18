@@ -7,6 +7,11 @@
     "iikiti_version": "^1.0",
     "activation_mode": "opt_in",
     "scope": "both",
+    "primary_category": "communications.email",
+    "secondary_categories": [
+        "communications.templates",
+        "communications.delivery"
+    ],
     "edition": "standard",
     "description": "Visual email template builder, multi-provider transport routing, delivery monitoring, bounce/complaint webhooks, subscriber lists, newsletters, and drip campaigns.",
     "authors": [

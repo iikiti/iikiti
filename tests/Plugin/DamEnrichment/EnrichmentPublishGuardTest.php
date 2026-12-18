@@ -94,6 +94,7 @@ final class EnrichmentPublishGuardTest extends TestCase
 					'bundle_class' => 'iikiti\\Extension\\DamEnrichment\\DamEnrichmentBundle',
 					'version' => '1.0.0',
 					'iikiti_version' => '>=1.0.0',
+					'primary_category' => 'testing.fixture',
 					'activation_mode' => PluginManifest::ACTIVATION_OPT_IN,
 					'scope' => PluginManifest::SCOPE_APPLICATION,
 				],

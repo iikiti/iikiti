@@ -96,6 +96,8 @@ final readonly class PluginInstallPreviewService
 				}
 
 				$migrationPreview = $this->previewMigrations($manifest, $tempDir);
+				$primaryCategoryConflict = $this->pluginManager->getPrimaryCategoryConflict($manifest)?->toArray();
+				$categoryWarnings = $this->pluginManager->getSecondaryCategoryWarnings($manifest);
 
 				return $this->buildPreviewPayload(
 					manifest: $manifest,
@@ -107,6 +109,8 @@ final readonly class PluginInstallPreviewService
 					signatureVerified: null !== $package->signature && '' !== $package->signature,
 					signedBy: $package->signedBy,
 					conflicts: $conflicts,
+					primaryCategoryConflict: $primaryCategoryConflict,
+					categoryWarnings: $categoryWarnings,
 					migrationPreview: $migrationPreview,
 					expectedChecksum: $expectedChecksum,
 				);
@@ -139,6 +143,8 @@ final readonly class PluginInstallPreviewService
 
 		$targetSites = [] === $siteIds ? null : array_map('strval', $siteIds);
 		$conflicts = $this->pluginManager->getActivationConflicts($manifest, $targetSites, true);
+		$primaryCategoryConflict = $this->pluginManager->getPrimaryCategoryConflict($manifest)?->toArray();
+		$categoryWarnings = $this->pluginManager->getSecondaryCategoryWarnings($manifest);
 
 		$prefix = trim($manifest->namespace, '\\').'\\';
 		$previousDir = PluginAutoloader::getPrefixes()[$prefix] ?? null;
@@ -163,6 +169,8 @@ final readonly class PluginInstallPreviewService
 			signatureVerified: $builtIn || (null !== $installInfo?->signature && '' !== $installInfo->signature),
 			signedBy: $installInfo?->signedBy,
 			conflicts: $conflicts,
+			primaryCategoryConflict: $primaryCategoryConflict,
+			categoryWarnings: $categoryWarnings,
 			migrationPreview: $migrationPreview,
 			expectedChecksum: null,
 		);
@@ -178,7 +186,9 @@ final readonly class PluginInstallPreviewService
 	}
 
 	/**
-	 * @param list<array{site: string, plugin: string, action: string}> $conflicts
+	 * @param list<array{site: string, plugin: string, action: string}>                                                      $conflicts
+	 * @param array{plugin: string, pluginName: string, category: string, candidateRole: string, existingRole: string}|null  $primaryCategoryConflict
+	 * @param list<array{plugin: string, pluginName: string, category: string, candidateRole: string, existingRole: string}> $categoryWarnings
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -192,6 +202,8 @@ final readonly class PluginInstallPreviewService
 		bool $signatureVerified,
 		?string $signedBy,
 		array $conflicts,
+		?array $primaryCategoryConflict,
+		array $categoryWarnings,
 		PluginMigrationPreview $migrationPreview,
 		?string $expectedChecksum,
 	): array {
@@ -212,7 +224,9 @@ final readonly class PluginInstallPreviewService
 				'name' => $manifest->name,
 				'version' => $manifest->version,
 				'kind' => $manifest->kind,
-				'category' => $manifest->category,
+				'category' => $manifest->getTopLevelCategory(),
+				'primaryCategory' => $manifest->primaryCategory,
+				'secondaryCategories' => $manifest->secondaryCategories,
 				'tags' => $manifest->tags,
 				'description' => $manifest->description,
 				'license' => $manifest->license,
@@ -233,6 +247,8 @@ final readonly class PluginInstallPreviewService
 			'outboundChannels' => $manifest->outboundChannels,
 			'auditActions' => $manifest->auditActions,
 			'conflicts' => $conflicts,
+			'primaryCategoryConflict' => $primaryCategoryConflict,
+			'categoryWarnings' => $categoryWarnings,
 			'migrations' => $migrationPreview->toArray(),
 			'expectedChecksum' => $expectedChecksum,
 		];

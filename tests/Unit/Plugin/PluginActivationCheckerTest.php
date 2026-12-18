@@ -112,6 +112,7 @@ final class PluginActivationCheckerTest extends TestCase
 			'bundle_class' => 'iikiti\\Extension\\Test\\TestBundle',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 			'scope' => $scope,
 			'activation_mode' => $activationMode,
 			'dependencies' => $dependencies,

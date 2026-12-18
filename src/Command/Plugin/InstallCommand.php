@@ -49,6 +49,7 @@ class InstallCommand extends AbstractPluginCommand
 				'forceConflicts' => $forceConflicts,
 			], siteHost: $this->siteHost($input));
 			$io->success($this->operationMessage($response));
+			$this->renderCategoryWarnings($io, $response);
 		} catch (\Throwable $exception) {
 			$io->error($exception->getMessage());
 

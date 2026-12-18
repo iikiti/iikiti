@@ -1,31 +1,43 @@
 {
-  "name": "iikiti CAPTCHA Protection",
-  "slug": "iikiti-captcha",
-  "namespace": "iikiti\\Extension\\Captcha",
-  "bundle_class": "iikiti\\Extension\\Captcha\\CaptchaBundle",
-  "version": "1.0.0",
-  "iikiti_version": "^1.0",
-  "activation_mode": "opt_in",
-  "scope": "site",
-  "edition": "standard",
-  "description": "Extensible CAPTCHA protection supporting Cloudflare Turnstile, Google reCAPTCHA v2/v3, and hCaptcha with encrypted SecretsApi keys and Security Firewall strike integration.",
-  "authors": [{ "name": "iikiti" }],
-  "license": "MIT",
-  "capabilities": {
-    "services": true,
-    "routes": true,
-    "doctrine_mappings": true
-  },
-  "privacy": {
-    "handles_personal_data": true,
-    "categories": ["necessary", "functional"],
-    "cookies": [],
-    "external_domains": [
-      "www.google.com",
-      "www.gstatic.com",
-      "challenges.cloudflare.com",
-      "js.hcaptcha.com"
+    "name": "iikiti CAPTCHA Protection",
+    "slug": "iikiti-captcha",
+    "namespace": "iikiti\\Extension\\Captcha",
+    "bundle_class": "iikiti\\Extension\\Captcha\\CaptchaBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "security.captcha",
+    "secondary_categories": [
+        "security.bot-protection",
+        "forms.spam-protection"
     ],
-    "embed_providers": []
-  }
+    "edition": "standard",
+    "description": "Extensible CAPTCHA protection supporting Cloudflare Turnstile, Google reCAPTCHA v2/v3, and hCaptcha with encrypted SecretsApi keys and Security Firewall strike integration.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": true
+    },
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "necessary",
+            "functional"
+        ],
+        "cookies": [],
+        "external_domains": [
+            "www.google.com",
+            "www.gstatic.com",
+            "challenges.cloudflare.com",
+            "js.hcaptcha.com"
+        ],
+        "embed_providers": []
+    }
 }

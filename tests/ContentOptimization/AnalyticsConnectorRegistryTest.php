@@ -224,6 +224,7 @@ final class AnalyticsConnectorRegistryTest extends TestCase
 			'name' => 'Vendor Analytics',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 			'namespace' => __NAMESPACE__.'\\',
 			'bundle_class' => __NAMESPACE__.'\\TestPluginBundle',
 		]);

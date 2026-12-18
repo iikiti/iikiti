@@ -47,6 +47,7 @@ class ListCommand extends AbstractPluginCommand
 
 			$rows[] = [
 				$plugin['slug'] ?? '',
+				$plugin['primaryCategory'] ?? '',
 				$plugin['version'] ?? '',
 				$plugin['edition'] ?? '',
 				$plugin['source'] ?? 'manual',
@@ -56,7 +57,7 @@ class ListCommand extends AbstractPluginCommand
 		}
 
 		$io->table(
-			['Slug', 'Version', 'Edition', 'Source', 'State', 'Active sites'],
+			['Slug', 'Primary Category', 'Version', 'Edition', 'Source', 'State', 'Active sites'],
 			$rows,
 		);
 

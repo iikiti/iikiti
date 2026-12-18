@@ -24,6 +24,7 @@ final class PluginManifestTest extends TestCase
 			'bundle_class' => 'Acme\\Plugin\\Blog\\BlogBundle',
 			'version' => '1.2.3',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 		], $overrides);
 	}
 
@@ -187,5 +188,58 @@ final class PluginManifestTest extends TestCase
 	{
 		self::assertSame(0, preg_match(PluginManifest::SLUG_PATTERN, "acme-blog\n"));
 		self::assertSame(0, preg_match(PluginManifest::NAMESPACE_PATTERN, "Acme\\Blog\n"));
+		self::assertSame(0, preg_match(PluginManifest::HIERARCHICAL_CATEGORY_PATTERN, "security.firewall\n"));
+	}
+
+	public function testParsesHierarchicalPrimaryAndSecondaryCategories(): void
+	{
+		$manifest = PluginManifest::fromArray($this->validData([
+			'primary_category' => 'Ecommerce.Payment.Stripe',
+			'secondary_categories' => ['ecommerce.payment.gateway', 'ecommerce.billing.recurring'],
+		]));
+
+		self::assertSame('ecommerce.payment.stripe', $manifest->primaryCategory);
+		self::assertSame(['ecommerce.payment.gateway', 'ecommerce.billing.recurring'], $manifest->secondaryCategories);
+		self::assertSame('ecommerce', $manifest->category);
+		self::assertSame('ecommerce', $manifest->getTopLevelCategory());
+
+		$serialized = $manifest->toArray();
+		self::assertSame('ecommerce.payment.stripe', $serialized['primary_category']);
+		self::assertSame(['ecommerce.payment.gateway', 'ecommerce.billing.recurring'], $serialized['secondary_categories']);
+		self::assertSame('ecommerce', $serialized['category']);
+	}
+
+	public function testRejectsMissingPrimaryCategory(): void
+	{
+		$data = $this->validData();
+		unset($data['primary_category']);
+
+		$this->expectException(InvalidManifestException::class);
+		$this->expectExceptionMessage('primary_category');
+		PluginManifest::fromArray($data);
+	}
+
+	public function testRejectsMalformedPrimaryCategory(): void
+	{
+		$this->expectException(InvalidManifestException::class);
+		PluginManifest::fromArray($this->validData(['primary_category' => 'security..firewall']));
+	}
+
+	public function testRejectsSecondaryCategoryDuplicatingPrimary(): void
+	{
+		$this->expectException(InvalidManifestException::class);
+		PluginManifest::fromArray($this->validData([
+			'primary_category' => 'security.firewall',
+			'secondary_categories' => ['security.monitor', 'security.firewall'],
+		]));
+	}
+
+	public function testRejectsDuplicateSecondaryCategories(): void
+	{
+		$this->expectException(InvalidManifestException::class);
+		PluginManifest::fromArray($this->validData([
+			'primary_category' => 'security.firewall',
+			'secondary_categories' => ['security.monitor', 'security.monitor'],
+		]));
 	}
 }

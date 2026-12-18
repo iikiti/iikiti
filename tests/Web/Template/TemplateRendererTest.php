@@ -249,6 +249,7 @@ final class TemplateRendererTest extends TestCase
 			'bundle_class' => 'Vendor\\CustomTheme\\CustomThemeBundle',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 			'activation_mode' => \iikiti\CMS\Plugin\PluginManifest::ACTIVATION_OPT_IN,
 			'scope' => \iikiti\CMS\Plugin\PluginManifest::SCOPE_SITE,
 		]));

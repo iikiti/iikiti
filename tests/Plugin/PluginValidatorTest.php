@@ -61,6 +61,7 @@ final class PluginValidatorTest extends TestCase
 			'bundle_class' => 'Acme\\Plugin\\Blog\\BlogBundle',
 			'version' => '1.0.0',
 			'iikiti_version' => '^1.0',
+			'primary_category' => 'testing.fixture',
 		], $overrides));
 	}
 

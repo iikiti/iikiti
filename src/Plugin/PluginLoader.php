@@ -122,6 +122,13 @@ class PluginLoader
 		$this->errors = [];
 		$discovered = $this->discoverBundledPlugins();
 		$knownSlugs = array_fill_keys(array_map(static fn (array $plugin): string => $plugin['manifest']->slug, $discovered), true);
+		$knownPrimaryCategories = [];
+		foreach ($discovered as $bundledPlugin) {
+			$primary = $bundledPlugin['manifest']->primaryCategory;
+			if ('' !== $primary) {
+				$knownPrimaryCategories[$primary] = $bundledPlugin['manifest']->slug;
+			}
+		}
 
 		$activePath = $this->getActivePath();
 		if (!is_dir($activePath)) {
@@ -149,8 +156,14 @@ class PluginLoader
 				if (isset($knownSlugs[$manifest->slug])) {
 					throw new PluginException(sprintf('Installed plugin slug "%s" conflicts with a bundled plugin.', $manifest->slug));
 				}
-				$plugin = $this->loadPlugin($linkPath);
+				if ('' !== $manifest->primaryCategory && isset($knownPrimaryCategories[$manifest->primaryCategory])) {
+					throw new PluginException(sprintf('Installed plugin "%s" declares primary category "%s", which is already claimed by "%s".', $manifest->slug, $manifest->primaryCategory, $knownPrimaryCategories[$manifest->primaryCategory]));
+				}
+				$plugin = $this->loadPlugin($linkPath, $target, $manifest);
 				$knownSlugs[$manifest->slug] = true;
+				if ('' !== $manifest->primaryCategory) {
+					$knownPrimaryCategories[$manifest->primaryCategory] = $manifest->slug;
+				}
 				$discovered[] = $plugin;
 			} catch (PluginException $exception) {
 				// Never let one broken plugin break the host site; surface the
@@ -193,6 +206,7 @@ class PluginLoader
 
 		$plugins = [];
 		$knownSlugs = [];
+		$knownPrimaryCategories = [];
 		foreach ($entries as $entry) {
 			if ('.' === $entry || '..' === $entry) {
 				continue;
@@ -217,10 +231,16 @@ class PluginLoader
 				if (isset($knownSlugs[$manifest->slug])) {
 					throw new PluginException(sprintf('Built-in plugin slug "%s" is declared more than once.', $manifest->slug));
 				}
+				if ('' !== $manifest->primaryCategory && isset($knownPrimaryCategories[$manifest->primaryCategory])) {
+					throw new PluginException(sprintf('Built-in plugin "%s" declares primary category "%s", which is already claimed by "%s".', $manifest->slug, $manifest->primaryCategory, $knownPrimaryCategories[$manifest->primaryCategory]));
+				}
 				$this->validator->validateManifest($manifest, true);
 				PluginAutoloader::registerPlugin($manifest, $realPath);
 				$this->validator->validateBundleClass($manifest, $realPath);
 				$knownSlugs[$manifest->slug] = true;
+				if ('' !== $manifest->primaryCategory) {
+					$knownPrimaryCategories[$manifest->primaryCategory] = $manifest->slug;
+				}
 				$plugins[] = [
 					'manifest' => $manifest,
 					'path' => $realPath,
@@ -279,12 +299,12 @@ class PluginLoader
 	 *
 	 * @throws PluginException
 	 */
-	private function loadPlugin(string $linkPath): array
+	private function loadPlugin(string $linkPath, ?string $resolvedTarget = null, ?PluginManifest $parsedManifest = null): array
 	{
 		// Throws if the symlink escapes the installed directory.
-		$target = $this->validator->resolveSymlinkTarget($linkPath, $this->getInstalledPath());
+		$target = $resolvedTarget ?? $this->validator->resolveSymlinkTarget($linkPath, $this->getInstalledPath());
 
-		$manifest = PluginManifest::fromFile($target.'/'.PluginManifest::FILENAME);
+		$manifest = $parsedManifest ?? PluginManifest::fromFile($target.'/'.PluginManifest::FILENAME);
 		$installInfo = PluginInstallInfo::fromDirectory($target) ?? PluginInstallInfo::manual($manifest);
 
 		$allowReserved = $installInfo->source->isTrusted();

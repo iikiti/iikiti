@@ -113,4 +113,37 @@ abstract class AbstractPluginCommand extends Command
 
 		return is_string($response['message'] ?? null) ? $response['message'] : 'Plugin operation completed.';
 	}
+
+	/**
+	 * @param array<mixed> $response
+	 */
+	protected function renderCategoryWarnings(\Symfony\Component\Console\Style\SymfonyStyle $io, array $response): void
+	{
+		$warnings = $response['result']['categoryWarnings'] ?? null;
+		if (!is_array($warnings) || [] === $warnings) {
+			return;
+		}
+
+		$sanitize = static function (string $value): string {
+			$clean = preg_replace('/[\x00-\x1F\x7F]+/', ' ', $value) ?? $value;
+
+			return \Symfony\Component\Console\Formatter\OutputFormatter::escape(trim($clean));
+		};
+
+		$lines = ['Secondary category overlaps detected (potential feature conflict):'];
+		foreach ($warnings as $warning) {
+			if (!is_array($warning)) {
+				continue;
+			}
+			$lines[] = sprintf(
+				' - Category "%s" (%s) overlaps with %s (%s, %s)',
+				$sanitize((string) ($warning['category'] ?? '')),
+				$sanitize((string) ($warning['candidateRole'] ?? 'secondary')),
+				$sanitize((string) ($warning['pluginName'] ?? $warning['plugin'] ?? '')),
+				$sanitize((string) ($warning['plugin'] ?? '')),
+				$sanitize((string) ($warning['existingRole'] ?? 'secondary')),
+			);
+		}
+		$io->warning(implode("\n", $lines));
+	}
 }

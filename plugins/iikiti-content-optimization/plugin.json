@@ -1,22 +1,39 @@
 {
-  "name": "iikiti Content Optimization",
-  "slug": "iikiti-content-optimization",
-  "namespace": "iikiti\\Extension\\ContentOptimization",
-  "bundle_class": "iikiti\\Extension\\ContentOptimization\\ContentOptimizationBundle",
-  "version": "1.0.0",
-  "iikiti_version": "^1.0",
-  "activation_mode": "default_on",
-  "scope": "both",
-  "editor_ui": {
-    "entry": "/admin-plugins/iikiti-content-optimization/dist/editor.js"
-  },
-  "description": "SEO, GEO, AIO metadata, indexing controls, and privacy-aware analytics connectors.",
-  "privacy": {
-    "handles_personal_data": true,
-    "categories": ["analytics"],
-    "external_domains": ["www.googletagmanager.com", "www.google-analytics.com", "plausible.io", "cdn.usefathom.com"]
-  },
-  "authors": [{ "name": "iikiti" }],
-  "license": "MIT",
-  "edition": "standard"
+    "name": "iikiti Content Optimization",
+    "slug": "iikiti-content-optimization",
+    "namespace": "iikiti\\Extension\\ContentOptimization",
+    "bundle_class": "iikiti\\Extension\\ContentOptimization\\ContentOptimizationBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "default_on",
+    "scope": "both",
+    "primary_category": "seo",
+    "secondary_categories": [
+        "seo.schema",
+        "seo.sitemaps",
+        "analytics.tracking"
+    ],
+    "editor_ui": {
+        "entry": "/admin-plugins/iikiti-content-optimization/dist/editor.js"
+    },
+    "description": "SEO, GEO, AIO metadata, indexing controls, and privacy-aware analytics connectors.",
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "analytics"
+        ],
+        "external_domains": [
+            "www.googletagmanager.com",
+            "www.google-analytics.com",
+            "plausible.io",
+            "cdn.usefathom.com"
+        ]
+    },
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "edition": "standard"
 }

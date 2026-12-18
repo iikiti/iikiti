@@ -189,3 +189,16 @@ appear grouped under that request.
 ## Translation Job Providers
 
 Plugins that fulfil translation requests implement `iikiti\CMS\Content\Translation\TranslationJobProviderInterface` (autoconfigured tag `iikiti.translation_job_provider`). Core persists `TranslationJob` records and dispatches `iikiti\CMS\Message\TranslationJobCreatedMessage` after commit. See `docs/bulk-content-operations.md`.
+
+## Category Metadata, Conflicts & Warnings
+
+- **`GET /api/admin/plugins` & `GET /api/admin/plugins/{slug}` (`PluginInfo`)**:
+  - `primaryCategory` (`string`): Required dot-delimited primary category (e.g. `ecommerce.payment.stripe`).
+  - `secondaryCategories` (`list<string>`): Optional list of secondary feature categories.
+  - `category` (`string`): Top-level facet derived from the first dot-segment of `primaryCategory`.
+  - `categoryWarnings` (`list<object>`): Installed plugins overlapping this plugin's secondary/primary categories (`{ plugin, pluginName, category, candidateRole, existingRole }`).
+- **`POST /api/admin/plugins/preview`**:
+  - Returns `primaryCategoryConflict` (`object|null`) and `categoryWarnings` (`list<object>`) across `install`, `update`, and `enable` modes.
+- **`POST /api/admin/plugins/install`, `update`, `enable`**:
+  - Returns HTTP `409 Conflict` with header `X-Plugin-Primary-Category-Conflict` (JSON payload `{ candidate, category, primaryCategory, plugin, pluginName }`) when another installed plugin already owns the candidate's `primary_category`. This cannot be overridden with `forceConflicts: true`.
+  - On success, `result.categoryWarnings` lists any secondary category overlaps.

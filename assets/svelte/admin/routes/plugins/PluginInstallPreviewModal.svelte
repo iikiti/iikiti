@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import LoadingState from '$components/LoadingState.svelte';
 	import PluginTrustBadges from './PluginTrustBadges.svelte';
+	import { canConfirmPluginAction, computeEffectiveConflicts } from './pluginPreviewHelpers';
 
 	interface Props {
 		api: any;
@@ -25,16 +26,9 @@
 	let sites: any[] = $state([]);
 	let selectedSiteIds: string[] = $state([]);
 
-	const effectiveConflicts = $derived.by(() => {
-		const all = preview?.conflicts ?? [];
-		if (mode === 'install' && !activateAfterInstall) {
-			return [];
-		}
-		if (selectedSiteIds.length > 0) {
-			return all.filter((c: any) => selectedSiteIds.includes(String(c.site)));
-		}
-		return all;
-	});
+	const effectiveConflicts = $derived.by(() =>
+		computeEffectiveConflicts(preview, mode, activateAfterInstall, selectedSiteIds),
+	);
 
 	async function loadPreview() {
 		loading = true;
@@ -170,6 +164,31 @@
 					verifiedSignature={preview.security?.signatureVerified}
 				/>
 
+				{#if preview.primaryCategoryConflict}
+					<div class="p-3 rounded-lg border border-danger bg-danger-subtle text-danger text-sm space-y-1" data-testid="primary-category-conflict-banner">
+						<div class="font-semibold">Primary Category Conflict (Blocked)</div>
+						<p class="text-xs">
+							Primary category <code>{preview.primaryCategoryConflict.category}</code> is already claimed by installed plugin
+							<strong>{preview.primaryCategoryConflict.pluginName}</strong> (<code>{preview.primaryCategoryConflict.plugin}</code>).
+							Only one plugin may be installed per primary category.
+						</p>
+					</div>
+				{/if}
+
+				{#if (preview.categoryWarnings ?? []).length > 0}
+					<div class="p-3 rounded-lg border border-warning bg-warning-subtle text-warning text-sm space-y-1.5" data-testid="secondary-category-warnings-banner">
+						<div class="font-semibold">Secondary Category Overlaps ({preview.categoryWarnings.length})</div>
+						<ul class="list-disc pl-5 text-xs space-y-0.5">
+							{#each preview.categoryWarnings as warning}
+								<li>
+									Category <code>{warning.category}</code> ({warning.candidateRole}) overlaps with
+									<strong>{warning.pluginName}</strong> (<code>{warning.plugin}</code>, {warning.existingRole})
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
+
 				<div class="flex gap-2 border-b border-border pb-2 text-sm">
 					<button type="button" class="px-3 py-1.5 rounded-md {activeTab === 'security' ? 'bg-primary text-white' : 'text-text-muted hover:bg-surface-muted'}" onclick={() => (activeTab = 'security')}>
 						Security & Trust
@@ -195,6 +214,15 @@
 							<div class="col-span-2"><span class="text-text-muted">SHA-256:</span> <code class="text-xs break-all">{preview.security?.checksum ?? '—'}</code></div>
 							<div><span class="text-text-muted">Scope:</span> <strong>{preview.manifest?.scope}</strong></div>
 							<div><span class="text-text-muted">Compatibility:</span> <code>{preview.security?.iikitiVersion ?? preview.manifest?.iikitiVersion ?? '—'}</code></div>
+							<div><span class="text-text-muted">Primary Category:</span> <code>{preview.manifest?.primaryCategory || '—'}</code></div>
+							<div>
+								<span class="text-text-muted">Secondary Categories:</span>
+								{#if (preview.manifest?.secondaryCategories ?? []).length > 0}
+									<span>{preview.manifest.secondaryCategories.join(', ')}</span>
+								{:else}
+									<span>—</span>
+								{/if}
+							</div>
 						</div>
 						{#if Object.keys(preview.manifest?.composerRequire ?? {}).length > 0}
 							<div>
@@ -373,7 +401,7 @@
 				type="button"
 				class="px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium disabled:opacity-50"
 				onclick={confirmAction}
-				disabled={loading || submitting || !preview || (effectiveConflicts.length > 0 && !forceConflicts)}
+				disabled={!canConfirmPluginAction(preview, effectiveConflicts, forceConflicts, loading, submitting)}
 			>
 				{#if submitting}
 					Working…
