@@ -25,7 +25,7 @@ class WorkflowDefinitionRepository extends ServiceEntityRepository
 			andWhere('definition.archived = :archived')->
 			setParameter('enabled', true)->
 			setParameter('archived', false)->
-			orderBy('definition.id', 'ASC')->
+			orderBy('definition.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 	}
@@ -37,7 +37,7 @@ class WorkflowDefinitionRepository extends ServiceEntityRepository
 			innerJoin('definition.siteAssignments', 'assignment')->
 			andWhere('assignment.site = :site')->
 			setParameter('site', $site)->
-			orderBy('definition.name', 'ASC');
+			orderBy('definition.name', \SortDirection::Ascending);
 		if ($enabledOnly) {
 			$builder->andWhere('definition.enabled = :enabled')->andWhere('definition.archived = :archived')->
 				setParameter('enabled', true)->

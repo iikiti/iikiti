@@ -52,7 +52,7 @@ class ReusableBlockRepository extends ObjectRepository
 			$qb->andWhere('o.category = :category')->setParameter('category', trim($category));
 		}
 
-		$qb->orderBy('o.id', 'DESC');
+		$qb->orderBy('o.id', \SortDirection::Descending);
 
 		/** @var list<ReusableBlock> $items */
 		$items = $this->_executeAndCache($qb, [

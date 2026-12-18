@@ -69,7 +69,7 @@ class ApplicationRepository extends ObjectRepository
 		$qb = $this->createQueryBuilder('o')->
 			leftJoin('o.properties', 'all_props')->
 			addSelect('all_props')->
-			orderBy('o.id', 'ASC');
+			orderBy('o.id', \SortDirection::Ascending);
 
 		/** @var list<Application> $results */
 		$results = $this->_executeAndCache($qb, [

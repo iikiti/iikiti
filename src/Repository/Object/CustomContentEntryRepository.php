@@ -39,7 +39,7 @@ class CustomContentEntryRepository extends ObjectRepository
 			andWhere('e.site = :siteId')->
 			setParameter('slug', $slug)->
 			setParameter('siteId', $siteId)->
-			orderBy('e.id', 'DESC')->
+			orderBy('e.id', \SortDirection::Descending)->
 			getQuery()->
 			getResult();
 	}

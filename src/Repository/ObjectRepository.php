@@ -148,7 +148,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		if (null !== $orderBy) {
 			foreach ($orderBy as $field => $direction) {
 				Column::assertValid($field);
-				$qb->addOrderBy('o.'.$field, $direction);
+				$qb->addOrderBy('o.'.$field, self::normalizeSortDirection($direction));
 			}
 		}
 		if (null !== $limit) {
@@ -185,7 +185,7 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		if (null !== $orderBy) {
 			foreach ($orderBy as $field => $direction) {
 				Column::assertValid($field);
-				$qb->addOrderBy('o.'.$field, $direction);
+				$qb->addOrderBy('o.'.$field, self::normalizeSortDirection($direction));
 			}
 		}
 		$qb->setMaxResults(1);
@@ -198,6 +198,19 @@ abstract class ObjectRepository extends ServiceEntityRepository implements Searc
 		];
 
 		return $this->_executeAndCacheOne($qb, $context);
+	}
+
+	private static function normalizeSortDirection(string|\SortDirection $direction): \SortDirection
+	{
+		if ($direction instanceof \SortDirection) {
+			return $direction;
+		}
+
+		return match (strtolower($direction)) {
+			'asc' => \SortDirection::Ascending,
+			'desc' => \SortDirection::Descending,
+			default => throw new \InvalidArgumentException(sprintf('Invalid sort direction "%s".', $direction)),
+		};
 	}
 
 	/**

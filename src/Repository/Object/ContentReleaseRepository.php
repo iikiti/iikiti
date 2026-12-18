@@ -32,8 +32,8 @@ class ContentReleaseRepository extends ObjectRepository
 		$qb = $this->createQueryBuilder('r', null, ['filterBySite' => false])->
 			where('r.site = :siteId')->
 			setParameter('siteId', $siteId)->
-			orderBy('r.created_date', 'DESC')->
-			addOrderBy('r.id', 'DESC')->
+			orderBy('r.created_date', \SortDirection::Descending)->
+			addOrderBy('r.id', \SortDirection::Descending)->
 			setMaxResults(max(1, min(200, $limit)))->
 			setFirstResult(max(0, $offset));
 

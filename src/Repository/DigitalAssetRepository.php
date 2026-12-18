@@ -59,7 +59,7 @@ class DigitalAssetRepository extends ObjectRepository
 		}
 		/** @var list<AbstractDigitalAsset> $results */
 		$results = $this->manageableQuery($siteIds)->
-			orderBy('asset.id', 'DESC')->
+			orderBy('asset.id', \SortDirection::Descending)->
 			setMaxResults($limit)->
 			setFirstResult($offset)->
 			getQuery()->
@@ -604,7 +604,7 @@ class DigitalAssetRepository extends ObjectRepository
 		$qb = $this->createQueryBuilder('asset')->
 			andWhere('asset.checksum = :checksum')->
 			setParameter('checksum', $normalized)->
-			orderBy('asset.id', 'DESC');
+			orderBy('asset.id', \SortDirection::Descending);
 
 		if ([] !== $normalizedSiteIds) {
 			$qb->andWhere(
@@ -634,8 +634,8 @@ class DigitalAssetRepository extends ObjectRepository
 			andWhere('asset.expiryNotifiedAt IS NULL')->
 			setParameter('now', $now)->
 			setParameter('until', $until)->
-			orderBy('asset.expiresAt', 'ASC')->
-			addOrderBy('asset.id', 'ASC')->
+			orderBy('asset.expiresAt', \SortDirection::Ascending)->
+			addOrderBy('asset.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 
@@ -656,8 +656,8 @@ class DigitalAssetRepository extends ObjectRepository
 			andWhere('asset.expiresAt <= :now')->
 			andWhere('asset.expiredHandledAt IS NULL')->
 			setParameter('now', $now)->
-			orderBy('asset.expiresAt', 'ASC')->
-			addOrderBy('asset.id', 'ASC')->
+			orderBy('asset.expiresAt', \SortDirection::Ascending)->
+			addOrderBy('asset.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 
@@ -693,12 +693,12 @@ class DigitalAssetRepository extends ObjectRepository
 	private function applySort(QueryBuilder $qb, string $sort): void
 	{
 		match ($sort) {
-			DigitalAssetFilterCriteria::SORT_OLDEST => $qb->orderBy('asset.created_date', 'ASC')->addOrderBy('asset.id', 'ASC'),
-			DigitalAssetFilterCriteria::SORT_TITLE_ASC => $qb->orderBy('asset.title', 'ASC')->addOrderBy('asset.id', 'DESC'),
-			DigitalAssetFilterCriteria::SORT_TITLE_DESC => $qb->orderBy('asset.title', 'DESC')->addOrderBy('asset.id', 'DESC'),
-			DigitalAssetFilterCriteria::SORT_SIZE_DESC => $qb->orderBy('asset.size', 'DESC')->addOrderBy('asset.id', 'DESC'),
-			DigitalAssetFilterCriteria::SORT_SIZE_ASC => $qb->orderBy('asset.size', 'ASC')->addOrderBy('asset.id', 'DESC'),
-			default => $qb->orderBy('asset.created_date', 'DESC')->addOrderBy('asset.id', 'DESC'),
+			DigitalAssetFilterCriteria::SORT_OLDEST => $qb->orderBy('asset.created_date', \SortDirection::Ascending)->addOrderBy('asset.id', \SortDirection::Ascending),
+			DigitalAssetFilterCriteria::SORT_TITLE_ASC => $qb->orderBy('asset.title', \SortDirection::Ascending)->addOrderBy('asset.id', \SortDirection::Descending),
+			DigitalAssetFilterCriteria::SORT_TITLE_DESC => $qb->orderBy('asset.title', \SortDirection::Descending)->addOrderBy('asset.id', \SortDirection::Descending),
+			DigitalAssetFilterCriteria::SORT_SIZE_DESC => $qb->orderBy('asset.size', \SortDirection::Descending)->addOrderBy('asset.id', \SortDirection::Descending),
+			DigitalAssetFilterCriteria::SORT_SIZE_ASC => $qb->orderBy('asset.size', \SortDirection::Ascending)->addOrderBy('asset.id', \SortDirection::Descending),
+			default => $qb->orderBy('asset.created_date', \SortDirection::Descending)->addOrderBy('asset.id', \SortDirection::Descending),
 		};
 	}
 

@@ -42,7 +42,7 @@ class TemplateRepository extends ObjectRepository
 			andWhere('o.site = :site OR o.site = :globalSite')->
 			setParameter('site', $site->getId())->
 			setParameter('globalSite', 0)->
-			orderBy('o.site', 'DESC');
+			orderBy('o.site', \SortDirection::Descending);
 
 		/** @var list<Template> $templates */
 		$templates = $this->_executeAndCache($qb, [

@@ -25,8 +25,8 @@ class ContentReleaseExecutionRepository extends ServiceEntityRepository
 		$rows = $this->createQueryBuilder('e')->
 			where('e.releaseId = :releaseId')->
 			setParameter('releaseId', $releaseId)->
-			orderBy('e.startedAt', 'DESC')->
-			addOrderBy('e.id', 'DESC')->
+			orderBy('e.startedAt', \SortDirection::Descending)->
+			addOrderBy('e.id', \SortDirection::Descending)->
 			setMaxResults(max(1, min(100, $limit)))->
 			getQuery()->
 			getResult();

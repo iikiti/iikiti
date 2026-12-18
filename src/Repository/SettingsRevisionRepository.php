@@ -36,7 +36,7 @@ class SettingsRevisionRepository extends ServiceEntityRepository
 			setParameter('scope', $scope)->
 			setParameter('targetId', $targetId)->
 			setParameter('namespace', $namespace)->
-			orderBy('r.revisionNumber', 'DESC')->
+			orderBy('r.revisionNumber', \SortDirection::Descending)->
 			setMaxResults(max(1, min(100, $limit)));
 
 		if (null !== $beforeRevision && $beforeRevision > 0) {

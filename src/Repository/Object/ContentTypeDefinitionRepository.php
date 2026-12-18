@@ -31,7 +31,7 @@ class ContentTypeDefinitionRepository extends ObjectRepository
 		$qb = $this->createQueryBuilder('ct', null, ['filterBySite' => false, 'filterByPublished' => false])->
 			leftJoin('ct.properties', 'props')->
 			addSelect('props')->
-			orderBy('ct.id', 'ASC');
+			orderBy('ct.id', \SortDirection::Ascending);
 
 		/** @var list<ContentTypeDefinition> */
 		return $this->_executeAndCache($qb, [
@@ -53,7 +53,7 @@ class ContentTypeDefinitionRepository extends ObjectRepository
 			addSelect('props')->
 			where('ct.site IN (:siteIds)')->
 			setParameter('siteIds', [$siteId, 0])->
-			orderBy('ct.id', 'ASC');
+			orderBy('ct.id', \SortDirection::Ascending);
 
 		/** @var list<ContentTypeDefinition> */
 		return $this->_executeAndCache($qb, [

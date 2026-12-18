@@ -35,7 +35,7 @@ class TaxonomyRepository extends ObjectRepository
 			addSelect('props')->
 			where('t.site IN (:siteIds)')->
 			setParameter('siteIds', [$siteId, 0])->
-			orderBy('t.id', 'ASC')->
+			orderBy('t.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 	}

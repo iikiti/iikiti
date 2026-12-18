@@ -28,8 +28,8 @@ class RedirectRuleRepository extends ServiceEntityRepository
 			andWhere('r.siteId = :siteId')->
 			andWhere('r.enabled = true')->
 			setParameter('siteId', $siteId)->
-			orderBy('r.priority', 'ASC')->
-			addOrderBy('r.id', 'ASC')->
+			orderBy('r.priority', \SortDirection::Ascending)->
+			addOrderBy('r.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 
@@ -139,8 +139,8 @@ class RedirectRuleRepository extends ServiceEntityRepository
 
 		/** @var list<RedirectRule> $items */
 		$items = $qb->
-			orderBy('r.priority', 'ASC')->
-			addOrderBy('r.id', 'DESC')->
+			orderBy('r.priority', \SortDirection::Ascending)->
+			addOrderBy('r.id', \SortDirection::Descending)->
 			setFirstResult(($page - 1) * $limit)->
 			setMaxResults($limit)->
 			getQuery()->

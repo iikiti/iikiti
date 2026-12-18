@@ -57,7 +57,7 @@ class ConnectorBindingRepository extends ServiceEntityRepository
 			where('b.enabled = true')->
 			andWhere('b.direction IN (:directions)')->
 			setParameter('directions', [ConnectorBinding::DIRECTION_INBOUND, ConnectorBinding::DIRECTION_BIDIRECTIONAL])->
-			orderBy('b.id', 'ASC');
+			orderBy('b.id', \SortDirection::Ascending);
 
 		if (null !== $siteId) {
 			$qb->andWhere('b.siteId = :siteId')->setParameter('siteId', $siteId);

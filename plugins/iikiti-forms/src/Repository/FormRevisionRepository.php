@@ -28,7 +28,7 @@ class FormRevisionRepository extends ServiceEntityRepository
 			andWhere('r.formId = :formId')->
 			setParameter('siteId', $siteId)->
 			setParameter('formId', $formId)->
-			orderBy('r.revisionNumber', 'DESC')->
+			orderBy('r.revisionNumber', \SortDirection::Descending)->
 			setMaxResults(max(1, min(100, $limit)));
 
 		if (null !== $beforeRevision && $beforeRevision > 0) {

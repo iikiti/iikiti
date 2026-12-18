@@ -57,7 +57,7 @@ class ConsentRecordRepository extends ServiceEntityRepository
 		$rows = $this->createQueryBuilder('r')->
 			andWhere('r.siteId = :siteId')->
 			setParameter('siteId', $siteId)->
-			orderBy('r.updatedAt', 'DESC')->
+			orderBy('r.updatedAt', \SortDirection::Descending)->
 			setFirstResult(max(0, ($page - 1) * $itemsPerPage))->
 			setMaxResults(max(1, min(100, $itemsPerPage)))->
 			getQuery()->

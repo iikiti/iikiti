@@ -39,7 +39,7 @@ final readonly class ApiTokenExpiryAlertProvider implements OpsHealthAlertProvid
 			andWhere('t.expiresAt >= :cutoff')->
 			setParameter('horizon', $horizon)->
 			setParameter('cutoff', $recentExpiredCutoff)->
-			orderBy('t.expiresAt', 'ASC')->
+			orderBy('t.expiresAt', \SortDirection::Ascending)->
 			setMaxResults(100)->
 			getQuery()->
 			getResult();

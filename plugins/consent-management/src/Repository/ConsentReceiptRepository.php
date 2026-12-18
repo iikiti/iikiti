@@ -31,7 +31,7 @@ class ConsentReceiptRepository extends ServiceEntityRepository
 		$qb = $this->createQueryBuilder('r')->
 			andWhere('r.siteId = :siteId')->
 			setParameter('siteId', $siteId)->
-			orderBy('r.createdAt', 'DESC')->
+			orderBy('r.createdAt', \SortDirection::Descending)->
 			setFirstResult(max(0, ($page - 1) * $itemsPerPage))->
 			setMaxResults(max(1, min(200, $itemsPerPage)));
 

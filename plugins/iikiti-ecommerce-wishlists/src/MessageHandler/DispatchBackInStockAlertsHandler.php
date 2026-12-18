@@ -45,7 +45,7 @@ final class DispatchBackInStockAlertsHandler
 			setParameter('variantId', $message->variantId)->
 			setParameter('status', BackInStockSubscription::STATUS_ACTIVE)->
 			setParameter('lastId', $message->lastId)->
-			orderBy('s.id', 'ASC')->
+			orderBy('s.id', \SortDirection::Ascending)->
 			setMaxResults(self::BATCH_SIZE)->
 			getQuery()->
 			getResult();

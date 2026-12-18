@@ -135,7 +135,7 @@ class NavigationMenuAdminController extends AppController
 				where('p.site = :siteId')->
 				setParameter('siteId', $siteId)->
 				setParameter('navProps', ['title', 'slug'])->
-				orderBy('p.pagePath', 'ASC')->
+				orderBy('p.pagePath', \SortDirection::Ascending)->
 				getQuery()->
 				getResult();
 
@@ -169,7 +169,7 @@ class NavigationMenuAdminController extends AppController
 				where('e.site = :siteId')->
 				setParameter('siteId', $siteId)->
 				setParameter('navProps', ['title', 'slug'])->
-				orderBy('e.id', 'DESC')->
+				orderBy('e.id', \SortDirection::Descending)->
 				getQuery()->
 				getResult();
 

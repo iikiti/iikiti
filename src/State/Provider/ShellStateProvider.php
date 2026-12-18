@@ -51,7 +51,7 @@ readonly class ShellStateProvider implements ProviderInterface
 			addSelect('props')->
 			where('s.site IN (:siteIds)')->
 			setParameter('siteIds', [$siteId, 0])->
-			orderBy('s.id', 'ASC')->
+			orderBy('s.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

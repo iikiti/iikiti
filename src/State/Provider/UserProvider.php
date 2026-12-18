@@ -84,7 +84,7 @@ readonly class UserProvider implements ProviderInterface
 				throw new AccessDeniedHttpException('Entity manager is required for site-scoped user queries.');
 			}
 			$qb = $this->userRepository->createQueryBuilder('u');
-			$qb->orderBy('u.id', 'ASC')->
+			$qb->orderBy('u.id', \SortDirection::Ascending)->
 				setMaxResults($itemsPerPage)->
 				setFirstResult($offset);
 

@@ -26,7 +26,7 @@ class WebhookSubscriptionRepository extends ServiceEntityRepository
 		$qb = $this->createQueryBuilder('s')->
 			andWhere('s.siteId = :siteId')->
 			setParameter('siteId', $siteId)->
-			orderBy('s.id', 'DESC');
+			orderBy('s.id', \SortDirection::Descending);
 
 		if (null !== $enabled) {
 			$qb->andWhere('s.enabled = :enabled')->

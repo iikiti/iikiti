@@ -47,7 +47,7 @@ class DigitalAssetVariantRepository extends ServiceEntityRepository
 		$results = $this->createQueryBuilder('variant')->
 			andWhere('IDENTITY(variant.asset) IN (:assetIds)')->
 			setParameter('assetIds', array_values(array_unique($assetIds)))->
-			orderBy('variant.id', 'ASC')->
+			orderBy('variant.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

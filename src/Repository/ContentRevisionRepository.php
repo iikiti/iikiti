@@ -90,7 +90,7 @@ class ContentRevisionRepository extends ServiceEntityRepository
 			setParameter('siteId', $siteId)->
 			setParameter('targetType', $targetType)->
 			setParameter('targetId', $targetId)->
-			orderBy('r.revisionNumber', 'DESC')->
+			orderBy('r.revisionNumber', \SortDirection::Descending)->
 			setMaxResults($limit + 1);
 
 		if (null !== $kind) {

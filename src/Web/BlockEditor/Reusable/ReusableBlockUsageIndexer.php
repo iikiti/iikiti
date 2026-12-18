@@ -76,7 +76,7 @@ final class ReusableBlockUsageIndexer
 						addSelect('props')->
 						andWhere('e.id > :lastId')->
 						setParameter('lastId', $lastId)->
-						orderBy('e.id', 'ASC')->
+						orderBy('e.id', \SortDirection::Ascending)->
 						setMaxResults(100)->
 						getQuery()->
 						getResult();

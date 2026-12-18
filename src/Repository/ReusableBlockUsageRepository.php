@@ -35,10 +35,10 @@ class ReusableBlockUsageRepository extends ServiceEntityRepository
 
 		/** @var list<ReusableBlockUsage> $results */
 		$results = $qb->
-			orderBy('u.contextType', 'ASC')->
-			addOrderBy('u.contextId', 'ASC')->
-			addOrderBy('u.isDraft', 'ASC')->
-			addOrderBy('u.blockPath', 'ASC')->
+			orderBy('u.contextType', \SortDirection::Ascending)->
+			addOrderBy('u.contextId', \SortDirection::Ascending)->
+			addOrderBy('u.isDraft', \SortDirection::Ascending)->
+			addOrderBy('u.blockPath', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

@@ -36,7 +36,7 @@ class CommentRepository extends ObjectRepository
 		int $perPage = 25,
 		string $sort = 'asc',
 	): array {
-		$direction = 'desc' === strtolower($sort) ? 'DESC' : 'ASC';
+		$direction = 'desc' === strtolower($sort) ? \SortDirection::Descending : \SortDirection::Ascending;
 		$page = max(1, $page);
 		$perPage = max(1, min(100, $perPage));
 
@@ -90,8 +90,8 @@ class CommentRepository extends ObjectRepository
 			setParameter('rootIds', $rootIdStrings)->
 			setParameter('approved', Comment::STATUS_APPROVED)->
 			setParameter('deleted', Comment::STATUS_DELETED)->
-			orderBy('c.createdDate', 'ASC')->
-			addOrderBy('c.id', 'ASC');
+			orderBy('c.createdDate', \SortDirection::Ascending)->
+			addOrderBy('c.id', \SortDirection::Ascending);
 
 		/** @var list<Comment> $rows */
 		$rows = $qb->getQuery()->getResult();
@@ -204,8 +204,8 @@ class CommentRepository extends ObjectRepository
 		$itemsQb = clone $baseQb;
 		/** @var list<Comment> $items */
 		$items = $itemsQb->
-			orderBy('c.createdDate', 'DESC')->
-			addOrderBy('c.id', 'DESC')->
+			orderBy('c.createdDate', \SortDirection::Descending)->
+			addOrderBy('c.id', \SortDirection::Descending)->
 			setFirstResult(($page - 1) * $perPage)->
 			setMaxResults($perPage)->
 			getQuery()->

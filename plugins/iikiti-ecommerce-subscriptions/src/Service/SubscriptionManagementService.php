@@ -13,7 +13,7 @@ use iikiti\Extension\EcommerceSubscriptions\Entity\SubscriptionInvoiceCycle;
 use iikiti\Extension\EcommerceSubscriptions\Entity\SubscriptionPlan;
 use iikiti\Extension\EcommerceSubscriptions\Event\SubscriptionLifecycleEvent;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Workflow\WorkflowInterface;
 
 /**

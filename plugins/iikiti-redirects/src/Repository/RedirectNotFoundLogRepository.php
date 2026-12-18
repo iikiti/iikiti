@@ -51,9 +51,9 @@ class RedirectNotFoundLogRepository extends ServiceEntityRepository
 		$total = (int) $countQb->select('COUNT(l.id)')->getQuery()->getSingleScalarResult();
 
 		match ($filters['sort'] ?? 'hits') {
-			'lastSeen' => $qb->orderBy('l.lastSeenAt', 'DESC')->addOrderBy('l.hitCount', 'DESC'),
-			'firstSeen' => $qb->orderBy('l.firstSeenAt', 'DESC')->addOrderBy('l.hitCount', 'DESC'),
-			default => $qb->orderBy('l.hitCount', 'DESC')->addOrderBy('l.lastSeenAt', 'DESC'),
+			'lastSeen' => $qb->orderBy('l.lastSeenAt', \SortDirection::Descending)->addOrderBy('l.hitCount', \SortDirection::Descending),
+			'firstSeen' => $qb->orderBy('l.firstSeenAt', \SortDirection::Descending)->addOrderBy('l.hitCount', \SortDirection::Descending),
+			default => $qb->orderBy('l.hitCount', \SortDirection::Descending)->addOrderBy('l.lastSeenAt', \SortDirection::Descending),
 		};
 
 		/** @var list<RedirectNotFoundLog> $items */

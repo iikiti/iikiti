@@ -27,7 +27,7 @@ class ConsentServiceDefinitionRepository extends ServiceEntityRepository
 	 */
 	public function findEnabledForGroup(?int $consentGroupId): array
 	{
-		$qb = $this->createQueryBuilder('s')->orderBy('s.name', 'ASC');
+		$qb = $this->createQueryBuilder('s')->orderBy('s.name', \SortDirection::Ascending);
 		if (null !== $consentGroupId && $consentGroupId > 0) {
 			$qb->andWhere('s.consentGroupId IS NULL OR s.consentGroupId = :groupId')->
 				setParameter('groupId', $consentGroupId);

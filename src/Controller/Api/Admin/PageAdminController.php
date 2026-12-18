@@ -394,8 +394,8 @@ class PageAdminController extends AppController
 			andWhere('p.site = :siteId')->
 			setParameter('pid', $id)->
 			setParameter('siteId', (int) $page->getSiteId())->
-			orderBy('p.position', 'ASC')->
-			addOrderBy('p.id', 'ASC')->
+			orderBy('p.position', \SortDirection::Ascending)->
+			addOrderBy('p.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

@@ -29,7 +29,7 @@ final class BatchAdminController extends AppController
 		if (null === $user) {
 			return $this->forbidden();
 		}
-		$qb = $entityManager->createQueryBuilder()->select('job')->from(BatchJob::class, 'job')->orderBy('job.createdAt', 'DESC')->setMaxResults(100);
+		$qb = $entityManager->createQueryBuilder()->select('job')->from(BatchJob::class, 'job')->orderBy('job.createdAt', \SortDirection::Descending)->setMaxResults(100);
 		if (!$access->isGlobalAdmin($user)) {
 			$siteIds = $access->getManageableSiteIds($user);
 			if ([] === $siteIds) {
@@ -72,7 +72,7 @@ final class BatchAdminController extends AppController
 		$items = $entityManager->getRepository(BatchItem::class)->createQueryBuilder('item')->
 			andWhere('item.job = :job')->andWhere('item.id > :after')->
 			setParameter('job', $job)->setParameter('after', $after)->
-			orderBy('item.id', 'ASC')->setMaxResults($limit)->getQuery()->getResult();
+			orderBy('item.id', \SortDirection::Ascending)->setMaxResults($limit)->getQuery()->getResult();
 
 		return $this->json(['items' => array_map(static fn (BatchItem $item): array => [
 			'id' => (string) $item->getId(),

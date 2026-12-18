@@ -115,12 +115,12 @@ class Experiment
 
 	/** @var Collection<int, ExperimentVariant> */
 	#[ORM\OneToMany(targetEntity: ExperimentVariant::class, mappedBy: 'experiment', cascade: ['persist', 'remove'], orphanRemoval: true)]
-	#[ORM\OrderBy(['priority' => 'ASC', 'id' => 'ASC'])]
+	#[ORM\OrderBy(['priority' => \SortDirection::Ascending, 'id' => \SortDirection::Ascending])]
 	private Collection $variants;
 
 	/** @var Collection<int, ExperimentGoal> */
 	#[ORM\OneToMany(targetEntity: ExperimentGoal::class, mappedBy: 'experiment', cascade: ['persist', 'remove'], orphanRemoval: true)]
-	#[ORM\OrderBy(['isPrimary' => 'DESC', 'id' => 'ASC'])]
+	#[ORM\OrderBy(['isPrimary' => \SortDirection::Descending, 'id' => \SortDirection::Ascending])]
 	private Collection $goals;
 
 	public function __construct(int $siteId, string $slug, string $name, string $kind = self::KIND_AB_TEST, string $scope = self::SCOPE_BLOCK)

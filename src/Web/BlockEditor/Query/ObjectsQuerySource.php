@@ -218,7 +218,7 @@ final class ObjectsQuerySource implements QuerySourceInterface
 			if (null === $dql) {
 				continue;
 			}
-			$qb->addOrderBy($dql, $order['dir']);
+			$qb->addOrderBy($dql, 'desc' === strtolower($order['dir']) ? \SortDirection::Descending : \SortDirection::Ascending);
 		}
 
 		$qb->setMaxResults($definition->getLimit());

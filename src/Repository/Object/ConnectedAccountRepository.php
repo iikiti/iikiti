@@ -28,7 +28,7 @@ class ConnectedAccountRepository extends ObjectRepository
 		$qb = $this->createQueryBuilder('ca')->
 			andWhere('ca.site = :siteId')->
 			setParameter('siteId', 0)->
-			orderBy('ca.created_date', 'DESC');
+			orderBy('ca.created_date', \SortDirection::Descending);
 
 		if (null !== $provider && '' !== trim($provider)) {
 			$qb->andWhere('ca.provider = :provider')->

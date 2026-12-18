@@ -27,8 +27,8 @@ class WebhookDeliveryAttemptRepository extends ServiceEntityRepository
 		$result = $this->createQueryBuilder('a')->
 			andWhere('a.deliveryId = :deliveryId')->
 			setParameter('deliveryId', $deliveryId)->
-			orderBy('a.attemptNumber', 'ASC')->
-			addOrderBy('a.id', 'ASC')->
+			orderBy('a.attemptNumber', \SortDirection::Ascending)->
+			addOrderBy('a.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

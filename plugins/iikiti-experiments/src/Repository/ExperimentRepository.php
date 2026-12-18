@@ -74,7 +74,7 @@ final class ExperimentRepository implements ResetInterface
 			andWhere('e.status = :status')->
 			setParameter('siteId', $siteId)->
 			setParameter('status', Experiment::STATUS_RUNNING)->
-			orderBy('e.id', 'ASC')->
+			orderBy('e.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 
@@ -117,7 +117,7 @@ final class ExperimentRepository implements ResetInterface
 			from(Experiment::class, 'e')->
 			where('e.siteId = :siteId')->
 			setParameter('siteId', $siteId)->
-			orderBy('e.updatedAt', 'DESC');
+			orderBy('e.updatedAt', \SortDirection::Descending);
 
 		if (null !== $status && '' !== $status) {
 			$qb->andWhere('e.status = :status')->setParameter('status', $status);

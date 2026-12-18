@@ -32,8 +32,8 @@ class SsoProviderRepository extends ServiceEntityRepository
 			andWhere('p.enabled = true')->
 			andWhere('p.siteId IN (:siteIds)')->
 			setParameter('siteIds', $siteIds)->
-			orderBy('p.priority', 'ASC')->
-			addOrderBy('p.name', 'ASC')->
+			orderBy('p.priority', \SortDirection::Ascending)->
+			addOrderBy('p.name', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

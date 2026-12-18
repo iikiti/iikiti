@@ -77,7 +77,7 @@ readonly class UserGroupProvider implements ProviderInterface
 				setParameter('allowedSiteIds', array_values(array_unique([0, $currentSiteId])));
 		}
 
-		$qb->orderBy('g.id', 'ASC')->
+		$qb->orderBy('g.id', \SortDirection::Ascending)->
 			setMaxResults($itemsPerPage)->
 			setFirstResult($offset);
 

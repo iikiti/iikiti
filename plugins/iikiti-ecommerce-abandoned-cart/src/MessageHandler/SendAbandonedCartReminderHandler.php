@@ -178,7 +178,7 @@ final class SendAbandonedCartReminderHandler
 				where('s.siteId = :siteId AND s.enabled = TRUE AND s.stepNumber > :current')->
 				setParameter('siteId', $message->siteId)->
 				setParameter('current', $message->stepNumber)->
-				orderBy('s.stepNumber', 'ASC')->
+				orderBy('s.stepNumber', \SortDirection::Ascending)->
 				setMaxResults(1)->
 				getQuery()->
 				getOneOrNullResult();

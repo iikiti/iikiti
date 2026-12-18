@@ -29,7 +29,7 @@ class ContentReleasePreviewLinkRepository extends ServiceEntityRepository
 		$qb = $this->createQueryBuilder('l')->
 			where('l.releaseId = :releaseId')->
 			setParameter('releaseId', $releaseId)->
-			orderBy('l.createdAt', 'DESC');
+			orderBy('l.createdAt', \SortDirection::Descending);
 
 		if (!$includeInactive) {
 			$qb->andWhere('l.revokedAt IS NULL')->

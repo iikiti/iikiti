@@ -42,8 +42,8 @@ class NavigationMenuItemRepository extends ObjectRepository
 		}
 
 		/** @var list<NavigationMenuItem> */
-		return $qb->orderBy('mi.position', 'ASC')->
-			addOrderBy('mi.id', 'ASC')->
+		return $qb->orderBy('mi.position', \SortDirection::Ascending)->
+			addOrderBy('mi.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 	}

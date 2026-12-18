@@ -42,8 +42,8 @@ class TaxonomyTermRepository extends ObjectRepository
 		}
 
 		/** @var list<TaxonomyTerm> */
-		return $qb->orderBy('tt.position', 'ASC')->
-			addOrderBy('tt.id', 'ASC')->
+		return $qb->orderBy('tt.position', \SortDirection::Ascending)->
+			addOrderBy('tt.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 	}

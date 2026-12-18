@@ -41,8 +41,8 @@ class PageRepository extends ObjectRepository
 			addSelect('props')->
 			where('p.site = :siteId')->
 			setParameter('siteId', $siteId)->
-			orderBy('p.position', 'ASC')->
-			addOrderBy('p.id', 'ASC')->
+			orderBy('p.position', \SortDirection::Ascending)->
+			addOrderBy('p.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 	}

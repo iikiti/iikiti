@@ -38,7 +38,7 @@ class TranslationJobRepository extends ObjectRepository
 			setParameter('sourceId', $sourceId)->
 			setParameter('targetLocale', $targetLocale)->
 			setParameter('openStatuses', TranslationJob::OPEN_STATUSES)->
-			orderBy('j.id', 'DESC')->
+			orderBy('j.id', \SortDirection::Descending)->
 			setMaxResults(1)->
 			getQuery()->
 			getOneOrNullResult();
@@ -59,8 +59,8 @@ class TranslationJobRepository extends ObjectRepository
 		$qb = $this->createQueryBuilder('j', null, ['filterBySite' => false])->
 			where('j.site = :siteId')->
 			setParameter('siteId', $siteId)->
-			orderBy('j.created_date', 'DESC')->
-			addOrderBy('j.id', 'DESC')->
+			orderBy('j.created_date', \SortDirection::Descending)->
+			addOrderBy('j.id', \SortDirection::Descending)->
 			setFirstResult(max(0, $offset))->
 			setMaxResults(max(1, min(200, $limit)));
 

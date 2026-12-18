@@ -34,7 +34,7 @@ class SearchAnalyzerLayerRepository extends ServiceEntityRepository
 		$qb = $this->createQueryBuilder('l')->
 			where('l.name = :name')->
 			setParameter('name', $analyzerName)->
-			orderBy('l.position', 'ASC');
+			orderBy('l.position', \SortDirection::Ascending);
 
 		if (null !== $indexId) {
 			$qb->andWhere('l.searchIndexId = :indexId')->

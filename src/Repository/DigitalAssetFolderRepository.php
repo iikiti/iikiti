@@ -36,8 +36,8 @@ class DigitalAssetFolderRepository extends ObjectRepository
 	{
 		/** @var list<DigitalAssetFolder> $results */
 		$results = $this->createQueryBuilder('folder')->
-			orderBy('folder.path', 'ASC')->
-			addOrderBy('folder.id', 'ASC')->
+			orderBy('folder.path', \SortDirection::Ascending)->
+			addOrderBy('folder.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 
@@ -63,8 +63,8 @@ class DigitalAssetFolderRepository extends ObjectRepository
 				'folder.id IN (SELECT mf.id FROM '.DigitalAssetFolder::class.' mf INNER JOIN mf.accessSites ms LEFT JOIN mf.accessSites ma WHERE ms.id IN (:siteIds) GROUP BY mf.id HAVING COUNT(DISTINCT ma.id) = COUNT(DISTINCT ms.id))'
 			)->
 			setParameter('siteIds', $siteIds)->
-			orderBy('folder.path', 'ASC')->
-			addOrderBy('folder.id', 'ASC')->
+			orderBy('folder.path', \SortDirection::Ascending)->
+			addOrderBy('folder.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 
@@ -85,8 +85,8 @@ class DigitalAssetFolderRepository extends ObjectRepository
 			andWhere('grantedSite.id = :siteId OR SIZE(folder.accessSites) = :zeroCount')->
 			setParameter('siteId', $site->getId())->
 			setParameter('zeroCount', 0)->
-			orderBy('folder.path', 'ASC')->
-			addOrderBy('folder.id', 'ASC')->
+			orderBy('folder.path', \SortDirection::Ascending)->
+			addOrderBy('folder.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 
@@ -102,8 +102,8 @@ class DigitalAssetFolderRepository extends ObjectRepository
 		$results = $this->createQueryBuilder('folder')->
 			andWhere('folder.parent = :parent')->
 			setParameter('parent', $parent)->
-			orderBy('folder.path', 'ASC')->
-			addOrderBy('folder.id', 'ASC')->
+			orderBy('folder.path', \SortDirection::Ascending)->
+			addOrderBy('folder.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 
@@ -124,8 +124,8 @@ class DigitalAssetFolderRepository extends ObjectRepository
 		$results = $this->createQueryBuilder('folder')->
 			andWhere('folder.path LIKE :pathPrefix')->
 			setParameter('pathPrefix', $escaped.'/%')->
-			orderBy('folder.path', 'ASC')->
-			addOrderBy('folder.id', 'ASC')->
+			orderBy('folder.path', \SortDirection::Ascending)->
+			addOrderBy('folder.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

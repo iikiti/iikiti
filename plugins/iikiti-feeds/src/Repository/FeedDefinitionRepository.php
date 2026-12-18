@@ -29,7 +29,7 @@ class FeedDefinitionRepository extends ObjectRepository
 			addSelect('p')->
 			andWhere('o.site = :siteId')->
 			setParameter('siteId', $siteId)->
-			orderBy('o.id', 'ASC')->
+			orderBy('o.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

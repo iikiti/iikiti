@@ -28,7 +28,7 @@ class WebauthnCredentialRepository extends ServiceEntityRepository
 			andWhere('c.userId = :userId')->
 			andWhere('c.revokedAt IS NULL')->
 			setParameter('userId', $userId)->
-			orderBy('c.createdAt', 'ASC')->
+			orderBy('c.createdAt', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

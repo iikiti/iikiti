@@ -622,8 +622,8 @@ final readonly class NavigationMenuResolver
 				$qb->andWhere('p.isPublished = true');
 			}
 			/** @var list<Page> $fetched */
-			$fetched = $qb->orderBy('p.position', 'ASC')->
-				addOrderBy('p.id', 'ASC')->
+			$fetched = $qb->orderBy('p.position', \SortDirection::Ascending)->
+				addOrderBy('p.id', \SortDirection::Ascending)->
 				getQuery()->
 				getResult();
 			$sitePagesCache[$renderSiteId] = $fetched;

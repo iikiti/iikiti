@@ -25,8 +25,8 @@ class ContentReleaseItemRepository extends ServiceEntityRepository
 		$items = $this->createQueryBuilder('i')->
 			where('i.releaseId = :releaseId')->
 			setParameter('releaseId', $releaseId)->
-			orderBy('i.sortOrder', 'ASC')->
-			addOrderBy('i.id', 'ASC')->
+			orderBy('i.sortOrder', \SortDirection::Ascending)->
+			addOrderBy('i.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

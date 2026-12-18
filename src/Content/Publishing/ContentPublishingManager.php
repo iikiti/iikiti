@@ -551,8 +551,8 @@ final readonly class ContentPublishingManager
 	): array {
 		$boundedLimit = max(1, min(200, $limit));
 		$qb = $this->states->createQueryBuilder('s')->
-			orderBy('s.publishAt', 'ASC')->
-			addOrderBy('s.updatedAt', 'DESC')->
+			orderBy('s.publishAt', \SortDirection::Ascending)->
+			addOrderBy('s.updatedAt', \SortDirection::Descending)->
 			setMaxResults($boundedLimit);
 
 		$effectiveSiteId = $siteId;

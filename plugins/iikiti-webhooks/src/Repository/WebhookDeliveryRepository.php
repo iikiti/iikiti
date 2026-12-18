@@ -79,8 +79,8 @@ class WebhookDeliveryRepository extends ServiceEntityRepository
 		$total = (int) $countQb->select('COUNT(d.id)')->getQuery()->getSingleScalarResult();
 
 		/** @var list<WebhookDelivery> $items */
-		$items = $qb->orderBy('d.createdAt', 'DESC')->
-			addOrderBy('d.id', 'DESC')->
+		$items = $qb->orderBy('d.createdAt', \SortDirection::Descending)->
+			addOrderBy('d.id', \SortDirection::Descending)->
 			setFirstResult(($page - 1) * $limit)->
 			setMaxResults($limit)->
 			getQuery()->

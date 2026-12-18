@@ -35,7 +35,7 @@ final readonly class DigitalAssetLicenseAlertProvider implements OpsHealthAlertP
 			andWhere('a.expiresAt <= :horizon')->
 			andWhere('a.expiredHandledAt IS NULL')->
 			setParameter('horizon', $horizon)->
-			orderBy('a.expiresAt', 'ASC')->
+			orderBy('a.expiresAt', \SortDirection::Ascending)->
 			setMaxResults(100)->
 			getQuery()->
 			getResult();

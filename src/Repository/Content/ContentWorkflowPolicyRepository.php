@@ -32,8 +32,8 @@ class ContentWorkflowPolicyRepository extends ServiceEntityRepository
 		return $this->createQueryBuilder('p')->
 			where('p.siteId = 0 OR p.siteId = :siteId')->
 			setParameter('siteId', $siteId)->
-			orderBy('p.siteId', 'ASC')->
-			addOrderBy('p.objectType', 'ASC')->
+			orderBy('p.siteId', \SortDirection::Ascending)->
+			addOrderBy('p.objectType', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 	}

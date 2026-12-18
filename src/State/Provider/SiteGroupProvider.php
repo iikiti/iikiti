@@ -54,7 +54,7 @@ readonly class SiteGroupProvider implements ProviderInterface
 		$offset = ($page - 1) * $itemsPerPage;
 
 		$qb = $this->siteGroupRepository->createQueryBuilder('g');
-		$qb->orderBy('g.id', 'ASC')->
+		$qb->orderBy('g.id', \SortDirection::Ascending)->
 			setMaxResults($itemsPerPage)->
 			setFirstResult($offset);
 

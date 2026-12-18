@@ -117,7 +117,7 @@ final class MigrateAssetStorageCommand extends Command
 				from(UploadedDigitalAsset::class, 'asset')->
 				andWhere('asset.id > :lastId')->
 				setParameter('lastId', $lastId)->
-				orderBy('asset.id', 'ASC')->
+				orderBy('asset.id', \SortDirection::Ascending)->
 				setMaxResults($batchSize)->
 				getQuery()->
 				getResult();

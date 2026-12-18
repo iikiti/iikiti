@@ -36,8 +36,8 @@ class DigitalAssetCollectionRepository extends ObjectRepository
 	{
 		/** @var list<DigitalAssetCollection> $results */
 		$results = $this->createQueryBuilder('collection')->
-			orderBy('collection.name', 'ASC')->
-			addOrderBy('collection.id', 'ASC')->
+			orderBy('collection.name', \SortDirection::Ascending)->
+			addOrderBy('collection.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 
@@ -70,8 +70,8 @@ class DigitalAssetCollectionRepository extends ObjectRepository
 			andWhere('grantedSite.id = :siteId')->
 			setParameter('siteId', $site->getId())->
 			distinct()->
-			orderBy('collection.name', 'ASC')->
-			addOrderBy('collection.id', 'ASC')->
+			orderBy('collection.name', \SortDirection::Ascending)->
+			addOrderBy('collection.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

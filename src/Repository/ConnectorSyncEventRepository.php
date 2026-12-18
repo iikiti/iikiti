@@ -76,7 +76,7 @@ class ConnectorSyncEventRepository extends ServiceEntityRepository
 		$qb = $this->createQueryBuilder('e')->
 			where('e.siteId = :siteId')->
 			setParameter('siteId', $siteId)->
-			orderBy('e.createdAt', 'DESC')->
+			orderBy('e.createdAt', \SortDirection::Descending)->
 			setMaxResults(max(1, min(200, $limit)));
 
 		if (null !== $connectorKey && '' !== $connectorKey) {

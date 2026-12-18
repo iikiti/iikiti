@@ -29,10 +29,10 @@ class DigitalAssetUsageRepository extends ServiceEntityRepository
 		$results = $this->createQueryBuilder('usage')->
 			andWhere('usage.assetId = :assetId')->
 			setParameter('assetId', $assetId)->
-			orderBy('usage.contextType', 'ASC')->
-			addOrderBy('usage.contextId', 'ASC')->
-			addOrderBy('usage.fieldPath', 'ASC')->
-			addOrderBy('usage.isDraft', 'ASC')->
+			orderBy('usage.contextType', \SortDirection::Ascending)->
+			addOrderBy('usage.contextId', \SortDirection::Ascending)->
+			addOrderBy('usage.fieldPath', \SortDirection::Ascending)->
+			addOrderBy('usage.isDraft', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

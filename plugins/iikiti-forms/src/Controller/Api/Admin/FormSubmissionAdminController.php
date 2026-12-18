@@ -81,7 +81,7 @@ final class FormSubmissionAdminController extends AppController
 		$countQb = clone $qb;
 		$total = (int) $countQb->select('COUNT(s.id)')->getQuery()->getSingleScalarResult();
 		/** @var list<FormSubmission> $rows */
-		$rows = $qb->orderBy('s.createdAt', 'DESC')->
+		$rows = $qb->orderBy('s.createdAt', \SortDirection::Descending)->
 			setMaxResults($limit)->
 			setFirstResult($offset)->
 			getQuery()->

@@ -68,9 +68,9 @@ class DigitalAssetTagRepository extends ObjectRepository
 
 		/** @var list<DigitalAssetTag> $results */
 		$results = $qb->
-			orderBy('tag.namespace', 'ASC')->
-			addOrderBy('tag.name', 'ASC')->
-			addOrderBy('tag.id', 'ASC')->
+			orderBy('tag.namespace', \SortDirection::Ascending)->
+			addOrderBy('tag.name', \SortDirection::Ascending)->
+			addOrderBy('tag.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 
@@ -93,8 +93,8 @@ class DigitalAssetTagRepository extends ObjectRepository
 		$results = $this->createQueryBuilder('tag')->
 			andWhere('tag.id IN (:ids)')->
 			setParameter('ids', $normalized)->
-			orderBy('tag.name', 'ASC')->
-			addOrderBy('tag.id', 'ASC')->
+			orderBy('tag.name', \SortDirection::Ascending)->
+			addOrderBy('tag.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

@@ -28,7 +28,7 @@ class DamEnrichmentProposalRepository extends ServiceEntityRepository
 			andWhere('p.status = :status')->
 			setParameter('assetId', (string) $assetId)->
 			setParameter('status', DamEnrichmentProposal::STATUS_PENDING)->
-			orderBy('p.createdAt', 'DESC')->
+			orderBy('p.createdAt', \SortDirection::Descending)->
 			getQuery()->
 			getResult();
 	}
@@ -41,7 +41,7 @@ class DamEnrichmentProposalRepository extends ServiceEntityRepository
 			andWhere('p.workflowInstanceId IS NOT NULL')->
 			setParameter('assetId', (string) $assetId)->
 			setParameter('status', DamEnrichmentProposal::STATUS_PENDING)->
-			orderBy('p.createdAt', 'DESC')->
+			orderBy('p.createdAt', \SortDirection::Descending)->
 			setMaxResults(1)->
 			getQuery()->
 			getOneOrNullResult();
@@ -71,7 +71,7 @@ class DamEnrichmentProposalRepository extends ServiceEntityRepository
 		$countQb = clone $qb;
 		$total = (int) $countQb->select('COUNT(p.id)')->getQuery()->getSingleScalarResult();
 
-		$items = $qb->orderBy('p.createdAt', 'DESC')->
+		$items = $qb->orderBy('p.createdAt', \SortDirection::Descending)->
 			setFirstResult(($page - 1) * $itemsPerPage)->
 			setMaxResults($itemsPerPage)->
 			getQuery()->

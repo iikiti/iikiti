@@ -38,7 +38,7 @@ final class BatchScheduleManager
 			andWhere('schedule.nextRunAt <= :now')->
 			setParameter('enabled', true)->
 			setParameter('now', $now)->
-			orderBy('schedule.nextRunAt', 'ASC')->
+			orderBy('schedule.nextRunAt', \SortDirection::Ascending)->
 			setMaxResults(max(1, min(500, $limit)))->
 			getQuery()->
 			getResult();

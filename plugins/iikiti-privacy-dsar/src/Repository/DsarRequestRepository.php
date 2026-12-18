@@ -66,7 +66,7 @@ class DsarRequestRepository extends ServiceEntityRepository
 	public function listFiltered(?int $siteId = null, ?string $status = null, ?string $requestType = null, bool $overdueOnly = false, int $limit = 100): array
 	{
 		$qb = $this->createQueryBuilder('r')->
-			orderBy('r.createdAt', 'DESC')->
+			orderBy('r.createdAt', \SortDirection::Descending)->
 			setMaxResults(max(1, min(500, $limit)));
 
 		if (null !== $siteId) {
@@ -102,7 +102,7 @@ class DsarRequestRepository extends ServiceEntityRepository
 		$qb = $this->createQueryBuilder('r')->
 			andWhere('r.subjectUserId = :uid')->
 			setParameter('uid', $userId)->
-			orderBy('r.createdAt', 'DESC')->
+			orderBy('r.createdAt', \SortDirection::Descending)->
 			setMaxResults(max(1, min(200, $limit)));
 
 		if (null !== $siteId && $siteId > 0) {

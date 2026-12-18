@@ -37,8 +37,8 @@ class NavigationMenuRepository extends ObjectRepository
 			addSelect('props')->
 			where('m.site IN (:siteIds)')->
 			setParameter('siteIds', $siteIds)->
-			orderBy('m.site', 'DESC')->
-			addOrderBy('m.id', 'ASC')->
+			orderBy('m.site', \SortDirection::Descending)->
+			addOrderBy('m.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 	}
@@ -58,8 +58,8 @@ class NavigationMenuRepository extends ObjectRepository
 			andWhere('m.site IN (:siteIds)')->
 			setParameter('slug', $slug)->
 			setParameter('siteIds', $siteIds)->
-			orderBy('m.site', 'DESC')->
-			addOrderBy('m.id', 'ASC')->
+			orderBy('m.site', \SortDirection::Descending)->
+			addOrderBy('m.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 
@@ -81,8 +81,8 @@ class NavigationMenuRepository extends ObjectRepository
 			andWhere('m.site IN (:siteIds)')->
 			setParameter('location', $location)->
 			setParameter('siteIds', $siteIds)->
-			orderBy('m.site', 'DESC')->
-			addOrderBy('m.id', 'ASC')->
+			orderBy('m.site', \SortDirection::Descending)->
+			addOrderBy('m.id', \SortDirection::Ascending)->
 			getQuery()->
 			getResult();
 

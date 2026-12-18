@@ -128,10 +128,11 @@ readonly class AuditLogProvider implements ProviderInterface
 		);
 
 		foreach ($sorts as $idx => $sort) {
+			$direction = 'DESC' === $sort['direction'] ? \SortDirection::Descending : \SortDirection::Ascending;
 			if (0 === $idx) {
-				$qb->orderBy($sort['column'], $sort['direction']);
+				$qb->orderBy($sort['column'], $direction);
 			} else {
-				$qb->addOrderBy($sort['column'], $sort['direction']);
+				$qb->addOrderBy($sort['column'], $direction);
 			}
 		}
 

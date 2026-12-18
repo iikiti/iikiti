@@ -26,7 +26,7 @@ class DigitalAssetVersionRepository extends ServiceEntityRepository
 		$results = $this->createQueryBuilder('version')->
 			andWhere('version.asset = :asset')->
 			setParameter('asset', $asset)->
-			orderBy('version.versionNumber', 'DESC')->
+			orderBy('version.versionNumber', \SortDirection::Descending)->
 			getQuery()->
 			getResult();
 

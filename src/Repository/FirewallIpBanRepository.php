@@ -42,7 +42,7 @@ class FirewallIpBanRepository extends ServiceEntityRepository
 			andWhere('b.expiresAt IS NULL OR b.expiresAt > :now')->
 			setParameter('scopes', array_map('strval', $scopes))->
 			setParameter('now', $now)->
-			orderBy('b.id', 'ASC');
+			orderBy('b.id', \SortDirection::Ascending);
 
 		return $qb->getQuery()->getResult();
 	}
@@ -88,7 +88,7 @@ class FirewallIpBanRepository extends ServiceEntityRepository
 		$offset = (max(1, $page) - 1) * $safeLimit;
 
 		$qb = $this->createQueryBuilder('b')->
-			orderBy('b.id', 'DESC')->
+			orderBy('b.id', \SortDirection::Descending)->
 			setFirstResult($offset)->
 			setMaxResults($safeLimit);
 		if (null !== $siteId) {
