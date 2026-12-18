@@ -22,7 +22,7 @@ final readonly class ImportMapping
 	 *     hierarchical?: bool,
 	 *     objectTypes?: list<string>
 	 * }> $taxonomyMappings
-	 * @param array<string, string> $columnMappings Used by flat-table drivers such as CSV.
+	 * @param array<string, string> $columnMappings used by flat-table drivers such as CSV
 	 */
 	public function __construct(
 		public array $typeMappings = [],

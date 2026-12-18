@@ -44,23 +44,23 @@ final class ImportRunRepository extends ServiceEntityRepository
 		$safeLimit = min(100, max(1, $limit));
 		$offset = ($safePage - 1) * $safeLimit;
 
-		$qb = $this->createQueryBuilder('r')
-			->where('r.siteId = :siteId')
-			->setParameter('siteId', $siteId);
+		$qb = $this->createQueryBuilder('r')->
+			where('r.siteId = :siteId')->
+			setParameter('siteId', $siteId);
 
-		$total = (int) (clone $qb)
-			->select('COUNT(r.id)')
-			->getQuery()
-			->getSingleScalarResult();
+		$total = (int) (clone $qb)->
+			select('COUNT(r.id)')->
+			getQuery()->
+			getSingleScalarResult();
 
 		/** @var list<ImportRun> $items */
-		$items = $qb
-			->orderBy('r.createdAt', 'DESC')
-			->addOrderBy('r.id', 'DESC')
-			->setFirstResult($offset)
-			->setMaxResults($safeLimit)
-			->getQuery()
-			->getResult();
+		$items = $qb->
+			orderBy('r.createdAt', 'DESC')->
+			addOrderBy('r.id', 'DESC')->
+			setFirstResult($offset)->
+			setMaxResults($safeLimit)->
+			getQuery()->
+			getResult();
 
 		return [
 			'items' => $items,
@@ -76,16 +76,16 @@ final class ImportRunRepository extends ServiceEntityRepository
 	public function findExpiredWithStaging(\DateTimeImmutable $cutoff): array
 	{
 		/** @var list<ImportRun> $rows */
-		$rows = $this->createQueryBuilder('r')
-			->where('r.stagingDir IS NOT NULL')
-			->andWhere('r.expiresAt < :cutoff')
-			->andWhere('r.status NOT IN (:active)')
-			->setParameter('cutoff', $cutoff)
-			->setParameter('active', [ImportRun::STATUS_QUEUED, ImportRun::STATUS_RUNNING])
-			->orderBy('r.expiresAt', 'ASC')
-			->setMaxResults(200)
-			->getQuery()
-			->getResult();
+		$rows = $this->createQueryBuilder('r')->
+			where('r.stagingDir IS NOT NULL')->
+			andWhere('r.expiresAt < :cutoff')->
+			andWhere('r.status NOT IN (:active)')->
+			setParameter('cutoff', $cutoff)->
+			setParameter('active', [ImportRun::STATUS_QUEUED, ImportRun::STATUS_RUNNING])->
+			orderBy('r.expiresAt', 'ASC')->
+			setMaxResults(200)->
+			getQuery()->
+			getResult();
 
 		return $rows;
 	}

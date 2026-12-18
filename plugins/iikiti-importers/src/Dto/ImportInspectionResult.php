@@ -8,10 +8,10 @@ final readonly class ImportInspectionResult
 {
 	/**
 	 * @param list<array{sourceType: string, label: string, count: int, fields: list<string>}> $sourceTypes
-	 * @param list<array{slug: string, label: string, count: int, hierarchical: bool}>           $taxonomies
-	 * @param list<array<string, mixed>>                                                         $samples
-	 * @param list<string>                                                                       $warnings
-	 * @param array<string, mixed>                                                               $metadata
+	 * @param list<array{slug: string, label: string, count: int, hierarchical: bool}>         $taxonomies
+	 * @param list<array<string, mixed>>                                                       $samples
+	 * @param list<string>                                                                     $warnings
+	 * @param array<string, mixed>                                                             $metadata
 	 */
 	public function __construct(
 		public array $sourceTypes,

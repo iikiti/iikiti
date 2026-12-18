@@ -51,11 +51,11 @@ final readonly class ImportUrlValidator
 
 		$host = UriHelper::extractNormalizedHost($parsed->toAsciiString(), stripIpv6Brackets: true, stripTrailingDot: true) ?? '';
 		if (
-			'' === $host
-			|| 'localhost' === $host
-			|| str_ends_with($host, '.localhost')
-			|| str_ends_with($host, '.local')
-			|| str_ends_with($host, '.internal')
+			'' === $host ||
+			'localhost' === $host ||
+			str_ends_with($host, '.localhost') ||
+			str_ends_with($host, '.local') ||
+			str_ends_with($host, '.internal')
 		) {
 			throw new \InvalidArgumentException('Remote import URL host is not a public host.');
 		}

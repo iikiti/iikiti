@@ -31,7 +31,7 @@ final readonly class ImportStagingService
 		$cleaned = preg_replace('/[^a-zA-Z0-9_-]/', '', $token);
 		$safeToken = is_string($cleaned) && '' !== $cleaned ? $cleaned : bin2hex(random_bytes(8));
 		$dir = sprintf('%s/%d/%s', rtrim($this->importerStagingRoot, '/'), $siteId, $safeToken);
-		$this->filesystem->mkdir($dir, 0700);
+		$this->filesystem->mkdir($dir, 0o700);
 
 		return $dir;
 	}
@@ -62,7 +62,7 @@ final readonly class ImportStagingService
 		if (!@copy($sourcePath, $targetPath)) {
 			throw new \RuntimeException('Failed to copy import source into staging directory.');
 		}
-		@chmod($targetPath, 0600);
+		@chmod($targetPath, 0o600);
 
 		$fingerprint = hash_file('sha256', $targetPath);
 		if (false === $fingerprint) {
@@ -94,7 +94,7 @@ final readonly class ImportStagingService
 			throw new \InvalidArgumentException('Unable to open ZIP archive (file may be corrupted or invalid).');
 		}
 
-		$this->filesystem->mkdir($destinationDir, 0700);
+		$this->filesystem->mkdir($destinationDir, 0o700);
 		$realDest = realpath($destinationDir);
 		if (false === $realDest) {
 			$zip->close();
@@ -120,30 +120,30 @@ final readonly class ImportStagingService
 				$attr = 0;
 				if ($zip->getExternalAttributesIndex($i, $opsys, $attr) && \ZipArchive::OPSYS_UNIX === $opsys) {
 					$unixMode = ($attr >> 16) & 0xFFFF;
-					if (($unixMode & 0170000) === 0120000) {
+					if (($unixMode & 0o170000) === 0o120000) {
 						throw new \InvalidArgumentException('ZIP archive contains disallowed symbolic links.');
 					}
 				}
 
 				if (
-					'' === $entryName
-					|| str_starts_with($entryName, '/')
-					|| str_contains($entryName, "\0")
-					|| 1 === preg_match('/^[A-Za-z]:/', $entryName)
-					|| in_array('..', explode('/', $entryName), true)
+					'' === $entryName ||
+					str_starts_with($entryName, '/') ||
+					str_contains($entryName, "\0") ||
+					1 === preg_match('/^[A-Za-z]:/', $entryName) ||
+					in_array('..', explode('/', $entryName), true)
 				) {
 					throw new \InvalidArgumentException(sprintf('ZIP archive contains unsafe entry path "%s".', $entryName));
 				}
 
 				if (str_ends_with($entryName, '/')) {
 					$dirTarget = $realDest.'/'.rtrim($entryName, '/');
-					$this->filesystem->mkdir($dirTarget, 0700);
+					$this->filesystem->mkdir($dirTarget, 0o700);
 					continue;
 				}
 
 				$targetFile = $realDest.'/'.$entryName;
 				$parentDir = dirname($targetFile);
-				$this->filesystem->mkdir($parentDir, 0700);
+				$this->filesystem->mkdir($parentDir, 0o700);
 				$realParent = realpath($parentDir);
 				if (false === $realParent || ($realParent !== $realDest && !str_starts_with($realParent, $realDest.DIRECTORY_SEPARATOR))) {
 					throw new \InvalidArgumentException(sprintf('ZIP entry "%s" escapes the extraction root.', $entryName));
@@ -176,7 +176,7 @@ final readonly class ImportStagingService
 					fclose($stream);
 					fclose($out);
 				}
-				@chmod($targetFile, 0600);
+				@chmod($targetFile, 0o600);
 			}
 		} finally {
 			$zip->close();
@@ -222,7 +222,7 @@ final readonly class ImportStagingService
 		} finally {
 			fclose($handle);
 		}
-		@chmod($path, 0600);
+		@chmod($path, 0o600);
 
 		return $descriptors;
 	}

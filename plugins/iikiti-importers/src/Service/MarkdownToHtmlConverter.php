@@ -74,10 +74,10 @@ final readonly class MarkdownToHtmlConverter
 
 			// GFM Table
 			if (
-				str_contains($line, '|')
-				&& ($i + 1) < $count
-				&& 1 === preg_match('/^\|?[\s:\-|]+\|[\s:\-|]*$/', trim($lines[$i + 1]))
-				&& str_contains($lines[$i + 1], '-')
+				str_contains($line, '|') &&
+				($i + 1) < $count &&
+				1 === preg_match('/^\|?[\s:\-|]+\|[\s:\-|]*$/', trim($lines[$i + 1])) &&
+				str_contains($lines[$i + 1], '-')
 			) {
 				$headers = $this->splitTableRow($line);
 				$i += 2;
@@ -177,17 +177,17 @@ final readonly class MarkdownToHtmlConverter
 			return true;
 		}
 		if (
-			str_contains($line, '|')
-			&& ($index + 1) < count($lines)
-			&& 1 === preg_match('/^\|?[\s:\-|]+\|[\s:\-|]*$/', trim($lines[$index + 1]))
-			&& str_contains($lines[$index + 1], '-')
+			str_contains($line, '|') &&
+			($index + 1) < count($lines) &&
+			1 === preg_match('/^\|?[\s:\-|]+\|[\s:\-|]*$/', trim($lines[$index + 1])) &&
+			str_contains($lines[$index + 1], '-')
 		) {
 			return true;
 		}
 
-		return str_starts_with(ltrim($line), '>')
-			|| 1 === preg_match('/^\s*[-*+]\s+(.+)$/', $line)
-			|| 1 === preg_match('/^\s*\d+\.\s+(.+)$/', $line);
+		return str_starts_with(ltrim($line), '>') ||
+			1 === preg_match('/^\s*[-*+]\s+(.+)$/', $line) ||
+			1 === preg_match('/^\s*\d+\.\s+(.+)$/', $line);
 	}
 
 	/** @return list<string> */

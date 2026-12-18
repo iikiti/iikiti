@@ -37,30 +37,30 @@ final class DriversTest extends TestCase
 	public function testWordPressWxrDriverInspectsAndStreamsRecordsWithDependencies(): void
 	{
 		$wxr = <<<'XML'
-<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"
-	xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"
-	xmlns:content="http://purl.org/rss/1.0/modules/content/"
-	xmlns:wp="http://wordpress.org/export/1.2/">
-<channel>
-	<wp:category>
-		<wp:category_nicename>news</wp:category_nicename>
-		<wp:cat_name><![CDATA[News]]></wp:cat_name>
-	</wp:category>
-	<item>
-		<title>Hello WP</title>
-		<link>https://old.example.com/2025/hello-wp/</link>
-		<content:encoded><![CDATA[<p>Welcome to WordPress.</p>]]></content:encoded>
-		<wp:post_id>10</wp:post_id>
-		<wp:post_name>hello-wp</wp:post_name>
-		<wp:status>publish</wp:status>
-		<wp:post_type>post</wp:post_type>
-		<wp:post_parent>0</wp:post_parent>
-		<category domain="category" nicename="news"><![CDATA[News]]></category>
-	</item>
-</channel>
-</rss>
-XML;
+			<?xml version="1.0" encoding="UTF-8"?>
+			<rss version="2.0"
+				xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"
+				xmlns:content="http://purl.org/rss/1.0/modules/content/"
+				xmlns:wp="http://wordpress.org/export/1.2/">
+			<channel>
+				<wp:category>
+					<wp:category_nicename>news</wp:category_nicename>
+					<wp:cat_name><![CDATA[News]]></wp:cat_name>
+				</wp:category>
+				<item>
+					<title>Hello WP</title>
+					<link>https://old.example.com/2025/hello-wp/</link>
+					<content:encoded><![CDATA[<p>Welcome to WordPress.</p>]]></content:encoded>
+					<wp:post_id>10</wp:post_id>
+					<wp:post_name>hello-wp</wp:post_name>
+					<wp:status>publish</wp:status>
+					<wp:post_type>post</wp:post_type>
+					<wp:post_parent>0</wp:post_parent>
+					<category domain="category" nicename="news"><![CDATA[News]]></category>
+				</item>
+			</channel>
+			</rss>
+			XML;
 		$path = $this->tmpDir.'/export.xml';
 		file_put_contents($path, $wxr);
 
@@ -86,32 +86,32 @@ XML;
 	public function testWordPressWxrHandlesEmptyDraftSlugAndBreaksParentCycles(): void
 	{
 		$wxr = <<<'XML'
-<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"
-	xmlns:content="http://purl.org/rss/1.0/modules/content/"
-	xmlns:wp="http://wordpress.org/export/1.2/">
-<channel>
-	<item>
-		<title>Draft One</title>
-		<content:encoded><![CDATA[<p>One</p>]]></content:encoded>
-		<wp:post_id>1</wp:post_id>
-		<wp:post_name></wp:post_name>
-		<wp:status>draft</wp:status>
-		<wp:post_type>page</wp:post_type>
-		<wp:post_parent>2</wp:post_parent>
-	</item>
-	<item>
-		<title>Draft Two</title>
-		<content:encoded><![CDATA[<p>Two</p>]]></content:encoded>
-		<wp:post_id>2</wp:post_id>
-		<wp:post_name></wp:post_name>
-		<wp:status>draft</wp:status>
-		<wp:post_type>page</wp:post_type>
-		<wp:post_parent>1</wp:post_parent>
-	</item>
-</channel>
-</rss>
-XML;
+			<?xml version="1.0" encoding="UTF-8"?>
+			<rss version="2.0"
+				xmlns:content="http://purl.org/rss/1.0/modules/content/"
+				xmlns:wp="http://wordpress.org/export/1.2/">
+			<channel>
+				<item>
+					<title>Draft One</title>
+					<content:encoded><![CDATA[<p>One</p>]]></content:encoded>
+					<wp:post_id>1</wp:post_id>
+					<wp:post_name></wp:post_name>
+					<wp:status>draft</wp:status>
+					<wp:post_type>page</wp:post_type>
+					<wp:post_parent>2</wp:post_parent>
+				</item>
+				<item>
+					<title>Draft Two</title>
+					<content:encoded><![CDATA[<p>Two</p>]]></content:encoded>
+					<wp:post_id>2</wp:post_id>
+					<wp:post_name></wp:post_name>
+					<wp:status>draft</wp:status>
+					<wp:post_type>page</wp:post_type>
+					<wp:post_parent>1</wp:post_parent>
+				</item>
+			</channel>
+			</rss>
+			XML;
 		$path = $this->tmpDir.'/cycle.xml';
 		file_put_contents($path, $wxr);
 

@@ -45,7 +45,7 @@ final class ConvertersTest extends TestCase
 	public function testSingleTextModeAndGutenbergStrippingAndXssSanitization(): void
 	{
 		$blocksConverter = new HtmlToBlocksConverter(new BlockTreeSanitizer(new RichTextSanitizer()));
-		$html = "<!-- wp:paragraph --><p>Safe</p><!-- /wp:paragraph --><script>alert(1)</script><img src=\"javascript:alert(1)\">";
+		$html = '<!-- wp:paragraph --><p>Safe</p><!-- /wp:paragraph --><script>alert(1)</script><img src="javascript:alert(1)">';
 
 		$tree = $blocksConverter->convert($html, ImportOptions::BODY_MODE_SINGLE_TEXT);
 		self::assertCount(1, $tree['main']);

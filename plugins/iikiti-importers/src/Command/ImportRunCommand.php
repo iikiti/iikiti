@@ -57,19 +57,19 @@ final class ImportRunCommand extends Command
 	#[\Override]
 	protected function configure(): void
 	{
-		$this
-			->addArgument('driver', InputArgument::REQUIRED, 'Importer driver key (e.g. wordpress_wxr, drupal, markdown, csv)')
-			->addOption('site', null, InputOption::VALUE_REQUIRED, 'Target site ID')
-			->addOption('actor', null, InputOption::VALUE_REQUIRED, 'Acting administrator user ID or username (required)')
-			->addOption('source', null, InputOption::VALUE_REQUIRED, 'Source file path or HTTPS remote URL')
-			->addOption('endpoint', null, InputOption::VALUE_REQUIRED, 'Drupal JSON:API endpoint path', '/jsonapi/node/article')
-			->addOption('mapping', null, InputOption::VALUE_REQUIRED, 'Path to JSON mapping configuration file')
-			->addOption('dry-run', null, InputOption::VALUE_NONE, 'Run preview without writing any CMS content')
-			->addOption('body-mode', null, InputOption::VALUE_REQUIRED, 'blocks|single_text', ImportOptions::BODY_MODE_BLOCKS)
-			->addOption('download-media', null, InputOption::VALUE_NONE, 'Allow SSRF-safe remote HTTPS media downloads')
-			->addOption('create-redirects', null, InputOption::VALUE_NONE, 'Generate 301 redirects for legacy URLs')
-			->addOption('conflict', null, InputOption::VALUE_REQUIRED, 'create|upsert', ImportOptions::CONFLICT_UPSERT)
-			->addOption('auth-bearer-env', null, InputOption::VALUE_REQUIRED, 'Environment variable name holding Bearer token for remote pulls');
+		$this->
+			addArgument('driver', InputArgument::REQUIRED, 'Importer driver key (e.g. wordpress_wxr, drupal, markdown, csv)')->
+			addOption('site', null, InputOption::VALUE_REQUIRED, 'Target site ID')->
+			addOption('actor', null, InputOption::VALUE_REQUIRED, 'Acting administrator user ID or username (required)')->
+			addOption('source', null, InputOption::VALUE_REQUIRED, 'Source file path or HTTPS remote URL')->
+			addOption('endpoint', null, InputOption::VALUE_REQUIRED, 'Drupal JSON:API endpoint path', '/jsonapi/node/article')->
+			addOption('mapping', null, InputOption::VALUE_REQUIRED, 'Path to JSON mapping configuration file')->
+			addOption('dry-run', null, InputOption::VALUE_NONE, 'Run preview without writing any CMS content')->
+			addOption('body-mode', null, InputOption::VALUE_REQUIRED, 'blocks|single_text', ImportOptions::BODY_MODE_BLOCKS)->
+			addOption('download-media', null, InputOption::VALUE_NONE, 'Allow SSRF-safe remote HTTPS media downloads')->
+			addOption('create-redirects', null, InputOption::VALUE_NONE, 'Generate 301 redirects for legacy URLs')->
+			addOption('conflict', null, InputOption::VALUE_REQUIRED, 'create|upsert', ImportOptions::CONFLICT_UPSERT)->
+			addOption('auth-bearer-env', null, InputOption::VALUE_REQUIRED, 'Environment variable name holding Bearer token for remote pulls');
 	}
 
 	#[\Override]
