@@ -1,0 +1,34 @@
+{
+    "name": "Editorial Comments",
+    "slug": "iikiti-editorial-comments",
+    "namespace": "iikiti\\Extension\\EditorialComments",
+    "bundle_class": "iikiti\\Extension\\EditorialComments\\EditorialCommentsBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "default_on",
+    "scope": "site",
+    "primary_category": "content.collaboration",
+    "secondary_categories": [
+        "content.governance",
+        "editorial.workflow"
+    ],
+    "edition": "standard",
+    "description": "Private, block-anchored editorial review threads with @mentions, resolve/reopen states, configurable pre-publish gating, and WorkflowTaskSynchronizer integration during in_review.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": true
+    },
+    "admin_ui": {
+        "entry": "dist/admin.js"
+    },
+    "editor_ui": {
+        "entry": "/admin-plugins/iikiti-editorial-comments/dist/editor.js"
+    }
+}

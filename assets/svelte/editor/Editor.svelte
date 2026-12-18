@@ -17,12 +17,12 @@
 	import { loader } from '$framework/loader.js';
 	import { registerAction } from '$framework/tour.js';
 	import { registerCoreSidebar } from './coreSidebar.js';
-	import { setActiveSection } from './extensions.js';
+	import { setActiveSection, setSidebarMode, getSidebarPanel } from './extensions.js';
 	import { registerCoreBlockActions, handleDeleteKey } from './coreBlockActions.js';
 	import { installToolbarApi } from './toolbarActions.js';
 	import { installPrePublishApi } from './prePublishHooks.js';
 	import { installDocumentApi } from './state';
-	import { connectCollab, disconnectCollab, leaveCollabRoom, retryRoomConnection, takeoverEditorLock, lockState, isEditorReadOnly } from './collab.js';
+	import { connectCollab, disconnectCollab, leaveCollabRoom, retryRoomConnection, takeoverEditorLock, lockState, isEditorReadOnly, installCollabApi } from './collab.js';
 
 	export interface Props {
 		config: Record<string, unknown>;
@@ -168,6 +168,7 @@
 		installToolbarApi();
 		installPrePublishApi();
 		installDocumentApi();
+		installCollabApi();
 
 		// Delete removes the selected block (see coreBlockActions.handleDeleteKey).
 		window.addEventListener('keydown', handleDeleteKey);
@@ -212,6 +213,11 @@
 
 		await loadPluginEditorUis();
 		if (destroyed) return;
+
+		const requestedPanel = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('panel') : null;
+		if (requestedPanel && (['settings', 'history', 'publishing'].includes(requestedPanel) || getSidebarPanel(requestedPanel))) {
+			setSidebarMode(requestedPanel);
+		}
 
 		window.addEventListener('pagehide', handlePageHide);
 

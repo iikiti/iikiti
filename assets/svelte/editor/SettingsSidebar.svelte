@@ -12,6 +12,9 @@
 		activeSectionId,
 		setActiveSection,
 		sidebarMode,
+		setSidebarMode,
+		getSidebarPanel,
+		sidebarPanelsVersion,
 		activeSettingsSectionId,
 		setActiveSettingsSection,
 		getSettingsSections,
@@ -149,6 +152,12 @@
 	const isSettingsMode = $derived($sidebarMode === 'settings');
 	const isHistoryMode = $derived($sidebarMode === 'history');
 	const isPublishingMode = $derived($sidebarMode === 'publishing');
+	const activeCustomPanel = $derived.by(() => {
+		void $sidebarPanelsVersion;
+		return !isSettingsMode && !isHistoryMode && !isPublishingMode && $sidebarMode !== 'blocks'
+			? getSidebarPanel($sidebarMode)
+			: null;
+	});
 	const activeContext = $derived(isSettingsMode ? settingsCtx : ctx);
 
 	const sections = $derived.by(() => {
@@ -318,19 +327,33 @@
 
 <div class="iikiti-settings iikiti-settings--{side}" data-tour="editor.settings">
 	<div class="iikiti-settings__header">
-		<span class="iikiti-settings__title">
-			{isPublishingMode ? 'Publishing & Workflow' : isHistoryMode ? 'Revision History' : isSettingsMode ? settingsContext.label : node ? (ctx?.schema?.label ?? node.type) : 'Settings'}
-		</span>
-		<button
-			type="button"
-			class="iikiti-settings__flip"
-			title="Dock sidebar on another side (currently {side})"
-			aria-label="Flip sidebar"
-			onclick={() => onFlip?.()}
-		>⇄ {side}</button>
+		<h2 class="iikiti-settings__title">
+			{activeCustomPanel ? activeCustomPanel.label : isPublishingMode ? 'Publishing & Workflow' : isHistoryMode ? 'Revision History' : isSettingsMode ? settingsContext.label : node ? (ctx?.schema?.label ?? node.type) : 'Settings'}
+		</h2>
+		<div class="iikiti-settings__header-actions">
+			{#if activeCustomPanel}
+				<button
+					type="button"
+					class="iikiti-settings__flip"
+					title="Close panel"
+					aria-label="Close panel"
+					onclick={() => setSidebarMode('blocks')}
+				>×</button>
+			{/if}
+			<button
+				type="button"
+				class="iikiti-settings__flip"
+				title="Dock sidebar on another side (currently {side})"
+				aria-label="Flip sidebar"
+				onclick={() => onFlip?.()}
+			>⇄ {side}</button>
+		</div>
 	</div>
 
-	{#if isPublishingMode}
+	{#if activeCustomPanel}
+		{@const PanelComponent = activeCustomPanel.component}
+		<PanelComponent {config} onClose={() => setSidebarMode('blocks')} />
+	{:else if isPublishingMode}
 		<PublishingPanel />
 	{:else if isHistoryMode}
 		<RevisionsPanel />

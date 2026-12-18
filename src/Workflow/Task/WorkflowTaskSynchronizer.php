@@ -58,13 +58,27 @@ final class WorkflowTaskSynchronizer
 
 		$created = 0;
 		foreach ($result->transitions as $transition) {
+			$isBackward = in_array($transition->metadata['navigation'] ?? 'forward', ['back', 'abort', 'cancel'], true);
 			foreach (array_count_values($transition->from) as $place => $tokenCount) {
+				// Clean up supplemental tasks attached to this place before checking
+				// whether the place itself owns a primary human task.
+				foreach ($tasks as $task) {
+					if ($task->getParentPlaceKey() !== $place || !in_array($task->getStatus(), ['open', 'claimed'], true)) {
+						continue;
+					}
+					if ($isBackward) {
+						$task->cancel();
+					} else {
+						$task->complete();
+					}
+				}
+
 				if (!$this->isHumanTask($graph, $place)) {
 					continue;
 				}
 				$remaining = $tokenCount;
 				foreach ($tasks as $task) {
-					if ($task->getPlaceKey() !== $place || !in_array($task->getStatus(), ['open', 'claimed'], true)) {
+					if ($task->getPlaceKey() !== $place || $task->isSupplemental() || !in_array($task->getStatus(), ['open', 'claimed'], true)) {
 						continue;
 					}
 					$task->complete();
@@ -93,6 +107,127 @@ final class WorkflowTaskSynchronizer
 		}
 
 		return $created;
+	}
+
+	/**
+	 * Creates or returns an idempotent user-assigned supplemental task tied to an
+	 * active parent place (e.g., an editorial review @mention during `in_review`).
+	 */
+	public function syncSupplementalTask(
+		WorkflowInstance $instance,
+		string $parentPlaceKey,
+		string $taskPlaceKey,
+		string $sourceKey,
+		User $assignee,
+		string $label,
+	): WorkflowTask {
+		if ('active' !== $instance->getExecutionState()) {
+			throw new \LogicException('Supplemental workflow tasks can only be synced for active workflow instances.');
+		}
+		if (($instance->getMarking()[$parentPlaceKey] ?? 0) <= 0) {
+			throw new \LogicException(sprintf('Workflow instance is not currently in parent place "%s".', $parentPlaceKey));
+		}
+		$site = $instance->getSite();
+		if (null !== $site && !$this->accessPolicy->isGlobalAdmin($assignee) && !$assignee->registeredToSite($site->getId())) {
+			throw new \InvalidArgumentException('Workflow task user is not registered to the workflow site.');
+		}
+
+		$repository = $this->entityManager->getRepository(WorkflowTask::class);
+		$existing = $repository->findOneBy([
+			'instance' => $instance,
+			'sourceKey' => $sourceKey,
+			'status' => ['open', 'claimed'],
+		]);
+		if ($existing instanceof WorkflowTask) {
+			return $existing;
+		}
+
+		$existingPlaceTasks = $repository->findBy([
+			'instance' => $instance,
+			'placeKey' => $taskPlaceKey,
+		]);
+		$nextTokenIndex = 0;
+		foreach ($existingPlaceTasks as $placeTask) {
+			$nextTokenIndex = max($nextTokenIndex, $placeTask->getTokenIndex() + 1);
+		}
+
+		$task = new WorkflowTask(
+			$instance,
+			$taskPlaceKey,
+			$nextTokenIndex,
+			$label,
+			$site,
+			$assignee,
+			null,
+			$parentPlaceKey,
+			$sourceKey,
+		);
+
+		$instanceId = $instance->getId();
+		$assigneeId = $assignee->getId();
+		if (null !== $instanceId && null !== $assigneeId) {
+			// Use DBAL INSERT ... ON CONFLICT DO NOTHING so concurrent duplicates
+			// never trigger an ORM flush() exception that permanently closes the EntityManager.
+			$conn = $this->entityManager->getConnection();
+			$now = new \DateTimeImmutable()->format('Y-m-d H:i:s');
+			$conn->executeStatement(
+				"INSERT INTO workflow_tasks (instance_id, site_id, place_key, parent_place_key, source_key, token_index, assignee_user_id, assignee_role_id, claimed_by_user_id, status, label, lock_version, created_at, updated_at)
+				 VALUES (:instanceId, :siteId, :placeKey, :parentPlaceKey, :sourceKey, :tokenIndex, :assigneeUserId, NULL, NULL, 'open', :label, 1, :now, :now)
+				 ON CONFLICT (instance_id, source_key) WHERE source_key IS NOT NULL AND status IN ('open', 'claimed') DO NOTHING",
+				[
+					'instanceId' => (int) $instanceId,
+					'siteId' => null !== $site && null !== $site->getId() ? (int) $site->getId() : null,
+					'placeKey' => $taskPlaceKey,
+					'parentPlaceKey' => $parentPlaceKey,
+					'sourceKey' => $sourceKey,
+					'tokenIndex' => $nextTokenIndex,
+					'assigneeUserId' => (int) $assigneeId,
+					'label' => $task->getLabel(),
+					'now' => $now,
+				],
+			);
+
+			$synced = $repository->findOneBy([
+				'instance' => $instance,
+				'sourceKey' => $sourceKey,
+				'status' => ['open', 'claimed'],
+			]);
+			if ($synced instanceof WorkflowTask) {
+				return $synced;
+			}
+		}
+
+		// Unit-test path for unpersisted in-memory instances without DB IDs.
+		$this->entityManager->persist($task);
+		$this->entityManager->flush();
+
+		return $task;
+	}
+
+	/**
+	 * Marks all open/claimed supplemental tasks on an instance matching the given
+	 * source key prefix as completed.
+	 */
+	public function completeSupplementalTasksByPrefix(WorkflowInstance $instance, string $sourceKeyPrefix): int
+	{
+		if ('' === $sourceKeyPrefix) {
+			return 0;
+		}
+		$tasks = $this->entityManager->getRepository(WorkflowTask::class)->findBy([
+			'instance' => $instance,
+			'status' => ['open', 'claimed'],
+		]);
+		$completed = 0;
+		foreach ($tasks as $task) {
+			$sourceKey = $task->getSourceKey();
+			if (null === $sourceKey || !str_starts_with($sourceKey, $sourceKeyPrefix)) {
+				continue;
+			}
+			$task->complete();
+			++$completed;
+		}
+
+		return $completed;
 	}
 
 	private function graph(WorkflowInstance $instance): WorkflowGraph

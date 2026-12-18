@@ -224,5 +224,15 @@
 		"entry": "./plugins/iikiti-customer-portal/assets/portal/index.ts",
 		"outputPath": "plugins/iikiti-customer-portal/public/dist",
 		"filename": "portal.js"
+	},
+	{
+		"entry": "./plugins/iikiti-editorial-comments/assets/editor/index.js",
+		"outputPath": "plugins/iikiti-editorial-comments/public/dist",
+		"filename": "editor.js"
+	},
+	{
+		"entry": "./plugins/iikiti-editorial-comments/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-editorial-comments/public/dist",
+		"filename": "admin.js"
 	}
 ]

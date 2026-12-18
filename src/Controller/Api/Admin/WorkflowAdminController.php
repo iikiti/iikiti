@@ -31,6 +31,10 @@ use iikiti\CMS\Workflow\Runtime\WorkflowFormValidator;
 use iikiti\CMS\Workflow\Runtime\WorkflowInstanceManager;
 use iikiti\CMS\Workflow\Subject\WorkflowSubjectResolverRegistry;
 use iikiti\CMS\Workflow\Task\WorkflowTaskAssignmentRegistry;
+use iikiti\CMS\Workflow\Task\WorkflowTaskMetadataContributorInterface;
+use Psr\Container\ContainerInterface;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -40,6 +44,18 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api/admin/workflows', name: 'api_admin_workflows_')]
 final class WorkflowAdminController extends AppController
 {
+	/**
+	 * @param iterable<WorkflowTaskMetadataContributorInterface> $taskMetadataContributors
+	 */
+	public function __construct(
+		Security $security,
+		ContainerInterface $container,
+		#[AutowireIterator('iikiti.workflow.task_metadata_contributor')]
+		private readonly iterable $taskMetadataContributors = [],
+	) {
+		parent::__construct($security, $container);
+	}
+
 	#[Route('/sites', name: 'sites', methods: ['GET'])]
 	public function sites(SiteRepository $sites, WorkflowAccessPolicy $accessPolicy): JsonResponse
 	{
@@ -427,16 +443,19 @@ final class WorkflowAdminController extends AppController
 		try {
 			$site = $this->operationSite($request, $sites, $user, $accessPolicy);
 			$tasks = $instances->getInbox($user, $site, $request->query->getInt('limit', 100));
+			$metadataByTaskId = $this->collectTaskMetadata($tasks, $user);
 
-			return $this->json(['tasks' => array_map(function (WorkflowTask $task) use ($instances, $user, $graphs, $subjectResolver, $digitalAssets): array {
+			return $this->json(['tasks' => array_map(function (WorkflowTask $task) use ($instances, $user, $graphs, $subjectResolver, $digitalAssets, $metadataByTaskId): array {
 				$graph = $graphs->compile($task->getInstance()->getDefinitionVersion()->getGraph());
 				$enabled = $instances->getEnabledTransitionsByPlace($task->getInstance(), $user);
+				$taskId = $task->getId();
 
 				return $this->serializeTask(
 					$task,
 					$graph->placeMetadata($task->getPlaceKey())['form'] ?? null,
 					$enabled[$task->getPlaceKey()] ?? [],
 					$this->subjectSummary($task->getInstance(), $subjectResolver, $digitalAssets),
+					null !== $taskId ? ($metadataByTaskId[(int) $taskId] ?? []) : [],
 				);
 			}, $tasks), 'siteId' => $site?->getId()]);
 		} catch (AccessDeniedHttpException $exception) {
@@ -621,9 +640,19 @@ final class WorkflowAdminController extends AppController
 			'lastError' => $instance->getLastError(),
 			'enabledTransitions' => $manager->getEnabledTransitions($instance, $user),
 		];
-		$data['tasks'] = array_map(function (WorkflowTask $task) use ($graph, $enabledByPlace, $subjectSummary): array {
-			return $this->serializeTask($task, $graph->placeMetadata($task->getPlaceKey())['form'] ?? null, $enabledByPlace[$task->getPlaceKey()] ?? [], $subjectSummary);
-		}, $manager->getTasksForInstance($instance, $user));
+		$instanceTasks = $manager->getTasksForInstance($instance, $user);
+		$metadataByTaskId = $this->collectTaskMetadata($instanceTasks, $user);
+		$data['tasks'] = array_map(function (WorkflowTask $task) use ($graph, $enabledByPlace, $subjectSummary, $metadataByTaskId): array {
+			$taskId = $task->getId();
+
+			return $this->serializeTask(
+				$task,
+				$graph->placeMetadata($task->getPlaceKey())['form'] ?? null,
+				$enabledByPlace[$task->getPlaceKey()] ?? [],
+				$subjectSummary,
+				null !== $taskId ? ($metadataByTaskId[(int) $taskId] ?? []) : [],
+			);
+		}, $instanceTasks);
 		$data['events'] = array_map($this->serializeEvent(...), $entityManager->getRepository(WorkflowInstanceEvent::class)->findBy(['instance' => $instance], ['createdAt' => 'ASC']));
 
 		return $data;
@@ -633,15 +662,18 @@ final class WorkflowAdminController extends AppController
 	 * @param array<string,mixed>|null $form
 	 * @param list<string>             $enabledTransitions
 	 * @param array<string,mixed>|null $subjectSummary
+	 * @param array<string,mixed>      $metadata
 	 *
 	 * @return array<string,mixed>
 	 */
-	private function serializeTask(WorkflowTask $task, ?array $form = null, array $enabledTransitions = [], ?array $subjectSummary = null): array
+	private function serializeTask(WorkflowTask $task, ?array $form = null, array $enabledTransitions = [], ?array $subjectSummary = null, array $metadata = []): array
 	{
 		$data = [
 			'id' => $task->getId(),
 			'instanceId' => $task->getInstance()->getId(),
 			'place' => $task->getPlaceKey(),
+			'parentPlace' => $task->getParentPlaceKey(),
+			'sourceKey' => $task->getSourceKey(),
 			'label' => $task->getLabel(),
 			'siteId' => $task->getSite()?->getId(),
 			'assigneeUserId' => $task->getAssigneeUser()?->getId(),
@@ -654,8 +686,35 @@ final class WorkflowAdminController extends AppController
 		if (null !== $subjectSummary) {
 			$data['subjectSummary'] = $subjectSummary;
 		}
+		if ([] !== $metadata) {
+			$data['metadata'] = $metadata;
+		}
 
 		return $data;
+	}
+
+	/**
+	 * @param list<WorkflowTask> $tasks
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function collectTaskMetadata(array $tasks, User $actor): array
+	{
+		if ([] === $tasks) {
+			return [];
+		}
+		$merged = [];
+		foreach ($this->taskMetadataContributors as $contributor) {
+			$contributed = $contributor->contribute($tasks, $actor);
+			foreach ($contributed as $taskId => $meta) {
+				if ([] === $meta) {
+					continue;
+				}
+				$merged[$taskId] = array_merge($merged[$taskId] ?? [], $meta);
+			}
+		}
+
+		return $merged;
 	}
 
 	/** @return array<string,mixed>|null */

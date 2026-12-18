@@ -32,5 +32,10 @@
 			"@iikiti/admin": ["assets/svelte/shared/components/index.ts"],
 			"@iikiti/admin/*": ["assets/svelte/shared/components/*"]
 		}
-	}
+	},
+	"contentMappers": [
+		{
+			"package": "@sveltejs/ts-content-mapper"
+		}
+	]
 }

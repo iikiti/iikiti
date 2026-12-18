@@ -14,6 +14,7 @@
 	import type { BlockNode } from './state';
 	import BlockContent from './BlockContent.svelte';
 	import { collabPeers } from './collab.js';
+	import { blockBadgesVersion, resolveBlockBadges } from './extensions.js';
 	import { blockRootClass, customCssStyleText, hasResponsiveOverrides, responsiveStyleText, styleTargetSelector, styleText } from './styleValues.js';
 
 	let {
@@ -44,6 +45,10 @@
 	let lastPointerY = 0;
 	const isSelected = $derived(!readonly && $selected === node.id);
 	const peersOnBlock = $derived($collabPeers.filter((p) => p.blockId === node.id));
+	const customBadges = $derived.by(() => {
+		void $blockBadgesVersion;
+		return resolveBlockBadges(node);
+	});
 	const primaryPeerColor = $derived(
 		peersOnBlock.length > 0 && /^#[0-9a-f]{6}$/i.test(peersOnBlock[0].color || '')
 			? peersOnBlock[0].color
@@ -180,6 +185,24 @@
 
 {#if readonly}
 	<div bind:this={blockElement} class="iikiti-block-preview iikiti-block-preview--readonly" data-block-node data-block-readonly data-block-id={node.id} data-block-type={node.type}>
+		{#if customBadges.length > 0}
+			<div class="iikiti-block-custom-badges">
+				{#each customBadges as badge (badge.id)}
+					<button
+						type="button"
+						class="iikiti-block-custom-badge"
+						class:iikiti-block-custom-badge--warning={badge.tone === 'warning'}
+						title={badge.title ?? badge.label}
+						aria-label={badge.title ?? badge.label}
+						onclick={(event) => {
+							event.stopPropagation();
+							event.preventDefault();
+							badge.onClick?.(node);
+						}}
+					>{badge.label}</button>
+				{/each}
+			</div>
+		{/if}
 		<div class="iikiti-block-preview__content" data-style-target={node.id} style={baseStyle || undefined}>
 			<BlockContent {node} {regionId} {readonly} parentId={node.id} {widgetClass} {elementId} targetStyle={inlineStyle} />
 		</div>
@@ -210,6 +233,24 @@
 			}
 		}}
 	>
+		{#if customBadges.length > 0}
+			<div class="iikiti-block-custom-badges">
+				{#each customBadges as badge (badge.id)}
+					<button
+						type="button"
+						class="iikiti-block-custom-badge"
+						class:iikiti-block-custom-badge--warning={badge.tone === 'warning'}
+						title={badge.title ?? badge.label}
+						aria-label={badge.title ?? badge.label}
+						onclick={(event) => {
+							event.stopPropagation();
+							event.preventDefault();
+							badge.onClick?.(node);
+						}}
+					>{badge.label}</button>
+				{/each}
+			</div>
+		{/if}
 		{#if peersOnBlock.length > 0}
 			<div class="iikiti-block-peer-badges" aria-hidden="true">
 				{#each peersOnBlock.slice(0, 3) as peer (`${peer.userId}`)}
@@ -232,6 +273,37 @@
 
 <style>
 	.iikiti-block-preview[data-block-node] { position: relative; }
+	.iikiti-block-custom-badges {
+		position: absolute;
+		top: 4px;
+		left: 6px;
+		z-index: var(--iikiti-z-editor-controls);
+		display: inline-flex;
+		gap: 4px;
+		pointer-events: auto;
+	}
+	.iikiti-block-custom-badge {
+		min-height: 24px;
+		padding: 2px 8px;
+		border: 1px solid color-mix(in srgb, #1d4ed8 35%, transparent);
+		border-radius: 999px;
+		background: #1d4ed8;
+		color: #fff;
+		font-size: 0.72rem;
+		font-weight: 600;
+		line-height: 1.3;
+		white-space: nowrap;
+		cursor: pointer;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+	}
+	.iikiti-block-custom-badge--warning {
+		background: #b45309;
+		border-color: color-mix(in srgb, #b45309 45%, transparent);
+	}
+	.iikiti-block-custom-badge:focus-visible {
+		outline: 2px solid var(--ik-accent, #2563eb);
+		outline-offset: 2px;
+	}
 	.iikiti-block-peer-badges {
 		position: absolute;
 		top: -10px;

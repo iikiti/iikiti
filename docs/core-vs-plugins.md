@@ -52,6 +52,7 @@ Monorepo plugins share root `composer.json` PSR-4 autoloading and `package.json`
 | `iikiti-redirects` | `default_on` | `site` | Site-scoped URL redirect registry (`301`/`302`/`410`, exact/prefix/regex), automatic 301 creation on Page path changes, bounded 404 monitor, Admin UI, and CLI. |
 | `iikiti-webhooks` | `default_on` | `site` | Site-scoped Standard Webhooks HMAC-SHA256 signed outbound webhooks, encrypted `SecretsApi` dual-secret rotation, Messenger backoff/circuit breaker, delivery history & dead-letter replay UI, and CLI. |
 | `iikiti-telemetry` | `opt_in` | `application` | Production OpenTelemetry (OTLP) metrics export (Fiber, Business API, WAF, Response Composition, Cache, Messenger) plus opt-in periodic anonymous product telemetry and Plugin Telemetry API. |
+| `iikiti-editorial-comments` | `default_on` | `site` | Private block-anchored editorial review threads, `@mentions`, resolve/reopen states, pre-publish gating, and supplemental `WorkflowTaskSynchronizer` review tasks. |
 
 *(Additional subsystems such as Asset Minification, WAF/Firewall, MCP API Server, and Search Engines follow the same pattern in dedicated roadmap phases.)*
 

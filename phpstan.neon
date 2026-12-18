@@ -19,6 +19,8 @@ parameters:
 		- plugins/iikiti-dam-enrichment/src
 		- plugins/iikiti-redirects/src
 		- plugins/iikiti-content-health/src
+		- plugins/iikiti-editorial-comments/src
+		- plugins/iikiti-editorial-comments/migrations
 		- plugins/iikiti-webhooks/src
 		- plugins/iikiti-ai-authoring/src
 		- plugins/iikiti-telemetry/src

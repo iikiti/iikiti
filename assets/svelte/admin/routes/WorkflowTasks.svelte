@@ -46,6 +46,13 @@ import type { ApiClient } from '$lib/api';
 		form: { fields: WorkflowFormField[] } | null;
 		enabledTransitions: string[];
 		subjectSummary?: SubjectSummary | null;
+		metadata?: {
+			editorialComments?: {
+				openThreads: number;
+				blockCount?: number;
+			};
+			[key: string]: unknown;
+		};
 	}
 
 	interface WorkflowInstance {
@@ -209,8 +216,8 @@ import type { ApiClient } from '$lib/api';
 				{:else}
 					<ul class="divide-y divide-border">
 						{#each tasks as task (task.id)}
-							<li class="flex items-center justify-between gap-3 p-4">
-								<button class="min-w-0 text-left" onclick={() => void openInstance(task.instanceId)}>
+							<li class="flex items-center justify-between gap-3 p-4 {selectedInstance?.id === task.instanceId ? 'bg-accent/5' : ''}">
+								<button type="button" class="min-w-0 text-left" aria-current={selectedInstance?.id === task.instanceId ? 'true' : undefined} onclick={() => void openInstance(task.instanceId)}>
 									<span class="block truncate font-medium text-text">{task.label}</span>
 									{#if task.subjectSummary}
 										<span class="mt-0.5 block truncate text-xs text-accent">
@@ -219,6 +226,11 @@ import type { ApiClient } from '$lib/api';
 										</span>
 									{/if}
 									<span class="mt-1 block text-xs text-text-muted">{task.place} · instance {task.instanceId} · {task.status}{task.assigneeRoleKey ? ` · ${task.assigneeRoleKey}` : ''}</span>
+									{#if (task.metadata?.editorialComments?.openThreads ?? 0) > 0}
+										<span class="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning">
+											{task.metadata?.editorialComments?.openThreads} open comment{task.metadata?.editorialComments?.openThreads === 1 ? '' : 's'}
+										</span>
+									{/if}
 								</button>
 								{#if task.assigneeRoleKey && task.status === 'open'}
 									<button class="iikiti-btn iikiti-btn--secondary" disabled={acting} onclick={() => void claimTask(task)}>Claim</button>
@@ -244,7 +256,11 @@ import type { ApiClient } from '$lib/api';
 									Target: <strong>{selectedInstance.subjectSummary.title || `${selectedInstance.subjectSummary.objectType}#${selectedInstance.subjectSummary.objectId}`}</strong>
 									{#if selectedInstance.subjectSummary.mimeType} · <span class="text-text-muted">{selectedInstance.subjectSummary.mimeType}</span>{/if}
 									{#if selectedInstance.subjectSummary.editorUrl}
-										· <a class="underline text-accent" href={selectedInstance.subjectSummary.editorUrl} target="_blank" rel="noreferrer">Open in editor</a>
+										· <a class="underline text-accent" href={selectedInstance.subjectSummary.editorUrl} target="_blank" rel="noreferrer">Open in editor<span class="sr-only"> (opens in a new tab)</span></a>
+										{@const openComments = selectedInstance.tasks?.reduce((max, t) => Math.max(max, Number(t.metadata?.editorialComments?.openThreads ?? 0)), 0) ?? 0}
+										{#if openComments > 0}
+											· <a class="underline font-medium text-warning" href="{selectedInstance.subjectSummary.editorUrl}{selectedInstance.subjectSummary.editorUrl.includes('?') ? '&' : '?'}panel=editorial-comments" target="_blank" rel="noreferrer">Open comments ({openComments})<span class="sr-only"> (opens in a new tab)</span></a>
+										{/if}
 									{/if}
 									{#if selectedInstance.subjectSummary.adminUrl}
 										· <a class="underline text-accent" href={selectedInstance.subjectSummary.adminUrl}>Open asset</a>

@@ -272,6 +272,102 @@ function bump() {
 /** @type {import('svelte/store').Readable<number>} */
 export const sidebarVersion = { subscribe: versionStore.subscribe };
 
+/** @type {Array<{ id: string, label: string, icon?: string, component: any, order?: number }>} */
+const sidebarPanels = [];
+const sidebarPanelsVersionStore = writable(0);
+/** @type {import('svelte/store').Readable<number>} */
+export const sidebarPanelsVersion = { subscribe: sidebarPanelsVersionStore.subscribe };
+
+/**
+ * Register (or replace) a custom dockable sidebar panel mode.
+ *
+ * @param {{ id: string, label: string, icon?: string, component: any, order?: number }} panel
+ */
+export function registerSidebarPanel(panel) {
+	if (!panel?.id || !panel?.component) return;
+	const id = String(panel.id);
+	if (['blocks', 'settings', 'history', 'publishing'].includes(id)) return;
+	const idx = sidebarPanels.findIndex((p) => p.id === id);
+	const entry = {
+		id,
+		label: String(panel.label ?? id),
+		icon: panel.icon,
+		component: panel.component,
+		order: Number(panel.order ?? 50),
+	};
+	if (idx >= 0) sidebarPanels[idx] = entry;
+	else sidebarPanels.push(entry);
+	sidebarPanelsVersionStore.update((v) => v + 1);
+	bump();
+}
+
+/**
+ * @param {string} id
+ * @returns {{ id: string, label: string, icon?: string, component: any, order: number } | null}
+ */
+export function getSidebarPanel(id) {
+	return sidebarPanels.find((p) => p.id === id) ?? null;
+}
+
+/** @returns {Array<{ id: string, label: string, icon?: string, component: any, order: number }>} */
+export function getSidebarPanels() {
+	return [...sidebarPanels].sort((a, b) => a.order - b.order);
+}
+
+/** @type {Array<{ id: string, provide: (node: any) => Array<{ id: string, label: string, title?: string, tone?: string, onClick?: (node: any) => void }>, priority: number, seq: number }>} */
+const blockBadgeProviders = [];
+let blockBadgeSeq = 0;
+const blockBadgesVersionStore = writable(0);
+/** @type {import('svelte/store').Readable<number>} */
+export const blockBadgesVersion = { subscribe: blockBadgesVersionStore.subscribe };
+
+/**
+ * Register (or replace) a block badge provider rendered on BlockView wrappers.
+ *
+ * @param {{ id: string, provide: (node: any) => Array<{ id: string, label: string, title?: string, tone?: string, onClick?: (node: any) => void }>, priority?: number }} provider
+ */
+export function registerBlockBadgeProvider(provider) {
+	if (!provider?.id || typeof provider.provide !== 'function') return;
+	const entry = {
+		id: String(provider.id),
+		provide: provider.provide,
+		priority: Number(provider.priority ?? 0),
+		seq: ++blockBadgeSeq,
+	};
+	const idx = blockBadgeProviders.findIndex((p) => p.id === entry.id);
+	if (idx >= 0) blockBadgeProviders[idx] = entry;
+	else blockBadgeProviders.push(entry);
+	blockBadgesVersionStore.update((v) => v + 1);
+}
+
+/** Notify subscribers (e.g. BlockView) that badge counts changed. */
+export function bumpBlockBadges() {
+	blockBadgesVersionStore.update((v) => v + 1);
+}
+
+/**
+ * @param {any} node
+ * @returns {Array<{ id: string, label: string, title?: string, tone?: string, onClick?: (node: any) => void }>}
+ */
+export function resolveBlockBadges(node) {
+	if (!node) return [];
+	const results = [];
+	const sorted = [...blockBadgeProviders].sort((a, b) => a.priority - b.priority || a.seq - b.seq);
+	for (const entry of sorted) {
+		try {
+			const badges = entry.provide(node);
+			if (Array.isArray(badges)) {
+				for (const badge of badges) {
+					if (badge && badge.id && badge.label) results.push(badge);
+				}
+			}
+		} catch {
+			/* a broken plugin badge provider must not break the canvas */
+		}
+	}
+	return results;
+}
+
 /** Currently active sidebar tab id (programmatically settable, e.g. by a tour). */
 export const activeSectionId = writable('content');
 export const sidebarMode = writable('blocks');
@@ -281,9 +377,13 @@ export function setActiveSection(id) {
 	activeSectionId.set(id);
 }
 
-/** @param {'blocks'|'settings'|'history'|'publishing'} mode */
+/** @param {string} mode */
 export function setSidebarMode(mode) {
-	sidebarMode.set(mode === 'settings' || mode === 'history' || mode === 'publishing' ? mode : 'blocks');
+	if (mode === 'settings' || mode === 'history' || mode === 'publishing' || (typeof mode === 'string' && getSidebarPanel(mode) !== null)) {
+		sidebarMode.set(mode);
+		return;
+	}
+	sidebarMode.set('blocks');
 }
 
 /**
@@ -313,8 +413,20 @@ export function installSidebarApi() {
 		buildSettingsSectionNodes,
 		setActiveSettingsSection,
 		registerCssAutocompleteProvider,
+		registerSidebarPanel,
+		getSidebarPanel,
+		getSidebarPanels,
+		setSidebarMode,
+		sidebarMode,
 		activeSectionId,
 		version: sidebarVersion,
+		panelsVersion: sidebarPanelsVersion,
+	};
+	w.iikiti.editor.blockBadges = {
+		register: registerBlockBadgeProvider,
+		resolve: resolveBlockBadges,
+		refresh: bumpBlockBadges,
+		version: blockBadgesVersion,
 	};
 	w.iikiti.editor.registerBlockPreview = registerBlockPreview;
 	w.iikiti.editor.resolveBlockPreview = resolveBlockPreview;

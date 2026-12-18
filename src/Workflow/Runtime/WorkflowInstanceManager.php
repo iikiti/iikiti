@@ -248,17 +248,41 @@ final class WorkflowInstanceManager implements WorkflowInstanceManagerInterface
 		if (null !== $site && !$this->accessPolicy->isGlobalAdmin($actor) && !$actor->registeredToSite($site->getId())) {
 			throw new AccessDeniedHttpException('You cannot access workflow tasks for this site.');
 		}
+		$clampedLimit = max(1, min(500, $limit));
 		$repository = $this->entityManager->getRepository(WorkflowTask::class);
-		$criteria = ['status' => ['open', 'claimed']];
 		if (null !== $site) {
-			$siteTasks = $repository->findBy($criteria + ['site' => $site], ['createdAt' => 'ASC'], max(1, min(500, $limit)));
-			$globalTasks = $repository->findBy($criteria + ['site' => null], ['createdAt' => 'ASC'], max(1, min(500, $limit)));
-			$tasks = [...$siteTasks, ...array_filter(
-				$globalTasks,
-				static fn (WorkflowTask $task): bool => $task->getAssigneeUser()?->getId() === $actor->getId() || $task->getClaimedBy()?->getId() === $actor->getId()
-			)];
+			$siteTasks = $repository->createQueryBuilder('t')->
+				where('t.status IN (:statuses)')->
+				andWhere('t.site = :site')->
+				andWhere('(t.sourceKey IS NULL OR t.assigneeUser = :actor)')->
+				setParameter('statuses', ['open', 'claimed'])->
+				setParameter('site', $site)->
+				setParameter('actor', $actor)->
+				orderBy('t.createdAt', 'ASC')->
+				setMaxResults($clampedLimit)->
+				getQuery()->
+				getResult();
+			$globalTasks = $repository->createQueryBuilder('t')->
+				where('t.status IN (:statuses)')->
+				andWhere('t.site IS NULL')->
+				andWhere('(t.assigneeUser = :actor OR t.claimedBy = :actor)')->
+				setParameter('statuses', ['open', 'claimed'])->
+				setParameter('actor', $actor)->
+				orderBy('t.createdAt', 'ASC')->
+				setMaxResults($clampedLimit)->
+				getQuery()->
+				getResult();
+			$tasks = [...$siteTasks, ...$globalTasks];
 		} else {
-			$tasks = $repository->findBy($criteria, ['createdAt' => 'ASC'], max(1, min(500, $limit)));
+			$tasks = $repository->createQueryBuilder('t')->
+				where('t.status IN (:statuses)')->
+				andWhere('(t.sourceKey IS NULL OR t.assigneeUser = :actor)')->
+				setParameter('statuses', ['open', 'claimed'])->
+				setParameter('actor', $actor)->
+				orderBy('t.createdAt', 'ASC')->
+				setMaxResults($clampedLimit)->
+				getQuery()->
+				getResult();
 		}
 		$visible = [];
 		foreach ($tasks as $task) {

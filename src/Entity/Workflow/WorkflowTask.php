@@ -15,6 +15,7 @@ use iikiti\CMS\Entity\Role;
 #[ORM\Index(name: 'idx_workflow_task_user_state', columns: ['assignee_user_id', 'status'])]
 #[ORM\Index(name: 'idx_workflow_task_role_state', columns: ['site_id', 'assignee_role_id', 'status'])]
 #[ORM\Index(name: 'idx_workflow_task_instance_place', columns: ['instance_id', 'place_key'])]
+#[ORM\Index(name: 'idx_workflow_task_parent_place', columns: ['instance_id', 'parent_place_key', 'status'])]
 class WorkflowTask
 {
 	#[ORM\Id]
@@ -32,6 +33,12 @@ class WorkflowTask
 
 	#[ORM\Column(name: 'place_key', type: Types::STRING, length: 128)]
 	private string $placeKey;
+
+	#[ORM\Column(name: 'parent_place_key', type: Types::STRING, length: 128, nullable: true)]
+	private ?string $parentPlaceKey;
+
+	#[ORM\Column(name: 'source_key', type: Types::STRING, length: 128, nullable: true)]
+	private ?string $sourceKey;
 
 	#[ORM\Column(name: 'token_index', type: Types::INTEGER, options: ['default' => 0])]
 	private int $tokenIndex;
@@ -75,9 +82,17 @@ class WorkflowTask
 		?Site $site = null,
 		?User $assigneeUser = null,
 		?Role $assigneeRole = null,
+		?string $parentPlaceKey = null,
+		?string $sourceKey = null,
 	) {
 		if (1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $placeKey) || $tokenIndex < 0) {
 			throw new \InvalidArgumentException('Invalid workflow task place or token index.');
+		}
+		if (null !== $parentPlaceKey && 1 !== preg_match('/^[a-z][a-z0-9_.-]{0,127}$/D', $parentPlaceKey)) {
+			throw new \InvalidArgumentException('Invalid workflow task parent place key.');
+		}
+		if (null !== $sourceKey && ('' === trim($sourceKey) || mb_strlen($sourceKey) > 128)) {
+			throw new \InvalidArgumentException('Workflow task source key must contain 1–128 characters.');
 		}
 		if ((null === $assigneeUser) === (null === $assigneeRole)) {
 			throw new \InvalidArgumentException('Workflow task must target exactly one user or site role.');
@@ -93,6 +108,8 @@ class WorkflowTask
 		$this->instance = $instance;
 		$this->site = $site;
 		$this->placeKey = $placeKey;
+		$this->parentPlaceKey = $parentPlaceKey;
+		$this->sourceKey = $sourceKey;
 		$this->tokenIndex = $tokenIndex;
 		$this->assigneeUser = $assigneeUser;
 		$this->assigneeRole = $assigneeRole;
@@ -120,6 +137,21 @@ class WorkflowTask
 	public function getPlaceKey(): string
 	{
 		return $this->placeKey;
+	}
+
+	public function getParentPlaceKey(): ?string
+	{
+		return $this->parentPlaceKey;
+	}
+
+	public function getSourceKey(): ?string
+	{
+		return $this->sourceKey;
+	}
+
+	public function isSupplemental(): bool
+	{
+		return null !== $this->sourceKey;
 	}
 
 	public function getTokenIndex(): int

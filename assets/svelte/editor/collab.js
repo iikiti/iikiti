@@ -5,6 +5,7 @@ import * as awarenessProtocol from 'y-protocols/awareness';
 import * as encoding from 'lib0/encoding';
 import * as decoding from 'lib0/decoding';
 import { authHeader, currentEpoch, contentReplacedNotice } from './state.js';
+import { markReady } from '../../js/iikiti/ready.js';
 import {
 	ORIGIN_LOCAL,
 	ORIGIN_META,
@@ -78,6 +79,76 @@ let pollTimer = null;
 let activeConfig = null;
 /** @type {Record<string, any>} */
 let activeHooks = {};
+
+/** @type {Map<string, Set<(payload: any) => void>>} */
+const signalListeners = new Map();
+/** @type {Set<string>} */
+const seenSignalNonces = new Set();
+let collabConnectedAt = Date.now();
+
+/**
+ * Broadcast a lightweight ephemeral signal to co-editors via Yjs `meta.signals`.
+ * Written under `ORIGIN_META` so `Y.UndoManager` never records signals.
+ *
+ * @param {string} channel
+ * @param {Record<string, unknown>} [payload]
+ * @returns {boolean}
+ */
+export function broadcastCollabSignal(channel, payload = {}) {
+	if (!activeDoc || typeof channel !== 'string' || !channel) return false;
+	const nonce = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+		? crypto.randomUUID()
+		: `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+	seenSignalNonces.add(nonce);
+	if (seenSignalNonces.size > 200) {
+		const first = seenSignalNonces.values().next().value;
+		if (first) seenSignalNonces.delete(first);
+	}
+	const metaMap = getMetaMap(activeDoc);
+	activeDoc.transact(() => {
+		metaMap.set('signals', { channel, payload, nonce, ts: Date.now() });
+	}, ORIGIN_META);
+	return true;
+}
+
+/**
+ * Subscribe to lightweight co-editor signals on the given channel.
+ *
+ * @param {string} channel
+ * @param {(payload: any) => void} callback
+ * @returns {() => void}
+ */
+export function onCollabSignal(channel, callback) {
+	if (typeof channel !== 'string' || !channel || typeof callback !== 'function') {
+		return () => {};
+	}
+	let set = signalListeners.get(channel);
+	if (!set) {
+		set = new Set();
+		signalListeners.set(channel, set);
+	}
+	set.add(callback);
+	return () => {
+		set?.delete(callback);
+		if (set && set.size === 0) signalListeners.delete(channel);
+	};
+}
+
+/**
+ * Expose the lightweight collab signal API on `window.iikiti.editor.collab`.
+ */
+export function installCollabApi() {
+	if (typeof window === 'undefined') return;
+	const w = /** @type {any} */ (window);
+	w.iikiti = w.iikiti ?? {};
+	w.iikiti.editor = w.iikiti.editor ?? {};
+	w.iikiti.editor.collab = {
+		broadcastSignal: broadcastCollabSignal,
+		onSignal: onCollabSignal,
+		status: collabStatus,
+	};
+	markReady('editor.collab');
+}
 
 export function getYDoc() {
 	return activeDoc;
@@ -506,8 +577,31 @@ function attachYDocObservers(ydoc, awareness) {
 	blocksMap.observeDeep(handleTreeChange);
 	regionsMap.observeDeep(handleTreeChange);
 
-	metaMap.observe((_event, transaction) => {
+	metaMap.observe((event, transaction) => {
 		if (!activeDoc || activeDoc !== ydoc) return;
+		if (event.keysChanged?.has('signals')) {
+			const signal = metaMap.get('signals');
+			if (signal && typeof signal === 'object' && typeof signal.channel === 'string' && typeof signal.nonce === 'string') {
+				const signalTs = Number(signal.ts ?? 0);
+				if (signalTs >= collabConnectedAt - 1000 && !seenSignalNonces.has(signal.nonce)) {
+					seenSignalNonces.add(signal.nonce);
+					if (seenSignalNonces.size > 200) {
+						const first = seenSignalNonces.values().next().value;
+						if (first) seenSignalNonces.delete(first);
+					}
+					const listeners = signalListeners.get(signal.channel);
+					if (listeners) {
+						for (const cb of listeners) {
+							try {
+								cb(signal.payload ?? {});
+							} catch {
+								/* plugin signal listeners must not break collab sync */
+							}
+						}
+					}
+				}
+			}
+		}
 		if (transaction.origin === ORIGIN_META || transaction.origin === ORIGIN_BOOTSTRAP) return;
 		const remoteVersion = Number(metaMap.get('draftVersion') ?? 0);
 		const lastSavedHash = typeof metaMap.get('lastSavedHash') === 'string' ? String(metaMap.get('lastSavedHash')) : null;
@@ -531,6 +625,7 @@ function attachYDocObservers(ydoc, awareness) {
 function openSocket(wsUrl, ticket, config, mySession, scheduleReconnect) {
 	collabSynced.set(false);
 	collabStatus.set('connecting');
+	collabConnectedAt = Date.now();
 	activeDoc = new Y.Doc();
 	activeAwareness = new awarenessProtocol.Awareness(activeDoc);
 	attachYDocObservers(activeDoc, activeAwareness);
