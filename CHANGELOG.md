@@ -14,6 +14,9 @@ The top-level file keeps the latest 5 dated entries; older entries live in
 
 ## [Unreleased]
 
+### Added
+- 2026-12-18: Added the `iikiti-importers` plugin (`plugins/iikiti-importers/`) with a pluggable importer framework (WordPress WXR, Drupal JSON:API & JSON, Markdown, CSV) reusing `SiteTransferImporter`, `BatchManager`, `CustomContentEntryManager`, `TaxonomyService`, `DigitalAssetManager`, and optional `iikiti-redirects` 301 generation, plus Admin REST API, Svelte 5 SPA wizard, CLI commands (`iikiti:import:*`), migrations (`import_runs`, `import_run_credentials`), tests, and `docs/importers.md`.
+
 ### Fixed
 - 2026-12-17: Fixed Symfony 8.2 `EventDispatcherInterface` alias deprecation in `SubscriptionManagementService` and Doctrine ORM `QueryBuilder::orderBy()`/`addOrderBy()` & `#[ORM\OrderBy]` `SortDirection` deprecations across core and plugins.
 

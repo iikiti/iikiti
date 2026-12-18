@@ -1,0 +1,31 @@
+{
+    "name": "CMS Migration Importers",
+    "slug": "iikiti-importers",
+    "namespace": "iikiti\\Extension\\Importers",
+    "bundle_class": "iikiti\\Extension\\Importers\\ImportersBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "default_on",
+    "scope": "site",
+    "primary_category": "content.migration",
+    "secondary_categories": [
+        "content.import",
+        "admin.tools"
+    ],
+    "edition": "standard",
+    "description": "Pluggable CMS migration importer framework (WordPress WXR, Drupal JSON:API & JSON, Markdown, CSV) with dry-run preview, field/taxonomy mapping, automatic DAM media ingestion, and optional iikiti-redirects 301 generation.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": true
+    },
+    "admin_ui": {
+        "entry": "dist/admin.js"
+    }
+}

@@ -234,5 +234,10 @@
 		"entry": "./plugins/iikiti-editorial-comments/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-editorial-comments/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-importers/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-importers/public/dist",
+		"filename": "admin.js"
 	}
 ]

@@ -1,0 +1,13 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        bind:
+            string $importerStagingRoot: '%kernel.project_dir%/var/importers'
+
+    iikiti\Extension\Importers\:
+        resource: '../src/'
+        exclude:
+            - '../src/ImportersBundle.php'
+            - '../src/Entity/'
+            - '../src/Dto/'
