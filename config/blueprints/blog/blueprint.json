@@ -1,0 +1,84 @@
+{
+    "slug": "blog",
+    "name": "Publication & Blog",
+    "tagline": "Editorial publishing setup with posts, categories, tags, and author bios.",
+    "description": "Launch a clean blog or magazine site with structured Post entries, hierarchical categories, flat tags, primary & footer navigation, and an Author Bio reusable block.",
+    "category": "editorial",
+    "icon": "file-text",
+    "recommendedPlugins": [
+        "iikiti-feeds",
+        "iikiti-comments",
+        "iikiti-content-optimization"
+    ],
+    "highlights": [
+        "3 starter pages (Home, About, Contact)",
+        "Post content type with 3 sample articles",
+        "Categories & Tags taxonomies",
+        "Primary & Footer navigation menus",
+        "Author Bio reusable block"
+    ],
+    "tourStepsAdmin": [
+        {
+            "target": "admin.nav.content-pages",
+            "placement": "right",
+            "title": "Welcome to your Publication & Blog site",
+            "content": "Start in Pages to review and customize your starter landing pages and hierarchy."
+        },
+        {
+            "target": "admin.nav.content-content-types",
+            "placement": "right",
+            "title": "Blog Posts & Schema",
+            "content": "Your blueprint pre-configured structured content types and sample entries ready for editing."
+        },
+        {
+            "target": "admin.nav.content-menus",
+            "placement": "right",
+            "title": "Navigation Menus",
+            "content": "Update primary and footer links that point directly to your starter pages."
+        },
+        {
+            "target": "admin.nav.plugins",
+            "placement": "right",
+            "title": "Recommended Plugins",
+            "content": "Manage optional vertical plugins activated with this blueprint or install additional ones."
+        },
+        {
+            "target": "admin.nav.settings",
+            "placement": "right",
+            "title": "Site Settings & Launch",
+            "content": "Configure domain, locale, and security defaults, then launch the Front-End Editor to edit visually."
+        }
+    ],
+    "tourStepsEditor": [
+        {
+            "target": "editor.canvas",
+            "placement": "bottom",
+            "title": "Edit your Publication & Blog layout",
+            "content": "Click any block on the canvas to edit copy, media, and spacing in place."
+        },
+        {
+            "target": "toolbar.add",
+            "placement": "bottom",
+            "title": "Add Blocks",
+            "content": "Insert new sections, callouts, and reusable blocks from your blueprint."
+        },
+        {
+            "target": "toolbar.layers",
+            "placement": "bottom",
+            "title": "Layers & Structure",
+            "content": "Inspect and reorder your page hierarchy and nested regions."
+        },
+        {
+            "target": "editor.settings",
+            "placement": "right",
+            "title": "Block & Page Settings",
+            "content": "Fine-tune styling, layout options, and SEO metadata for the selected element."
+        },
+        {
+            "target": "toolbar.publish",
+            "placement": "bottom",
+            "title": "Publish When Ready",
+            "content": "Save drafts anytime and publish your updated starter page when it is ready for visitors."
+        }
+    ]
+}

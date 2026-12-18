@@ -1,0 +1,84 @@
+{
+    "slug": "corporate",
+    "name": "Corporate & Marketing",
+    "tagline": "Company website with services hierarchy, case studies, and conversion CTAs.",
+    "description": "A polished B2B/marketing foundation featuring nested Services pages, a Case Study content type, Industry taxonomy, Header/Footer menus, and CTA/Testimonial reusable blocks.",
+    "category": "marketing",
+    "icon": "building-2",
+    "recommendedPlugins": [
+        "iikiti-forms",
+        "iikiti-redirects",
+        "iikiti-content-optimization"
+    ],
+    "highlights": [
+        "7 starter pages incl. Services hierarchy",
+        "Case Study content type + 2 samples",
+        "Industry taxonomy",
+        "Header & Footer navigation menus",
+        "CTA Banner & Testimonial blocks"
+    ],
+    "tourStepsAdmin": [
+        {
+            "target": "admin.nav.content-pages",
+            "placement": "right",
+            "title": "Welcome to your Corporate & Marketing site",
+            "content": "Start in Pages to review and customize your starter landing pages and hierarchy."
+        },
+        {
+            "target": "admin.nav.content-content-types",
+            "placement": "right",
+            "title": "Case Studies & Schema",
+            "content": "Your blueprint pre-configured structured content types and sample entries ready for editing."
+        },
+        {
+            "target": "admin.nav.content-menus",
+            "placement": "right",
+            "title": "Navigation Menus",
+            "content": "Update primary and footer links that point directly to your starter pages."
+        },
+        {
+            "target": "admin.nav.plugins",
+            "placement": "right",
+            "title": "Recommended Plugins",
+            "content": "Manage optional vertical plugins activated with this blueprint or install additional ones."
+        },
+        {
+            "target": "admin.nav.settings",
+            "placement": "right",
+            "title": "Site Settings & Launch",
+            "content": "Configure domain, locale, and security defaults, then launch the Front-End Editor to edit visually."
+        }
+    ],
+    "tourStepsEditor": [
+        {
+            "target": "editor.canvas",
+            "placement": "bottom",
+            "title": "Edit your Corporate & Marketing layout",
+            "content": "Click any block on the canvas to edit copy, media, and spacing in place."
+        },
+        {
+            "target": "toolbar.add",
+            "placement": "bottom",
+            "title": "Add Blocks",
+            "content": "Insert new sections, callouts, and reusable blocks from your blueprint."
+        },
+        {
+            "target": "toolbar.layers",
+            "placement": "bottom",
+            "title": "Layers & Structure",
+            "content": "Inspect and reorder your page hierarchy and nested regions."
+        },
+        {
+            "target": "editor.settings",
+            "placement": "right",
+            "title": "Block & Page Settings",
+            "content": "Fine-tune styling, layout options, and SEO metadata for the selected element."
+        },
+        {
+            "target": "toolbar.publish",
+            "placement": "bottom",
+            "title": "Publish When Ready",
+            "content": "Save drafts anytime and publish your updated starter page when it is ready for visitors."
+        }
+    ]
+}

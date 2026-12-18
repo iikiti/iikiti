@@ -100,6 +100,7 @@ class AuditLogEntry
 		'site_export_downloaded',
 		'site_import_started',
 		'site_import_creds_refreshed',
+		'site_created_from_blueprint',
 		'batch_job_cancelled',
 		'batch_job_retried',
 		'search_index_rebuilt',

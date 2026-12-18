@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 	import TourPopover from './TourPopover.svelte';
 	import type { MenuItem } from '$types';
@@ -12,6 +12,7 @@
 		currentUser?: string;
 		logoutCsrfToken?: string;
 		onNavigate?: (path: string) => void;
+		children?: Snippet;
 	}
 
 	let { menu, api, debug = false, currentPath = '/', currentUser = '', logoutCsrfToken = '', onNavigate, children }: Props = $props();
@@ -51,11 +52,17 @@
 
 	function toggleUserMenu() { userMenuOpen = !userMenuOpen; }
 
+	function normalizePath(path: string): string {
+		const idx = path.indexOf('?');
+		return idx === -1 ? path : path.slice(0, idx);
+	}
+
 	function findMenuItem(items: MenuItem[], path: string): MenuItem | null {
+		const cleanPath = normalizePath(path);
 		for (const item of items) {
-			if (item.path === path) return item;
+			if (item.path === cleanPath) return item;
 			if (item.children) {
-				const found = findMenuItem(item.children, path);
+				const found = findMenuItem(item.children, cleanPath);
 				if (found) return found;
 			}
 		}
@@ -63,12 +70,20 @@
 	}
 
 	function isActive(item: MenuItem): boolean {
-		if (item.path === currentPath) return true;
+		if (item.path === normalizePath(currentPath)) return true;
 		return item.children?.some((child) => isActive(child)) ?? false;
 	}
 
 	function handleNavigate(path: string) {
 		onNavigate?.(path);
+	}
+
+	function tourSlugForPath(path: string): string {
+		return path
+			.replace(/^\/+/, '')
+			.replace(/[^a-zA-Z0-9]+/g, '-')
+			.replace(/^-+|-+$/g, '')
+			.toLowerCase();
 	}
 </script>
 
@@ -90,6 +105,7 @@
 					<button
 						class="admin-nav-item"
 						class:active={isActive(item)}
+						data-tour="admin.nav.{tourSlugForPath(item.path)}"
 						onclick={() => handleNavigate(item.path)}
 					>
 						{#if item.icon}<span class="icon"><Icon name={item.icon} /></span>{/if}
@@ -104,6 +120,7 @@
 								<button
 									class="admin-nav-item"
 									class:active={isActive(child)}
+									data-tour={child.path !== item.path ? `admin.nav.${tourSlugForPath(child.path)}` : undefined}
 									onclick={() => handleNavigate(child.path)}
 								>
 									<span data-iikiti-sidebar-label>{child.label}</span>

@@ -88,6 +88,9 @@
 				}
 				if (left < 10) left = 10;
 				if (left + box.width > vw) left = vw - box.width - 10;
+				// Clamp vertical position so flipping tall elements (e.g. editor.canvas) never hides above viewport.
+				if (top < 10) top = 10;
+				if (top + box.height > vh - 10) top = Math.max(10, vh - box.height - 10);
 			}
 
 			style = { top: `${Math.round(top)}px`, left: `${Math.round(left)}px` };

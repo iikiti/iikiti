@@ -13,6 +13,13 @@
 
 	onMount(() => onTour((s) => (state = s)));
 
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape' && state?.step) {
+			event.preventDefault();
+			end();
+		}
+	}
+
 	$effect(() => {
 		const step = state?.step;
 		if (!step) {
@@ -29,6 +36,8 @@
 		}
 	});
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 {#if state?.step}
 	{#if anchorEl}
@@ -49,7 +58,13 @@
 {/if}
 
 {#snippet content()}
-	<div class="iikiti-tour" data-tour-step={state?.stepIndex ?? 0}>
+	<div
+		class="iikiti-tour"
+		role="dialog"
+		aria-label={String(state?.step['title'] ?? 'Guided tour')}
+		aria-live="polite"
+		data-tour-step={state?.stepIndex ?? 0}
+	>
 		{#if state?.step['title']}
 			<h4 class="iikiti-tour__title">{state.step['title']}</h4>
 		{/if}
@@ -126,6 +141,10 @@
 		font-size: 12px;
 		padding: 3px 8px;
 		cursor: pointer;
+	}
+	.iikiti-tour__buttons button:focus-visible {
+		outline: 2px solid var(--ik-accent, #2563eb);
+		outline-offset: 2px;
 	}
 	.iikiti-tour__buttons button.primary {
 		background: var(--ik-accent, #a6613c);

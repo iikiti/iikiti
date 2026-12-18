@@ -137,6 +137,8 @@ services:
             - '../src/Storage/AssetMimeTypeDefinition.php'
             - '../src/Storage/LocalTempFile.php'
             - '../src/DigitalAsset/Usage/AssetUsageReference.php'
+            - '../src/Transfer/Blueprint/SiteBlueprint.php'
+            - '../src/Transfer/Blueprint/SiteBlueprintProvisionResult.php'
             - '../src/Exception/'
             - '../src/Repository/DigitalAssetFilterCriteria.php'
             - '../src/Entity/'
@@ -306,6 +308,10 @@ services:
     iikiti\CMS\Transfer\SiteTransferManifestStore:
         arguments:
             $directory: '%kernel.project_dir%/var/site-transfers'
+
+    iikiti\CMS\Transfer\Blueprint\SiteBlueprintRegistry:
+        arguments:
+            $blueprintsDir: '%kernel.project_dir%/config/blueprints'
 
     iikiti\CMS\Transfer\SiteTransferCredentialVault:
         arguments:

@@ -239,8 +239,16 @@ class AuditLogger
 		}
 
 		$user = $token->getUser();
+		if (!$user instanceof User) {
+			return null;
+		}
+		if (!$this->entityManager->contains($user) && null !== $user->getId()) {
+			$ref = $this->entityManager->getReference(User::class, $user->getId());
 
-		return $user instanceof User ? $user : null;
+			return $ref instanceof User ? $ref : null;
+		}
+
+		return $user;
 	}
 
 	/**

@@ -72,6 +72,59 @@ final class SiteTransferImporter
 	/** @param array<string,mixed> $payload */
 	public function importRecord(array $payload, BatchMessageContext $context): void
 	{
+		$creatorId = $this->connection->fetchOne($this->sql('SELECT created_by_user_id FROM batch_jobs WHERE id = :id'), ['id' => $context->batchId]);
+		if (!is_scalar($creatorId) || '' === (string) $creatorId) {
+			throw new \InvalidArgumentException('The importing administrator no longer exists.');
+		}
+		$this->processRecord(
+			$payload,
+			(string) $creatorId,
+			static fn (string $message, array $details) => $context->report($message, $details),
+			is_int($context->batchId) ? $context->batchId : (int) $context->batchId,
+		);
+	}
+
+	/**
+	 * Synchronously imports a single local blueprint record without requiring a BatchJob.
+	 * Rejects remote-downloaded assets (UploadedDigitalAsset) and GLOBAL tables (fail closed).
+	 *
+	 * @param array<string,mixed>                                $payload
+	 * @param (callable(string, array<string,mixed>): void)|null $onWarning
+	 */
+	public function importRecordDirect(array $payload, int|string $creatorId, ?callable $onWarning = null): void
+	{
+		$record = $payload['record'] ?? null;
+		$type = is_array($record) ? ($record['type'] ?? null) : null;
+		if (!is_array($record) || !is_string($type) || !$this->catalog->isSupportedType($type)) {
+			throw new \InvalidArgumentException('Import record type is unsupported.');
+		}
+		if (is_a($type, UploadedDigitalAsset::class, true)) {
+			throw new \InvalidArgumentException('Direct blueprint import does not support uploaded digital assets requiring remote downloads.');
+		}
+		if ($this->catalog->isGlobalTableType($type)) {
+			throw new \InvalidArgumentException(sprintf('Direct blueprint import does not support global table "%s".', $type));
+		}
+		$creatorIdStr = trim((string) $creatorId);
+		if (!ctype_digit($creatorIdStr) || (int) $creatorIdStr <= 0) {
+			throw new \InvalidArgumentException('The importing administrator ID must be a positive integer.');
+		}
+		if (Site::class === $type) {
+			$sourceSiteId = $payload['sourceSiteId'] ?? null;
+			$sourceId = (string) ($record['sourceId'] ?? '');
+			if (!is_scalar($sourceSiteId) || '' === $sourceId || $sourceId !== (string) $sourceSiteId) {
+				throw new \InvalidArgumentException('Direct blueprint import rejects Site records whose sourceId does not match sourceSiteId.');
+			}
+		}
+		$reporter = $onWarning ?? static function (string $message, array $details): void {};
+		$this->processRecord($payload, $creatorIdStr, $reporter, null);
+	}
+
+	/**
+	 * @param array<string,mixed>                         $payload
+	 * @param callable(string, array<string,mixed>): void $reportWarning
+	 */
+	private function processRecord(array $payload, string $creatorId, callable $reportWarning, ?int $batchId): void
+	{
 		$record = $payload['record'] ?? null;
 		$type = is_array($record) ? ($record['type'] ?? null) : null;
 		if (!is_array($record) || !is_string($type) || !$this->catalog->isSupportedType($type)) {
@@ -87,7 +140,7 @@ final class SiteTransferImporter
 			throw new \InvalidArgumentException('Import record identity is incomplete.');
 		}
 		if (str_starts_with($type, 'table:')) {
-			$this->importTableRow($record, substr($type, 6), $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $context);
+			$this->importTableRow($record, substr($type, 6), $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $creatorId, $reportWarning);
 
 			return;
 		}
@@ -114,36 +167,38 @@ final class SiteTransferImporter
 			$record['taxonomyTermIds'] = $remappedTerms;
 		}
 		foreach ($unresolved as $reference) {
-			$context->report('A selected object references a source object that was not imported or mapped.', $reference);
-		}
-		$creatorId = $this->connection->fetchOne($this->sql('SELECT created_by_user_id FROM batch_jobs WHERE id = :id'), ['id' => $context->batchId]);
-		if (!is_scalar($creatorId) || '' === (string) $creatorId) {
-			throw new \InvalidArgumentException('The importing administrator no longer exists.');
+			$reportWarning('A selected object references a source object that was not imported or mapped.', $reference);
 		}
 		if (is_subclass_of($type, AbstractDigitalAsset::class)) {
-			$this->importAsset($record, $payload, $context, $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, (string) $creatorId);
+			if (null === $batchId && is_a($type, UploadedDigitalAsset::class, true)) {
+				throw new \InvalidArgumentException('Uploaded digital assets require a batch job for credentialed download.');
+			}
+			$this->importAsset($record, $payload, $batchId, $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $creatorId);
 
 			return;
 		}
-		$this->importObject($record, $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, (string) $creatorId);
+		$this->importObject($record, $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $creatorId);
 	}
 
-	/** @param array<string,mixed> $record */
+	/**
+	 * @param array<string,mixed>                         $record
+	 * @param callable(string, array<string,mixed>): void $reportWarning
+	 */
 	private function importTableRow(
 		array $record,
 		string $tableName,
 		string $sourceInstanceId,
 		string $sourceSiteId,
 		string $destinationSiteId,
-		BatchMessageContext $context,
+		string $creatorId,
+		callable $reportWarning,
 	): void {
 		$table = $this->tableRegistry?->find($tableName);
 		if (null === $table || TableExportPolicy::EXCLUDED === $table->exportPolicy) {
 			throw new \InvalidArgumentException(sprintf('Registered table "%s" is not exportable/importable.', $tableName));
 		}
 		if (TableExportPolicy::GLOBAL === $table->exportPolicy) {
-			$creatorId = $this->connection->fetchOne($this->sql('SELECT created_by_user_id FROM batch_jobs WHERE id = :id'), ['id' => $context->batchId]);
-			$creator = is_scalar($creatorId) && '' !== (string) $creatorId ? $this->entityManager->find(User::class, $creatorId) : null;
+			$creator = '' !== $creatorId ? $this->entityManager->find(User::class, $creatorId) : null;
 			$roles = $creator instanceof User ? $creator->getRoles() : [];
 			if (!in_array('ROLE_SUPER_ADMIN', $roles, true) && !in_array('ROLE_SYSTEM', $roles, true)) {
 				throw new \InvalidArgumentException(sprintf('Importing global table "%s" requires global administrator privileges.', $table->name));
@@ -192,7 +247,7 @@ final class SiteTransferImporter
 			if (null === $mapped) {
 				if ($fk->nullable) {
 					$values[$fk->column] = null;
-					$context->report('Unresolved foreign key reference set to null during table import.', [
+					$reportWarning('Unresolved foreign key reference set to null during table import.', [
 						'table' => $table->name,
 						'column' => $fk->column,
 						'sourceId' => $sourceFk,
@@ -456,7 +511,7 @@ final class SiteTransferImporter
 	/** @param array<string,mixed> $record
 	 * @param array<string,mixed> $payload
 	 */
-	private function importAsset(array $record, array $payload, BatchMessageContext $context, string $sourceInstanceId, string $sourceSiteId, string $destinationSiteId, string $creatorId): void
+	private function importAsset(array $record, array $payload, ?int $batchId, string $sourceInstanceId, string $sourceSiteId, string $destinationSiteId, string $creatorId): void
 	{
 		$assetInfo = $record['asset'] ?? null;
 		if (!is_array($assetInfo)) {
@@ -494,7 +549,10 @@ final class SiteTransferImporter
 				throw new \InvalidArgumentException('Source asset MIME type is not supported for upload.');
 			}
 			$maxAssetBytes = $this->mimeRegistry->maxBytesFor($mimeType);
-			$token = $this->credentials->get($context->batchId);
+			if (null === $batchId) {
+				throw new \InvalidArgumentException('Uploaded digital assets require a batch job for credentialed download.');
+			}
+			$token = $this->credentials->get($batchId);
 			$response = $this->remote->downloadAsset((string) $payload['sourceUrl'], (string) $payload['exportId'], $sourceId, $token);
 			$headers = $response->getHeaders(false);
 			$declaredSize = isset($headers['content-length'][0]) ? (int) $headers['content-length'][0] : null;

@@ -112,13 +112,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 					['key' => 'name', 'label' => 'Name'],
 				],
 			]),
-			new AdminScreen(path: '/sites', title: 'Sites', type: 'list', apiPath: '/sites', config: [
-				'columns' => [
-					['key' => 'id', 'label' => 'ID'],
-					['key' => 'domain', 'label' => 'Domain'],
-					['key' => 'name', 'label' => 'Name'],
-				],
-			]),
+			new AdminScreen(path: '/sites', title: 'Sites', type: 'custom', apiPath: '/sites', component: 'Sites', description: 'Manage sites, domains, and create new sites from curated blueprints'),
 			new AdminScreen(path: '/assets', title: 'Digital Assets', type: 'custom', component: 'Assets'),
 			new AdminScreen(path: '/batches', title: 'Batch Jobs', type: 'custom', component: 'Batches'),
 			new AdminScreen(path: '/schedules', title: 'Schedules', type: 'custom', component: 'Schedules'),

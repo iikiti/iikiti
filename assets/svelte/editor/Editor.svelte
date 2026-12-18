@@ -16,6 +16,7 @@
 	import { bars } from '$framework/chrome/bars.js';
 	import { loader } from '$framework/loader.js';
 	import { registerAction } from '$framework/tour.js';
+	import { registerAndMaybeStartEditorBlueprintTour } from './blueprintTours';
 	import { registerCoreSidebar } from './coreSidebar.js';
 	import { setActiveSection, setSidebarMode, getSidebarPanel } from './extensions.js';
 	import { registerCoreBlockActions, handleDeleteKey } from './coreBlockActions.js';
@@ -34,6 +35,7 @@
 	let toolbarBar: { destroy(): void } | null = null;
 	let sidebarApp: ReturnType<typeof mount> | null = null;
 	let sidebarBar: { destroy(): void } | null = null;
+	let cancelBlueprintTour: (() => void) | null = null;
 	let sidebarSide = $state(initialSide());
 	let destroyed = false;
 
@@ -220,6 +222,7 @@
 		}
 
 		window.addEventListener('pagehide', handlePageHide);
+		cancelBlueprintTour = registerAndMaybeStartEditorBlueprintTour();
 
 		await connectCollab(
 			{ ...config, blockTypes: blockTypesList },
@@ -240,6 +243,8 @@
 
 	onDestroy(() => {
 		destroyed = true;
+		cancelBlueprintTour?.();
+		cancelBlueprintTour = null;
 		cancelAutosave();
 		window.removeEventListener('pagehide', handlePageHide);
 		leaveCollabRoom(config);

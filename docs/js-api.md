@@ -403,6 +403,8 @@ const el = window.iikiti.tour.resolveTarget('toolbar.layers'); // HTMLElement | 
 const byId = window.iikiti.tour.resolveTarget('#publish');
 ```
 
+**Starter Site Blueprint onboarding hook:** When the Front-End Editor is opened with `?tour=blueprint:<slug>`, it automatically registers and starts the matching `blueprint:<slug>:editor` tour and strips the `tour` query parameter via `history.replaceState` so refreshing does not replay it. See [docs/starter-site-blueprints.md](starter-site-blueprints.md).
+
 
 ```js
 window.iikiti.tour.register({
