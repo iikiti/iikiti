@@ -9,6 +9,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Api\ApiSessionTokenProvider;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Authentication\Token\AuthenticationToken;
+use iikiti\CMS\Controller\Page\AuthenticationController;
 use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\RouteContextClassifier;
@@ -61,6 +62,38 @@ final class SudoModeAndLogoutTest extends TestCase
 		$jsonResponse = $jsonEvent->getResponse();
 		self::assertInstanceOf(Response::class, $jsonResponse);
 		self::assertSame(Response::HTTP_NO_CONTENT, $jsonResponse->getStatusCode());
+	}
+
+	public function testLogoutPageRouteIsSiteIndependentAndHandlesAuthState(): void
+	{
+		$classifier = new RouteContextClassifier();
+		self::assertTrue($classifier->matchesSiteIndependentRoute('html_logout_page', '/logout', 'api', false));
+
+		$anonymousSecurity = self::createStub(Security::class);
+		$anonymousSecurity->method('getUser')->willReturn(null);
+		$anonymousContainer = self::createStub(\Psr\Container\ContainerInterface::class);
+		$anonymousController = new AuthenticationController($anonymousSecurity, $anonymousContainer);
+
+		$anonResponse = $anonymousController->html_logout();
+		self::assertInstanceOf(RedirectResponse::class, $anonResponse);
+		self::assertSame('/', $anonResponse->getTargetUrl());
+
+		$authSecurity = self::createStub(Security::class);
+		$authSecurity->method('getUser')->willReturn(new InMemoryUser('admin', null, ['ROLE_ADMIN']));
+		$twig = $this->createMock(\Twig\Environment::class);
+		$twig->expects(self::once())
+			->method('render')
+			->with('logout.twig', ['doc' => ['title' => 'Sign out']])
+			->willReturn('<form method="post" action="/api/auth/logout"><input type="hidden" name="_csrf_token" value="tok"></form>');
+		$authContainer = self::createStub(\Psr\Container\ContainerInterface::class);
+		$authContainer->method('has')->willReturnCallback(static fn (string $id): bool => 'twig' === $id);
+		$authContainer->method('get')->willReturnCallback(static fn (string $id): mixed => 'twig' === $id ? $twig : null);
+		$authController = new AuthenticationController($authSecurity, $authContainer);
+
+		$authResponse = $authController->html_logout();
+		self::assertSame(Response::HTTP_OK, $authResponse->getStatusCode());
+		self::assertSame('no-store, private', $authResponse->headers->get('Cache-Control'));
+		self::assertStringContainsString('name="_csrf_token"', (string) $authResponse->getContent());
 	}
 
 	public function testSudoModeGuardThrowsAccessDecisionThatAccessHandlerConvertsTo403Json(): void

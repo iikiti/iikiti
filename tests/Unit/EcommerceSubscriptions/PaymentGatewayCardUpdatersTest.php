@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace iikiti\Tests\Unit\EcommerceSubscriptions;
+namespace iikiti\CMS\Tests\Unit\EcommerceSubscriptions;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;

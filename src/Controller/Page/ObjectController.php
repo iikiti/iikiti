@@ -59,7 +59,7 @@ class ObjectController extends AppController
 	#[Route(
 		'/{path}',
 		name: 'page',
-		requirements: ['path' => '(?!admin(?:/|$)|api(?:/|$)|_iikiti(?:/|$)|_profiler(?:/|$)|_wdt(?:/|$)|_editor(?:/|$)|_preview(?:/|$)|_fragments(?:/|$)|_firewall(?:/|$)|plugin-assets(?:/|$)|mfa(?:/|$)|forms(?:/|$)|\.well-known(?:/|$)|favicon\.ico$|sitemap\.xml$|robots\.txt$|login$|logout$|register$).+'],
+		requirements: ['path' => '(?!admin(?:/|$)|api(?:/|$)|_iikiti(?:/|$)|_profiler(?:/|$)|_wdt(?:/|$)|_editor(?:/|$)|_preview(?:/|$)|_fragments(?:/|$)|_firewall(?:/|$)|plugin-assets(?:/|$)|mfa(?:/|$)|forms(?:/|$)|\.well-known(?:/|$)|favicon\.ico$|sitemap\.xml$|robots\.txt$|login(?:/|$)|logout(?:/|$)|register(?:/|$)).+'],
 		methods: ['GET', 'HEAD'],
 		options: ['redirect_optout' => true],
 		priority: -100,

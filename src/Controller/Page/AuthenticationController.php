@@ -8,6 +8,7 @@ use iikiti\CMS\Api\AuthenticationApi;
 use iikiti\CMS\Authentication\Login\LoginOptionRegistry;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Registry\SiteRegistry;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
@@ -61,6 +62,24 @@ class AuthenticationController extends AppController
 	{
 		// Stateful form_login intercepts this API endpoint before controller dispatch.
 		throw new UnauthorizedHttpException('FormLogin', 'The API login authenticator did not run.');
+	}
+
+	#[Route('/logout', name: 'html_logout_page', methods: ['GET'])]
+	public function html_logout(): Response
+	{
+		if (null === $this->security->getUser()) {
+			return new RedirectResponse('/');
+		}
+
+		$response = $this->render(
+			'logout.twig',
+			[
+				'doc' => ['title' => 'Sign out'],
+			],
+		);
+		$response->headers->set('Cache-Control', 'private, no-store');
+
+		return $response;
 	}
 
 	#[Route('/api/auth/logout', name: 'html_logout', methods: ['POST'], firewall: 'main')]

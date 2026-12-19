@@ -51,6 +51,7 @@ final class RouteContextClassifier
 	/** @var list<string> */
 	private const CORE_SITE_INDEPENDENT_ROUTES = [
 		'html_login',
+		'html_logout_page',
 		'admin_home',
 		'admin_spa',
 		'api_internal_response_headers_resolve',

@@ -200,7 +200,11 @@ class SiteRegistry
 		}
 
 		$repository = $registry->getManager()->getRepository(ApiToken::class);
-		$record = $repository->findOneBy(['token' => $token]);
+		$record = $repository->findOneBy(['tokenHash' => hash('sha256', $token)]);
+		if (!$record instanceof ApiToken) {
+			// Legacy fallback for unmigrated plaintext tokens so ApiTokenAuthenticator can upgrade them in place.
+			$record = $repository->findOneBy(['token' => $token]);
+		}
 
 		return $record instanceof ApiToken && !$record->isExpired();
 	}

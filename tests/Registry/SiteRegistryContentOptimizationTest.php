@@ -36,7 +36,8 @@ final class SiteRegistryContentOptimizationTest extends TestCase
 		$token = self::createStub(ApiToken::class);
 		$token->method('isExpired')->willReturn(false);
 		$tokenRepository = $this->createMock(ApiTokenRepository::class);
-		$tokenRepository->expects(self::once())->method('findOneBy')->with(['token' => ApiToken::TOKEN_PREFIX.'valid-admin-token'])->willReturn($token);
+		$tokenValue = ApiToken::TOKEN_PREFIX.'valid-admin-token';
+		$tokenRepository->expects(self::once())->method('findOneBy')->with(['tokenHash' => hash('sha256', $tokenValue)])->willReturn($token);
 		$entityManager = self::createStub(\Doctrine\ORM\EntityManagerInterface::class);
 		$entityManager->method('getRepository')->willReturnCallback(
 			static fn (string $class) => match ($class) {
@@ -108,6 +109,110 @@ final class SiteRegistryContentOptimizationTest extends TestCase
 		$siteRegistry = new SiteRegistry($requestStack, $registry, $guestManager, 'api', false, $classifier);
 
 		$this->expectException(AccessDeniedHttpException::class);
+		$siteRegistry->initializeForRequest();
+	}
+
+	public function testPublicRenderHomeManifestResolvesForwardedHostWithValidHashedApiToken(): void
+	{
+		$site = new Site();
+		$siteRepository = $this->createMock(SiteRepository::class);
+		$siteRepository->expects(self::once())->method('findByDomain')->with('selected.example.test')->willReturn([$site]);
+		$tokenValue = ApiToken::TOKEN_PREFIX.'valid-hashed-token';
+		$token = self::createStub(ApiToken::class);
+		$token->method('isExpired')->willReturn(false);
+		$tokenRepository = $this->createMock(ApiTokenRepository::class);
+		$tokenRepository->expects(self::once())->
+			method('findOneBy')->
+			with(['tokenHash' => hash('sha256', $tokenValue)])->
+			willReturn($token);
+		$entityManager = self::createStub(\Doctrine\ORM\EntityManagerInterface::class);
+		$entityManager->method('getRepository')->willReturnCallback(
+			static fn (string $class) => match ($class) {
+				ApiToken::class => $tokenRepository,
+				Site::class => $siteRepository,
+				default => null,
+			},
+		);
+		$registry = self::createStub(ManagerRegistry::class);
+		$registry->method('getManager')->willReturn($entityManager);
+		$request = Request::create('https://api.example.test/api/public/render/home/manifest');
+		$request->attributes->set('_route', 'api_public_render_home_manifest');
+		$request->headers->set('X-SITE-HOST', 'selected.example.test');
+		$request->headers->set('X-AUTH-TOKEN', $tokenValue);
+		$requestStack = new RequestStack();
+		$requestStack->push($request);
+		$siteRegistry = new SiteRegistry($requestStack, $registry, new GuestApiTokenManager('test-secret'), 'api', false);
+
+		$siteRegistry->initializeForRequest();
+
+		self::assertSame($site, SiteRegistry::getCurrent());
+	}
+
+	public function testPublicRenderHomeManifestFallsBackToLegacyPlaintextApiToken(): void
+	{
+		$site = new Site();
+		$siteRepository = $this->createMock(SiteRepository::class);
+		$siteRepository->expects(self::once())->method('findByDomain')->with('selected.example.test')->willReturn([$site]);
+		$tokenValue = ApiToken::TOKEN_PREFIX.'legacy-plaintext-token';
+		$token = self::createStub(ApiToken::class);
+		$token->method('isExpired')->willReturn(false);
+		$tokenRepository = $this->createMock(ApiTokenRepository::class);
+		$tokenRepository->expects(self::exactly(2))->
+			method('findOneBy')->
+			willReturnCallback(static fn (array $criteria): ?ApiToken => match ($criteria) {
+				['tokenHash' => hash('sha256', $tokenValue)] => null,
+				['token' => $tokenValue] => $token,
+				default => null,
+			});
+		$entityManager = self::createStub(\Doctrine\ORM\EntityManagerInterface::class);
+		$entityManager->method('getRepository')->willReturnCallback(
+			static fn (string $class) => match ($class) {
+				ApiToken::class => $tokenRepository,
+				Site::class => $siteRepository,
+				default => null,
+			},
+		);
+		$registry = self::createStub(ManagerRegistry::class);
+		$registry->method('getManager')->willReturn($entityManager);
+		$request = Request::create('https://api.example.test/api/public/render/home/manifest');
+		$request->attributes->set('_route', 'api_public_render_home_manifest');
+		$request->headers->set('X-SITE-HOST', 'selected.example.test');
+		$request->headers->set('X-AUTH-TOKEN', $tokenValue);
+		$requestStack = new RequestStack();
+		$requestStack->push($request);
+		$siteRegistry = new SiteRegistry($requestStack, $registry, new GuestApiTokenManager('test-secret'), 'api', false);
+
+		$siteRegistry->initializeForRequest();
+
+		self::assertSame($site, SiteRegistry::getCurrent());
+	}
+
+	public function testPublicRenderHomeManifestRejectsExpiredApiToken(): void
+	{
+		$tokenValue = ApiToken::TOKEN_PREFIX.'expired-hashed-token';
+		$token = self::createStub(ApiToken::class);
+		$token->method('isExpired')->willReturn(true);
+		$tokenRepository = $this->createMock(ApiTokenRepository::class);
+		$tokenRepository->expects(self::once())->
+			method('findOneBy')->
+			with(['tokenHash' => hash('sha256', $tokenValue)])->
+			willReturn($token);
+		$entityManager = self::createStub(\Doctrine\ORM\EntityManagerInterface::class);
+		$entityManager->method('getRepository')->willReturnCallback(
+			static fn (string $class) => ApiToken::class === $class ? $tokenRepository : null,
+		);
+		$registry = self::createStub(ManagerRegistry::class);
+		$registry->method('getManager')->willReturn($entityManager);
+		$request = Request::create('https://api.example.test/api/public/render/home/manifest');
+		$request->attributes->set('_route', 'api_public_render_home_manifest');
+		$request->headers->set('X-SITE-HOST', 'selected.example.test');
+		$request->headers->set('X-AUTH-TOKEN', $tokenValue);
+		$requestStack = new RequestStack();
+		$requestStack->push($request);
+		$siteRegistry = new SiteRegistry($requestStack, $registry, new GuestApiTokenManager('test-secret'), 'api', false);
+
+		$this->expectException(AccessDeniedHttpException::class);
+		$this->expectExceptionMessage('A site-scoped API credential is required.');
 		$siteRegistry->initializeForRequest();
 	}
 

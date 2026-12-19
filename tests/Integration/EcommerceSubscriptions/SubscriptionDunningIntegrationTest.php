@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace iikiti\Tests\Integration\EcommerceSubscriptions;
+namespace iikiti\CMS\Tests\Integration\EcommerceSubscriptions;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\DBAL\Connection;
