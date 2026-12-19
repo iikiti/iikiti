@@ -50,4 +50,11 @@
 	</label>
 {:else if node.type === 'legend'}
 	<strong class="{widgetClass} iikiti-legend-preview" id={elementId || undefined}>{node.content?.text ?? ''}</strong>
+{:else if node.type === 'signature'}
+	<div class="{widgetClass} iikiti-form-control-preview iikiti-signature-preview" id={elementId || undefined}>
+		{#if node.content?.label}<span>{node.content.label}</span>{/if}
+		<div style="border: 1px dashed #9ca3af; padding: 1.25rem; text-align: center; color: #6b7280; font-size: 0.875rem;">
+			Signature Pad (Draw or Type)
+		</div>
+	</div>
 {/if}

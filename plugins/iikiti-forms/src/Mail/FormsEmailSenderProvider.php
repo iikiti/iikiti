@@ -12,6 +12,7 @@ final class FormsEmailSenderProvider implements EmailSenderProviderInterface
 {
 	public const string NOTIFICATION = 'forms.notification';
 	public const string DELIVERY_FAILURE_ALERT = 'forms.delivery_failure_alert';
+	public const string DRAFT_RESUME_LINK = 'forms.draft_resume_link';
 
 	public function getEmailSenders(): array
 	{
@@ -54,6 +55,28 @@ final class FormsEmailSenderProvider implements EmailSenderProviderInterface
 					'deliveryId' => 17,
 					'submissionId' => '42',
 					'error' => 'Connection timed out',
+				],
+			),
+			new EmailSenderDescriptor(
+				key: self::DRAFT_RESUME_LINK,
+				label: 'Form Save-and-Resume Link',
+				ownerPlugin: 'iikiti-forms',
+				category: EmailCategory::Transactional,
+				critical: false,
+				variables: [
+					'formTitle' => ['type' => 'string', 'label' => 'Form Title', 'required' => true],
+					'formSlug' => ['type' => 'string', 'label' => 'Form Slug', 'required' => true],
+					'resumeUrl' => ['type' => 'string', 'label' => 'Resume URL', 'required' => true],
+					'expiresAt' => ['type' => 'string', 'label' => 'Expiration Timestamp', 'required' => true],
+				],
+				defaultSubject: 'Resume your draft for {{ formTitle }}',
+				defaultTextTemplate: 'mail/forms/draft_resume_link.txt.twig',
+				defaultHtmlTemplate: 'mail/forms/draft_resume_link.html.twig',
+				sampleContext: [
+					'formTitle' => 'Sample Application Form',
+					'formSlug' => 'application',
+					'resumeUrl' => 'https://example.test/forms/application#iikiti_draft=sampletoken',
+					'expiresAt' => '2026-12-31T23:59:59+00:00',
 				],
 			),
 		];

@@ -29,6 +29,8 @@ final class EcommercePaymentsTableProvider implements TableProviderInterface
 					new TableColumnDefinition('id', 'bigint', 'ID'),
 					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
 					new TableColumnDefinition('order_id', 'bigint', 'Order ID'),
+					new TableColumnDefinition('source_type', 'string', 'Source Type'),
+					new TableColumnDefinition('source_reference', 'string', 'Source Reference'),
 					new TableColumnDefinition('gateway_code', 'string', 'Gateway Code'),
 					new TableColumnDefinition('idempotency_key', 'string', 'Idempotency Key'),
 					new TableColumnDefinition('amount_minor', 'bigint', 'Amount Minor'),

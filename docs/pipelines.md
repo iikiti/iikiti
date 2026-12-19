@@ -46,3 +46,11 @@ Plugins register triggers, actions, custom socket types, built-in pipelines, gra
 - `PipelineDefinitionProviderInterface` (`iikiti.pipeline.definition_provider`)
 - `PipelineGraphValidatorInterface` (`iikiti.pipeline.graph_validator`)
 - `PipelineContextLinkProviderInterface` (`iikiti.pipeline.context_link_provider`)
+
+## Advanced Form Extensions (`iikiti-forms`)
+
+`FormPipelineProvider` (`plugins/iikiti-forms/src/Pipeline/FormPipelineProvider.php`) registers:
+
+- **Triggers (`ASYNC`, `PUBLIC`):** `forms.draft_saved`, `forms.draft_resumed`, `forms.payment_completed`, `forms.payment_failed`.
+- **Action (`ASYNC`):** `forms.generate_pdf` (`GenerateFormPdfActionHandler`) accepting `submission` (`core.form_submission`) and returning `{ document_uuid, template_key, filename, size_bytes, sha256 }` (never raw tokens or PDF bytes).
+- **Interactive Snapshot/Resume:** `InteractivePipelineRunner::snapshotState()` and `resumeFromSnapshot()` persist and restore `PUBLIC` interactive form pipelines across sessions via `form_drafts`. See `docs/plugins/forms-advanced-extensions.md`.

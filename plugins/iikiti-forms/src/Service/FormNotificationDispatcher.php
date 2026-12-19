@@ -30,6 +30,7 @@ final readonly class FormNotificationDispatcher
 
 	/**
 	 * @param array<string,mixed> $payload
+	 * @param list<int>           $documentIds
 	 */
 	public function dispatchForForm(
 		FormDefinition $form,
@@ -37,6 +38,7 @@ final readonly class FormNotificationDispatcher
 		?int $submissionId,
 		string $triggerEvent = 'submitted',
 		bool $persistDeliveryLog = true,
+		array $documentIds = [],
 	): int {
 		$rulesTable = $this->tableNames->resolve('form_notification_rules');
 		$assignTable = $this->tableNames->resolve('form_notification_assignments');
@@ -150,6 +152,7 @@ final readonly class FormNotificationDispatcher
 						'textBody' => $textBody,
 						'replyTo' => $replyTo,
 						'payload' => $beforeEvent->payload,
+						'documentIds' => $documentIds,
 					];
 					$inserted = $this->connection->fetchOne(
 						sprintf(
@@ -184,6 +187,7 @@ final readonly class FormNotificationDispatcher
 					textBody: $textBody,
 					replyTo: $replyTo,
 					payload: $effectivePayload,
+					documentIds: $documentIds,
 				));
 				++$enqueued;
 			}

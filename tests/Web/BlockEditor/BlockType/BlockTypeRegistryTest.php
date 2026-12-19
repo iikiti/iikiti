@@ -72,8 +72,8 @@ final class BlockTypeRegistryTest extends TestCase
 		$formMethodField = array_values(array_filter($form->contentFields, static fn (array $field): bool => 'method' === $field['key']))[0] ?? [];
 
 		self::assertTrue($form->acceptsChildren);
-		self::assertSame(['input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button', 'fieldset'], $form->childTypes());
-		self::assertSame(['legend', 'input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button'], $fieldset->childTypes());
+		self::assertSame(['input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button', 'fieldset', 'signature'], $form->childTypes());
+		self::assertSame(['legend', 'input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button', 'signature'], $fieldset->childTypes());
 		self::assertSame(['button', 'submit'], array_column($buttonTypeField['options'] ?? [], 'value'));
 		self::assertSame('button', $buttonTypeField['default'] ?? null);
 		self::assertSame('form', $form->wrapperTag);
@@ -133,7 +133,7 @@ final class BlockTypeRegistryTest extends TestCase
 
 		$allowed = $registry->getAllowedChildrenFor('container');
 
-		self::assertCount(22, $allowed);
+		self::assertCount(23, $allowed);
 	}
 
 	public function testGetAllowedChildrenForNonContainerReturnsEmpty(): void
@@ -165,7 +165,7 @@ final class BlockTypeRegistryTest extends TestCase
 		self::assertSame('iikiti-embeds', $registry->get('video_embed')?->source);
 		self::assertSame('iikiti-embeds', $registry->get('social_embed')?->source);
 		self::assertSame('iikiti-forms', $registry->get('form')?->source);
-		self::assertCount(23, $registry->all());
+		self::assertCount(24, $registry->all());
 	}
 
 	public function testProvidersLoadLazilyAndClearOnReset(): void

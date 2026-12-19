@@ -29,6 +29,7 @@ final class FormBlockTypeProvider implements BlockTypeInterface
 				$this->radio(),
 				$this->legend(),
 				$this->fieldset(),
+				$this->signature(),
 			],
 		);
 	}
@@ -40,7 +41,7 @@ final class FormBlockTypeProvider implements BlockTypeInterface
 			label: 'Form',
 			category: 'form',
 			acceptsChildren: true,
-			allowedChildTypes: ['input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button', 'fieldset'],
+			allowedChildTypes: ['input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button', 'fieldset', 'signature'],
 			contentFields: [
 				['key' => 'action', 'label' => 'Action URL', 'type' => 'url', 'wrapperAttribute' => true],
 				['key' => 'method', 'label' => 'Method', 'type' => 'select',
@@ -227,12 +228,30 @@ final class FormBlockTypeProvider implements BlockTypeInterface
 			label: 'Fieldset',
 			category: 'form',
 			acceptsChildren: true,
-			allowedChildTypes: ['legend', 'input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button'],
+			allowedChildTypes: ['legend', 'input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button', 'signature'],
 			renderTemplate: '@Forms/blocks/fieldset.twig',
 			elementFields: CommonBlockFields::elementFields(),
 			source: 'iikiti-forms',
 			wrapperTag: 'fieldset',
 			childrenInWrapper: true,
+		);
+	}
+
+	private function signature(): BlockType
+	{
+		return new BlockType(
+			type: 'signature',
+			label: 'Signature',
+			category: 'form',
+			contentFields: [
+				['key' => 'label', 'label' => 'Label', 'type' => 'text', 'default' => 'Signature'],
+				['key' => 'name', 'label' => 'Name', 'type' => 'text', 'default' => 'signature'],
+				['key' => 'required', 'label' => 'Required', 'type' => 'toggle', 'default' => false],
+			],
+			renderTemplate: '@Forms/blocks/signature.twig',
+			defaults: ['content' => ['label' => 'Signature', 'name' => 'signature', 'required' => false]],
+			elementFields: CommonBlockFields::elementFields(),
+			source: 'iikiti-forms',
 		);
 	}
 }

@@ -11,10 +11,13 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\Extension\Forms\Document\FormDocumentService;
 use iikiti\Extension\Forms\Entity\FormDefinition;
 use iikiti\Extension\Forms\Entity\FormSubmission;
+use iikiti\Extension\Forms\Entity\FormSubmissionDocument;
 use iikiti\Extension\Forms\Message\DispatchSpamFeedback;
 use iikiti\Extension\Forms\Repository\FormDefinitionRepository;
+use iikiti\Extension\Forms\Repository\FormSubmissionDocumentRepository;
 use iikiti\Extension\Forms\Repository\FormSubmissionRepository;
 use iikiti\Extension\Forms\Service\FormWebhookDispatcher;
 use iikiti\Extension\Forms\Spam\FormSpamIdentifierService;
@@ -47,6 +50,8 @@ final class FormSubmissionAdminController extends AppController
 		private readonly AuditRecorder $audit,
 		private readonly ?FormSpamIdentifierService $spamIdentifierService = null,
 		private readonly ?MessageBusInterface $messageBus = null,
+		private readonly ?FormDocumentService $documentService = null,
+		private readonly ?FormSubmissionDocumentRepository $documentRepository = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -220,11 +225,101 @@ final class FormSubmissionAdminController extends AppController
 		if (!$submission instanceof FormSubmission) {
 			return $this->json(['error' => 'Submission not found.'], Response::HTTP_NOT_FOUND);
 		}
+		if (null !== $this->documentRepository && null !== $this->documentService) {
+			foreach ($this->documentRepository->findBySubmissionId($id) as $doc) {
+				$this->documentService->deleteDocument($doc);
+			}
+		}
 		$this->entityManager->remove($submission);
 		$this->entityManager->flush();
 		$this->audit->record(sprintf('Deleted form submission #%d', $id), 'form_submission_deleted', 'form_submissions', $id, siteId: $siteId);
 
 		return $this->json(['deleted' => true]);
+	}
+
+	#[Route('/{id}/documents/generate', name: 'api_admin_forms_submissions_doc_generate', methods: ['POST'], requirements: ['id' => '\d+'])]
+	public function generateDocument(int $id, Request $request): JsonResponse
+	{
+		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
+			return $denied;
+		}
+		if (null === $this->documentService) {
+			return $this->json(['error' => 'Document service unavailable.'], Response::HTTP_SERVICE_UNAVAILABLE);
+		}
+		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
+		$submission = $this->submissions->findOneBy(['id' => $id, 'siteId' => $siteId]);
+		if (!$submission instanceof FormSubmission) {
+			return $this->json(['error' => 'Submission not found.'], Response::HTTP_NOT_FOUND);
+		}
+		$form = $this->forms->findOneBy(['id' => $submission->getFormId(), 'siteId' => $siteId]);
+		if (!$form instanceof FormDefinition) {
+			return $this->json(['error' => 'Form definition not found.'], Response::HTTP_NOT_FOUND);
+		}
+
+		$decoded = json_decode($request->getContent(), true);
+		$templateKey = is_array($decoded) && is_string($decoded['templateKey'] ?? null) ? $decoded['templateKey'] : 'receipt';
+		$force = is_array($decoded) && filter_var($decoded['force'] ?? false, FILTER_VALIDATE_BOOLEAN);
+		$issueToken = is_array($decoded) && filter_var($decoded['issueDownloadToken'] ?? false, FILTER_VALIDATE_BOOLEAN);
+		$paperSize = is_array($decoded) && is_string($decoded['paperSize'] ?? null) ? $decoded['paperSize'] : 'A4';
+		$orientation = is_array($decoded) && is_string($decoded['orientation'] ?? null) ? $decoded['orientation'] : 'portrait';
+
+		try {
+			$result = $this->documentService->generateForSubmission($form, $submission, $templateKey, $force, $issueToken, $paperSize, $orientation);
+		} catch (\DomainException|\InvalidArgumentException $e) {
+			return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+
+		$response = $this->json([
+			'documentUuid' => $result->document->getDocumentUuid(),
+			'templateKey' => $result->document->getTemplateKey(),
+			'filename' => $result->document->getFilename(),
+			'sizeBytes' => $result->document->getSizeBytes(),
+			'sha256' => $result->document->getSha256(),
+			'downloadToken' => $result->rawDownloadToken,
+		], Response::HTTP_CREATED);
+		$response->headers->set('Cache-Control', 'private, no-store');
+		$response->headers->set('Referrer-Policy', 'no-referrer');
+
+		return $response;
+	}
+
+	#[Route('/{id}/documents/{documentUuid}', name: 'api_admin_forms_submissions_doc_download', methods: ['GET'], requirements: ['id' => '\d+', 'documentUuid' => 'doc_[a-z0-9-]+'])]
+	public function downloadDocument(int $id, string $documentUuid): Response
+	{
+		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
+			return $denied;
+		}
+		if (null === $this->documentService || null === $this->documentRepository) {
+			return $this->json(['error' => 'Document service unavailable.'], Response::HTTP_SERVICE_UNAVAILABLE);
+		}
+		$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
+		$doc = $this->documentRepository->findBySiteAndUuid($siteId, $documentUuid);
+		if (!$doc instanceof FormSubmissionDocument || $doc->getSubmissionId() !== $id) {
+			return $this->json(['error' => 'Document not found.'], Response::HTTP_NOT_FOUND);
+		}
+
+		$bytes = $this->documentService->readDocumentBytes($doc);
+		$this->audit->record(
+			sprintf('Admin downloaded PDF document %s', $doc->getDocumentUuid()),
+			'form_pdf_downloaded',
+			'form_submission_documents',
+			$doc->getDocumentUuid(),
+			details: ['submissionId' => $id],
+			siteId: $siteId,
+		);
+
+		$cleanedName = preg_replace('/[^a-zA-Z0-9._-]/', '_', $doc->getFilename());
+		$safeFilename = null !== $cleanedName && '' !== $cleanedName ? $cleanedName : 'document.pdf';
+
+		return new Response($bytes, Response::HTTP_OK, [
+			'Content-Type' => $doc->getMimeType(),
+			'Content-Disposition' => sprintf('attachment; filename="%s"', $safeFilename),
+			'Content-Security-Policy' => 'sandbox',
+			'Cache-Control' => 'private, no-store',
+			'X-Content-Type-Options' => 'nosniff',
+			'Referrer-Policy' => 'no-referrer',
+			'X-Robots-Tag' => 'noindex, nofollow',
+		]);
 	}
 
 	/**

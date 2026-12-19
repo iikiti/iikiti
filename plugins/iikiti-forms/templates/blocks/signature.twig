@@ -1,0 +1,30 @@
+{% set name = content.name|default('signature') %}
+{% set label = content.label|default('Signature') %}
+{% set required = content.required|default(false) is same as(true) %}
+{% set uid = content.id|default(name ~ '-' ~ random(1000, 99999)) %}
+<fieldset class="iikiti-form-control iikiti-signature-field" data-iikiti-signature data-iikiti-signature-name="{{ name|e }}" data-iikiti-signature-required="{{ required ? 'true' : 'false' }}" data-iikiti-signature-uid="{{ uid|e }}">
+	<legend class="iikiti-signature-label">{{ label|iikiti_localized_text }}{% if required %} <span aria-hidden="true">*</span>{% endif %}</legend>
+	<div class="iikiti-signature-tabs" role="tablist" aria-label="Signature input mode" hidden data-signature-tablist>
+		<button id="ik-sig-tab-draw-{{ uid|e }}" type="button" role="tab" aria-selected="true" aria-controls="ik-sig-panel-draw-{{ uid|e }}" tabindex="0" data-signature-mode="draw">Draw</button>
+		<button id="ik-sig-tab-type-{{ uid|e }}" type="button" role="tab" aria-selected="false" aria-controls="ik-sig-panel-type-{{ uid|e }}" tabindex="-1" data-signature-mode="type">Type</button>
+	</div>
+	<div id="ik-sig-panel-draw-{{ uid|e }}" class="iikiti-signature-draw-panel" role="tabpanel" aria-labelledby="ik-sig-tab-draw-{{ uid|e }}" hidden data-signature-panel="draw">
+		<canvas width="520" height="160" role="img" aria-label="Signature drawing pad. Use the Type tab for keyboard entry." style="touch-action: none;" data-signature-canvas></canvas>
+		<div class="iikiti-signature-actions">
+			<button type="button" disabled data-signature-clear>Clear</button>
+			<button type="button" disabled data-signature-undo>Undo</button>
+		</div>
+	</div>
+	<div id="ik-sig-panel-type-{{ uid|e }}" class="iikiti-signature-type-panel" role="tabpanel" aria-labelledby="ik-sig-tab-type-{{ uid|e }}" data-signature-panel="type">
+		<label for="ik-sig-typed-{{ uid|e }}">Full Name</label>
+		<input id="ik-sig-typed-{{ uid|e }}" type="text" name="{{ name|e }}" maxlength="120" autocomplete="name" placeholder="Type your full name"{% if required %} required{% endif %} data-signature-typed-input>
+		<label for="ik-sig-font-{{ uid|e }}">Style</label>
+		<select id="ik-sig-font-{{ uid|e }}" aria-label="Signature font style" data-signature-font>
+			<option value="script">Script</option>
+			<option value="serif">Serif</option>
+			<option value="sans">Sans</option>
+		</select>
+	</div>
+	<input type="hidden" name="" value="" data-signature-value>
+	<p class="iikiti-signature-error" role="alert" aria-live="assertive" data-signature-error hidden></p>
+</fieldset>

@@ -6,8 +6,8 @@ namespace iikiti\Extension\Forms\BlockEditor;
 
 final class FormBlockRule
 {
-	private const FORM_CHILD_TYPES = ['input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button', 'fieldset'];
-	private const FIELDSET_CHILD_TYPES = ['legend', 'input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button'];
+	private const FORM_CHILD_TYPES = ['input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button', 'fieldset', 'signature'];
+	private const FIELDSET_CHILD_TYPES = ['legend', 'input', 'textarea', 'select', 'range', 'checkbox', 'radio', 'button', 'signature'];
 
 	public static function firstViolation(mixed $regionTrees): ?FormBlockViolation
 	{

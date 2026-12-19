@@ -344,6 +344,42 @@ final class FormDefinitionAdminController extends AppController
 		if (is_array($payload['retentionConfig'] ?? null)) {
 			$form->setRetentionConfig($payload['retentionConfig']);
 		}
+		if (is_array($payload['saveResumeConfig'] ?? null)) {
+			$sr = $payload['saveResumeConfig'];
+			$ttlDays = is_numeric($sr['ttlDays'] ?? null) ? max(1, min(90, (int) $sr['ttlDays'])) : 14;
+			$cleanSr = [
+				'enabled' => filter_var($sr['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
+				'ttlDays' => $ttlDays,
+				'returnLinkInResponse' => filter_var($sr['returnLinkInResponse'] ?? false, FILTER_VALIDATE_BOOLEAN),
+			];
+			if (is_string($sr['pipelineSlug'] ?? null) && '' !== trim($sr['pipelineSlug'])) {
+				$cleanSr['pipelineSlug'] = mb_substr(trim($sr['pipelineSlug']), 0, 120);
+			}
+			$form->setSaveResumeConfig($cleanSr);
+		}
+		if (is_array($payload['pdfConfig'] ?? null)) {
+			$pdf = $payload['pdfConfig'];
+			$tpl = is_string($pdf['defaultTemplate'] ?? null) && in_array($pdf['defaultTemplate'], ['receipt', 'contract'], true) ?
+				$pdf['defaultTemplate'] :
+				'receipt';
+			$paper = is_string($pdf['paperSize'] ?? null) && in_array($pdf['paperSize'], ['A4', 'letter', 'legal'], true) ?
+				$pdf['paperSize'] :
+				'A4';
+			$orientation = is_string($pdf['orientation'] ?? null) && in_array($pdf['orientation'], ['portrait', 'landscape'], true) ?
+				$pdf['orientation'] :
+				'portrait';
+			$cleanPdf = [
+				'enabled' => filter_var($pdf['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
+				'defaultTemplate' => $tpl,
+				'paperSize' => $paper,
+				'orientation' => $orientation,
+				'attachToNotifications' => filter_var($pdf['attachToNotifications'] ?? false, FILTER_VALIDATE_BOOLEAN),
+			];
+			if (is_string($pdf['customTemplate'] ?? null) && '' !== trim($pdf['customTemplate'])) {
+				$cleanPdf['customTemplate'] = mb_substr($pdf['customTemplate'], 0, 65_536);
+			}
+			$form->setPdfConfig($cleanPdf);
+		}
 		if (is_array($payload['objectMappings'] ?? null)) {
 			/** @var list<array<string,mixed>> $mappings */
 			$mappings = array_values(array_filter($payload['objectMappings'], 'is_array'));

@@ -194,8 +194,14 @@ final class EcommerceMilestonesTest extends TestCase
 		$htmlRenderer = new TwigHtmlInvoiceRenderer();
 		$pdfRenderer = new DompdfInvoiceRenderer($htmlRenderer);
 
-		self::assertSame($htmlRenderer->getFormat(), $pdfRenderer->getFormat());
-		self::assertSame($htmlRenderer->getMimeType(), $pdfRenderer->getMimeType());
-		self::assertStringContainsString('ORD-1001', $pdfRenderer->render(['order_number' => 'ORD-1001', 'invoice_number' => 'INV-1001', 'total' => '25.00 USD']));
+		if (class_exists('Dompdf\\Dompdf')) {
+			self::assertSame('pdf', $pdfRenderer->getFormat());
+			self::assertSame('application/pdf', $pdfRenderer->getMimeType());
+			self::assertStringStartsWith('%PDF-', $pdfRenderer->render(['order_number' => 'ORD-1001', 'invoice_number' => 'INV-1001', 'total' => '25.00 USD']));
+		} else {
+			self::assertSame($htmlRenderer->getFormat(), $pdfRenderer->getFormat());
+			self::assertSame($htmlRenderer->getMimeType(), $pdfRenderer->getMimeType());
+			self::assertStringContainsString('ORD-1001', $pdfRenderer->render(['order_number' => 'ORD-1001', 'invoice_number' => 'INV-1001', 'total' => '25.00 USD']));
+		}
 	}
 }

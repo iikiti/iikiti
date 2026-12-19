@@ -27,11 +27,13 @@ export interface FormDocPayload {
 	spamConfig: Record<string, unknown>;
 	uploadConfig: Record<string, unknown>;
 	retentionConfig: Record<string, unknown>;
+	saveResumeConfig: Record<string, unknown>;
+	pdfConfig: Record<string, unknown>;
 	objectMappings: Array<Record<string, unknown>>;
 }
 
 const META_KEYS = ['title', 'slug', 'description', 'formType', 'status', 'ajaxEnabled', 'captureWorkflowKey'] as const;
-const CONFIG_KEYS = ['typeConfig', 'a11yConfig', 'confirmationConfig', 'spamConfig', 'uploadConfig', 'retentionConfig', 'objectMappings'] as const;
+const CONFIG_KEYS = ['typeConfig', 'a11yConfig', 'confirmationConfig', 'spamConfig', 'uploadConfig', 'retentionConfig', 'saveResumeConfig', 'pdfConfig', 'objectMappings'] as const;
 
 export function normalizeFieldId(field: Record<string, unknown>, index: number): string {
 	if (typeof field.id === 'string' && field.id.trim() !== '') {
@@ -160,6 +162,8 @@ export function yjsToFormPayload(doc: Y.Doc): FormDocPayload {
 		spamConfig: structuredClone((configs.get('spamConfig') as Record<string, unknown>) ?? {}),
 		uploadConfig: structuredClone((configs.get('uploadConfig') as Record<string, unknown>) ?? {}),
 		retentionConfig: structuredClone((configs.get('retentionConfig') as Record<string, unknown>) ?? {}),
+		saveResumeConfig: structuredClone((configs.get('saveResumeConfig') as Record<string, unknown>) ?? {}),
+		pdfConfig: structuredClone((configs.get('pdfConfig') as Record<string, unknown>) ?? {}),
 		objectMappings: structuredClone((configs.get('objectMappings') as Array<Record<string, unknown>>) ?? []),
 	};
 }

@@ -69,6 +69,8 @@ final class PaymentService
 			toState: $tx->getState(),
 			amountMinor: $amount->amountMinor,
 			currencyCode: $amount->currencyCode,
+			sourceType: $tx->getSourceType(),
+			sourceReference: $tx->getSourceReference(),
 		));
 
 		return $tx;

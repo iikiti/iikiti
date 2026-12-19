@@ -122,6 +122,71 @@ final readonly class FormSubmissionTokenService
 		}
 	}
 
+	public function hashDraftToken(int $siteId, string $rawToken): string
+	{
+		$key = $this->getOrCreateHmacKey($siteId);
+		try {
+			return hash_hmac('sha256', 'forms:draft-token:v1:'.$rawToken, $key);
+		} finally {
+			sodium_memzero($key);
+		}
+	}
+
+	public function hashDocumentToken(int $siteId, string $rawToken): string
+	{
+		$key = $this->getOrCreateHmacKey($siteId);
+		try {
+			return hash_hmac('sha256', 'forms:doc-token:v1:'.$rawToken, $key);
+		} finally {
+			sodium_memzero($key);
+		}
+	}
+
+	/**
+	 * Issues a cryptographic ownership proof binding a direct payment transaction
+	 * to the caller's site, form slug, and bootstrap token jti so sequential IDs
+	 * cannot be front-run or hijacked.
+	 */
+	public function issuePaymentOwnershipToken(
+		int $siteId,
+		string $formSlug,
+		int $transactionId,
+		string $bootstrapJti,
+		int $ttlSeconds = self::DEFAULT_TTL_SECONDS,
+	): string {
+		return $this->issueToken($siteId, $formSlug, 'payment_owner', $ttlSeconds, [
+			'tid' => $transactionId,
+			'bjti' => $bootstrapJti,
+		]);
+	}
+
+	public function verifyPaymentOwnershipToken(
+		int $siteId,
+		string $formSlug,
+		int $transactionId,
+		string $token,
+		?string $expectedBootstrapJti = null,
+	): bool {
+		if ('' === trim($token) || $transactionId <= 0) {
+			return false;
+		}
+		$claims = $this->verifyToken($siteId, $formSlug, $token, 'payment_owner', consumeReplay: false);
+		if (null === $claims) {
+			return false;
+		}
+		if ((int) ($claims['tid'] ?? 0) !== $transactionId) {
+			return false;
+		}
+		if (null !== $expectedBootstrapJti && '' !== $expectedBootstrapJti) {
+			$boundJti = is_string($claims['bjti'] ?? null) ? $claims['bjti'] : '';
+			if ('' === $boundJti || !hash_equals($expectedBootstrapJti, $boundJti)) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
 	private function sign(int $siteId, string $payload): string
 	{
 		$key = $this->getOrCreateHmacKey($siteId);

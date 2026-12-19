@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\EcommercePayments\Service;
 
+use iikiti\Extension\EcommercePayments\Contract\DirectPaymentSessionInterface;
 use iikiti\Extension\EcommercePayments\Contract\NonceCardUpdaterInterface;
 use iikiti\Extension\EcommercePayments\Contract\PaymentGatewayInterface;
 use iikiti\Extension\EcommercePayments\Contract\PaymentMethodUpdaterInterface;
@@ -24,11 +25,15 @@ final class PaymentGatewayRegistry
 	/** @var array<string, NonceCardUpdaterInterface> */
 	private array $nonceUpdaters = [];
 
+	/** @var array<string, DirectPaymentSessionInterface> */
+	private array $directSessions = [];
+
 	/**
 	 * @param iterable<PaymentGatewayInterface>          $gateways
 	 * @param iterable<RecurringBillingGatewayInterface> $recurringGateways
 	 * @param iterable<PaymentMethodUpdaterInterface>    $updaters
 	 * @param iterable<NonceCardUpdaterInterface>        $nonceUpdaters
+	 * @param iterable<DirectPaymentSessionInterface>    $directSessions
 	 */
 	public function __construct(
 		#[AutowireIterator('iikiti.ecommerce.payment_gateway')]
@@ -39,6 +44,8 @@ final class PaymentGatewayRegistry
 		iterable $updaters = [],
 		#[AutowireIterator('iikiti.ecommerce.nonce_card_updater')]
 		iterable $nonceUpdaters = [],
+		#[AutowireIterator('iikiti.ecommerce.direct_payment_session')]
+		iterable $directSessions = [],
 	) {
 		foreach ($gateways as $gateway) {
 			$this->gateways[$gateway->getCode()] = $gateway;
@@ -51,6 +58,9 @@ final class PaymentGatewayRegistry
 		}
 		foreach ($nonceUpdaters as $nonceUpdater) {
 			$this->nonceUpdaters[$nonceUpdater->getCode()] = $nonceUpdater;
+		}
+		foreach ($directSessions as $session) {
+			$this->directSessions[$session->getCode()] = $session;
 		}
 	}
 
@@ -82,6 +92,17 @@ final class PaymentGatewayRegistry
 	public function getNonceUpdater(string $code): ?NonceCardUpdaterInterface
 	{
 		return $this->nonceUpdaters[$code] ?? null;
+	}
+
+	public function getDirectSession(string $code): ?DirectPaymentSessionInterface
+	{
+		return $this->directSessions[$code] ?? null;
+	}
+
+	/** @return list<string> */
+	public function listDirectSessionCodes(): array
+	{
+		return array_keys($this->directSessions);
 	}
 
 	/** @return list<string> */

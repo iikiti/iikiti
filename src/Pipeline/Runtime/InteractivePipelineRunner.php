@@ -254,6 +254,81 @@ final readonly class InteractivePipelineRunner
 		);
 	}
 
+	/**
+	 * Captures a redacted, nonce-free snapshot of an active interactive pipeline session
+	 * suitable for persisted save-and-resume storage.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	public function snapshotState(string $flowKey): ?array
+	{
+		$state = $this->sessionStorage->get($flowKey);
+		if (null === $state) {
+			return null;
+		}
+
+		$rawOutputs = is_array($state['outputs'] ?? null) ? $state['outputs'] : [];
+		$redactedOutputs = $this->redactor->redact($rawOutputs, ['session', 'proof', 'secret', 'password', 'token']);
+
+		return [
+			'fingerprint' => is_string($state['fingerprint'] ?? null) ? $state['fingerprint'] : '',
+			'outputs' => $redactedOutputs,
+			'completed' => is_array($state['completed'] ?? null) ? $state['completed'] : [],
+			'currentNodeId' => is_string($state['currentNodeId'] ?? null) ? $state['currentNodeId'] : null,
+			'attempts' => is_int($state['attempts'] ?? null) ? $state['attempts'] : 0,
+		];
+	}
+
+	/**
+	 * Hydrates a previously persisted snapshot into ephemeral session storage and
+	 * re-suspends the current interactive step with a fresh single-use step nonce.
+	 *
+	 * @param array<string, mixed> $snapshot
+	 */
+	public function resumeFromSnapshot(
+		string $flowKey,
+		int $siteId,
+		PipelineGraph $graph,
+		string $policyFingerprint,
+		array $snapshot,
+		bool $allowInternalOnly = false,
+		bool $isAuthenticated = false,
+	): PipelineStepResponse {
+		$authError = $this->verifyAccessPolicy($graph, $allowInternalOnly, $isAuthenticated);
+		if (null !== $authError) {
+			return $authError;
+		}
+
+		if (($snapshot['fingerprint'] ?? null) !== $policyFingerprint) {
+			return new PipelineStepResponse(
+				PipelineStepResponse::TYPE_ERROR,
+				errorCode: 'policy_changed',
+				errorMessage: 'Pipeline policy changed since this draft was saved; please restart.',
+			);
+		}
+
+		$currentNodeId = is_string($snapshot['currentNodeId'] ?? null) ? $snapshot['currentNodeId'] : null;
+		if (null !== $currentNodeId && !isset($graph->nodesById()[$currentNodeId])) {
+			return new PipelineStepResponse(
+				PipelineStepResponse::TYPE_ERROR,
+				errorCode: 'invalid_node',
+				errorMessage: 'Saved step no longer exists in this pipeline.',
+			);
+		}
+
+		$state = [
+			'fingerprint' => $policyFingerprint,
+			'outputs' => is_array($snapshot['outputs'] ?? null) ? $snapshot['outputs'] : [],
+			'completed' => is_array($snapshot['completed'] ?? null) ? $snapshot['completed'] : [],
+			'currentNodeId' => $currentNodeId,
+			'stepNonce' => null,
+			'attempts' => 0,
+		];
+		$this->sessionStorage->set($flowKey, $state);
+
+		return $this->advance($flowKey, $siteId, $graph, $state);
+	}
+
 	private function verifyAccessPolicy(PipelineGraph $graph, bool $allowInternalOnly, bool $isAuthenticated): ?PipelineStepResponse
 	{
 		$triggerNode = $this->findTriggerNode($graph);

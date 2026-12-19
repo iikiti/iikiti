@@ -255,6 +255,120 @@ async function enhanceForm(form: HTMLFormElement): Promise<void> {
 	const prepareCaptcha = await mountCaptchaChallenges(form, bootstrap?.challenges);
 	(form as unknown as { __iikitiPrepareCaptcha?: () => Promise<void> }).__iikitiPrepareCaptcha = prepareCaptcha;
 
+	// Lazy-load signature capture widget only when a signature field is present.
+	if (form.querySelector('[data-iikiti-signature]')) {
+		void import('./signature').then((m) => m.initSignatureWidgets(form));
+	}
+
+	// Resume persisted draft from URL fragment (#iikiti_draft=<slug>:<token> or legacy #<token>).
+	// Only consume/clear the fragment when it targets this form so multi-form pages don't clobber each other.
+	if (typeof window !== 'undefined' && window.location.hash.includes('iikiti_draft=')) {
+		const params = new URLSearchParams(window.location.hash.slice(1));
+		const rawDraftRef = params.get('iikiti_draft') || '';
+		const colonIdx = rawDraftRef.indexOf(':');
+		const targetSlug = colonIdx > 0 ? rawDraftRef.slice(0, colonIdx) : null;
+		const draftToken = colonIdx > 0 ? rawDraftRef.slice(colonIdx + 1) : rawDraftRef;
+		if (draftToken && (targetSlug === null || targetSlug === slug)) {
+			try {
+				const resumeRes = await fetch(`/api/forms/public/${encodeURIComponent(slug)}/drafts/resume`, {
+					method: 'POST',
+					headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+					body: JSON.stringify({ token: draftToken }),
+				});
+				if (resumeRes.ok) {
+					params.delete('iikiti_draft');
+					const remaining = params.toString();
+					window.history.replaceState(null, '', window.location.pathname + window.location.search + (remaining ? `#${remaining}` : ''));
+					const resumed = (await resumeRes.json()) as { payload?: Record<string, unknown>; draftUuid?: string };
+					if (resumed.payload && typeof resumed.payload === 'object') {
+						for (const [k, v] of Object.entries(resumed.payload)) {
+							const sigWidget = form.querySelector<HTMLElement>(`[data-iikiti-signature][data-iikiti-signature-name="${CSS.escape(k)}"]`);
+							if (sigWidget) {
+								sigWidget.dispatchEvent(new CustomEvent('iikiti:signature:hydrate', { detail: { value: v } }));
+								continue;
+							}
+							const field = form.elements.namedItem(k) ?? form.elements.namedItem(`${k}[]`);
+							if (field instanceof RadioNodeList) {
+								const values = Array.isArray(v) ? v.map(String) : [String(v ?? '')];
+								Array.from(field).forEach((el) => {
+									if (el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox')) {
+										el.checked = values.includes(el.value);
+									}
+								});
+							} else if (field instanceof HTMLInputElement) {
+								if (field.type === 'checkbox') {
+									field.checked = Boolean(v);
+								} else if (typeof v === 'string' || typeof v === 'number') {
+									field.value = String(v);
+								}
+							} else if (field instanceof HTMLSelectElement && field.multiple && Array.isArray(v)) {
+								const set = new Set(v.map(String));
+								Array.from(field.options).forEach((opt) => {
+									opt.selected = set.has(opt.value);
+								});
+							} else if (field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) {
+								if (typeof v === 'string' || typeof v === 'number') {
+									field.value = String(v);
+								}
+							}
+						}
+					}
+					ensureHiddenInput(form, '_iikiti_draft_token').value = draftToken;
+					emitFormEvent(form, 'iikiti:form:draft-resumed', { draftUuid: resumed.draftUuid ?? null });
+				}
+			} catch {
+				// Ignore transient resume error; user can still fill out the form.
+			}
+		}
+	}
+
+	// Optional Save-Draft button wiring (`[data-iikiti-save-draft]`).
+	const saveDraftBtn = form.querySelector<HTMLButtonElement>('[data-iikiti-save-draft]');
+	if (saveDraftBtn) {
+		saveDraftBtn.addEventListener('click', async () => {
+			if (!bootstrap?.submissionToken) return;
+			const statusEl = form.querySelector<HTMLElement>('[data-iikiti-form-status]');
+			const emailInput = form.querySelector<HTMLInputElement>('[data-iikiti-draft-email], input[type="email"]');
+			const fd = new FormData(form);
+			const payload: Record<string, unknown> = {};
+			fd.forEach((value, rawKey) => {
+				if (rawKey.startsWith('_')) return;
+				const key = rawKey.endsWith('[]') ? rawKey.slice(0, -2) : rawKey;
+				if (Object.prototype.hasOwnProperty.call(payload, key)) {
+					const cur = payload[key];
+					payload[key] = Array.isArray(cur) ? [...cur, value] : [cur, value];
+				} else {
+					payload[key] = value;
+				}
+			});
+			const draftTokenInput = form.querySelector<HTMLInputElement>('input[name="_iikiti_draft_token"]');
+			const saveRes = await fetch(`/api/forms/public/${encodeURIComponent(slug)}/drafts`, {
+				method: 'POST',
+				headers: {
+					Accept: 'application/json',
+					'Content-Type': 'application/json',
+					'X-Iikiti-Form-Token': bootstrap.submissionToken,
+				},
+				body: JSON.stringify({
+					submissionToken: bootstrap.submissionToken,
+					email: emailInput?.value?.trim() || undefined,
+					draftToken: draftTokenInput?.value || undefined,
+					pageUrl: window.location.pathname,
+					payload,
+				}),
+			});
+			const saveData = (await saveRes.json().catch(() => ({}))) as { message?: string; error?: string; draftToken?: string };
+			if (saveRes.ok && saveData.draftToken) {
+				ensureHiddenInput(form, '_iikiti_draft_token').value = saveData.draftToken;
+			}
+			if (statusEl) {
+				statusEl.textContent = saveRes.ok
+					? (saveData.message || 'Draft saved.')
+					: (saveData.error || 'Could not save draft.');
+			}
+		});
+	}
+
 	// Custom-managed programmatic forms (e.g. iikiti-comments with Tiptap + X-AUTH-TOKEN)
 	// own their own submit handler; stop here after bootstrap & CAPTCHA mounting.
 	if (form.dataset.iikitiFormManaged === 'custom') {
@@ -276,6 +390,21 @@ async function enhanceForm(form: HTMLFormElement): Promise<void> {
 		await prepareCaptcha();
 
 		const statusEl = form.querySelector<HTMLElement>('[data-iikiti-form-status]');
+
+		// Lazy-load direct payment bridge only when a payment field exists on the form.
+		if (form.querySelector('[data-iikiti-payment-field]') && bootstrap?.submissionToken) {
+			const payMod = await import('./payment');
+			const ok = await payMod.prepareDirectPayment(form, slug, bootstrap.submissionToken, (msg) => {
+				if (statusEl) {
+					statusEl.textContent = msg;
+				}
+			});
+			if (!ok) {
+				emitFormEvent(form, 'iikiti:form:submit-failed', { status: 402 });
+				return;
+			}
+		}
+
 		const formData = new FormData(form);
 		if (bootstrap?.submissionToken) {
 			formData.set('_iikiti_form_token', bootstrap.submissionToken);
@@ -298,9 +427,34 @@ async function enhanceForm(form: HTMLFormElement): Promise<void> {
 			const data = (await res.json()) as Record<string, unknown>;
 			if (!res.ok || data.ok === false) {
 				emitFormEvent(form, 'iikiti:form:submit-failed', { status: res.status, errors: data.errors || null });
+				// Clear previous field-level error markers and apply new aria-invalid / aria-describedby attributes.
+				form.querySelectorAll('[data-iikiti-field-error]').forEach((el) => el.remove());
+				form.querySelectorAll('[aria-invalid="true"]').forEach((el) => el.removeAttribute('aria-invalid'));
+				let firstInvalid: HTMLElement | null = null;
+				if (data.errors && typeof data.errors === 'object') {
+					for (const [fieldName, messages] of Object.entries(data.errors as Record<string, unknown>)) {
+						const msg = Array.isArray(messages) ? messages.join(' ') : String(messages ?? '');
+						if (!msg) continue;
+						const control = form.elements.namedItem(fieldName);
+						const targetEl = control instanceof HTMLElement ? control : null;
+						if (targetEl) {
+							const errId = `ik-err-${slug}-${fieldName}`;
+							targetEl.setAttribute('aria-invalid', 'true');
+							targetEl.setAttribute('aria-describedby', errId);
+							const errP = document.createElement('p');
+							errP.id = errId;
+							errP.dataset.iikitiFieldError = fieldName;
+							errP.textContent = msg;
+							targetEl.insertAdjacentElement('afterend', errP);
+							if (!firstInvalid) firstInvalid = targetEl;
+						}
+					}
+				}
 				if (statusEl) {
-					statusEl.setAttribute('role', 'alert');
 					statusEl.textContent = typeof data.error === 'string' ? data.error : 'Please check the highlighted fields and try again.';
+				}
+				if (firstInvalid) {
+					firstInvalid.focus();
 				}
 				return;
 			}

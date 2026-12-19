@@ -8,10 +8,13 @@ use Doctrine\DBAL\Connection;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Forms\Event\FormSubmissionEvent;
 use iikiti\CMS\Mail\DeliveryMode;
+use iikiti\CMS\Mail\EmailAttachment;
 use iikiti\CMS\Mail\EmailSenderInterface;
 use iikiti\CMS\Mail\OutboundEmail;
+use iikiti\Extension\Forms\Document\FormDocumentService;
 use iikiti\Extension\Forms\Mail\FormsEmailSenderProvider;
 use iikiti\Extension\Forms\Message\SendFormNotification;
+use iikiti\Extension\Forms\Repository\FormSubmissionDocumentRepository;
 use iikiti\Extension\Forms\Service\DeliveryCooldownPolicy;
 use iikiti\Extension\Forms\Service\DeliveryFailureAlertDispatcher;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -31,6 +34,8 @@ final readonly class SendFormNotificationHandler
 		private DeliveryCooldownPolicy $cooldownPolicy,
 		private DeliveryFailureAlertDispatcher $failureAlerts,
 		private MessageBusInterface $messageBus,
+		private ?FormSubmissionDocumentRepository $documentRepository = null,
+		private ?FormDocumentService $documentService = null,
 	) {
 	}
 
@@ -51,6 +56,28 @@ final readonly class SendFormNotificationHandler
 			$textBody = 'New form submission received.';
 		}
 
+		$attachments = [];
+		if ([] !== $message->documentIds && null !== $this->documentRepository && null !== $this->documentService) {
+			$docIds = array_values(array_unique(array_map('intval', $message->documentIds)));
+			$docs = $this->documentRepository->findBy(['id' => $docIds, 'siteId' => $message->siteId]);
+			foreach ($docs as $doc) {
+				if (null !== $message->submissionId && $doc->getSubmissionId() !== $message->submissionId) {
+					continue;
+				}
+				if ($doc->getSizeBytes() > EmailAttachment::MAX_BYTES) {
+					continue;
+				}
+				try {
+					$bytes = $this->documentService->readDocumentBytes($doc);
+					if (strlen($bytes) <= EmailAttachment::MAX_BYTES) {
+						$attachments[] = new EmailAttachment($doc->getFilename(), $doc->getMimeType(), $bytes);
+					}
+				} catch (\Throwable) {
+					// Fail open on missing PDF blob so notification email is still delivered.
+				}
+			}
+		}
+
 		try {
 			$this->emailSender->send(new OutboundEmail(
 				senderKey: FormsEmailSenderProvider::NOTIFICATION,
@@ -62,6 +89,7 @@ final readonly class SendFormNotificationHandler
 					'bodyText' => $textBody ?? 'New form submission received.',
 				],
 				replyTo: $replyTo,
+				attachments: $attachments,
 				deliveryMode: DeliveryMode::Sync,
 				subjectOverride: $cleanSubject,
 				htmlOverride: $htmlBody,

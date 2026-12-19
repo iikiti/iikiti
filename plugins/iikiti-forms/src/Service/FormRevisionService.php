@@ -39,6 +39,8 @@ final readonly class FormRevisionService
 		'spamConfig',
 		'uploadConfig',
 		'retentionConfig',
+		'saveResumeConfig',
+		'pdfConfig',
 		'objectMappings',
 	];
 
@@ -71,6 +73,8 @@ final readonly class FormRevisionService
 			'spamConfig' => $form->getSpamConfig(),
 			'uploadConfig' => $form->getUploadConfig(),
 			'retentionConfig' => $form->getRetentionConfig(),
+			'saveResumeConfig' => $form->getSaveResumeConfig(),
+			'pdfConfig' => $form->getPdfConfig(),
 			'objectMappings' => $form->getObjectMappings(),
 			'captureWorkflowKey' => $form->getCaptureWorkflowKey(),
 			'editingMode' => $form->getEditingMode(),
@@ -124,6 +128,12 @@ final readonly class FormRevisionService
 		}
 		if (is_array($snapshot['retentionConfig'] ?? null)) {
 			$form->setRetentionConfig($snapshot['retentionConfig']);
+		}
+		if (is_array($snapshot['saveResumeConfig'] ?? null)) {
+			$form->setSaveResumeConfig($snapshot['saveResumeConfig']);
+		}
+		if (is_array($snapshot['pdfConfig'] ?? null)) {
+			$form->setPdfConfig($snapshot['pdfConfig']);
 		}
 		if (is_array($snapshot['objectMappings'] ?? null)) {
 			/** @var list<array<string,mixed>> $mappings */

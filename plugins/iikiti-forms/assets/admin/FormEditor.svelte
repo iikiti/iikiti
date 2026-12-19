@@ -96,10 +96,40 @@
 		}
 	}
 
+	let newFieldType = $state('text');
+
+	const FIELD_TYPES = [
+		{ value: 'text', label: 'Text' },
+		{ value: 'email', label: 'Email' },
+		{ value: 'textarea', label: 'Text Area' },
+		{ value: 'number', label: 'Number' },
+		{ value: 'select', label: 'Select' },
+		{ value: 'checkbox', label: 'Checkbox' },
+		{ value: 'phone', label: 'Phone' },
+		{ value: 'address', label: 'Address' },
+		{ value: 'consent', label: 'Consent' },
+		{ value: 'signature', label: 'Signature' },
+		{ value: 'payment', label: 'Payment' },
+	];
+
 	function addField(): void {
 		if (!ydoc || isReadOnly) return;
-		const id = `f_${Date.now()}`;
-		upsertFormField(ydoc, { id, name: id, label: 'New Field', type: 'text', required: false });
+		const rand = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+		const id = `f_${rand}`;
+		const base: Record<string, unknown> = {
+			id,
+			name: id,
+			label: newFieldType === 'signature' ? 'Signature' : newFieldType === 'payment' ? 'Payment' : 'New Field',
+			type: newFieldType,
+			required: false,
+		};
+		if (newFieldType === 'payment') {
+			base.paymentMode = 'fixed';
+			base.gatewayCode = 'stripe';
+			base.currency = 'USD';
+			base.amountMinor = 1000;
+		}
+		upsertFormField(ydoc, base as any);
 		form = yjsToFormPayload(ydoc);
 	}
 
@@ -165,8 +195,8 @@
 		</div>
 	{/if}
 
-	{#if statusMessage}<p role="status">{statusMessage}</p>{/if}
-	{#if errorMessage}<p role="alert">{errorMessage}</p>{/if}
+	<p role="status" aria-live="polite" aria-atomic="true" hidden={!statusMessage}>{statusMessage}</p>
+	<p role="alert" aria-live="assertive" aria-atomic="true" hidden={!errorMessage}>{errorMessage}</p>
 
 	{#if form}
 		<label>
@@ -183,15 +213,79 @@
 		</label>
 
 		<h3>Fields</h3>
+		<select disabled={isReadOnly} bind:value={newFieldType} aria-label="New field type">
+			{#each FIELD_TYPES as ft (ft.value)}
+				<option value={ft.value}>{ft.label}</option>
+			{/each}
+		</select>
 		<button type="button" disabled={isReadOnly} onclick={addField}>Add Field</button>
 		<ul>
 			{#each form.fieldsSchema as f (f.id)}
 				<li>
-					<input type="text" disabled={isReadOnly} value={f.label ?? ''} oninput={(e) => { if (ydoc) { upsertFormField(ydoc, { ...f, label: (e.target as HTMLInputElement).value }); form = yjsToFormPayload(ydoc); } }} />
+					<input type="text" aria-label="Field label" disabled={isReadOnly} value={f.label ?? ''} oninput={(e) => { if (ydoc) { upsertFormField(ydoc, { ...f, label: (e.target as HTMLInputElement).value }); form = yjsToFormPayload(ydoc); } }} />
+					<select disabled={isReadOnly} value={f.type ?? 'text'} aria-label="Field type" onchange={(e) => {
+						if (!ydoc) return;
+						const nextType = (e.target as HTMLSelectElement).value;
+						const next: Record<string, unknown> = { ...f, type: nextType };
+						if (nextType === 'payment') {
+							next.paymentMode = f.paymentMode ?? 'fixed';
+							next.gatewayCode = f.gatewayCode ?? 'stripe';
+							next.currency = f.currency ?? 'USD';
+							next.amountMinor = f.amountMinor ?? 1000;
+						}
+						upsertFormField(ydoc, next as any);
+						form = yjsToFormPayload(ydoc);
+					}}>
+						{#each FIELD_TYPES as ft (ft.value)}
+							<option value={ft.value}>{ft.label}</option>
+						{/each}
+					</select>
+					<label>
+						<input type="checkbox" disabled={isReadOnly} checked={Boolean(f.required)} onchange={(e) => { if (ydoc) { upsertFormField(ydoc, { ...f, required: (e.target as HTMLInputElement).checked }); form = yjsToFormPayload(ydoc); } }} />
+						Required
+					</label>
+					{#if f.type === 'payment'}
+						<select disabled={isReadOnly} value={f.paymentMode ?? 'fixed'} aria-label="Payment mode" onchange={(e) => { if (ydoc) { upsertFormField(ydoc, { ...f, paymentMode: (e.target as HTMLSelectElement).value }); form = yjsToFormPayload(ydoc); } }}>
+							<option value="fixed">Fixed</option>
+							<option value="preset_options">Preset Options</option>
+							<option value="user_amount">Custom Amount</option>
+						</select>
+						<input type="text" disabled={isReadOnly} value={f.gatewayCode ?? 'stripe'} placeholder="Gateway (e.g. stripe)" aria-label="Payment gateway" oninput={(e) => { if (ydoc) { upsertFormField(ydoc, { ...f, gatewayCode: (e.target as HTMLInputElement).value }); form = yjsToFormPayload(ydoc); } }} />
+						<input type="text" maxlength="3" disabled={isReadOnly} value={f.currency ?? 'USD'} placeholder="USD" aria-label="Payment currency" oninput={(e) => { if (ydoc) { upsertFormField(ydoc, { ...f, currency: (e.target as HTMLInputElement).value.toUpperCase() }); form = yjsToFormPayload(ydoc); } }} />
+						{#if (f.paymentMode ?? 'fixed') === 'fixed'}
+							<input type="number" min="1" disabled={isReadOnly} value={f.amountMinor ?? 1000} aria-label="Fixed amount (minor units)" oninput={(e) => { if (ydoc) { upsertFormField(ydoc, { ...f, amountMinor: Number((e.target as HTMLInputElement).value) || 0 }); form = yjsToFormPayload(ydoc); } }} />
+						{:else if f.paymentMode === 'user_amount'}
+							<input type="number" min="1" disabled={isReadOnly} value={f.minAmountMinor ?? 100} aria-label="Minimum amount (minor units)" oninput={(e) => { if (ydoc) { upsertFormField(ydoc, { ...f, minAmountMinor: Number((e.target as HTMLInputElement).value) || 100 }); form = yjsToFormPayload(ydoc); } }} />
+							<input type="number" min="1" disabled={isReadOnly} value={f.maxAmountMinor ?? 1000000} aria-label="Maximum amount (minor units)" oninput={(e) => { if (ydoc) { upsertFormField(ydoc, { ...f, maxAmountMinor: Number((e.target as HTMLInputElement).value) || 1000000 }); form = yjsToFormPayload(ydoc); } }} />
+						{/if}
+					{/if}
 					<button type="button" disabled={isReadOnly} onclick={() => { if (ydoc) { removeFormField(ydoc, f.id); form = yjsToFormPayload(ydoc); } }}>Remove</button>
 				</li>
 			{/each}
 		</ul>
+
+		<h3>Save &amp; Resume</h3>
+		<label>
+			<input type="checkbox" disabled={isReadOnly} checked={Boolean(form.saveResumeConfig?.enabled)} onchange={(e) => { if (ydoc) { ydoc.getMap('configs').set('saveResumeConfig', { ...(form?.saveResumeConfig ?? {}), enabled: (e.target as HTMLInputElement).checked }); form = yjsToFormPayload(ydoc); } }} />
+			Enable save-and-resume drafts
+		</label>
+		<label>
+			Draft TTL (days)
+			<input type="number" min="1" max="90" disabled={isReadOnly} value={Number(form.saveResumeConfig?.ttlDays ?? 14)} oninput={(e) => { if (ydoc) { ydoc.getMap('configs').set('saveResumeConfig', { ...(form?.saveResumeConfig ?? {}), ttlDays: Number((e.target as HTMLInputElement).value) || 14 }); form = yjsToFormPayload(ydoc); } }} />
+		</label>
+
+		<h3>PDF Receipts &amp; Contracts</h3>
+		<label>
+			<input type="checkbox" disabled={isReadOnly} checked={Boolean(form.pdfConfig?.attachToNotifications)} onchange={(e) => { if (ydoc) { ydoc.getMap('configs').set('pdfConfig', { ...(form?.pdfConfig ?? {}), attachToNotifications: (e.target as HTMLInputElement).checked }); form = yjsToFormPayload(ydoc); } }} />
+			Attach generated PDF to notification emails
+		</label>
+		<label>
+			Default Template
+			<select disabled={isReadOnly} value={String(form.pdfConfig?.defaultTemplate ?? 'receipt')} onchange={(e) => { if (ydoc) { ydoc.getMap('configs').set('pdfConfig', { ...(form?.pdfConfig ?? {}), defaultTemplate: (e.target as HTMLSelectElement).value }); form = yjsToFormPayload(ydoc); } }}>
+				<option value="receipt">Receipt</option>
+				<option value="contract">Contract / Agreement</option>
+			</select>
+		</label>
 
 		{#if showRevisions && collabClient}
 			<FormRevisionsPanel

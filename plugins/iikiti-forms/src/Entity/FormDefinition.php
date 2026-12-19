@@ -75,6 +75,14 @@ class FormDefinition
 	#[ORM\Column(name: 'retention_config', type: Types::JSON, options: ['jsonb' => true])]
 	private array $retentionConfig = ['mode' => 'inherit'];
 
+	/** @var array<string,mixed> */
+	#[ORM\Column(name: 'save_resume_config', type: Types::JSON, options: ['jsonb' => true])]
+	private array $saveResumeConfig = [];
+
+	/** @var array<string,mixed> */
+	#[ORM\Column(name: 'pdf_config', type: Types::JSON, options: ['jsonb' => true])]
+	private array $pdfConfig = [];
+
 	/** @var list<array<string,mixed>> */
 	#[ORM\Column(name: 'object_mappings', type: Types::JSON, options: ['jsonb' => true])]
 	private array $objectMappings = [];
@@ -246,6 +254,36 @@ class FormDefinition
 	public function getA11yConfig(): array
 	{
 		return $this->a11yConfig;
+	}
+
+	/** @return array<string,mixed> */
+	public function getSaveResumeConfig(): array
+	{
+		return $this->saveResumeConfig;
+	}
+
+	/** @param array<string,mixed> $saveResumeConfig */
+	public function setSaveResumeConfig(array $saveResumeConfig): self
+	{
+		$this->saveResumeConfig = $saveResumeConfig;
+		$this->touch();
+
+		return $this;
+	}
+
+	/** @return array<string,mixed> */
+	public function getPdfConfig(): array
+	{
+		return $this->pdfConfig;
+	}
+
+	/** @param array<string,mixed> $pdfConfig */
+	public function setPdfConfig(array $pdfConfig): self
+	{
+		$this->pdfConfig = $pdfConfig;
+		$this->touch();
+
+		return $this;
 	}
 
 	/** @param array<string,mixed> $a11yConfig */
@@ -449,6 +487,8 @@ class FormDefinition
 			'spamConfig' => $this->spamConfig,
 			'uploadConfig' => $this->uploadConfig,
 			'retentionConfig' => $this->retentionConfig,
+			'saveResumeConfig' => $this->saveResumeConfig,
+			'pdfConfig' => $this->pdfConfig,
 			'objectMappings' => $this->objectMappings,
 			'captureWorkflowKey' => $this->captureWorkflowKey,
 			'version' => $this->version,

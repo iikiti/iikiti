@@ -233,6 +233,7 @@ messenger:
         'iikiti\Extension\Webhooks\Message\DeliverWebhook': webhooks
         'iikiti\CMS\Message\PurgeCacheTagsMessage': cdn_purge
         'iikiti\Extension\Forms\Message\SendFormNotification': forms_notifications
+        'iikiti\Extension\Forms\Message\SendFormDraftLink': forms_notifications
         'iikiti\Extension\Forms\Message\DispatchFormIntegration': forms_integrations
         'iikiti\Extension\Forms\Message\DispatchSpamFeedback': forms_integrations
         'iikiti\Extension\Comments\Message\SendCommentNotification': comments_notifications

@@ -85,13 +85,14 @@ final readonly class FormsDataSubjectContributor implements DataSubjectContribut
 		}
 
 		$matchedRows = $this->fetchExactMatchingSubmissions($subject, $context->siteId, max(1, min(5_000, $context->maxRecordsPerCategory)));
-		if ([] === $matchedRows) {
+		$draftRows = $this->fetchMatchingDrafts($subject, $context->siteId);
+		if ([] === $matchedRows && [] === $draftRows) {
 			return DataSubjectExportResult::empty(self::KEY, 'iikiti-forms');
 		}
 
 		$submissionIds = array_map(static fn (array $r): int => (int) $r['id'], $matchedRows);
 		$attachments = [];
-		if ($context->includeAttachments) {
+		if ($context->includeAttachments && [] !== $submissionIds) {
 			$attTable = $this->tableNames->resolve('form_submission_attachments');
 			$attRows = $this->connection->fetchAllAssociative(
 				sprintf('SELECT original_filename, storage_key, mime_type, size_bytes FROM %s WHERE submission_id IN (:ids)', $attTable),
@@ -104,6 +105,21 @@ final readonly class FormsDataSubjectContributor implements DataSubjectContribut
 					storageKey: (string) ($att['storage_key'] ?? ''),
 					mimeType: (string) ($att['mime_type'] ?? 'application/octet-stream'),
 					sizeBytes: (int) ($att['size_bytes'] ?? 0),
+				);
+			}
+
+			$docTable = $this->tableNames->resolve('form_submission_documents');
+			$docRows = $this->connection->fetchAllAssociative(
+				sprintf('SELECT filename, storage_key, mime_type, size_bytes FROM %s WHERE submission_id IN (:ids)', $docTable),
+				['ids' => $submissionIds],
+				['ids' => ArrayParameterType::INTEGER],
+			);
+			foreach ($docRows as $doc) {
+				$attachments[] = new DataSubjectAttachment(
+					filename: (string) ($doc['filename'] ?? 'document.pdf'),
+					storageKey: (string) ($doc['storage_key'] ?? ''),
+					mimeType: (string) ($doc['mime_type'] ?? 'application/pdf'),
+					sizeBytes: (int) ($doc['size_bytes'] ?? 0),
 				);
 			}
 		}
@@ -122,12 +138,32 @@ final readonly class FormsDataSubjectContributor implements DataSubjectContribut
 			return $row;
 		}, $matchedRows);
 
+		$records = [];
+		if ([] !== $exportRows) {
+			$records['form_submissions'] = $exportRows;
+		}
+		if ([] !== $draftRows) {
+			$records['form_drafts'] = array_map(static function (array $row): array {
+				unset($row['token_hash'], $row['recipient_email_hash']);
+				foreach (['payload', 'pipeline_state'] as $jsonCol) {
+					if (isset($row[$jsonCol]) && \is_string($row[$jsonCol])) {
+						try {
+							$row[$jsonCol] = json_decode($row[$jsonCol], true, 512, JSON_THROW_ON_ERROR);
+						} catch (\JsonException) {
+						}
+					}
+				}
+
+				return $row;
+			}, $draftRows);
+		}
+
 		return new DataSubjectExportResult(
 			contributorKey: self::KEY,
 			pluginSlug: 'iikiti-forms',
-			records: ['form_submissions' => $exportRows],
+			records: $records,
 			attachments: $attachments,
-			recordCount: \count($exportRows),
+			recordCount: \count($exportRows) + \count($draftRows),
 		);
 	}
 
@@ -141,8 +177,11 @@ final readonly class FormsDataSubjectContributor implements DataSubjectContribut
 		}
 
 		$matchedRows = $this->fetchExactMatchingSubmissions($subject, $context->siteId, 10_000);
+		$draftsDeleted = $this->deleteMatchingDrafts($subject, $context->siteId);
 		if ([] === $matchedRows) {
-			return DataSubjectErasureResult::noData(self::KEY, 'iikiti-forms');
+			return $draftsDeleted > 0 ?
+				new DataSubjectErasureResult(self::KEY, 'iikiti-forms', DataSubjectErasureOutcome::ERASED, affectedCount: $draftsDeleted) :
+				DataSubjectErasureResult::noData(self::KEY, 'iikiti-forms');
 		}
 
 		$ids = array_map(static fn (array $r): int => (int) $r['id'], $matchedRows);
@@ -345,6 +384,30 @@ final readonly class FormsDataSubjectContributor implements DataSubjectContribut
 			['ids' => ArrayParameterType::INTEGER],
 		);
 
+		$docTable = $this->tableNames->resolve('form_submission_documents');
+		$docKeys = $this->connection->fetchFirstColumn(
+			sprintf('SELECT storage_key FROM %s WHERE submission_id IN (:ids)', $docTable),
+			['ids' => $ids],
+			['ids' => ArrayParameterType::INTEGER],
+		);
+		foreach ($docKeys as $dk) {
+			if (\is_string($dk) && '' !== $dk) {
+				$storageKeys[] = $dk;
+			}
+		}
+		$this->connection->executeStatement(
+			sprintf('DELETE FROM %s WHERE submission_id IN (:ids)', $docTable),
+			['ids' => $ids],
+			['ids' => ArrayParameterType::INTEGER],
+		);
+
+		$draftsTable = $this->tableNames->resolve('form_drafts');
+		$this->connection->executeStatement(
+			sprintf('DELETE FROM %s WHERE completed_submission_id IN (:ids)', $draftsTable),
+			['ids' => $ids],
+			['ids' => ArrayParameterType::INTEGER],
+		);
+
 		$notifTable = $this->tableNames->resolve('form_notification_deliveries');
 		$this->connection->executeStatement(
 			sprintf("UPDATE %s SET recipient_email = 'redacted@anonymized.invalid', payload_snapshot = '{}'::jsonb WHERE submission_id IN (:ids)", $notifTable),
@@ -383,5 +446,48 @@ final readonly class FormsDataSubjectContributor implements DataSubjectContribut
 			} catch (\Throwable) {
 			}
 		}
+	}
+
+	/**
+	 * @return list<array<string, mixed>>
+	 */
+	private function fetchMatchingDrafts(DataSubjectIdentifier $subject, ?int $siteId): array
+	{
+		if (!$subject->hasEmail()) {
+			return [];
+		}
+		$email = strtolower(trim((string) $subject->email));
+		if ('' === $email) {
+			return [];
+		}
+		$draftsTable = $this->tableNames->resolve('form_drafts');
+		$sql = sprintf('SELECT * FROM %s WHERE LOWER(recipient_email) = :email', $draftsTable);
+		$params = ['email' => $email];
+		if (null !== $siteId && $siteId > 0) {
+			$sql .= ' AND site_id = :siteId';
+			$params['siteId'] = $siteId;
+		}
+
+		return $this->connection->fetchAllAssociative($sql, $params);
+	}
+
+	private function deleteMatchingDrafts(DataSubjectIdentifier $subject, ?int $siteId): int
+	{
+		if (!$subject->hasEmail()) {
+			return 0;
+		}
+		$email = strtolower(trim((string) $subject->email));
+		if ('' === $email) {
+			return 0;
+		}
+		$draftsTable = $this->tableNames->resolve('form_drafts');
+		$sql = sprintf('DELETE FROM %s WHERE LOWER(recipient_email) = :email', $draftsTable);
+		$params = ['email' => $email];
+		if (null !== $siteId && $siteId > 0) {
+			$sql .= ' AND site_id = :siteId';
+			$params['siteId'] = $siteId;
+		}
+
+		return (int) $this->connection->executeStatement($sql, $params);
 	}
 }

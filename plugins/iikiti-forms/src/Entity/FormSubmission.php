@@ -98,13 +98,13 @@ class FormSubmission
 	/**
 	 * @param array<string,mixed> $payload
 	 */
-	public function __construct(int $siteId, int $formId, string $formSlug, array $payload, string $source = 'block')
+	public function __construct(int $siteId, int $formId, string $formSlug, array $payload, string $source = 'block', ?string $submissionUuid = null)
 	{
 		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 		$this->siteId = $siteId;
 		$this->formId = $formId;
 		$this->formSlug = $formSlug;
-		$this->submissionUuid = 'sub_'.Uuid::v7()->toRfc4122();
+		$this->submissionUuid = null !== $submissionUuid && '' !== trim($submissionUuid) ? trim($submissionUuid) : 'sub_'.Uuid::v7()->toRfc4122();
 		$this->payload = $payload;
 		$this->source = $source;
 		$this->createdAt = $now;

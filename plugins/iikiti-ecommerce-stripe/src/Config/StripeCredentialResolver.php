@@ -20,6 +20,7 @@ final readonly class StripeCredentialResolver
 		private ?SiteRepository $sites = null,
 		private ?SecretsApi $secrets = null,
 		private string $envSecretKey = '',
+		private string $envPublishableKey = '',
 	) {
 	}
 
@@ -41,5 +42,26 @@ final readonly class StripeCredentialResolver
 		$fallback = trim($this->envSecretKey);
 
 		return '' !== $fallback ? $fallback : null;
+	}
+
+	public function resolvePublishableKey(int $siteId): ?string
+	{
+		if ($siteId > 0 && null !== $this->sites && null !== $this->secrets) {
+			$site = $this->sites->find($siteId, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
+			if ($site instanceof Site) {
+				$stored = $this->secrets->get($site, self::SECRET_PROPERTY);
+				if (is_array($stored) && is_string($stored['publishable_key'] ?? null) && '' !== trim($stored['publishable_key'])) {
+					return trim($stored['publishable_key']);
+				}
+			}
+		}
+
+		$fallback = trim($this->envPublishableKey);
+		if ('' !== $fallback) {
+			return $fallback;
+		}
+		$env = getenv('STRIPE_PUBLISHABLE_KEY');
+
+		return is_string($env) && '' !== trim($env) ? trim($env) : null;
 	}
 }

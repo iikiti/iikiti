@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<title>{{ formTitle }} — Signed Agreement</title>
+	<style>
+		body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #111827; margin: 28px; line-height: 1.5; }
+		h1 { font-size: 18px; border-bottom: 2px solid #111827; padding-bottom: 6px; margin-bottom: 12px; }
+		.meta { color: #6b7280; font-size: 10px; margin-bottom: 18px; }
+		table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+		th, td { border: 1px solid #d1d5db; padding: 6px 8px; text-align: left; vertical-align: top; }
+		th { background: #f9fafb; width: 32%; }
+		.signature-block { margin-top: 28px; padding-top: 12px; border-top: 1px solid #d1d5db; }
+		.sig-img { max-width: 280px; max-height: 100px; border-bottom: 1px solid #111827; display: block; margin: 8px 0; }
+		.sig-typed { font-size: 20px; font-style: italic; border-bottom: 1px solid #111827; display: inline-block; padding: 4px 12px 2px 0; margin: 8px 0; }
+		.sig-caption { font-size: 9px; color: #4b5563; }
+	</style>
+</head>
+<body>
+	<h1>{{ formTitle }}</h1>
+	<div class="meta">
+		Agreement Record: <strong>{{ submissionUuid }}</strong> |
+		Executed: {{ submittedAt }}
+	</div>
+
+	{% if description %}
+		<p>{{ description }}</p>
+	{% endif %}
+
+	<table>
+		<tbody>
+		{% for row in fields %}
+			{% if row.kind == 'text' %}
+				<tr>
+					<th>{{ row.label }}</th>
+					<td>{{ row.value }}</td>
+				</tr>
+			{% endif %}
+		{% endfor %}
+		</tbody>
+	</table>
+
+	{% if payment %}
+		<p><strong>Payment Status:</strong> {{ payment.state|upper }} — {{ payment.amountFormatted }} {{ payment.currencyCode }} ({{ payment.gatewayCode }})</p>
+	{% endif %}
+
+	{% for sig in signatures %}
+		<div class="signature-block">
+			<strong>{{ sig.label }}</strong>
+			{% if sig.kind == 'signature_drawn' and sig.localPath %}
+				<img class="sig-img" src="{{ sig.localPath }}" alt="{{ sig.label }}">
+			{% elseif sig.kind == 'signature_typed' %}
+				<div><span class="sig-typed">{{ sig.value }}</span></div>
+			{% endif %}
+			<div class="sig-caption">Signed electronically on {{ submittedAt }} (Record {{ submissionUuid }}).</div>
+		</div>
+	{% endfor %}
+</body>
+</html>

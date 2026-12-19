@@ -34,6 +34,17 @@ final readonly class FormAuditActionProvider implements AuditActionProviderInter
 			'form_revisions_pruned',
 			'form_lock_takeover',
 			'form_editing_mode_updated',
+			'form_draft_saved',
+			'form_draft_resumed',
+			'form_draft_revoked',
+			'form_drafts_pruned',
+			'form_payment_intent_created',
+			'form_payment_confirmed',
+			'form_payment_failed',
+			'form_payment_refunded',
+			'form_pdf_generated',
+			'form_pdf_downloaded',
+			'form_pdf_deleted',
 		];
 	}
 }

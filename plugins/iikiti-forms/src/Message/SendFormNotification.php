@@ -8,6 +8,7 @@ final readonly class SendFormNotification
 {
 	/**
 	 * @param array<string,mixed> $payload
+	 * @param list<int>           $documentIds
 	 */
 	public function __construct(
 		public int $deliveryId,
@@ -23,6 +24,7 @@ final readonly class SendFormNotification
 		public ?string $textBody = null,
 		public ?string $replyTo = null,
 		public array $payload = [],
+		public array $documentIds = [],
 	) {
 	}
 }

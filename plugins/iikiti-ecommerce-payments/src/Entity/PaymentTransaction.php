@@ -12,8 +12,13 @@ use iikiti\Extension\EcommerceCore\Money\Money;
 #[ORM\Table(name: 'ecommerce_payment_transactions')]
 #[ORM\UniqueConstraint(name: 'uniq_ecom_payment_idempotency', columns: ['site_id', 'idempotency_key'])]
 #[ORM\Index(name: 'idx_ecom_payment_order', columns: ['site_id', 'order_id'])]
+#[ORM\Index(name: 'idx_ecom_payment_source', columns: ['site_id', 'source_type', 'source_reference'])]
+#[ORM\Index(name: 'idx_ecom_payment_gateway_ref', columns: ['site_id', 'gateway_code', 'gateway_reference'])]
 class PaymentTransaction
 {
+	public const SOURCE_ORDER = 'order';
+	public const SOURCE_FORM_SUBMISSION = 'form_submission';
+
 	public const STATE_PENDING = 'pending';
 	public const STATE_AUTHORIZED = 'authorized';
 	public const STATE_CAPTURED = 'captured';
@@ -30,9 +35,15 @@ class PaymentTransaction
 	#[ORM\Column(name: 'site_id', type: Types::BIGINT)]
 	private int $siteId;
 
-	/** Scalar order_id to preserve acyclic DAG (no ORM association to Checkout\Entity\Order). */
-	#[ORM\Column(name: 'order_id', type: Types::BIGINT)]
-	private int $orderId;
+	/** Scalar order_id to preserve acyclic DAG (no ORM association to Checkout\Entity\Order). Nullable for non-order direct payments (e.g. forms). */
+	#[ORM\Column(name: 'order_id', type: Types::BIGINT, nullable: true)]
+	private ?int $orderId;
+
+	#[ORM\Column(name: 'source_type', type: Types::STRING, length: 32)]
+	private string $sourceType = self::SOURCE_ORDER;
+
+	#[ORM\Column(name: 'source_reference', type: Types::STRING, length: 128, nullable: true)]
+	private ?string $sourceReference = null;
 
 	#[ORM\Column(name: 'gateway_code', type: Types::STRING, length: 64)]
 	private string $gatewayCode;
@@ -62,11 +73,29 @@ class PaymentTransaction
 	{
 		$this->siteId = $siteId;
 		$this->orderId = $orderId;
+		$this->sourceType = self::SOURCE_ORDER;
+		$this->sourceReference = null;
 		$this->gatewayCode = trim($gatewayCode);
 		$this->idempotencyKey = trim($idempotencyKey);
 		$this->amountMinor = $amount->amountMinor;
 		$this->currencyCode = $amount->currencyCode;
 		$this->createdAt = new \DateTimeImmutable();
+	}
+
+	public static function forSource(
+		int $siteId,
+		string $sourceType,
+		string $sourceReference,
+		string $gatewayCode,
+		string $idempotencyKey,
+		Money $amount,
+	): self {
+		$tx = new self($siteId, 0, $gatewayCode, $idempotencyKey, $amount);
+		$tx->orderId = null;
+		$tx->sourceType = trim($sourceType);
+		$tx->sourceReference = trim($sourceReference);
+
+		return $tx;
 	}
 
 	public function getId(): ?int
@@ -79,9 +108,26 @@ class PaymentTransaction
 		return $this->siteId;
 	}
 
-	public function getOrderId(): int
+	public function getOrderId(): ?int
 	{
 		return $this->orderId;
+	}
+
+	public function getSourceType(): string
+	{
+		return $this->sourceType;
+	}
+
+	public function getSourceReference(): ?string
+	{
+		return $this->sourceReference;
+	}
+
+	public function setSourceReference(?string $sourceReference): self
+	{
+		$this->sourceReference = null !== $sourceReference ? trim($sourceReference) : null;
+
+		return $this;
 	}
 
 	public function getGatewayCode(): string

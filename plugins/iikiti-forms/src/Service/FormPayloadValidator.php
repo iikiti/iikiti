@@ -7,6 +7,7 @@ namespace iikiti\Extension\Forms\Service;
 use iikiti\CMS\Forms\Field\AddressFormatProviderInterface;
 use iikiti\CMS\Forms\Field\PhoneFormatProviderInterface;
 use iikiti\CMS\Url\UriHelper;
+use iikiti\Extension\Forms\Field\FormSignatureValidator;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
@@ -166,6 +167,42 @@ final readonly class FormPayloadValidator
 				}
 				$normalized[$name] = $vals;
 				$searchParts[] = implode(' ', $vals);
+				continue;
+			}
+
+			if ('signature' === $type) {
+				$sigResult = FormSignatureValidator::validate($raw, $required);
+				if (null !== $sigResult['error']) {
+					$errors[$name][] = $sigResult['error'];
+				}
+				$normalized[$name] = $sigResult['value'];
+				continue;
+			}
+
+			if ('payment' === $type) {
+				// Never trust client-supplied transaction state or gateway references;
+				// authoritative pricing & verification happen in FormPaymentBridge.
+				$mode = is_string($field['paymentMode'] ?? null) ? $field['paymentMode'] : 'fixed';
+				if ('preset_options' === $mode) {
+					$presetId = is_array($raw) ? $this->sanitizeString($raw['presetId'] ?? '') : $this->sanitizeString($raw);
+					if ($required && '' === $presetId) {
+						$errors[$name][] = 'Please select a payment option.';
+					}
+					$normalized[$name] = ['mode' => 'preset_options', 'presetId' => $presetId];
+				} elseif ('user_amount' === $mode) {
+					$rawAmount = is_array($raw) ? ($raw['amountMinor'] ?? null) : $raw;
+					$amountMinor = is_numeric($rawAmount) ? (int) $rawAmount : 0;
+					$minMinor = is_numeric($field['minAmountMinor'] ?? null) ? max(1, (int) $field['minAmountMinor']) : 100;
+					$maxMinor = is_numeric($field['maxAmountMinor'] ?? null) ? max($minMinor, (int) $field['maxAmountMinor']) : 100_000_000;
+					if ($required && $amountMinor <= 0) {
+						$errors[$name][] = 'Please enter a valid payment amount.';
+					} elseif ($amountMinor > 0 && ($amountMinor < $minMinor || $amountMinor > $maxMinor)) {
+						$errors[$name][] = sprintf('Amount must be between %d and %d minor units.', $minMinor, $maxMinor);
+					}
+					$normalized[$name] = ['mode' => 'user_amount', 'amountMinor' => $amountMinor];
+				} else {
+					$normalized[$name] = ['mode' => 'fixed'];
+				}
 				continue;
 			}
 

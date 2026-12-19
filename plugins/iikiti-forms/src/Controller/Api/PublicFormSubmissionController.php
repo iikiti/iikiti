@@ -14,13 +14,17 @@ use iikiti\CMS\Forms\Frontend\FormFrontendConfigProviderInterface;
 use iikiti\CMS\Forms\Spam\FormSpamChallengeProviderInterface;
 use iikiti\CMS\Forms\Spam\FormSpamContext;
 use iikiti\CMS\Forms\Spam\FormSpamLayerResult;
+use iikiti\CMS\Pipeline\Runtime\AsyncPipelineDispatcher;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Url\UriHelper;
+use iikiti\Extension\Forms\Document\FormDocumentService;
 use iikiti\Extension\Forms\Entity\FormDefinition;
 use iikiti\Extension\Forms\Entity\FormSubmission;
+use iikiti\Extension\Forms\Payment\FormPaymentBridge;
 use iikiti\Extension\Forms\Repository\FormDefinitionRepository;
 use iikiti\Extension\Forms\Service\FormConfirmationResolver;
+use iikiti\Extension\Forms\Service\FormDraftService;
 use iikiti\Extension\Forms\Service\FormIntegrationDispatcher;
 use iikiti\Extension\Forms\Service\FormNotificationDispatcher;
 use iikiti\Extension\Forms\Service\FormObjectMapper;
@@ -85,6 +89,10 @@ final class PublicFormSubmissionController extends AppController
 		private readonly iterable $frontendConfigProviders = [],
 		private readonly ?FormSpamConfigResolver $spamConfigResolver = null,
 		private readonly ?FormSpamIdentifierService $spamIdentifierService = null,
+		private readonly ?FormDraftService $draftService = null,
+		private readonly ?FormPaymentBridge $paymentBridge = null,
+		private readonly ?AsyncPipelineDispatcher $pipelineDispatcher = null,
+		private readonly ?FormDocumentService $documentService = null,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -231,16 +239,26 @@ final class PublicFormSubmissionController extends AppController
 			$meta['quiz'] = $this->quizGrader->grade($form->getFieldsSchema(), $normalized, $form->getTypeConfig());
 		}
 
+		// Disallow zero-storage when a payment field is present/attached so payment reconciliation always has a submission row.
+		$paymentField = !$isSpam ? $this->paymentBridge?->findPaymentField($form) : null;
+		$paymentRequired = null !== $paymentField && (bool) ($paymentField['required'] ?? false);
+		$rawPaymentTxId = $rawInput['_iikiti_payment_transaction_id'] ?? null;
+		$paymentTxId = is_numeric($rawPaymentTxId) ? (int) $rawPaymentTxId : 0;
+		$ownershipToken = is_string($rawInput['_iikiti_payment_ownership_token'] ?? null) ? trim($rawInput['_iikiti_payment_ownership_token']) : '';
+		$hasPayment = null !== $paymentField && ($paymentRequired || $paymentTxId > 0);
+		$preGeneratedUuid = 'sub_'.\Symfony\Component\Uid\Uuid::v7()->toRfc4122();
+
 		$retentionMode = (string) ($form->getRetentionConfig()['mode'] ?? 'inherit');
-		$zeroStorage = !$isSpam && 'purge_immediately_after_dispatch' === $retentionMode;
+		$zeroStorage = !$isSpam && !$hasPayment && 'purge_immediately_after_dispatch' === $retentionMode;
 		$submissionId = null;
 		$submissionUuid = null;
 
 		$user = $this->getUser();
 		$creatorId = $user instanceof User && null !== $user->getId() ? (int) $user->getId() : 0;
 
+		$submission = null;
 		if (!$zeroStorage) {
-			$submission = new FormSubmission($siteId, (int) $form->getId(), $form->getSlug(), $normalized, 'block')->
+			$submission = new FormSubmission($siteId, (int) $form->getId(), $form->getSlug(), $normalized, 'block', $preGeneratedUuid)->
 				setStatus($isSpam ? FormSubmission::STATUS_SPAM : FormSubmission::STATUS_NEW)->
 				setSearchText($validation['searchText'])->
 				setSpamScore($spam['totalScore'])->
@@ -253,7 +271,32 @@ final class PublicFormSubmissionController extends AppController
 				setLocale($request->getLocale())->
 				setSubmitterUserId($creatorId > 0 ? $creatorId : null)->
 				setMetaJson($meta);
+		}
 
+		if ($hasPayment) {
+			if ($paymentTxId <= 0 || '' === $ownershipToken) {
+				return $this->json(['ok' => false, 'error' => 'Payment confirmation and ownership token are required to submit this form.'], Response::HTTP_PAYMENT_REQUIRED);
+			}
+			try {
+				$meta['payment'] = $this->paymentBridge->verifyAndAttachPayment(
+					form: $form,
+					transactionId: $paymentTxId,
+					normalizedPayload: $normalized,
+					submissionUuid: $preGeneratedUuid,
+					ownershipToken: $ownershipToken,
+					bootstrapJti: null,
+					submissionToPersist: $submission,
+				);
+			} catch (\InvalidArgumentException|\DomainException $e) {
+				return $this->json(['ok' => false, 'error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+			} catch (\RuntimeException $e) {
+				return $this->json(['ok' => false, 'error' => $e->getMessage()], Response::HTTP_SERVICE_UNAVAILABLE);
+			}
+			$submission->setMetaJson($meta);
+			$this->entityManager->flush();
+			$submissionId = (int) $submission->getId();
+			$submissionUuid = $submission->getSubmissionUuid();
+		} elseif (!$zeroStorage) {
 			$this->entityManager->persist($submission);
 			$this->entityManager->flush();
 			$submissionId = (int) $submission->getId();
@@ -261,7 +304,7 @@ final class PublicFormSubmissionController extends AppController
 		}
 
 		if ($isSpam) {
-			if (null !== $this->spamIdentifierService) {
+			if (null !== $this->spamIdentifierService && $submissionId > 0) {
 				$this->spamIdentifierService->recordFromSubmission($siteId, $submissionId, $normalized, $form->getFieldsSchema(), strictFieldsOnly: true);
 			}
 			$this->webhookDispatcher->dispatch($form, FormWebhookEventProvider::SUBMISSION_MARKED_SPAM, [
@@ -272,7 +315,19 @@ final class PublicFormSubmissionController extends AppController
 				'spam_score' => $spam['totalScore'],
 				'spam_signals' => $spam['signals'],
 			], $submissionId);
+			$this->pipelineDispatcher?->dispatch($siteId, 'forms.marked_spam', [
+				'submission_id' => $submissionId,
+				'submission_uuid' => $submissionUuid,
+				'form_id' => (int) $form->getId(),
+				'form_slug' => $form->getSlug(),
+				'spam_score' => $spam['totalScore'],
+			]);
 		} else {
+			$draftToken = is_string($rawInput['_iikiti_draft_token'] ?? null) ? trim($rawInput['_iikiti_draft_token']) : '';
+			if ('' !== $draftToken && null !== $this->draftService) {
+				$this->draftService->completeOrDeleteDraft($siteId, (int) $form->getId(), $draftToken, $submission ?? null);
+			}
+
 			$mappedObjects = $this->objectMapper->mapSubmission($form, $normalized, $submissionId, $creatorId);
 			if ([] !== $mappedObjects && isset($submission)) {
 				$meta['mappedObjects'] = $mappedObjects;
@@ -280,7 +335,28 @@ final class PublicFormSubmissionController extends AppController
 				$this->entityManager->flush();
 			}
 
-			$this->notificationDispatcher->dispatchForForm($form, $normalized, $submissionId, 'submitted', persistDeliveryLog: !$zeroStorage);
+			$documentIds = [];
+			$pdfConfig = $form->getPdfConfig();
+			if (
+				!$zeroStorage &&
+				null !== $this->documentService &&
+				filter_var($pdfConfig['attachToNotifications'] ?? false, FILTER_VALIDATE_BOOLEAN)
+			) {
+				try {
+					$tplKey = is_string($pdfConfig['defaultTemplate'] ?? null) ? $pdfConfig['defaultTemplate'] : 'receipt';
+					$paperSize = is_string($pdfConfig['paperSize'] ?? null) ? $pdfConfig['paperSize'] : 'A4';
+					$orientation = is_string($pdfConfig['orientation'] ?? null) ? $pdfConfig['orientation'] : 'portrait';
+					$docResult = $this->documentService->generateForSubmission($form, $submission, $tplKey, false, false, $paperSize, $orientation);
+					$docId = $docResult->document->getId();
+					if (null !== $docId) {
+						$documentIds[] = $docId;
+					}
+				} catch (\Throwable) {
+					// Fail open on PDF attachment generation so notification email still dispatches.
+				}
+			}
+
+			$this->notificationDispatcher->dispatchForForm($form, $normalized, $submissionId, 'submitted', persistDeliveryLog: !$zeroStorage, documentIds: $documentIds);
 			$this->webhookDispatcher->dispatch($form, FormWebhookEventProvider::SUBMISSION_CREATED, [
 				'submission_id' => $submissionId,
 				'submission_uuid' => $submissionUuid,
@@ -292,6 +368,12 @@ final class PublicFormSubmissionController extends AppController
 				'meta' => $meta,
 			], $submissionId);
 			$this->integrationDispatcher->dispatchForForm($form, $normalized, $submissionId, 'submitted');
+			$this->pipelineDispatcher?->dispatch($siteId, 'forms.submitted', [
+				'submission_id' => $submissionId,
+				'submission_uuid' => $submissionUuid,
+				'form_id' => (int) $form->getId(),
+				'form_slug' => $form->getSlug(),
+			]);
 
 			$this->eventDispatcher->dispatch(
 				new FormSubmissionEvent($siteId, (int) $form->getId(), $form->getSlug(), $normalized, ['partialToken' => $partialToken, 'meta' => $meta], $submissionId),

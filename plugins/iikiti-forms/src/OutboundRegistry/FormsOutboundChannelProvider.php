@@ -124,6 +124,41 @@ final readonly class FormsOutboundChannelProvider implements OutboundChannelProv
 			);
 		}
 
+		$formRows = $this->connection->fetchAllAssociative(
+			sprintf('SELECT id, site_id, title, slug, status, fields_schema FROM %s %s', $this->tableNames->resolve('form_definitions'), $where),
+			$params,
+		);
+		foreach ($formRows as $f) {
+			$schema = is_string($f['fields_schema'] ?? null) ? json_decode($f['fields_schema'], true) : (is_array($f['fields_schema'] ?? null) ? $f['fields_schema'] : []);
+			if (!is_array($schema)) {
+				continue;
+			}
+			foreach ($schema as $fieldDef) {
+				if (!is_array($fieldDef) || ($fieldDef['type'] ?? null) !== 'payment') {
+					continue;
+				}
+				$gatewayCode = is_string($fieldDef['gatewayCode'] ?? null) && '' !== trim($fieldDef['gatewayCode']) ?
+					strtolower(trim($fieldDef['gatewayCode'])) :
+					'stripe';
+				$channels[] = new OutboundChannelDescriptor(
+					siteId: (int) $f['site_id'],
+					channelType: OutboundChannelDescriptor::TYPE_INTEGRATION,
+					pluginSlug: 'iikiti-forms',
+					externalKey: sprintf('form_payment:%d:%s', (int) $f['id'], $gatewayCode),
+					name: sprintf('Form Payment (%s)', $gatewayCode),
+					scope: 'local',
+					enabled: 'active' === ($f['status'] ?? ''),
+					providerKey: $gatewayCode,
+					targetSummary: sprintf('Direct payment via %s', $gatewayCode),
+					adminUrl: '/forms',
+					assignments: [
+						new OutboundChannelAssignmentDescriptor((int) $f['site_id'], 'form', (string) $f['id'], (string) ($f['title'] ?? 'Form #'.$f['id']), '/forms/'.$f['id']),
+					],
+				);
+				break;
+			}
+		}
+
 		return $channels;
 	}
 }

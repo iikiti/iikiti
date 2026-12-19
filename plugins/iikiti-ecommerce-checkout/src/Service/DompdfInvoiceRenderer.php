@@ -47,42 +47,18 @@ final class DompdfInvoiceRenderer implements InvoiceRendererInterface
 			return $html;
 		}
 
-		/** @var object $options */
 		$options = new $optionsClass();
-		if (method_exists($options, 'setIsRemoteEnabled')) {
-			$options->setIsRemoteEnabled(false);
-		}
-		if (method_exists($options, 'setIsPhpEnabled')) {
-			$options->setIsPhpEnabled(false);
-		}
-		if (method_exists($options, 'setIsJavascriptEnabled')) {
-			$options->setIsJavascriptEnabled(false);
-		}
-		if (method_exists($options, 'setAllowedProtocols')) {
-			$options->setAllowedProtocols([]);
-		}
-		if (method_exists($options, 'setChroot')) {
-			$options->setChroot(sys_get_temp_dir());
-		}
+		$options->setIsRemoteEnabled(false);
+		$options->setIsPhpEnabled(false);
+		$options->setIsJavascriptEnabled(false);
+		$options->setAllowedProtocols([]);
+		$options->setChroot(sys_get_temp_dir());
 
-		/** @var object $dompdf */
 		$dompdf = new $dompdfClass($options);
-		if (method_exists($dompdf, 'loadHtml')) {
-			$dompdf->loadHtml($html);
-		}
-		if (method_exists($dompdf, 'setPaper')) {
-			$dompdf->setPaper('A4', 'portrait');
-		}
-		if (method_exists($dompdf, 'render')) {
-			$dompdf->render();
-		}
-		if (method_exists($dompdf, 'output')) {
-			$output = $dompdf->output();
-			if (is_string($output)) {
-				return $output;
-			}
-		}
+		$dompdf->loadHtml($html);
+		$dompdf->setPaper('A4', 'portrait');
+		$dompdf->render();
 
-		return $html;
+		return $dompdf->output();
 	}
 }

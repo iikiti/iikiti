@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<title>{{ formTitle }} — Receipt</title>
+	<style>
+		body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #111827; margin: 24px; }
+		h1 { font-size: 18px; margin: 0 0 4px 0; }
+		.meta { color: #6b7280; font-size: 10px; margin-bottom: 20px; }
+		table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+		th, td { border: 1px solid #d1d5db; padding: 6px 8px; text-align: left; vertical-align: top; }
+		th { background: #f3f4f6; width: 32%; }
+		.section { margin-top: 20px; }
+		.payment-box { border: 1px solid #10b981; background: #ecfdf5; padding: 10px; margin-top: 16px; }
+		.sig-img { max-width: 260px; max-height: 90px; border-bottom: 1px solid #374151; }
+		.sig-typed { font-size: 18px; font-style: italic; border-bottom: 1px solid #374151; display: inline-block; padding-bottom: 2px; }
+	</style>
+</head>
+<body>
+	<h1>{{ formTitle }}</h1>
+	<div class="meta">
+		Submission Reference: <strong>{{ submissionUuid }}</strong> |
+		Date: {{ submittedAt }}
+	</div>
+
+	{% if payment %}
+		<div class="payment-box">
+			<strong>Payment Confirmation</strong><br>
+			Status: {{ payment.state|upper }}<br>
+			Amount: {{ payment.amountFormatted }} ({{ payment.currencyCode }})<br>
+			Gateway: {{ payment.gatewayCode }}
+			{% if payment.gatewayReference %}<br>Reference: {{ payment.gatewayReference }}{% endif %}
+		</div>
+	{% endif %}
+
+	<div class="section">
+		<h2>Submitted Details</h2>
+		<table>
+			<tbody>
+			{% for row in fields %}
+				<tr>
+					<th>{{ row.label }}</th>
+					<td>
+						{% if row.kind == 'signature_drawn' and row.localPath %}
+							<img class="sig-img" src="{{ row.localPath }}" alt="Signature">
+						{% elseif row.kind == 'signature_typed' %}
+							<span class="sig-typed">{{ row.value }}</span>
+						{% else %}
+							{{ row.value }}
+						{% endif %}
+					</td>
+				</tr>
+			{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</body>
+</html>

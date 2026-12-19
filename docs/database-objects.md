@@ -170,3 +170,6 @@ Standalone plugin tables (`Version20261218100100`, `EditorialCommentsTableProvid
 
 ### Static Export Builds (`static_export_builds`)
 Standalone operational log table (`src/Entity/StaticExport/StaticExportBuild.php`, migration `Version20261218200000`) recording static HTML bundle exports and JAMstack deploy-hook triggers plus debounce leases (`debounce_until`). Kept outside partitioned `objects` to match `webhook_deliveries` / `content_preview_links` so high-volume build logs do not bloat `objects`. The companion `StaticExportTarget` configuration entity extends `DbObject` (`SITE_SPECIFIC = true`, secrets encrypted via `SecretsApi`).
+
+### Forms Save-and-Resume Drafts & PDF Documents (`form_drafts`, `form_submission_documents` in `plugins/iikiti-forms/`)
+Standalone plugin entities (`Version20261219200000`, `FormsTableProvider`) matching `iikiti-forms`'s existing standalone `form_definitions` / `form_submissions` tables. Kept outside partitioned `objects` for site-scoped unique HMAC token-hash lookups (`UNIQUE (site_id, token_hash)`), unique `(submission_id, template_key)` document idempotency, TTL expiration pruning, and `TableExportPolicy::EXCLUDED` PII isolation (`sensitive: true` on `token_hash`, `recipient_email`, `recipient_email_hash`, `payload`, `pipeline_state`, and `download_token_hash`).
