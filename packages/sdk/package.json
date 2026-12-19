@@ -1,0 +1,31 @@
+{
+	"name": "@iikiti/sdk",
+	"version": "0.1.0",
+	"description": "Typed headless client, visual editing bridge, style helpers, and webhook verifier for iikiti CMS.",
+	"license": "GPL-3.0-or-later",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./src/index.ts",
+			"import": "./src/index.ts"
+		},
+		"./bridge": {
+			"types": "./src/bridge/index.ts",
+			"import": "./src/bridge/index.ts"
+		},
+		"./styles": {
+			"types": "./src/styles/index.ts",
+			"import": "./src/styles/index.ts"
+		},
+		"./webhooks": {
+			"types": "./src/webhooks/index.ts",
+			"import": "./src/webhooks/index.ts"
+		}
+	},
+	"files": ["src", "dist"],
+	"sideEffects": false,
+	"scripts": {
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "bun test"
+	}
+}

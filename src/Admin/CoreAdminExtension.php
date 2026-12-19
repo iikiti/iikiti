@@ -163,6 +163,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 			new AdminScreen(path: '/security/firewall', title: 'Firewall', type: 'custom', component: 'Firewall', description: 'Manage IP rules, rate limits, Layer 7 DoS protections, bot/AI policies, and WAF rules'),
 			new AdminScreen(path: '/ops', title: 'Operations & Health', type: 'custom', component: 'OpsConsole', description: 'Maintenance mode, system health probes, failed queue DLQ, partitions, and expiry alerts', permission: 'ROLE_SITE_MANAGER'),
 			new AdminScreen(path: '/settings', title: 'Settings', type: 'custom', component: 'SettingsCenter', description: 'Manage application, site, plugin, and personal settings with revision history'),
+			new AdminScreen(path: '/settings/delivery', title: 'Delivery & Static Export', type: 'custom', component: 'DeliverySettings', description: 'Manage Headless Delivery tokens, preview origins, CORS, and static export targets', permission: 'ROLE_SITE_MANAGER'),
 		];
 	}
 }

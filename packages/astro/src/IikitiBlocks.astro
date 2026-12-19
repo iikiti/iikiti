@@ -1,0 +1,21 @@
+---
+import type { DeliveryAsset, DeliveryBlock, DeliveryMenu } from '@iikiti/sdk';
+import IikitiBlock from './IikitiBlock.astro';
+
+export interface Props {
+	blocks?: DeliveryBlock[];
+	assets?: Record<string, DeliveryAsset>;
+	menus?: Record<string, DeliveryMenu>;
+	components?: Record<string, any>;
+	fallback?: any;
+	queryItem?: Record<string, unknown> | null;
+	region?: string;
+	preview?: boolean;
+}
+
+const { blocks = [], assets = {}, menus = {}, components = {}, fallback, queryItem = null, region = 'main', preview = false } = Astro.props;
+---
+
+{blocks.map((block) => (
+	<IikitiBlock block={block} assets={assets} menus={menus} components={components} fallback={fallback} queryItem={queryItem} region={region} preview={preview} />
+))}

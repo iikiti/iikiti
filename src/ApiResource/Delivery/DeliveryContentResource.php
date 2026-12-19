@@ -43,21 +43,26 @@ use iikiti\CMS\State\Provider\Delivery\DeliveryContentProvider;
 final class DeliveryContentResource
 {
 	/**
-	 * @param list<string>              $availableLocales
-	 * @param array<string,mixed>       $properties
-	 * @param list<array<string,mixed>> $blocks
-	 * @param array<string,mixed>       $included
+	 * @param list<string>                             $availableLocales
+	 * @param array<string,mixed>                      $properties
+	 * @param list<array<string,mixed>>                $blocks
+	 * @param array<string, list<array<string,mixed>>> $regions
+	 * @param array<string,mixed>                      $included
+	 * @param array<string,mixed>                      $seo
 	 */
 	public function __construct(
 		#[ApiProperty(identifier: true)]
 		public string $id = '',
 		public string $type = 'page',
+		public ?string $contentType = null,
 		public ?string $path = null,
 		public ?string $locale = null,
 		public array $availableLocales = [],
 		public string $title = '',
 		public array $properties = [],
 		public array $blocks = [],
+		public array $regions = [],
+		public array $seo = [],
 		public array $included = [],
 		public ?string $publishedAt = null,
 		public ?string $updatedAt = null,

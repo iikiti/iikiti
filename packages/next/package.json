@@ -1,0 +1,28 @@
+{
+	"name": "@iikiti/next",
+	"version": "0.1.0",
+	"description": "Next.js App Router RSC block renderers, live preview island, Draft Mode, and revalidate webhook helpers for iikiti CMS.",
+	"license": "GPL-3.0-or-later",
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./src/index.ts",
+			"import": "./src/index.ts"
+		},
+		"./client": {
+			"types": "./src/client.ts",
+			"import": "./src/client.ts"
+		},
+		"./server": {
+			"types": "./src/server.ts",
+			"import": "./src/server.ts"
+		}
+	},
+	"peerDependencies": {
+		"@iikiti/sdk": "^0.1.0",
+		"next": ">=14.0.0",
+		"react": ">=18.0.0"
+	},
+	"files": ["src", "dist"]
+}

@@ -23,10 +23,16 @@
     },
     "license": "GPL-3.0-or-later",
     "private": true,
+    "workspaces": [
+        "packages/*"
+    ],
     "scripts": {
         "dev-server": "encore dev-server",
         "dev": "encore dev && node assets/build/build-esm.mjs",
         "test": "bun test tests/js/",
+        "sdk:typecheck": "tsc -p packages/sdk/tsconfig.json --noEmit",
+        "sdk:build": "bun build packages/sdk/src/index.ts packages/sdk/src/bridge/index.ts packages/sdk/src/styles/index.ts packages/sdk/src/webhooks/index.ts --outdir packages/sdk/dist --target browser --format esm --splitting",
+        "sdk:test": "bun test packages/",
         "watch": "encore dev --watch",
         "build": "encore production --progress && node assets/build/build-esm.mjs --prod",
         "collab:serve": "node tools/collab-server/server.mjs"

@@ -1,0 +1,21 @@
+{
+	"name": "@iikiti/astro",
+	"version": "0.1.0",
+	"description": "Zero-JS-by-default Astro 4/5 block renderers and static path helpers for iikiti CMS.",
+	"license": "GPL-3.0-or-later",
+	"type": "module",
+	"exports": {
+		"./IikitiBlocks.astro": "./src/IikitiBlocks.astro",
+		"./IikitiBlock.astro": "./src/IikitiBlock.astro",
+		"./IikitiVisualEditing.astro": "./src/IikitiVisualEditing.astro",
+		"./static-paths": {
+			"types": "./src/static-paths.ts",
+			"import": "./src/static-paths.ts"
+		}
+	},
+	"peerDependencies": {
+		"@iikiti/sdk": "^0.1.0",
+		"astro": ">=4.0.0"
+	},
+	"files": ["src"]
+}

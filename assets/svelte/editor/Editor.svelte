@@ -9,6 +9,7 @@
 	import SaveReusableBlockDialog from './SaveReusableBlockDialog.svelte';
 	import LayoutDialog from './LayoutDialog.svelte';
 	import PreviewLinksModal from './PreviewLinksModal.svelte';
+	import HeadlessPreviewFrame from './HeadlessPreviewFrame.svelte';
 	import Toolbar from './Toolbar.svelte';
 	import SettingsSidebar from './SettingsSidebar.svelte';
 	import TourPopover from '$components/TourPopover.svelte';
@@ -38,6 +39,11 @@
 	let cancelBlueprintTour: (() => void) | null = null;
 	let sidebarSide = $state(initialSide());
 	let destroyed = false;
+	let previewSurface = $state<'canvas' | 'headless'>('canvas');
+	const headlessPreviewUrl = $derived(typeof config.headlessPreviewUrl === 'string' ? config.headlessPreviewUrl : '');
+	const headlessPreviewOrigin = $derived(
+		headlessPreviewUrl ? (() => { try { return new URL(headlessPreviewUrl).origin; } catch { return ''; } })() : ''
+	);
 
 	const SIDES = ['left', 'right', 'top', 'bottom'];
 
@@ -290,6 +296,21 @@
 			<button type="button" onclick={reloadEditorLatest}>Reload latest draft</button>
 		</div>
 	{/if}
+	{#if headlessPreviewUrl && headlessPreviewOrigin}
+		<div class="iikiti-editor__surface-switch" role="group" aria-label="Editor preview surface">
+			<button type="button" aria-pressed={previewSurface === 'canvas'} class:active={previewSurface === 'canvas'} onclick={() => (previewSurface = 'canvas')}>Canvas</button>
+			<button type="button" aria-pressed={previewSurface === 'headless'} class:active={previewSurface === 'headless'} onclick={() => (previewSurface = 'headless')}>Headless Preview</button>
+		</div>
+	{/if}
+	{#if previewSurface === 'headless' && headlessPreviewUrl && headlessPreviewOrigin}
+		<HeadlessPreviewFrame
+			previewUrl={headlessPreviewUrl}
+			allowedOrigin={headlessPreviewOrigin}
+			contentId={typeof config.contextId === 'string' || typeof config.contextId === 'number' ? String(config.contextId) : ''}
+			locale={typeof config.contentLocale === 'string' ? config.contentLocale : (typeof config.locale === 'string' ? config.locale : '')}
+			mode={$isEditorReadOnly ? 'preview' : 'edit'}
+		/>
+	{:else}
 	<div class="iikiti-editor__canvas" data-tour="editor.canvas">
 		{#each $regions as r (r.id)}
 			<div class="iikiti-region-frame" class:locked={$isEditorReadOnly || r.id !== $activeRegion} data-region={r.id}>
@@ -302,6 +323,7 @@
 			</div>
 		{/each}
 	</div>
+	{/if}
 
 	{#if $activeRegion && mainRegionId && $activeRegion !== mainRegionId}
 		<button type="button" class="iikiti-editor__back" onclick={() => activateRegion(mainRegionId)}>
@@ -410,5 +432,28 @@
 		background: transparent;
 		color: #991b1b;
 		border: 1px solid #fca5a5;
+	}
+	.iikiti-editor__surface-switch {
+		display: inline-flex;
+		gap: 4px;
+		padding: 4px;
+		margin: 8px 16px 0;
+		border-radius: 8px;
+		border: 1px solid var(--ik-panel-border, #ddd6cb);
+		background: var(--ik-panel-bg, #f9f7f2);
+	}
+	.iikiti-editor__surface-switch button {
+		padding: 4px 10px;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--ik-panel-text, #3a3830);
+		font-size: 0.82rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.iikiti-editor__surface-switch button.active {
+		background: var(--ik-accent, #b0653e);
+		color: #fff;
 	}
 </style>

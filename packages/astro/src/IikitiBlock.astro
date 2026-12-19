@@ -1,0 +1,149 @@
+---
+import type { DeliveryAsset, DeliveryBlock, DeliveryMenu, DeliveryMenuItem } from '@iikiti/sdk';
+import { getEditAttributes } from '@iikiti/sdk/bridge';
+import { blockElementAttrs, blockStyleToCss, sanitizeHexColor, sanitizeMediaUrl, sanitizeUrl } from '@iikiti/sdk/styles';
+
+export interface Props {
+	block: DeliveryBlock;
+	assets?: Record<string, DeliveryAsset>;
+	menus?: Record<string, DeliveryMenu>;
+	components?: Record<string, any>;
+	fallback?: any;
+	queryItem?: Record<string, unknown> | null;
+	region?: string;
+	preview?: boolean;
+}
+
+const { block, assets = {}, menus = {}, components = {}, fallback: Fallback, queryItem = null, region = 'main', preview = false } = Astro.props;
+const CustomComponent = components[block.type];
+const styleStr = blockStyleToCss(block.style);
+const elemAttrs = blockElementAttrs(block.element);
+const editAttrs = getEditAttributes(block, { region, enabled: preview });
+const mergedAttrs: Record<string, string | undefined> = {
+	...elemAttrs,
+	...editAttrs,
+	...(styleStr ? { style: styleStr } : {}),
+};
+
+const ALLOWED_INLINE_TAGS = new Set(['span', 'em', 'strong', 'b', 'u', 'i', 'small', 'code', 'mark']);
+const ALLOWED_HEADING_TAGS = new Set(['h2', 'h3', 'h4', 'h5', 'h6']);
+
+const rawProps = (block.props ?? {}) as Record<string, any>;
+const props: Record<string, any> = { ...rawProps };
+if (queryItem && block.bindings) {
+	for (const [propKey, fieldKey] of Object.entries(block.bindings)) {
+		if (fieldKey in queryItem && queryItem[fieldKey] !== undefined) {
+			props[propKey] = queryItem[fieldKey];
+		}
+	}
+}
+
+const source = props.source as { source?: string; assetId?: number | null; url?: string } | undefined;
+const asset = source?.source === 'asset' && source.assetId != null ? assets[String(source.assetId)] ?? null : null;
+const imageSrc = asset?.url ? sanitizeMediaUrl(asset.url) : sanitizeMediaUrl(source?.url);
+const imageLink = sanitizeUrl(props.link);
+const imageAlt = props.decorative ? '' : String(props.alt || asset?.alt || '');
+const focalX = typeof asset?.focalPoint?.x === 'number' && Number.isFinite(asset.focalPoint.x) ? Math.max(0, Math.min(100, asset.focalPoint.x)) : 50;
+const focalY = typeof asset?.focalPoint?.y === 'number' && Number.isFinite(asset.focalPoint.y) ? Math.max(0, Math.min(100, asset.focalPoint.y)) : 50;
+const bg = sanitizeHexColor(asset?.dominantColor);
+const sizes = String(props.sizes || asset?.sizes || '100vw');
+const imgStyle = `object-position: ${focalX}% ${focalY}%${bg ? `; background-color: ${bg}` : ''}`;
+const headingLevel = String(props.level ?? '2');
+const HeadingTag = (ALLOWED_HEADING_TAGS.has(`h${headingLevel}`) ? `h${headingLevel}` : 'h2') as 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+const inlineTag = String(props.tag ?? 'plain');
+const InlineTag = ALLOWED_INLINE_TAGS.has(inlineTag) ? inlineTag : null;
+const navMenu = (props.menuSlug && menus[props.menuSlug]) || (props.location && menus[props.location]) || null;
+const navItems: DeliveryMenuItem[] = navMenu?.items ?? [];
+---
+
+{CustomComponent ? (
+	<CustomComponent block={block} assets={assets} menus={menus} queryItem={queryItem} region={region} preview={preview} {...mergedAttrs} />
+) : block.type === 'container' || block.type === 'synced_component' ? (
+	<div {...mergedAttrs}>
+		{(block.children ?? []).map((child) => (
+			<Astro.self block={child} assets={assets} menus={menus} components={components} fallback={Fallback} queryItem={queryItem} region={region} preview={preview} />
+		))}
+	</div>
+) : block.type === 'dynamic' ? (
+	<div {...mergedAttrs}></div>
+) : block.type === 'heading' ? (
+	<HeadingTag {...mergedAttrs}>
+		{block.children?.length
+			? block.children.map((child) => (
+				<Astro.self block={child} assets={assets} menus={menus} components={components} fallback={Fallback} queryItem={queryItem} region={region} preview={preview} />
+			))
+			: String(props.text ?? '')}
+	</HeadingTag>
+) : block.type === 'inline_text' ? (
+	InlineTag ? (
+		<InlineTag {...mergedAttrs}>{String(props.text ?? '')}</InlineTag>
+	) : (
+		<>{String(props.text ?? '')}</>
+	)
+) : block.type === 'text' ? (
+	<div {...mergedAttrs} set:html={String(props.content ?? '')} />
+) : block.type === 'image' && imageSrc ? (
+	<figure {...mergedAttrs}>
+		{imageLink ? (
+			<a href={imageLink}>
+				<img
+					src={imageSrc}
+					srcset={asset?.srcset || undefined}
+					sizes={sizes}
+					width={asset?.width ?? undefined}
+					height={asset?.height ?? undefined}
+					alt={imageAlt}
+					loading={props.loading === 'eager' ? 'eager' : 'lazy'}
+					fetchpriority={props.fetchpriority === 'high' || props.fetchpriority === 'low' ? props.fetchpriority : 'auto'}
+					style={imgStyle}
+				/>
+			</a>
+		) : (
+			<img
+				src={imageSrc}
+				srcset={asset?.srcset || undefined}
+				sizes={sizes}
+				width={asset?.width ?? undefined}
+				height={asset?.height ?? undefined}
+				alt={imageAlt}
+				loading={props.loading === 'eager' ? 'eager' : 'lazy'}
+				fetchpriority={props.fetchpriority === 'high' || props.fetchpriority === 'low' ? props.fetchpriority : 'auto'}
+				style={imgStyle}
+			/>
+		)}
+		{props.caption && <figcaption>{String(props.caption)}</figcaption>}
+	</figure>
+) : block.type === 'icon' ? (
+	<span {...mergedAttrs} aria-hidden="true">
+		{props.icon?.class ? <i class={props.icon.class}></i> : String(props.name ?? '')}
+	</span>
+) : block.type === 'query' ? (
+	<div {...mergedAttrs}>
+		{((block as { items?: Array<Record<string, unknown>> }).items ?? []).map((item) =>
+			(block.children ?? []).map((child) => (
+				<Astro.self block={child} assets={assets} menus={menus} components={components} fallback={Fallback} queryItem={item} region={region} preview={preview} />
+			))
+		)}
+	</div>
+) : block.type === 'navigation' ? (
+	<nav {...mergedAttrs} aria-label={props.ariaLabel || 'Navigation'} data-orientation={props.orientation ?? 'horizontal'}>
+		{navItems.length > 0 && (
+			<ul>
+				{navItems.map((item) => {
+					const href = sanitizeUrl(item.url);
+					return (
+						<li>
+							{href ? (
+								<a href={href} target={item.target === '_blank' ? '_blank' : undefined} rel={item.target === '_blank' ? 'noopener noreferrer' : undefined}>{item.label}</a>
+							) : (
+								<span>{item.label}</span>
+							)}
+						</li>
+					);
+				})}
+			</ul>
+		)}
+	</nav>
+) : Fallback ? (
+	<Fallback block={block} />
+) : null}

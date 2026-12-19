@@ -37,6 +37,7 @@ use iikiti\CMS\Entity\Role;
 use iikiti\CMS\Entity\SecretSiteKey;
 use iikiti\CMS\Entity\SettingsRevision;
 use iikiti\CMS\Entity\SettingsStateMeta;
+use iikiti\CMS\Entity\StaticExport\StaticExportBuild;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinition;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinitionSiteAssignment;
 use iikiti\CMS\Entity\Workflow\WorkflowDefinitionVersion;
@@ -101,6 +102,19 @@ final class CoreTableProvider implements TableProviderInterface
 				columns: [
 					new TableColumnDefinition(name: 'token_id', type: 'string', sensitive: true),
 					new TableColumnDefinition(name: 'state_salt', type: 'string', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'static_export_builds',
+				label: 'Static Export Builds',
+				entityClass: StaticExportBuild::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'site_id', type: 'bigint'),
+					new TableColumnDefinition(name: 'target_id', type: 'bigint'),
+					new TableColumnDefinition(name: 'error_summary', type: 'text', sensitive: true),
 				],
 			),
 			new TableDefinition(

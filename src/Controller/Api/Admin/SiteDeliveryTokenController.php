@@ -13,6 +13,7 @@ use iikiti\CMS\Repository\Object\DeliveryTokenRepository;
 use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Security\SudoModeGuard;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -30,6 +31,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final readonly class SiteDeliveryTokenController
 {
 	private const int MAX_ACTIVE_TOKENS_PER_SITE = 25;
+	private const int MAX_ORIGINS = 10;
 
 	public function __construct(
 		private SiteRepository $sites,
@@ -39,6 +41,8 @@ final readonly class SiteDeliveryTokenController
 		private EntityManagerInterface $entityManager,
 		private ?SudoModeGuard $sudoModeGuard = null,
 		private ?AuditRecorder $auditRecorder = null,
+		#[\Symfony\Component\DependencyInjection\Attribute\Autowire('%kernel.environment%')]
+		private string $environment = 'prod',
 	) {
 	}
 
@@ -156,9 +160,13 @@ final readonly class SiteDeliveryTokenController
 	{
 		$site = $this->resolveAuthorizedSite($siteId);
 		$raw = $site->getConfiguration()->get('delivery');
+		$settings = is_array($raw) ? $raw : [];
 
 		return new JsonResponse([
-			'anonymousAccess' => is_array($raw) && true === ($raw['anonymousAccess'] ?? false),
+			'anonymousAccess' => true === ($settings['anonymousAccess'] ?? false),
+			'previewOrigins' => is_array($settings['previewOrigins'] ?? null) ? array_values($settings['previewOrigins']) : [],
+			'previewUrlTemplate' => is_string($settings['previewUrlTemplate'] ?? null) ? $settings['previewUrlTemplate'] : null,
+			'corsAllowedOrigins' => is_array($settings['corsAllowedOrigins'] ?? null) ? array_values($settings['corsAllowedOrigins']) : [],
 		]);
 	}
 
@@ -168,9 +176,39 @@ final readonly class SiteDeliveryTokenController
 		$site = $this->resolveAuthorizedSite($siteId);
 		$this->sudoModeGuard?->requireRecentAuthentication();
 		$payload = $this->decodeJsonBody($request);
-		$anonymousAccess = true === ($payload['anonymousAccess'] ?? false);
 
-		$site->getConfiguration()->set('delivery', ['anonymousAccess' => $anonymousAccess]);
+		$existing = $site->getConfiguration()->get('delivery');
+		$merged = is_array($existing) ? $existing : [];
+
+		if (array_key_exists('anonymousAccess', $payload)) {
+			$merged['anonymousAccess'] = true === $payload['anonymousAccess'];
+		} else {
+			$merged['anonymousAccess'] = true === ($merged['anonymousAccess'] ?? false);
+		}
+
+		if (array_key_exists('previewOrigins', $payload)) {
+			$merged['previewOrigins'] = $this->validateOriginList($payload['previewOrigins'], 'previewOrigins');
+		} else {
+			$merged['previewOrigins'] = is_array($merged['previewOrigins'] ?? null) ? array_values($merged['previewOrigins']) : [];
+		}
+
+		if (array_key_exists('corsAllowedOrigins', $payload)) {
+			$merged['corsAllowedOrigins'] = $this->validateOriginList($payload['corsAllowedOrigins'], 'corsAllowedOrigins');
+		} else {
+			$merged['corsAllowedOrigins'] = is_array($merged['corsAllowedOrigins'] ?? null) ? array_values($merged['corsAllowedOrigins']) : [];
+		}
+
+		if (array_key_exists('previewUrlTemplate', $payload)) {
+			$merged['previewUrlTemplate'] = $this->validatePreviewUrlTemplate($payload['previewUrlTemplate'], $merged['previewOrigins']);
+		} else {
+			$existingTemplate = is_string($merged['previewUrlTemplate'] ?? null) ? $merged['previewUrlTemplate'] : null;
+			// Re-validate stored template whenever previewOrigins changes so removed origins cannot remain active.
+			$merged['previewUrlTemplate'] = null !== $existingTemplate ?
+				$this->validatePreviewUrlTemplate($existingTemplate, $merged['previewOrigins']) :
+				null;
+		}
+
+		$site->getConfiguration()->set('delivery', $merged);
 		$this->entityManager->flush();
 
 		$this->auditRecorder?->record(
@@ -178,11 +216,90 @@ final readonly class SiteDeliveryTokenController
 			action: 'delivery_settings_updated',
 			objectType: 'Site',
 			objectId: $siteId,
-			details: ['anonymous_access' => $anonymousAccess],
+			details: [
+				'anonymous_access' => $merged['anonymousAccess'],
+				'preview_origins_count' => count($merged['previewOrigins']),
+				'cors_origins_count' => count($merged['corsAllowedOrigins']),
+			],
 			siteId: $siteId,
 		);
 
-		return new JsonResponse(['anonymousAccess' => $anonymousAccess]);
+		return new JsonResponse([
+			'anonymousAccess' => $merged['anonymousAccess'],
+			'previewOrigins' => $merged['previewOrigins'],
+			'previewUrlTemplate' => $merged['previewUrlTemplate'],
+			'corsAllowedOrigins' => $merged['corsAllowedOrigins'],
+		]);
+	}
+
+	/** @return list<string> */
+	private function validateOriginList(mixed $raw, string $field): array
+	{
+		if (!is_array($raw)) {
+			throw new BadRequestHttpException(sprintf('%s must be an array of origin strings.', $field));
+		}
+		if (count($raw) > self::MAX_ORIGINS) {
+			throw new BadRequestHttpException(sprintf('Maximum of %d origins allowed for %s.', self::MAX_ORIGINS, $field));
+		}
+
+		$validated = [];
+		foreach ($raw as $item) {
+			if (!is_string($item)) {
+				throw new BadRequestHttpException(sprintf('Each entry in %s must be a string.', $field));
+			}
+			$origin = rtrim(trim($item), '/');
+			if ('' === $origin) {
+				continue;
+			}
+			if (str_contains($origin, '*')) {
+				throw new BadRequestHttpException(sprintf('Wildcard origins are not permitted in %s.', $field));
+			}
+			$allowedSchemes = 'dev' === $this->environment ? ['https', 'http'] : ['https'];
+			$url = UriHelper::parseAbsoluteAuthorityUrl($origin, $allowedSchemes);
+			if (null === $url) {
+				throw new BadRequestHttpException(sprintf('Invalid origin URL "%s" in %s. Must be https://host[:port] (http://localhost allowed in dev only).', $origin, $field));
+			}
+			$scheme = strtolower($url->getScheme());
+			$host = strtolower((string) $url->getAsciiHost());
+			$isLocalDev = 'dev' === $this->environment && 'http' === $scheme && in_array($host, ['localhost', '127.0.0.1'], true);
+			if ('https' !== $scheme && !$isLocalDev) {
+				throw new BadRequestHttpException(sprintf('Origin "%s" must use https:// (http://localhost allowed in dev only).', $origin));
+			}
+			$path = $url->getPath();
+			if ('' !== $path && '/' !== $path) {
+				throw new BadRequestHttpException(sprintf('Origin "%s" must contain only scheme, host, and optional port.', $origin));
+			}
+			$port = $url->getPort();
+			$normalized = $scheme.'://'.$host.(null !== $port ? ':'.$port : '');
+			$validated[$normalized] = $normalized;
+		}
+
+		return array_values($validated);
+	}
+
+	/** @param list<string> $previewOrigins */
+	private function validatePreviewUrlTemplate(mixed $raw, array $previewOrigins): ?string
+	{
+		if (null === $raw) {
+			return null;
+		}
+		if (!is_string($raw)) {
+			throw new BadRequestHttpException('previewUrlTemplate must be a string or null.');
+		}
+		$template = trim($raw);
+		if ('' === $template) {
+			return null;
+		}
+		$probe = str_replace(['{path}', '{slug}', '{locale}', '{id}', '{type}'], ['sample', 'sample', 'en', '1', 'page'], $template);
+		$origin = UriHelper::extractOrigin($probe);
+		if (null === $origin) {
+			throw new BadRequestHttpException('previewUrlTemplate must be a valid URL template.');
+		}
+		if (!in_array($origin, $previewOrigins, true)) {
+			throw new BadRequestHttpException('previewUrlTemplate origin must be listed in previewOrigins.');
+		}
+
+		return $template;
 	}
 
 	private function resolveAuthorizedSite(int $siteId): Site

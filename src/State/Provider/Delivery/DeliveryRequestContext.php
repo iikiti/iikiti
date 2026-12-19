@@ -19,7 +19,13 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final readonly class DeliveryRequestContext
 {
-	private const array ALLOWED_QUERY_PARAMS = ['locale', 'path'];
+	/**
+	 * Edge-cacheable query parameters for anonymous REST delivery responses.
+	 * High-cardinality filter/pagination params (`term`, `updatedSince`, `cursor`)
+	 * are intentionally excluded to prevent shared CDN cache poisoning; they are
+	 * still supported on uncached origin requests.
+	 */
+	private const array ALLOWED_QUERY_PARAMS = ['locale', 'path', 'type', 'parent', 'limit', 'include'];
 
 	public function __construct(
 		private RequestStack $requestStack,

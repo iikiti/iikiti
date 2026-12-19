@@ -7,6 +7,7 @@ namespace iikiti\CMS\ApiResource\Delivery;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\GraphQl\Query;
 use iikiti\CMS\State\Provider\Delivery\DeliveryAssetProvider;
 
@@ -14,6 +15,12 @@ use iikiti\CMS\State\Provider\Delivery\DeliveryAssetProvider;
 	shortName: 'DeliveryAsset',
 	formats: ['jsonld' => ['application/ld+json'], 'json' => ['application/json']],
 	operations: [
+		new GetCollection(
+			uriTemplate: '/delivery/v1/assets',
+			name: 'api_delivery_v1_asset_collection',
+			provider: DeliveryAssetProvider::class,
+			security: "is_granted('DELIVERY_READ')",
+		),
 		new Get(
 			uriTemplate: '/delivery/v1/assets/{id}',
 			name: 'api_delivery_v1_asset_item',

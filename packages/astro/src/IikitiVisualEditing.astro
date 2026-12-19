@@ -1,0 +1,46 @@
+---
+export interface Props {
+	allowedOrigin: string;
+	cmsOrigin?: string;
+	preview?: boolean;
+}
+
+const { allowedOrigin, cmsOrigin = allowedOrigin, preview = false } = Astro.props;
+---
+
+{preview && (
+	<div data-iikiti-bridge-config data-allowed-origin={allowedOrigin} data-cms-origin={cmsOrigin} hidden></div>
+)}
+
+<script>
+	const configEl = document.querySelector('[data-iikiti-bridge-config]') as HTMLElement | null;
+	if (configEl) {
+		const allowedOrigin = configEl.dataset.allowedOrigin ?? '';
+		const cmsOrigin = configEl.dataset.cmsOrigin ?? allowedOrigin;
+		if (allowedOrigin) {
+			import('@iikiti/sdk/bridge').then(({ createVisualEditingBridge, mountStandaloneOverlay }) => {
+				const bridge = createVisualEditingBridge({
+					allowedOrigin,
+					onContentUpdate: () => {
+						window.location.reload();
+					},
+				});
+
+				document.addEventListener('click', (event) => {
+					const target = event.target as HTMLElement | null;
+					const blockEl = target?.closest?.('[data-iikiti-block-id]') as HTMLElement | null;
+					if (!blockEl || window.self === window.top) return;
+					const blockId = blockEl.getAttribute('data-iikiti-block-id');
+					if (!blockId) return;
+					event.preventDefault();
+					event.stopPropagation();
+					bridge.selectBlock(blockId, blockEl.getAttribute('data-iikiti-region') ?? undefined);
+				}, true);
+
+				if (window.self === window.top) {
+					mountStandaloneOverlay({ cmsOrigin });
+				}
+			});
+		}
+	}
+</script>

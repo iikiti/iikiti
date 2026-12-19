@@ -6,6 +6,7 @@ namespace iikiti\CMS\Service;
 
 use iikiti\CMS\Cache\Edge\CspHashModeProcessor;
 use iikiti\CMS\Profiler\ProfilerTimer;
+use iikiti\CMS\Url\UriHelper;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -37,6 +38,8 @@ final readonly class ResponseHeaderApplicator
 		?CspNonceProvider $nonces = null,
 		?CspHashModeProcessor $cspHashMode = null,
 		private ?ProfilerTimer $timer = null,
+		#[Autowire('%kernel.environment%')]
+		private string $environment = 'prod',
 	) {
 		$this->nonces = $nonces ?? new CspNonceProvider();
 		$this->cspHashMode = $cspHashMode ?? new CspHashModeProcessor();
@@ -93,6 +96,12 @@ final readonly class ResponseHeaderApplicator
 			$response->headers->set('X-Robots-Tag', 'noindex, nofollow');
 		}
 
+		// Route- and site-scoped CSP frame-src extension for authenticated headless preview editors.
+		$editorFrameOrigins = $request->attributes->get('_iikiti_editor_frame_src');
+		if (is_array($editorFrameOrigins) && [] !== $editorFrameOrigins) {
+			$this->appendFrameSrcOrigins($response, $editorFrameOrigins);
+		}
+
 		if (null !== $nonce && !$response instanceof StreamedResponse && !$response instanceof BinaryFileResponse && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
 			if (true === $request->attributes->get('_iikiti_edge_csp_hash_mode')) {
 				if ($this->cspHashMode->apply($response, $nonce)) {
@@ -115,5 +124,67 @@ final readonly class ResponseHeaderApplicator
 				}
 			}
 		}
+	}
+
+	/**
+	 * Safely appends validated origins to the response CSP `frame-src` directive
+	 * without modifying `frame-ancestors` or affecting routes without the
+	 * `_iikiti_editor_frame_src` request attribute.
+	 *
+	 * @param array<mixed> $rawOrigins
+	 */
+	private function appendFrameSrcOrigins(Response $response, array $rawOrigins): void
+	{
+		$safeOrigins = [];
+		foreach ($rawOrigins as $origin) {
+			if (!is_string($origin)) {
+				continue;
+			}
+			$trimmed = rtrim(trim($origin), '/');
+			if ('' === $trimmed || str_contains($trimmed, '*') || str_contains($trimmed, ';') || str_contains($trimmed, ' ')) {
+				continue;
+			}
+			$origin = UriHelper::extractOrigin($trimmed);
+			if (null === $origin) {
+				continue;
+			}
+			$isHttps = str_starts_with($origin, 'https://');
+			$isLocalDev = 'dev' === $this->environment && (
+				str_starts_with($origin, 'http://localhost:') ||
+				'http://localhost' === $origin ||
+				str_starts_with($origin, 'http://127.0.0.1:') ||
+				'http://127.0.0.1' === $origin
+			);
+			if (!$isHttps && !$isLocalDev) {
+				continue;
+			}
+			$safeOrigins[$origin] = $origin;
+		}
+		if ([] === $safeOrigins) {
+			return;
+		}
+
+		$csp = $response->headers->get(SecurityHeaderPolicy::HEADER_CSP, '');
+		if ('' === $csp) {
+			return;
+		}
+
+		$extra = implode(' ', array_values($safeOrigins));
+		$directives = array_filter(array_map('trim', explode(';', $csp)), static fn (string $d): bool => '' !== $d);
+		$found = false;
+		$updated = [];
+		foreach ($directives as $directive) {
+			if (str_starts_with(strtolower($directive), 'frame-src ')) {
+				$updated[] = $directive.' '.$extra;
+				$found = true;
+			} else {
+				$updated[] = $directive;
+			}
+		}
+		if (!$found) {
+			$updated[] = "frame-src 'self' ".$extra;
+		}
+
+		$response->headers->set(SecurityHeaderPolicy::HEADER_CSP, implode('; ', $updated));
 	}
 }

@@ -27,15 +27,42 @@ final readonly class PreviewLinkResolver
 	 * Pass `$countView = false` on split-mode fragment sub-requests (`/fragments/{kind}`)
 	 * so `max_views = 1` links do not fail on parallel fragment fetches.
 	 */
+	/**
+	 * Verifies a preview link encoded in the canonical header format
+	 * `prv_<tokenId>.<expiration>.<hash>` (used by headless preview delivery).
+	 */
+	public function resolveFromEncodedToken(string $encoded, Site $currentSite, bool $countView = false): ContentPreviewLink
+	{
+		$trimmed = trim($encoded);
+		if (!str_starts_with($trimmed, 'prv_')) {
+			throw new NotFoundHttpException('Preview link not found.');
+		}
+		$parts = explode('.', substr($trimmed, 4));
+		if (3 !== count($parts)) {
+			throw new NotFoundHttpException('Preview link not found.');
+		}
+		[$tokenId, $expParam, $hashParam] = $parts;
+
+		return $this->resolveVerified($tokenId, $expParam, $hashParam, $currentSite, $countView);
+	}
+
 	public function resolveFromRequest(Request $request, string $tokenId, Site $currentSite, bool $countView = true): ContentPreviewLink
+	{
+		$expParam = $request->query->get('_expiration');
+		$hashParam = $request->query->get('_hash');
+		if (!is_string($expParam) || !is_string($hashParam)) {
+			throw new NotFoundHttpException('Preview link not found.');
+		}
+
+		return $this->resolveVerified($tokenId, $expParam, $hashParam, $currentSite, $countView);
+	}
+
+	private function resolveVerified(string $tokenId, string $expParam, string $hashParam, Site $currentSite, bool $countView): ContentPreviewLink
 	{
 		if (1 !== preg_match('/^[a-f0-9]{32}$/', $tokenId)) {
 			throw new NotFoundHttpException('Preview link not found.');
 		}
-
-		$expParam = $request->query->get('_expiration');
-		$hashParam = $request->query->get('_hash');
-		if (!is_string($expParam) || !ctype_digit($expParam) || !is_string($hashParam) || '' === $hashParam) {
+		if (!ctype_digit($expParam) || '' === $hashParam) {
 			throw new NotFoundHttpException('Preview link not found.');
 		}
 
@@ -55,6 +82,11 @@ final readonly class PreviewLinkResolver
 		}
 
 		if (!$this->signer->verify($link, (int) $expParam, $hashParam, $now->getTimestamp())) {
+			throw new NotFoundHttpException('Preview link not found.');
+		}
+
+		// Always enforce max_views even when $countView is false so exhausted links cannot be replayed.
+		if (null !== $link->getMaxViews() && $link->getAccessCount() >= $link->getMaxViews()) {
 			throw new NotFoundHttpException('Preview link not found.');
 		}
 

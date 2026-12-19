@@ -165,3 +165,6 @@ Standalone tables (`src/Entity/Pipeline/*`, `src/Query/Table/CoreTableProvider.p
 
 ### Editorial Comments (`editorial_comment_threads`, `editorial_comments`, `editorial_comment_mentions` in `plugins/iikiti-editorial-comments/`)
 Standalone plugin tables (`Version20261218100100`, `EditorialCommentsTableProvider`) for private internal review discussions anchored to editor blocks. Kept outside partitioned `objects` to support cascading FKs to `object_identity(id)` and `workflow_tasks(id)`, composite `(site_id, context_type, context_id, status)` indexes, `ON DELETE SET NULL` user/workflow attribution, and `TableExportPolicy::EXCLUDED` isolation (with `body` marked `sensitive: true`).
+
+### Static Export Builds (`static_export_builds`)
+Standalone operational log table (`src/Entity/StaticExport/StaticExportBuild.php`, migration `Version20261218200000`) recording static HTML bundle exports and JAMstack deploy-hook triggers plus debounce leases (`debounce_until`). Kept outside partitioned `objects` to match `webhook_deliveries` / `content_preview_links` so high-volume build logs do not bloat `objects`. The companion `StaticExportTarget` configuration entity extends `DbObject` (`SITE_SPECIFIC = true`, secrets encrypted via `SecretsApi`).

@@ -76,6 +76,7 @@
 		Firewall: () => import('./routes/Firewall.svelte'),
 		OpsConsole: () => import('./routes/OpsConsole.svelte'),
 		SettingsCenter: () => import('./routes/SettingsCenter.svelte'),
+		DeliverySettings: () => import('./routes/settings/DeliverySettings.svelte'),
 		Connectors: () => import('./routes/Connectors.svelte'),
 		Pipelines: () => import('./routes/Pipelines.svelte'),
 	};

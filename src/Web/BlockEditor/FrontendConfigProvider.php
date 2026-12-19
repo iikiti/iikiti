@@ -145,6 +145,11 @@ final class FrontendConfigProvider
 			'settingsContextOptions' => $settingsContext['options'] ?? [],
 			'contentLocale' => $settingsContext['contentLocale'] ?? null,
 			'supportedLocales' => $settingsContext['supportedLocales'] ?? [],
+			'headlessPreviewUrl' => $this->resolveHeadlessPreviewUrl(
+				$contextType,
+				$contextId,
+				is_string($settingsContext['contentLocale'] ?? null) ? $settingsContext['contentLocale'] : null,
+			),
 		], order: 50);
 
 		$order = 60;
@@ -313,5 +318,34 @@ final class FrontendConfigProvider
 		}
 
 		return $groups;
+	}
+
+	private function resolveHeadlessPreviewUrl(string $contextType, int|string|null $contextId, ?string $contentLocale): ?string
+	{
+		if (!SiteRegistry::isInitialized() || !SiteRegistry::hasCurrent()) {
+			return null;
+		}
+		$delivery = SiteRegistry::getCurrent()->getConfiguration()->get('delivery');
+		if (!is_array($delivery)) {
+			return null;
+		}
+		$template = $delivery['previewUrlTemplate'] ?? null;
+		if (!is_string($template) || '' === trim($template)) {
+			return null;
+		}
+		$path = ltrim($this->requestStack?->getCurrentRequest()?->getPathInfo() ?? '', '/');
+		$url = str_replace(
+			['{path}', '{slug}', '{locale}', '{id}', '{type}'],
+			[
+				rawurlencode($path),
+				rawurlencode(basename($path)),
+				rawurlencode($contentLocale ?? ''),
+				rawurlencode((string) ($contextId ?? '')),
+				rawurlencode($contextType),
+			],
+			trim($template),
+		);
+
+		return '' !== $url ? $url : null;
 	}
 }

@@ -190,6 +190,16 @@ messenger:
                 max_retries: 0
             cooldown_strategy:
                 enabled: true
+        static_export:
+            dsn: 'doctrine://default?queue_name=static_export'
+            sign: true
+            priority: 2
+            retry_strategy:
+                max_retries: 2
+                delay: 5000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
         failed:
             dsn: 'doctrine://default?queue_name=failed'
             sign: true
@@ -220,6 +230,7 @@ messenger:
         'iikiti\CMS\Connectors\Message\ProcessConnectorInboundWebhookMessage': connectors_sync
         'iikiti\CMS\Pipeline\Message\ExecutePipelineRunMessage': pipelines_async
         'iikiti\CMS\Message\ResolveFirewallVisitorHostnameMessage': firewall_dns
+        'iikiti\CMS\Web\StaticExport\RunStaticExportMessage': static_export
     buses:
         messenger.bus.default:
             middleware:
@@ -283,6 +294,9 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             communications_webhooks:
+                dsn: 'in-memory://'
+                sign: false
+            static_export:
                 dsn: 'in-memory://'
                 sign: false
             connectors_sync:
