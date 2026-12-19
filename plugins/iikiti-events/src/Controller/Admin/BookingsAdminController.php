@@ -7,6 +7,8 @@ namespace iikiti\Extension\Events\Controller\Admin;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Export\TabularExporter;
+use iikiti\CMS\Export\TabularExportFormat;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\SiteAccessPolicy;
@@ -35,6 +37,7 @@ final class BookingsAdminController extends AbstractController
 		private readonly SiteAccessPolicy $siteAccessPolicy,
 		#[Autowire(service: 'limiter.events_roster_export')]
 		private readonly RateLimiterFactory $rosterExportLimiter,
+		private readonly TabularExporter $tabularExporter = new TabularExporter(),
 	) {
 	}
 
@@ -80,49 +83,73 @@ final class BookingsAdminController extends AbstractController
 	#[Route('/export.csv', name: 'api_admin_events_bookings_export_csv', methods: ['GET'])]
 	public function exportCsv(Request $request): Response
 	{
+		return $this->exportBookings($request, TabularExportFormat::Csv);
+	}
+
+	#[Route('/export.xlsx', name: 'api_admin_events_bookings_export_xlsx', methods: ['GET'])]
+	public function exportXlsx(Request $request): Response
+	{
+		return $this->exportBookings($request, TabularExportFormat::Xlsx);
+	}
+
+	#[Route('/export.json', name: 'api_admin_events_bookings_export_json', methods: ['GET'])]
+	public function exportJson(Request $request): Response
+	{
+		return $this->exportBookings($request, TabularExportFormat::Json);
+	}
+
+	private function exportBookings(Request $request, TabularExportFormat $format): Response
+	{
 		$siteId = $this->requireAuthorizedSiteId();
-		if (!$this->rosterExportLimiter->create($siteId.':'.($request->getClientIp() ?? 'unknown'))->consume(1)->isAccepted()) {
+		$user = $this->getUser();
+		$limiterKey = ($user instanceof User && null !== $user->getId()) ?
+			sprintf('u:%d:s:%d', (int) $user->getId(), $siteId) :
+			sprintf('ip:%s:s:%d', $request->getClientIp() ?? 'unknown', $siteId);
+		if (!$this->rosterExportLimiter->create($limiterKey)->consume(1)->isAccepted()) {
 			return new Response('Rate limit exceeded.', 429);
 		}
 
 		/** @var list<EventBooking> $bookings */
-		$bookings = $this->entityManager->getRepository(EventBooking::class)->findBy(['siteId' => $siteId], ['createdAt' => 'DESC'], 5000);
+		$bookings = $this->entityManager->getRepository(EventBooking::class)->findBy(['siteId' => $siteId], ['createdAt' => 'DESC'], 5001);
+		$truncated = count($bookings) > 5000;
+		if ($truncated) {
+			$bookings = array_slice($bookings, 0, 5000);
+		}
 
-		$stream = fopen('php://temp', 'r+');
-		if (false === $stream) {
-			return new Response('Unable to create export stream.', 500);
-		}
-		fputcsv($stream, ['Booking Number', 'Kind', 'Attendee Name', 'Attendee Email', 'State', 'Total Minor', 'Paid Minor', 'Currency', 'Created At'], ',', '"', '');
+		$headers = ['Booking Number', 'Kind', 'Attendee Name', 'Attendee Email', 'State', 'Total Minor', 'Paid Minor', 'Currency', 'Created At'];
+		$keys = ['booking_number', 'booking_kind', 'attendee_name', 'attendee_email', 'state', 'total_minor', 'amount_paid_minor', 'currency_code', 'created_at'];
+		$rows = [];
 		foreach ($bookings as $b) {
-			fputcsv($stream, [
-				$this->neutralizeCsv($b->getBookingNumber()),
-				$this->neutralizeCsv($b->getBookingKind()),
-				$this->neutralizeCsv($b->getAttendeeName()),
-				$this->neutralizeCsv($b->getAttendeeEmail()),
-				$this->neutralizeCsv($b->getState()),
-				(string) $b->getTotalMinor(),
-				(string) $b->getAmountPaidMinor(),
-				$this->neutralizeCsv($b->getCurrencyCode()),
+			$rows[] = [
+				$b->getBookingNumber(),
+				$b->getBookingKind(),
+				$b->getAttendeeName(),
+				$b->getAttendeeEmail(),
+				$b->getState(),
+				$b->getTotalMinor(),
+				$b->getAmountPaidMinor(),
+				$b->getCurrencyCode(),
 				$b->getCreatedAt()->format(\DateTimeInterface::ATOM),
-			], ',', '"', '');
+			];
 		}
-		rewind($stream);
-		$csv = stream_get_contents($stream);
-		fclose($stream);
 
 		$this->auditRecorder->record(
-			summary: sprintf('Exported %d event bookings to CSV.', count($bookings)),
+			summary: sprintf('Exported %d event bookings to %s.', count($bookings), strtoupper($format->value)),
 			action: 'events_roster_exported',
 			objectType: 'events_bookings',
-			details: ['count' => count($bookings)],
+			details: ['count' => count($bookings), 'format' => $format->value, 'truncated' => $truncated],
 			siteId: $siteId,
 		);
 
-		return new Response(false !== $csv ? $csv : '', 200, [
-			'Content-Type' => 'text/csv; charset=utf-8',
-			'Content-Disposition' => 'attachment; filename="events-bookings.csv"',
-			'Cache-Control' => 'private, no-store',
-		]);
+		return $this->tabularExporter->createDownloadResponse(
+			format: $format,
+			filenameBase: 'events-bookings',
+			sheetTitle: 'Event Bookings',
+			headers: $headers,
+			rows: $rows,
+			columnKeys: $keys,
+			metadata: ['dataset' => 'event_bookings', 'rowCount' => count($rows), 'truncated' => $truncated],
+		);
 	}
 
 	#[Route('/{bookingId}/cancel', name: 'api_admin_events_bookings_cancel', requirements: ['bookingId' => '\d+'], methods: ['POST'])]
@@ -209,19 +236,6 @@ final class BookingsAdminController extends AbstractController
 		}
 
 		return $this->json(['id' => $booking->getId(), 'state' => $booking->getState()]);
-	}
-
-	/**
-	 * Neutralizes spreadsheet formula injection (CWE-1236) including leading
-	 * whitespace, newlines, and control characters.
-	 */
-	private function neutralizeCsv(string $value): string
-	{
-		if ('' !== $value && (1 === preg_match('/^[\s\r\n]*[=+\-@]/', $value) || in_array($value[0], ["\t", "\r", "\n"], true))) {
-			return "'".$value;
-		}
-
-		return $value;
 	}
 
 	private function requireAuthorizedSiteId(): int

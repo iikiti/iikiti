@@ -5,6 +5,7 @@
 		get: (path: string) => Promise<any>;
 		post: (path: string, body?: unknown) => Promise<any>;
 		getToken?: () => string | null;
+		getSiteHost?: () => string | null;
 	}
 
 	let { api }: { api?: ApiClient } = $props();
@@ -65,11 +66,59 @@
 		}
 	}
 
+	let exporting = $state<string | null>(null);
+
+	async function exportAttendees(format: 'csv' | 'xlsx' | 'json'): Promise<void> {
+		exporting = format;
+		error = '';
+		try {
+			const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+			const token = api?.getToken?.();
+			if (token) headers['X-AUTH-TOKEN'] = token;
+			const siteHost = api?.getSiteHost?.();
+			if (siteHost) headers['X-SITE-HOST'] = siteHost;
+			const res = await fetch('/api/admin/exports/download', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers,
+				body: JSON.stringify({ dataset: 'event_attendees', format, mode: 'all' }),
+			});
+			if (!res.ok) {
+				let msg = `Attendee export failed (HTTP ${res.status}).`;
+				try {
+					const data = await res.json();
+					if (typeof data?.error === 'string' && data.error) msg = data.error;
+				} catch {
+					// keep default message
+				}
+				throw new Error(msg);
+			}
+			const blob = await res.blob();
+			const url = URL.createObjectURL(blob);
+			try {
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = `event-attendees-export.${format}`;
+				document.body.appendChild(a);
+				a.click();
+				a.remove();
+			} finally {
+				URL.revokeObjectURL(url);
+			}
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Attendee export failed.';
+		} finally {
+			exporting = null;
+		}
+	}
+
 	async function exportCsv(): Promise<void> {
 		try {
 			const headers: Record<string, string> = {};
 			const token = api?.getToken?.();
-			if (token) headers.Authorization = `Bearer ${token}`;
+			if (token) headers['X-AUTH-TOKEN'] = token;
+			const siteHost = api?.getSiteHost?.();
+			if (siteHost) headers['X-SITE-HOST'] = siteHost;
 			const res = await fetch('/api/admin/events/bookings/export.csv', {
 				credentials: 'same-origin',
 				headers,
@@ -98,14 +147,44 @@
 			<h1 class="text-xl font-semibold">Bookings & Attendee Roster</h1>
 			<p class="text-sm text-text-muted">Track confirmations, deposits, cancellations, and export rosters.</p>
 		</div>
-		<div class="flex items-center gap-2">
+		<div class="flex flex-wrap items-center gap-2">
+			<button
+				type="button"
+				disabled={Boolean(exporting)}
+				onclick={() => void exportAttendees('csv')}
+				class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover disabled:opacity-50"
+			>
+				{exporting === 'csv' ? 'Exporting…' : 'Attendees CSV'}
+			</button>
+			<button
+				type="button"
+				disabled={Boolean(exporting)}
+				onclick={() => void exportAttendees('xlsx')}
+				class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover disabled:opacity-50"
+			>
+				{exporting === 'xlsx' ? 'Exporting…' : 'Attendees Excel'}
+			</button>
+			<button
+				type="button"
+				disabled={Boolean(exporting)}
+				onclick={() => void exportAttendees('json')}
+				class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover disabled:opacity-50"
+			>
+				{exporting === 'json' ? 'Exporting…' : 'Attendees JSON'}
+			</button>
 			<button
 				type="button"
 				onclick={() => void exportCsv()}
 				class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover"
 			>
-				Export CSV
+				Bookings CSV
 			</button>
+			<a
+				href="#/data-export?dataset=event_attendees"
+				class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover"
+			>
+				Filter &amp; Export…
+			</a>
 			<a
 				href="#/pipelines?group=Events%20%26%20Bookings"
 				class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover"
@@ -116,7 +195,7 @@
 	</div>
 
 	{#if error}
-		<div class="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
+		<div class="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{error}</div>
 	{/if}
 
 	{#if loading}

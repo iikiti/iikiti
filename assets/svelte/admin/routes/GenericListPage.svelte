@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import DataTable from '$components/DataTable.svelte';
+	import ExportToolbarButton from '../../shared/components/export/ExportToolbarButton.svelte';
 	import PageHeader from '$components/PageHeader.svelte';
 	import LoadingState from '$components/LoadingState.svelte';
 	import ErrorBoundary from '$components/ErrorBoundary.svelte';
@@ -22,7 +23,10 @@
 	let error: string | null = $state(null);
 	let currentPage = $state(1);
 	let sorts = $state<SortSpec[]>([]);
+	let selectedIds = $state<number[]>([]);
 	let loadSeq = 0;
+
+	const exportDataset = $derived(typeof screen?.config?.exportDataset === 'string' ? screen.config.exportDataset : '');
 
 	const columns = $derived(screen?.config?.columns ?? []);
 
@@ -60,6 +64,7 @@
 			untrack(() => {
 				currentPage = 1;
 				sorts = [];
+				selectedIds = [];
 				void load(1);
 			});
 		}
@@ -82,6 +87,11 @@
 			{data}
 			{columns}
 			{sorts}
+			selectable={Boolean(exportDataset)}
+			selectedKeys={selectedIds}
+			onSelectionChange={(keys) => {
+				selectedIds = keys.map((k) => Number(k)).filter((n) => Number.isInteger(n) && n > 0);
+			}}
 			onSortChange={(next) => {
 				sorts = next;
 				void load(1);
@@ -96,6 +106,12 @@
 					window.location.hash = `#${screen.config.editPath}?id=${encodeURIComponent(String(row.id))}`;
 				}
 			}}
-		/>
+		>
+			{#snippet toolbar()}
+				{#if exportDataset}
+					<ExportToolbarButton datasetKey={exportDataset} {selectedIds} {api} label="Export" className="admin-btn admin-btn-secondary admin-btn-sm" />
+				{/if}
+			{/snippet}
+		</DataTable>
 	{/if}
 {/if}

@@ -4,6 +4,7 @@
 	import PageHeader from '$components/PageHeader.svelte';
 	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 	import BulkContentActionBar from '../components/BulkContentActionBar.svelte';
+	import ExportToolbarButton from '../../shared/components/export/ExportToolbarButton.svelte';
 	import RichTextEditor from '../../shared/RichTextEditor.svelte';
 
 	interface EntryItem {
@@ -216,6 +217,7 @@
 	$effect(() => {
 		const slug = typeSlug;
 		editing = null;
+		selectedIds = [];
 		error = '';
 		notice = '';
 		if (slug) {
@@ -237,10 +239,13 @@
 		<div class="iikiti-admin-banner iikiti-admin-banner--info" role="status">{notice}</div>
 	{/if}
 
-	<div style="margin-bottom:16px;">
+	<div style="margin-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
 		<button type="button" class="iikiti-btn iikiti-btn--primary" onclick={startNew}>
 			+ New {contentType?.label ?? 'Entry'}
 		</button>
+		{#if typeSlug}
+			<ExportToolbarButton datasetKey={`custom_content:${typeSlug}`} {selectedIds} {api} label="Export" className="iikiti-btn" />
+		{/if}
 	</div>
 
 	{#if editing}

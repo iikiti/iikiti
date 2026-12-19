@@ -16,6 +16,7 @@
 	import UploadDropzone from './assets/UploadDropzone.svelte';
 	import ExternalUriModal from './assets/ExternalUriModal.svelte';
 	import AssetDetailModal from './assets/AssetDetailModal.svelte';
+	import ExportToolbarButton from '../../shared/components/export/ExportToolbarButton.svelte';
 	import {
 		buildAssetQueryParams,
 		createSelectionRange,
@@ -610,6 +611,16 @@
 	title="Digital Assets"
 	description="Organize, process, localize, version, and share images, video, audio, and documents across your sites."
 />
+
+<div class="mb-3 flex justify-end">
+	<ExportToolbarButton
+		datasetKey="digital_assets"
+		selectedIds={Array.from(selectedIds).map((id) => Number(id)).filter((n) => Number.isInteger(n) && n > 0)}
+		{api}
+		label="Export Assets"
+		className="admin-btn admin-btn-secondary admin-btn-sm"
+	/>
+</div>
 
 {#if error}
 	<div class="mb-4">

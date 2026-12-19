@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
+	import ExportToolbarButton from '../../shared/components/export/ExportToolbarButton.svelte';
 	import PageHeader from '$components/PageHeader.svelte';
 	import LoadingState from '$components/LoadingState.svelte';
 	import ErrorBoundary from '$components/ErrorBoundary.svelte';
@@ -20,6 +21,7 @@
 	let error: string | null = $state(null);
 	let currentPage = $state(1);
 	let sorts = $state<SortSpec[]>([{ key: 'id', direction: 'asc' }]);
+	let selectedUserIds = $state<number[]>([]);
 	let temporalReady = $state(hasNativeTemporal());
 
 	$effect(() => {
@@ -95,6 +97,11 @@
 		data={users ?? { members: [], totalItems: 0, itemsPerPage: 25, currentPage: 1 }}
 		{columns}
 		tableId="admin-users"
+		selectable={true}
+		selectedKeys={selectedUserIds}
+		onSelectionChange={(keys) => {
+			selectedUserIds = keys.map((k) => Number(k)).filter((n) => Number.isInteger(n) && n > 0);
+		}}
 		{sorts}
 		onSortChange={(next) => {
 			sorts = next;
@@ -103,5 +110,14 @@
 		onPageChange={(page) => {
 			void load(page);
 		}}
-	/>
+	>
+		{#snippet toolbar()}
+			<ExportToolbarButton datasetKey="users" selectedIds={selectedUserIds} {api} label="Export Users" className="admin-btn admin-btn-secondary admin-btn-sm" />
+			{#if selectedUserIds.length > 0}
+				<button type="button" class="admin-btn admin-btn-secondary admin-btn-sm" onclick={() => (selectedUserIds = [])}>
+					Clear selection ({selectedUserIds.length})
+				</button>
+			{/if}
+		{/snippet}
+	</DataTable>
 {/if}

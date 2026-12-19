@@ -36,6 +36,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 			AdminMenuItem::create('Site Transfer', '/site-transfer', 'arrow-right-left', 52),
 			AdminMenuItem::create('Connected Accounts', '/connected-accounts', 'link', 51, permission: 'ROLE_SITE_MANAGER'),
 			AdminMenuItem::create('Outbound Registry', '/outbound-registry', 'send', 50, permission: 'ROLE_EDITOR'),
+			AdminMenuItem::create('Data Export', '/data-export', 'download', 49, permission: 'ROLE_EDITOR'),
 			AdminMenuItem::create('Firewall', '/security/firewall', 'shield-alert', 25),
 			AdminMenuItem::create('Operations & Health', '/ops', 'heart-pulse', 22, permission: 'ROLE_SITE_MANAGER'),
 			AdminMenuItem::create('Pages', '/content/pages', 'file-text', 38, permission: 'Page:read'),
@@ -164,6 +165,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 			new AdminScreen(path: '/ops', title: 'Operations & Health', type: 'custom', component: 'OpsConsole', description: 'Maintenance mode, system health probes, failed queue DLQ, partitions, and expiry alerts', permission: 'ROLE_SITE_MANAGER'),
 			new AdminScreen(path: '/settings', title: 'Settings', type: 'custom', component: 'SettingsCenter', description: 'Manage application, site, plugin, and personal settings with revision history'),
 			new AdminScreen(path: '/settings/delivery', title: 'Delivery & Static Export', type: 'custom', component: 'DeliverySettings', description: 'Manage Headless Delivery tokens, preview origins, CORS, and static export targets', permission: 'ROLE_SITE_MANAGER'),
+			new AdminScreen(path: '/data-export', title: 'Data Export', type: 'custom', component: 'DataExport', description: 'Export objects, content types, events, attendees, orders, products, forms, and comments as CSV, Excel (.xlsx), or JSON', permission: 'ROLE_EDITOR'),
 		];
 	}
 }

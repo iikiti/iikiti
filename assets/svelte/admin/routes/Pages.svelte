@@ -5,6 +5,7 @@
 	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
 	import { sortRows, type SortSpec } from '$lib/dataTable';
 	import BulkContentActionBar from '../components/BulkContentActionBar.svelte';
+	import ExportToolbarButton from '../../shared/components/export/ExportToolbarButton.svelte';
 
 	interface PageItem {
 		id: number;
@@ -199,6 +200,7 @@
 			+ New Root Page
 		</button>
 		<input type="search" aria-label="Search pages or paths" placeholder="Search pages or paths…" bind:value={search} oninput={scheduleSearch} style="min-width:240px;" />
+		<ExportToolbarButton datasetKey="pages" {selectedIds} {api} label="Export Pages" className="iikiti-btn" />
 	</div>
 
 	{#if creating}

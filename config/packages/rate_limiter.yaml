@@ -78,6 +78,18 @@ rate_limiter:
             interval: '1 minute'
             cache_pool: cache.app
             lock_factory: lock.rate_limiter.factory
+        admin_data_export:
+            policy: sliding_window
+            limit: 15
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        admin_data_export_preview:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
         ecommerce_abandoned_cart_capture:
             policy: sliding_window
             limit: 20

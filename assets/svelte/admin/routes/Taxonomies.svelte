@@ -3,6 +3,7 @@
 	import type { ApiClient } from '$lib/api';
 	import PageHeader from '$components/PageHeader.svelte';
 	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
+	import ExportToolbarButton from '../../shared/components/export/ExportToolbarButton.svelte';
 
 	interface TaxonomyItem {
 		id: number;
@@ -149,10 +150,12 @@
 		<div class="iikiti-admin-banner iikiti-admin-banner--info" role="status">{notice}</div>
 	{/if}
 
-	<div style="margin-bottom:16px;">
+	<div style="margin-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
 		<button type="button" class="iikiti-btn iikiti-btn--primary" onclick={() => (newTax = { label: '', slug: '', hierarchical: true })}>
 			+ New Taxonomy
 		</button>
+		<ExportToolbarButton datasetKey="taxonomies" {api} label="Export Taxonomies" className="iikiti-btn" />
+		<ExportToolbarButton datasetKey="taxonomy_terms" {api} label="Export Terms" className="iikiti-btn" />
 	</div>
 
 	{#if newTax}

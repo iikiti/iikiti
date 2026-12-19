@@ -42,6 +42,10 @@
 		rowKey?: (row: T, index: number) => string | number;
 		emptyMessage?: string;
 		showPagination?: boolean;
+		selectable?: boolean;
+		selectedKeys?: Array<string | number>;
+		onSelectionChange?: (keys: Array<string | number>) => void;
+		toolbar?: Snippet;
 	}
 
 	let {
@@ -57,6 +61,10 @@
 		rowKey,
 		emptyMessage = 'No records found.',
 		showPagination = true,
+		selectable = false,
+		selectedKeys = [],
+		onSelectionChange,
+		toolbar,
 	}: Props = $props();
 
 	let internalSorts = $state<SortSpec[]>([]);
@@ -182,6 +190,46 @@
 		return String(value);
 	}
 
+	function getSelectionKey(row: T, index: number): string | number {
+		if (rowKey) return rowKey(row, index);
+		if (row?.id !== null && row?.id !== undefined && row?.id !== '') return row.id;
+		return index;
+	}
+
+	const selectedKeySet = $derived(new Set(selectedKeys));
+
+	const allVisibleSelected = $derived(
+		selectable && displayItems.length > 0 && displayItems.every((r, i) => selectedKeySet.has(getSelectionKey(r, i))),
+	);
+
+	const someVisibleSelected = $derived(
+		selectable && !allVisibleSelected && displayItems.some((r, i) => selectedKeySet.has(getSelectionKey(r, i))),
+	);
+
+	function toggleSelectAllVisible() {
+		if (!onSelectionChange) return;
+		const visibleKeys = displayItems.map((r, i) => getSelectionKey(r, i));
+		const visibleSet = new Set(visibleKeys);
+		if (allVisibleSelected) {
+			onSelectionChange(selectedKeys.filter((k) => !visibleSet.has(k)));
+		} else {
+			const next = [...selectedKeys];
+			for (const k of visibleKeys) {
+				if (!selectedKeySet.has(k)) next.push(k);
+			}
+			onSelectionChange(next);
+		}
+	}
+
+	function toggleSelectRow(key: string | number) {
+		if (!onSelectionChange) return;
+		if (selectedKeySet.has(key)) {
+			onSelectionChange(selectedKeys.filter((k) => k !== key));
+		} else {
+			onSelectionChange([...selectedKeys, key]);
+		}
+	}
+
 	function alignClass(align?: 'left' | 'right' | 'center'): string {
 		if (align === 'right') return 'text-right';
 		if (align === 'center') return 'text-center';
@@ -192,40 +240,47 @@
 {#if loading}
 	<div class="text-center py-8 text-text-muted">Loading…</div>
 {:else}
-	{#if optionalColumns.length > 0}
-		<div class="mb-2 flex justify-end">
-			<button
-				type="button"
-				bind:this={columnButtonEl}
-				class="admin-btn admin-btn-secondary admin-btn-sm"
-				aria-haspopup="true"
-				aria-expanded={columnMenuOpen}
-				onclick={() => (columnMenuOpen = !columnMenuOpen)}
-			>
-				<Icon name="columns" size={14} />
-				Columns
-			</button>
-			<Popover
-				anchor={columnButtonEl}
-				open={columnMenuOpen}
-				placement="bottom"
-				onclose={() => (columnMenuOpen = false)}
-			>
-				<div class="min-w-44 rounded-lg border border-border bg-surface p-2 shadow-lg space-y-1" role="dialog" aria-label="Optional columns">
-					<p class="px-2 py-1 text-xs font-medium text-text-muted">Optional columns</p>
-					{#each optionalColumns as col (col.key)}
-						{@const checked = Object.hasOwn(columnVisibility, col.key) ? Boolean(columnVisibility[col.key]) : Boolean(col.defaultVisible)}
-						<label class="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-surface-hover cursor-pointer">
-							<input
-								type="checkbox"
-								{checked}
-								onchange={() => toggleOptionalColumn(col.key)}
-							/>
-							<span>{col.label}</span>
-						</label>
-					{/each}
-				</div>
-			</Popover>
+	{#if toolbar || optionalColumns.length > 0}
+		<div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+			<div class="flex flex-wrap items-center gap-2">
+				{#if toolbar}
+					{@render toolbar()}
+				{/if}
+			</div>
+			{#if optionalColumns.length > 0}
+				<button
+					type="button"
+					bind:this={columnButtonEl}
+					class="admin-btn admin-btn-secondary admin-btn-sm"
+					aria-haspopup="true"
+					aria-expanded={columnMenuOpen}
+					onclick={() => (columnMenuOpen = !columnMenuOpen)}
+				>
+					<Icon name="columns" size={14} />
+					Columns
+				</button>
+				<Popover
+					anchor={columnButtonEl}
+					open={columnMenuOpen}
+					placement="bottom"
+					onclose={() => (columnMenuOpen = false)}
+				>
+					<div class="min-w-44 rounded-lg border border-border bg-surface p-2 shadow-lg space-y-1" role="dialog" aria-label="Optional columns">
+						<p class="px-2 py-1 text-xs font-medium text-text-muted">Optional columns</p>
+						{#each optionalColumns as col (col.key)}
+							{@const checked = Object.hasOwn(columnVisibility, col.key) ? Boolean(columnVisibility[col.key]) : Boolean(col.defaultVisible)}
+							<label class="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-surface-hover cursor-pointer">
+								<input
+									type="checkbox"
+									{checked}
+									onchange={() => toggleOptionalColumn(col.key)}
+								/>
+								<span>{col.label}</span>
+							</label>
+						{/each}
+					</div>
+				</Popover>
+			{/if}
 		</div>
 	{/if}
 
@@ -233,6 +288,17 @@
 		<table class="admin-table min-w-full divide-y divide-border">
 			<thead>
 				<tr>
+					{#if selectable}
+						<th class="w-10 text-center">
+							<input
+								type="checkbox"
+								aria-label="Select all visible rows"
+								checked={allVisibleSelected}
+								indeterminate={someVisibleSelected}
+								onchange={toggleSelectAllVisible}
+							/>
+						</th>
+					{/if}
 					{#each visibleColumns as column (column.key)}
 						{@const isSortable = !column.header && column.sortable !== false}
 						{@const sortInfo = isSortable ? getSortSpec(column) : null}
@@ -283,16 +349,27 @@
 			<tbody class="divide-y divide-border">
 				{#if displayItems.length === 0}
 					<tr>
-						<td colspan={Math.max(1, visibleColumns.length)} class="py-8 text-center text-text-muted">
+						<td colspan={Math.max(1, visibleColumns.length + (selectable ? 1 : 0))} class="py-8 text-center text-text-muted">
 							{emptyMessage}
 						</td>
 					</tr>
 				{:else}
 					{#each displayItems as row, i (rowKey ? rowKey(row, i) : (row?.id !== null && row?.id !== undefined && row?.id !== '' ? `id:${row.id}` : `idx:${i}`))}
+						{@const selKey = getSelectionKey(row, i)}
 						<tr
 							class="hover:bg-surface-hover transition-colors {onRowClick ? 'cursor-pointer' : ''}"
 							onclick={(e) => handleRowClick(row, e)}
 						>
+							{#if selectable}
+								<td class="w-10 text-center">
+									<input
+										type="checkbox"
+										aria-label={`Select row ${selKey}`}
+										checked={selectedKeySet.has(selKey)}
+										onchange={() => toggleSelectRow(selKey)}
+									/>
+								</td>
+							{/if}
 							{#each visibleColumns as column (column.key)}
 								<td class="{alignClass(column.align)} {column.cellClass ?? ''}">
 									{#if column.cell}

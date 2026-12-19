@@ -5,6 +5,8 @@
 		get: (path: string) => Promise<any>;
 		post: (path: string, body?: unknown) => Promise<any>;
 		delete: (path: string) => Promise<any>;
+		getToken?: () => string | null;
+		getSiteHost?: () => string | null;
 	}
 
 	let { api }: { api?: ApiClient } = $props();
@@ -56,6 +58,52 @@
 		}
 	}
 
+	let exporting = $state<string | null>(null);
+
+	async function quickExport(format: 'csv' | 'xlsx' | 'json'): Promise<void> {
+		exporting = format;
+		error = '';
+		try {
+			const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+			const token = api?.getToken?.();
+			if (token) headers['X-AUTH-TOKEN'] = token;
+			const siteHost = api?.getSiteHost?.();
+			if (siteHost) headers['X-SITE-HOST'] = siteHost;
+			const res = await fetch('/api/admin/exports/download', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers,
+				body: JSON.stringify({ dataset: 'events', format, mode: 'all' }),
+			});
+			if (!res.ok) {
+				let msg = `Export failed (HTTP ${res.status}).`;
+				try {
+					const data = await res.json();
+					if (typeof data?.error === 'string' && data.error) msg = data.error;
+				} catch {
+					// keep default message
+				}
+				throw new Error(msg);
+			}
+			const blob = await res.blob();
+			const url = URL.createObjectURL(blob);
+			try {
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = `events-export.${format}`;
+				document.body.appendChild(a);
+				a.click();
+				a.remove();
+			} finally {
+				URL.revokeObjectURL(url);
+			}
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Export failed.';
+		} finally {
+			exporting = null;
+		}
+	}
+
 	onMount(() => {
 		void loadEvents();
 	});
@@ -74,16 +122,48 @@
 				{/if}
 			</p>
 		</div>
-		<a
-			href="#/pipelines?group=Events%20%26%20Bookings"
-			class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover"
-		>
-			Manage Events & Bookings Pipelines
-		</a>
+		<div class="flex flex-wrap items-center gap-2">
+			<button
+				type="button"
+				disabled={Boolean(exporting)}
+				onclick={() => void quickExport('csv')}
+				class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover disabled:opacity-50"
+			>
+				{exporting === 'csv' ? 'Exporting…' : 'Export CSV'}
+			</button>
+			<button
+				type="button"
+				disabled={Boolean(exporting)}
+				onclick={() => void quickExport('xlsx')}
+				class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover disabled:opacity-50"
+			>
+				{exporting === 'xlsx' ? 'Exporting…' : 'Export Excel'}
+			</button>
+			<button
+				type="button"
+				disabled={Boolean(exporting)}
+				onclick={() => void quickExport('json')}
+				class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover disabled:opacity-50"
+			>
+				{exporting === 'json' ? 'Exporting…' : 'Export JSON'}
+			</button>
+			<a
+				href="#/data-export?dataset=events"
+				class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover"
+			>
+				Filter &amp; Export…
+			</a>
+			<a
+				href="#/pipelines?group=Events%20%26%20Bookings"
+				class="rounded border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-hover"
+			>
+				Manage Events & Bookings Pipelines
+			</a>
+		</div>
 	</div>
 
 	{#if error}
-		<div class="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
+		<div class="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{error}</div>
 	{/if}
 
 	{#if loading}

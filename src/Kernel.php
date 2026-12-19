@@ -7,6 +7,7 @@ namespace iikiti\CMS;
 use iikiti\CMS\DependencyInjection\Compiler\DynamicRoleHierarchyPass;
 use iikiti\CMS\DependencyInjection\Compiler\TableRegistryCompilerPass;
 use iikiti\CMS\Doctrine\UnknownDbObjectClassGenerator;
+use iikiti\CMS\Export\Contract\ExportDatasetProviderInterface;
 use iikiti\CMS\Plugin\PluginAutoloader;
 use iikiti\CMS\Plugin\PluginInstallInfo;
 use iikiti\CMS\Plugin\PluginLoader;
@@ -131,6 +132,8 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 			addTag('iikiti.query.table_provider');
 		$container->registerForAutoconfiguration(DynamicTableProviderInterface::class)->
 			addTag('iikiti.query.dynamic_table_provider');
+		$container->registerForAutoconfiguration(ExportDatasetProviderInterface::class)->
+			addTag('iikiti.export_dataset_provider');
 
 		$container->addCompilerPass(new DynamicRoleHierarchyPass());
 		$container->addCompilerPass(new TableRegistryCompilerPass(), PassConfig::TYPE_OPTIMIZE, 100);

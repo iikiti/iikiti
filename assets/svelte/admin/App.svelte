@@ -79,6 +79,7 @@
 		DeliverySettings: () => import('./routes/settings/DeliverySettings.svelte'),
 		Connectors: () => import('./routes/Connectors.svelte'),
 		Pipelines: () => import('./routes/Pipelines.svelte'),
+		DataExport: () => import('./routes/DataExport.svelte'),
 	};
 
 	// Match against the pathname only so dynamic-id screens (e.g.

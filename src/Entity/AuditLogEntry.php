@@ -62,6 +62,7 @@ class AuditLogEntry
 		'firewall_automation_updated',
 		'firewall_automation_deleted',
 		'audit_exported',
+		'data_exported',
 		'schema_migrated',
 		'schema_migration_failed',
 		'schema_migration_cancelled',

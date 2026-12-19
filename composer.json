@@ -15,6 +15,8 @@
         "ext-openssl": "*",
         "ext-sodium": "*",
         "ext-xml": "*",
+        "ext-xmlwriter": "*",
+        "ext-zip": "*",
         "api-platform/doctrine-orm": "^5.0",
         "api-platform/graphql": "^5.0",
         "api-platform/symfony": "^5.0",

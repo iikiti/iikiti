@@ -38,7 +38,8 @@ All async triggers are dispatched post-commit via `AsyncPipelineDispatcher` with
 
 - **Public `.ics`:** `GET /events/calendar.ics`, `GET /events/{slug}.ics`, `GET /events/{slug}/occurrences/{key}.ics`, `GET /api/events/v1/bookings/{bookingNumber}.ics`.
 - **Public REST API:** `GET /api/events/v1/events`, `GET /api/events/v1/events/{slug}`, `GET /api/events/v1/resources`, `GET /api/events/v1/resources/{slug}/slots`, `POST /api/events/v1/holds`, `DELETE /api/events/v1/holds/{holdId}`, `POST /api/events/v1/bookings`, `GET /api/events/v1/bookings/{bookingNumber}`, `POST /api/events/v1/bookings/{bookingNumber}/cancel`.
-- **Admin REST API:** `/api/admin/events/*` (events, tiers, occurrences, resources, availability, blackouts, bookings roster, CSV export, check-in scan/stats).
+- **Admin REST API:** `/api/admin/events/*` (events, tiers, occurrences, resources, availability, blackouts, bookings roster, CSV/XLSX/JSON export, check-in scan/stats).
+- **Global Data Export Integration:** Registers `events`, `event_attendees` (ticket/holder-level with `booking_only` fallback, selection keyed by `booking_id`, filtering on `ticket_status` intentionally excludes `booking_only` rows, `booking_balance_due_minor` computed as `max(0, total_minor - amount_paid_minor)`), and `event_bookings` datasets in `/api/admin/exports/*` and `#/data-export`. See [docs/data-export.md](../data-export.md).
 - **Block Editor Widgets:** `events_calendar`, `event_card`, `event_ticket_widget`, `resource_booking_widget`.
 - **Admin SPA Screens:** `/events`, `/events/resources`, `/events/bookings`, `/events/checkin`.
 - **CLI Commands:**
