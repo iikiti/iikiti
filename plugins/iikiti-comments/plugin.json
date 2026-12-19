@@ -47,7 +47,7 @@
         "embed_providers": []
     },
     "npm_require": {
-        "@tiptap/extension-subscript": "^3.35.2",
-        "@tiptap/extension-superscript": "^3.35.2"
+        "@tiptap/extension-subscript": "^3.35.3",
+        "@tiptap/extension-superscript": "^3.35.3"
     }
 }
