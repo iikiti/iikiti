@@ -372,6 +372,8 @@ final class StorefrontCheckoutController extends AbstractController
 			totalMinor: $order->getTotal()->amountMinor,
 			currencyCode: $order->getTotal()->currencyCode,
 			userId: $userId,
+			cartId: $cartId,
+			orderState: $order->getState(),
 		));
 
 		$payload = [

@@ -91,6 +91,17 @@ Business logic should be handled by API methods. For instance, a controller for 
   operating on a specific site, `actorType: 'system'` for CLI/cron/background
   tasks, and mark secret/credential columns `sensitive: true` in
   `TableProviderInterface`.
+- **Visual Pipelines Integration Requirement:** Any new core feature, plugin, or
+  material behavioral change that introduces domain lifecycle events or reusable
+  operations MUST evaluate and register appropriate Visual Pipelines triggers
+  (`iikiti\CMS\Pipeline\Contract\PipelineTriggerProviderInterface`), actions
+  (`iikiti\CMS\Pipeline\Contract\PipelineActionProviderInterface` +
+  `PipelineActionHandlerInterface`), and contextual editor links
+  (`iikiti\CMS\Pipeline\Contract\PipelineContextLinkProviderInterface` +
+  `PipelineLinkCard` in Admin UI). Dispatch async triggers post-commit via
+  `AsyncPipelineDispatcher`, never emit raw tokens/secrets/credentials in trigger
+  output sockets, and document registered triggers/actions in the feature/plugin
+  docs. See `docs/pipelines.md`.
 
 ## Audit Logging
 

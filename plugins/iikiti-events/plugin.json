@@ -1,0 +1,73 @@
+{
+    "name": "iikiti Events, Ticketing & Bookings",
+    "slug": "iikiti-events",
+    "namespace": "iikiti\\Extension\\Events",
+    "bundle_class": "iikiti\\Extension\\Events\\EventsBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "content.events",
+    "secondary_categories": [
+        "ecommerce.ticketing",
+        "scheduling.bookings",
+        "seo.schema"
+    ],
+    "edition": "standard",
+    "description": "Events calendar, RFC 5545 recurring occurrences, free/paid/deposit ticket tiers, bookable resources and appointments, advisory-locked capacity holds, .ics downloads and feeds, Event JSON-LD, signed QR check-in tokens, optional e-commerce checkout integration, and Visual Pipelines integration.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": true
+    },
+    "admin_ui": {
+        "entry": "dist/admin.js"
+    },
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "necessary",
+            "functional"
+        ],
+        "cookies": [
+            {
+                "name": "iikiti_cart",
+                "category": "necessary",
+                "purpose": "Maintains anonymous shopping cart session for paid event tickets and bookings.",
+                "duration": "14 days"
+            }
+        ],
+        "external_domains": [],
+        "embed_providers": []
+    },
+    "permissions": {
+        "events.manage": {
+            "description": "Create, edit, publish, and manage events, occurrences, ticket tiers, and bookable resources.",
+            "default_roles": [
+                "ROLE_SITE_MANAGER",
+                "ROLE_ADMIN"
+            ]
+        },
+        "events.bookings.manage": {
+            "description": "View attendee rosters, cancel/refund bookings, settle balances, and export CSV rosters.",
+            "default_roles": [
+                "ROLE_SITE_MANAGER",
+                "ROLE_ADMIN"
+            ]
+        },
+        "events.checkin": {
+            "description": "Scan and validate ticket check-in tokens and mark attendees checked in.",
+            "default_roles": [
+                "ROLE_EDITOR",
+                "ROLE_SITE_MANAGER",
+                "ROLE_ADMIN"
+            ]
+        }
+    }
+}

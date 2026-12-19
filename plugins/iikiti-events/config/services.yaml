@@ -1,0 +1,12 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+
+  iikiti\Extension\Events\:
+    resource: '../src/'
+    exclude:
+      - '../src/EventsBundle.php'
+      - '../src/Entity/'
+      - '../src/Dto/'
+      - '../src/Message/'

@@ -48,6 +48,36 @@ rate_limiter:
             interval: '1 minute'
             cache_pool: cache.app
             lock_factory: lock.rate_limiter.factory
+        events_hold_create:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        events_booking_create:
+            policy: sliding_window
+            limit: 20
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        events_booking_lookup:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        events_checkin_scan:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        events_roster_export:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
         ecommerce_abandoned_cart_capture:
             policy: sliding_window
             limit: 20

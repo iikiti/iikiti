@@ -13,6 +13,8 @@ final readonly class OrderPlacedEvent
 		public int $totalMinor,
 		public string $currencyCode,
 		public ?int $userId = null,
+		public ?int $cartId = null,
+		public string $orderState = '',
 	) {
 	}
 }

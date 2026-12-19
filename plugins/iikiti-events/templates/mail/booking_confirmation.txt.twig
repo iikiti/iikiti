@@ -1,0 +1,9 @@
+Hello {{ attendeeName }},
+
+Your booking for {{ title }} is confirmed.
+
+Booking Number: {{ bookingNumber }}
+Start: {{ startAt }}
+{% if ticketCodes %}Ticket Codes: {{ ticketCodes }}{% endif %}
+
+A calendar invite (.ics) is attached to this email.

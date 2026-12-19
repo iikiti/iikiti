@@ -249,5 +249,15 @@
 		"entry": "./plugins/iikiti-web-push/assets/frontend/push-client.ts",
 		"outputPath": "plugins/iikiti-web-push/public/dist",
 		"filename": "push-client.js"
+	},
+	{
+		"entry": "./plugins/iikiti-events/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-events/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-events/assets/frontend/index.ts",
+		"outputPath": "plugins/iikiti-events/public/dist",
+		"filename": "events-frontend.js"
 	}
 ]

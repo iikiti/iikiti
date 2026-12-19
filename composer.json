@@ -205,7 +205,9 @@
             "iikiti\\Extension\\ConnectorQuickBooks\\": "plugins/iikiti-connector-quickbooks/src/",
             "iikiti\\Extension\\ConnectorXero\\": "plugins/iikiti-connector-xero/src/",
             "iikiti\\Extension\\WebPush\\": "plugins/iikiti-web-push/src/",
-            "iikiti\\Extension\\WebPush\\Migrations\\": "plugins/iikiti-web-push/migrations/"
+            "iikiti\\Extension\\WebPush\\Migrations\\": "plugins/iikiti-web-push/migrations/",
+            "iikiti\\Extension\\Events\\": "plugins/iikiti-events/src/",
+            "iikiti\\Extension\\Events\\Migrations\\": "plugins/iikiti-events/migrations/"
         },
 		"classmap": ["config/"]
     },

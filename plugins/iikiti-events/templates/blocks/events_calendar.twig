@@ -1,0 +1,11 @@
+<section class="iikiti-events-calendar" data-events-widget="calendar" data-view="{{ block.content.viewMode|default('list') }}" data-limit="{{ block.content.limit|default(12) }}">
+	<div class="iikiti-events-calendar__header">
+		<h3>Upcoming Events</h3>
+		{% if block.content.showIcsLink|default(true) %}
+			<a href="/events/calendar.ics" class="iikiti-events-ics-link">Subscribe (.ics)</a>
+		{% endif %}
+	</div>
+	<div class="iikiti-events-calendar__list" aria-live="polite">
+		<p>Loading upcoming events…</p>
+	</div>
+</section>

@@ -107,6 +107,7 @@ security:
         - { path: ^/api/connectors/webhooks/, roles: PUBLIC_ACCESS }
         - { path: ^/api/ecommerce/v1/account(?:/|$), roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/ecommerce/v1/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/events/v1/, roles: PUBLIC_ACCESS }
         - { path: ^/api/mcp$, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/admin, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
