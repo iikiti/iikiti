@@ -264,5 +264,15 @@
 		"entry": "./plugins/iikiti-events/assets/frontend/index.ts",
 		"outputPath": "plugins/iikiti-events/public/dist",
 		"filename": "events-frontend.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-bopis/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-bopis/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-bopis/assets/pos/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-bopis/public/dist",
+		"filename": "pos.js"
 	}
 ]

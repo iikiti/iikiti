@@ -1,0 +1,6 @@
+Your in-store pickup order {{ order_number }} has been confirmed.
+
+Pickup Verification Code: {{ pickup_code }}
+{% if pickup_window_start %}Pickup Window: {{ pickup_window_start }}{% if pickup_window_end %} - {{ pickup_window_end }}{% endif %}
+{% endif %}
+Please bring this verification code when collecting your order.

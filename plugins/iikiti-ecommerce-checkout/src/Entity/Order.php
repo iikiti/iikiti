@@ -62,6 +62,28 @@ class Order
 	#[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
 	private \DateTimeImmutable $createdAt;
 
+	#[ORM\Column(name: 'fulfillment_mode', type: Types::STRING, length: 16)]
+	private string $fulfillmentMode = 'shipping';
+
+	#[ORM\Column(name: 'sales_channel', type: Types::STRING, length: 16)]
+	private string $salesChannel = 'online';
+
+	#[ORM\Column(name: 'shipping_method_code', type: Types::STRING, length: 64, nullable: true)]
+	private ?string $shippingMethodCode = null;
+
+	/** @var array<string, mixed>|null */
+	#[ORM\Column(name: 'shipping_address_json', type: Types::JSON, nullable: true)]
+	private ?array $shippingAddressJson = null;
+
+	#[ORM\Column(name: 'pickup_location_id', type: Types::BIGINT, nullable: true)]
+	private ?int $pickupLocationId = null;
+
+	#[ORM\Column(name: 'pickup_window_start', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $pickupWindowStart = null;
+
+	#[ORM\Column(name: 'pickup_window_end', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $pickupWindowEnd = null;
+
 	public function __construct(int $siteId, string $orderNumber, string $customerEmail, Money $total, ?int $userId = null)
 	{
 		$this->siteId = $siteId;
@@ -136,5 +158,85 @@ class Order
 	public function getCreatedAt(): \DateTimeImmutable
 	{
 		return $this->createdAt;
+	}
+
+	public function getFulfillmentMode(): string
+	{
+		return $this->fulfillmentMode;
+	}
+
+	public function setFulfillmentMode(string $mode): self
+	{
+		$this->fulfillmentMode = $mode;
+
+		return $this;
+	}
+
+	public function getSalesChannel(): string
+	{
+		return $this->salesChannel;
+	}
+
+	public function setSalesChannel(string $channel): self
+	{
+		$this->salesChannel = $channel;
+
+		return $this;
+	}
+
+	public function getShippingMethodCode(): ?string
+	{
+		return $this->shippingMethodCode;
+	}
+
+	public function setShippingMethodCode(?string $code): self
+	{
+		$this->shippingMethodCode = $code;
+
+		return $this;
+	}
+
+	/** @return array<string, mixed>|null */
+	public function getShippingAddressJson(): ?array
+	{
+		return $this->shippingAddressJson;
+	}
+
+	/** @param array<string, mixed>|null $address */
+	public function setShippingAddressJson(?array $address): self
+	{
+		$this->shippingAddressJson = $address;
+
+		return $this;
+	}
+
+	public function getPickupLocationId(): ?int
+	{
+		return $this->pickupLocationId;
+	}
+
+	public function setPickupLocationId(?int $locationId): self
+	{
+		$this->pickupLocationId = $locationId;
+
+		return $this;
+	}
+
+	public function getPickupWindowStart(): ?\DateTimeImmutable
+	{
+		return $this->pickupWindowStart;
+	}
+
+	public function getPickupWindowEnd(): ?\DateTimeImmutable
+	{
+		return $this->pickupWindowEnd;
+	}
+
+	public function setPickupWindow(?\DateTimeImmutable $start, ?\DateTimeImmutable $end): self
+	{
+		$this->pickupWindowStart = $start;
+		$this->pickupWindowEnd = $end;
+
+		return $this;
 	}
 }

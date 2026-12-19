@@ -12,6 +12,7 @@ use iikiti\CMS\Doctrine\ObjectLookupViewBuilder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\EcommerceCheckout\EcommerceCheckoutBundle;
 use iikiti\Extension\EcommerceCheckout\Entity\Cart;
 use iikiti\Extension\EcommerceCheckout\Entity\CartItem;
@@ -23,12 +24,16 @@ use iikiti\Extension\EcommerceCheckout\Service\GuestOrderAccessGuard;
 use iikiti\Extension\EcommerceCheckout\Service\PriceableCartSnapshot;
 use iikiti\Extension\EcommerceCore\Contract\CheckoutTenderContext;
 use iikiti\Extension\EcommerceCore\Contract\CheckoutTenderInterface;
+use iikiti\Extension\EcommerceCore\Contract\FulfillmentOptionProviderInterface;
+use iikiti\Extension\EcommerceCore\Contract\OrderFulfillmentProcessorInterface;
 use iikiti\Extension\EcommerceCore\Contract\PriceableLineItem;
 use iikiti\Extension\EcommerceCore\Contract\PriceResolverInterface;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
 use iikiti\Extension\EcommerceCore\Event\OrderPlacedEvent;
 use iikiti\Extension\EcommerceCore\Money\Money;
 use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
+use iikiti\Extension\EcommerceCore\Schedule\StoreHoursEvaluator;
+use iikiti\Extension\EcommerceCore\Schedule\StoreScheduleDefinition;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -53,9 +58,17 @@ final class StorefrontCheckoutController extends AbstractController
 	/** @var list<CheckoutTenderInterface> */
 	private array $checkoutTenders = [];
 
+	/** @var list<FulfillmentOptionProviderInterface> */
+	private array $fulfillmentProviders = [];
+
+	/** @var list<OrderFulfillmentProcessorInterface> */
+	private array $fulfillmentProcessors = [];
+
 	/**
-	 * @param iterable<PriceResolverInterface>  $priceResolvers
-	 * @param iterable<CheckoutTenderInterface> $checkoutTenders
+	 * @param iterable<PriceResolverInterface>             $priceResolvers
+	 * @param iterable<CheckoutTenderInterface>            $checkoutTenders
+	 * @param iterable<FulfillmentOptionProviderInterface> $fulfillmentProviders
+	 * @param iterable<OrderFulfillmentProcessorInterface> $fulfillmentProcessors
 	 */
 	public function __construct(
 		private readonly CartService $cartService,
@@ -74,6 +87,13 @@ final class StorefrontCheckoutController extends AbstractController
 		iterable $checkoutTenders = [],
 		#[Target('ecommerce_order')]
 		private readonly ?WorkflowInterface $orderStateMachine = null,
+		private readonly ?StoreHoursEvaluator $hoursEvaluator = null,
+		#[AutowireIterator('iikiti.ecommerce.fulfillment_provider')]
+		iterable $fulfillmentProviders = [],
+		#[AutowireIterator('iikiti.ecommerce.fulfillment_processor')]
+		iterable $fulfillmentProcessors = [],
+		#[Autowire(service: 'limiter.ecommerce_bopis_availability')]
+		private readonly ?RateLimiterFactory $availabilityLimiter = null,
 	) {
 		foreach ($priceResolvers as $resolver) {
 			$this->priceResolvers[] = $resolver;
@@ -83,6 +103,82 @@ final class StorefrontCheckoutController extends AbstractController
 			$this->checkoutTenders[] = $tender;
 		}
 		usort($this->checkoutTenders, static fn (CheckoutTenderInterface $a, CheckoutTenderInterface $b): int => $b->getPriority() <=> $a->getPriority());
+		foreach ($fulfillmentProviders as $provider) {
+			$this->fulfillmentProviders[] = $provider;
+		}
+		foreach ($fulfillmentProcessors as $processor) {
+			$this->fulfillmentProcessors[] = $processor;
+		}
+	}
+
+	#[Route('/fulfillment-options', name: 'api_ecommerce_v1_checkout_fulfillment_options', methods: ['POST'])]
+	public function fulfillmentOptions(Request $request): JsonResponse
+	{
+		$siteId = $this->requireSiteId();
+		if (null !== $this->availabilityLimiter && !$this->availabilityLimiter->create($request->getClientIp() ?? 'unknown')->consume(1)->isAccepted()) {
+			return $this->json(['error' => 'Rate limit exceeded.'], 429);
+		}
+		$cart = $this->resolveCart($siteId, $request);
+		$settings = $this->settingsRepository->findForSite($siteId) ?? new StoreSettings($siteId);
+
+		$hoursJson = $settings->getStoreHoursJson();
+		$definition = null !== $hoursJson ?
+			StoreScheduleDefinition::fromArray($hoursJson, $settings->getStoreTimezone()) :
+			StoreScheduleDefinition::alwaysOpen($settings->getStoreTimezone());
+		$storeHours = null !== $this->hoursEvaluator ? $this->hoursEvaluator->evaluate($definition)->toArray() : ['isOpen' => true];
+		$storeHours['closedBehavior'] = $settings->getClosedBehavior();
+		$storeHours['closedMessage'] = $settings->getClosedMessage();
+
+		$data = json_decode($request->getContent(), true);
+		$context = is_array($data) ? $data : [];
+
+		$shippingOptions = ['available' => false, 'methods' => []];
+		$pickupOptions = ['available' => false, 'locations' => []];
+
+		if (null !== $cart) {
+			$items = $this->cartService->getItems($cart);
+			$priceable = [];
+			$subtotal = 0;
+			foreach ($items as $item) {
+				$line = $item->getUnitPriceMinor() * $item->getQuantity();
+				$subtotal += $line;
+				$priceable[] = new PriceableLineItem(
+					productId: 0,
+					variantId: $item->getVariantId(),
+					sku: 'SKU-'.$item->getVariantId(),
+					quantity: $item->getQuantity(),
+					unitPrice: Money::ofMinor($item->getUnitPriceMinor(), $settings->getBaseCurrency()),
+					lineTotal: Money::ofMinor($line, $settings->getBaseCurrency()),
+				);
+			}
+			$snapshot = new PriceableCartSnapshot(
+				siteId: $siteId,
+				currencyCode: $settings->getBaseCurrency(),
+				userId: $cart->getUserId(),
+				customerGroupIds: [],
+				items: $priceable,
+				subtotal: Money::ofMinor($subtotal, $settings->getBaseCurrency()),
+				shippingTotal: Money::zero($settings->getBaseCurrency()),
+				appliedCouponCode: $cart->getAppliedCouponCode(),
+			);
+
+			foreach ($this->fulfillmentProviders as $provider) {
+				if ('shipping' === $provider->getMode()) {
+					$shippingOptions = $provider->getOptions($siteId, $snapshot, $context);
+				} elseif ('pickup' === $provider->getMode()) {
+					$pickupOptions = $provider->getOptions($siteId, $snapshot, $context);
+				}
+			}
+		}
+
+		$response = $this->json([
+			'storeHours' => $storeHours,
+			'shipping' => $shippingOptions,
+			'pickup' => $pickupOptions,
+		]);
+		$response->headers->set('Cache-Control', 'private, no-store');
+
+		return $response;
 	}
 
 	#[Route('/place-order', name: 'api_ecommerce_v1_checkout_place_order', methods: ['POST'])]
@@ -107,6 +203,56 @@ final class StorefrontCheckoutController extends AbstractController
 			return $this->json(['error' => 'Active cart not found.'], 422);
 		}
 		$cartId = $cart->getId();
+
+		// Enforce site Store Hours open/closed policy before starting order placement transaction.
+		$preSettings = $this->settingsRepository->findForSite($siteId) ?? new StoreSettings($siteId);
+		$hoursJson = $preSettings->getStoreHoursJson();
+		$closedBehavior = $preSettings->getClosedBehavior();
+		$fulfillmentMode = $cart->getFulfillmentMode();
+		if (null !== $this->hoursEvaluator && null !== $hoursJson) {
+			$definition = StoreScheduleDefinition::fromArray($hoursJson, $preSettings->getStoreTimezone());
+			$evaluation = $this->hoursEvaluator->evaluate($definition);
+			if (!$evaluation->isOpen) {
+				if (StoreSettings::CLOSED_BEHAVIOR_BLOCK_CHECKOUT === $closedBehavior) {
+					return $this->json([
+						'error' => 'store_closed',
+						'message' => $preSettings->getClosedMessage() ?? 'The store is currently closed for new orders.',
+						'nextOpenAt' => $evaluation->nextOpenAt?->format(\DateTimeInterface::ATOM),
+					], 423);
+				}
+				if (StoreSettings::CLOSED_BEHAVIOR_ALLOW_SCHEDULED === $closedBehavior && 'pickup' === $fulfillmentMode) {
+					$pickupStart = $cart->getPickupWindowStart();
+					if (null === $pickupStart || (null !== $evaluation->nextOpenAt && $pickupStart < $evaluation->nextOpenAt)) {
+						return $this->json([
+							'error' => 'scheduled_window_required',
+							'message' => 'Store is currently closed; select a pickup window at or after the next open time.',
+							'nextOpenAt' => $evaluation->nextOpenAt?->format(\DateTimeInterface::ATOM),
+						], 422);
+					}
+				}
+			}
+		}
+
+		$fulfillmentSelection = [
+			'fulfillmentMode' => $fulfillmentMode,
+			'shippingMethodCode' => is_string($data['shippingMethodCode'] ?? null) ? trim($data['shippingMethodCode']) : $cart->getShippingMethodCode(),
+			'shippingAddress' => is_array($data['shippingAddress'] ?? null) ? $data['shippingAddress'] : [],
+			'pickupLocationId' => $cart->getPickupLocationId(),
+			'pickupWindowStart' => $cart->getPickupWindowStart(),
+			'pickupWindowEnd' => $cart->getPickupWindowEnd(),
+			'pickupPersonName' => is_string($data['pickupPersonName'] ?? null) ? trim($data['pickupPersonName']) : null,
+		];
+
+		$fulfillmentProcessor = null;
+		foreach ($this->fulfillmentProcessors as $processor) {
+			if ($processor->supportsMode($fulfillmentMode)) {
+				$fulfillmentProcessor = $processor;
+				break;
+			}
+		}
+		if ('pickup' === $fulfillmentMode && null === $fulfillmentProcessor) {
+			return $this->json(['error' => 'In-store pickup is not enabled for this site.'], 422);
+		}
 
 		$user = $this->getUser();
 		$userId = $user instanceof User && null !== $user->getId() ? (int) $user->getId() : null;
@@ -143,7 +289,7 @@ final class StorefrontCheckoutController extends AbstractController
 		$appliedTenders = [];
 		try {
 			/** @var Order $order */
-			$order = $this->entityManager->wrapInTransaction(function () use ($siteId, $cartId, $email, $userId, $customerGroupIds, $requestedTenders, $destination, &$rawGuestToken, &$remainingDueMinor, &$appliedTenders): Order {
+			$order = $this->entityManager->wrapInTransaction(function () use ($siteId, $cartId, $email, $userId, $customerGroupIds, $requestedTenders, $destination, $fulfillmentMode, $fulfillmentSelection, $fulfillmentProcessor, &$rawGuestToken, &$remainingDueMinor, &$appliedTenders): Order {
 				$conn = $this->entityManager->getConnection();
 				$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
 
@@ -221,26 +367,42 @@ final class StorefrontCheckoutController extends AbstractController
 				$subtotalMoney = Money::ofMinor($subtotalMinor, $currency);
 				$grandTotalMoney = $subtotalMoney;
 				$taxMoney = Money::zero($currency);
-				if (null !== $this->checkoutOrchestrator && '' !== $destination['country']) {
-					$snapshot = new PriceableCartSnapshot(
-						siteId: $siteId,
-						currencyCode: $currency,
-						userId: $userId,
-						customerGroupIds: $customerGroupIds,
-						items: $priceableItems,
-						subtotal: $subtotalMoney,
-						shippingTotal: Money::zero($currency),
-						appliedCouponCode: $lockedCart->getAppliedCouponCode(),
-					);
+				$fulfillmentFee = Money::zero($currency);
+				$fulfillmentFeeLabel = 'shipping' === $fulfillmentMode ? 'Shipping' : 'Pickup Fee';
+				$taxDestination = $destination;
+
+				$snapshot = new PriceableCartSnapshot(
+					siteId: $siteId,
+					currencyCode: $currency,
+					userId: $userId,
+					customerGroupIds: $customerGroupIds,
+					items: $priceableItems,
+					subtotal: $subtotalMoney,
+					shippingTotal: Money::zero($currency),
+					appliedCouponCode: $lockedCart->getAppliedCouponCode(),
+				);
+
+				if (null !== $fulfillmentProcessor) {
+					$quote = $fulfillmentProcessor->resolveQuoteAndTaxDestination($siteId, $snapshot, $fulfillmentSelection);
+					$fulfillmentFee = $quote->fulfillmentFee;
+					$fulfillmentFeeLabel = $quote->label;
+					if ('' !== $quote->taxDestination['country']) {
+						$taxDestination = $quote->taxDestination;
+					}
+				}
+
+				if (null !== $this->checkoutOrchestrator && '' !== $taxDestination['country']) {
 					$totals = $this->checkoutOrchestrator->computeTotals(
 						cart: $snapshot,
-						destination: $destination,
-						shippingAmount: Money::zero($currency),
+						destination: $taxDestination,
+						shippingAmount: $fulfillmentFee,
 						discountAmount: Money::zero($currency),
 						taxInclusive: $settings->isTaxInclusive(),
 					);
 					$taxMoney = $totals['tax'];
 					$grandTotalMoney = $totals['grandTotal'];
+				} elseif ($fulfillmentFee->amountMinor > 0) {
+					$grandTotalMoney = Money::ofMinor($subtotalMoney->amountMinor + $fulfillmentFee->amountMinor, $currency);
 				}
 
 				$seq = $settings->getNextOrderSequence();
@@ -248,6 +410,20 @@ final class StorefrontCheckoutController extends AbstractController
 				$orderNumber = $settings->getOrderNumberPrefix().$seq;
 
 				$createdOrder = new Order($siteId, $orderNumber, $email, $grandTotalMoney, $userId);
+				$createdOrder->setFulfillmentMode($fulfillmentMode);
+				$createdOrder->setSalesChannel('online');
+				if ('shipping' === $fulfillmentMode) {
+					$createdOrder->setShippingMethodCode(is_string($fulfillmentSelection['shippingMethodCode'] ?? null) ? $fulfillmentSelection['shippingMethodCode'] : null);
+					if ([] !== $fulfillmentSelection['shippingAddress']) {
+						$createdOrder->setShippingAddressJson($fulfillmentSelection['shippingAddress']);
+					}
+				} else {
+					$createdOrder->setPickupLocationId(is_int($fulfillmentSelection['pickupLocationId'] ?? null) ? $fulfillmentSelection['pickupLocationId'] : null);
+					$createdOrder->setPickupWindow(
+						$fulfillmentSelection['pickupWindowStart'] instanceof \DateTimeImmutable ? $fulfillmentSelection['pickupWindowStart'] : null,
+						$fulfillmentSelection['pickupWindowEnd'] instanceof \DateTimeImmutable ? $fulfillmentSelection['pickupWindowEnd'] : null,
+					);
+				}
 				if (null === $userId) {
 					$rawGuestToken = $this->guestGuard->mintToken();
 					$createdOrder->setGuestAccessTokenHash(
@@ -284,6 +460,35 @@ final class StorefrontCheckoutController extends AbstractController
 							'label' => 'Tax',
 							'amountMinor' => $taxMoney->amountMinor,
 						],
+					);
+				}
+
+				if ($fulfillmentFee->amountMinor > 0) {
+					$conn->executeStatement(
+						sprintf('INSERT INTO %s.ecommerce_order_adjustments (order_id, type, label, amount_minor) VALUES (:orderId, :type, :label, :amountMinor)', $qSchema),
+						[
+							'orderId' => $orderId,
+							'type' => 'shipping' === $fulfillmentMode ? 'shipping' : 'pickup_fee',
+							'label' => $fulfillmentFeeLabel,
+							'amountMinor' => $fulfillmentFee->amountMinor,
+						],
+					);
+				}
+
+				// Re-read authoritative locked cart fulfillment fields inside transaction.
+				$lockedMode = $lockedCart->getFulfillmentMode();
+				if ($lockedMode !== $fulfillmentMode) {
+					throw new \DomainException('Cart fulfillment method changed during checkout. Please retry.');
+				}
+
+				if (null !== $fulfillmentProcessor) {
+					$fulfillmentProcessor->processInTransaction(
+						siteId: $siteId,
+						orderId: $orderId,
+						orderNumber: $orderNumber,
+						cart: $snapshot,
+						selection: $fulfillmentSelection,
+						customerContext: ['email' => $email, 'userId' => $userId],
 					);
 				}
 
@@ -352,7 +557,10 @@ final class StorefrontCheckoutController extends AbstractController
 			return $this->json(['error' => $e->getMessage()], 409);
 		}
 
-		// Post-commit side effects: audit & email dispatch only after transaction commits.
+		// Post-commit side effects: fulfillment notifications, audit & email dispatch only after transaction commits.
+		if (null !== $fulfillmentProcessor) {
+			$fulfillmentProcessor->postCommit($siteId, (int) $order->getId());
+		}
 		$this->auditRecorder->record(
 			summary: sprintf('Placed order %s', $order->getOrderNumber()),
 			action: 'ecom_order_placed',
@@ -434,8 +642,19 @@ final class StorefrontCheckoutController extends AbstractController
 		if (null !== $origin && '' !== $origin) {
 			return strtolower(rtrim($origin, '/')) === strtolower($request->getSchemeAndHttpHost());
 		}
+		$referer = $request->headers->get('Referer');
+		if (null !== $referer && '' !== $referer) {
+			$uri = UriHelper::parseAbsoluteAuthorityUrl($referer);
+			if (null !== $uri && null !== $uri->getAsciiHost()) {
+				$port = $uri->getPort();
+				$refOrigin = $uri->getScheme().'://'.$uri->getAsciiHost().(null !== $port ? ':'.$port : '');
 
-		return true;
+				return strtolower($refOrigin) === strtolower($request->getSchemeAndHttpHost());
+			}
+		}
+
+		// Fail closed on cookie-authenticated mutations lacking Sec-Fetch-Site, Origin, and Referer.
+		return null === $this->getUser() && null === $request->cookies->get(self::CART_COOKIE_NAME);
 	}
 
 	private function requireSiteId(): int

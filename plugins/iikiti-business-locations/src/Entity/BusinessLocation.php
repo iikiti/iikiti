@@ -264,6 +264,33 @@ class BusinessLocation extends DbObject
 		$this->setProperty('custom_fields', $fields);
 	}
 
+	public function getTimezone(): ?string
+	{
+		$val = $this->getProperties()->get('timezone')?->getValue();
+
+		return is_string($val) && '' !== trim($val) ? trim($val) : null;
+	}
+
+	public function setTimezone(?string $timezone): void
+	{
+		$trimmed = null !== $timezone ? trim($timezone) : null;
+		$this->setProperty('timezone', (null === $trimmed || '' === $trimmed) ? null : $trimmed);
+	}
+
+	/** @return list<array<string, mixed>> */
+	public function getSpecialHours(): array
+	{
+		$raw = $this->getProperties()->get('special_hours')?->getValue();
+
+		return is_array($raw) ? array_values($raw) : [];
+	}
+
+	/** @param list<array<string, mixed>> $specialHours */
+	public function setSpecialHours(array $specialHours): void
+	{
+		$this->setProperty('special_hours', array_values($specialHours));
+	}
+
 	/** @return array<string, mixed> */
 	public function toArray(): array
 	{
@@ -290,6 +317,8 @@ class BusinessLocation extends DbObject
 			'imageAssetId' => $this->getImageAssetId(),
 			'sameAs' => $this->getSameAs(),
 			'customFields' => $this->getCustomFields(),
+			'timezone' => $this->getTimezone(),
+			'specialHours' => $this->getSpecialHours(),
 		];
 	}
 

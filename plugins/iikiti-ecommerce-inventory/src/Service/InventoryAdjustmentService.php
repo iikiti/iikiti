@@ -135,6 +135,52 @@ final class InventoryAdjustmentService
 		return $this->computeSiteAvailable($siteId, $variantId);
 	}
 
+	/**
+	 * Batch-loads available stock per [warehouseId => [variantId => available]] in a single query.
+	 *
+	 * @param list<int> $warehouseIds
+	 * @param list<int> $variantIds
+	 *
+	 * @return array<int, array<int, int>>
+	 */
+	public function getWarehouseAvailability(int $siteId, array $warehouseIds, array $variantIds): array
+	{
+		$warehouseIds = array_values(array_unique(array_filter(array_map('intval', $warehouseIds), static fn (int $id): bool => $id > 0)));
+		$variantIds = array_values(array_unique(array_filter(array_map('intval', $variantIds), static fn (int $id): bool => $id > 0)));
+		if ([] === $warehouseIds || [] === $variantIds) {
+			return [];
+		}
+
+		$conn = $this->entityManager->getConnection();
+		$rows = $conn->fetchAllAssociative(
+			'SELECT i.warehouse_id, i.variant_id, GREATEST(0, i.on_hand - i.reserved) AS available
+			 FROM ecommerce_inventory_items i
+			 INNER JOIN ecommerce_warehouses w ON w.id = i.warehouse_id
+			 WHERE i.site_id = :siteId
+			   AND w.enabled = TRUE
+			   AND i.warehouse_id IN (:warehouseIds)
+			   AND i.variant_id IN (:variantIds)',
+			[
+				'siteId' => $siteId,
+				'warehouseIds' => $warehouseIds,
+				'variantIds' => $variantIds,
+			],
+			[
+				'warehouseIds' => \Doctrine\DBAL\ArrayParameterType::INTEGER,
+				'variantIds' => \Doctrine\DBAL\ArrayParameterType::INTEGER,
+			],
+		);
+
+		$map = [];
+		foreach ($rows as $row) {
+			$wid = (int) $row['warehouse_id'];
+			$vid = (int) $row['variant_id'];
+			$map[$wid][$vid] = max(0, (int) $row['available']);
+		}
+
+		return $map;
+	}
+
 	private function computeSiteAvailable(int $siteId, int $variantId): int
 	{
 		$val = $this->entityManager->getConnection()->fetchOne(

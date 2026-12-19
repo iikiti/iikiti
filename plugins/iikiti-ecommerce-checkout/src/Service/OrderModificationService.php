@@ -10,6 +10,7 @@ use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Doctrine\ObjectLookupViewBuilder;
 use iikiti\Extension\EcommerceCheckout\Entity\Order;
 use iikiti\Extension\EcommerceCore\Contract\CheckoutTenderInterface;
+use iikiti\Extension\EcommerceCore\Contract\OrderModificationGuardInterface;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
 use iikiti\Extension\EcommerceCore\Event\OrderModifiedEvent;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -22,8 +23,12 @@ final class OrderModificationService
 	/** @var list<CheckoutTenderInterface> */
 	private array $checkoutTenders = [];
 
+	/** @var list<OrderModificationGuardInterface> */
+	private array $modificationGuards = [];
+
 	/**
-	 * @param iterable<CheckoutTenderInterface> $checkoutTenders
+	 * @param iterable<CheckoutTenderInterface>         $checkoutTenders
+	 * @param iterable<OrderModificationGuardInterface> $modificationGuards
 	 */
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
@@ -34,9 +39,14 @@ final class OrderModificationService
 		private readonly AuditRecorder $auditRecorder,
 		#[AutowireIterator('iikiti.ecommerce.checkout_tender')]
 		iterable $checkoutTenders = [],
+		#[AutowireIterator('iikiti.ecommerce.order_modification_guard')]
+		iterable $modificationGuards = [],
 	) {
 		foreach ($checkoutTenders as $tender) {
 			$this->checkoutTenders[] = $tender;
+		}
+		foreach ($modificationGuards as $guard) {
+			$this->modificationGuards[] = $guard;
 		}
 	}
 
@@ -66,6 +76,12 @@ final class OrderModificationService
 
 			if (!$this->policy->canModify($locked, $settings, OrderModificationPolicy::ACTION_CANCEL, $hasPackedOrShipped, $digitalCount > 0, $hasDownloadedDigitalItem || $downloadedCount > 0)) {
 				throw new \DomainException('Order cannot be self-cancelled.');
+			}
+			foreach ($this->modificationGuards as $guard) {
+				$denial = $guard->canModify($locked->getSiteId(), $orderId, OrderModificationPolicy::ACTION_CANCEL);
+				if (null !== $denial) {
+					throw new \DomainException(sprintf('Order cannot be self-cancelled (%s).', $denial));
+				}
 			}
 			if (!$this->orderWorkflow->can($locked, 'cancel')) {
 				throw new \DomainException('Order state does not allow cancellation.');

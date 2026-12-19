@@ -42,6 +42,7 @@ final class InventoryAdminController extends AbstractController
 			'name' => $w->getName(),
 			'priority' => $w->getPriority(),
 			'enabled' => $w->isEnabled(),
+			'businessLocationId' => $w->getBusinessLocationId(),
 		], $warehouses));
 	}
 
@@ -55,6 +56,18 @@ final class InventoryAdminController extends AbstractController
 		}
 
 		$warehouse = new Warehouse($siteId, $data['code'], $data['name']);
+		if (array_key_exists('businessLocationId', $data)) {
+			if (null !== $data['businessLocationId'] && (!is_int($data['businessLocationId']) || $data['businessLocationId'] <= 0)) {
+				return $this->json(['error' => 'businessLocationId must be a positive integer or null.'], 422);
+			}
+			$warehouse->setBusinessLocationId($data['businessLocationId']);
+		}
+		if (array_key_exists('priority', $data) && is_int($data['priority'])) {
+			$warehouse->setPriority($data['priority']);
+		}
+		if (array_key_exists('enabled', $data) && is_bool($data['enabled'])) {
+			$warehouse->setEnabled($data['enabled']);
+		}
 		$this->entityManager->persist($warehouse);
 		try {
 			$this->entityManager->flush();
@@ -70,7 +83,58 @@ final class InventoryAdminController extends AbstractController
 			siteId: $siteId,
 		);
 
-		return $this->json(['id' => $warehouse->getId(), 'code' => $warehouse->getCode(), 'name' => $warehouse->getName()], 201);
+		return $this->json([
+			'id' => $warehouse->getId(),
+			'code' => $warehouse->getCode(),
+			'name' => $warehouse->getName(),
+			'businessLocationId' => $warehouse->getBusinessLocationId(),
+		], 201);
+	}
+
+	#[Route('/{id<\d+>}', name: 'api_admin_ecommerce_warehouses_update', methods: ['PUT'])]
+	public function update(int $id, Request $request): JsonResponse
+	{
+		$siteId = $this->requireSiteId();
+		$warehouse = $this->entityManager->find(Warehouse::class, $id);
+		if (!$warehouse instanceof Warehouse || $warehouse->getSiteId() !== $siteId) {
+			return $this->json(['error' => 'Warehouse not found.'], 404);
+		}
+
+		$data = json_decode($request->getContent(), true);
+		if (!is_array($data)) {
+			return $this->json(['error' => 'Invalid JSON payload.'], 400);
+		}
+
+		if (array_key_exists('businessLocationId', $data)) {
+			if (null !== $data['businessLocationId'] && (!is_int($data['businessLocationId']) || $data['businessLocationId'] <= 0)) {
+				return $this->json(['error' => 'businessLocationId must be a positive integer or null.'], 422);
+			}
+			$warehouse->setBusinessLocationId($data['businessLocationId']);
+		}
+		if (array_key_exists('priority', $data) && is_int($data['priority'])) {
+			$warehouse->setPriority($data['priority']);
+		}
+		if (array_key_exists('enabled', $data) && is_bool($data['enabled'])) {
+			$warehouse->setEnabled($data['enabled']);
+		}
+
+		$this->entityManager->flush();
+		$this->auditRecorder->record(
+			summary: sprintf('Updated warehouse "%s"', $warehouse->getName()),
+			action: 'ecom_inventory_adjusted',
+			objectType: 'ecommerce_warehouses',
+			objectId: $warehouse->getId(),
+			siteId: $siteId,
+		);
+
+		return $this->json([
+			'id' => $warehouse->getId(),
+			'code' => $warehouse->getCode(),
+			'name' => $warehouse->getName(),
+			'priority' => $warehouse->getPriority(),
+			'enabled' => $warehouse->isEnabled(),
+			'businessLocationId' => $warehouse->getBusinessLocationId(),
+		]);
 	}
 
 	private function requireSiteId(): int

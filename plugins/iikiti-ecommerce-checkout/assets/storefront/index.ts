@@ -87,3 +87,150 @@ export function initAddressAutocomplete(input: HTMLInputElement, listbox: HTMLEl
 		}, 250);
 	});
 }
+
+/**
+ * Hydrates store open/close hours banner and Shipping vs. In-Store Pickup selector.
+ * Uses textContent/DOM nodes exclusively (zero innerHTML) to prevent DOM XSS.
+ */
+export function initStoreHoursAndFulfillment(root: HTMLElement = document.body): void {
+	const banner = root.querySelector<HTMLElement>('#iikiti-store-hours-banner');
+	const pickupLabel = root.querySelector<HTMLElement>('#iikiti-fulfillment-pickup-option');
+	const shippingPanel = root.querySelector<HTMLElement>('#iikiti-shipping-panel');
+	const pickupPanel = root.querySelector<HTMLElement>('#iikiti-pickup-panel');
+	const shippingMethodsEl = root.querySelector<HTMLElement>('#iikiti-shipping-methods');
+	const pickupLocationsEl = root.querySelector<HTMLElement>('#iikiti-pickup-locations');
+	const pickupSlotsEl = root.querySelector<HTMLElement>('#iikiti-pickup-slots');
+	const modeInputs = root.querySelectorAll<HTMLInputElement>('input[name="fulfillmentMode"]');
+
+	async function persistFulfillment(payload: Record<string, unknown>): Promise<void> {
+		await fetch('/api/ecommerce/v1/cart/fulfillment', {
+			method: 'PUT',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(payload),
+		}).catch(() => undefined);
+	}
+
+	function togglePanels(mode: string): void {
+		if (shippingPanel) shippingPanel.hidden = mode !== 'shipping';
+		if (pickupPanel) pickupPanel.hidden = mode !== 'pickup';
+	}
+
+	modeInputs.forEach((input) => {
+		input.addEventListener('change', () => {
+			if (!input.checked) return;
+			togglePanels(input.value);
+			if (input.value === 'shipping') {
+				void persistFulfillment({ fulfillmentMode: 'shipping' });
+			}
+		});
+	});
+
+	void (async () => {
+		try {
+			const res = await fetch('/api/ecommerce/v1/store/hours', { credentials: 'same-origin' });
+			if (res.ok && banner) {
+				const hours = await res.json();
+				if (hours && hours.isOpen === false) {
+					const msg = typeof hours.closedMessage === 'string' && hours.closedMessage.trim() !== ''
+						? hours.closedMessage.trim()
+						: 'The store is currently closed.';
+					const suffix = typeof hours.nextOpenAt === 'string' ? ` Next open: ${hours.nextOpenAt}` : '';
+					banner.textContent = msg + suffix;
+					banner.hidden = false;
+				}
+			}
+		} catch {
+			// Ignore transient store hours fetch errors.
+		}
+
+		try {
+			const res = await fetch('/api/ecommerce/v1/checkout/fulfillment-options', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({}),
+			});
+			if (!res.ok) return;
+			const data = await res.json();
+
+			const methods: Array<{ code: string; name: string; amountMinor: number; currencyCode: string }> = Array.isArray(data?.shipping?.methods)
+				? data.shipping.methods
+				: [];
+			if (shippingMethodsEl) {
+				shippingMethodsEl.replaceChildren();
+				methods.forEach((m) => {
+					const lbl = document.createElement('label');
+					const radio = document.createElement('input');
+					radio.type = 'radio';
+					radio.name = 'shippingMethodCode';
+					radio.value = String(m.code ?? '');
+					radio.addEventListener('change', () => {
+						void persistFulfillment({ fulfillmentMode: 'shipping', shippingMethodCode: m.code });
+					});
+					lbl.appendChild(radio);
+					lbl.appendChild(document.createTextNode(` ${m.name} (${(Number(m.amountMinor) / 100).toFixed(2)} ${m.currencyCode})`));
+					shippingMethodsEl.appendChild(lbl);
+				});
+			}
+
+			const locations: Array<{
+				businessLocationId: number;
+				locationName: string;
+				stockStatus: string;
+				slots: Array<{ start: string; end: string }>;
+			}> = Array.isArray(data?.pickup?.locations) ? data.pickup.locations : [];
+
+			if (pickupLabel) {
+				pickupLabel.hidden = !data?.pickup?.available || locations.length === 0;
+			}
+			if (pickupLocationsEl) {
+				pickupLocationsEl.replaceChildren();
+				locations.forEach((loc) => {
+					const btn = document.createElement('button');
+					btn.type = 'button';
+					btn.textContent = `${loc.locationName} (${loc.stockStatus})`;
+					btn.addEventListener('click', () => {
+						if (!pickupSlotsEl) return;
+						pickupSlotsEl.replaceChildren();
+						(Array.isArray(loc.slots) ? loc.slots : []).forEach((slot) => {
+							const slotBtn = document.createElement('button');
+							slotBtn.type = 'button';
+							slotBtn.textContent = `${slot.start} - ${slot.end}`;
+							slotBtn.addEventListener('click', () => {
+								void persistFulfillment({
+									fulfillmentMode: 'pickup',
+									pickupLocationId: loc.businessLocationId,
+									pickupWindowStart: slot.start,
+									pickupWindowEnd: slot.end,
+								});
+							});
+							pickupSlotsEl.appendChild(slotBtn);
+						});
+					});
+					pickupLocationsEl.appendChild(btn);
+				});
+			}
+		} catch {
+			// Ignore transient fulfillment options fetch errors.
+		}
+	})();
+}
+
+if (typeof document !== 'undefined') {
+	const initCheckout = (): void => {
+		const container = document.querySelector<HTMLElement>('.iikiti-checkout-flow');
+		if (!container) return;
+		const addrInput = container.querySelector<HTMLInputElement>('#iikiti-address-search');
+		const addrList = container.querySelector<HTMLElement>('#iikiti-address-suggestions');
+		if (addrInput && addrList) {
+			initAddressAutocomplete(addrInput, addrList);
+		}
+		initStoreHoursAndFulfillment(container);
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', initCheckout, { once: true });
+	} else {
+		initCheckout();
+	}
+}

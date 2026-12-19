@@ -8,6 +8,7 @@ use iikiti\CMS\Query\Table\TableAuditPolicy;
 use iikiti\CMS\Query\Table\TableColumnDefinition;
 use iikiti\CMS\Query\Table\TableDefinition;
 use iikiti\CMS\Query\Table\TableExportPolicy;
+use iikiti\CMS\Query\Table\TableForeignKey;
 use iikiti\CMS\Query\Table\TableProviderInterface;
 use iikiti\Extension\EcommerceInventory\EcommerceInventoryBundle;
 
@@ -34,6 +35,10 @@ final class EcommerceInventoryTableProvider implements TableProviderInterface
 					new TableColumnDefinition('enabled', 'boolean', 'Enabled'),
 					new TableColumnDefinition('contact_email', 'string', 'Contact Email', sensitive: true),
 					new TableColumnDefinition('contact_phone', 'string', 'Contact Phone', sensitive: true),
+					new TableColumnDefinition('business_location_id', 'bigint', 'Business Location ID'),
+				],
+				foreignKeys: [
+					new TableForeignKey('business_location_id', 'object:business_location', nullable: true),
 				],
 			),
 			new TableDefinition(

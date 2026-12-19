@@ -174,6 +174,7 @@ final class PaymentWebhookController extends AbstractController
 		$lastError = is_array($object['last_payment_error'] ?? null) ? $object['last_payment_error'] : [];
 		$additionalData = is_array($object['additionalData'] ?? null) ? $object['additionalData'] : [];
 		$squarePayment = is_array($object['payment'] ?? null) ? $object['payment'] : [];
+		$squareCheckout = is_array($object['checkout'] ?? null) ? $object['checkout'] : [];
 		$paypalCustomer = is_array($object['customer'] ?? null) ? $object['customer'] : [];
 		$paypalStatusDetails = is_array($object['status_details'] ?? null) ? $object['status_details'] : [];
 		$normalizedGateway = strtolower(trim($gatewayCode));
@@ -202,11 +203,13 @@ final class PaymentWebhookController extends AbstractController
 				$squarePayment['customer_id'] ??
 				null,
 			'gatewayReference' => $object['payment_intent'] ??
+				$squareCheckout['id'] ??
 				$squarePayment['id'] ??
 				$object['pspReference'] ??
 				$object['id'] ??
 				$object['gateway_reference'] ??
 				null,
+			'status' => $squareCheckout['status'] ?? $object['status'] ?? null,
 			'hostedSessionId' => $hostedSessionId,
 			'merchantReference' => $merchantReference,
 			'mode' => $object['mode'] ?? null,

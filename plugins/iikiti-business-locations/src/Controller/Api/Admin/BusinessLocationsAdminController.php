@@ -273,6 +273,8 @@ final readonly class BusinessLocationsAdminController
 		$l->setEmails(is_array($v['emails']) ? array_values($v['emails']) : []);
 		$l->setWebsiteUrl((string) $v['websiteUrl']);
 		$l->setOpeningHours(is_array($v['openingHours']) ? array_values($v['openingHours']) : []);
+		$l->setTimezone(is_string($v['timezone'] ?? null) ? $v['timezone'] : null);
+		$l->setSpecialHours(is_array($v['specialHours'] ?? null) ? array_values($v['specialHours']) : []);
 		$l->setServiceArea((string) $v['serviceArea']);
 		$l->setPaymentAccepted((string) $v['paymentAccepted']);
 		$l->setCurrenciesAccepted((string) $v['currenciesAccepted']);

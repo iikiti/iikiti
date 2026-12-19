@@ -76,4 +76,36 @@ interface SquareSdkAdapterInterface
 		string $customerId,
 		string $idempotencyKey,
 	): array;
+
+	/**
+	 * @param array<string, mixed> $credentials
+	 *
+	 * @return list<array{externalId: string, label: string, status: string, deviceType?: string}>
+	 */
+	public function listTerminalDevices(array $credentials, ?string $locationFilter = null): array;
+
+	/**
+	 * @param array<string, mixed> $credentials
+	 *
+	 * @return array{state: string, checkoutId: string|null, message: string|null}
+	 */
+	public function createTerminalCheckout(
+		array $credentials,
+		string $deviceId,
+		Money $amount,
+		string $idempotencyKey,
+		?string $referenceId = null,
+	): array;
+
+	/**
+	 * @param array<string, mixed> $credentials
+	 *
+	 * @return array{state: string, checkoutId: string|null, message: string|null}
+	 */
+	public function getTerminalCheckout(array $credentials, string $checkoutId): array;
+
+	/**
+	 * @param array<string, mixed> $credentials
+	 */
+	public function cancelTerminalCheckout(array $credentials, string $checkoutId): void;
 }

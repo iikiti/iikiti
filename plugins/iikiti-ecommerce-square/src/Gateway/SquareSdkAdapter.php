@@ -208,6 +208,118 @@ final class SquareSdkAdapter implements SquareSdkAdapterInterface
 		}
 	}
 
+	#[\Override]
+	public function listTerminalDevices(array $credentials, ?string $locationFilter = null): array
+	{
+		try {
+			$client = $this->buildClient($credentials);
+			if (!isset($client->devices) || !method_exists($client->devices, 'list')) {
+				return [];
+			}
+			$response = $client->devices->list();
+			$out = [];
+			foreach ($response as $device) {
+				$id = is_object($device) && method_exists($device, 'getId') ? $device->getId() : null;
+				if (!is_string($id) || '' === $id) {
+					continue;
+				}
+				$attrs = is_object($device) && method_exists($device, 'getAttributes') ? $device->getAttributes() : null;
+				$name = is_object($attrs) && method_exists($attrs, 'getName') ? $attrs->getName() : null;
+				$type = is_object($attrs) && method_exists($attrs, 'getType') ? $attrs->getType() : null;
+				$statusObj = is_object($device) && method_exists($device, 'getStatus') ? $device->getStatus() : null;
+				$category = is_object($statusObj) && method_exists($statusObj, 'getCategory') ? $statusObj->getCategory() : 'unknown';
+
+				$out[] = [
+					'externalId' => $id,
+					'label' => is_string($name) && '' !== trim($name) ? trim($name) : $id,
+					'status' => is_string($category) ? strtolower($category) : 'unknown',
+					'deviceType' => is_string($type) ? $type : 'terminal',
+				];
+			}
+
+			return $out;
+		} catch (\Throwable) {
+			return [];
+		}
+	}
+
+	#[\Override]
+	public function createTerminalCheckout(
+		array $credentials,
+		string $deviceId,
+		Money $amount,
+		string $idempotencyKey,
+		?string $referenceId = null,
+	): array {
+		try {
+			$client = $this->buildClient($credentials);
+			$req = new \Square\Terminal\Checkouts\Requests\CreateTerminalCheckoutRequest([
+				'idempotencyKey' => self::normalizeIdempotencyKey($idempotencyKey),
+				'checkout' => new \Square\Types\TerminalCheckout([
+					'amountMoney' => new SquareMoney([
+						'amount' => $amount->amountMinor,
+						'currency' => (SquareCurrency::tryFrom($amount->currencyCode) ?? SquareCurrency::Usd)->value,
+					]),
+					'deviceOptions' => new \Square\Types\DeviceCheckoutOptions(['deviceId' => $deviceId]),
+					'referenceId' => $referenceId,
+				]),
+			]);
+			$res = $client->terminal->checkouts->create($req);
+			$checkout = $res->getCheckout();
+			$id = null !== $checkout ? $checkout->getId() : null;
+			$status = null !== $checkout ? (string) ($checkout->getStatus() ?? 'PENDING') : 'FAILED';
+
+			return [
+				'state' => self::mapSquareCheckoutState($status),
+				'checkoutId' => is_string($id) ? $id : null,
+				'message' => is_string($id) ? null : 'Square Terminal checkout creation failed.',
+			];
+		} catch (\Throwable) {
+			return ['state' => 'failed', 'checkoutId' => null, 'message' => 'Square Terminal checkout error.'];
+		}
+	}
+
+	#[\Override]
+	public function getTerminalCheckout(array $credentials, string $checkoutId): array
+	{
+		try {
+			$client = $this->buildClient($credentials);
+			$res = $client->terminal->checkouts->get(new \Square\Terminal\Checkouts\Requests\GetCheckoutsRequest(['checkoutId' => $checkoutId]));
+			$checkout = $res->getCheckout();
+			$status = null !== $checkout ? (string) ($checkout->getStatus() ?? 'IN_PROGRESS') : 'FAILED';
+
+			return [
+				'state' => self::mapSquareCheckoutState($status),
+				'checkoutId' => $checkoutId,
+				'message' => null,
+			];
+		} catch (\Throwable) {
+			return ['state' => 'in_progress', 'checkoutId' => $checkoutId, 'message' => null];
+		}
+	}
+
+	#[\Override]
+	public function cancelTerminalCheckout(array $credentials, string $checkoutId): void
+	{
+		try {
+			$client = $this->buildClient($credentials);
+			$client->terminal->checkouts->cancel(new \Square\Terminal\Checkouts\Requests\CancelCheckoutsRequest(['checkoutId' => $checkoutId]));
+		} catch (\Throwable) {
+			// Best-effort cancel.
+		}
+	}
+
+	private static function mapSquareCheckoutState(string $status): string
+	{
+		return match (strtoupper($status)) {
+			'COMPLETED' => 'succeeded',
+			'CANCELED', 'CANCEL_REQUESTED' => 'cancelled',
+			'FAILED' => 'failed',
+			'IN_PROGRESS' => 'in_progress',
+			default => 'pending',
+		};
+	}
+
 	/**
 	 * @param array<string, mixed> $credentials
 	 */

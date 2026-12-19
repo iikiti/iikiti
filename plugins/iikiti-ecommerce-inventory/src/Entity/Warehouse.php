@@ -38,6 +38,9 @@ class Warehouse
 	#[ORM\Column(name: 'contact_phone', type: Types::STRING, length: 64, nullable: true)]
 	private ?string $contactPhone = null;
 
+	#[ORM\Column(name: 'business_location_id', type: Types::BIGINT, nullable: true)]
+	private ?int $businessLocationId = null;
+
 	public function __construct(int $siteId, string $code, string $name)
 	{
 		$this->siteId = $siteId;
@@ -109,6 +112,18 @@ class Warehouse
 	public function setContactPhone(?string $phone): self
 	{
 		$this->contactPhone = $phone;
+
+		return $this;
+	}
+
+	public function getBusinessLocationId(): ?int
+	{
+		return $this->businessLocationId;
+	}
+
+	public function setBusinessLocationId(?int $businessLocationId): self
+	{
+		$this->businessLocationId = null !== $businessLocationId && $businessLocationId > 0 ? $businessLocationId : null;
 
 		return $this;
 	}

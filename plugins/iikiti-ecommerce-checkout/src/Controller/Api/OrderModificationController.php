@@ -16,10 +16,12 @@ use iikiti\Extension\EcommerceCheckout\Entity\Order;
 use iikiti\Extension\EcommerceCheckout\Service\GuestOrderAccessGuard;
 use iikiti\Extension\EcommerceCheckout\Service\OrderModificationPolicy;
 use iikiti\Extension\EcommerceCheckout\Service\OrderModificationService;
+use iikiti\Extension\EcommerceCore\Contract\OrderModificationGuardInterface;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
 use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
@@ -29,6 +31,12 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api/ecommerce/v1/orders')]
 final class OrderModificationController extends AbstractController
 {
+	/** @var list<OrderModificationGuardInterface> */
+	private array $modificationGuards = [];
+
+	/**
+	 * @param iterable<OrderModificationGuardInterface> $modificationGuards
+	 */
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
 		private readonly GuestOrderAccessGuard $guestGuard,
@@ -38,7 +46,12 @@ final class OrderModificationController extends AbstractController
 		private readonly AuditRecorder $auditRecorder,
 		#[Autowire(service: 'limiter.ecommerce_order_modify')]
 		private readonly RateLimiterFactory $orderModifyLimiter,
+		#[AutowireIterator('iikiti.ecommerce.order_modification_guard')]
+		iterable $modificationGuards = [],
 	) {
+		foreach ($modificationGuards as $guard) {
+			$this->modificationGuards[] = $guard;
+		}
 	}
 
 	#[Route('/{orderNumber}/cancel', name: 'api_ecommerce_v1_order_cancel', methods: ['POST'])]
@@ -141,6 +154,12 @@ final class OrderModificationController extends AbstractController
 				$hasShipped = $this->hasPackedOrShippedShipment($siteId, $orderId);
 				if (!$this->policy->canModify($locked, $settings, OrderModificationPolicy::ACTION_ADDRESS, $hasShipped, false, false)) {
 					throw new \DomainException('Shipping address cannot be modified for this order.');
+				}
+				foreach ($this->modificationGuards as $guard) {
+					$denial = $guard->canModify($siteId, $orderId, OrderModificationPolicy::ACTION_ADDRESS);
+					if (null !== $denial) {
+						throw new \DomainException(sprintf('Order address cannot be modified (%s).', $denial));
+					}
 				}
 				// Never trust client-supplied totals: fail closed on already-paid orders requiring repricing.
 				if (Order::STATE_PAID === $locked->getState()) {

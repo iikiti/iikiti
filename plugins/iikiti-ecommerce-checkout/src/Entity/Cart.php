@@ -41,6 +41,21 @@ class Cart
 	#[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
 	private \DateTimeImmutable $updatedAt;
 
+	#[ORM\Column(name: 'fulfillment_mode', type: Types::STRING, length: 16)]
+	private string $fulfillmentMode = 'shipping';
+
+	#[ORM\Column(name: 'shipping_method_code', type: Types::STRING, length: 64, nullable: true)]
+	private ?string $shippingMethodCode = null;
+
+	#[ORM\Column(name: 'pickup_location_id', type: Types::BIGINT, nullable: true)]
+	private ?int $pickupLocationId = null;
+
+	#[ORM\Column(name: 'pickup_window_start', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $pickupWindowStart = null;
+
+	#[ORM\Column(name: 'pickup_window_end', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $pickupWindowEnd = null;
+
 	public function __construct(int $siteId, string $currencyCode = 'USD', ?int $userId = null, ?string $guestTokenHash = null)
 	{
 		$this->siteId = $siteId;
@@ -120,5 +135,67 @@ class Cart
 	public function getUpdatedAt(): \DateTimeImmutable
 	{
 		return $this->updatedAt;
+	}
+
+	public function getFulfillmentMode(): string
+	{
+		return $this->fulfillmentMode;
+	}
+
+	public function setFulfillmentMode(string $mode): self
+	{
+		if (!in_array($mode, ['shipping', 'pickup'], true)) {
+			throw new \InvalidArgumentException(sprintf('Invalid fulfillment mode "%s".', $mode));
+		}
+		$this->fulfillmentMode = $mode;
+		$this->updatedAt = new \DateTimeImmutable();
+
+		return $this;
+	}
+
+	public function getShippingMethodCode(): ?string
+	{
+		return $this->shippingMethodCode;
+	}
+
+	public function setShippingMethodCode(?string $code): self
+	{
+		$trimmed = null !== $code ? trim($code) : null;
+		$this->shippingMethodCode = (null === $trimmed || '' === $trimmed) ? null : $trimmed;
+		$this->updatedAt = new \DateTimeImmutable();
+
+		return $this;
+	}
+
+	public function getPickupLocationId(): ?int
+	{
+		return $this->pickupLocationId;
+	}
+
+	public function setPickupLocationId(?int $locationId): self
+	{
+		$this->pickupLocationId = null !== $locationId && $locationId > 0 ? $locationId : null;
+		$this->updatedAt = new \DateTimeImmutable();
+
+		return $this;
+	}
+
+	public function getPickupWindowStart(): ?\DateTimeImmutable
+	{
+		return $this->pickupWindowStart;
+	}
+
+	public function getPickupWindowEnd(): ?\DateTimeImmutable
+	{
+		return $this->pickupWindowEnd;
+	}
+
+	public function setPickupWindow(?\DateTimeImmutable $start, ?\DateTimeImmutable $end): self
+	{
+		$this->pickupWindowStart = $start;
+		$this->pickupWindowEnd = $end;
+		$this->updatedAt = new \DateTimeImmutable();
+
+		return $this;
 	}
 }

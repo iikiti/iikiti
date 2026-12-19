@@ -20,6 +20,10 @@ class StoreSettings
 	public const PRICE_LIST_STRATEGY_LOWEST = 'lowest';
 	public const PRICE_LIST_STRATEGY_HIGHEST_PRIORITY = 'highest_priority';
 
+	public const CLOSED_BEHAVIOR_BLOCK_CHECKOUT = 'block_checkout';
+	public const CLOSED_BEHAVIOR_ALLOW_SCHEDULED = 'allow_scheduled';
+	public const CLOSED_BEHAVIOR_NOTICE_ONLY = 'notice_only';
+
 	#[ORM\Id]
 	#[ORM\GeneratedValue]
 	#[ORM\Column(type: Types::BIGINT)]
@@ -75,6 +79,19 @@ class StoreSettings
 
 	#[ORM\Column(name: 'allow_coupon_stack_with_price_lists', type: Types::BOOLEAN, nullable: true)]
 	private ?bool $allowCouponStackWithPriceLists = null;
+
+	#[ORM\Column(name: 'store_timezone', type: Types::STRING, length: 64)]
+	private string $storeTimezone = 'UTC';
+
+	#[ORM\Column(name: 'closed_behavior', type: Types::STRING, length: 32)]
+	private string $closedBehavior = self::CLOSED_BEHAVIOR_NOTICE_ONLY;
+
+	#[ORM\Column(name: 'closed_message', type: Types::TEXT, nullable: true)]
+	private ?string $closedMessage = null;
+
+	/** @var array<string, mixed>|null */
+	#[ORM\Column(name: 'store_hours_json', type: Types::JSON, nullable: true)]
+	private ?array $storeHoursJson = null;
 
 	#[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
 	private \DateTimeImmutable $updatedAt;
@@ -304,6 +321,68 @@ class StoreSettings
 	public function setAllowCouponStackWithPriceLists(?bool $allow): self
 	{
 		$this->allowCouponStackWithPriceLists = $allow;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function getStoreTimezone(): string
+	{
+		return $this->storeTimezone;
+	}
+
+	public function setStoreTimezone(string $timezone): self
+	{
+		$this->storeTimezone = trim($timezone);
+		$this->touch();
+
+		return $this;
+	}
+
+	public function getClosedBehavior(): string
+	{
+		return $this->closedBehavior;
+	}
+
+	public function setClosedBehavior(string $behavior): self
+	{
+		if (!in_array($behavior, [self::CLOSED_BEHAVIOR_BLOCK_CHECKOUT, self::CLOSED_BEHAVIOR_ALLOW_SCHEDULED, self::CLOSED_BEHAVIOR_NOTICE_ONLY], true)) {
+			throw new \InvalidArgumentException(sprintf('Invalid closed behavior "%s".', $behavior));
+		}
+		$this->closedBehavior = $behavior;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function getClosedMessage(): ?string
+	{
+		return $this->closedMessage;
+	}
+
+	public function setClosedMessage(?string $message): self
+	{
+		$trimmed = null !== $message ? trim($message) : null;
+		$this->closedMessage = (null === $trimmed || '' === $trimmed) ? null : $trimmed;
+		$this->touch();
+
+		return $this;
+	}
+
+	/**
+	 * @return array<string, mixed>|null
+	 */
+	public function getStoreHoursJson(): ?array
+	{
+		return $this->storeHoursJson;
+	}
+
+	/**
+	 * @param array<string, mixed>|null $hours
+	 */
+	public function setStoreHoursJson(?array $hours): self
+	{
+		$this->storeHoursJson = $hours;
 		$this->touch();
 
 		return $this;

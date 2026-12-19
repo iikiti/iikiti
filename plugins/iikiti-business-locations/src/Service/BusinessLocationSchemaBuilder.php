@@ -125,6 +125,26 @@ final class BusinessLocationSchemaBuilder
 			}
 			$node['openingHoursSpecification'] = $specs;
 		}
+		$specialHours = $location->getSpecialHours();
+		if ([] !== $specialHours) {
+			$specialSpecs = [];
+			foreach ($specialHours as $row) {
+				$spec = [
+					'@type' => 'OpeningHoursSpecification',
+					'validFrom' => $row['validFrom'] ?? '',
+					'validThrough' => $row['validThrough'] ?? ($row['validFrom'] ?? ''),
+				];
+				if (($row['closed'] ?? false) === true) {
+					$spec['opens'] = '00:00';
+					$spec['closes'] = '00:00';
+				} elseif (isset($row['opens'], $row['closes'])) {
+					$spec['opens'] = $row['opens'];
+					$spec['closes'] = $row['closes'];
+				}
+				$specialSpecs[] = $spec;
+			}
+			$node['specialOpeningHoursSpecification'] = $specialSpecs;
+		}
 		if ('' !== $location->getPriceRange()) {
 			$node['priceRange'] = $location->getPriceRange();
 		}

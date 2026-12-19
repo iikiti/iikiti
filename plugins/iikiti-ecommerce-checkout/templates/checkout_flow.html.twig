@@ -1,11 +1,25 @@
 <section class="iikiti-checkout-flow" aria-label="Checkout">
+	<div id="iikiti-store-hours-banner" class="iikiti-checkout-flow__hours-banner" role="status" hidden></div>
+
+	<fieldset class="iikiti-checkout-flow__fulfillment" aria-label="Fulfillment Method">
+		<legend>How would you like to receive your order?</legend>
+		<label>
+			<input type="radio" name="fulfillmentMode" value="shipping" checked />
+			Shipping
+		</label>
+		<label id="iikiti-fulfillment-pickup-option" hidden>
+			<input type="radio" name="fulfillmentMode" value="pickup" />
+			In-Store Pickup
+		</label>
+	</fieldset>
+
 	<form class="iikiti-checkout-flow__coupon" method="post" action="/api/ecommerce/v1/cart/coupons">
 		<label for="iikiti-coupon-code">Coupon Code</label>
 		<input id="iikiti-coupon-code" name="code" type="text" autocomplete="off" maxlength="64" />
 		<button type="submit">Apply</button>
 	</form>
 
-	<div class="iikiti-checkout-flow__address">
+	<div id="iikiti-shipping-panel" class="iikiti-checkout-flow__address">
 		<label for="iikiti-address-search">Shipping Address</label>
 		<input
 			id="iikiti-address-search"
@@ -17,5 +31,12 @@
 			autocomplete="street-address"
 		/>
 		<ul id="iikiti-address-suggestions" role="listbox" hidden></ul>
+
+		<div id="iikiti-shipping-methods" class="iikiti-checkout-flow__shipping-methods" aria-label="Shipping Methods"></div>
+	</div>
+
+	<div id="iikiti-pickup-panel" class="iikiti-checkout-flow__pickup" hidden>
+		<div id="iikiti-pickup-locations" class="iikiti-checkout-flow__pickup-locations" aria-label="Pickup Locations"></div>
+		<div id="iikiti-pickup-slots" class="iikiti-checkout-flow__pickup-slots" aria-label="Pickup Time Slots"></div>
 	</div>
 </section>

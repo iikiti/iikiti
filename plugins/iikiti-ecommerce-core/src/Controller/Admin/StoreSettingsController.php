@@ -11,6 +11,9 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\Extension\EcommerceCore\EcommerceCoreBundle;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
 use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
+use iikiti\Extension\EcommerceCore\Schedule\StoreHoursEvaluator;
+use iikiti\Extension\EcommerceCore\Schedule\StoreScheduleDefinition;
+use iikiti\Extension\EcommerceCore\Schedule\StoreScheduleValidator;
 use iikiti\Extension\EcommerceCore\Security\EcommerceSiteVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -30,6 +33,8 @@ final class StoreSettingsController extends AbstractController
 		private readonly StoreSettingsRepository $settingsRepository,
 		private readonly EntityManagerInterface $entityManager,
 		private readonly AuditRecorder $auditRecorder,
+		private readonly StoreScheduleValidator $scheduleValidator,
+		private readonly StoreHoursEvaluator $hoursEvaluator,
 	) {
 	}
 
@@ -151,16 +156,104 @@ final class StoreSettingsController extends AbstractController
 			$settings->setAllowCouponStackWithPriceLists($data['allowCouponStackWithPriceLists']);
 		}
 
+		$hoursChanged = false;
+		if (array_key_exists('storeTimezone', $data)) {
+			if (!is_string($data['storeTimezone']) || !$this->scheduleValidator->isValidTimezone(trim($data['storeTimezone']))) {
+				return $this->json(['error' => 'storeTimezone must be a valid IANA timezone identifier.'], 422);
+			}
+			$settings->setStoreTimezone(trim($data['storeTimezone']));
+			$hoursChanged = true;
+		}
+		if (array_key_exists('closedBehavior', $data)) {
+			if (!is_string($data['closedBehavior'])) {
+				return $this->json(['error' => 'closedBehavior must be a string.'], 422);
+			}
+			try {
+				$settings->setClosedBehavior($data['closedBehavior']);
+			} catch (\InvalidArgumentException $e) {
+				return $this->json(['error' => $e->getMessage()], 422);
+			}
+			$hoursChanged = true;
+		}
+		if (array_key_exists('closedMessage', $data)) {
+			if (null !== $data['closedMessage'] && !is_string($data['closedMessage'])) {
+				return $this->json(['error' => 'closedMessage must be a string or null.'], 422);
+			}
+			$settings->setClosedMessage($data['closedMessage']);
+			$hoursChanged = true;
+		}
+		if (array_key_exists('storeHours', $data)) {
+			if (null === $data['storeHours']) {
+				$settings->setStoreHoursJson(null);
+			} elseif (is_array($data['storeHours'])) {
+				$definition = StoreScheduleDefinition::fromArray($data['storeHours'], $settings->getStoreTimezone());
+				$errors = $this->scheduleValidator->validate($definition);
+				if ([] !== $errors) {
+					return $this->json(['error' => 'Invalid store hours schedule.', 'details' => $errors], 422);
+				}
+				$settings->setStoreHoursJson($definition->toArray());
+			} else {
+				return $this->json(['error' => 'storeHours must be an object or null.'], 422);
+			}
+			$hoursChanged = true;
+		}
+
 		$this->entityManager->flush();
 		$this->auditRecorder->record(
-			summary: 'Updated e-commerce store settings',
-			action: 'ecom_settings_updated',
+			summary: $hoursChanged ? 'Updated e-commerce store hours and settings' : 'Updated e-commerce store settings',
+			action: $hoursChanged ? 'ecom_store_hours_saved' : 'ecom_settings_updated',
 			objectType: 'ecommerce_store_settings',
 			objectId: $settings->getId(),
 			siteId: $siteId,
 		);
 
 		return $this->json($this->serialize($settings));
+	}
+
+	#[Route('/hours/preview', name: 'api_admin_ecommerce_settings_hours_preview', methods: ['POST'])]
+	public function previewHours(Request $request): JsonResponse
+	{
+		$siteId = $this->requireSiteId();
+		$data = json_decode($request->getContent(), true);
+		if (!is_array($data)) {
+			return $this->json(['error' => 'Invalid JSON payload.'], 400);
+		}
+
+		$settings = $this->settingsRepository->findForSite($siteId) ?? new StoreSettings($siteId);
+		$fallbackTz = isset($data['storeTimezone']) && is_string($data['storeTimezone']) && $this->scheduleValidator->isValidTimezone(trim($data['storeTimezone'])) ?
+			trim($data['storeTimezone']) :
+			$settings->getStoreTimezone();
+
+		$scheduleRaw = $data['storeHours'] ?? $settings->getStoreHoursJson();
+		if (null === $scheduleRaw) {
+			$definition = StoreScheduleDefinition::alwaysOpen($fallbackTz);
+		} elseif (is_array($scheduleRaw)) {
+			$definition = StoreScheduleDefinition::fromArray($scheduleRaw, $fallbackTz);
+			$errors = $this->scheduleValidator->validate($definition);
+			if ([] !== $errors) {
+				return $this->json(['error' => 'Invalid store hours schedule.', 'details' => $errors], 422);
+			}
+		} else {
+			return $this->json(['error' => 'storeHours must be an object or null.'], 422);
+		}
+
+		$at = new \DateTimeImmutable('now', new \DateTimeZone($definition->timezone));
+		if (isset($data['at']) && is_string($data['at']) && '' !== trim($data['at'])) {
+			try {
+				$at = new \DateTimeImmutable(trim($data['at']));
+			} catch (\Throwable) {
+				return $this->json(['error' => 'at must be a valid ISO-8601 timestamp.'], 422);
+			}
+		}
+
+		$days = isset($data['days']) && is_int($data['days']) ? max(1, min(90, $data['days'])) : 7;
+		$evaluation = $this->hoursEvaluator->evaluate($definition, $at);
+		$windows = $this->hoursEvaluator->listOpenWindows($definition, $at, $at->modify(sprintf('+%d days', $days)));
+
+		return $this->json([
+			'evaluation' => $evaluation->toArray(),
+			'openWindows' => array_map(static fn ($w): array => $w->toArray(), $windows),
+		]);
 	}
 
 	/**
@@ -184,6 +277,10 @@ final class StoreSettingsController extends AbstractController
 			'allowDigitalOrderSelfCancel' => $settings->isAllowDigitalOrderSelfCancel(),
 			'priceListResolutionStrategy' => $settings->getPriceListResolutionStrategy(),
 			'allowCouponStackWithPriceLists' => $settings->getAllowCouponStackWithPriceLists(),
+			'storeTimezone' => $settings->getStoreTimezone(),
+			'closedBehavior' => $settings->getClosedBehavior(),
+			'closedMessage' => $settings->getClosedMessage(),
+			'storeHours' => $settings->getStoreHoursJson(),
 		];
 	}
 

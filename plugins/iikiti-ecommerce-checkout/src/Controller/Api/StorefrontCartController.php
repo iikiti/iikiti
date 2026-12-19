@@ -9,6 +9,7 @@ use iikiti\CMS\Doctrine\ObjectLookupViewBuilder;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\EcommerceCheckout\EcommerceCheckoutBundle;
 use iikiti\Extension\EcommerceCheckout\Entity\Cart;
 use iikiti\Extension\EcommerceCheckout\Entity\CartItem;
@@ -129,6 +130,69 @@ final class StorefrontCartController extends AbstractController
 		return $response;
 	}
 
+	#[Route('/fulfillment', name: 'api_ecommerce_v1_cart_set_fulfillment', methods: ['PUT'])]
+	public function setFulfillment(Request $request): JsonResponse
+	{
+		$siteId = $this->requireSiteId();
+		if (!$this->isSameOriginSafe($request)) {
+			return $this->json(['error' => 'Cross-origin cart mutation rejected.'], 403);
+		}
+		if (!$this->cartWriteLimiter->create($request->getClientIp() ?? 'unknown')->consume(1)->isAccepted()) {
+			return $this->json(['error' => 'Rate limit exceeded.'], 429);
+		}
+
+		$data = json_decode($request->getContent(), true);
+		if (!is_array($data)) {
+			return $this->json(['error' => 'Invalid JSON payload.'], 400);
+		}
+
+		$mode = isset($data['fulfillmentMode']) && is_string($data['fulfillmentMode']) ? trim($data['fulfillmentMode']) : '';
+		if (!in_array($mode, ['shipping', 'pickup'], true)) {
+			return $this->json(['error' => 'fulfillmentMode must be "shipping" or "pickup".'], 422);
+		}
+
+		$cart = $this->resolveCart($siteId, $request);
+		if (null === $cart) {
+			return $this->json(['error' => 'Active cart not found.'], 404);
+		}
+
+		$cart->setFulfillmentMode($mode);
+		if ('shipping' === $mode) {
+			$methodCode = isset($data['shippingMethodCode']) && is_string($data['shippingMethodCode']) ? trim($data['shippingMethodCode']) : null;
+			$cart->setShippingMethodCode($methodCode);
+			$cart->setPickupLocationId(null);
+			$cart->setPickupWindow(null, null);
+		} else {
+			$locationId = isset($data['pickupLocationId']) && is_numeric($data['pickupLocationId']) ? (int) $data['pickupLocationId'] : 0;
+			if ($locationId <= 0) {
+				return $this->json(['error' => 'pickupLocationId is required for pickup fulfillment.'], 422);
+			}
+			$windowStart = null;
+			$windowEnd = null;
+			if (isset($data['pickupWindowStart'], $data['pickupWindowEnd']) && is_string($data['pickupWindowStart']) && is_string($data['pickupWindowEnd'])) {
+				try {
+					$windowStart = new \DateTimeImmutable(trim($data['pickupWindowStart']));
+					$windowEnd = new \DateTimeImmutable(trim($data['pickupWindowEnd']));
+				} catch (\Throwable) {
+					return $this->json(['error' => 'pickupWindowStart and pickupWindowEnd must be valid ISO-8601 timestamps.'], 422);
+				}
+				if ($windowEnd <= $windowStart) {
+					return $this->json(['error' => 'pickupWindowEnd must be strictly after pickupWindowStart.'], 422);
+				}
+			}
+			$cart->setShippingMethodCode(null);
+			$cart->setPickupLocationId($locationId);
+			$cart->setPickupWindow($windowStart, $windowEnd);
+		}
+
+		$this->entityManager->flush();
+
+		$response = $this->json($this->serializeCart($cart));
+		$response->headers->set('Cache-Control', 'private, no-store');
+
+		return $response;
+	}
+
 	#[Route('/coupons', name: 'api_ecommerce_v1_cart_apply_coupon', methods: ['POST'])]
 	public function applyCoupon(Request $request): JsonResponse
 	{
@@ -210,8 +274,19 @@ final class StorefrontCartController extends AbstractController
 		if (null !== $origin && '' !== $origin) {
 			return strtolower(rtrim($origin, '/')) === strtolower($request->getSchemeAndHttpHost());
 		}
+		$referer = $request->headers->get('Referer');
+		if (null !== $referer && '' !== $referer) {
+			$uri = UriHelper::parseAbsoluteAuthorityUrl($referer);
+			if (null !== $uri && null !== $uri->getAsciiHost()) {
+				$port = $uri->getPort();
+				$refOrigin = $uri->getScheme().'://'.$uri->getAsciiHost().(null !== $port ? ':'.$port : '');
 
-		return true;
+				return strtolower($refOrigin) === strtolower($request->getSchemeAndHttpHost());
+			}
+		}
+
+		// Fail closed on cookie-authenticated mutations lacking Sec-Fetch-Site, Origin, and Referer.
+		return null === $this->getUser() && null === $request->cookies->get(self::CART_COOKIE_NAME);
 	}
 
 	private function resolveCart(int $siteId, Request $request): ?Cart
@@ -272,6 +347,11 @@ final class StorefrontCartController extends AbstractController
 		return [
 			'currencyCode' => $cart->getCurrencyCode(),
 			'appliedCoupon' => null !== $couponCode ? ['code' => $couponCode, 'label' => $couponCode, 'discountAmount' => 0] : null,
+			'fulfillmentMode' => $cart->getFulfillmentMode(),
+			'shippingMethodCode' => $cart->getShippingMethodCode(),
+			'pickupLocationId' => $cart->getPickupLocationId(),
+			'pickupWindowStart' => $cart->getPickupWindowStart()?->format(\DateTimeInterface::ATOM),
+			'pickupWindowEnd' => $cart->getPickupWindowEnd()?->format(\DateTimeInterface::ATOM),
 			'items' => array_map(static fn (CartItem $item): array => [
 				'id' => $item->getId(),
 				'variantId' => $item->getVariantId(),

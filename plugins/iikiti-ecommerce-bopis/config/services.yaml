@@ -1,0 +1,11 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceBopis\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceBopisBundle.php'
+            - '../src/Entity/'
+            - '../src/Message/'

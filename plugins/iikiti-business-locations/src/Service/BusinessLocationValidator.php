@@ -70,6 +70,8 @@ final class BusinessLocationValidator
 			'emails' => $this->validateEmails($input['emails'] ?? []),
 			'websiteUrl' => $this->optionalUrl($input, 'websiteUrl'),
 			'openingHours' => $this->validateOpeningHours($input['openingHours'] ?? []),
+			'timezone' => $this->validateTimezone($input['timezone'] ?? null),
+			'specialHours' => $this->validateSpecialHours($input['specialHours'] ?? []),
 			'serviceArea' => $this->optionalText($input, 'serviceArea', 500),
 			'paymentAccepted' => $this->optionalText($input, 'paymentAccepted', 255),
 			'currenciesAccepted' => $this->optionalText($input, 'currenciesAccepted', 128),
@@ -152,6 +154,68 @@ final class BusinessLocationValidator
 		}
 
 		return (int) $raw;
+	}
+
+	private function validateTimezone(mixed $raw): ?string
+	{
+		if (null === $raw || '' === $raw) {
+			return null;
+		}
+		if (!is_string($raw)) {
+			throw new \InvalidArgumentException('timezone must be an IANA timezone string.');
+		}
+		$tz = trim($raw);
+		if (!in_array($tz, \DateTimeZone::listIdentifiers(), true)) {
+			throw new \InvalidArgumentException(sprintf('Invalid IANA timezone "%s".', $tz));
+		}
+
+		return $tz;
+	}
+
+	/**
+	 * @return list<array<string, mixed>>
+	 */
+	private function validateSpecialHours(mixed $raw): array
+	{
+		if (null === $raw || [] === $raw) {
+			return [];
+		}
+		if (!is_array($raw)) {
+			throw new \InvalidArgumentException('specialHours must be an array.');
+		}
+
+		$result = [];
+		foreach (array_values($raw) as $idx => $entry) {
+			if (!is_array($entry)) {
+				throw new \InvalidArgumentException(sprintf('specialHours[%d] must be an object.', $idx));
+			}
+			$validFrom = isset($entry['validFrom']) && is_string($entry['validFrom']) ? trim($entry['validFrom']) : '';
+			$validThrough = isset($entry['validThrough']) && is_string($entry['validThrough']) ? trim($entry['validThrough']) : $validFrom;
+			if (1 !== preg_match('/^\d{4}-\d{2}-\d{2}$/', $validFrom) || 1 !== preg_match('/^\d{4}-\d{2}-\d{2}$/', $validThrough)) {
+				throw new \InvalidArgumentException(sprintf('specialHours[%d] requires YYYY-MM-DD validFrom/validThrough.', $idx));
+			}
+			if ($validThrough < $validFrom) {
+				throw new \InvalidArgumentException(sprintf('specialHours[%d].validThrough must be on or after validFrom.', $idx));
+			}
+			$closed = (bool) ($entry['closed'] ?? false);
+			$opens = isset($entry['opens']) && is_string($entry['opens']) ? trim($entry['opens']) : null;
+			$closes = isset($entry['closes']) && is_string($entry['closes']) ? trim($entry['closes']) : null;
+			if (!$closed) {
+				if (null === $opens || null === $closes || 1 !== preg_match('/^\d{2}:\d{2}$/', $opens) || 1 !== preg_match('/^\d{2}:\d{2}$/', $closes)) {
+					throw new \InvalidArgumentException(sprintf('specialHours[%d] requires HH:MM opens and closes when not closed.', $idx));
+				}
+			}
+			$result[] = [
+				'label' => isset($entry['label']) && is_string($entry['label']) ? mb_substr(trim($entry['label']), 0, 120) : '',
+				'validFrom' => $validFrom,
+				'validThrough' => $validThrough,
+				'closed' => $closed,
+				'opens' => $closed ? null : $opens,
+				'closes' => $closed ? null : $closes,
+			];
+		}
+
+		return $result;
 	}
 
 	/** @param array<string, mixed> $input */

@@ -13,6 +13,7 @@ final readonly class EcommerceAuditActionProvider implements AuditActionProvider
 	{
 		return [
 			'ecom_settings_updated',
+			'ecom_store_hours_saved',
 			'ecom_currency_saved',
 			'ecom_exchange_rate_saved',
 			'ecom_product_saved',

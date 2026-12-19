@@ -52,6 +52,7 @@ final class EcommerceCheckoutBundle extends PluginBundle
 							'ship_partial' => ['from' => Order::STATE_PROCESSING, 'to' => Order::STATE_PARTIALLY_SHIPPED],
 							'ship_all' => ['from' => [Order::STATE_PROCESSING, Order::STATE_PARTIALLY_SHIPPED], 'to' => Order::STATE_SHIPPED],
 							'complete' => ['from' => Order::STATE_SHIPPED, 'to' => Order::STATE_COMPLETED],
+							'complete_direct' => ['from' => [Order::STATE_PAID, Order::STATE_PROCESSING], 'to' => Order::STATE_COMPLETED],
 							'refund_full' => ['from' => [Order::STATE_PAID, Order::STATE_PROCESSING, Order::STATE_PARTIALLY_SHIPPED, Order::STATE_SHIPPED, Order::STATE_COMPLETED], 'to' => Order::STATE_REFUNDED],
 						],
 					],

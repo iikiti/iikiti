@@ -81,10 +81,10 @@ final class SudoModeAndLogoutTest extends TestCase
 		$authSecurity = self::createStub(Security::class);
 		$authSecurity->method('getUser')->willReturn(new InMemoryUser('admin', null, ['ROLE_ADMIN']));
 		$twig = $this->createMock(\Twig\Environment::class);
-		$twig->expects(self::once())
-			->method('render')
-			->with('logout.twig', ['doc' => ['title' => 'Sign out']])
-			->willReturn('<form method="post" action="/api/auth/logout"><input type="hidden" name="_csrf_token" value="tok"></form>');
+		$twig->expects(self::once())->
+			method('render')->
+			with('logout.twig', ['doc' => ['title' => 'Sign out']])->
+			willReturn('<form method="post" action="/api/auth/logout"><input type="hidden" name="_csrf_token" value="tok"></form>');
 		$authContainer = self::createStub(\Psr\Container\ContainerInterface::class);
 		$authContainer->method('has')->willReturnCallback(static fn (string $id): bool => 'twig' === $id);
 		$authContainer->method('get')->willReturnCallback(static fn (string $id): mixed => 'twig' === $id ? $twig : null);
