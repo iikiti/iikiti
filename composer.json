@@ -12,6 +12,7 @@
         "ext-fileinfo": "*",
         "ext-iconv": "*",
         "ext-intl": "*",
+        "ext-openssl": "*",
         "ext-sodium": "*",
         "ext-xml": "*",
         "api-platform/doctrine-orm": "^5.0",
@@ -202,7 +203,9 @@
             "iikiti\\Extension\\ConnectorHubSpot\\": "plugins/iikiti-connector-hubspot/src/",
             "iikiti\\Extension\\ConnectorSalesforce\\": "plugins/iikiti-connector-salesforce/src/",
             "iikiti\\Extension\\ConnectorQuickBooks\\": "plugins/iikiti-connector-quickbooks/src/",
-            "iikiti\\Extension\\ConnectorXero\\": "plugins/iikiti-connector-xero/src/"
+            "iikiti\\Extension\\ConnectorXero\\": "plugins/iikiti-connector-xero/src/",
+            "iikiti\\Extension\\WebPush\\": "plugins/iikiti-web-push/src/",
+            "iikiti\\Extension\\WebPush\\Migrations\\": "plugins/iikiti-web-push/migrations/"
         },
 		"classmap": ["config/"]
     },

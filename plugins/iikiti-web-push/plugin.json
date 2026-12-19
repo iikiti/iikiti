@@ -1,0 +1,61 @@
+{
+    "name": "iikiti Web Push",
+    "slug": "iikiti-web-push",
+    "namespace": "iikiti\\Extension\\WebPush",
+    "bundle_class": "iikiti\\Extension\\WebPush\\WebPushBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "communications.push",
+    "secondary_categories": [
+        "communications.notifications",
+        "marketing.campaigns"
+    ],
+    "edition": "standard",
+    "description": "Consent-gated VAPID Web Push notifications with zero-dependency RFC 8291/8292 cryptography, Service Worker subscription management, topic/segment targeting, Messenger fan-out delivery, editorial auto-push, and Visual Pipelines integration.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": true
+    },
+    "admin_ui": {
+        "entry": "dist/admin.js"
+    },
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "marketing",
+            "functional"
+        ],
+        "cookies": []
+    },
+    "permissions": {
+        "web_push.manage": {
+            "description": "Manage Web Push topics, subscriptions, prompt settings, and auto-push rules.",
+            "default_roles": [
+                "ROLE_SITE_MANAGER",
+                "ROLE_ADMIN"
+            ]
+        },
+        "web_push.send_campaigns": {
+            "description": "Create, schedule, send, and cancel Web Push campaigns.",
+            "default_roles": [
+                "ROLE_SITE_MANAGER",
+                "ROLE_ADMIN"
+            ]
+        },
+        "web_push.vapid_keys": {
+            "description": "Generate and rotate site VAPID keypairs.",
+            "default_roles": [
+                "ROLE_ADMIN"
+            ]
+        }
+    }
+}

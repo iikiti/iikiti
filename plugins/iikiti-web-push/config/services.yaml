@@ -1,0 +1,12 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+
+  iikiti\Extension\WebPush\:
+    resource: '../src/'
+    exclude:
+      - '../src/WebPushBundle.php'
+      - '../src/Entity/'
+      - '../src/Dto/'
+      - '../src/Message/'

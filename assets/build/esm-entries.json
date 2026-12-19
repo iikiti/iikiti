@@ -239,5 +239,15 @@
 		"entry": "./plugins/iikiti-importers/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-importers/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-web-push/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-web-push/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-web-push/assets/frontend/push-client.ts",
+		"outputPath": "plugins/iikiti-web-push/public/dist",
+		"filename": "push-client.js"
 	}
 ]

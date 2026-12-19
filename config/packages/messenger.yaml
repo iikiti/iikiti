@@ -132,6 +132,26 @@ messenger:
                 max_retries: 3
                 delay: 5000
                 multiplier: 2
+        web_push_fanout:
+            dsn: 'doctrine://default?queue_name=web_push_fanout'
+            sign: true
+            priority: 2
+            retry_strategy:
+                max_retries: 3
+                delay: 5000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
+        web_push_delivery:
+            dsn: 'doctrine://default?queue_name=web_push_delivery'
+            sign: true
+            priority: 3
+            retry_strategy:
+                max_retries: 3
+                delay: 5000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
         ecommerce_documents:
             dsn: 'doctrine://default?queue_name=ecommerce_documents'
             sign: true
@@ -226,6 +246,8 @@ messenger:
         'iikiti\Extension\PrivacyDsar\Message\ExecuteDsarRequestMessage': batch_processing
         'iikiti\Extension\Communications\Message\SendQueuedEmailMessage': communications_transactional
         'iikiti\Extension\Communications\Message\ProcessDeliveryEventMessage': communications_webhooks
+        'iikiti\Extension\WebPush\Message\DispatchWebPushCampaignMessage': web_push_fanout
+        'iikiti\Extension\WebPush\Message\DeliverWebPushBatchMessage': web_push_delivery
         'iikiti\CMS\Connectors\Message\DispatchConnectorOutboundMessage': connectors_sync
         'iikiti\CMS\Connectors\Message\ProcessConnectorInboundWebhookMessage': connectors_sync
         'iikiti\CMS\Pipeline\Message\ExecutePipelineRunMessage': pipelines_async
@@ -294,6 +316,12 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             communications_webhooks:
+                dsn: 'in-memory://'
+                sign: false
+            web_push_fanout:
+                dsn: 'in-memory://'
+                sign: false
+            web_push_delivery:
                 dsn: 'in-memory://'
                 sign: false
             static_export:
