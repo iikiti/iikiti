@@ -274,5 +274,20 @@
 		"entry": "./plugins/iikiti-ecommerce-bopis/assets/pos/index.ts",
 		"outputPath": "plugins/iikiti-ecommerce-bopis/public/dist",
 		"filename": "pos.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-licensing/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-licensing/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-bundles/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-bundles/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-bundles/assets/storefront/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-bundles/public/dist",
+		"filename": "storefront.js"
 	}
 ]

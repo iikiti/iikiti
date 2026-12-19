@@ -1,0 +1,10 @@
+Your software license has been issued.
+
+License: {{ masked_key }}
+{% if order_number %}Order: {{ order_number }}
+{% endif %}{% if expires_at %}Expires: {{ expires_at }}
+{% endif %}{% if license_key %}
+License Key: {{ license_key }}
+{% else %}
+{{ portal_hint|default('Sign in to your customer portal to reveal your full license key and manage device activations.') }}
+{% endif %}

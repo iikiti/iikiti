@@ -22,10 +22,13 @@ use iikiti\Extension\EcommerceCheckout\Service\CartService;
 use iikiti\Extension\EcommerceCheckout\Service\CheckoutOrchestrator;
 use iikiti\Extension\EcommerceCheckout\Service\GuestOrderAccessGuard;
 use iikiti\Extension\EcommerceCheckout\Service\PriceableCartSnapshot;
+use iikiti\Extension\EcommerceCore\Contract\CartDiscountEvaluatorInterface;
+use iikiti\Extension\EcommerceCore\Contract\CartLinePriceResolverInterface;
 use iikiti\Extension\EcommerceCore\Contract\CheckoutTenderContext;
 use iikiti\Extension\EcommerceCore\Contract\CheckoutTenderInterface;
 use iikiti\Extension\EcommerceCore\Contract\FulfillmentOptionProviderInterface;
 use iikiti\Extension\EcommerceCore\Contract\OrderFulfillmentProcessorInterface;
+use iikiti\Extension\EcommerceCore\Contract\OrderPlacementHookInterface;
 use iikiti\Extension\EcommerceCore\Contract\PriceableLineItem;
 use iikiti\Extension\EcommerceCore\Contract\PriceResolverInterface;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
@@ -64,11 +67,23 @@ final class StorefrontCheckoutController extends AbstractController
 	/** @var list<OrderFulfillmentProcessorInterface> */
 	private array $fulfillmentProcessors = [];
 
+	/** @var list<CartDiscountEvaluatorInterface> */
+	private array $cartDiscountEvaluators = [];
+
+	/** @var list<OrderPlacementHookInterface> */
+	private array $orderPlacementHooks = [];
+
+	/** @var list<CartLinePriceResolverInterface> */
+	private array $cartLinePriceResolvers = [];
+
 	/**
 	 * @param iterable<PriceResolverInterface>             $priceResolvers
 	 * @param iterable<CheckoutTenderInterface>            $checkoutTenders
 	 * @param iterable<FulfillmentOptionProviderInterface> $fulfillmentProviders
 	 * @param iterable<OrderFulfillmentProcessorInterface> $fulfillmentProcessors
+	 * @param iterable<CartDiscountEvaluatorInterface>     $cartDiscountEvaluators
+	 * @param iterable<OrderPlacementHookInterface>        $orderPlacementHooks
+	 * @param iterable<CartLinePriceResolverInterface>     $cartLinePriceResolvers
 	 */
 	public function __construct(
 		private readonly CartService $cartService,
@@ -94,6 +109,12 @@ final class StorefrontCheckoutController extends AbstractController
 		iterable $fulfillmentProcessors = [],
 		#[Autowire(service: 'limiter.ecommerce_bopis_availability')]
 		private readonly ?RateLimiterFactory $availabilityLimiter = null,
+		#[AutowireIterator('iikiti.ecommerce.cart_discount_evaluator')]
+		iterable $cartDiscountEvaluators = [],
+		#[AutowireIterator('iikiti.ecommerce.order_placement_hook')]
+		iterable $orderPlacementHooks = [],
+		#[AutowireIterator('iikiti.ecommerce.cart_line_price_resolver')]
+		iterable $cartLinePriceResolvers = [],
 	) {
 		foreach ($priceResolvers as $resolver) {
 			$this->priceResolvers[] = $resolver;
@@ -109,6 +130,18 @@ final class StorefrontCheckoutController extends AbstractController
 		foreach ($fulfillmentProcessors as $processor) {
 			$this->fulfillmentProcessors[] = $processor;
 		}
+		foreach ($cartDiscountEvaluators as $evaluator) {
+			$this->cartDiscountEvaluators[] = $evaluator;
+		}
+		usort($this->cartDiscountEvaluators, static fn (CartDiscountEvaluatorInterface $a, CartDiscountEvaluatorInterface $b): int => $b->getPriority() <=> $a->getPriority());
+		foreach ($orderPlacementHooks as $hook) {
+			$this->orderPlacementHooks[] = $hook;
+		}
+		usort($this->orderPlacementHooks, static fn (OrderPlacementHookInterface $a, OrderPlacementHookInterface $b): int => $b->getPriority() <=> $a->getPriority());
+		foreach ($cartLinePriceResolvers as $lineResolver) {
+			$this->cartLinePriceResolvers[] = $lineResolver;
+		}
+		usort($this->cartLinePriceResolvers, static fn (CartLinePriceResolverInterface $a, CartLinePriceResolverInterface $b): int => $b->getPriority() <=> $a->getPriority());
 	}
 
 	#[Route('/fulfillment-options', name: 'api_ecommerce_v1_checkout_fulfillment_options', methods: ['POST'])]
@@ -335,11 +368,24 @@ final class StorefrontCheckoutController extends AbstractController
 						throw new \DomainException('One or more cart items are no longer available.');
 					}
 					$unitPriceMinor = (int) ($variantRow['price_minor'] ?? 0);
-					foreach ($this->priceResolvers as $resolver) {
-						$resolved = $resolver->resolveUnitPrice($siteId, $item->getVariantId(), $item->getQuantity(), $currency, $customerGroupIds);
-						if (null !== $resolved) {
-							$unitPriceMinor = $resolved->amountMinor;
-							break;
+					$resolvedByCartLine = false;
+					if (null !== $item->getId()) {
+						foreach ($this->cartLinePriceResolvers as $lineResolver) {
+							$lineResolved = $lineResolver->resolveCartItemUnitPrice($siteId, $cartId, $item->getId(), $item->getVariantId(), $item->getQuantity(), $currency);
+							if (null !== $lineResolved) {
+								$unitPriceMinor = $lineResolved->amountMinor;
+								$resolvedByCartLine = true;
+								break;
+							}
+						}
+					}
+					if (!$resolvedByCartLine) {
+						foreach ($this->priceResolvers as $resolver) {
+							$resolved = $resolver->resolveUnitPrice($siteId, $item->getVariantId(), $item->getQuantity(), $currency, $customerGroupIds);
+							if (null !== $resolved) {
+								$unitPriceMinor = $resolved->amountMinor;
+								break;
+							}
 						}
 					}
 					$safeUnitPrice = max(0, $unitPriceMinor);
@@ -347,6 +393,8 @@ final class StorefrontCheckoutController extends AbstractController
 					$subtotalMinor += $lineTotal;
 					$sku = is_string($variantRow['sku'] ?? null) ? $variantRow['sku'] : 'SKU-'.$item->getVariantId();
 					$orderLineSnapshots[] = [
+						'orderItemId' => 0,
+						'productId' => (int) ($variantRow['product_id'] ?? 0),
 						'variantId' => $item->getVariantId(),
 						'sku' => $sku,
 						'title' => $sku,
@@ -391,18 +439,40 @@ final class StorefrontCheckoutController extends AbstractController
 					}
 				}
 
+				$discountLines = [];
+				$totalDiscountMinor = 0;
+				foreach ($this->cartDiscountEvaluators as $evaluator) {
+					foreach ($evaluator->evaluateCartDiscounts($siteId, $cartId, $snapshot) as $dLine) {
+						if ($dLine->amountMinor <= 0) {
+							continue;
+						}
+						$remainingCap = max(0, $subtotalMoney->amountMinor - $totalDiscountMinor);
+						if ($remainingCap <= 0) {
+							break 2;
+						}
+						$appliedMinor = min($dLine->amountMinor, $remainingCap);
+						$totalDiscountMinor += $appliedMinor;
+						$discountLines[] = [
+							'type' => $dLine->type,
+							'label' => $dLine->label,
+							'amountMinor' => $appliedMinor,
+						];
+					}
+				}
+				$discountMoney = Money::ofMinor($totalDiscountMinor, $currency);
+
 				if (null !== $this->checkoutOrchestrator && '' !== $taxDestination['country']) {
 					$totals = $this->checkoutOrchestrator->computeTotals(
 						cart: $snapshot,
 						destination: $taxDestination,
 						shippingAmount: $fulfillmentFee,
-						discountAmount: Money::zero($currency),
+						discountAmount: $discountMoney,
 						taxInclusive: $settings->isTaxInclusive(),
 					);
 					$taxMoney = $totals['tax'];
 					$grandTotalMoney = $totals['grandTotal'];
-				} elseif ($fulfillmentFee->amountMinor > 0) {
-					$grandTotalMoney = Money::ofMinor($subtotalMoney->amountMinor + $fulfillmentFee->amountMinor, $currency);
+				} else {
+					$grandTotalMoney = Money::ofMinor(max(0, $subtotalMoney->amountMinor - $discountMoney->amountMinor + $fulfillmentFee->amountMinor), $currency);
 				}
 
 				$seq = $settings->getNextOrderSequence();
@@ -436,9 +506,9 @@ final class StorefrontCheckoutController extends AbstractController
 				$this->entityManager->flush();
 
 				$orderId = (int) $createdOrder->getId();
-				foreach ($orderLineSnapshots as $snap) {
-					$conn->executeStatement(
-						sprintf('INSERT INTO %s.ecommerce_order_items (order_id, variant_id, sku, title, quantity, unit_price_minor, total_minor) VALUES (:orderId, :variantId, :sku, :title, :quantity, :unitPriceMinor, :totalMinor)', $qSchema),
+				foreach ($orderLineSnapshots as $idx => $snap) {
+					$insertedItemId = (int) $conn->fetchOne(
+						sprintf('INSERT INTO %s.ecommerce_order_items (order_id, variant_id, sku, title, quantity, unit_price_minor, total_minor) VALUES (:orderId, :variantId, :sku, :title, :quantity, :unitPriceMinor, :totalMinor) RETURNING id', $qSchema),
 						[
 							'orderId' => $orderId,
 							'variantId' => $snap['variantId'],
@@ -449,6 +519,23 @@ final class StorefrontCheckoutController extends AbstractController
 							'totalMinor' => $snap['totalMinor'],
 						],
 					);
+					$orderLineSnapshots[$idx]['orderItemId'] = $insertedItemId;
+				}
+
+				foreach ($discountLines as $dLine) {
+					$conn->executeStatement(
+						sprintf('INSERT INTO %s.ecommerce_order_adjustments (order_id, type, label, amount_minor) VALUES (:orderId, :type, :label, :amountMinor)', $qSchema),
+						[
+							'orderId' => $orderId,
+							'type' => $dLine['type'],
+							'label' => $dLine['label'],
+							'amountMinor' => -abs($dLine['amountMinor']),
+						],
+					);
+				}
+
+				foreach ($this->orderPlacementHooks as $hook) {
+					$hook->inOrderTransaction($siteId, $orderId, $cartId, $orderLineSnapshots);
 				}
 
 				if ($taxMoney->amountMinor > 0) {
@@ -557,9 +644,12 @@ final class StorefrontCheckoutController extends AbstractController
 			return $this->json(['error' => $e->getMessage()], 409);
 		}
 
-		// Post-commit side effects: fulfillment notifications, audit & email dispatch only after transaction commits.
+		// Post-commit side effects: fulfillment notifications, hooks, audit & email dispatch only after transaction commits.
 		if (null !== $fulfillmentProcessor) {
 			$fulfillmentProcessor->postCommit($siteId, (int) $order->getId());
+		}
+		foreach ($this->orderPlacementHooks as $hook) {
+			$hook->postCommitOrderPlaced($siteId, (int) $order->getId(), $cartId);
 		}
 		$this->auditRecorder->record(
 			summary: sprintf('Placed order %s', $order->getOrderNumber()),

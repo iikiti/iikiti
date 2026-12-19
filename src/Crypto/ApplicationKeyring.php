@@ -56,6 +56,16 @@ abstract readonly class ApplicationKeyring
 		return $this->keys[$keyId] ?? throw new \UnexpectedValueException('The required application key is unavailable.');
 	}
 
+	/**
+	 * Returns all configured key IDs (for rotation-safe HMAC candidate lookup).
+	 *
+	 * @return list<string>
+	 */
+	public function getKeyIds(): array
+	{
+		return array_keys($this->keys);
+	}
+
 	public function wrap(#[\SensitiveParameter] string $plaintext, string $associatedData): string
 	{
 		$key = $this->getActiveKey();

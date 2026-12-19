@@ -86,7 +86,7 @@ function setStatus(root: Element, message: string, isError = false): void {
 async function handleApiError(root: Element, res: Response): Promise<void> {
 	const box = root.querySelector('[data-portal-status]');
 	try {
-		const data = (await res.json()) as { error?: string; code?: string };
+		const data = (await res.json()) as { error?: string; message?: string; code?: string };
 		if (res.status === 403 && data.code === 'reauthentication_required' && box) {
 			box.textContent = '';
 			box.setAttribute('role', 'alert');
@@ -99,7 +99,7 @@ async function handleApiError(root: Element, res: Response): Promise<void> {
 			box.appendChild(document.createTextNode(' and try again.'));
 			return;
 		}
-		setStatus(root, data.error ?? `Request failed (${res.status}).`, true);
+		setStatus(root, data.message ?? data.error ?? `Request failed (${res.status}).`, true);
 	} catch {
 		setStatus(root, `Request failed (${res.status}).`, true);
 	}
@@ -481,6 +481,63 @@ function wireSection(sectionEl: Element): void {
 					const res = await mfaFetch('/api/auth/mfa/totp', 'DELETE', csrfToken);
 					if (!res.ok) return handleApiError(sectionEl, res);
 					setStatus(sectionEl, 'Authenticator app MFA disabled.');
+				} else if (action === 'license-reveal') {
+					const licId = target.getAttribute('data-license-id') ?? '';
+					if (!/^\d+$/.test(licId)) return;
+					const display = sectionEl.querySelector(`[data-license-key-display="${licId}"]`);
+					if (target.getAttribute('data-revealed') === '1') {
+						if (display) {
+							display.textContent = target.getAttribute('data-masked-key') ?? display.textContent;
+						}
+						target.removeAttribute('data-revealed');
+						target.textContent = 'Reveal Key';
+						return;
+					}
+					const res = await apiFetch(`/api/ecommerce/v1/account/licenses/${encodeURIComponent(licId)}/reveal`, {
+						method: 'POST',
+					});
+					if (!res.ok) return handleApiError(sectionEl, res);
+					const data = (await res.json()) as { licenseKey?: string };
+					if (data.licenseKey) {
+						if (display) {
+							if (!target.hasAttribute('data-masked-key')) {
+								target.setAttribute('data-masked-key', display.textContent ?? '');
+							}
+							display.textContent = data.licenseKey;
+						}
+						target.setAttribute('data-revealed', '1');
+						target.textContent = 'Hide Key';
+						try {
+							await navigator.clipboard.writeText(data.licenseKey);
+							setStatus(sectionEl, 'License key revealed and copied to clipboard.');
+						} catch {
+							setStatus(sectionEl, 'License key revealed.');
+						}
+					}
+				} else if (action === 'license-deactivate') {
+					const licId = target.getAttribute('data-license-id') ?? '';
+					const actId = target.getAttribute('data-activation-id') ?? '';
+					if (!/^\d+$/.test(licId) || !/^\d+$/.test(actId)) return;
+					if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm('Deactivate this device seat?')) {
+						return;
+					}
+					const res = await apiFetch(
+						`/api/ecommerce/v1/account/licenses/${encodeURIComponent(licId)}/activations/${encodeURIComponent(actId)}/deactivate`,
+						{ method: 'POST' },
+					);
+					if (!res.ok) return handleApiError(sectionEl, res);
+					const row = sectionEl.querySelector(`li[data-activation-id="${actId}"]`);
+					row?.remove();
+					const list = sectionEl.querySelector(`ul[data-license-activations="${licId}"]`);
+					if (list && list.querySelectorAll('li[data-activation-id]').length === 0) {
+						list.remove();
+					}
+					const seatEl = sectionEl.querySelector(`[data-license-seats="${licId}"]`);
+					if (seatEl) {
+						const next = Math.max(0, Number.parseInt(seatEl.textContent ?? '0', 10) - 1);
+						seatEl.textContent = String(next);
+					}
+					setStatus(sectionEl, 'Device seat deactivated.');
 				} else if (action === 'backup-codes-regenerate') {
 					const statusRes = await fetch('/api/auth/mfa/backup-codes/status', { credentials: 'same-origin' });
 					if (!statusRes.ok) return handleApiError(sectionEl, statusRes);

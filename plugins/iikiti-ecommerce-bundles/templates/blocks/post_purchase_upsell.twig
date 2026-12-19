@@ -1,0 +1,12 @@
+<div
+	class="ecom-post-purchase-upsell"
+	data-ecom-upsell-placement="post_purchase"
+	data-order-number="{{ (orderNumber ?? app.request.query.get('orderNumber', ''))|e('html_attr') }}"
+	data-cta-label="{{ (block.props.ctaLabel ?? 'Accept Offer')|e('html_attr') }}"
+>
+	{% if block.props.heading is defined and block.props.heading %}
+		<h2 class="ecom-post-purchase-upsell__heading">{{ block.props.heading }}</h2>
+	{% endif %}
+	<div class="ecom-post-purchase-upsell__grid" data-upsell-container></div>
+	<p class="ecom-post-purchase-upsell__status" data-upsell-status aria-live="polite"></p>
+</div>

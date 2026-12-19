@@ -150,6 +150,52 @@
 			<p class="iikiti-portal-empty">No active subscriptions.</p>
 		{% endif %}
 
+	{% elseif section == 'licenses' %}
+		{% if data.licenses|default([])|length > 0 %}
+			<ul class="iikiti-portal-list" data-portal-licenses-list>
+				{% for lic in data.licenses %}
+					<li class="iikiti-portal-list__item" data-license-id="{{ lic.id }}">
+						<div class="iikiti-portal-row">
+							<strong data-license-key-display="{{ lic.id }}">{{ lic.maskedKey }}</strong>
+							<span class="iikiti-portal-badge" data-license-state>{{ lic.state|replace({'_': ' '}) }}</span>
+							<span class="iikiti-portal-muted">
+								Seats: <span data-license-seats="{{ lic.id }}">{{ lic.activeSeatsCount }}</span> / {{ lic.maxSeats is null ? 'Unlimited' : lic.maxSeats }}
+							</span>
+							{% if lic.expiresAt|default(null) %}
+								<span class="iikiti-portal-muted">Expires {{ lic.expiresAt|slice(0, 10) }}</span>
+							{% else %}
+								<span class="iikiti-portal-muted">Perpetual</span>
+							{% endif %}
+						</div>
+						{% if params.allowReveal|default(true) %}
+							<div class="iikiti-portal-actions">
+								<button type="button" class="iikiti-portal-btn iikiti-portal-btn--secondary" data-portal-action="license-reveal" data-license-id="{{ lic.id }}" aria-label="Reveal and copy license key ending in {{ lic.keyLast4 }}">Reveal Key</button>
+							</div>
+						{% endif %}
+						{% if lic.activations|default([])|length > 0 %}
+							<ul class="iikiti-portal-list" data-license-activations="{{ lic.id }}">
+								{% for act in lic.activations %}
+									<li class="iikiti-portal-list__item" data-activation-id="{{ act.id }}">
+										<div class="iikiti-portal-row">
+											<span>{{ act.deviceLabel|default('Device') }}</span>
+											<span class="iikiti-portal-muted">Activated {{ act.activatedAt|slice(0, 10) }}</span>
+										</div>
+										{% if params.allowDeactivate|default(true) and lic.allowCustomerDeactivation|default(true) %}
+											<div class="iikiti-portal-actions">
+												<button type="button" class="iikiti-portal-btn iikiti-portal-btn--danger" data-portal-action="license-deactivate" data-license-id="{{ lic.id }}" data-activation-id="{{ act.id }}" aria-label="Deactivate {{ act.deviceLabel|default('device') }}">Deactivate</button>
+											</div>
+										{% endif %}
+									</li>
+								{% endfor %}
+							</ul>
+						{% endif %}
+					</li>
+				{% endfor %}
+			</ul>
+		{% else %}
+			<p class="iikiti-portal-empty">No software licenses found.</p>
+		{% endif %}
+
 	{% elseif section == 'addresses' %}
 		<form class="iikiti-portal-form" data-portal-form="create-address">
 			<div class="iikiti-portal-grid">

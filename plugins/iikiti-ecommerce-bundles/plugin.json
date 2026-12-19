@@ -1,0 +1,53 @@
+{
+    "name": "iikiti E-Commerce Product Bundles & Cross-Sells",
+    "slug": "iikiti-ecommerce-bundles",
+    "namespace": "iikiti\\Extension\\EcommerceBundles",
+    "bundle_class": "iikiti\\Extension\\EcommerceBundles\\EcommerceBundlesBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "ecommerce.merchandising",
+    "secondary_categories": [
+        "ecommerce.catalog",
+        "ecommerce.inventory"
+    ],
+    "edition": "standard",
+    "description": "Fixed virtual kits (Product::KIND_BUNDLE) and configurable mix-and-match bundles with atomic component inventory reservation/deduction/restock, plus rule-based Cart, Checkout, and Post-Purchase cross-sell and upsell blocks.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "dependencies": {
+        "iikiti-ecommerce-core": "^1.0",
+        "iikiti-ecommerce-catalog": "^1.0",
+        "iikiti-ecommerce-inventory": "^1.0",
+        "iikiti-ecommerce-checkout": "^1.0"
+    },
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": true
+    },
+    "admin_ui": {
+        "entry": "dist/admin.js"
+    },
+    "privacy": {
+        "handles_personal_data": false,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [
+            {
+                "name": "iikiti_cart",
+                "category": "necessary",
+                "purpose": "Maintains anonymous shopping cart session across page loads when adding bundles or upsells.",
+                "duration": "14 days (configurable 1-90 days)"
+            }
+        ],
+        "external_domains": [],
+        "embed_providers": []
+    }
+}

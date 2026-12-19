@@ -56,6 +56,10 @@ parameters:
 		- plugins/iikiti-ecommerce-paypal/src
 		- plugins/iikiti-ecommerce-adyen/src
 		- plugins/iikiti-ecommerce-square/src
+		- plugins/iikiti-ecommerce-licensing/src
+		- plugins/iikiti-ecommerce-licensing/migrations
+		- plugins/iikiti-ecommerce-bundles/src
+		- plugins/iikiti-ecommerce-bundles/migrations
 		- plugins/iikiti-connector-slack/src
 		- plugins/iikiti-connector-teams/src
 		- plugins/iikiti-connector-hubspot/src

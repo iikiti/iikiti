@@ -21,6 +21,7 @@ final readonly class PortalCapabilityResolver
 	 * @return array{
 	 *     ecommerceCheckout: bool,
 	 *     ecommerceSubscriptions: bool,
+	 *     ecommerceLicensing: bool,
 	 *     mfaWebauthn: bool,
 	 *     mfaTotp: bool,
 	 *     mfaEmail: bool,
@@ -36,6 +37,7 @@ final readonly class PortalCapabilityResolver
 		return [
 			'ecommerceCheckout' => $check('iikiti-ecommerce-checkout'),
 			'ecommerceSubscriptions' => $check('iikiti-ecommerce-subscriptions'),
+			'ecommerceLicensing' => $check('iikiti-ecommerce-licensing'),
 			'mfaWebauthn' => $check('iikiti-mfa-webauthn'),
 			'mfaTotp' => $check('iikiti-mfa-totp'),
 			'mfaEmail' => $check('iikiti-mfa-email'),

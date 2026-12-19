@@ -1,0 +1,15 @@
+<div
+	class="ecom-bundle-builder"
+	data-ecom-bundle-builder
+	data-bundle-id="{{ (block.props.bundleId ?? 0)|e('html_attr') }}"
+	data-cta-label="{{ (block.props.ctaLabel ?? 'Add Bundle to Cart')|e('html_attr') }}"
+	data-show-savings="{{ (block.props.showSavings ?? true) ? '1' : '0' }}"
+>
+	{% if block.props.heading is defined and block.props.heading %}
+		<h2 class="ecom-bundle-builder__heading">{{ block.props.heading }}</h2>
+	{% endif %}
+	<div class="ecom-bundle-builder__body" data-bundle-container>
+		<p class="ecom-bundle-builder__loading">Loading bundle options…</p>
+	</div>
+	<p class="ecom-bundle-builder__status" data-bundle-status aria-live="polite"></p>
+</div>

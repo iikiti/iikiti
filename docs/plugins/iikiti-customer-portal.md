@@ -18,6 +18,7 @@ The **iikiti Customer & Member Portal** plugin provides a drop-in, theme-consist
 | `portal_orders` | Order history, invoice PDF download, order self-cancel, digital downloads | `iikiti-ecommerce-checkout` |
 | `portal_returns` | Self-service RMA return request form & status tracker | `iikiti-ecommerce-checkout` |
 | `portal_subscriptions` | Subscription list, grace-period dunning banners, self-service hosted card updates (Stripe/Adyen/PayPal return-URL auto-completion & Square nonce redirect) & payment retry, pause/resume (payment-gated after exhaustion), cancel, upgrade/downgrade with proration preview | `iikiti-ecommerce-subscriptions` |
+| `portal_licenses` | Software license list, masked key reveal/copy, seat usage counter, and self-service device deactivation | `iikiti-ecommerce-licensing` |
 | `portal_addresses` | Saved shipping/billing address book CRUD | `iikiti-ecommerce-checkout` |
 | `portal_profile` | Primary email, BCP 47 locale, and IANA timezone preferences | Core (`/api/user/me`, `/api/user/profile`) |
 | `portal_security` | Passkeys (WebAuthn), Authenticator App (TOTP), Email MFA, and Backup Codes | `iikiti-mfa-webauthn`, `iikiti-mfa-totp`, `iikiti-mfa-email`, `iikiti-mfa-backup-codes` |

@@ -118,6 +118,282 @@ final class InventoryReservationService
 		return $reservations;
 	}
 
+	/**
+	 * Reserves stock inside an already-open caller transaction WITHOUT opening a
+	 * nested wrapInTransaction() or calling flush(). Callers must flush inside the
+	 * enclosing transaction and dispatch StockAvailabilityChangedEvent post-commit
+	 * using the returned transition metadata.
+	 *
+	 * @return array{
+	 *     reservations: list<StockReservation>,
+	 *     siteId: int,
+	 *     variantId: int,
+	 *     previousAvailable: int,
+	 *     newAvailable: int,
+	 *     reason: string,
+	 * }
+	 */
+	public function reserveInCurrentTransaction(
+		int $siteId,
+		int $variantId,
+		int $quantity,
+		string $ownerType,
+		int $ownerId,
+		int $ttlSeconds = 900,
+	): array {
+		if ($quantity <= 0) {
+			throw new \InvalidArgumentException('Reservation quantity must be positive.');
+		}
+
+		$expiresAt = new \DateTimeImmutable()->modify(sprintf('+%d seconds', max(60, min(86400, $ttlSeconds))));
+		$lockKey = sprintf('ecom_stock:%d:%d', $siteId, $variantId);
+		$conn = $this->entityManager->getConnection();
+		$conn->executeStatement(
+			'SELECT pg_advisory_xact_lock(hashtextextended(:lockKey, 0))',
+			['lockKey' => $lockKey],
+		);
+
+		/** @var list<Warehouse> $warehouses */
+		$warehouses = $this->entityManager->getRepository(Warehouse::class)->findBy([
+			'siteId' => $siteId,
+			'enabled' => true,
+		]);
+		$priorities = [];
+		foreach ($warehouses as $w) {
+			$wid = $w->getId();
+			if (null !== $wid) {
+				$priorities[$wid] = $w->getPriority();
+			}
+		}
+
+		/** @var list<InventoryItem> $items */
+		$items = $this->entityManager->createQueryBuilder()->
+			select('i')->
+			from(InventoryItem::class, 'i')->
+			where('i.siteId = :siteId AND i.variantId = :variantId')->
+			setParameter('siteId', $siteId)->
+			setParameter('variantId', $variantId)->
+			getQuery()->
+			setLockMode(LockMode::PESSIMISTIC_WRITE)->
+			getResult();
+
+		$byWarehouse = [];
+		$previousAvailable = 0;
+		foreach ($items as $item) {
+			if (isset($priorities[$item->getWarehouseId()])) {
+				$byWarehouse[$item->getWarehouseId()] = $item;
+				$previousAvailable += $item->getAvailable();
+			}
+		}
+
+		$allocations = $this->allocator->allocateFromItems(array_values($byWarehouse), $priorities, $quantity);
+		$created = [];
+		foreach ($allocations as $alloc) {
+			$item = $byWarehouse[$alloc['warehouseId']];
+			$item->reserve($alloc['quantity']);
+
+			$reservation = new StockReservation(
+				siteId: $siteId,
+				warehouseId: $alloc['warehouseId'],
+				variantId: $variantId,
+				quantity: $alloc['quantity'],
+				ownerType: $ownerType,
+				ownerId: $ownerId,
+				expiresAt: $expiresAt,
+			);
+			$this->entityManager->persist($reservation);
+
+			$this->entityManager->persist(new InventoryLedgerEntry(
+				siteId: $siteId,
+				warehouseId: $alloc['warehouseId'],
+				variantId: $variantId,
+				delta: -$alloc['quantity'],
+				reason: 'stock_reserved',
+				referenceType: $ownerType,
+				referenceId: $ownerId,
+			));
+			$created[] = $reservation;
+		}
+
+		$newAvailable = max(0, $previousAvailable - $quantity);
+
+		return [
+			'reservations' => $created,
+			'siteId' => $siteId,
+			'variantId' => $variantId,
+			'previousAvailable' => $previousAvailable,
+			'newAvailable' => $newAvailable,
+			'reason' => 'stock_reserved',
+		];
+	}
+
+	/**
+	 * Commits an active reservation inside an already-open caller transaction WITHOUT
+	 * calling wrapInTransaction() or flush(). Returns transition metadata if committed,
+	 * or null if already committed/non-active.
+	 *
+	 * @return array{siteId: int, variantId: int, previousAvailable: int, newAvailable: int, reason: string}|null
+	 */
+	public function commitInCurrentTransaction(
+		StockReservation $reservation,
+		string $reason = 'order_fulfilled',
+		?string $referenceType = null,
+		?int $referenceId = null,
+	): ?array {
+		$reservationId = $reservation->getId();
+		if (null === $reservationId) {
+			return null;
+		}
+		$siteId = $reservation->getSiteId();
+		$variantId = $reservation->getVariantId();
+		$conn = $this->entityManager->getConnection();
+		$conn->executeStatement(
+			'SELECT pg_advisory_xact_lock(hashtextextended(:lockKey, 0))',
+			['lockKey' => sprintf('ecom_stock:%d:%d', $siteId, $variantId)],
+		);
+
+		/** @var StockReservation|null $lockedReservation */
+		$lockedReservation = $this->entityManager->find(StockReservation::class, $reservationId, LockMode::PESSIMISTIC_WRITE);
+		if (null === $lockedReservation || StockReservation::STATUS_ACTIVE !== $lockedReservation->getStatus()) {
+			return null;
+		}
+
+		$previousAvailable = (int) $conn->fetchOne(
+			'SELECT COALESCE(SUM(GREATEST(0, i.on_hand - i.reserved)), 0)
+			 FROM ecommerce_inventory_items i
+			 INNER JOIN ecommerce_warehouses w ON w.id = i.warehouse_id
+			 WHERE i.site_id = :siteId AND i.variant_id = :variantId AND w.enabled = TRUE',
+			['siteId' => $siteId, 'variantId' => $variantId],
+		);
+
+		/** @var InventoryItem|null $item */
+		$item = $this->entityManager->createQueryBuilder()->
+			select('i')->
+			from(InventoryItem::class, 'i')->
+			where('i.siteId = :siteId AND i.warehouseId = :warehouseId AND i.variantId = :variantId')->
+			setParameter('siteId', $siteId)->
+			setParameter('warehouseId', $lockedReservation->getWarehouseId())->
+			setParameter('variantId', $variantId)->
+			getQuery()->
+			setLockMode(LockMode::PESSIMISTIC_WRITE)->
+			getOneOrNullResult();
+
+		if (null !== $item) {
+			$item->releaseReservation($lockedReservation->getQuantity());
+			$item->adjustOnHand(-$lockedReservation->getQuantity());
+		}
+
+		$lockedReservation->setStatus(StockReservation::STATUS_COMMITTED);
+		$this->entityManager->persist(new InventoryLedgerEntry(
+			siteId: $siteId,
+			warehouseId: $lockedReservation->getWarehouseId(),
+			variantId: $variantId,
+			delta: -$lockedReservation->getQuantity(),
+			reason: $reason,
+			referenceType: $referenceType ?? $lockedReservation->getOwnerType(),
+			referenceId: $referenceId ?? $lockedReservation->getOwnerId(),
+		));
+
+		$newAvailable = (int) $conn->fetchOne(
+			'SELECT COALESCE(SUM(GREATEST(0, i.on_hand - i.reserved)), 0)
+			 FROM ecommerce_inventory_items i
+			 INNER JOIN ecommerce_warehouses w ON w.id = i.warehouse_id
+			 WHERE i.site_id = :siteId AND i.variant_id = :variantId AND w.enabled = TRUE',
+			['siteId' => $siteId, 'variantId' => $variantId],
+		);
+
+		return [
+			'siteId' => $siteId,
+			'variantId' => $variantId,
+			'previousAvailable' => $previousAvailable,
+			'newAvailable' => $newAvailable,
+			'reason' => $reason,
+		];
+	}
+
+	/**
+	 * Releases an active reservation inside an already-open caller transaction WITHOUT
+	 * calling wrapInTransaction() or flush(). Returns transition metadata if released,
+	 * or null if already released/non-active.
+	 *
+	 * @return array{siteId: int, variantId: int, previousAvailable: int, newAvailable: int, reason: string}|null
+	 */
+	public function releaseInCurrentTransaction(
+		StockReservation $reservation,
+		string $reason = 'reservation_released',
+	): ?array {
+		$reservationId = $reservation->getId();
+		if (null === $reservationId) {
+			return null;
+		}
+		$siteId = $reservation->getSiteId();
+		$variantId = $reservation->getVariantId();
+		$conn = $this->entityManager->getConnection();
+		$conn->executeStatement(
+			'SELECT pg_advisory_xact_lock(hashtextextended(:lockKey, 0))',
+			['lockKey' => sprintf('ecom_stock:%d:%d', $siteId, $variantId)],
+		);
+
+		/** @var StockReservation|null $lockedReservation */
+		$lockedReservation = $this->entityManager->find(StockReservation::class, $reservationId, LockMode::PESSIMISTIC_WRITE);
+		if (null === $lockedReservation || StockReservation::STATUS_ACTIVE !== $lockedReservation->getStatus()) {
+			return null;
+		}
+
+		$previousAvailable = (int) $conn->fetchOne(
+			'SELECT COALESCE(SUM(GREATEST(0, i.on_hand - i.reserved)), 0)
+			 FROM ecommerce_inventory_items i
+			 INNER JOIN ecommerce_warehouses w ON w.id = i.warehouse_id
+			 WHERE i.site_id = :siteId AND i.variant_id = :variantId AND w.enabled = TRUE',
+			['siteId' => $siteId, 'variantId' => $variantId],
+		);
+
+		/** @var InventoryItem|null $item */
+		$item = $this->entityManager->createQueryBuilder()->
+			select('i')->
+			from(InventoryItem::class, 'i')->
+			where('i.siteId = :siteId AND i.warehouseId = :warehouseId AND i.variantId = :variantId')->
+			setParameter('siteId', $siteId)->
+			setParameter('warehouseId', $lockedReservation->getWarehouseId())->
+			setParameter('variantId', $variantId)->
+			getQuery()->
+			setLockMode(LockMode::PESSIMISTIC_WRITE)->
+			getOneOrNullResult();
+
+		if (null !== $item) {
+			$item->releaseReservation($lockedReservation->getQuantity());
+		}
+
+		$lockedReservation->setStatus(
+			'reservation_expired' === $reason ? StockReservation::STATUS_EXPIRED : StockReservation::STATUS_RELEASED
+		);
+		$this->entityManager->persist(new InventoryLedgerEntry(
+			siteId: $siteId,
+			warehouseId: $lockedReservation->getWarehouseId(),
+			variantId: $variantId,
+			delta: $lockedReservation->getQuantity(),
+			reason: $reason,
+			referenceType: $lockedReservation->getOwnerType(),
+			referenceId: $lockedReservation->getOwnerId(),
+		));
+
+		$newAvailable = (int) $conn->fetchOne(
+			'SELECT COALESCE(SUM(GREATEST(0, i.on_hand - i.reserved)), 0)
+			 FROM ecommerce_inventory_items i
+			 INNER JOIN ecommerce_warehouses w ON w.id = i.warehouse_id
+			 WHERE i.site_id = :siteId AND i.variant_id = :variantId AND w.enabled = TRUE',
+			['siteId' => $siteId, 'variantId' => $variantId],
+		);
+
+		return [
+			'siteId' => $siteId,
+			'variantId' => $variantId,
+			'previousAvailable' => $previousAvailable,
+			'newAvailable' => $newAvailable,
+			'reason' => $reason,
+		];
+	}
+
 	public function release(StockReservation $reservation, string $reason = 'reservation_released'): void
 	{
 		$reservationId = $reservation->getId();

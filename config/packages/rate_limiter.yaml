@@ -66,6 +66,42 @@ rate_limiter:
             interval: '1 minute'
             cache_pool: cache.app
             lock_factory: lock.rate_limiter.factory
+        ecommerce_license_activate:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_license_verify:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_license_reveal:
+            policy: sliding_window
+            limit: 20
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_bundle_cart_write:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_upsell_accept:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_upsell_recommend:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
         events_hold_create:
             policy: sliding_window
             limit: 30

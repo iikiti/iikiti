@@ -1,0 +1,11 @@
+<div
+	class="ecom-upsell-strip ecom-upsell-strip--checkout"
+	data-ecom-upsell-placement="checkout"
+	data-max-items="{{ (block.props.maxItems ?? 3)|e('html_attr') }}"
+>
+	{% if block.props.heading is defined and block.props.heading %}
+		<h2 class="ecom-upsell-strip__heading">{{ block.props.heading }}</h2>
+	{% endif %}
+	<div class="ecom-upsell-strip__grid" data-upsell-container></div>
+	<p class="ecom-upsell-strip__status" data-upsell-status aria-live="polite"></p>
+</div>

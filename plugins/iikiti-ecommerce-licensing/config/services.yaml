@@ -1,0 +1,13 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceLicensing\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceLicensingBundle.php'
+            - '../src/Entity/'
+            - '../src/Message/'
+
+    iikiti\Extension\EcommerceCore\Contract\CustomerLicensePortalProviderInterface: '@iikiti\Extension\EcommerceLicensing\Service\CustomerLicensePortalProvider'

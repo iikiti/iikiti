@@ -1,0 +1,16 @@
+{% if render_cache is defined and render_cache is not null %}
+	{% do render_cache.markUncacheable('customer_portal') %}
+{% endif %}
+{% if editor_mode %}
+	<div class="iikiti-portal-card iikiti-portal-editor-preview">
+		<h2>{{ content.heading|default('Software Licenses') }}</h2>
+		<p>Customer software license keys, seat usage, and device deactivation preview.</p>
+	</div>
+{% else %}
+	{{ iikiti_fragment('iikiti-customer-portal.section', {
+		section: 'licenses',
+		heading: content.heading|default('Software Licenses'),
+		allowReveal: content.allowReveal|default(true),
+		allowDeactivate: content.allowDeactivate|default(true)
+	}, { delivery: 'server' }) }}
+{% endif %}

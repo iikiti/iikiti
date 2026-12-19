@@ -19,6 +19,7 @@ use iikiti\Extension\EcommerceCheckout\Service\CustomerAddressService;
 use iikiti\Extension\EcommerceCheckout\Service\CustomerOrderQueryService;
 use iikiti\Extension\EcommerceCheckout\Service\CustomerReturnService;
 use iikiti\Extension\EcommerceCheckout\Service\DigitalDownloadService;
+use iikiti\Extension\EcommerceCore\Contract\CustomerLicensePortalProviderInterface;
 use iikiti\Extension\EcommerceSubscriptions\Service\SubscriptionManagementService;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
@@ -33,11 +34,12 @@ use Twig\Environment;
 final readonly class CustomerPortalSectionFragmentProvider implements FragmentProviderInterface
 {
 	/**
-	 * @param (\Closure(): ?CustomerOrderQueryService)|null     $orderQuery
-	 * @param (\Closure(): ?DigitalDownloadService)|null        $downloadService
-	 * @param (\Closure(): ?CustomerReturnService)|null         $returnService
-	 * @param (\Closure(): ?CustomerAddressService)|null        $addressService
-	 * @param (\Closure(): ?SubscriptionManagementService)|null $subscriptionService
+	 * @param (\Closure(): ?CustomerOrderQueryService)|null              $orderQuery
+	 * @param (\Closure(): ?DigitalDownloadService)|null                 $downloadService
+	 * @param (\Closure(): ?CustomerReturnService)|null                  $returnService
+	 * @param (\Closure(): ?CustomerAddressService)|null                 $addressService
+	 * @param (\Closure(): ?SubscriptionManagementService)|null          $subscriptionService
+	 * @param (\Closure(): ?CustomerLicensePortalProviderInterface)|null $licenseProvider
 	 */
 	public function __construct(
 		private Environment $twig,
@@ -56,6 +58,8 @@ final readonly class CustomerPortalSectionFragmentProvider implements FragmentPr
 		#[AutowireServiceClosure(SubscriptionManagementService::class)]
 		private ?\Closure $subscriptionService = null,
 		private ?ProfilerTimer $profilerTimer = null,
+		#[AutowireServiceClosure(CustomerLicensePortalProviderInterface::class)]
+		private ?\Closure $licenseProvider = null,
 	) {
 	}
 
@@ -131,6 +135,9 @@ final readonly class CustomerPortalSectionFragmentProvider implements FragmentPr
 			'subscriptions' => $caps['ecommerceSubscriptions'] && $siteId > 0 ? [
 				'subscriptions' => ($this->subscriptionService ? ($this->subscriptionService)()?->listForUser($siteId, $userId) : null) ?? [],
 				'availablePlans' => ($params['allowPlanChange'] ?? true) ? (($this->subscriptionService ? ($this->subscriptionService)()?->listAvailablePlans($siteId) : null) ?? []) : [],
+			] : ['unavailable' => true],
+			'licenses' => $caps['ecommerceLicensing'] && $siteId > 0 ? [
+				'licenses' => ($this->licenseProvider ? ($this->licenseProvider)()?->listCustomerLicenses($siteId, $userId) : null) ?? [],
 			] : ['unavailable' => true],
 			'addresses' => $caps['ecommerceCheckout'] && $siteId > 0 ? [
 				'addresses' => ($this->addressService ? ($this->addressService)()?->list($siteId, $userId) : null) ?? [],

@@ -19,6 +19,7 @@ final readonly class CustomerPortalBlockTypeProvider implements BlockTypeInterfa
 	public const BLOCK_ORDERS = 'portal_orders';
 	public const BLOCK_RETURNS = 'portal_returns';
 	public const BLOCK_SUBSCRIPTIONS = 'portal_subscriptions';
+	public const BLOCK_LICENSES = 'portal_licenses';
 	public const BLOCK_ADDRESSES = 'portal_addresses';
 	public const BLOCK_PROFILE = 'portal_profile';
 	public const BLOCK_SECURITY = 'portal_security';
@@ -30,6 +31,7 @@ final readonly class CustomerPortalBlockTypeProvider implements BlockTypeInterfa
 		self::BLOCK_ORDERS,
 		self::BLOCK_RETURNS,
 		self::BLOCK_SUBSCRIPTIONS,
+		self::BLOCK_LICENSES,
 		self::BLOCK_ADDRESSES,
 		self::BLOCK_PROFILE,
 		self::BLOCK_SECURITY,
@@ -110,6 +112,22 @@ final readonly class CustomerPortalBlockTypeProvider implements BlockTypeInterfa
 					],
 					renderTemplate: '@CustomerPortal/blocks/portal_subscriptions.twig',
 					defaults: ['heading' => 'Subscriptions', 'allowPause' => true, 'allowPlanChange' => true, 'allowCancel' => true],
+					elementFields: $elementFields,
+					source: $source,
+					wrapperTag: 'section',
+				),
+				new BlockType(
+					type: self::BLOCK_LICENSES,
+					label: 'Portal: Software Licenses',
+					category: 'portal',
+					acceptsChildren: false,
+					contentFields: [
+						['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'default' => 'Software Licenses'],
+						['key' => 'allowReveal', 'label' => 'Allow key reveal & copy', 'type' => 'checkbox', 'default' => true],
+						['key' => 'allowDeactivate', 'label' => 'Allow device deactivation', 'type' => 'checkbox', 'default' => true],
+					],
+					renderTemplate: '@CustomerPortal/blocks/portal_licenses.twig',
+					defaults: ['heading' => 'Software Licenses', 'allowReveal' => true, 'allowDeactivate' => true],
 					elementFields: $elementFields,
 					source: $source,
 					wrapperTag: 'section',
