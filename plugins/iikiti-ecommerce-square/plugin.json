@@ -26,7 +26,7 @@
         "doctrine_mappings": false
     },
     "privacy": {
-        "handles_personal_data": false,
+        "handles_personal_data": true,
         "categories": [
             "necessary"
         ],
@@ -35,7 +35,9 @@
             "web.squarecdn.com",
             "sandbox.web.squarecdn.com",
             "pci-connect.squareup.com",
-            "connect.squareup.com"
+            "pci-connect.squareupsandbox.com",
+            "connect.squareup.com",
+            "connect.squareupsandbox.com"
         ],
         "embed_providers": []
     }

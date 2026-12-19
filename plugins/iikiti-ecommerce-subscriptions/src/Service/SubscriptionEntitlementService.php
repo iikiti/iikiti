@@ -39,7 +39,7 @@ final readonly class SubscriptionEntitlementService implements SubscriptionEntit
 		if ([] === $requiredPlanIds) {
 			$count = (int) $conn->fetchOne(
 				sprintf(
-					"SELECT COUNT(*) FROM %s.ecommerce_subscriptions WHERE site_id = :siteId AND user_id = :userId AND state IN ('active', 'trialing') AND current_period_end >= :now",
+					"SELECT COUNT(*) FROM %s.ecommerce_subscriptions WHERE site_id = :siteId AND user_id = :userId AND ((state IN ('active', 'trialing') AND current_period_end >= :now) OR (state = 'past_due' AND grace_period_ends_at IS NOT NULL AND grace_period_ends_at >= :now))",
 					$qSchema,
 				),
 				['siteId' => $siteId, 'userId' => $userId, 'now' => $now],
@@ -50,7 +50,7 @@ final readonly class SubscriptionEntitlementService implements SubscriptionEntit
 
 		$count = (int) $conn->fetchOne(
 			sprintf(
-				"SELECT COUNT(*) FROM %s.ecommerce_subscriptions WHERE site_id = :siteId AND user_id = :userId AND state IN ('active', 'trialing') AND current_period_end >= :now AND plan_id IN (:planIds)",
+				"SELECT COUNT(*) FROM %s.ecommerce_subscriptions WHERE site_id = :siteId AND user_id = :userId AND ((state IN ('active', 'trialing') AND current_period_end >= :now) OR (state = 'past_due' AND grace_period_ends_at IS NOT NULL AND grace_period_ends_at >= :now)) AND plan_id IN (:planIds)",
 				$qSchema,
 			),
 			['siteId' => $siteId, 'userId' => $userId, 'now' => $now, 'planIds' => $requiredPlanIds],
@@ -69,26 +69,30 @@ final readonly class SubscriptionEntitlementService implements SubscriptionEntit
 			return;
 		}
 
-		$plans = $this->entityManager->getRepository(SubscriptionPlan::class)->findBy(['siteId' => $siteId]);
-		$planGroupMap = [];
-		foreach ($plans as $plan) {
-			$gid = $plan->getGrantUserGroupId();
-			if (null !== $gid && $gid > 0 && null !== $plan->getId()) {
-				$planGroupMap[$plan->getId()] = $gid;
-			}
-		}
-
 		$now = new \DateTimeImmutable();
 		$subs = $this->entityManager->getRepository(Subscription::class)->findBy([
 			'siteId' => $siteId,
 			'userId' => $userId,
 		]);
+		$planIds = array_values(array_unique(array_map(static fn (Subscription $s): int => $s->getPlanId(), $subs)));
+		$planGroupMap = [];
+		if ([] !== $planIds) {
+			$plans = $this->entityManager->getRepository(SubscriptionPlan::class)->findBy([
+				'siteId' => $siteId,
+				'id' => $planIds,
+			]);
+			foreach ($plans as $plan) {
+				$gid = $plan->getGrantUserGroupId();
+				if (null !== $gid && $gid > 0 && null !== $plan->getId()) {
+					$planGroupMap[$plan->getId()] = $gid;
+				}
+			}
+		}
 
 		$candidateGroupIds = [];
 		foreach ($subs as $sub) {
 			if (
-				in_array($sub->getState(), [Subscription::STATE_ACTIVE, Subscription::STATE_TRIALING], true) &&
-				$sub->getCurrentPeriodEnd() >= $now &&
+				$sub->isEntitled($now) &&
 				isset($planGroupMap[$sub->getPlanId()])
 			) {
 				$candidateGroupIds[$planGroupMap[$sub->getPlanId()]] = true;

@@ -72,6 +72,7 @@ final class EcommercePaymentsTableProvider implements TableProviderInterface
 					new TableColumnDefinition('status', 'string', 'Status'),
 					new TableColumnDefinition('received_at', 'datetime', 'Received At'),
 					new TableColumnDefinition('processed_at', 'datetime', 'Processed At'),
+					new TableColumnDefinition('summary_json', 'json', 'Redacted Summary', sensitive: true),
 				],
 			),
 		];

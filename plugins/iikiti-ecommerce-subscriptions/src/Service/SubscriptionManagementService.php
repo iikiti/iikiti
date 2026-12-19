@@ -29,6 +29,7 @@ final readonly class SubscriptionManagementService
 		private SubscriptionEntitlementService $entitlementService,
 		private AuditRecorder $auditRecorder,
 		private EventDispatcherInterface $eventDispatcher,
+		private ?SubscriptionCardUpdateTokenService $cardUpdateTokenService = null,
 	) {
 	}
 
@@ -112,6 +113,9 @@ final readonly class SubscriptionManagementService
 			$this->workflow->apply($sub, 'pause');
 			$this->entityManager->flush();
 		});
+		if (null !== $sub->getId()) {
+			$this->cardUpdateTokenService?->revokeAllForSubscription($siteId, $sub->getId());
+		}
 		$this->entitlementService->syncUserGroupMemberships($siteId, $userId);
 		$this->auditRecorder->record('Customer paused subscription', 'ecom_subscription_transitioned', 'ecommerce_subscription', $sub->getId(), ['transition' => 'pause'], siteId: $siteId);
 
@@ -120,17 +124,32 @@ final readonly class SubscriptionManagementService
 
 	public function resume(int $siteId, int $userId, int $subscriptionId): Subscription
 	{
-		$sub = $this->findOwned($siteId, $userId, $subscriptionId);
-		if (null === $sub) {
-			throw new \OutOfBoundsException('Subscription not found.');
-		}
-		if (!$this->workflow->can($sub, 'resume')) {
-			throw new \DomainException('Subscription cannot be resumed in its current state.');
-		}
+		$sub = $this->entityManager->wrapInTransaction(function () use ($siteId, $userId, $subscriptionId): Subscription {
+			$conn = $this->entityManager->getConnection();
+			if ($conn->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform) {
+				$conn->executeStatement(
+					'SELECT pg_advisory_xact_lock(hashtextextended(:lockKey, 0))',
+					['lockKey' => sprintf('ecom_sub:%d:%d', $siteId, $subscriptionId)],
+				);
+			}
+			$sub = $this->findOwned($siteId, $userId, $subscriptionId);
+			if (null === $sub) {
+				throw new \OutOfBoundsException('Subscription not found.');
+			}
+			if ($this->entityManager->contains($sub)) {
+				$this->entityManager->refresh($sub);
+			}
+			if (!$this->workflow->can($sub, 'resume')) {
+				throw new \DomainException('Subscription cannot be resumed in its current state.');
+			}
+			if (Subscription::DUNNING_EXHAUSTED === $sub->getDunningStatus() || null !== $sub->getActiveCycleId()) {
+				throw new \DomainException('Payment recovery is required before resuming this subscription.');
+			}
 
-		$this->entityManager->wrapInTransaction(function () use ($sub): void {
 			$this->workflow->apply($sub, 'resume');
 			$this->entityManager->flush();
+
+			return $sub;
 		});
 		$this->entitlementService->syncUserGroupMemberships($siteId, $userId);
 		$this->auditRecorder->record('Customer resumed subscription', 'ecom_subscription_transitioned', 'ecommerce_subscription', $sub->getId(), ['transition' => 'resume'], siteId: $siteId);
@@ -152,6 +171,19 @@ final readonly class SubscriptionManagementService
 				}
 				$this->workflow->apply($sub, 'cancel');
 				$sub->setCancelAtPeriodEnd(false);
+				$cycleId = $sub->getActiveCycleId();
+				if (null !== $cycleId) {
+					$cycle = $this->entityManager->find(SubscriptionInvoiceCycle::class, $cycleId);
+					if ($cycle instanceof SubscriptionInvoiceCycle && 'paid' !== $cycle->getStatus()) {
+						$cycle->setStatus('cancelled');
+					}
+				}
+				if (Subscription::DUNNING_IN_PROGRESS === $sub->getDunningStatus() || Subscription::DUNNING_EXHAUSTED === $sub->getDunningStatus()) {
+					$sub->setDunningStatus(Subscription::DUNNING_CANCELLED);
+				}
+				$sub->setNextRetryAt(null);
+				$sub->setGracePeriodEndsAt(null);
+				$sub->setActiveCycleId(null);
 			} else {
 				if (!in_array($sub->getState(), [Subscription::STATE_ACTIVE, Subscription::STATE_TRIALING], true)) {
 					throw new \DomainException('Only active or trialing subscriptions can be scheduled for period-end cancellation.');
@@ -160,6 +192,9 @@ final readonly class SubscriptionManagementService
 			}
 			$this->entityManager->flush();
 		});
+		if ($immediate && null !== $sub->getId()) {
+			$this->cardUpdateTokenService?->revokeAllForSubscription($siteId, $sub->getId());
+		}
 		$this->entitlementService->syncUserGroupMemberships($siteId, $userId);
 		$this->auditRecorder->record(
 			$immediate ? 'Customer cancelled subscription immediately' : 'Customer scheduled subscription cancellation at period end',
@@ -299,6 +334,11 @@ final readonly class SubscriptionManagementService
 	 */
 	private function serializeSubscription(Subscription $sub, ?SubscriptionPlan $plan): array
 	{
+		$isExhaustedPaused = Subscription::STATE_PAUSED === $sub->getState() && Subscription::DUNNING_EXHAUSTED === $sub->getDunningStatus();
+		$canResume = $this->workflow->can($sub, 'resume') && !$isExhaustedPaused && null === $sub->getActiveCycleId();
+		$canUpdatePayment = in_array($sub->getState(), [Subscription::STATE_ACTIVE, Subscription::STATE_TRIALING, Subscription::STATE_PAST_DUE], true) || $isExhaustedPaused;
+		$canRetryPayment = Subscription::STATE_PAST_DUE === $sub->getState() || $isExhaustedPaused;
+
 		return [
 			'id' => $sub->getId(),
 			'planId' => $sub->getPlanId(),
@@ -306,12 +346,19 @@ final readonly class SubscriptionManagementService
 			'cancelAtPeriodEnd' => $sub->isCancelAtPeriodEnd(),
 			'currentPeriodStart' => $sub->getCurrentPeriodStart()->format(\DateTimeInterface::ATOM),
 			'currentPeriodEnd' => $sub->getCurrentPeriodEnd()->format(\DateTimeInterface::ATOM),
+			'dunningStatus' => $sub->getDunningStatus(),
+			'dunningAttemptCount' => $sub->getDunningAttemptCount(),
+			'gracePeriodEndsAt' => $sub->getGracePeriodEndsAt()?->format(\DateTimeInterface::ATOM),
+			'nextRetryAt' => $sub->getNextRetryAt()?->format(\DateTimeInterface::ATOM),
+			'lastFailureCode' => $sub->getLastFailureCode(),
 			'plan' => null !== $plan ? $this->serializePlan($plan) : null,
 			'allowedActions' => [
 				'pause' => $this->workflow->can($sub, 'pause'),
-				'resume' => $this->workflow->can($sub, 'resume'),
+				'resume' => $canResume,
 				'cancel' => $this->workflow->can($sub, 'cancel'),
 				'changePlan' => in_array($sub->getState(), [Subscription::STATE_ACTIVE, Subscription::STATE_TRIALING], true),
+				'updatePayment' => $canUpdatePayment,
+				'retryPayment' => $canRetryPayment,
 			],
 		];
 	}

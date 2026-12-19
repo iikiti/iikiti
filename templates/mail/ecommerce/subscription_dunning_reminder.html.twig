@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background-color:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background-color:#ffffff;border-radius:8px;overflow:hidden;">
+<tr><td style="padding:24px;">
+	<h1 style="margin:0 0 12px 0;font-size:20px;line-height:1.3;color:#111827;">Reminder: update your payment method</h1>
+	<p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#374151;">Your payment for <strong>{{ planName|default('your subscription') }}</strong> (#{{ subscriptionId }}){% if amountFormatted|default('') %} ({{ amountFormatted }}){% endif %} is still pending.</p>
+	{% if gracePeriodEndsAt|default('') %}<p style="margin:0 0 12px 0;font-size:15px;line-height:1.6;color:#374151;">Please update your payment method before <strong>{{ gracePeriodEndsAt }}</strong> to keep uninterrupted access.</p>{% endif %}
+	{% if nextRetryDate|default('') %}<p style="margin:0 0 20px 0;font-size:14px;color:#374151;">Next automatic retry: {{ nextRetryDate }} (attempt {{ attemptNumber|default(2) }} of {{ maxAttempts|default(4) }}).</p>{% endif %}
+	{% if cardUpdateUrl|default('') %}<p style="margin:24px 0;"><a href="{{ cardUpdateUrl }}" style="display:inline-block;padding:12px 24px;border-radius:6px;background-color:#111827;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;">Update payment method</a></p>{% endif %}
+</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

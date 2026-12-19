@@ -116,8 +116,9 @@ class PluginManager implements ResetInterface
 		bool $dryRun = false,
 		bool $syncComposer = true,
 		bool $syncNpm = true,
+		bool $includeOptIn = false,
 	): array {
-		$active = $this->collectActivePluginPackages($extraActiveSlugs);
+		$active = $this->collectActivePluginPackages($extraActiveSlugs, $includeOptIn);
 		$composerResult = null;
 		$npmResult = null;
 
@@ -140,10 +141,11 @@ class PluginManager implements ResetInterface
 	 *
 	 * @return array<string, array{manifest: PluginManifest, source: PluginSource}>
 	 */
-	private function collectActivePluginPackages(array $extraActiveSlugs = []): array
+	private function collectActivePluginPackages(array $extraActiveSlugs = [], bool $includeOptIn = false): array
 	{
 		$installed = $this->getInstalled();
 		$extra = array_flip($extraActiveSlugs);
+		$autoIncludeOptIn = $this->shouldAutoIncludeOptInPackages();
 		$active = [];
 
 		foreach ($installed as $slug => $entry) {
@@ -151,20 +153,28 @@ class PluginManager implements ResetInterface
 			if ([] === $manifest->composerRequire && [] === $manifest->npmRequire) {
 				continue;
 			}
+			$source = $entry['installInfo']->source ?? (($entry['builtIn'] ?? false) ? PluginSource::BuiltIn : PluginSource::Manual);
+			$isTrustedOptIn = PluginManifest::ACTIVATION_OPT_IN === $manifest->activationMode &&
+				in_array($source, [PluginSource::BuiltIn, PluginSource::IikitiStore], true);
 			$isProjected = isset($extra[$slug]);
 			$isAppScoped = in_array($manifest->scope, [PluginManifest::SCOPE_APPLICATION, PluginManifest::SCOPE_BOTH], true);
 			$isActive = $isProjected ||
 				PluginManifest::ACTIVATION_REQUIRED === $manifest->activationMode ||
+				(($includeOptIn || $autoIncludeOptIn) && $isTrustedOptIn) ||
 				[] !== $this->getActiveSites($slug) ||
 				($isAppScoped && [] !== $this->getActiveApplications($slug));
 			if (!$isActive) {
 				continue;
 			}
-			$source = $entry['installInfo']->source ?? (($entry['builtIn'] ?? false) ? PluginSource::BuiltIn : PluginSource::Manual);
 			$active[$slug] = ['manifest' => $manifest, 'source' => $source];
 		}
 
 		return $active;
+	}
+
+	private function shouldAutoIncludeOptInPackages(): bool
+	{
+		return in_array($this->environment, ['dev', 'local'], true);
 	}
 
 	/**

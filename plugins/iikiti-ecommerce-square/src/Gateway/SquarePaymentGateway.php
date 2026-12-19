@@ -84,14 +84,21 @@ final readonly class SquarePaymentGateway implements PaymentGatewayInterface, Re
 	}
 
 	#[\Override]
-	public function chargeOffSession(int $siteId, #[\SensitiveParameter] string $paymentMethodTokenRef, Money $amount, string $idempotencyKey): array
-	{
+	public function chargeOffSession(
+		int $siteId,
+		#[\SensitiveParameter]
+		string $paymentMethodTokenRef,
+		Money $amount,
+		string $idempotencyKey,
+		#[\SensitiveParameter]
+		?string $externalCustomerId = null,
+	): array {
 		$creds = $this->resolveCredentials($siteId);
 		if (null === $creds) {
 			return ['status' => 'failed', 'reference' => null, 'message' => 'Square credentials are not configured.'];
 		}
 
-		return $this->adapter->chargeCardOnFile($creds, $paymentMethodTokenRef, $amount, $idempotencyKey);
+		return $this->adapter->chargeCardOnFile($creds, $paymentMethodTokenRef, $amount, $idempotencyKey, $externalCustomerId);
 	}
 
 	/**

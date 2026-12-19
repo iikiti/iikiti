@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<meta name="referrer" content="no-referrer">
+	<title>Update Subscription Payment Method</title>
+	<link rel="stylesheet" href="/plugin-assets/iikiti-ecommerce-subscriptions/dist/card-update.css">
+</head>
+<body>
+<main class="iikiti-card-update">
+	{% if not valid %}
+		<h1>Link invalid or expired</h1>
+		<p>This payment update link is no longer valid. Please sign in to your account portal to manage your subscription.</p>
+		<p class="iikiti-card-update__back"><a href="/account/subscriptions">Go to Subscriptions</a></p>
+	{% else %}
+		<h1>Update payment method</h1>
+		<p role="alert">
+			Subscription #{{ subscription.id }} is currently <strong>{{ subscription.state|replace({'_': ' '}) }}</strong>
+			{% if subscription.gracePeriodEndsAt %}
+				— update your payment method before <strong>{{ subscription.gracePeriodEndsAt }}</strong> to keep access.
+			{% endif %}
+		</p>
+		{% if plan %}
+			<p>Renewal amount: <strong>{{ plan.currencyCode }} {{ (plan.amountMinor / 100)|number_format(2) }}</strong></p>
+		{% endif %}
+		<p>Attempt {{ subscription.attemptCount }} of {{ subscription.maxAttempts }}.</p>
+
+		<div id="iikiti-card-update-status" class="iikiti-card-update__status" role="status" aria-live="polite"></div>
+
+		{% if supportsHostedUpdate %}
+			<div
+				data-iikiti-card-update="hosted"
+				data-subscription-id="{{ subscription.id }}"
+			>
+				<p>To protect your payment details, card updates take place on your payment provider's secure hosted page.</p>
+				<button type="button" class="iikiti-card-update__button" data-card-update-start>Continue to Secure Payment Page</button>
+			</div>
+			<script type="module" src="/plugin-assets/iikiti-ecommerce-subscriptions/dist/card-update.js"></script>
+		{% elseif nonceConfig is not null %}
+			<div
+				data-iikiti-card-update="nonce"
+				data-subscription-id="{{ subscription.id }}"
+				data-gateway-code="{{ nonceConfig.gatewayCode }}"
+				data-environment="{{ nonceConfig.environment }}"
+				data-application-id="{{ nonceConfig.applicationId }}"
+				data-location-id="{{ nonceConfig.locationId }}"
+			>
+				<div id="iikiti-square-card-container" class="iikiti-card-update__square-container"></div>
+				<button type="button" class="iikiti-card-update__button" data-card-update-submit>Save New Card</button>
+			</div>
+			{% if squareSdkUrl %}
+				<script src="{{ squareSdkUrl }}" defer></script>
+			{% endif %}
+			<script type="module" src="/plugin-assets/iikiti-ecommerce-subscriptions/dist/card-update.js"></script>
+		{% else %}
+			<p>Self-service card updates are not enabled for this payment gateway yet. Please contact support for assistance.</p>
+		{% endif %}
+
+		<p class="iikiti-card-update__back"><a href="/account/subscriptions">Back to Subscriptions</a></p>
+	{% endif %}
+</main>
+</body>
+</html>

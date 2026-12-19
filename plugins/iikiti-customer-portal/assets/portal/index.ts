@@ -329,6 +329,42 @@ function wireSection(sectionEl: Element): void {
 					if (badge) badge.textContent = 'cancelled';
 					target.remove();
 					setStatus(sectionEl, `Order ${orderNumber} cancelled.`);
+				} else if (action === 'sub-update-payment') {
+					const subId = target.getAttribute('data-subscription-id') ?? '';
+					const res = await apiFetch(`/api/ecommerce/v1/account/subscriptions/${encodeURIComponent(subId)}/payment-method/update-session`, {
+						method: 'POST',
+						body: JSON.stringify({}),
+					});
+					if (!res.ok) return handleApiError(sectionEl, res);
+					const data = (await res.json()) as { mode?: string; redirectUrl?: string; message?: string };
+					if (data.mode === 'hosted' && data.redirectUrl && /^https:\/\//i.test(data.redirectUrl)) {
+						window.location.assign(data.redirectUrl);
+					} else if (data.mode === 'nonce' && /^\d+$/.test(subId)) {
+						window.location.assign(`/account/subscriptions/${subId}/update-payment`);
+					} else {
+						setStatus(sectionEl, data.message ?? 'Self-service payment update is unavailable for this gateway.', true);
+					}
+				} else if (action === 'sub-retry-payment') {
+					const subId = target.getAttribute('data-subscription-id') ?? '';
+					const res = await apiFetch(`/api/ecommerce/v1/account/subscriptions/${encodeURIComponent(subId)}/retry-payment`, {
+						method: 'POST',
+					});
+					if (!res.ok) return handleApiError(sectionEl, res);
+					const updated = (await res.json()) as { action?: string; state?: string; message?: string };
+					const row = target.closest('li[data-subscription-id]');
+					const badge = row?.querySelector('[data-sub-state]');
+					if (badge && updated.state) badge.textContent = updated.state.replace(/_/g, ' ');
+					if (updated.action === 'recovered') {
+						row?.querySelector('[data-sub-dunning-banner]')?.remove();
+						row?.querySelector('[data-portal-action="sub-retry-payment"]')?.remove();
+						setStatus(sectionEl, `Subscription #${subId} payment succeeded and access is restored.`);
+					} else {
+						setStatus(
+							sectionEl,
+							updated.message ?? `Retry status: ${updated.action ?? 'processed'}.`,
+							updated.action === 'failed_retry_scheduled' || updated.action === 'failed_exhausted' || updated.action === 'exhausted',
+						);
+					}
 				} else if (action === 'sub-pause' || action === 'sub-resume' || action === 'sub-cancel') {
 					const subId = target.getAttribute('data-subscription-id') ?? '';
 					const op = action.replace('sub-', '');
@@ -511,9 +547,104 @@ function wireSection(sectionEl: Element): void {
 	});
 }
 
+export function extractCardUpdateReturnParams(
+	search: string,
+): { subscriptionId: string; sessionId: string; sessionResult?: string } | null {
+	if (!search) {
+		return null;
+	}
+	const params = new URLSearchParams(search);
+	const subscriptionId = (params.get('card_update_sub') ?? '').trim();
+	const sessionId = (
+		params.get('session_id') ??
+		params.get('sessionId') ??
+		params.get('approval_token_id') ??
+		''
+	).trim();
+	const sessionResult = (params.get('sessionResult') ?? '').trim();
+	if (!/^\d+$/.test(subscriptionId) || !sessionId) {
+		return null;
+	}
+
+	return sessionResult
+		? { subscriptionId, sessionId, sessionResult }
+		: { subscriptionId, sessionId };
+}
+
+function activateSectionTab(sectionEl: Element): void {
+	const panelId = sectionEl.getAttribute('id');
+	if (!panelId) {
+		return;
+	}
+	const tab = sectionEl.closest('[data-iikiti-portal="hub"]')?.querySelector(`[role="tab"][aria-controls="${panelId}"]`) as HTMLButtonElement | null;
+	if (tab && tab.getAttribute('aria-selected') !== 'true') {
+		tab.click();
+	}
+}
+
+async function handleCardUpdateReturn(root: ParentNode): Promise<void> {
+	if (typeof window === 'undefined' || !window.location) {
+		return;
+	}
+	const parsed = extractCardUpdateReturnParams(window.location.search);
+	if (!parsed) {
+		return;
+	}
+
+	// Strip session params immediately from URL bar even if the subscriptions section is not mounted.
+	const cleanUrl = new URL(window.location.href);
+	cleanUrl.searchParams.delete('card_update_sub');
+	cleanUrl.searchParams.delete('session_id');
+	cleanUrl.searchParams.delete('sessionId');
+	cleanUrl.searchParams.delete('approval_token_id');
+	cleanUrl.searchParams.delete('sessionResult');
+	window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+
+	const sectionEl = root.querySelector('[data-iikiti-portal-section="subscriptions"]');
+	if (!sectionEl) {
+		return;
+	}
+	activateSectionTab(sectionEl);
+
+	const body: { sessionId: string; sessionResult?: string } = { sessionId: parsed.sessionId };
+	if (parsed.sessionResult) {
+		body.sessionResult = parsed.sessionResult;
+	}
+
+	try {
+		const res = await apiFetch(
+			`/api/ecommerce/v1/account/subscriptions/${encodeURIComponent(parsed.subscriptionId)}/payment-method/complete`,
+			{
+				method: 'POST',
+				body: JSON.stringify(body),
+			},
+		);
+		if (!res.ok) {
+			await handleApiError(sectionEl, res);
+			return;
+		}
+		const updated = (await res.json()) as { state?: string; retryAction?: string; alreadyProcessed?: boolean };
+		const row = sectionEl.querySelector(`li[data-subscription-id="${parsed.subscriptionId}"]`);
+		const badge = row?.querySelector('[data-sub-state]');
+		if (badge && updated.state) badge.textContent = updated.state.replace(/_/g, ' ');
+		if (updated.retryAction === 'recovered') {
+			row?.querySelector('[data-sub-dunning-banner]')?.remove();
+			row?.querySelector('[data-portal-action="sub-retry-payment"]')?.remove();
+			setStatus(sectionEl, `Subscription #${parsed.subscriptionId} payment method updated and access restored.`);
+		} else if (updated.alreadyProcessed) {
+			setStatus(sectionEl, `Subscription #${parsed.subscriptionId} payment method update was already processed.`);
+		} else {
+			setStatus(sectionEl, `Subscription #${parsed.subscriptionId} payment method updated.`);
+		}
+	} catch (err) {
+		setStatus(sectionEl, err instanceof Error ? err.message : 'Unable to confirm payment method update.', true);
+	}
+}
+
 export function initCustomerPortal(root: ParentNode = document): void {
 	root.querySelectorAll('[data-iikiti-portal="hub"]').forEach(wireHub);
 	root.querySelectorAll('[data-iikiti-portal-section]').forEach(wireSection);
+	void handleCardUpdateReturn(root);
 }
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

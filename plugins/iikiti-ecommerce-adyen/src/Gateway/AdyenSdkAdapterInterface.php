@@ -40,7 +40,41 @@ interface AdyenSdkAdapterInterface
 	/**
 	 * @param array<string, mixed> $credentials
 	 *
-	 * @return array{status: string, reference: string|null, message: string|null}
+	 * @return array{status: string, reference: string|null, message: string|null, declineType?: string|null, declineCode?: string|null}
 	 */
-	public function chargeStoredMethod(array $credentials, #[\SensitiveParameter] string $storedPaymentMethodId, Money $amount, string $idempotencyKey): array;
+	public function chargeStoredMethod(
+		array $credentials,
+		#[\SensitiveParameter]
+		string $storedPaymentMethodId,
+		Money $amount,
+		string $idempotencyKey,
+		#[\SensitiveParameter]
+		?string $shopperReference = null,
+	): array;
+
+	/**
+	 * @param array<string, mixed> $credentials
+	 *
+	 * @return array{redirectUrl: string|null, sessionId: string|null, externalCustomerId?: string|null, merchantReference?: string|null, error: string|null}
+	 */
+	public function createUpdateSession(
+		array $credentials,
+		string $shopperReference,
+		string $currencyCode,
+		string $returnUrl,
+		string $idempotencyKey,
+	): array;
+
+	/**
+	 * @param array<string, mixed> $credentials
+	 *
+	 * @return array{status: string, paymentMethodTokenRef: string|null, externalCustomerId?: string|null, error: string|null}
+	 */
+	public function getSessionResult(
+		array $credentials,
+		string $sessionId,
+		string $expectedShopperReference,
+		#[\SensitiveParameter]
+		?string $sessionResult = null,
+	): array;
 }

@@ -84,14 +84,21 @@ final readonly class PayPalPaymentGateway implements PaymentGatewayInterface, Re
 	}
 
 	#[\Override]
-	public function chargeOffSession(int $siteId, #[\SensitiveParameter] string $paymentMethodTokenRef, Money $amount, string $idempotencyKey): array
-	{
+	public function chargeOffSession(
+		int $siteId,
+		#[\SensitiveParameter]
+		string $paymentMethodTokenRef,
+		Money $amount,
+		string $idempotencyKey,
+		#[\SensitiveParameter]
+		?string $externalCustomerId = null,
+	): array {
 		$creds = $this->resolveCredentials($siteId);
 		if (null === $creds) {
 			return ['status' => 'failed', 'reference' => null, 'message' => 'PayPal credentials are not configured.'];
 		}
 
-		return $this->adapter->chargeVaultToken($creds, $paymentMethodTokenRef, $amount, $idempotencyKey);
+		return $this->adapter->chargeVaultToken($creds, $paymentMethodTokenRef, $amount, $idempotencyKey, $externalCustomerId);
 	}
 
 	/**

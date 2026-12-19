@@ -45,6 +45,14 @@ final readonly class EcommerceAuditActionProvider implements AuditActionProvider
 			'ecom_subscription_transitioned',
 			'ecom_subscription_plan_changed',
 			'ecom_subscription_usage_recorded',
+			'ecom_dunning_schedule_saved',
+			'ecom_dunning_schedule_deleted',
+			'ecom_dunning_attempt_recorded',
+			'ecom_dunning_grace_extended',
+			'ecom_dunning_exhausted',
+			'ecom_dunning_recovered',
+			'ecom_sub_card_tok_issued',
+			'ecom_sub_card_updated',
 		];
 	}
 }

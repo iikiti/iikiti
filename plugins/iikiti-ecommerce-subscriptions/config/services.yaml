@@ -8,3 +8,4 @@ services:
         exclude:
             - '../src/EcommerceSubscriptionsBundle.php'
             - '../src/Entity/'
+            - '../src/Message/'

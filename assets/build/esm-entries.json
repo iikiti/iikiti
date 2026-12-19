@@ -176,6 +176,11 @@
 		"filename": "admin.js"
 	},
 	{
+		"entry": "./plugins/iikiti-ecommerce-subscriptions/assets/card-update/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-subscriptions/public/dist",
+		"filename": "card-update.js"
+	},
+	{
 		"entry": "./plugins/iikiti-ecommerce-checkout/assets/storefront/index.ts",
 		"outputPath": "plugins/iikiti-ecommerce-checkout/public/dist",
 		"filename": "storefront.js"

@@ -84,14 +84,21 @@ final readonly class AdyenPaymentGateway implements PaymentGatewayInterface, Rec
 	}
 
 	#[\Override]
-	public function chargeOffSession(int $siteId, #[\SensitiveParameter] string $paymentMethodTokenRef, Money $amount, string $idempotencyKey): array
-	{
+	public function chargeOffSession(
+		int $siteId,
+		#[\SensitiveParameter]
+		string $paymentMethodTokenRef,
+		Money $amount,
+		string $idempotencyKey,
+		#[\SensitiveParameter]
+		?string $externalCustomerId = null,
+	): array {
 		$creds = $this->resolveCredentials($siteId);
 		if (null === $creds) {
 			return ['status' => 'failed', 'reference' => null, 'message' => 'Adyen credentials are not configured.'];
 		}
 
-		return $this->adapter->chargeStoredMethod($creds, $paymentMethodTokenRef, $amount, $idempotencyKey);
+		return $this->adapter->chargeStoredMethod($creds, $paymentMethodTokenRef, $amount, $idempotencyKey, $externalCustomerId);
 	}
 
 	/**

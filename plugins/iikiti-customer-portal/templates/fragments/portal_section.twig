@@ -95,7 +95,24 @@
 								<span>{{ sub.plan.currencyCode }} {{ (sub.plan.priceMinor / 100)|number_format(2) }} / {{ sub.plan.intervalCount }} {{ sub.plan.intervalUnit }}</span>
 							{% endif %}
 						</div>
+						{% if sub.state == 'past_due' or (sub.state == 'paused' and sub.dunningStatus|default('') == 'exhausted') %}
+							<div class="iikiti-portal-status iikiti-portal-status--error" role="alert" data-sub-dunning-banner="{{ sub.id }}">
+								{% if sub.state == 'past_due' and sub.gracePeriodEndsAt|default(null) %}
+									Payment failed — update your payment method by {{ sub.gracePeriodEndsAt|slice(0, 10) }} to keep access.
+								{% elseif sub.state == 'past_due' %}
+									Payment failed — please update your payment method to avoid service interruption.
+								{% else %}
+									Subscription paused due to unpaid balance — update your payment method to restore access.
+								{% endif %}
+							</div>
+						{% endif %}
 						<div class="iikiti-portal-actions">
+							{% if sub.allowedActions.updatePayment|default(false) %}
+								<button type="button" class="iikiti-portal-btn iikiti-portal-btn--primary" data-portal-action="sub-update-payment" data-subscription-id="{{ sub.id }}" aria-label="Update payment method for subscription #{{ sub.id }}">Update Payment Method</button>
+							{% endif %}
+							{% if sub.allowedActions.retryPayment|default(false) %}
+								<button type="button" class="iikiti-portal-btn iikiti-portal-btn--secondary" data-portal-action="sub-retry-payment" data-subscription-id="{{ sub.id }}" aria-label="Retry payment for subscription #{{ sub.id }}">Retry Payment</button>
+							{% endif %}
 							{% if params.allowPause|default(true) and sub.allowedActions.pause %}
 								<button type="button" class="iikiti-portal-btn iikiti-portal-btn--secondary" data-portal-action="sub-pause" data-subscription-id="{{ sub.id }}" aria-label="Pause subscription #{{ sub.id }}">Pause</button>
 							{% endif %}

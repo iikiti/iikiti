@@ -1705,6 +1705,7 @@ Plugins may declare their own external PHP and JS packages in `plugin.json`:
 
 - **Isolation:** Packages are installed into `cms/extensions/vendor/` (PHP) and `cms/extensions/node_modules/` (JS) without mutating root `composer.json`, `composer.lock`, `package.json`, or `bun.lock`.
 - **Automatic Lifecycle:** Activating a plugin installs its required packages pre-flush; deactivating it on all sites/applications or removing it prunes any packages no longer needed by any other active plugin.
+- **Local / Dev Opt-In Dependencies:** In `dev` and `local` environments (`APP_ENV=dev` or `APP_ENV=local`), `PluginManager::syncPluginPackages()` (including `iikiti:plugin:sync-packages` and lifecycle operations) automatically installs and retains `composer_require` / `npm_require` dependencies for trusted (`BuiltIn` / `IikitiStore`) `opt_in` plugins so they can be tested locally without pruning on deactivation. Outside `dev`/`local`, pass `php bin/console iikiti:plugin:sync-packages --include-opt-in` to pre-install trusted `opt_in` plugin packages explicitly; pruning on deactivation applies in `test` and `prod`.
 - **Immutable / Read-Only Deployments:** Set `PLUGIN_COMPOSER_AUTO_MANAGE=false` and `PLUGIN_NPM_AUTO_MANAGE=false` and run `php bin/console iikiti:plugin:sync-packages` during build/deploy.
 - **Optional SDK Guard Pattern:** Bundled plugins under `plugins/` are always compiled into the Symfony container; guard optional SDK classes with `class_exists(...)` inside runtime adapter methods so inactive plugins never fail container boot.
 

@@ -24,7 +24,7 @@ final class SquareSdkAdapter implements SquareSdkAdapterInterface
 			$sourceId = is_string($context['source_id'] ?? null) ? $context['source_id'] : '';
 			$res = $client->payments->create(new CreatePaymentRequest([
 				'sourceId' => $sourceId,
-				'idempotencyKey' => substr($idempotencyKey, 0, 45),
+				'idempotencyKey' => self::normalizeIdempotencyKey($idempotencyKey),
 				'autocomplete' => false,
 				'amountMoney' => new SquareMoney(['amount' => $amount->amountMinor, 'currency' => (SquareCurrency::tryFrom($amount->currencyCode) ?? SquareCurrency::Usd)->value]),
 			]));
@@ -36,8 +36,8 @@ final class SquareSdkAdapter implements SquareSdkAdapterInterface
 				'reference' => is_string($id) ? $id : null,
 				'message' => is_string($id) ? null : 'Square authorize failed.',
 			];
-		} catch (\Throwable $e) {
-			return ['status' => 'failed', 'reference' => null, 'message' => 'Square authorize error: '.$e->getMessage()];
+		} catch (\Throwable) {
+			return ['status' => 'failed', 'reference' => null, 'message' => 'Square payment authorization error.'];
 		}
 	}
 
@@ -54,8 +54,8 @@ final class SquareSdkAdapter implements SquareSdkAdapterInterface
 				'reference' => null !== $payment ? ($payment->getId() ?? $paymentId) : $paymentId,
 				'message' => null !== $payment ? null : 'Square capture failed.',
 			];
-		} catch (\Throwable $e) {
-			return ['status' => 'failed', 'reference' => $paymentId, 'message' => 'Square capture error: '.$e->getMessage()];
+		} catch (\Throwable) {
+			return ['status' => 'failed', 'reference' => $paymentId, 'message' => 'Square payment capture error.'];
 		}
 	}
 
@@ -72,8 +72,8 @@ final class SquareSdkAdapter implements SquareSdkAdapterInterface
 				'reference' => null !== $payment ? ($payment->getId() ?? $paymentId) : $paymentId,
 				'message' => null !== $payment ? null : 'Square void failed.',
 			];
-		} catch (\Throwable $e) {
-			return ['status' => 'failed', 'reference' => $paymentId, 'message' => 'Square void error: '.$e->getMessage()];
+		} catch (\Throwable) {
+			return ['status' => 'failed', 'reference' => $paymentId, 'message' => 'Square payment void error.'];
 		}
 	}
 
@@ -83,7 +83,7 @@ final class SquareSdkAdapter implements SquareSdkAdapterInterface
 		try {
 			$client = $this->buildClient($credentials);
 			$res = $client->refunds->refundPayment(new RefundPaymentRequest([
-				'idempotencyKey' => substr($idempotencyKey, 0, 45),
+				'idempotencyKey' => self::normalizeIdempotencyKey($idempotencyKey),
 				'paymentId' => $paymentId,
 				'amountMoney' => new SquareMoney(['amount' => $amount->amountMinor, 'currency' => (SquareCurrency::tryFrom($amount->currencyCode) ?? SquareCurrency::Usd)->value]),
 				'reason' => $reason,
@@ -95,32 +95,116 @@ final class SquareSdkAdapter implements SquareSdkAdapterInterface
 				'reference' => null !== $refund ? $refund->getId() : $paymentId,
 				'message' => null !== $refund ? null : 'Square refund failed.',
 			];
-		} catch (\Throwable $e) {
-			return ['status' => 'failed', 'reference' => $paymentId, 'message' => 'Square refund error: '.$e->getMessage()];
+		} catch (\Throwable) {
+			return ['status' => 'failed', 'reference' => $paymentId, 'message' => 'Square refund error.'];
 		}
 	}
 
 	#[\Override]
-	public function chargeCardOnFile(array $credentials, #[\SensitiveParameter] string $cardId, Money $amount, string $idempotencyKey): array
-	{
+	public function chargeCardOnFile(
+		array $credentials,
+		#[\SensitiveParameter]
+		string $cardId,
+		Money $amount,
+		string $idempotencyKey,
+		#[\SensitiveParameter]
+		?string $customerId = null,
+	): array {
 		try {
 			$client = $this->buildClient($credentials);
-			$res = $client->payments->create(new CreatePaymentRequest([
+			$payload = [
 				'sourceId' => $cardId,
-				'idempotencyKey' => substr($idempotencyKey, 0, 45),
+				'idempotencyKey' => self::normalizeIdempotencyKey($idempotencyKey),
 				'autocomplete' => true,
 				'amountMoney' => new SquareMoney(['amount' => $amount->amountMinor, 'currency' => (SquareCurrency::tryFrom($amount->currencyCode) ?? SquareCurrency::Usd)->value]),
-			]));
+			];
+			if (null !== $customerId && '' !== trim($customerId)) {
+				$payload['customerId'] = trim($customerId);
+			}
+			$res = $client->payments->create(new CreatePaymentRequest($payload));
 			$payment = $res->getPayment();
 			$id = null !== $payment ? $payment->getId() : null;
+			$declineCode = null;
+			if (!is_string($id) && method_exists($res, 'getErrors') && is_array($res->getErrors())) {
+				$declineCode = self::extractFirstErrorCode($res->getErrors());
+			}
 
 			return [
 				'status' => is_string($id) ? 'captured' : 'failed',
 				'reference' => is_string($id) ? $id : null,
 				'message' => is_string($id) ? null : 'Square off-session charge failed.',
+				'declineCode' => $declineCode,
+				'declineType' => null,
 			];
 		} catch (\Throwable $e) {
-			return ['status' => 'failed', 'reference' => null, 'message' => 'Square off-session charge error: '.$e->getMessage()];
+			// Square SDK throws API exceptions on 4xx declines; extract structured error code safely without leaking raw exception text.
+			$declineCode = method_exists($e, 'getErrors') && is_array($e->getErrors()) ?
+				self::extractFirstErrorCode($e->getErrors()) :
+				null;
+
+			return [
+				'status' => 'failed',
+				'reference' => null,
+				'message' => 'Square off-session charge failed.',
+				'declineCode' => $declineCode,
+				'declineType' => null,
+			];
+		}
+	}
+
+	#[\Override]
+	public function createCustomer(
+		array $credentials,
+		int $siteId,
+		int $userId,
+		string $idempotencyKey,
+	): array {
+		try {
+			$client = $this->buildClient($credentials);
+			$res = $client->customers->create(new \Square\Customers\Requests\CreateCustomerRequest([
+				'idempotencyKey' => self::normalizeIdempotencyKey($idempotencyKey),
+				'referenceId' => sprintf('site:%d:user:%d', $siteId, $userId),
+			]));
+			$customer = $res->getCustomer();
+			$id = null !== $customer ? $customer->getId() : null;
+
+			return [
+				'status' => is_string($id) && '' !== $id ? 'created' : 'failed',
+				'customerId' => is_string($id) && '' !== $id ? $id : null,
+				'error' => is_string($id) && '' !== $id ? null : 'Square customer creation failed.',
+			];
+		} catch (\Throwable) {
+			return ['status' => 'failed', 'customerId' => null, 'error' => 'Square customer creation error.'];
+		}
+	}
+
+	#[\Override]
+	public function createCardFromNonce(
+		array $credentials,
+		#[\SensitiveParameter]
+		string $nonce,
+		string $customerId,
+		string $idempotencyKey,
+	): array {
+		try {
+			$client = $this->buildClient($credentials);
+			$res = $client->cards->create(new \Square\Cards\Requests\CreateCardRequest([
+				'idempotencyKey' => self::normalizeIdempotencyKey($idempotencyKey),
+				'sourceId' => $nonce,
+				'card' => new \Square\Types\Card(['customerId' => $customerId]),
+			]));
+			$card = $res->getCard();
+			$cardId = null !== $card ? $card->getId() : null;
+			$cardCustomerId = null !== $card ? $card->getCustomerId() : null;
+
+			return [
+				'status' => is_string($cardId) && '' !== $cardId ? 'created' : 'failed',
+				'cardId' => is_string($cardId) && '' !== $cardId ? $cardId : null,
+				'customerId' => is_string($cardCustomerId) && '' !== $cardCustomerId ? $cardCustomerId : null,
+				'error' => is_string($cardId) && '' !== $cardId ? null : 'Square card creation failed.',
+			];
+		} catch (\Throwable) {
+			return ['status' => 'failed', 'cardId' => null, 'customerId' => null, 'error' => 'Square card creation error.'];
 		}
 	}
 
@@ -136,7 +220,32 @@ final class SquareSdkAdapter implements SquareSdkAdapterInterface
 
 		return new SquareClient(
 			token: $token,
-			options: ['baseUrl' => $baseUrl],
+			options: [
+				'baseUrl' => $baseUrl,
+				'timeout' => 15.0,
+				'maxRetries' => 0,
+			],
 		);
+	}
+
+	private static function normalizeIdempotencyKey(string $key): string
+	{
+		return strlen($key) <= 45 ? $key : 'sq_'.substr(hash('sha256', $key), 0, 40);
+	}
+
+	/**
+	 * @param array<int|string, mixed> $errors
+	 */
+	private static function extractFirstErrorCode(array $errors): ?string
+	{
+		$firstErr = $errors[0] ?? null;
+		if (is_object($firstErr) && method_exists($firstErr, 'getCode') && is_string($firstErr->getCode()) && '' !== $firstErr->getCode()) {
+			return $firstErr->getCode();
+		}
+		if (is_array($firstErr) && is_string($firstErr['code'] ?? null) && '' !== $firstErr['code']) {
+			return $firstErr['code'];
+		}
+
+		return null;
 	}
 }

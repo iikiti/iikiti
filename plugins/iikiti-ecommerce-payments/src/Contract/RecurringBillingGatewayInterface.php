@@ -24,7 +24,7 @@ interface RecurringBillingGatewayInterface
 	/**
 	 * Charge a saved payment method off-session using a deterministic persisted idempotency key.
 	 *
-	 * @return array{status: string, reference: string|null, message: string|null}
+	 * @return array{status: string, reference: string|null, message: string|null, declineType?: string|null, declineCode?: string|null}
 	 */
 	public function chargeOffSession(
 		int $siteId,
@@ -32,5 +32,7 @@ interface RecurringBillingGatewayInterface
 		string $paymentMethodTokenRef,
 		Money $amount,
 		string $idempotencyKey,
+		#[\SensitiveParameter]
+		?string $externalCustomerId = null,
 	): array;
 }

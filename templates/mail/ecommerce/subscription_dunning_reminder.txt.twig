@@ -1,0 +1,7 @@
+Reminder: we still have not been able to collect payment for {{ planName|default('your subscription') }} (#{{ subscriptionId }}){% if amountFormatted|default('') %} of {{ amountFormatted }}{% endif %}.
+
+{% if gracePeriodEndsAt|default('') %}Please update your payment method by {{ gracePeriodEndsAt }} to avoid interruption.
+{% endif %}{% if nextRetryDate|default('') %}Next automatic retry: {{ nextRetryDate }} (attempt {{ attemptNumber|default(2) }} of {{ maxAttempts|default(4) }}).
+{% endif %}{% if cardUpdateUrl|default('') %}
+Update your payment method: {{ cardUpdateUrl }}
+{% endif %}

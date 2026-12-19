@@ -1,1 +1,8 @@
-We were unable to renew your subscription (#{{ subscriptionId }}). Please update your payment method.
+We were unable to process your renewal payment for {{ planName|default('your subscription') }} (#{{ subscriptionId }}){% if amountFormatted|default('') %} of {{ amountFormatted }}{% endif %}.
+
+{% if failureReason|default('') %}Reason: {{ failureReason }}
+{% endif %}{% if gracePeriodEndsAt|default('') %}Your access remains active during your grace period until {{ gracePeriodEndsAt }}.
+{% endif %}{% if nextRetryDate|default('') %}We will automatically retry your payment on {{ nextRetryDate }} (attempt {{ attemptNumber|default(1) }} of {{ maxAttempts|default(4) }}).
+{% endif %}{% if cardUpdateUrl|default('') %}
+Update your payment method: {{ cardUpdateUrl }}
+{% endif %}

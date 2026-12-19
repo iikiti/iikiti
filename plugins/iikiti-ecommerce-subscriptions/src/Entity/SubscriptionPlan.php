@@ -49,6 +49,9 @@ class SubscriptionPlan
 	#[ORM\Column(name: 'enabled', type: Types::BOOLEAN)]
 	private bool $enabled = true;
 
+	#[ORM\Column(name: 'dunning_schedule_id', type: Types::BIGINT, nullable: true)]
+	private ?int $dunningScheduleId = null;
+
 	public function __construct(int $siteId, int $variantId, int $priceMinor, string $currencyCode = 'USD')
 	{
 		$this->siteId = $siteId;
@@ -115,5 +118,17 @@ class SubscriptionPlan
 	public function getUsageAggregation(): string
 	{
 		return $this->usageAggregation;
+	}
+
+	public function getDunningScheduleId(): ?int
+	{
+		return $this->dunningScheduleId;
+	}
+
+	public function setDunningScheduleId(?int $scheduleId): self
+	{
+		$this->dunningScheduleId = $scheduleId;
+
+		return $this;
 	}
 }

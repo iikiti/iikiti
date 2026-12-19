@@ -30,7 +30,8 @@ final class SyncPackagesCommand extends Command
 		$this->
 			addOption('dry-run', null, InputOption::VALUE_NONE, 'Show required packages without running Composer or Bun/npm.')->
 			addOption('composer-only', null, InputOption::VALUE_NONE, 'Only sync PHP Composer packages.')->
-			addOption('npm-only', null, InputOption::VALUE_NONE, 'Only sync JS (Bun/npm) packages.');
+			addOption('npm-only', null, InputOption::VALUE_NONE, 'Only sync JS (Bun/npm) packages.')->
+			addOption('include-opt-in', null, InputOption::VALUE_NONE, 'Include all opt-in plugins even outside dev/local environments.');
 	}
 
 	#[\Override]
@@ -41,14 +42,22 @@ final class SyncPackagesCommand extends Command
 		$composerOnly = (bool) $input->getOption('composer-only');
 		$npmOnly = (bool) $input->getOption('npm-only');
 
-		$syncComposer = !$npmOnly || $composerOnly;
-		$syncNpm = !$composerOnly || $npmOnly;
+		if ($composerOnly && $npmOnly) {
+			$io->error('Options --composer-only and --npm-only cannot be used together.');
+
+			return Command::INVALID;
+		}
+
+		$syncComposer = !$npmOnly;
+		$syncNpm = !$composerOnly;
+		$includeOptIn = (bool) $input->getOption('include-opt-in');
 
 		$results = $this->pluginManager->syncPluginPackages(
 			extraActiveSlugs: [],
 			dryRun: $dryRun,
 			syncComposer: $syncComposer,
 			syncNpm: $syncNpm,
+			includeOptIn: $includeOptIn,
 		);
 
 		if (null !== $results['composer']) {

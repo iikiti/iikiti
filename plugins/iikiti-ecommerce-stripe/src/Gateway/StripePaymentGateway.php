@@ -187,11 +187,7 @@ final class StripePaymentGateway implements PaymentGatewayInterface, RecurringBi
 	/**
 	 * Charges a saved payment method off-session via Stripe PaymentIntents.
 	 *
-	 * Note: Attached Stripe PaymentMethods require a Stripe Customer ID; if
-	 * customer-attached methods are used, RecurringBillingGatewayInterface
-	 * will need a customer reference parameter in a future update.
-	 *
-	 * @return array{status: string, reference: string|null, message: string|null}
+	 * @return array{status: string, reference: string|null, message: string|null, declineType?: string|null, declineCode?: string|null}
 	 */
 	#[\Override]
 	public function chargeOffSession(
@@ -200,10 +196,12 @@ final class StripePaymentGateway implements PaymentGatewayInterface, RecurringBi
 		string $paymentMethodTokenRef,
 		Money $amount,
 		string $idempotencyKey,
+		#[\SensitiveParameter]
+		?string $externalCustomerId = null,
 	): array {
 		$tokenRef = trim($paymentMethodTokenRef);
 		if ('' === $tokenRef) {
-			return ['status' => 'failed', 'reference' => null, 'message' => 'Missing Stripe payment method reference.'];
+			return ['status' => 'failed', 'reference' => null, 'message' => 'Missing Stripe payment method reference.', 'declineCode' => 'missing_payment_method'];
 		}
 
 		$secretKey = $this->credentialResolver?->resolveSecretKey($siteId) ?? '';
@@ -211,20 +209,37 @@ final class StripePaymentGateway implements PaymentGatewayInterface, RecurringBi
 			return ['status' => 'failed', 'reference' => null, 'message' => 'Stripe secret key is not configured.'];
 		}
 
-		$result = $this->post('/payment_intents', $secretKey, [
+		$body = [
 			'amount' => $amount->amountMinor,
 			'currency' => strtolower($amount->currencyCode),
 			'payment_method' => $tokenRef,
 			'confirm' => 'true',
 			'off_session' => 'true',
-		], $idempotencyKey);
+		];
+		$customerId = null !== $externalCustomerId ? trim($externalCustomerId) : '';
+		if ('' !== $customerId) {
+			$body['customer'] = $customerId;
+		}
+
+		$result = $this->post('/payment_intents', $secretKey, $body, $idempotencyKey);
 
 		if (
 			!$result['ok'] ||
 			'succeeded' !== ($result['body']['status'] ?? null) ||
 			!is_string($result['body']['id'] ?? null)
 		) {
-			return ['status' => 'failed', 'reference' => null, 'message' => $result['error'] ?? 'Stripe off-session charge failed.'];
+			$errObj = is_array($result['body']['error'] ?? null) ? $result['body']['error'] : [];
+			$declineCode = is_string($errObj['decline_code'] ?? null) && '' !== $errObj['decline_code'] ?
+				$errObj['decline_code'] :
+				(is_string($errObj['code'] ?? null) && '' !== $errObj['code'] ? $errObj['code'] : null);
+
+			return [
+				'status' => 'failed',
+				'reference' => null,
+				'message' => $result['error'] ?? 'Stripe off-session charge failed.',
+				'declineCode' => $declineCode,
+				'declineType' => null,
+			];
 		}
 
 		return ['status' => 'captured', 'reference' => $result['body']['id'], 'message' => null];
@@ -240,7 +255,7 @@ final class StripePaymentGateway implements PaymentGatewayInterface, RecurringBi
 	}
 
 	/**
-	 * @param array<string, scalar> $body
+	 * @param array<string, scalar|list<string>> $body
 	 *
 	 * @return array{ok: bool, body: array<string, mixed>, error: string|null}
 	 */
@@ -273,8 +288,8 @@ final class StripePaymentGateway implements PaymentGatewayInterface, RecurringBi
 				'body' => $payload,
 				'error' => $error ?? ($statusCode >= 400 ? sprintf('Stripe returned HTTP %d.', $statusCode) : null),
 			];
-		} catch (\Throwable $exception) {
-			return ['ok' => false, 'body' => [], 'error' => $exception->getMessage()];
+		} catch (\Throwable) {
+			return ['ok' => false, 'body' => [], 'error' => 'Stripe API communication error.'];
 		}
 	}
 }

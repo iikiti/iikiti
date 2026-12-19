@@ -38,6 +38,10 @@ class PaymentWebhookEvent
 	#[ORM\Column(name: 'processed_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
 	private ?\DateTimeImmutable $processedAt = null;
 
+	/** @var array<string, scalar|null>|null */
+	#[ORM\Column(name: 'summary_json', type: Types::JSON, nullable: true, options: ['jsonb' => true])]
+	private ?array $summaryJson = null;
+
 	public function __construct(int $siteId, string $gatewayCode, string $externalEventId, string $eventType)
 	{
 		$this->siteId = $siteId;
@@ -75,6 +79,14 @@ class PaymentWebhookEvent
 	public function getStatus(): string
 	{
 		return $this->status;
+	}
+
+	/**
+	 * @return array<string, scalar|null>
+	 */
+	public function getSummary(): array
+	{
+		return is_array($this->summaryJson) ? $this->summaryJson : [];
 	}
 
 	public function markProcessed(): self

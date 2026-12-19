@@ -139,6 +139,67 @@ final class PluginComposerManagerTest extends TestCase
 		$manager->syncForActivePlugins(['plugin-a' => ['manifest' => $pluginA, 'source' => PluginSource::BuiltIn]]);
 	}
 
+	public function testReadRootProvidesExtractsConcreteVirtualImplementations(): void
+	{
+		file_put_contents($this->tempDir.'/vendor/composer/installed.json', json_encode([
+			'packages' => [
+				[
+					'name' => 'symfony/http-client',
+					'version' => 'v8.2.2',
+					'provide' => [
+						'psr/http-client-implementation' => '1.0',
+						'php-http/client-implementation' => '*',
+						'psr/log-implementation' => '1.0|2.0|3.0',
+						'acme/self-impl' => 'self.version',
+						'symfony/http-client' => '8.2.2',
+						'php' => '8.5.0',
+						'ext-curl' => '1.0',
+						'lib-openssl' => '3.0',
+						'composer-runtime-api' => '2.2',
+						'no-slash-virtual' => '1.0',
+					],
+				],
+				[
+					'name' => 'other/provider',
+					'version' => '8.2.2',
+					'provide' => [
+						'acme/self-impl' => 'V8.2.2',
+						'psr/log-implementation' => '2.0',
+					],
+				],
+			],
+		], JSON_THROW_ON_ERROR));
+
+		$runner = new class implements PluginComposerRunnerInterface {
+			#[\Override]
+			public function runUpdate(string $workingDir, string $cacheDir): array
+			{
+				return ['exitCode' => 0, 'output' => '', 'errorOutput' => ''];
+			}
+		};
+
+		$manager = new PluginComposerManager($this->tempDir, new PluginValidator(), $runner, null, null, true, false);
+		$installed = $manager->readRootInstalled();
+		$provides = $manager->readRootProvides($installed);
+
+		self::assertSame('1.0', $provides['psr/http-client-implementation'] ?? null);
+		self::assertSame('3.0', $provides['psr/log-implementation'] ?? null);
+		self::assertSame('8.2.2', $provides['acme/self-impl'] ?? null);
+		self::assertArrayNotHasKey('php-http/client-implementation', $provides);
+		self::assertArrayNotHasKey('symfony/http-client', $provides);
+		self::assertArrayNotHasKey('php', $provides);
+		self::assertArrayNotHasKey('ext-curl', $provides);
+		self::assertArrayNotHasKey('lib-openssl', $provides);
+		self::assertArrayNotHasKey('composer-runtime-api', $provides);
+		self::assertArrayNotHasKey('no-slash-virtual', $provides);
+
+		$composerJson = $manager->buildComposerJson(['square/square' => '^47.1'], $installed, $provides);
+		self::assertSame($provides, $composerJson['provide'] ?? null);
+
+		$withoutProvides = $manager->buildComposerJson(['square/square' => '^47.1'], $installed, []);
+		self::assertArrayNotHasKey('provide', $withoutProvides);
+	}
+
 	/**
 	 * @param array<string, string> $composerRequire
 	 */

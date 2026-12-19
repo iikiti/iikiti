@@ -59,9 +59,9 @@
         }
     },
     "composer_require": {
-        "symfony/amazon-mailer": "8.2.*",
-        "symfony/postmark-mailer": "8.2.*",
-        "symfony/resend-mailer": "8.2.*",
+        "symfony/amazon-mailer": "~8.2.0",
+        "symfony/postmark-mailer": "~8.2.0",
+        "symfony/resend-mailer": "~8.2.0",
         "tijsverkoyen/css-to-inline-styles": "^2.4"
     }
 }

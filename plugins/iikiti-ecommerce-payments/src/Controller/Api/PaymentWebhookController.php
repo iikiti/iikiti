@@ -68,7 +68,7 @@ final class PaymentWebhookController extends AbstractController
 			return $this->json(['error' => 'Site context required.'], 400);
 		}
 
-		$limiter = $this->ecommercePaymentWebhookLimiter->create($request->getClientIp() ?? 'unknown');
+		$limiter = $this->ecommercePaymentWebhookLimiter->create($siteId.':'.$gatewayCode.':'.($request->getClientIp() ?? 'unknown'));
 		if (!$limiter->consume(1)->isAccepted()) {
 			return $this->json(['error' => 'Rate limit exceeded.'], 429);
 		}
@@ -118,9 +118,10 @@ final class PaymentWebhookController extends AbstractController
 		$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
 		$receivedAt = new \DateTimeImmutable()->format('Y-m-d H:i:s');
 		foreach ($batch->events as $normalized) {
+			$summary = self::extractSafeSummary($normalized->payload, $gatewayCode, $normalized->eventType);
 			$insertedId = $conn->fetchOne(
 				sprintf(
-					'INSERT INTO %s.ecommerce_payment_webhook_events (site_id, gateway_code, external_event_id, event_type, status, received_at) VALUES (:siteId, :gatewayCode, :externalEventId, :eventType, :status, :receivedAt) ON CONFLICT (site_id, gateway_code, external_event_id) DO NOTHING RETURNING id',
+					'INSERT INTO %s.ecommerce_payment_webhook_events (site_id, gateway_code, external_event_id, event_type, status, received_at, summary_json) VALUES (:siteId, :gatewayCode, :externalEventId, :eventType, :status, :receivedAt, :summaryJson) ON CONFLICT (site_id, gateway_code, external_event_id) DO NOTHING RETURNING id',
 					$qSchema,
 				),
 				[
@@ -130,6 +131,7 @@ final class PaymentWebhookController extends AbstractController
 					'eventType' => substr(trim($normalized->eventType), 0, 128),
 					'status' => 'received',
 					'receivedAt' => $receivedAt,
+					'summaryJson' => [] === $summary ? null : json_encode($summary, JSON_THROW_ON_ERROR),
 				],
 			);
 			if (false === $insertedId) {
@@ -154,5 +156,87 @@ final class PaymentWebhookController extends AbstractController
 		}
 
 		return $this->json(['status' => 'accepted', 'accepted' => $acceptedCount, 'duplicates' => $duplicateCount], $batch->ackStatus);
+	}
+
+	/**
+	 * Extracts only allowlisted, non-PCI, bounded scalar fields for downstream listeners.
+	 * Intentionally omits paymentMethodTokenRef so token refs are never duplicated into summary_json.
+	 *
+	 * @param array<string, mixed> $payload
+	 *
+	 * @return array<string, scalar|null>
+	 */
+	public static function extractSafeSummary(array $payload, string $gatewayCode = '', string $eventType = ''): array
+	{
+		$object = is_array($payload['data']['object'] ?? null) ?
+			$payload['data']['object'] :
+			(is_array($payload['resource'] ?? null) ? $payload['resource'] : $payload);
+		$lastError = is_array($object['last_payment_error'] ?? null) ? $object['last_payment_error'] : [];
+		$additionalData = is_array($object['additionalData'] ?? null) ? $object['additionalData'] : [];
+		$squarePayment = is_array($object['payment'] ?? null) ? $object['payment'] : [];
+		$paypalCustomer = is_array($object['customer'] ?? null) ? $object['customer'] : [];
+		$paypalStatusDetails = is_array($object['status_details'] ?? null) ? $object['status_details'] : [];
+		$normalizedGateway = strtolower(trim($gatewayCode));
+		$normalizedEvent = strtolower(trim($eventType));
+
+		$hostedSessionId = null;
+		if (is_string($object['id'] ?? null) && str_starts_with($object['id'], 'cs_')) {
+			$hostedSessionId = $object['id'];
+		} elseif (is_string($object['setup_token_id'] ?? null)) {
+			$hostedSessionId = $object['setup_token_id'];
+		} elseif ('paypal' === $normalizedGateway && 'vault.approval-token.created' === $normalizedEvent && is_string($object['id'] ?? null)) {
+			$hostedSessionId = $object['id'];
+		}
+
+		$merchantReference = is_string($object['merchantReference'] ?? null) ? $object['merchantReference'] : null;
+
+		$candidates = [
+			'externalSubscriptionId' => $object['subscription'] ??
+				$object['billing_agreement_id'] ??
+				$object['external_subscription_id'] ??
+				$object['externalSubscriptionId'] ??
+				null,
+			'externalCustomerId' => (is_string($object['customer'] ?? null) ? $object['customer'] : null) ??
+				$paypalCustomer['id'] ??
+				$additionalData['shopperReference'] ??
+				$squarePayment['customer_id'] ??
+				null,
+			'gatewayReference' => $object['payment_intent'] ??
+				$squarePayment['id'] ??
+				$object['pspReference'] ??
+				$object['id'] ??
+				$object['gateway_reference'] ??
+				null,
+			'hostedSessionId' => $hostedSessionId,
+			'merchantReference' => $merchantReference,
+			'mode' => $object['mode'] ?? null,
+			'success' => is_bool($object['success'] ?? null) ?
+				($object['success'] ? 'true' : 'false') :
+				(is_string($object['success'] ?? null) ? $object['success'] : null),
+			'failureCode' => $lastError['decline_code'] ??
+				$lastError['code'] ??
+				$object['failure_code'] ??
+				$object['decline_code'] ??
+				$paypalStatusDetails['reason'] ??
+				$object['reason'] ??
+				null,
+			'failureMessage' => $lastError['message'] ?? $object['failure_message'] ?? $object['reason'] ?? null,
+			'declineType' => $object['decline_type'] ?? $object['declineType'] ?? null,
+		];
+
+		$summary = [];
+		foreach ($candidates as $key => $value) {
+			if (!is_string($value)) {
+				continue;
+			}
+			$clean = trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', $value));
+			if ('' === $clean) {
+				continue;
+			}
+			$maxLen = 'failureMessage' === $key ? 255 : 191;
+			$summary[$key] = mb_substr($clean, 0, $maxLen);
+		}
+
+		return $summary;
 	}
 }

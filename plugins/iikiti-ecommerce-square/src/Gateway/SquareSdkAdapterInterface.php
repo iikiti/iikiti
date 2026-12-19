@@ -40,7 +40,40 @@ interface SquareSdkAdapterInterface
 	/**
 	 * @param array<string, mixed> $credentials
 	 *
-	 * @return array{status: string, reference: string|null, message: string|null}
+	 * @return array{status: string, reference: string|null, message: string|null, declineType?: string|null, declineCode?: string|null}
 	 */
-	public function chargeCardOnFile(array $credentials, #[\SensitiveParameter] string $cardId, Money $amount, string $idempotencyKey): array;
+	public function chargeCardOnFile(
+		array $credentials,
+		#[\SensitiveParameter]
+		string $cardId,
+		Money $amount,
+		string $idempotencyKey,
+		#[\SensitiveParameter]
+		?string $customerId = null,
+	): array;
+
+	/**
+	 * @param array<string, mixed> $credentials
+	 *
+	 * @return array{status: string, customerId: string|null, error: string|null}
+	 */
+	public function createCustomer(
+		array $credentials,
+		int $siteId,
+		int $userId,
+		string $idempotencyKey,
+	): array;
+
+	/**
+	 * @param array<string, mixed> $credentials
+	 *
+	 * @return array{status: string, cardId: string|null, customerId: string|null, error: string|null}
+	 */
+	public function createCardFromNonce(
+		array $credentials,
+		#[\SensitiveParameter]
+		string $nonce,
+		string $customerId,
+		string $idempotencyKey,
+	): array;
 }

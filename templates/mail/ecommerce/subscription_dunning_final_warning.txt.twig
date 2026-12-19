@@ -1,0 +1,6 @@
+Final notice: payment for {{ planName|default('your subscription') }} (#{{ subscriptionId }}) has failed repeatedly.
+
+{% if gracePeriodEndsAt|default('') %}Your access will be suspended after {{ gracePeriodEndsAt }} unless your payment method is updated.
+{% endif %}{% if cardUpdateUrl|default('') %}
+Update your payment method now: {{ cardUpdateUrl }}
+{% endif %}

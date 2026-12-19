@@ -42,7 +42,42 @@ interface PayPalSdkAdapterInterface
 	/**
 	 * @param array<string, mixed> $credentials
 	 *
-	 * @return array{status: string, reference: string|null, message: string|null}
+	 * @return array{status: string, reference: string|null, message: string|null, declineType?: string|null, declineCode?: string|null}
 	 */
-	public function chargeVaultToken(array $credentials, #[\SensitiveParameter] string $vaultId, Money $amount, string $idempotencyKey): array;
+	public function chargeVaultToken(
+		array $credentials,
+		#[\SensitiveParameter]
+		string $vaultId,
+		Money $amount,
+		string $idempotencyKey,
+		#[\SensitiveParameter]
+		?string $customerId = null,
+	): array;
+
+	/**
+	 * @param array<string, mixed> $credentials
+	 *
+	 * @return array{redirectUrl: string|null, sessionId: string|null, externalCustomerId?: string|null, error: string|null}
+	 */
+	public function createVaultSetupToken(
+		array $credentials,
+		#[\SensitiveParameter]
+		?string $customerId,
+		string $returnUrl,
+		string $cancelUrl,
+		string $idempotencyKey,
+	): array;
+
+	/**
+	 * @param array<string, mixed> $credentials
+	 *
+	 * @return array{status: string, paymentMethodTokenRef: string|null, externalCustomerId?: string|null, error: string|null}
+	 */
+	public function createPaymentTokenFromSetupToken(
+		array $credentials,
+		string $setupTokenId,
+		#[\SensitiveParameter]
+		?string $expectedCustomerId,
+		string $idempotencyKey,
+	): array;
 }

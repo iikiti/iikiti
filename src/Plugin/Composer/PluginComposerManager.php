@@ -43,7 +43,9 @@ final class PluginComposerManager
 	 */
 	public function syncForActivePlugins(array $activePlugins, bool $dryRun = false): PluginComposerSyncResult
 	{
-		$rootInstalled = $this->readRootInstalled();
+		$rootPackages = $this->readRootInstalledPackages();
+		$rootInstalled = $this->extractRootInstalledVersions($rootPackages);
+		$rootProvides = $this->extractRootProvides($rootPackages, $rootInstalled);
 		$desired = $this->resolveDesiredPackages($activePlugins, $rootInstalled);
 		$extensionsDir = $this->getExtensionsDir();
 
@@ -53,7 +55,7 @@ final class PluginComposerManager
 			return new PluginComposerSyncResult(false, false, false, $desired, 'Auto-manage disabled; all required packages verified.');
 		}
 
-		$composerPayload = $this->buildComposerJson($desired, $rootInstalled);
+		$composerPayload = $this->buildComposerJson($desired, $rootInstalled, $rootProvides);
 		$encoded = json_encode($composerPayload, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
 		$fingerprint = hash('sha256', $encoded);
 
@@ -177,17 +179,60 @@ final class PluginComposerManager
 	 */
 	public function readRootInstalled(): array
 	{
-		$installed = [];
+		return $this->extractRootInstalledVersions($this->readRootInstalledPackages());
+	}
+
+	/**
+	 * Reads concrete virtual `provide` entries from root `vendor/composer/installed.json`
+	 * (e.g. `psr/http-client-implementation: 1.0`) so isolated plugin SDKs like `square/square`
+	 * can resolve PSR virtual dependencies against packages already loaded in root `vendor/`.
+	 *
+	 * @param array<string, string> $rootInstalled
+	 *
+	 * @return array<string, string>
+	 */
+	public function readRootProvides(array $rootInstalled): array
+	{
+		return $this->extractRootProvides($this->readRootInstalledPackages(), $rootInstalled);
+	}
+
+	/**
+	 * @return list<array<string, mixed>>
+	 */
+	private function readRootInstalledPackages(): array
+	{
 		$installedFile = $this->projectDir.'/vendor/composer/installed.json';
-		if (is_file($installedFile)) {
-			$decoded = json_decode((string) file_get_contents($installedFile), true);
-			$packages = is_array($decoded) && is_array($decoded['packages'] ?? null) ?
-				$decoded['packages'] :
-				(is_array($decoded) ? $decoded : []);
-			foreach ($packages as $pkg) {
-				if (is_array($pkg) && is_string($pkg['name'] ?? null) && is_string($pkg['version'] ?? null)) {
-					$installed[strtolower($pkg['name'])] = $pkg['version'];
-				}
+		if (!is_file($installedFile)) {
+			return [];
+		}
+
+		$decoded = json_decode((string) file_get_contents($installedFile), true);
+		$packages = is_array($decoded) && is_array($decoded['packages'] ?? null) ?
+			$decoded['packages'] :
+			(is_array($decoded) ? $decoded : []);
+
+		/** @var list<array<string, mixed>> $result */
+		$result = [];
+		foreach ($packages as $pkg) {
+			if (is_array($pkg)) {
+				$result[] = $pkg;
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * @param list<array<string, mixed>> $packages
+	 *
+	 * @return array<string, string>
+	 */
+	private function extractRootInstalledVersions(array $packages): array
+	{
+		$installed = [];
+		foreach ($packages as $pkg) {
+			if (is_string($pkg['name'] ?? null) && is_string($pkg['version'] ?? null)) {
+				$installed[strtolower($pkg['name'])] = $pkg['version'];
 			}
 		}
 
@@ -214,14 +259,66 @@ final class PluginComposerManager
 	}
 
 	/**
+	 * @param list<array<string, mixed>> $packages
+	 * @param array<string, string>      $rootInstalled
+	 *
+	 * @return array<string, string>
+	 */
+	private function extractRootProvides(array $packages, array $rootInstalled): array
+	{
+		$provided = [];
+		foreach ($packages as $pkg) {
+			if (!is_array($pkg['provide'] ?? null)) {
+				continue;
+			}
+			$pkgVersion = is_string($pkg['version'] ?? null) ? trim($pkg['version']) : '';
+			foreach ($pkg['provide'] as $name => $rawConstraint) {
+				if (!is_string($name) || !is_string($rawConstraint)) {
+					continue;
+				}
+				$lowerName = strtolower($name);
+				// Never emit platform/non-vendor names or shadow real installed packages.
+				if (
+					isset($rootInstalled[$lowerName]) ||
+					!str_contains($lowerName, '/') ||
+					'php' === $lowerName ||
+					str_starts_with($lowerName, 'ext-') ||
+					str_starts_with($lowerName, 'lib-') ||
+					str_starts_with($lowerName, 'composer-')
+				) {
+					continue;
+				}
+				foreach (explode('|', $rawConstraint) as $part) {
+					$candidate = trim($part);
+					if ('self.version' === strtolower($candidate)) {
+						$candidate = $pkgVersion;
+					}
+					if ('' === $candidate || str_contains($candidate, '*') || 1 !== preg_match('/^v?\d+(?:\.\d+){0,3}$/i', $candidate)) {
+						continue;
+					}
+					$normalized = ltrim($candidate, 'vV');
+					if (!isset($provided[$lowerName]) || version_compare($normalized, $provided[$lowerName], '>')) {
+						$provided[$lowerName] = $normalized;
+					}
+				}
+			}
+		}
+
+		ksort($provided);
+
+		return $provided;
+	}
+
+	/**
 	 * @param array<string, string> $desired
 	 * @param array<string, string> $rootInstalled
+	 * @param array<string, string> $rootProvides
 	 *
 	 * @return array<string, mixed>
 	 */
-	public function buildComposerJson(array $desired, array $rootInstalled): array
+	public function buildComposerJson(array $desired, array $rootInstalled, array $rootProvides = []): array
 	{
-		return [
+		$payload = [
 			'name' => 'iikiti/plugin-packages',
 			'type' => 'project',
 			'private' => true,
@@ -238,6 +335,11 @@ final class PluginComposerManager
 			'replace' => $rootInstalled,
 			'require' => $desired,
 		];
+		if ([] !== $rootProvides) {
+			$payload['provide'] = $rootProvides;
+		}
+
+		return $payload;
 	}
 
 	/**

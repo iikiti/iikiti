@@ -26,7 +26,7 @@
         "doctrine_mappings": false
     },
     "privacy": {
-        "handles_personal_data": false,
+        "handles_personal_data": true,
         "categories": [
             "necessary"
         ],
