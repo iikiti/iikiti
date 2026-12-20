@@ -109,11 +109,15 @@ final class CommonBlockFields
 			['key' => 'rowGap', 'label' => 'Row gap', 'type' => 'cssLength', 'group' => 'spacing', 'order' => 40],
 			['key' => 'columnGap', 'label' => 'Column gap', 'type' => 'cssLength', 'group' => 'spacing', 'order' => 50],
 			['key' => 'color', 'label' => 'Text color', 'type' => 'color', 'group' => 'typography', 'order' => 10],
+			['key' => 'fontFamily', 'label' => 'Font family', 'type' => 'fontFamily', 'group' => 'typography', 'order' => 15],
 			['key' => 'fontSize', 'label' => 'Font size', 'type' => 'cssLength', 'group' => 'typography', 'order' => 20],
 			['key' => 'fontWeight', 'label' => 'Font weight', 'type' => 'select', 'group' => 'typography', 'order' => 30, 'options' => [
 				['value' => '100', 'label' => '100'], ['value' => '200', 'label' => '200'], ['value' => '300', 'label' => '300'],
 				['value' => '400', 'label' => '400'], ['value' => '500', 'label' => '500'], ['value' => '600', 'label' => '600'],
 				['value' => '700', 'label' => '700'], ['value' => '800', 'label' => '800'], ['value' => '900', 'label' => '900'],
+			]],
+			['key' => 'fontStyle', 'label' => 'Font style', 'type' => 'select', 'group' => 'typography', 'order' => 35, 'options' => [
+				['value' => 'normal', 'label' => 'Normal'], ['value' => 'italic', 'label' => 'Italic'], ['value' => 'oblique', 'label' => 'Oblique'],
 			]],
 			['key' => 'lineHeight', 'label' => 'Line height', 'type' => 'cssLength', 'group' => 'typography', 'order' => 40],
 			['key' => 'textAlign', 'label' => 'Text alignment', 'type' => 'select', 'group' => 'typography', 'order' => 50, 'options' => [

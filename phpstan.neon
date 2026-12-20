@@ -12,6 +12,7 @@ parameters:
 		- plugins/iikiti-icons-lucide/src
 		- plugins/iikiti-embeds/src
 		- plugins/iikiti-custom-css/src
+		- plugins/iikiti-fonts/src
 		- plugins/iikiti-forms/src
 		- plugins/iikiti-storage-s3/src
 		- plugins/iikiti-media-av/src

@@ -1,0 +1,21 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\Fonts\:
+        resource: '../src/'
+        exclude:
+            - '../src/FontsBundle.php'
+            - '../src/Entity/'
+            - '../src/Model/'
+            - '../src/Message/'
+
+    iikiti\Extension\Fonts\Storage\Woff2AssetMimeTypeProvider:
+        tags:
+            - { name: 'iikiti.storage.asset_mime_type_provider' }
+
+    iikiti\Extension\Fonts\Service\FontsCatalogService: ~
+
+    iikiti\CMS\Web\Font\SelfHostedFontCatalogInterface:
+        alias: iikiti\Extension\Fonts\Service\FontsCatalogService

@@ -235,6 +235,7 @@ messenger:
             sign: true
     routing:
         'iikiti\CMS\Message\ProcessDigitalAsset': asset_processing
+        'iikiti\Extension\Fonts\Message\GeneratePageFontSubsetMessage': asset_processing
         'iikiti\CMS\Message\ProcessBatchItem': batch_processing
         'iikiti\CMS\Message\TranslationJobCreatedMessage': batch_processing
         'iikiti\Extension\MediaAv\Message\TranscodeMediaAsset': media_transcoding

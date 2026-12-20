@@ -30,6 +30,7 @@ final readonly class PublicAssetApiProxy
 		'cdn-cache-control',
 		'x-content-type-options',
 		'content-security-policy',
+		'cross-origin-resource-policy',
 		'content-length',
 		'location',
 		'etag',

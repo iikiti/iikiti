@@ -113,7 +113,8 @@
 		if (type === 'bridge:ready') {
 			sessionNonce = generateNonce();
 			connected = true;
-			postToFrame('bridge:init', { sessionNonce, mode });
+			const fontsStylesheetHref = (globalThis as any).window?.iikiti?.config?.fonts?.stylesheetHref ?? null;
+			postToFrame('bridge:init', { sessionNonce, mode, fontsStylesheetHref });
 			// Push current unsaved draft immediately on connect.
 			pushTreeUpdate(get(tree));
 			const currentSelected = get(selected);

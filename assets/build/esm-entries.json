@@ -211,6 +211,16 @@
 		"filename": "admin.js"
 	},
 	{
+		"entry": "./plugins/iikiti-fonts/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-fonts/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-fonts/assets/editor/index.ts",
+		"outputPath": "plugins/iikiti-fonts/public/dist",
+		"filename": "editor.js"
+	},
+	{
 		"entry": "./plugins/iikiti-experiments/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-experiments/public/dist",
 		"filename": "admin.js"

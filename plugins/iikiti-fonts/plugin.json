@@ -1,0 +1,32 @@
+{
+    "name": "iikiti Web Fonts",
+    "slug": "iikiti-fonts",
+    "namespace": "iikiti\\Extension\\Fonts",
+    "bundle_class": "iikiti\\Extension\\Fonts\\FontsBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "default_on",
+    "scope": "site",
+    "primary_category": "theming.typography",
+    "secondary_categories": [
+        "theming.styles",
+        "privacy.gdpr"
+    ],
+    "editor_ui": {
+        "entry": "/admin-plugins/iikiti-fonts/dist/editor.js"
+    },
+    "privacy": {
+        "categories": [],
+        "cookies": [],
+        "storage": [],
+        "third_party_origins": []
+    },
+    "description": "Self-hosted GDPR-safe web font manager with WOFF2/TTF/OTF/WOFF/ZIP ingestion, metadata auto-detection, unicode-range and opt-in per-page glyph subsetting, CSP-safe /plugin-assets/ serving, Block Editor font selector, and iikiti-design-tokens integration.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "edition": "standard"
+}

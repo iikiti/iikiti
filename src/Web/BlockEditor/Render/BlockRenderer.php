@@ -1281,6 +1281,14 @@ final class BlockRenderer
 		}
 
 		$value = trim($value);
+		if ('font-family' === $property) {
+			return $this->normalizeFontFamilyValue($value);
+		}
+		if ('font-style' === $property) {
+			$lower = strtolower($value);
+
+			return in_array($lower, ['normal', 'italic', 'oblique'], true) ? $lower : null;
+		}
 		if ('' === $value || strlen($value) > 256 || 1 === preg_match('/[;{}<>\\\\"\'\x00-\x1F\x7F]/', $value)) {
 			return null;
 		}
@@ -1315,6 +1323,49 @@ final class BlockRenderer
 		}
 
 		return $value;
+	}
+
+	/**
+	 * Dedicated `font-family` allowlist keeping double quotes banned so
+	 * `mergeRootAttributes()` double-quoted style attribute parsing remains safe.
+	 */
+	private function normalizeFontFamilyValue(string $value): ?string
+	{
+		if ('' === $value || strlen($value) > 256 || 1 === preg_match('/[;{}<>\\\\"\x00-\x1F\x7F]/', $value)) {
+			return null;
+		}
+		if (1 === preg_match('/<\/style|\b(?:url|expression|attr)\s*\(/i', $value)) {
+			return null;
+		}
+		if (1 === preg_match('/^var\(--iikiti-dt-font-(?:sans|serif|mono)\)$/', $value)) {
+			return $value;
+		}
+
+		$generics = ['sans-serif', 'serif', 'monospace', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', '-apple-system', 'blinkmacsystemfont', 'cursive', 'fantasy'];
+		$parts = explode(',', $value);
+		if (count($parts) > 8) {
+			return null;
+		}
+
+		$normalized = [];
+		foreach ($parts as $rawPart) {
+			$part = trim($rawPart);
+			if ('' === $part) {
+				return null;
+			}
+			$quoted = str_starts_with($part, "'") && str_ends_with($part, "'") && strlen($part) >= 2;
+			$name = $quoted ? substr($part, 1, -1) : $part;
+			if (in_array(strtolower($name), $generics, true)) {
+				$normalized[] = strtolower($name);
+				continue;
+			}
+			if (1 !== preg_match('/^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$/', $name)) {
+				return null;
+			}
+			$normalized[] = ($quoted || str_contains($name, ' ')) ? "'".$name."'" : $name;
+		}
+
+		return implode(', ', $normalized);
 	}
 
 	private function cssProperty(string $key): string

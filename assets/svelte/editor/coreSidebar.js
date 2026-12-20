@@ -180,6 +180,7 @@ export function registerCoreSidebar() {
 	registerFieldControl('text', TextControl);
 	registerFieldControl('url', TextControl);
 	registerFieldControl('color', ColorControl);
+	registerFieldControl('fontFamily', TextControl, { priority: 0 });
 	registerFieldControl('cssLength', CssLengthControl);
 	registerFieldControl('media', MediaPickerControl);
 	registerFieldControl('filters', TextControl);

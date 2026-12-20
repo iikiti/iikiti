@@ -29,7 +29,7 @@ DirectoryIndex index.php
 
 # Immutable caching for content-hashed build assets (excludes un-hashed files such as /build/images/favicon.png).
 <IfModule mod_headers.c>
-    <If "%{REQUEST_URI} =~ m#^/build/.*\.[0-9a-f]{8}\.(js|mjs|css|woff2?|png|jpe?g|webp|avif|svg)$#">
+    <If "%{REQUEST_URI} =~ m#^/build/.*\.[0-9a-f]{8,16}\.(js|mjs|css|woff2?|png|jpe?g|webp|avif|svg)$#">
         Header set Cache-Control "public, max-age=31536000, immutable"
     </If>
     <If "%{REQUEST_URI} =~ m#^/build/(?:esm/)?(?:entrypoints|manifest|importmap)\.json$#">

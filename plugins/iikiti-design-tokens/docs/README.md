@@ -15,9 +15,11 @@ Tokens resolve deterministically per `Site` via deep-merge:
 - **`CanonicalTokenTarget`**: Always emits verified same-origin DAM WOFF2 `@font-face` rules, `:root { --iikiti-dt-*; }`, and `html.dark { --iikiti-dt-*; }`.
 - **`Forma2026TokenTarget`**: Active when `forma-2026` is enabled for the site; maps `--iikiti-dt-*` onto `body.forma-theme` and `html.dark body.forma-theme`.
 
-## DAM-Backed WOFF2 Webfonts
+## DAM-Backed WOFF2 Webfonts & `iikiti-fonts` Integration
 
 `Woff2AssetMimeTypeProvider` registers `font/woff2` (max 5 MiB, `inlineDelivery: true`). Referenced assets are validated for `font/woff2` MIME type, `wOF2` magic bytes, public status, and per-site DAM grants at both save time and compile time. `DesignTokenFontUsageExtractor` integrates with DAM "Where Used" (`settings` property).
+
+When `iikiti-fonts` is active, Design Token Studio discovers managed font families via the core `SelfHostedFontCatalogInterface` SPI, exposes them in the Typography tab selectors (`font_sans`, `font_serif`, `font_mono`), and skips duplicating `@font-face` / preload declarations for families already managed by `iikiti-fonts`.
 
 ## Cascade Interaction with `iikiti-custom-css`
 

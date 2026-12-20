@@ -30,6 +30,11 @@
             {% elseif iikiti_icon_font|default(false) %}
                 {% include 'base/_icon_font_link.twig' %}
             {% endif %}
+            {% if iikiti_use_fragment_composer|default(false) %}
+                <template data-iikiti-fragment="page-fonts"></template>
+            {% else %}
+                {{ iikiti_page_fonts|default('')|raw }}
+            {% endif %}
             {% if iikiti_can_edit %}
                 {{ encore_entry_link_tags('editor') }}
             {% endif %}

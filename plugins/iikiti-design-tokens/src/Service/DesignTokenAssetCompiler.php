@@ -9,6 +9,7 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\SiteGroup;
 use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Service\DatabaseCacheManager;
+use iikiti\CMS\Web\Font\SelfHostedFontCatalogInterface;
 use iikiti\Extension\DesignTokens\Entity\DesignTokenSet;
 use iikiti\Extension\DesignTokens\Model\ResolvedDesignTokens;
 use iikiti\Extension\DesignTokens\Target\DesignTokenTargetInterface;
@@ -29,7 +30,7 @@ final class DesignTokenAssetCompiler implements ResetInterface
 
 	private readonly string $outputDir;
 
-	/** @var array<int, array{href: string, hash: string, path: string, verifiedFontFaces: list<array<string, mixed>>}|null> */
+	/** @var array<int, array{href: string, hash: string, path: string, verifiedFontFaces: list<array<string, mixed>>, typographyFonts?: list<string>}|null> */
 	private array $inRequestCache = [];
 
 	/**
@@ -47,6 +48,7 @@ final class DesignTokenAssetCompiler implements ResetInterface
 		#[Autowire(service: 'cache.app')]
 		private readonly ?CacheItemPoolInterface $cachePool = null,
 		private readonly ?DatabaseCacheManager $cacheManager = null,
+		private readonly ?SelfHostedFontCatalogInterface $fontCatalog = null,
 	) {
 		$this->outputDir = $outputDirOverride ??
 			('' !== $projectDir ? rtrim($projectDir, '/').'/public/build/design-tokens' : sys_get_temp_dir().'/iikiti-design-tokens');
@@ -57,7 +59,7 @@ final class DesignTokenAssetCompiler implements ResetInterface
 	 * shared cache so steady-state public requests perform zero DB queries,
 	 * zero `glob()`, and zero CSS recompilation.
 	 *
-	 * @return array{href: string, hash: string, path: string, verifiedFontFaces: list<array<string, mixed>>}|null
+	 * @return array{href: string, hash: string, path: string, verifiedFontFaces: list<array<string, mixed>>, typographyFonts?: list<string>}|null
 	 */
 	public function resolveForRender(Site $site): ?array
 	{
@@ -130,7 +132,7 @@ final class DesignTokenAssetCompiler implements ResetInterface
 	/**
 	 * Renders CSS string for a Site without writing to disk (used for previews).
 	 *
-	 * @return array{css: string, hash: string, verifiedFontFaces: list<array<string, mixed>>}
+	 * @return array{css: string, hash: string, verifiedFontFaces: list<array<string, mixed>>, typographyFonts: list<string>}
 	 */
 	public function renderCss(Site $site, ?ResolvedDesignTokens $resolved = null): array
 	{
@@ -150,10 +152,20 @@ final class DesignTokenAssetCompiler implements ResetInterface
 		$css = implode('', $chunks);
 		$this->assertSafeCssOutput($css);
 
+		$typographyFonts = [];
+		$typo = is_array($resolved->tokens['typography'] ?? null) ? $resolved->tokens['typography'] : [];
+		foreach (['font_sans', 'font_serif', 'font_mono'] as $fontKey) {
+			$val = $typo[$fontKey] ?? null;
+			if (is_array($val) && is_string($val[0] ?? null) && '' !== trim($val[0])) {
+				$typographyFonts[] = trim($val[0]);
+			}
+		}
+
 		return [
 			'css' => $css,
 			'hash' => substr(hash('sha256', $css), 0, 8),
 			'verifiedFontFaces' => $verifiedFonts,
+			'typographyFonts' => array_values(array_unique($typographyFonts)),
 		];
 	}
 
@@ -162,7 +174,7 @@ final class DesignTokenAssetCompiler implements ResetInterface
 	 * Returns null if the site has no active custom token sets (defaults only)
 	 * or if the output directory is not writable (fail-safe).
 	 *
-	 * @return array{href: string, hash: string, path: string, verifiedFontFaces: list<array<string, mixed>>}|null
+	 * @return array{href: string, hash: string, path: string, verifiedFontFaces: list<array<string, mixed>>, typographyFonts: list<string>}|null
 	 */
 	public function compileForSite(Site $site, bool $allowCleanup = true): ?array
 	{
@@ -200,6 +212,7 @@ final class DesignTokenAssetCompiler implements ResetInterface
 			'hash' => $rendered['hash'],
 			'path' => $targetPath,
 			'verifiedFontFaces' => $rendered['verifiedFontFaces'],
+			'typographyFonts' => $rendered['typographyFonts'],
 		];
 		$this->inRequestCache[$siteId] = $result;
 
@@ -246,6 +259,11 @@ final class DesignTokenAssetCompiler implements ResetInterface
 
 		$verified = [];
 		foreach ($fontFaces as $face) {
+			$familyName = (string) ($face['family'] ?? '');
+			if (null !== $this->fontCatalog && '' !== $familyName && $this->fontCatalog->managesFamily($familyName, $site)) {
+				// Delegated to iikiti-fonts for dynamic subsetting & preload emission.
+				continue;
+			}
 			$assetId = (int) ($face['assetId'] ?? 0);
 			$asset = $byId[$assetId] ?? null;
 			if (!$asset instanceof AbstractDigitalAsset) {
@@ -268,8 +286,9 @@ final class DesignTokenAssetCompiler implements ResetInterface
 	{
 		$dtGen = $this->cacheManager?->getGeneration(DesignTokenSet::class) ?? 0;
 		$sgGen = $this->cacheManager?->getGeneration(SiteGroup::class) ?? 0;
+		$fontVer = null !== $this->fontCatalog ? $this->fontCatalog->getCatalogVersion() : '0';
 
-		return sprintf('design_tokens.compiled.%d.%d.%d', $siteId, $dtGen, $sgGen);
+		return sprintf('design_tokens.compiled.%d.%d.%d.%s', $siteId, $dtGen, $sgGen, $fontVer);
 	}
 
 	private function atomicWrite(string $targetPath, string $css): bool

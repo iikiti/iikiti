@@ -14,6 +14,7 @@ use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\Object\SiteGroupRepository;
 use iikiti\CMS\Security\SiteAccessPolicy;
+use iikiti\CMS\Web\Font\SelfHostedFontCatalogInterface;
 use iikiti\Extension\DesignTokens\Admin\DesignTokensAdminExtension;
 use iikiti\Extension\DesignTokens\Entity\DesignTokenSet;
 use iikiti\Extension\DesignTokens\Model\DesignTokenDefaults;
@@ -55,6 +56,7 @@ final readonly class DesignTokensAdminController
 		private AuditRecorder $audit,
 		private Security $security,
 		private ?SiteAccessPolicy $siteAccessPolicy = null,
+		private ?SelfHostedFontCatalogInterface $fontCatalog = null,
 	) {
 	}
 
@@ -107,6 +109,9 @@ final readonly class DesignTokensAdminController
 			'contrast' => $contrast->toArray(),
 			'stylesheetHref' => $href,
 			'fontAssets' => $this->listAccessibleWoff2Assets($site),
+			'managedFonts' => null !== $this->fontCatalog ?
+				array_map(static fn ($f): array => $f->toArray(), $this->fontCatalog->listFamiliesForSite($site)) :
+				[],
 		]);
 	}
 

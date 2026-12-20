@@ -81,6 +81,9 @@ final readonly class DesignTokensPageRenderContributor implements PageRenderCont
 			htmlspecialchars($compiled['href'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
 		);
 
-		return new PageRenderContribution(headHtml: $headHtml);
+		return new PageRenderContribution(
+			headHtml: $headHtml,
+			templateVars: ['design_token_fonts' => $compiled['typographyFonts'] ?? []],
+		);
 	}
 }

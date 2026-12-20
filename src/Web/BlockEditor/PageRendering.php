@@ -52,6 +52,7 @@ final class PageRendering
 	/**
 	 * @param iterable<PageRenderContributorInterface>            $renderContributors
 	 * @param iterable<EditorSettingsContextContributorInterface> $settingsContributors
+	 * @param iterable<PagePostRenderContributorInterface>        $postRenderContributors
 	 */
 	public function __construct(
 		private readonly \iikiti\CMS\Web\Icon\IconFontAssets $iconFontAssets,
@@ -73,6 +74,8 @@ final class PageRendering
 		private readonly ?ReleasePreviewContext $releasePreview = null,
 		private readonly ?BlockSchemaRegistry $blockSchemas = null,
 		private readonly ?BlockStructuredDataCollector $blockStructuredData = null,
+		#[AutowireIterator('iikiti.cms.page_post_render_contributor')]
+		private readonly iterable $postRenderContributors = [],
 	) {
 	}
 
@@ -82,7 +85,9 @@ final class PageRendering
 		$template = $state['template'];
 		$renderContext = $state['render_context'];
 		$customCss = $state['custom_css'];
-		$layout = $this->baseLayout($request, $state);
+		$collected = $this->collectRenderContributions($request, $state);
+		$state = $collected['state'];
+		$layout = $this->baseLayout($request, $state, preCollected: $collected);
 		$composer = new HtmlFragmentComposer($layout);
 		$this->templateRenderer->renderIntoDocument(
 			$template,
@@ -102,6 +107,8 @@ final class PageRendering
 		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="icon-font"]', $iconFont);
 
 		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="custom-css"]', $this->customCssHtml($customCss, $state['editor_mode']));
+		$pageFonts = $this->runPostRenderContributors($request, $state, static fn (): string => $composer->render());
+		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="page-fonts"]', $pageFonts);
 		if (null !== $renderContext->renderCacheTags) {
 			$this->requestCacheTags?->merge($renderContext->renderCacheTags);
 		}
@@ -114,7 +121,9 @@ final class PageRendering
 		$object = 'template' === $preview->objectType || 'site_home' === $preview->objectType ? null : $preview->targetObject;
 		$home = 'site_home' === $preview->objectType;
 		$state = $this->prepareRenderState($request, $object, $home, preview: $preview);
-		$layout = $this->baseLayout($request, $state);
+		$collected = $this->collectRenderContributions($request, $state);
+		$state = $collected['state'];
+		$layout = $this->baseLayout($request, $state, preCollected: $collected);
 		$composer = new HtmlFragmentComposer($layout);
 		$this->templateRenderer->renderIntoDocument(
 			$state['template'],
@@ -126,6 +135,8 @@ final class PageRendering
 		);
 		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="icon-font"]', '');
 		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="custom-css"]', $this->customCssHtml($state['custom_css'], false));
+		$pageFonts = $this->runPostRenderContributors($request, $state, static fn (): string => $composer->render());
+		$composer->insertIntoPlaceholder('template[data-iikiti-fragment="page-fonts"]', $pageFonts);
 
 		return new DomHtmlResponse($composer->indexedDocument());
 	}
@@ -142,13 +153,17 @@ final class PageRendering
 			$state['region_trees'],
 			$state['resolution_context'],
 		);
+		$collected = $this->collectRenderContributions($request, $state);
+		$state = $collected['state'];
+		$pageFonts = $this->runPostRenderContributors($request, $state, null);
 		$html = $this->baseLayout($request, $state, [
 			'iikiti_use_fragment_composer' => false,
 			'iikiti_custom_css_placeholder' => true,
 			'iikiti_page_body' => $manifest['html'],
 			'iikiti_icon_font' => false,
 			'iikiti_icon_font_paths' => [],
-		]);
+			'iikiti_page_fonts' => $pageFonts,
+		], preCollected: $collected);
 
 		$result = [
 			'html' => $html,
@@ -203,6 +218,9 @@ final class PageRendering
 		$fontPaths = $this->iconFontAssets->shouldLink($state['can_edit']) ?
 			$this->iconFontAssets->getStylesheetPaths() :
 			[];
+		$collected = $this->collectRenderContributions($request, $state);
+		$state = $collected['state'];
+		$pageFonts = $this->runPostRenderContributors($request, $state, null);
 		// Render the layout skeleton directly with Twig instead of parsing and
 		// re-serializing a temporary HTMLDocument on the API side.
 		$html = $this->baseLayout($request, $state, [
@@ -211,7 +229,8 @@ final class PageRendering
 			'iikiti_page_body' => $manifest['html'],
 			'iikiti_icon_font' => [] !== $fontPaths,
 			'iikiti_icon_font_paths' => $fontPaths,
-		]);
+			'iikiti_page_fonts' => $pageFonts,
+		], preCollected: $collected);
 		if (null !== $state['render_context']->renderCacheTags) {
 			$this->requestCacheTags?->merge($state['render_context']->renderCacheTags);
 		}
@@ -616,12 +635,13 @@ final class PageRendering
 	}
 
 	/**
-	 * @param array<string,mixed> $state
-	 * @param array<string,mixed> $overrides
+	 * @param array<string,mixed>      $state
+	 * @param array<string,mixed>      $overrides
+	 * @param array<string,mixed>|null $preCollected
 	 */
-	private function baseLayout(Request $request, array $state, array $overrides = []): string
+	private function baseLayout(Request $request, array $state, array $overrides = [], ?array $preCollected = null): string
 	{
-		$run = fn (): string => $this->doBaseLayout($request, $state, $overrides);
+		$run = fn (): string => $this->doBaseLayout($request, $state, $overrides, $preCollected);
 
 		return null !== $this->timer ?
 			$this->timer->measure('iikiti.render.base_layout', $run, 'iikiti.render') :
@@ -629,16 +649,18 @@ final class PageRendering
 	}
 
 	/**
-	 * @param array<string,mixed> $state
-	 * @param array<string,mixed> $overrides
+	 * @param array<string,mixed>      $state
+	 * @param array<string,mixed>      $overrides
+	 * @param array<string,mixed>|null $preCollected
 	 */
-	private function doBaseLayout(Request $request, array $state, array $overrides = []): string
+	private function doBaseLayout(Request $request, array $state, array $overrides = [], ?array $preCollected = null): string
 	{
+		$collected = $preCollected ?? $this->collectRenderContributions($request, $state);
 		$config = $state['config'];
 		$previewContext = $state['preview_context'] ?? null;
 		$pageLocale = $this->publicLocale($request);
 		$context = [
-			'doc' => ['title' => $state['template']->getTitle() ?? 'iikiti'],
+			'doc' => ['title' => $collected['title'] ?? ($state['template']->getTitle() ?? 'iikiti')],
 			'iikiti_page_locale' => $pageLocale,
 			'iikiti_page_dir' => LocaleTag::tryFromString(str_replace('_', '-', $pageLocale))?->getTextDirection() ?? 'ltr',
 			'iikiti_page_body' => '',
@@ -655,8 +677,39 @@ final class PageRendering
 			'iikiti_icon_font_paths' => [],
 			'iikiti_scope_classes' => $state['scope_classes'],
 			'iikiti_custom_css' => '',
+			'iikiti_page_fonts' => '',
+			'iikiti_head_html' => $collected['headHtml'],
+			'iikiti_body_classes' => array_values(array_unique($collected['bodyClasses'])),
+			'iikiti_body_before' => $collected['bodyBefore'],
+			'iikiti_body_after' => $collected['bodyAfter'],
+			'iikiti_json_blocks' => $collected['jsonBlocks'],
 		];
 
+		return $this->twig->render('base/layout.twig', array_replace($context, $collected['extraTemplateVars'], $overrides));
+	}
+
+	/**
+	 * Collects `PageRenderContributorInterface` contributions once per render
+	 * and merges their `templateVars` into the returned `state` so post-render
+	 * contributors (e.g. `PageFontUsageAnalyzer`) see `design_token_fonts`.
+	 *
+	 * @param array<string,mixed> $state
+	 *
+	 * @return array{
+	 *   state: array<string,mixed>,
+	 *   title: ?string,
+	 *   headHtml: list<string>,
+	 *   bodyClasses: list<string>,
+	 *   bodyBefore: list<string>,
+	 *   bodyAfter: list<string>,
+	 *   jsonBlocks: array<string,string>,
+	 *   extraTemplateVars: array<string,mixed>
+	 * }
+	 */
+	private function collectRenderContributions(Request $request, array $state): array
+	{
+		$previewContext = $state['preview_context'] ?? null;
+		$title = null;
 		$headHtml = [];
 		$bodyClasses = [];
 		$bodyBefore = [];
@@ -667,7 +720,7 @@ final class PageRendering
 		$jsonBlocks = [];
 		$extraTemplateVars = [];
 		$contributorState = $state;
-		$runContributors = function () use ($request, $state, &$contributorState, &$context, &$headHtml, &$bodyClasses, &$bodyBefore, &$bodyAfter, &$jsonBlocks, &$extraTemplateVars): void {
+		$runContributors = function () use ($request, $state, &$contributorState, &$title, &$headHtml, &$bodyClasses, &$bodyBefore, &$bodyAfter, &$jsonBlocks, &$extraTemplateVars): void {
 			foreach ($this->renderContributors as $contributor) {
 				$contribution = $contributor->contribute(
 					$request,
@@ -681,7 +734,7 @@ final class PageRendering
 					continue;
 				}
 				if (null !== $contribution->title && '' !== trim($contribution->title)) {
-					$context['doc']['title'] = $contribution->title;
+					$title = $contribution->title;
 				}
 				array_push($headHtml, ...$contribution->headHtml);
 				array_push($bodyClasses, ...$contribution->bodyClasses);
@@ -710,13 +763,16 @@ final class PageRendering
 			$runContributors();
 		}
 
-		$context['iikiti_head_html'] = $headHtml;
-		$context['iikiti_body_classes'] = array_values(array_unique($bodyClasses));
-		$context['iikiti_body_before'] = $bodyBefore;
-		$context['iikiti_body_after'] = $bodyAfter;
-		$context['iikiti_json_blocks'] = $jsonBlocks;
-
-		return $this->twig->render('base/layout.twig', array_replace($context, $extraTemplateVars, $overrides));
+		return [
+			'state' => $contributorState,
+			'title' => $title,
+			'headHtml' => $headHtml,
+			'bodyClasses' => $bodyClasses,
+			'bodyBefore' => $bodyBefore,
+			'bodyAfter' => $bodyAfter,
+			'jsonBlocks' => $jsonBlocks,
+			'extraTemplateVars' => $extraTemplateVars,
+		];
 	}
 
 	private function publicLocale(Request $request): string
@@ -846,6 +902,48 @@ final class PageRendering
 	private function customCssStyleId(string $type, ?int $id): ?string
 	{
 		return null !== $id && $id > 0 ? 'iikiti-custom-css-preview-'.$type.'-'.$id : null;
+	}
+
+	/**
+	 * Runs post-render contributors (e.g. dynamic font stylesheets/preloads).
+	 * Serializes `$htmlProvider` lazily so pages with zero contributors pay no cost.
+	 *
+	 * @param array<string,mixed>      $state
+	 * @param (\Closure():string)|null $htmlProvider
+	 */
+	private function runPostRenderContributors(Request $request, array $state, ?\Closure $htmlProvider): string
+	{
+		$contributors = [];
+		foreach ($this->postRenderContributors as $contributor) {
+			$contributors[] = $contributor;
+		}
+		if ([] === $contributors) {
+			return '';
+		}
+
+		$run = static function () use ($contributors, $request, $state, $htmlProvider): string {
+			$chunks = [];
+			foreach ($contributors as $contributor) {
+				$chunk = $contributor->contributeAfterRender(
+					$request,
+					$state['site'],
+					$state['object'],
+					$state['template'],
+					(bool) $state['editor_mode'],
+					$state,
+					$htmlProvider,
+				);
+				if (null !== $chunk && '' !== trim($chunk)) {
+					$chunks[] = $chunk;
+				}
+			}
+
+			return implode("\n", $chunks);
+		};
+
+		return null !== $this->timer ?
+			$this->timer->measure('iikiti.render.post_contributors', $run, 'iikiti.render') :
+			$run();
 	}
 
 	private function renderPreviewBanner(PreviewRenderContext $preview): string

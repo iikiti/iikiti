@@ -1,10 +1,14 @@
 const KNOWN_PROPERTIES = new Set([
 	'display', 'flex-direction', 'justify-content', 'align-items', 'gap', 'row-gap', 'column-gap',
 	'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height', 'aspect-ratio',
-	'margin', 'padding', 'color', 'font-size', 'font-weight', 'line-height', 'text-align',
+	'margin', 'padding', 'color', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'text-align',
 	'background-color', 'border-width', 'border-style', 'border-color', 'border-radius', 'opacity',
 	'box-shadow', 'position', 'top', 'right', 'bottom', 'left', 'z-index', 'columns',
 ]);
+const GENERIC_FONT_FAMILIES = new Set([
+	'sans-serif', 'serif', 'monospace', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', '-apple-system', 'blinkmacsystemfont', 'cursive', 'fantasy',
+]);
+const FONT_STYLES = new Set(['normal', 'italic', 'oblique']);
 const UNITLESS_PROPERTIES = new Set(['opacity', 'font-weight', 'line-height', 'z-index']);
 const LENGTH_PROPERTIES = new Set([
 	'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height', 'margin', 'padding', 'gap',
@@ -22,6 +26,28 @@ function normalizeProperty(key, type) {
 	return kebabCase(key);
 }
 
+function normalizeFontFamily(value) {
+	if (!value || value.length > 256 || /[;{}<>\\"\u0000-\u001f\u007f]/.test(value)) return null;
+	if (/<\/style|\b(?:url|expression|attr)\s*\(/i.test(value)) return null;
+	if (/^var\(--iikiti-dt-font-(?:sans|serif|mono)\)$/.test(value)) return value;
+	const parts = value.split(',');
+	if (parts.length > 8) return null;
+	const normalized = [];
+	for (const rawPart of parts) {
+		const part = rawPart.trim();
+		if (!part) return null;
+		const quoted = part.startsWith("'") && part.endsWith("'") && part.length >= 2;
+		const name = quoted ? part.slice(1, -1) : part;
+		if (GENERIC_FONT_FAMILIES.has(name.toLowerCase())) {
+			normalized.push(name.toLowerCase());
+			continue;
+		}
+		if (!/^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$/.test(name)) return null;
+		normalized.push(quoted || name.includes(' ') ? `'${name}'` : name);
+	}
+	return normalized.length > 0 ? normalized.join(', ') : null;
+}
+
 function normalizeValue(property, value) {
 	if (typeof value === 'number') {
 		if (!Number.isFinite(value)) return null;
@@ -30,6 +56,11 @@ function normalizeValue(property, value) {
 	}
 	if (typeof value !== 'string') return null;
 	let normalized = value.trim();
+	if (property === 'font-family') return normalizeFontFamily(normalized);
+	if (property === 'font-style') {
+		const lower = normalized.toLowerCase();
+		return FONT_STYLES.has(lower) ? lower : null;
+	}
 	if (!normalized || /[;{}<>\\"'\u0000-\u001f\u007f]/.test(normalized)) return null;
 	if (/\b(?:url|expression|var|attr)\s*\(/i.test(normalized)) return null;
 	if (property === 'aspect-ratio') {

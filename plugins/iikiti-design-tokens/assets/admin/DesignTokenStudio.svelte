@@ -18,6 +18,7 @@
 	let presets = $state<any[]>([]);
 	let fontStackPresets = $state<Record<string, string>>({});
 	let fontAssets = $state<Array<{ id: number; title: string; publicToken: string }>>([]);
+	let managedFonts = $state<Array<{ id: number; slug: string; familyName: string; category: string; fallbackStack: string[]; cssStack: string }>>([]);
 	let stylesheetHref = $state<string | null>(null);
 	let defaults = $state<any>({});
 	let resolvedBaseline = $state<any>({});
@@ -106,8 +107,13 @@
 		const typo = { ...(defaults?.typography ?? {}), ...(tokens?.typography ?? {}) };
 		const sp = { ...(defaults?.spacing ?? {}), ...(tokens?.spacing ?? {}) };
 		const rad = { ...(defaults?.radii ?? {}), ...(tokens?.radii ?? {}) };
-		const fontSans =
-			typeof typo.font_sans === 'string' && fontStackPresets[typo.font_sans]
+		const fontSans = Array.isArray(typo.font_sans) && typo.font_sans.length > 0
+			? typo.font_sans
+					.map((f: unknown) => String(f ?? '').trim())
+					.filter(Boolean)
+					.map((f: string) => (f.includes(' ') ? `'${f.replace(/['"]/g, '')}'` : f))
+					.join(', ')
+			: typeof typo.font_sans === 'string' && fontStackPresets[typo.font_sans]
 				? fontStackPresets[typo.font_sans]
 				: 'system-ui, sans-serif';
 		return {
@@ -155,6 +161,7 @@
 			presets = Array.isArray(data.presets) ? data.presets : [];
 			siteGroups = Array.isArray(data.siteGroups) ? data.siteGroups : [];
 			fontAssets = Array.isArray(data.fontAssets) ? data.fontAssets : [];
+			managedFonts = Array.isArray(data.managedFonts) ? data.managedFonts : [];
 			stylesheetHref = data.stylesheetHref ?? null;
 			provenance = data.resolved?.provenance ?? {};
 
@@ -541,13 +548,35 @@
 								<label>
 									{fkey}
 									<select
-										value={typeof tokens.typography[fkey] === 'string' ? tokens.typography[fkey] : (defaults?.typography?.[fkey] ?? 'system-sans')}
+										value={Array.isArray(tokens.typography[fkey]) ? `managed:${tokens.typography[fkey][0] ?? ''}` : (typeof tokens.typography[fkey] === 'string' ? tokens.typography[fkey] : (defaults?.typography?.[fkey] ?? 'system-sans'))}
 										disabled={!canEditScope}
-										onchange={(e) => (tokens.typography = { ...tokens.typography, [fkey]: (e.currentTarget as HTMLSelectElement).value })}
+										onchange={(e) => {
+											const val = (e.currentTarget as HTMLSelectElement).value;
+											if (val.startsWith('managed:')) {
+												const famName = val.slice('managed:'.length);
+												const found = managedFonts.find((f) => f.familyName === famName);
+												const fallback = found?.fallbackStack?.length ? found.fallbackStack : [fkey === 'font_serif' ? 'serif' : fkey === 'font_mono' ? 'monospace' : 'sans-serif'];
+												tokens.typography = { ...tokens.typography, [fkey]: [famName, ...fallback] };
+											} else {
+												tokens.typography = { ...tokens.typography, [fkey]: val };
+											}
+										}}
 									>
-										{#each Object.keys(fontStackPresets) as presetKey}
-											<option value={presetKey}>{presetKey}</option>
-										{/each}
+										<optgroup label="System Font Stacks">
+											{#each Object.keys(fontStackPresets) as presetKey}
+												<option value={presetKey}>{presetKey}</option>
+											{/each}
+										</optgroup>
+										{#if managedFonts.length > 0}
+											<optgroup label="Self-Hosted Fonts (iikiti-fonts)">
+												{#each managedFonts as font}
+													<option value={`managed:${font.familyName}`}>{font.familyName} ({font.category})</option>
+												{/each}
+											</optgroup>
+										{/if}
+										{#if Array.isArray(tokens.typography[fkey]) && tokens.typography[fkey][0] && !managedFonts.some((f) => f.familyName === tokens.typography[fkey][0])}
+											<option value={`managed:${tokens.typography[fkey][0]}`}>{tokens.typography[fkey][0]} (unavailable)</option>
+										{/if}
 									</select>
 								</label>
 							{/each}
@@ -577,7 +606,8 @@
 							</label>
 						</div>
 
-						<h3>DAM Self-Hosted WOFF2 @font-face</h3>
+						<h3>Self-Hosted Fonts &amp; Legacy DAM WOFF2 @font-face</h3>
+						<p class="iikiti-dt-subtitle">Manage self-hosted WOFF2/TTF/OTF/ZIP fonts with automatic variant detection and subsetting in <a href="/admin#/fonts">Web Fonts</a>. Legacy DAM WOFF2 entries below remain supported when not managed by <code>iikiti-fonts</code>.</p>
 						{#if fontAssets.length === 0}
 							<p class="iikiti-dt-subtitle">Upload a public <code>.woff2</code> font asset in the Digital Asset Manager to enable self-hosted @font-face rules.</p>
 						{:else if canEditScope}
