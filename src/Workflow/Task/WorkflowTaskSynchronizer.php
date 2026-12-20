@@ -9,10 +9,12 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Role;
 use iikiti\CMS\Entity\Workflow\WorkflowInstance;
 use iikiti\CMS\Entity\Workflow\WorkflowTask;
+use iikiti\CMS\Workflow\Event\WorkflowTaskAssignedEvent;
 use iikiti\CMS\Workflow\Graph\WorkflowGraph;
 use iikiti\CMS\Workflow\Graph\WorkflowGraphCompiler;
 use iikiti\CMS\Workflow\Policy\WorkflowAccessPolicy;
 use iikiti\CMS\Workflow\Runtime\WorkflowTransitionResult;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 final class WorkflowTaskSynchronizer
 {
@@ -21,6 +23,7 @@ final class WorkflowTaskSynchronizer
 		private readonly WorkflowGraphCompiler $graphCompiler,
 		private readonly WorkflowTaskAssignmentRegistry $assignmentResolvers,
 		private readonly WorkflowAccessPolicy $accessPolicy,
+		private readonly ?EventDispatcherInterface $eventDispatcher = null,
 	) {
 	}
 
@@ -170,7 +173,7 @@ final class WorkflowTaskSynchronizer
 			// never trigger an ORM flush() exception that permanently closes the EntityManager.
 			$conn = $this->entityManager->getConnection();
 			$now = new \DateTimeImmutable()->format('Y-m-d H:i:s');
-			$conn->executeStatement(
+			$inserted = $conn->executeStatement(
 				"INSERT INTO workflow_tasks (instance_id, site_id, place_key, parent_place_key, source_key, token_index, assignee_user_id, assignee_role_id, claimed_by_user_id, status, label, lock_version, created_at, updated_at)
 				 VALUES (:instanceId, :siteId, :placeKey, :parentPlaceKey, :sourceKey, :tokenIndex, :assigneeUserId, NULL, NULL, 'open', :label, 1, :now, :now)
 				 ON CONFLICT (instance_id, source_key) WHERE source_key IS NOT NULL AND status IN ('open', 'claimed') DO NOTHING",
@@ -193,6 +196,10 @@ final class WorkflowTaskSynchronizer
 				'status' => ['open', 'claimed'],
 			]);
 			if ($synced instanceof WorkflowTask) {
+				if ($inserted > 0 && !str_starts_with($sourceKey, 'editorial_comment:')) {
+					$this->eventDispatcher?->dispatch(new WorkflowTaskAssignedEvent($synced, null, $instance->getDefinitionVersion()->getDefinition()->getKey()));
+				}
+
 				return $synced;
 			}
 		}
@@ -290,6 +297,8 @@ final class WorkflowTaskSynchronizer
 			$assignment->role,
 		);
 		$this->entityManager->persist($task);
+		$actorId = null !== $actor && null !== $actor->getId() ? (int) $actor->getId() : null;
+		$this->eventDispatcher?->dispatch(new WorkflowTaskAssignedEvent($task, $actorId, $instance->getDefinitionVersion()->getDefinition()->getKey()));
 
 		return $task;
 	}

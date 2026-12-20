@@ -7,11 +7,15 @@ namespace iikiti\CMS\Web\Delivery;
 use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
+use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\ReusableBlock;
+use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Repository\Object\ReusableBlockRepository;
 use iikiti\CMS\Web\BlockEditor\BlockType\BlockTypeRegistry;
 use iikiti\CMS\Web\BlockEditor\Query\QueryDefinition;
 use iikiti\CMS\Web\BlockEditor\Query\QueryExecutor;
+use iikiti\CMS\Web\DynamicVariable\DynamicVariableContext;
+use iikiti\CMS\Web\DynamicVariable\DynamicVariableResolver;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 
@@ -41,6 +45,7 @@ final readonly class DeliveryBlockTreeNormalizer
 		private ?ContentObjectAccessGuard $accessGuard = null,
 		private ?PublishedContentContext $publishedContext = null,
 		private ?RequestCacheTagCollector $cacheTags = null,
+		private ?DynamicVariableResolver $dynamicVariables = null,
 	) {
 	}
 
@@ -49,14 +54,22 @@ final readonly class DeliveryBlockTreeNormalizer
 	 *
 	 * @return array{blocks:list<array<string,mixed>>,assetIds:list<int>}
 	 */
-	public function normalize(array $nodes, ?string $locale = null, ?int $siteId = null, bool $useDrafts = false): array
-	{
+	public function normalize(
+		array $nodes,
+		?string $locale = null,
+		?int $siteId = null,
+		bool $useDrafts = false,
+		?Site $site = null,
+		?DbObject $sourceObject = null,
+		bool $preserveUserTokens = false,
+	): array {
 		$assetIds = [];
 		$nodeCount = 0;
 		$visitedComponents = [];
 		$visitedQueries = [];
 		$prefetched = $this->prefetchSyncedComponents($nodes, $siteId);
-		$blocks = $this->normalizeNodes($nodes, $locale, $siteId, $useDrafts, 0, $nodeCount, $assetIds, $visitedComponents, $visitedQueries, $prefetched);
+		$tokenContext = $this->warmDeliveryTokens($nodes, $prefetched, $site, $sourceObject, $locale, $preserveUserTokens, $useDrafts);
+		$blocks = $this->normalizeNodes($nodes, $locale, $siteId, $useDrafts, 0, $nodeCount, $assetIds, $visitedComponents, $visitedQueries, $prefetched, $tokenContext);
 
 		return [
 			'blocks' => $blocks,
@@ -72,8 +85,15 @@ final readonly class DeliveryBlockTreeNormalizer
 	 *
 	 * @return array{regions:array<string,list<array<string,mixed>>>,blocks:list<array<string,mixed>>,assetIds:list<int>}
 	 */
-	public function normalizeRegions(array $regionTree, ?string $locale = null, ?int $siteId = null, bool $useDrafts = false): array
-	{
+	public function normalizeRegions(
+		array $regionTree,
+		?string $locale = null,
+		?int $siteId = null,
+		bool $useDrafts = false,
+		?Site $site = null,
+		?DbObject $sourceObject = null,
+		bool $preserveUserTokens = false,
+	): array {
 		$assetIds = [];
 		$nodeCount = 0;
 		$visitedComponents = [];
@@ -91,6 +111,7 @@ final readonly class DeliveryBlockTreeNormalizer
 			}
 		}
 		$prefetched = $this->prefetchSyncedComponents($allNodes, $siteId);
+		$tokenContext = $this->warmDeliveryTokens($allNodes, $prefetched, $site, $sourceObject, $locale, $preserveUserTokens, $useDrafts);
 
 		foreach ($regionTree as $regionName => $regionNodes) {
 			if (!is_array($regionNodes)) {
@@ -98,7 +119,7 @@ final readonly class DeliveryBlockTreeNormalizer
 			}
 			/** @var list<array<string,mixed>> $list */
 			$list = array_values(array_filter($regionNodes, 'is_array'));
-			$normalized = $this->normalizeNodes($list, $locale, $siteId, $useDrafts, 0, $nodeCount, $assetIds, $visitedComponents, $visitedQueries, $prefetched);
+			$normalized = $this->normalizeNodes($list, $locale, $siteId, $useDrafts, 0, $nodeCount, $assetIds, $visitedComponents, $visitedQueries, $prefetched, $tokenContext);
 			$regions[$regionName] = $normalized;
 			foreach ($normalized as $block) {
 				$flatBlocks[] = $block;
@@ -132,6 +153,7 @@ final readonly class DeliveryBlockTreeNormalizer
 		array &$visitedComponents,
 		array &$visitedQueries,
 		array $prefetchedComponents = [],
+		?DynamicVariableContext $tokenContext = null,
 	): array {
 		if ($depth >= self::MAX_DEPTH) {
 			return [];
@@ -152,6 +174,9 @@ final readonly class DeliveryBlockTreeNormalizer
 				$node['content'] :
 				(is_array($node['props'] ?? null) ? $node['props'] : []);
 			$props = $this->normalizeProps($type, $rawProps, $locale, $assetIds);
+			if (null !== $tokenContext && null !== $this->dynamicVariables) {
+				$props = $this->resolveTokensInProps($props, $type, $tokenContext);
+			}
 
 			$clean = [
 				'id' => is_string($node['id'] ?? null) ? $node['id'] : null,
@@ -204,6 +229,7 @@ final readonly class DeliveryBlockTreeNormalizer
 							$visitedComponents,
 							$visitedQueries,
 							$prefetchedComponents,
+							$tokenContext,
 						);
 						unset($visitedComponents[$componentId]);
 					}
@@ -224,6 +250,7 @@ final readonly class DeliveryBlockTreeNormalizer
 					$visitedComponents,
 					$visitedQueries,
 					$prefetchedComponents,
+					null, // Do not wipe item-scoped `{{entry.*}}` tokens on query child templates.
 				);
 				$queryKey = is_string($node['id'] ?? null) && '' !== $node['id'] ? $node['id'] : 'q:'.$depth.':'.$nodeCount;
 				if (null !== $this->queryExecutor && !isset($visitedQueries[$queryKey])) {
@@ -245,6 +272,7 @@ final readonly class DeliveryBlockTreeNormalizer
 					$visitedComponents,
 					$visitedQueries,
 					$prefetchedComponents,
+					$tokenContext,
 				);
 			}
 
@@ -573,5 +601,86 @@ final readonly class DeliveryBlockTreeNormalizer
 				$this->extractAssetIds($item, $assetIds, $depth + 1);
 			}
 		}
+	}
+
+	/**
+	 * @param list<array<string,mixed>> $nodes
+	 * @param array<int,ReusableBlock>  $prefetchedComponents
+	 */
+	private function warmDeliveryTokens(
+		array $nodes,
+		array $prefetchedComponents,
+		?Site $site,
+		?DbObject $sourceObject,
+		?string $locale,
+		bool $preserveUserTokens,
+		bool $useDrafts = false,
+	): ?DynamicVariableContext {
+		if (null === $this->dynamicVariables || null === $site) {
+			return null;
+		}
+
+		$allNodes = $nodes;
+		foreach ($prefetchedComponents as $component) {
+			if (!$component->isSynced() || !$this->isComponentVisible($component, $useDrafts)) {
+				continue;
+			}
+			$rawTree = ($useDrafts ? $component->getBlocksDraft() : $component->getBlocks()) ?? [];
+			foreach ($rawTree as $regionList) {
+				foreach ($regionList as $compNode) {
+					$allNodes[] = $compNode;
+				}
+			}
+		}
+
+		$context = new DynamicVariableContext(
+			site: $site,
+			object: $sourceObject,
+			item: null,
+			user: null,
+			now: $this->publishedContext?->getAsOf(),
+			publishScope: $this->publishedContext?->getMode(),
+			locale: $locale,
+			deliveryMode: true,
+			editorMode: false,
+			preserveUserTokens: $preserveUserTokens,
+		);
+
+		$this->dynamicVariables->warmForTree($allNodes, $site, $context, null, $this->cacheTags);
+
+		return $context;
+	}
+
+	/**
+	 * @param array<string,mixed> $props
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function resolveTokensInProps(array $props, string $blockType, DynamicVariableContext $context): array
+	{
+		if (null === $this->dynamicVariables) {
+			return $props;
+		}
+
+		$isHtmlBlock = in_array($blockType, ['text', 'richtext', 'inline_text'], true);
+		foreach ($props as $key => $value) {
+			$keyStr = strtolower($key);
+			if (is_string($value)) {
+				if (!str_contains($value, '{{') && !str_contains($value, '<iikiti-token')) {
+					continue;
+				}
+				if (in_array($keyStr, ['url', 'href', 'src'], true)) {
+					$props[$key] = $this->dynamicVariables->resolveUrl($value, $context->site, $context, null, $this->cacheTags);
+				} elseif (in_array($keyStr, ['html', 'richtext'], true) || ($isHtmlBlock && in_array($keyStr, ['text', 'content'], true))) {
+					$props[$key] = $this->dynamicVariables->resolveText($value, $context->site, allowHtml: true, editorMode: false, context: $context, requestCacheTags: $this->cacheTags);
+				} else {
+					$props[$key] = $this->dynamicVariables->resolveText($value, $context->site, allowHtml: false, editorMode: false, context: $context, requestCacheTags: $this->cacheTags);
+				}
+			} elseif (is_array($value)) {
+				$props[$key] = $this->resolveTokensInProps($value, $blockType, $context);
+			}
+		}
+
+		return $props;
 	}
 }

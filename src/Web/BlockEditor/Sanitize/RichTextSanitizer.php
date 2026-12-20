@@ -6,6 +6,7 @@ namespace iikiti\CMS\Web\BlockEditor\Sanitize;
 
 use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Value\LocaleTag;
+use iikiti\CMS\Web\DynamicVariable\DynamicVariableResolver;
 
 /**
  * Strict server-side HTML5 rich-text sanitizer built on `\DOMDocument`.
@@ -40,6 +41,7 @@ final class RichTextSanitizer
 		'a' => true,
 		'span' => true,
 		'hr' => true,
+		'iikiti-token' => true,
 	];
 
 	/** @var array<string, true> */
@@ -117,6 +119,18 @@ final class RichTextSanitizer
 				continue;
 			}
 
+			if ('iikiti-token' === $tag) {
+				$this->sanitizeAttributes($child, $tag);
+				// Always strip children of <iikiti-token> so it remains an atomic void-like token element.
+				while ($child->firstChild instanceof \Dom\Node) {
+					$child->removeChild($child->firstChild);
+				}
+				if (!$child->hasAttribute('data-token')) {
+					$parent->removeChild($child);
+				}
+				continue;
+			}
+
 			$this->sanitizeAttributes($child, $tag);
 			$this->sanitizeChildren($child);
 		}
@@ -153,6 +167,18 @@ final class RichTextSanitizer
 				}
 				if (null !== $tagObj) {
 					$allowed['lang'] = $tagObj->getTag();
+				}
+			}
+		} elseif ('iikiti-token' === $tag) {
+			$token = trim($element->getAttribute('data-token') ?? '');
+			if ('' !== $token && 1 === preg_match(DynamicVariableResolver::TOKEN_BODY_PATTERN, $token)) {
+				$allowed['data-token'] = $token;
+				$format = trim($element->getAttribute('data-format') ?? '');
+				if ('' !== $format && 1 === preg_match(DynamicVariableResolver::FORMAT_PATTERN, $format)) {
+					$allowed['data-format'] = $format;
+				}
+				if ($element->hasAttribute('data-fallback')) {
+					$allowed['data-fallback'] = $element->getAttribute('data-fallback') ?? '';
 				}
 			}
 		}

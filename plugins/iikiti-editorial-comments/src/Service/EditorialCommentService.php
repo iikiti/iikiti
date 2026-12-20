@@ -13,6 +13,9 @@ use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Mail\DeliveryMode;
 use iikiti\CMS\Mail\EmailSenderInterface;
 use iikiti\CMS\Mail\OutboundEmail;
+use iikiti\CMS\Notification\NotificationDispatcher;
+use iikiti\CMS\Notification\NotificationMessage;
+use iikiti\CMS\Notification\NotificationSeverity;
 use iikiti\CMS\Repository\Object\UserRepository;
 use iikiti\Extension\EditorialComments\Entity\EditorialComment;
 use iikiti\Extension\EditorialComments\Entity\EditorialCommentMention;
@@ -40,6 +43,7 @@ final readonly class EditorialCommentService
 		private ?AuditRecorder $auditRecorder = null,
 		private ?Connection $connection = null,
 		private ?DatabaseTableNameResolver $tableNames = null,
+		private ?NotificationDispatcher $notificationDispatcher = null,
 	) {
 	}
 
@@ -154,7 +158,7 @@ final readonly class EditorialCommentService
 
 		$mentions = $this->persistMentions($comment, $thread, $siteId, $mentionedUsers);
 		$this->taskBridge->syncMentionsForThread($thread, $mentions, $actor, $site);
-		$this->notifyMentionedUsers($site, $actor, $thread, $cleanBody, $mentionedUsers, $mentions, EditorialCommentsEmailSenderProvider::MENTION);
+		$this->notifyMentionedUsers($site, $actor, $thread, $cleanBody, $mentionedUsers, $mentions, EditorialCommentsEmailSenderProvider::MENTION, $comment->getId());
 		$this->entityManager->flush();
 
 		$this->auditRecorder?->record(
@@ -201,19 +205,37 @@ final readonly class EditorialCommentService
 
 		$mentions = $this->persistMentions($comment, $thread, $siteId, $mentionedUsers);
 		$this->taskBridge->syncMentionsForThread($thread, $mentions, $actor, $site);
-		$this->notifyMentionedUsers($site, $actor, $thread, $cleanBody, $mentionedUsers, $mentions, EditorialCommentsEmailSenderProvider::MENTION);
+		$commentId = $comment->getId();
+		$this->notifyMentionedUsers($site, $actor, $thread, $cleanBody, $mentionedUsers, $mentions, EditorialCommentsEmailSenderProvider::MENTION, $commentId);
 
-		// Also notify the thread creator on reply if enabled, active, and not already mentioned.
+		// Also notify the thread creator on reply if active and not already mentioned.
 		$creatorId = $thread->getCreatedByUserId();
 		if (
 			null !== $creatorId &&
 			$creatorId !== $actorId &&
-			!in_array($creatorId, $mentionedIds, true) &&
-			$this->settings->forSite($site)['notify_mentions_email']
+			!in_array($creatorId, $mentionedIds, true)
 		) {
 			$creator = $this->entityManager->find(User::class, $creatorId);
 			if ($creator instanceof User && $this->accessPolicy->isMentionableEditorialUser($creator, $site)) {
-				$this->sendEmail($site, $actor, $thread, $cleanBody, $creator, EditorialCommentsEmailSenderProvider::REPLY);
+				if (null !== $this->notificationDispatcher) {
+					$anchorLabel = $thread->getBlockLabelSnapshot() ?? sprintf('%s #%d', $thread->getContextType(), $thread->getContextId());
+					$excerpt = mb_strlen($cleanBody) > 280 ? mb_substr($cleanBody, 0, 277).'...' : $cleanBody;
+					$this->notificationDispatcher->dispatch(new NotificationMessage(
+						category: 'editorial.reply',
+						title: sprintf('%s replied on %s', $this->displayName($actor), $anchorLabel),
+						body: $excerpt,
+						recipientUserIds: [$creatorId],
+						siteId: $siteId,
+						severity: NotificationSeverity::Info,
+						actionUrl: '/admin/#/content/pages',
+						entityType: 'editorial_comment_thread',
+						entityId: $thread->getId(),
+						actorUserId: $actorId > 0 ? $actorId : null,
+						dedupeKey: null !== $commentId ? 'editorial_reply_'.$commentId : null,
+					));
+				} elseif ($this->settings->forSite($site)['notify_mentions_email']) {
+					$this->sendEmail($site, $actor, $thread, $cleanBody, $creator, EditorialCommentsEmailSenderProvider::REPLY);
+				}
 			}
 		}
 
@@ -596,8 +618,12 @@ final readonly class EditorialCommentService
 		array $mentionedUsers,
 		array $mentions,
 		string $senderKey,
+		?int $commentId = null,
 	): void {
-		if ([] === $mentionedUsers || !$this->settings->forSite($site)['notify_mentions_email']) {
+		if ([] === $mentionedUsers) {
+			return;
+		}
+		if (null === $this->notificationDispatcher && !$this->settings->forSite($site)['notify_mentions_email']) {
 			return;
 		}
 		$actorId = (int) ($actor->getId() ?? 0);
@@ -605,6 +631,48 @@ final readonly class EditorialCommentService
 		foreach ($mentions as $mention) {
 			$mentionsByUserId[$mention->getMentionedUserId()] = $mention;
 		}
+		$siteId = (int) ($site->getId() ?? 0);
+		$category = EditorialCommentsEmailSenderProvider::REPLY === $senderKey ? 'editorial.reply' : 'editorial.mention';
+		$excerpt = mb_strlen($body) > 280 ? mb_substr($body, 0, 277).'...' : $body;
+		$anchorLabel = $thread->getBlockLabelSnapshot() ?? sprintf('%s #%d', $thread->getContextType(), $thread->getContextId());
+		$authorName = $this->displayName($actor);
+
+		if (null !== $this->notificationDispatcher) {
+			$recipientIds = [];
+			foreach ($mentionedUsers as $user) {
+				$userId = (int) ($user->getId() ?? 0);
+				if ($userId <= 0 || $userId === $actorId) {
+					continue;
+				}
+				$mention = $mentionsByUserId[$userId] ?? null;
+				if (null !== $mention && null !== $mention->getNotifiedAt()) {
+					continue;
+				}
+				$recipientIds[] = $userId;
+				$mention?->markNotified();
+			}
+			if ([] !== $recipientIds) {
+				$title = 'editorial.reply' === $category ?
+					sprintf('%s replied on %s', $authorName, $anchorLabel) :
+					sprintf('%s mentioned you on %s', $authorName, $anchorLabel);
+				$this->notificationDispatcher->dispatch(new NotificationMessage(
+					category: $category,
+					title: $title,
+					body: $excerpt,
+					recipientUserIds: $recipientIds,
+					siteId: $siteId,
+					severity: NotificationSeverity::Info,
+					entityType: 'editorial_comment_thread',
+					entityId: $thread->getId(),
+					actorUserId: $actorId > 0 ? $actorId : null,
+					actionUrl: '/admin/#/content/pages',
+					dedupeKey: null !== $commentId ? 'editorial_mention_'.$commentId : 'editorial_thread_'.($thread->getId() ?? 0).'_'.substr(hash('xxh64', $body), 0, 12),
+				));
+			}
+
+			return;
+		}
+
 		foreach ($mentionedUsers as $user) {
 			$userId = (int) ($user->getId() ?? 0);
 			if ($userId <= 0 || $userId === $actorId) {

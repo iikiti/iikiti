@@ -10,6 +10,8 @@ use iikiti\CMS\Message\EnsureObjectPartitions;
 use iikiti\CMS\Message\ProcessScheduledContent;
 use iikiti\CMS\Message\ProcessScheduledReleases;
 use iikiti\CMS\Message\RunDueBatchSchedules;
+use iikiti\CMS\Notification\Message\ProcessNotificationDigestsMessage;
+use iikiti\CMS\Notification\Message\PruneNotificationsMessage;
 use iikiti\CMS\Scheduler\DefaultScheduleProvider;
 use iikiti\CMS\Scheduler\SchedulerAdapterInterface;
 use iikiti\CMS\Scheduler\SchedulerAdapterRegistry;
@@ -25,7 +27,7 @@ final class DefaultScheduleProviderTest extends TestCase
 		$provider = new DefaultScheduleProvider($registry);
 
 		$recurring = $provider->getSchedule()->getRecurringMessages();
-		self::assertCount(5, $recurring);
+		self::assertCount(7, $recurring);
 
 		$now = new \DateTimeImmutable();
 		$messageClasses = array_map(
@@ -41,7 +43,9 @@ final class DefaultScheduleProviderTest extends TestCase
 			ProcessScheduledContent::class,
 			ProcessScheduledReleases::class,
 			CheckExpiringDigitalAssets::class,
+			ProcessNotificationDigestsMessage::class,
 			EnsureObjectPartitions::class,
+			PruneNotificationsMessage::class,
 		], $messageClasses);
 	}
 

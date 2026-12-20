@@ -297,6 +297,24 @@ final readonly class CorePipelineActionProvider implements PipelineActionProvide
 				outboundChannelType: 'email',
 			),
 			new PipelineActionDescriptor(
+				key: 'core.action.send_in_app_notification',
+				label: 'Send In-App Notification',
+				kind: PipelineNodeKind::ACTION,
+				group: 'Communications',
+				description: 'Routes an in-app notification through NotificationDispatcher respecting user preferences.',
+				executionModes: self::SERVER_MODES,
+				inputSockets: [
+					new PipelineSocketDefinition('title', 'Title', 'input', 'core.string'),
+					new PipelineSocketDefinition('body', 'Body', 'input', 'core.string'),
+					new PipelineSocketDefinition('actionUrl', 'Action URL', 'input', 'core.url', accepts: ['core.string']),
+					new PipelineSocketDefinition('recipientUserIds', 'Recipient User IDs', 'input', 'core.list'),
+					new PipelineSocketDefinition('recipientRoleKeys', 'Recipient Role Keys', 'input', 'core.list'),
+				],
+				outputSockets: [
+					new PipelineSocketDefinition('createdCount', 'Created Count', 'output', 'core.number', maxConnections: null),
+				],
+			),
+			new PipelineActionDescriptor(
 				key: 'core.action.audit_log',
 				label: 'Record Audit Log',
 				kind: PipelineNodeKind::ACTION,
@@ -341,7 +359,7 @@ final readonly class CorePipelineActionProvider implements PipelineActionProvide
 			'core.condition.if', 'core.condition.switch', 'core.condition.gate', 'core.flow.stop' => $this->conditionHandler,
 			'core.flow.split', 'core.flow.combine', 'core.merge.join' => $this->flowControlHandler,
 			'core.transform.map_fields', 'core.transform.redact', 'core.transform.json_parse', 'core.transform.json_stringify' => $this->transformHandler,
-			'core.condition.consent_check', 'core.action.send_email', 'core.action.audit_log', 'core.action.http_request' => $this->coreActionHandler,
+			'core.condition.consent_check', 'core.action.send_email', 'core.action.send_in_app_notification', 'core.action.audit_log', 'core.action.http_request' => $this->coreActionHandler,
 			default => null,
 		};
 	}

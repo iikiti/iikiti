@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
+	import NotificationBell from './NotificationBell.svelte';
 	import TourPopover from './TourPopover.svelte';
 	import type { MenuItem } from '$types';
 
@@ -9,13 +10,14 @@
 		api: any;
 		debug?: boolean;
 		currentPath?: string;
+		screenTitle?: string;
 		currentUser?: string;
 		logoutCsrfToken?: string;
 		onNavigate?: (path: string) => void;
 		children?: Snippet;
 	}
 
-	let { menu, api, debug = false, currentPath = '/', currentUser = '', logoutCsrfToken = '', onNavigate, children }: Props = $props();
+	let { menu, api, debug = false, currentPath = '/', screenTitle = '', currentUser = '', logoutCsrfToken = '', onNavigate, children }: Props = $props();
 
 	let dark = $state(false);
 	let userMenuOpen = $state(false);
@@ -146,13 +148,14 @@
 					<Icon name="menu" size={18} />
 				</button>
 				<h1 class="text-lg font-semibold text-text">
-					{findMenuItem(menu, currentPath)?.label ?? 'Dashboard'}
+					{findMenuItem(menu, currentPath)?.label ?? (screenTitle || 'Dashboard')}
 				</h1>
 			</div>
 			<div class="flex items-center gap-2">
 				{#if debug}
 					<span class="admin-badge admin-badge-system">DEBUG MODE</span>
 				{/if}
+				<NotificationBell {api} {onNavigate} />
 				<button
 					type="button"
 					class="admin-btn admin-btn-ghost admin-btn-icon"

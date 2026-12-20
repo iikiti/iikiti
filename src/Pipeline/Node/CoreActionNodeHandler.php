@@ -9,6 +9,9 @@ use iikiti\CMS\Consent\ConsentGateInterface;
 use iikiti\CMS\Mail\DeliveryMode;
 use iikiti\CMS\Mail\EmailSenderInterface;
 use iikiti\CMS\Mail\OutboundEmail;
+use iikiti\CMS\Notification\NotificationDispatcher;
+use iikiti\CMS\Notification\NotificationMessage;
+use iikiti\CMS\Notification\NotificationSeverity;
 use iikiti\CMS\Pipeline\Contract\PipelineActionHandlerInterface;
 use iikiti\CMS\Pipeline\Model\PipelineNodeContext;
 use iikiti\CMS\Pipeline\Model\PipelineNodeResult;
@@ -35,6 +38,7 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 		private HttpClientInterface $httpClient,
 		private RequestStack $requestStack,
 		private PublicHttpUrlValidator $urlValidator = new PublicHttpUrlValidator(),
+		private ?NotificationDispatcher $notificationDispatcher = null,
 	) {
 	}
 
@@ -43,6 +47,7 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 		return match ($context->nodeKey) {
 			'core.condition.consent_check' => $this->handleConsentCheck($context),
 			'core.action.send_email' => $this->handleSendEmail($context),
+			'core.action.send_in_app_notification' => $this->handleSendInAppNotification($context),
 			'core.action.audit_log' => $this->handleAuditLog($context),
 			'core.action.http_request' => $this->handleHttpRequest($context),
 			default => PipelineNodeResult::throwError('unknown_core_action', sprintf('Unknown core action "%s".', $context->nodeKey)),
@@ -256,5 +261,66 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 		}
 
 		return true;
+	}
+
+	private function handleSendInAppNotification(PipelineNodeContext $context): PipelineNodeResult
+	{
+		if (null === $this->notificationDispatcher) {
+			return PipelineNodeResult::continue(outputs: ['createdCount' => 0]);
+		}
+
+		// Prevent recursive notification_created -> send_in_app_notification loops.
+		if ('core.trigger.notification_created' === ($context->inputs['_triggerKey'] ?? $context->config['_triggerKey'] ?? null)) {
+			return PipelineNodeResult::continue(outputs: ['createdCount' => 0]);
+		}
+
+		$title = is_string($context->inputs['title'] ?? null) ? trim($context->inputs['title']) : (is_string($context->config['title'] ?? null) ? trim($context->config['title']) : '');
+		$body = is_string($context->inputs['body'] ?? null) ? trim($context->inputs['body']) : (is_string($context->config['body'] ?? null) ? trim($context->config['body']) : '');
+		if ('' === $title) {
+			return PipelineNodeResult::throwError('missing_notification_title', 'Pipeline notification action requires a non-empty title.');
+		}
+
+		$rawUserIds = $context->inputs['recipientUserIds'] ?? $context->config['recipientUserIds'] ?? [];
+		$userIds = [];
+		if (is_array($rawUserIds)) {
+			foreach ($rawUserIds as $id) {
+				if (is_numeric($id) && (int) $id > 0) {
+					$userIds[] = (int) $id;
+					if (count($userIds) >= self::MAX_EMAIL_RECIPIENTS) {
+						break;
+					}
+				}
+			}
+		}
+
+		$rawRoles = $context->inputs['recipientRoleKeys'] ?? $context->config['recipientRoleKeys'] ?? [];
+		$roleKeys = [];
+		if (is_array($rawRoles)) {
+			foreach ($rawRoles as $role) {
+				if (is_string($role) && '' !== trim($role)) {
+					$roleKeys[] = trim($role);
+					if (count($roleKeys) >= 10) {
+						break;
+					}
+				}
+			}
+		}
+
+		$actionUrl = is_string($context->inputs['actionUrl'] ?? null) ?
+			trim($context->inputs['actionUrl']) :
+			(is_string($context->config['actionUrl'] ?? null) ? trim($context->config['actionUrl']) : null);
+
+		$created = $this->notificationDispatcher->dispatch(new NotificationMessage(
+			category: 'pipeline.alert',
+			title: $title,
+			body: $body,
+			recipientUserIds: array_values(array_unique($userIds)),
+			recipientRoleKeys: array_values(array_unique($roleKeys)),
+			siteId: $context->siteId,
+			severity: NotificationSeverity::Info,
+			actionUrl: '' !== (string) $actionUrl ? $actionUrl : null,
+		));
+
+		return PipelineNodeResult::continue(outputs: ['createdCount' => count($created)]);
 	}
 }

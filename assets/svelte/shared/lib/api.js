@@ -65,6 +65,49 @@ export class ApiClient {
 		window.location.assign(target.href);
 	}
 
+	/**
+	 * Performs an authenticated request and returns `{ status, headers, data }`,
+	 * supporting conditional `If-None-Match` / `304 Not Modified` responses.
+	 *
+	 * @param {string} path
+	 * @param {RequestInit & { siteHostOverride?: string|null }} [options]
+	 * @returns {Promise<{ status: number, ok: boolean, headers: Headers, data: any }>}
+	 */
+	async requestWithResponse(path, options = {}) {
+		const { siteHostOverride = null, headers: extraHeaders = {}, ...fetchOptions } = options;
+		const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+		const url = `${this.baseUrl}${normalizedPath}`;
+		const headers = {
+			...this.getHeaders(fetchOptions.body ?? null, siteHostOverride),
+			...extraHeaders,
+		};
+
+		const response = await fetch(url, {
+			...fetchOptions,
+			headers,
+		});
+
+		if (response.status === 304) {
+			return { status: 304, ok: true, headers: response.headers, data: null };
+		}
+
+		let data = null;
+		const contentType = response.headers.get('content-type') || '';
+		if (contentType.includes('json')) {
+			try {
+				data = await response.json();
+			} catch {
+				data = null;
+			}
+		}
+
+		if (response.status === 403 && (data?.code === 'reauthentication_required' || data?.error === 'reauthentication_required')) {
+			this.handleReauthenticationRequired(data);
+		}
+
+		return { status: response.status, ok: response.ok, headers: response.headers, data };
+	}
+
 	async request(path, options = {}) {
 		const normalizedPath = typeof path === 'string' && this.baseUrl && path.startsWith(`${this.baseUrl}/`)
 			? path.slice(this.baseUrl.length)

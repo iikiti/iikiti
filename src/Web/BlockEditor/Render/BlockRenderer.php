@@ -6,8 +6,11 @@ namespace iikiti\CMS\Web\BlockEditor\Render;
 
 use iikiti\CMS\Cache\Tag\CacheTag;
 use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
+use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\MfaAuthenticationGate;
 use iikiti\CMS\Web\BlockEditor\BlockType\BlockType;
 use iikiti\CMS\Web\BlockEditor\BlockType\BlockTypeRegistry;
 use iikiti\CMS\Web\BlockEditor\CustomCssCompilerInterface;
@@ -19,8 +22,10 @@ use iikiti\CMS\Web\BlockEditor\ResponsiveBreakpoints;
 use iikiti\CMS\Web\BlockEditor\Reusable\SyncedComponentResolver;
 use iikiti\CMS\Web\BlockEditor\Sanitize\RichTextSanitizer;
 use iikiti\CMS\Web\BlockEditor\Schema\BlockSchemaRegistry;
+use iikiti\CMS\Web\DynamicVariable\DynamicVariableContext;
 use iikiti\CMS\Web\DynamicVariable\DynamicVariableResolver;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Twig\Environment;
 
 /**
@@ -88,6 +93,9 @@ final class BlockRenderer
 		private readonly ?BlockSchemaRegistry $blockSchemas = null,
 		#[AutowireIterator('iikiti.cms.block_child_gate')]
 		iterable $childGates = [],
+		private readonly ?TokenStorageInterface $tokenStorage = null,
+		private readonly ?MfaAuthenticationGate $mfaGate = null,
+		private readonly ?PublishedContentContext $publishedContext = null,
 	) {
 		$this->childGates = is_array($childGates) ? array_values($childGates) : iterator_to_array($childGates, false);
 		$this->fragmentPlanner = $fragmentPlanner ?? new WidgetFragmentPlanner($registry, random_bytes(32), $this->childGates);
@@ -193,6 +201,7 @@ final class BlockRenderer
 	{
 		$rules = ['responsive' => [], 'customCss' => [], 'syncedExpansions' => 0];
 		$context = $this->prefetchAssetsForNodes([$node], $context);
+		$this->warmDynamicVariables([$node], $context);
 
 		$html = $this->renderNodeWithRules($node, $context, $rules);
 
@@ -208,6 +217,7 @@ final class BlockRenderer
 
 		$rules = ['responsive' => [], 'customCss' => [], 'syncedExpansions' => 0];
 		$context = $this->prefetchAssetsForNodes([$node], $context);
+		$this->warmDynamicVariables([$node], $context);
 		$html = $this->renderNodeWithRules($node, $context, $rules, $fragmentPlan, $path, $path);
 
 		return $html.$this->responsiveStylesheet($rules['responsive']).$this->customCssStylesheet($rules['customCss'], $context);
@@ -552,10 +562,21 @@ final class BlockRenderer
 				$allNodes[] = $child;
 			}
 		}
-		foreach ($this->dynamicVariables->warmForTree($allNodes, $context->site) as $tag) {
-			$context->renderCacheTags?->add($tag);
-			$this->requestCacheTags?->add($tag);
+		foreach ($context->prefetchedSyncedComponents as $component) {
+			if (null !== $component) {
+				foreach ($component['nodes'] as $componentNode) {
+					$allNodes[] = $componentNode;
+				}
+			}
 		}
+		$dynCtx = $this->buildDynamicVariableContext($context);
+		$this->dynamicVariables->warmForTree(
+			$allNodes,
+			$context->site,
+			$dynCtx,
+			$context->renderCacheTags,
+			$this->requestCacheTags,
+		);
 	}
 
 	/**
@@ -568,22 +589,62 @@ final class BlockRenderer
 		if (null === $this->dynamicVariables) {
 			return $content;
 		}
+		$dynCtx = null;
 		foreach ($blockType->contentFields as $field) {
 			$key = is_string($field['key'] ?? null) ? $field['key'] : '';
 			$fieldType = is_string($field['type'] ?? null) ? $field['type'] : '';
-			if ('' === $key || !is_string($content[$key] ?? null) || !str_contains($content[$key], '{{')) {
+			if ('' === $key || !is_string($content[$key] ?? null)) {
 				continue;
 			}
+			$rawValue = $content[$key];
+			if (!str_contains($rawValue, '{{') && !str_contains($rawValue, '<iikiti-token')) {
+				continue;
+			}
+			$dynCtx ??= $this->buildDynamicVariableContext($context);
 			if ('richtext' === $fieldType) {
-				$content[$key] = $this->dynamicVariables->resolveText($content[$key], $context->site, allowHtml: true, editorMode: false);
+				$content[$key] = $this->dynamicVariables->resolveText($rawValue, $context->site, allowHtml: true, editorMode: false, context: $dynCtx, renderCacheTags: $context->renderCacheTags, requestCacheTags: $this->requestCacheTags);
 			} elseif ('url' === $fieldType) {
-				$content[$key] = $this->dynamicVariables->resolveUrl($content[$key], $context->site);
+				$content[$key] = $this->dynamicVariables->resolveUrl($rawValue, $context->site, context: $dynCtx, renderCacheTags: $context->renderCacheTags, requestCacheTags: $this->requestCacheTags);
 			} elseif (in_array($fieldType, ['text', 'textarea'], true)) {
-				$content[$key] = $this->dynamicVariables->resolveText($content[$key], $context->site, allowHtml: false, editorMode: false);
+				$content[$key] = $this->dynamicVariables->resolveText($rawValue, $context->site, allowHtml: false, editorMode: false, context: $dynCtx, renderCacheTags: $context->renderCacheTags, requestCacheTags: $this->requestCacheTags);
 			}
 		}
 
 		return $content;
+	}
+
+	private function buildDynamicVariableContext(BlockRenderContext $context): DynamicVariableContext
+	{
+		$user = null;
+		// Short-circuit on null token so anonymous requests never touch the session.
+		if (null !== $this->tokenStorage) {
+			$token = $this->tokenStorage->getToken();
+			if (null !== $token) {
+				$candidate = $token->getUser();
+				if ($candidate instanceof User && (null === $this->mfaGate || $this->mfaGate->allowsFullyAuthenticatedUser())) {
+					$user = $candidate;
+				}
+			}
+		}
+
+		$now = $context->previewAt ?? $this->publishedContext?->getAsOf();
+		$locale = $context->request?->getLocale();
+		if (null === $locale || '' === $locale) {
+			$locale = $context->site?->getDefaultLocale()?->getTag();
+		}
+
+		return new DynamicVariableContext(
+			site: $context->site,
+			object: $context->object,
+			item: $context->item,
+			user: $user,
+			now: $now,
+			publishScope: $this->publishedContext?->getMode(),
+			locale: $locale,
+			deliveryMode: false,
+			editorMode: $context->editorMode,
+			preserveUserTokens: false,
+		);
 	}
 
 	/**

@@ -46,6 +46,7 @@ export interface ListContentParams {
 	cursor?: string;
 	limit?: number;
 	include?: string[];
+	preserveUserTokens?: boolean;
 	fetchOptions?: IikitiFetchOptions;
 }
 
@@ -87,13 +88,14 @@ export class IikitiClient {
 
 	async getContent(
 		id: string | number,
-		params: { locale?: string; include?: string[]; fetchOptions?: IikitiFetchOptions } = {},
+		params: { locale?: string; include?: string[]; preserveUserTokens?: boolean; fetchOptions?: IikitiFetchOptions } = {},
 	): Promise<DeliveryContent> {
 		const { data } = await this.request<DeliveryContent>(
 			`/api/delivery/v1/content/${encodeURIComponent(String(id))}`,
 			{
 				locale: params.locale ?? this.defaultLocale,
 				include: params.include?.join(','),
+				preserveUserTokens: params.preserveUserTokens ? '1' : undefined,
 			},
 			params.fetchOptions,
 		);
@@ -102,12 +104,13 @@ export class IikitiClient {
 
 	async getContentByPath(
 		path: string,
-		params: { locale?: string; include?: string[]; fetchOptions?: IikitiFetchOptions } = {},
+		params: { locale?: string; include?: string[]; preserveUserTokens?: boolean; fetchOptions?: IikitiFetchOptions } = {},
 	): Promise<DeliveryContent | null> {
 		const result = await this.listContent({
 			path: path.replace(/^\/+|\/+$/g, ''),
 			locale: params.locale,
 			include: params.include,
+			preserveUserTokens: params.preserveUserTokens,
 			limit: 1,
 			fetchOptions: params.fetchOptions,
 		});
@@ -127,6 +130,7 @@ export class IikitiClient {
 				cursor: params.cursor,
 				limit: params.limit !== undefined ? String(params.limit) : undefined,
 				include: params.include?.join(','),
+				preserveUserTokens: params.preserveUserTokens ? '1' : undefined,
 			},
 			params.fetchOptions,
 		);

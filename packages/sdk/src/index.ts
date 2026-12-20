@@ -1,5 +1,7 @@
 export { createIikitiClient, IikitiApiError, IikitiClient } from './client.ts';
 export type { IikitiClientConfig, IikitiFetchOptions, ListContentParams, PreviewRequestParams } from './client.ts';
+export { extractInlineTokens, INLINE_TOKEN_PATTERN, resolveBlockTokens, resolveInlineTokens } from './tokens/index.ts';
+export type { InlineTokenContext, ParsedInlineToken, ResolveInlineTokensOptions } from './tokens/index.ts';
 export type {
 	BaseDeliveryBlock,
 	BlockElementAttrs,

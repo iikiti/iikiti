@@ -107,6 +107,7 @@ final readonly class WorkflowAlertRecipientResolver
 
 		$siteId = $site->getId();
 		$addresses = [];
+		$userIds = [];
 		$seenEmails = [];
 		$totalMatched = 0;
 
@@ -133,6 +134,10 @@ final readonly class WorkflowAlertRecipientResolver
 			if (count($addresses) < $maxRecipients) {
 				$name = $user->getUsername() ?? '';
 				$addresses[] = '' !== $name ? new Address($email, $name) : new Address($email);
+				$resolvedUserId = $user->getId();
+				if (null !== $resolvedUserId) {
+					$userIds[] = (int) $resolvedUserId;
+				}
 			}
 		}
 
@@ -140,6 +145,7 @@ final readonly class WorkflowAlertRecipientResolver
 			addresses: $addresses,
 			truncated: $totalMatched > $maxRecipients,
 			totalMatched: $totalMatched,
+			userIds: $userIds,
 		);
 	}
 

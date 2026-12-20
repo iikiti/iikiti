@@ -56,6 +56,16 @@ messenger:
                 max_retries: 0
             cooldown_strategy:
                 enabled: true
+        notifications:
+            dsn: 'doctrine://default?queue_name=notifications'
+            sign: true
+            priority: 4
+            retry_strategy:
+                max_retries: 2
+                delay: 3000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
         cdn_purge:
             dsn: 'doctrine://default?queue_name=cdn_purge'
             sign: true
@@ -256,6 +266,7 @@ messenger:
         'iikiti\CMS\Connectors\Message\DispatchConnectorOutboundMessage': connectors_sync
         'iikiti\CMS\Connectors\Message\ProcessConnectorInboundWebhookMessage': connectors_sync
         'iikiti\CMS\Pipeline\Message\ExecutePipelineRunMessage': pipelines_async
+        'iikiti\CMS\Notification\Message\DispatchNotificationChannelMessage': notifications
         'iikiti\CMS\Message\ResolveFirewallVisitorHostnameMessage': firewall_dns
         'iikiti\CMS\Web\StaticExport\RunStaticExportMessage': static_export
     buses:
@@ -336,6 +347,9 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             pipelines_async:
+                dsn: 'in-memory://'
+                sign: false
+            notifications:
                 dsn: 'in-memory://'
                 sign: false
             firewall_dns:

@@ -25,6 +25,9 @@ use iikiti\CMS\Entity\DigitalAssetVariant;
 use iikiti\CMS\Entity\DigitalAssetVersion;
 use iikiti\CMS\Entity\FirewallIpBan;
 use iikiti\CMS\Entity\FirewallVisitor;
+use iikiti\CMS\Entity\Notification\Notification;
+use iikiti\CMS\Entity\Notification\NotificationDigestItem;
+use iikiti\CMS\Entity\Notification\UserNotificationPreference;
 use iikiti\CMS\Entity\ObjectProperty;
 use iikiti\CMS\Entity\Pipeline\Pipeline;
 use iikiti\CMS\Entity\Pipeline\PipelineBinding;
@@ -80,6 +83,42 @@ final class CoreTableProvider implements TableProviderInterface
 			// Plugins & Messenger
 			new TableDefinition(name: 'plugin_registry', label: 'Plugin Registry', entityClass: PluginRecord::class),
 			new TableDefinition(name: 'messenger_messages', label: 'Messenger Messages', auditPolicy: TableAuditPolicy::DISABLED, autoQualifySchema: false),
+
+			// Notifications
+			new TableDefinition(
+				name: 'notifications',
+				label: 'In-App Notifications',
+				entityClass: Notification::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'site_id', type: 'bigint'),
+					new TableColumnDefinition(name: 'body', type: 'text', sensitive: true),
+					new TableColumnDefinition(name: 'payload', type: 'json', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'user_notification_preferences',
+				label: 'User Notification Preferences',
+				entityClass: UserNotificationPreference::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				columns: [
+					new TableColumnDefinition(name: 'site_id', type: 'bigint'),
+				],
+			),
+			new TableDefinition(
+				name: 'notification_digest_items',
+				label: 'Notification Digest Items',
+				entityClass: NotificationDigestItem::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'site_id', type: 'bigint'),
+				],
+			),
 
 			// Digital Asset Manager (DAM)
 			new TableDefinition(name: 'digital_asset_site_grants', label: 'Digital Asset Site Grants', primaryKeyColumns: ['asset_id', 'site_id'], autoIncrementPrimaryKey: false),

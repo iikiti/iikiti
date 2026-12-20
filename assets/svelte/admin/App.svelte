@@ -77,6 +77,8 @@
 		OpsConsole: () => import('./routes/OpsConsole.svelte'),
 		SettingsCenter: () => import('./routes/SettingsCenter.svelte'),
 		DeliverySettings: () => import('./routes/settings/DeliverySettings.svelte'),
+		Notifications: () => import('./routes/Notifications.svelte'),
+		NotificationPreferences: () => import('./routes/NotificationPreferences.svelte'),
 		Connectors: () => import('./routes/Connectors.svelte'),
 		Pipelines: () => import('./routes/Pipelines.svelte'),
 		DataExport: () => import('./routes/DataExport.svelte'),
@@ -237,7 +239,7 @@
 		</div>
 	</div>
 {:else}
-		<AdminLayout {menu} {api} {debug} {currentUser} {currentPath} {logoutCsrfToken} onNavigate={navigateTo}>
+		<AdminLayout {menu} {api} {debug} {currentUser} {currentPath} screenTitle={currentScreen?.title} {logoutCsrfToken} onNavigate={navigateTo}>
 		{#if currentScreen && componentErrors[currentScreen.path]}
 			<ErrorBoundary message={`Failed to load screen component "${currentScreen.component ?? currentScreen.path}".`} />
 		{:else if CurrentComponent === NotFoundRoute}
@@ -254,7 +256,7 @@
 		{:else if (currentScreen?.component === 'AuditLog' || currentScreen?.component === 'Pipelines') && CurrentComponent !== LoadingRoute}
 			<CurrentComponent {api} {debug} {currentPath} id={currentId} />
 		{:else}
-			<CurrentComponent {api} {debug} screen={currentScreen} />
+			<CurrentComponent {api} {debug} screen={currentScreen} onNavigate={navigateTo} />
 		{/if}
 	</AdminLayout>
 {/if}

@@ -33,7 +33,7 @@ iikiti is a content management system with the goal of making building webpages 
 >> 
 >> iikti uses HTML for it's components. It is a what websites are built on and backed by a standard... so why not just reuse it? The encoding and decoding of content, attributes, and structure is handled automatically with little chance of an issue causing a broken site.
 >> 
->> There are also be inline dynamic tags (also handled via custom HTML tags) that will allow you to add everything from the current year or date to an value from another object.
+>> Inline dynamic data tags are implemented via both `{{namespace.key|format}}` and `<iikiti-token data-token="..." data-fallback="...">` across SSR, `OutputParser`, the Headless Delivery API, and `@iikiti/sdk` — supporting `date.*`, `site.*`, `entry.*` (including cross-object lookups), `user.*`, and plugin providers such as `business.*`. See [docs/dynamic-tokens.md](docs/dynamic-tokens.md).
 
 > ### Full-Text Search
 >>

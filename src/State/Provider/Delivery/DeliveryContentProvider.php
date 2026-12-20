@@ -15,6 +15,7 @@ use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\Page;
+use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\DigitalAssetVariantRepository;
 use iikiti\CMS\Repository\Object\ContentTypeDefinitionRepository;
@@ -68,9 +69,11 @@ final readonly class DeliveryContentProvider implements ProviderInterface
 			$parts = array_map('trim', explode(',', strtolower($rawInclude)));
 			$includeAssets = in_array('assets', $parts, true);
 		}
+		$rawPreserve = strtolower(trim($request?->query->getString('preserveUserTokens', '') ?? ''));
+		$preserveUserTokens = in_array($rawPreserve, ['1', 'true', 'yes'], true);
 
 		if ($operation instanceof CollectionOperationInterface) {
-			return $this->provideCollection($siteId, $locale, $includeAssets);
+			return $this->provideCollection($siteId, $locale, $includeAssets, $site, $preserveUserTokens);
 		}
 
 		$id = $uriVariables['id'] ?? null;
@@ -93,7 +96,7 @@ final readonly class DeliveryContentProvider implements ProviderInterface
 
 		$updatedMap = $this->loadUpdatedTimestamps([$object]);
 		$fieldCache = [];
-		$resource = $this->toResource($object, $locale, $siteId, $updatedMap, $fieldCache);
+		$resource = $this->toResource($object, $locale, $siteId, $updatedMap, $fieldCache, $site, $preserveUserTokens);
 		if ($includeAssets) {
 			$this->attachIncludedAssets([$resource], $siteId);
 		}
@@ -102,7 +105,7 @@ final readonly class DeliveryContentProvider implements ProviderInterface
 	}
 
 	/** @return list<DeliveryContentResource> */
-	private function provideCollection(int $siteId, ?string $locale, bool $includeAssets): array
+	private function provideCollection(int $siteId, ?string $locale, bool $includeAssets, ?Site $site = null, bool $preserveUserTokens = false): array
 	{
 		if ($siteId > 0) {
 			$this->deliveryContext->cacheTags()->addListing($siteId, 'page');
@@ -239,7 +242,7 @@ final readonly class DeliveryContentProvider implements ProviderInterface
 		$fieldCache = [];
 		$resources = [];
 		foreach ($slice as $item) {
-			$resources[] = $this->toResource($item, $locale, $siteId, $updatedMap, $fieldCache);
+			$resources[] = $this->toResource($item, $locale, $siteId, $updatedMap, $fieldCache, $site, $preserveUserTokens);
 		}
 
 		if ($includeAssets && [] !== $resources) {
@@ -262,7 +265,7 @@ final readonly class DeliveryContentProvider implements ProviderInterface
 	 * @param array<int,string>                $updatedMap
 	 * @param array<string,array<string,true>> $fieldCache
 	 */
-	private function toResource(Page|CustomContentEntry $object, ?string $locale, int $siteId, array $updatedMap, array &$fieldCache): DeliveryContentResource
+	private function toResource(Page|CustomContentEntry $object, ?string $locale, int $siteId, array $updatedMap, array &$fieldCache, ?Site $site = null, bool $preserveUserTokens = false): DeliveryContentResource
 	{
 		$id = $object->getId();
 		if (null !== $id) {
@@ -295,7 +298,7 @@ final readonly class DeliveryContentProvider implements ProviderInterface
 
 		$rawTree = null !== $locale ? $object->getDynamicBlocksForLocale($locale, false) : null;
 		$regionTree = is_array($rawTree) ? $rawTree : [];
-		$normalized = $this->normalizer->normalizeRegions($regionTree, $locale, $siteId, false);
+		$normalized = $this->normalizer->normalizeRegions($regionTree, $locale, $siteId, false, $site, $object, $preserveUserTokens);
 		$availableLocales = array_map(
 			static fn (LocaleTag $tag): string => $tag->getTag(),
 			$object->getSupportedContentLocales() ?? [],

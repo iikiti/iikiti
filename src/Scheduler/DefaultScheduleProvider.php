@@ -9,6 +9,8 @@ use iikiti\CMS\Message\EnsureObjectPartitions;
 use iikiti\CMS\Message\ProcessScheduledContent;
 use iikiti\CMS\Message\ProcessScheduledReleases;
 use iikiti\CMS\Message\RunDueBatchSchedules;
+use iikiti\CMS\Notification\Message\ProcessNotificationDigestsMessage;
+use iikiti\CMS\Notification\Message\PruneNotificationsMessage;
 use Symfony\Component\Scheduler\Attribute\AsSchedule;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
@@ -29,7 +31,9 @@ final class DefaultScheduleProvider implements ScheduleProviderInterface
 			$schedule->add(RecurringMessage::every('1 minute', new ProcessScheduledContent()));
 			$schedule->add(RecurringMessage::every('1 minute', new ProcessScheduledReleases()));
 			$schedule->add(RecurringMessage::every('1 hour', new CheckExpiringDigitalAssets()));
+			$schedule->add(RecurringMessage::every('1 hour', new ProcessNotificationDigestsMessage()));
 			$schedule->add(RecurringMessage::every('1 day', new EnsureObjectPartitions()));
+			$schedule->add(RecurringMessage::every('1 day', new PruneNotificationsMessage()));
 		}
 
 		return $schedule;

@@ -45,6 +45,34 @@ class CustomContentEntryRepository extends ObjectRepository
 	}
 
 	/**
+	 * Batch-loads only the requested entry slugs for a content type on a site.
+	 *
+	 * @param list<string> $slugs
+	 *
+	 * @return list<CustomContentEntry>
+	 */
+	public function findByContentTypeAndSlugs(string $typeSlug, array $slugs, int $siteId): array
+	{
+		$normalized = array_values(array_unique(array_filter(array_map(static fn (string $s): string => strtolower(trim($s)), $slugs), static fn (string $s): bool => '' !== $s)));
+		if ($siteId < 1 || [] === $normalized) {
+			return [];
+		}
+
+		/** @var list<CustomContentEntry> */
+		return $this->createQueryBuilder('e', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('e.properties', 'props')->
+			addSelect('props')->
+			where('e.contentTypeSlug = :slug')->
+			andWhere('e.site = :siteId')->
+			andWhere('LOWER(e.slug) IN (:entrySlugs)')->
+			setParameter('slug', $typeSlug)->
+			setParameter('siteId', $siteId)->
+			setParameter('entrySlugs', $normalized)->
+			getQuery()->
+			getResult();
+	}
+
+	/**
 	 * Fetch a keyset-paginated batch of publicly routable custom content entries
 	 * with strictly allowlisted non-secret properties for `/llms.txt` and
 	 * `/llms-full.txt` without hydrating ORM entities.

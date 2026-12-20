@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\BusinessLocations\DynamicVariable;
 
+use iikiti\CMS\Cache\Tag\CacheTag;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Web\DynamicVariable\DynamicVariableDefinition;
@@ -22,6 +23,7 @@ final readonly class BusinessLocationDynamicVariableProvider implements DynamicV
 	public function __construct(
 		private BusinessRepository $businesses,
 		private ?PluginActivationChecker $activationChecker = null,
+		private ?CacheTag $cacheTag = null,
 	) {
 	}
 
@@ -105,7 +107,11 @@ final readonly class BusinessLocationDynamicVariableProvider implements DynamicV
 			}
 		}
 
-		return new DynamicVariableResolutionResult($values, $htmlTokens, ['site:'.$siteId.':businesses']);
+		$tag = null !== $this->cacheTag ?
+			$this->cacheTag->listing($siteId, 'businesses') :
+			'list_'.$siteId.'_businesses';
+
+		return new DynamicVariableResolutionResult($values, $htmlTokens, [$tag]);
 	}
 
 	/**

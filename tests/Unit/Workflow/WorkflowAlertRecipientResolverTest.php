@@ -46,6 +46,7 @@ final class WorkflowAlertRecipientResolverTest extends TestCase
 		self::assertCount(2, $result->addresses);
 		$emails = array_map(static fn ($a): string => $a->getAddress(), $result->addresses);
 		self::assertSame(['alice@example.com', 'bob@example.com'], $emails);
+		self::assertSame([1, 2], $result->userIds);
 	}
 
 	public function testResolvesGroupTargetsViaSqlWithoutCallingFindAll(): void
@@ -73,6 +74,7 @@ final class WorkflowAlertRecipientResolverTest extends TestCase
 		self::assertFalse($result->truncated);
 		self::assertSame(1, $result->totalMatched);
 		self::assertSame(['bob@example.com'], array_map(static fn ($a): string => $a->getAddress(), $result->addresses));
+		self::assertSame([2], $result->userIds);
 	}
 
 	/**

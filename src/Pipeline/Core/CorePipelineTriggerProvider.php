@@ -131,6 +131,17 @@ final class CorePipelineTriggerProvider implements PipelineTriggerProviderInterf
 					new PipelineSocketDefinition('asset', 'Digital Asset', 'output', 'core.digital_asset', maxConnections: null),
 				],
 			),
+			new PipelineTriggerDescriptor(
+				key: 'core.trigger.notification_created',
+				label: 'Notification Created',
+				group: 'Notifications',
+				executionModes: [PipelineExecutionMode::ASYNC],
+				outputSockets: [
+					new PipelineSocketDefinition('notificationId', 'Notification ID', 'output', 'core.number', maxConnections: null),
+					new PipelineSocketDefinition('category', 'Category', 'output', 'core.string', maxConnections: null),
+					new PipelineSocketDefinition('severity', 'Severity', 'output', 'core.string', maxConnections: null),
+				],
+			),
 
 			// Front-End (In-Browser) Triggers
 			new PipelineTriggerDescriptor(

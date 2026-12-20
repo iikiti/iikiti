@@ -25,7 +25,7 @@ final readonly class DeliveryRequestContext
 	 * are intentionally excluded to prevent shared CDN cache poisoning; they are
 	 * still supported on uncached origin requests.
 	 */
-	private const array ALLOWED_QUERY_PARAMS = ['locale', 'path', 'type', 'parent', 'limit', 'include'];
+	private const array ALLOWED_QUERY_PARAMS = ['locale', 'path', 'type', 'parent', 'limit', 'include', 'preserveUserTokens'];
 
 	public function __construct(
 		private RequestStack $requestStack,

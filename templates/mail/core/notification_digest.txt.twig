@@ -1,0 +1,6 @@
+Your {{ cadence }} notification digest ({{ count }}):
+
+{% for item in items %}
+- {{ item.title }}: {{ item.body }}{% if item.actionUrl %} ({{ item.actionUrl }}){% endif %}
+
+{% endfor %}
