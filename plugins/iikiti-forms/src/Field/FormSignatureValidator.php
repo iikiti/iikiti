@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Forms\Field;
 
+use iikiti\CMS\Malware\UploadMalwareScannerInterface;
+use iikiti\CMS\Malware\UploadScanContext;
+use iikiti\CMS\Malware\UploadScanDecision;
+
 /**
  * Validates and normalizes `signature` form field payloads.
  *
@@ -29,7 +33,7 @@ final class FormSignatureValidator
 	/**
 	 * @return array{value: array<string, mixed>|null, error: string|null}
 	 */
-	public static function validate(mixed $raw, bool $required = false): array
+	public static function validate(mixed $raw, bool $required = false, ?UploadMalwareScannerInterface $scanner = null): array
 	{
 		if (null === $raw || '' === $raw || (is_array($raw) && [] === $raw)) {
 			return [
@@ -60,13 +64,13 @@ final class FormSignatureValidator
 				return self::validateTyped($decoded, $required);
 			}
 
-			return self::validateDrawnDataUri($trimmed);
+			return self::validateDrawnDataUri($trimmed, $scanner);
 		}
 
 		if (is_array($raw)) {
 			$mode = is_string($raw['mode'] ?? null) ? strtolower(trim($raw['mode'])) : '';
 			if ('drawn' === $mode && is_string($raw['dataUri'] ?? null)) {
-				return self::validateDrawnDataUri(trim($raw['dataUri']));
+				return self::validateDrawnDataUri(trim($raw['dataUri']), $scanner);
 			}
 			if ('typed' === $mode || isset($raw['text'])) {
 				return self::validateTyped($raw, $required);
@@ -107,7 +111,7 @@ final class FormSignatureValidator
 	/**
 	 * @return array{value: array<string, mixed>|null, error: string|null}
 	 */
-	private static function validateDrawnDataUri(string $dataUri): array
+	private static function validateDrawnDataUri(string $dataUri, ?UploadMalwareScannerInterface $scanner = null): array
 	{
 		if (!str_starts_with($dataUri, self::PNG_DATA_URI_PREFIX)) {
 			return ['value' => null, 'error' => 'Only PNG drawn signatures or typed signatures are accepted.'];
@@ -132,6 +136,19 @@ final class FormSignatureValidator
 		}
 		if (!str_starts_with($bytes, self::PNG_MAGIC)) {
 			return ['value' => null, 'error' => 'Signature image must be a valid PNG file.'];
+		}
+
+		if (null !== $scanner && $scanner->isActive()) {
+			$verdict = $scanner->scanBytes(
+				$bytes,
+				new UploadScanContext('form_attachment', 'signature', originalFilename: 'signature.png', mimeType: 'image/png', sizeBytes: strlen($bytes), timeoutSeconds: 4),
+			);
+			if (UploadScanDecision::INFECTED === $verdict->decision) {
+				return ['value' => null, 'error' => 'Signature image was rejected by security scanning.'];
+			}
+			if (UploadScanDecision::UNAVAILABLE === $verdict->decision) {
+				return ['value' => null, 'error' => 'Security scanner is temporarily unavailable. Please try again.'];
+			}
 		}
 
 		$info = @getimagesizefromstring($bytes);

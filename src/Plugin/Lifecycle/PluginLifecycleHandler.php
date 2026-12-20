@@ -91,6 +91,22 @@ class PluginLifecycleHandler
 		$this->dispatch(PluginEvents::UNINSTALL, $context, $hookTarget, 'onPluginUninstall');
 	}
 
+	/**
+	 * Dispatches a single post-commit / post-rollback package mutation event.
+	 */
+	public function packageMutated(PluginPackageMutatedEvent $event): void
+	{
+		try {
+			$this->eventDispatcher->dispatch($event, PluginEvents::PACKAGE_MUTATED);
+		} catch (\Throwable $exception) {
+			$this->logger?->error('Plugin package mutation listener threw.', [
+				'plugin' => $event->slug,
+				'operation' => $event->operation,
+				'error' => $exception->getMessage(),
+			]);
+		}
+	}
+
 	private function dispatch(
 		string $eventName,
 		PluginContext $context,

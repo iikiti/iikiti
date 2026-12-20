@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Fonts\Service;
 
+use iikiti\CMS\Malware\MalwareDetectedException;
+use iikiti\CMS\Malware\UploadMalwareScannerInterface;
+use iikiti\CMS\Malware\UploadScanContext;
+use iikiti\CMS\Malware\UploadScanDecision;
 use iikiti\Extension\Fonts\Model\ValidatedFontFile;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
@@ -22,6 +26,11 @@ final readonly class FontUploadValidator
 
 	/** @var list<string> */
 	public const array ALLOWED_EXTENSIONS = ['woff2', 'ttf', 'otf', 'woff'];
+
+	public function __construct(
+		private ?UploadMalwareScannerInterface $malwareScanner = null,
+	) {
+	}
 
 	/**
 	 * @param list<UploadedFile> $uploads
@@ -93,6 +102,12 @@ final readonly class FontUploadValidator
 			throw new \InvalidArgumentException('No valid font files were found in the upload.');
 		}
 
+		if (null !== $this->malwareScanner && $this->malwareScanner->isActive()) {
+			foreach ($files as $fontFile) {
+				$this->assertCleanBytes($fontFile->originalFilename, $fontFile->bytes, 'font/'.$fontFile->format);
+			}
+		}
+
 		return $files;
 	}
 
@@ -112,12 +127,33 @@ final readonly class FontUploadValidator
 			$this->validateWoff2Header($bytes, $safeName);
 		}
 
+		if (null !== $this->malwareScanner && $this->malwareScanner->isActive()) {
+			$this->assertCleanBytes($safeName, $bytes, 'font/'.$format);
+		}
+
 		return new ValidatedFontFile(
 			originalFilename: $safeName,
 			format: $format,
 			bytes: $bytes,
 			sha256: hash('sha256', $bytes),
 		);
+	}
+
+	private function assertCleanBytes(string $filename, string $bytes, string $mimeType): void
+	{
+		if (null === $this->malwareScanner) {
+			return;
+		}
+		$verdict = $this->malwareScanner->scanBytes(
+			$bytes,
+			new UploadScanContext('font_upload', $filename, originalFilename: $filename, mimeType: $mimeType, sizeBytes: strlen($bytes), timeoutSeconds: 4),
+		);
+		if (UploadScanDecision::INFECTED === $verdict->decision) {
+			throw new MalwareDetectedException($verdict->threatName ?? 'Malware.Detected', $verdict->severity ?? 'high');
+		}
+		if (UploadScanDecision::UNAVAILABLE === $verdict->decision) {
+			throw new \RuntimeException('File security scanner is temporarily unavailable.');
+		}
 	}
 
 	public function detectFormatByMagicBytes(string $bytes, string $filename = ''): string

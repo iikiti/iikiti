@@ -9,6 +9,10 @@ use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\UploadedDigitalAsset;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Malware\MalwareDetectedException;
+use iikiti\CMS\Malware\UploadMalwareScannerInterface;
+use iikiti\CMS\Malware\UploadScanContext;
+use iikiti\CMS\Malware\UploadScanDecision;
 use iikiti\CMS\Service\DigitalAssetManager;
 use iikiti\CMS\Storage\AssetMimeTypeRegistry;
 use iikiti\CMS\Storage\AssetStorageInterface;
@@ -34,6 +38,7 @@ final class ImportMediaIngestor
 		private readonly Connection $connection,
 		private readonly DatabaseTableNameResolver $tableNames,
 		HttpClientInterface $httpClient,
+		private readonly ?UploadMalwareScannerInterface $malwareScanner = null,
 	) {
 		$this->httpClient = new NoPrivateNetworkHttpClient($httpClient);
 	}
@@ -206,6 +211,27 @@ final class ImportMediaIngestor
 		$safeTitle = '' !== trim($title) ? mb_substr(trim($title), 0, 255) : mb_substr('' !== $baseTitle ? $baseTitle : 'Imported media', 0, 255);
 		// `$test = true` so UploadedFile::isValid() accepts non-HTTP-POST staged/downloaded files.
 		$uploadedFile = new UploadedFile($tempPath, $originalName, $mimeType, null, true);
+
+		if (null !== $this->malwareScanner && $this->malwareScanner->isActive()) {
+			$verdict = $this->malwareScanner->scanUploadedFile(
+				$uploadedFile,
+				new UploadScanContext(
+					targetType: 'import_media',
+					targetId: $sourceId,
+					siteId: (int) ($site->getId() ?? 0),
+					originalFilename: $originalName,
+					mimeType: $mimeType,
+					sizeBytes: false !== $uploadedFile->getSize() ? (int) $uploadedFile->getSize() : null,
+					timeoutSeconds: 5,
+				),
+			);
+			if (UploadScanDecision::INFECTED === $verdict->decision) {
+				throw new MalwareDetectedException($verdict->threatName ?? 'Malware.Detected', $verdict->severity ?? 'high');
+			}
+			if (UploadScanDecision::UNAVAILABLE === $verdict->decision) {
+				throw new \RuntimeException('File security scanner is temporarily unavailable.');
+			}
+		}
 
 		$asset = $this->assetManager->createUploadForSite(
 			file: $uploadedFile,

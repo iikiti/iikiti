@@ -14,6 +14,7 @@ use iikiti\CMS\Entity\Workflow\WorkflowDefinitionVersion;
 use iikiti\CMS\Entity\Workflow\WorkflowInstance;
 use iikiti\CMS\Event\DigitalAssetEvent;
 use iikiti\CMS\Event\DigitalAssetEvents;
+use iikiti\CMS\Exception\AssetProcessingHaltedException;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Plugin\PluginManifest;
 use iikiti\CMS\Plugin\PluginRegistry;
@@ -59,6 +60,15 @@ final class DigitalAssetWorkflowManager
 			$this->assetProcessingStateMachine->complete($asset);
 			$this->entityManager->flush();
 			$this->eventDispatcher->dispatch(new DigitalAssetEvent($asset), DigitalAssetEvents::PROCESSING_COMPLETED);
+		} catch (AssetProcessingHaltedException) {
+			// Pre-scan security processor halted downstream media/AI processors cleanly.
+			// Transition out of 'processing' so the asset never remains stuck indefinitely,
+			// and do not rethrow to asset_processing retries.
+			$asset = $this->managedAsset($asset);
+			$this->assetProcessingStateMachine->fail($asset);
+			$this->entityManager->flush();
+
+			return;
 		} catch (\Throwable $exception) {
 			$asset = $this->managedAsset($asset);
 			$this->assetProcessingStateMachine->fail($asset);
@@ -148,7 +158,15 @@ final class DigitalAssetWorkflowManager
 			}
 		}
 		$items = array_values($itemsByKey);
-		usort($items, static fn (array $left, array $right): int => (int) $left['version']->getDefinition()->getId() <=> (int) $right['version']->getDefinition()->getId());
+		usort($items, static function (array $left, array $right): int {
+			$leftPriority = (int) ($left['version']->getGraph()['metadata']['assetProcessor']['priority'] ?? 0);
+			$rightPriority = (int) ($right['version']->getGraph()['metadata']['assetProcessor']['priority'] ?? 0);
+			if ($leftPriority !== $rightPriority) {
+				return $leftPriority <=> $rightPriority;
+			}
+
+			return (int) $left['version']->getDefinition()->getId() <=> (int) $right['version']->getDefinition()->getId();
+		});
 
 		return $items;
 	}
@@ -207,6 +225,14 @@ final class DigitalAssetWorkflowManager
 			$this->instances->applyTransition($instance, $this->enabledAssetTransition($instance, 'complete') ?? throw new \LogicException('Asset complete transition is unavailable.'), null);
 
 			return true;
+		} catch (AssetProcessingHaltedException $exception) {
+			$instance = $this->managedInstance($instance);
+			$skipTransition = $this->enabledAssetTransition($instance, 'skip');
+			if (null !== $skipTransition) {
+				$this->instances->applyTransition($instance, $skipTransition, null, errorMessage: $exception->reason);
+			}
+
+			throw $exception;
 		} catch (\Throwable $exception) {
 			$instance = $this->managedInstance($instance);
 			$failTransition = $this->enabledAssetTransition($instance, 'fail');

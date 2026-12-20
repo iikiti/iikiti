@@ -6,6 +6,7 @@ namespace iikiti\CMS\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\DigitalAsset\Publish\DigitalAssetUploadQuarantinePolicyInterface;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DigitalAssetVariant;
 use iikiti\CMS\Entity\DigitalAssetVersion;
@@ -21,6 +22,7 @@ use iikiti\CMS\StateMachine\AssetProcessingStateMachine;
 use iikiti\CMS\Storage\AssetMimeTypeRegistry;
 use iikiti\CMS\Storage\AssetStorageInterface;
 use iikiti\CMS\Storage\CoreAssetMimeTypeProvider;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -49,6 +51,9 @@ final class DigitalAssetVersionManager
 		?AssetMimeTypeRegistry $mimeRegistry = null,
 		private readonly ?AuditRecorder $auditRecorder = null,
 		private readonly ?ValidatorInterface $validator = null,
+		/** @var iterable<DigitalAssetUploadQuarantinePolicyInterface> */
+		#[AutowireIterator('iikiti.digital_asset_upload_quarantine_policy')]
+		private readonly iterable $uploadQuarantinePolicies = [],
 	) {
 		$this->mimeRegistry = $mimeRegistry ?? new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider()]);
 	}
@@ -144,49 +149,81 @@ final class DigitalAssetVersionManager
 		$previousChecksum = $asset->getChecksum();
 		$oldVariantKeys = [];
 
-		try {
-			$maxVersion = $this->ensureBaselineVersionAndGetMax($asset);
-			$nextVersion = max($previousVersion, $maxVersion) + 1;
-
-			$version = new DigitalAssetVersion(
-				asset: $asset,
-				versionNumber: $nextVersion,
-				storageKey: $newStorageKey,
-				originalName: $originalName,
-				mimeType: $mimeType,
-				size: $size,
-				checksum: $checksum,
-				width: null,
-				height: null,
-				durationMs: null,
-				changeNote: $changeNote,
-				createdById: DigitalAssetVersion::normalizeCreatedById($user->getId()),
-				createdAt: new \DateTimeImmutable(),
-			);
-
-			$asset->setStorageKey($newStorageKey);
-			$asset->setOriginalName($originalName);
-			$asset->setMimeType($mimeType);
-			$asset->setSize($size);
-			$asset->setChecksum($checksum);
-			$asset->setCurrentVersion($nextVersion);
-			$asset->setWidth(null);
-			$asset->setHeight(null);
-			$asset->setDurationMs(null);
-			$asset->setBlurhash(null);
-			$asset->setDominantColor(null);
-			$asset->setMediaMetadata(null);
-
-			foreach ($this->variants->findByAsset($asset) as $variant) {
-				$oldVariantKeys[] = $variant->getStorageKey();
-				$this->entityManager->remove($variant);
+		$previousVisibility = $asset->getVisibility();
+		$forceQuarantine = false;
+		foreach ($this->uploadQuarantinePolicies as $quarantinePolicy) {
+			if ($quarantinePolicy->prepareUpload($asset, $previousVisibility)) {
+				$forceQuarantine = true;
 			}
+		}
 
-			$this->resetWorkflowInstances($asset);
-			$this->assetProcessingStateMachine->requeue($asset);
+		try {
+			$persistReplace = function () use ($asset, $mimeType, $size, $checksum, $newStorageKey, $originalName, $previousVersion, $previousVisibility, $forceQuarantine, $changeNote, $user, &$oldVariantKeys): DigitalAssetVersion {
+				$maxVersion = $this->ensureBaselineVersionAndGetMax($asset);
+				$nextVersion = max($previousVersion, $maxVersion) + 1;
 
-			$this->entityManager->persist($version);
-			$this->entityManager->flush();
+				$version = new DigitalAssetVersion(
+					asset: $asset,
+					versionNumber: $nextVersion,
+					storageKey: $newStorageKey,
+					originalName: $originalName,
+					mimeType: $mimeType,
+					size: $size,
+					checksum: $checksum,
+					width: null,
+					height: null,
+					durationMs: null,
+					changeNote: $changeNote,
+					createdById: DigitalAssetVersion::normalizeCreatedById($user->getId()),
+					createdAt: new \DateTimeImmutable(),
+				);
+
+				$asset->setStorageKey($newStorageKey);
+				$asset->setOriginalName($originalName);
+				$asset->setMimeType($mimeType);
+				$asset->setSize($size);
+				$asset->setChecksum($checksum);
+				$asset->setCurrentVersion($nextVersion);
+				$asset->setWidth(null);
+				$asset->setHeight(null);
+				$asset->setDurationMs(null);
+				$asset->setBlurhash(null);
+				$asset->setDominantColor(null);
+				$asset->setMediaMetadata(null);
+				if ($forceQuarantine) {
+					$asset->setVisibility(AbstractDigitalAsset::VISIBILITY_PRIVATE);
+				}
+
+				foreach ($this->variants->findByAsset($asset) as $variant) {
+					$oldVariantKeys[] = $variant->getStorageKey();
+					$this->entityManager->remove($variant);
+				}
+
+				$this->resetWorkflowInstances($asset);
+				$this->assetProcessingStateMachine->requeue($asset);
+
+				$this->entityManager->persist($version);
+				$this->entityManager->flush();
+
+				foreach ($this->uploadQuarantinePolicies as $quarantinePolicy) {
+					$quarantinePolicy->recordUploadQuarantine($asset, $previousVisibility);
+				}
+
+				return $version;
+			};
+
+			$executedInTransaction = false;
+			$version = null;
+			$this->entityManager->wrapInTransaction(static function () use (&$executedInTransaction, &$version, $persistReplace): void {
+				$executedInTransaction = true;
+				$version = $persistReplace();
+			});
+			if (!$executedInTransaction) {
+				$version = $persistReplace();
+			}
+			if (!$version instanceof DigitalAssetVersion) {
+				throw new \RuntimeException('Replacement version was not persisted.');
+			}
 		} catch (\Throwable $exception) {
 			$this->storage->delete($newStorageKey);
 			throw $exception;
@@ -248,46 +285,84 @@ final class DigitalAssetVersionManager
 			trim($changeNote) :
 			sprintf('Rolled back to v%d', $versionNumber);
 
-		$newVersion = new DigitalAssetVersion(
-			asset: $asset,
-			versionNumber: $nextVersion,
-			storageKey: $target->getStorageKey(),
-			originalName: $target->getOriginalName(),
-			mimeType: $target->getMimeType(),
-			size: $target->getSize(),
-			checksum: $target->getChecksum(),
-			width: $target->getWidth(),
-			height: $target->getHeight(),
-			durationMs: $target->getDurationMs(),
-			changeNote: $resolvedNote,
-			createdById: DigitalAssetVersion::normalizeCreatedById($user->getId()),
-			createdAt: new \DateTimeImmutable(),
-		);
-
-		$asset->setStorageKey($target->getStorageKey());
-		$asset->setOriginalName($target->getOriginalName());
-		$asset->setMimeType($target->getMimeType());
-		$asset->setSize($target->getSize());
-		$asset->setChecksum($target->getChecksum());
-		$asset->setCurrentVersion($nextVersion);
-		$asset->setWidth($target->getWidth());
-		$asset->setHeight($target->getHeight());
-		$asset->setDurationMs($target->getDurationMs());
-		$asset->setBlurhash(null);
-		$asset->setDominantColor(null);
-		$asset->setMediaMetadata(null);
-
-		$oldVariantKeys = [];
-		foreach ($this->variants->findByAsset($asset) as $variant) {
-			$oldVariantKeys[] = $variant->getStorageKey();
-			$this->entityManager->remove($variant);
+		$previousVisibility = $asset->getVisibility();
+		$targetChecksum = $target->getChecksum();
+		$needsQuarantine = false;
+		foreach ($this->uploadQuarantinePolicies as $quarantinePolicy) {
+			if ('' !== $targetChecksum && $quarantinePolicy->isChecksumVerifiedClean($asset, $targetChecksum)) {
+				continue;
+			}
+			if ($quarantinePolicy->prepareUpload($asset, $previousVisibility)) {
+				$needsQuarantine = true;
+			}
 		}
 
-		$this->resetWorkflowInstances($asset);
-		$this->assetProcessingStateMachine->requeue($asset);
+		$oldVariantKeys = [];
+		$persistRollback = function () use ($asset, $target, $nextVersion, $resolvedNote, $user, $previousVisibility, $needsQuarantine, &$oldVariantKeys): DigitalAssetVersion {
+			$newVersion = new DigitalAssetVersion(
+				asset: $asset,
+				versionNumber: $nextVersion,
+				storageKey: $target->getStorageKey(),
+				originalName: $target->getOriginalName(),
+				mimeType: $target->getMimeType(),
+				size: $target->getSize(),
+				checksum: $target->getChecksum(),
+				width: $target->getWidth(),
+				height: $target->getHeight(),
+				durationMs: $target->getDurationMs(),
+				changeNote: $resolvedNote,
+				createdById: DigitalAssetVersion::normalizeCreatedById($user->getId()),
+				createdAt: new \DateTimeImmutable(),
+			);
 
-		$this->entityManager->persist($newVersion);
-		$this->entityManager->flush();
+			$asset->setStorageKey($target->getStorageKey());
+			$asset->setOriginalName($target->getOriginalName());
+			$asset->setMimeType($target->getMimeType());
+			$asset->setSize($target->getSize());
+			$asset->setChecksum($target->getChecksum());
+			$asset->setCurrentVersion($nextVersion);
+			$asset->setWidth($target->getWidth());
+			$asset->setHeight($target->getHeight());
+			$asset->setDurationMs($target->getDurationMs());
+			$asset->setBlurhash(null);
+			$asset->setDominantColor(null);
+			$asset->setMediaMetadata(null);
+			if ($needsQuarantine) {
+				$asset->setVisibility(AbstractDigitalAsset::VISIBILITY_PRIVATE);
+			}
+
+			foreach ($this->variants->findByAsset($asset) as $variant) {
+				$oldVariantKeys[] = $variant->getStorageKey();
+				$this->entityManager->remove($variant);
+			}
+
+			$this->resetWorkflowInstances($asset);
+			$this->assetProcessingStateMachine->requeue($asset);
+
+			$this->entityManager->persist($newVersion);
+			$this->entityManager->flush();
+
+			if ($needsQuarantine) {
+				foreach ($this->uploadQuarantinePolicies as $quarantinePolicy) {
+					$quarantinePolicy->recordUploadQuarantine($asset, $previousVisibility);
+				}
+			}
+
+			return $newVersion;
+		};
+
+		$executedInTransaction = false;
+		$newVersion = null;
+		$this->entityManager->wrapInTransaction(static function () use (&$executedInTransaction, &$newVersion, $persistRollback): void {
+			$executedInTransaction = true;
+			$newVersion = $persistRollback();
+		});
+		if (!$executedInTransaction) {
+			$newVersion = $persistRollback();
+		}
+		if (!$newVersion instanceof DigitalAssetVersion) {
+			throw new \RuntimeException('Rollback version was not persisted.');
+		}
 
 		$this->cleanupUnreferencedKeys($oldVariantKeys);
 

@@ -230,11 +230,32 @@ messenger:
                 multiplier: 2
             cooldown_strategy:
                 enabled: true
+        malware_scan:
+            dsn: 'doctrine://default?queue_name=malware_scan'
+            sign: true
+            priority: 4
+            retry_strategy:
+                max_retries: 3
+                delay: 5000
+                multiplier: 2
+            cooldown_strategy:
+                enabled: true
+        malware_scan_background:
+            dsn: 'doctrine://default?queue_name=malware_scan_background'
+            sign: true
+            priority: 0
+            retry_strategy:
+                max_retries: 1
+                delay: 10000
+            cooldown_strategy:
+                enabled: true
         failed:
             dsn: 'doctrine://default?queue_name=failed'
             sign: true
     routing:
         'iikiti\CMS\Message\ProcessDigitalAsset': asset_processing
+        'iikiti\Extension\MalwareScan\Message\ScanAssetRetryMessage': malware_scan
+        'iikiti\Extension\MalwareScan\Message\RunMalwareScanBatchMessage': malware_scan_background
         'iikiti\Extension\Fonts\Message\GeneratePageFontSubsetMessage': asset_processing
         'iikiti\CMS\Message\ProcessBatchItem': batch_processing
         'iikiti\CMS\Message\TranslationJobCreatedMessage': batch_processing
@@ -357,6 +378,12 @@ when@test:
                 dsn: 'in-memory://'
                 sign: false
             firewall_dns:
+                dsn: 'in-memory://'
+                sign: false
+            malware_scan:
+                dsn: 'in-memory://'
+                sign: false
+            malware_scan_background:
                 dsn: 'in-memory://'
                 sign: false
             failed:

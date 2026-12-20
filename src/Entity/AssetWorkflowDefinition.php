@@ -29,7 +29,7 @@ final readonly class AssetWorkflowDefinition
 		if (1 !== preg_match('/^[a-z][a-z0-9_.-]{1,127}$/D', $this->processorKey)) {
 			throw new \InvalidArgumentException('Invalid processor key.');
 		}
-		if (1 !== preg_match('~^[a-z0-9.+-]+/(?:[a-z0-9.+-]+|\*)$~D', strtolower(trim($this->mimePattern)))) {
+		if ('*/*' !== trim($this->mimePattern) && 1 !== preg_match('~^[a-z0-9.+-]+/(?:[a-z0-9.+-]+|\*)$~D', strtolower(trim($this->mimePattern)))) {
 			throw new \InvalidArgumentException('Invalid MIME pattern.');
 		}
 	}
@@ -68,6 +68,9 @@ final readonly class AssetWorkflowDefinition
 
 	public function matches(string $mimeType): bool
 	{
+		if ('*/*' === trim($this->mimePattern)) {
+			return true;
+		}
 		$pattern = preg_quote($this->mimePattern, '~');
 		$pattern = str_replace('\\*', '[^/]+', $pattern);
 

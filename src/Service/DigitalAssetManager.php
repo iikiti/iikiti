@@ -7,6 +7,7 @@ namespace iikiti\CMS\Service;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\DigitalAsset\Publish\DigitalAssetPublishGuardInterface;
+use iikiti\CMS\DigitalAsset\Publish\DigitalAssetUploadQuarantinePolicyInterface;
 use iikiti\CMS\DigitalAsset\Usage\AssetUsageIndexInterface;
 use iikiti\CMS\DigitalAsset\Usage\AssetUsageReference;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
@@ -79,6 +80,9 @@ final class DigitalAssetManager
 		/** @var iterable<DigitalAssetPublishGuardInterface> */
 		#[AutowireIterator('iikiti.digital_asset_publish_guard')]
 		private readonly iterable $publishGuards = [],
+		/** @var iterable<DigitalAssetUploadQuarantinePolicyInterface> */
+		#[AutowireIterator('iikiti.digital_asset_upload_quarantine_policy')]
+		private readonly iterable $uploadQuarantinePolicies = [],
 	) {
 		$this->mimeRegistry = $mimeRegistry ?? new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider()]);
 	}
@@ -235,7 +239,19 @@ final class DigitalAssetManager
 			}
 			if ([] !== $matches) {
 				if (self::DUPLICATE_POLICY_REUSE === $normalizedPolicy) {
-					return $matches[0];
+					foreach ($matches as $match) {
+						$reusable = true;
+						foreach ($this->uploadQuarantinePolicies as $quarantinePolicy) {
+							if (!$quarantinePolicy->canReuseDuplicate($match)) {
+								$reusable = false;
+								break;
+							}
+						}
+						if ($reusable) {
+							return $match;
+						}
+					}
+					throw new \InvalidArgumentException('An identical file already exists but is currently quarantined or flagged by security scanning and cannot be reused.');
 				}
 				throw new DuplicateAssetException($matches);
 			}
@@ -246,7 +262,14 @@ final class DigitalAssetManager
 		$asset->setCreatorId($this->creatorId($creator));
 		$asset->setCreatedDate(new \DateTimeImmutable());
 		$asset->setAccessSites($sites);
-		$asset->setVisibility($visibility);
+		$requestedVisibility = $visibility;
+		$forceQuarantine = false;
+		foreach ($this->uploadQuarantinePolicies as $quarantinePolicy) {
+			if ($quarantinePolicy->prepareUpload($asset, $requestedVisibility)) {
+				$forceQuarantine = true;
+			}
+		}
+		$asset->setVisibility($forceQuarantine ? AbstractDigitalAsset::VISIBILITY_PRIVATE : $visibility);
 		$asset->setOriginalName($file->getClientOriginalName());
 		$asset->setSize($size);
 		$asset->setFolder($folder);
@@ -264,10 +287,13 @@ final class DigitalAssetManager
 		$asset->setStorageKey($storageKey);
 
 		try {
-			$persistInitialUpload = function () use ($asset, $creator): void {
+			$persistInitialUpload = function () use ($asset, $creator, $requestedVisibility): void {
 				$this->entityManager->persist($asset);
 				$this->entityManager->flush();
 				$this->versionManager?->recordInitialVersion($asset, $creator);
+				foreach ($this->uploadQuarantinePolicies as $quarantinePolicy) {
+					$quarantinePolicy->recordUploadQuarantine($asset, $requestedVisibility);
+				}
 			};
 			$executedInTransaction = false;
 			$this->entityManager->wrapInTransaction(static function () use (&$executedInTransaction, $persistInitialUpload): void {

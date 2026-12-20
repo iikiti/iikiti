@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Controller;
 
+use iikiti\CMS\DigitalAsset\Publish\DigitalAssetDeliveryGuardInterface;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DigitalAssetVariant;
 use iikiti\CMS\Entity\DigitalAssetVersion;
@@ -22,6 +23,7 @@ use iikiti\CMS\Web\BlockEditor\PublicAssetApiProxy;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -40,6 +42,9 @@ final class DigitalAssetFileController extends AbstractController
 		private readonly AssetSignedUrlService $signedUrls,
 		private readonly ?DigitalAssetVersionRepository $versions = null,
 		private readonly ?SectionAccessEvaluator $sectionAccessEvaluator = null,
+		/** @var iterable<DigitalAssetDeliveryGuardInterface> */
+		#[AutowireIterator('iikiti.digital_asset_delivery_guard')]
+		private readonly iterable $deliveryGuards = [],
 	) {
 	}
 
@@ -187,6 +192,12 @@ final class DigitalAssetFileController extends AbstractController
 				throw $this->createNotFoundException();
 			}
 
+			$actor = $this->security->getUser();
+			$actorUser = $actor instanceof User ? $actor : null;
+			foreach ($this->deliveryGuards as $deliveryGuard) {
+				$deliveryGuard->assertCanDeliver($asset, $versionRecord->getChecksum(), $version, $actorUser);
+			}
+
 			if ('original' === $variant) {
 				$response = $this->responseFactory->createResponse(
 					$request,
@@ -207,6 +218,13 @@ final class DigitalAssetFileController extends AbstractController
 
 				return $response;
 			}
+		}
+
+		// Always check delivery guards against the source asset checksum (never a derived variant's checksum).
+		$actor = $this->security->getUser();
+		$actorUser = $actor instanceof User ? $actor : null;
+		foreach ($this->deliveryGuards as $deliveryGuard) {
+			$deliveryGuard->assertCanDeliver($asset, $asset->getChecksum(), $version, $actorUser);
 		}
 
 		if ('original' === $variant) {

@@ -6,6 +6,7 @@ namespace iikiti\CMS\Controller\Api\Admin;
 
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Controller\AppController;
+use iikiti\CMS\DigitalAsset\Publish\DigitalAssetDeliveryGuardInterface;
 use iikiti\CMS\DigitalAsset\Usage\AssetUsageIndexInterface;
 use iikiti\CMS\DigitalAsset\Usage\AssetUsageReference;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
@@ -34,6 +35,7 @@ use iikiti\CMS\Value\LocaleTag;
 use Psr\Container\ContainerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -52,6 +54,9 @@ final class DigitalAssetController extends AppController
 		ContainerInterface $container,
 		#[Autowire('%asset_expiry_warning_days%')]
 		private readonly int $expiryWarningDays = 14,
+		/** @var iterable<DigitalAssetDeliveryGuardInterface> */
+		#[AutowireIterator('iikiti.digital_asset_delivery_guard')]
+		private readonly iterable $deliveryGuards = [],
 	) {
 		parent::__construct($security, $container);
 	}
@@ -601,6 +606,7 @@ final class DigitalAssetController extends AppController
 		DigitalAssetAccessPolicy $accessPolicy,
 		DigitalAssetVersionManager $versionManager,
 		AssetStreamResponseFactory $responseFactory,
+		?AuditRecorder $auditRecorder = null,
 	): Response {
 		$user = $this->getUser();
 		if (!$user instanceof User || !$this->isGranted('ROLE_ADMIN')) {
@@ -619,17 +625,46 @@ final class DigitalAssetController extends AppController
 			return $this->json(['error' => 'Asset version not found.'], Response::HTTP_NOT_FOUND);
 		}
 
-		return $responseFactory->createResponse(
+		$overrideRequested = '1' === $request->query->get('quarantineOverride');
+		$quarantineOverrideUsed = false;
+		try {
+			foreach ($this->deliveryGuards as $deliveryGuard) {
+				$deliveryGuard->assertCanDeliver($asset, $version->getChecksum(), $versionNumber, $user);
+			}
+		} catch (AccessDeniedHttpException $exception) {
+			if (!$overrideRequested || !$this->isGranted('malware_scan.quarantine.manage')) {
+				return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
+			}
+			$quarantineOverrideUsed = true;
+			$auditRecorder?->record(
+				sprintf('Downloaded quarantined digital asset #%s v%d with admin override', (string) $asset->getId(), $versionNumber),
+				'updated',
+				'digital_asset',
+				$asset->getId(),
+				null,
+				null,
+				['versionNumber' => $versionNumber, 'quarantineOverride' => true],
+			);
+		}
+
+		$downloadName = $quarantineOverrideUsed ? 'quarantined.bin' : $version->getOriginalName();
+		$response = $responseFactory->createResponse(
 			$request,
 			$version->getStorageKey(),
-			$version->getMimeType(),
-			$version->getOriginalName(),
+			$quarantineOverrideUsed ? 'application/octet-stream' : $version->getMimeType(),
+			$downloadName,
 			'private',
 			$version->getChecksum(),
 			(int) $version->getSize(),
 			ResponseHeaderBag::DISPOSITION_ATTACHMENT,
 			true,
 		);
+		if ($quarantineOverrideUsed) {
+			$response->headers->set('X-Content-Type-Options', 'nosniff');
+			$response->headers->set('Cache-Control', 'private, no-store');
+		}
+
+		return $response;
 	}
 
 	#[Route('/{id}/reprocess', name: 'reprocess', methods: ['POST'], requirements: ['id' => '\\d+'])]
@@ -732,13 +767,24 @@ final class DigitalAssetController extends AppController
 			return $this->json(['error' => 'Asset is not granted to the requested site.'], Response::HTTP_FORBIDDEN);
 		}
 
+		$sourceChecksum = $asset->getChecksum();
 		if (null !== $version) {
 			if ('original' !== $variant && $version !== $asset->getCurrentVersion()) {
 				return $this->json(['error' => 'Only the "original" variant can be signed for historical asset versions.'], Response::HTTP_UNPROCESSABLE_ENTITY);
 			}
-			if (!$versions->findByAssetAndVersion($asset, $version) instanceof DigitalAssetVersion) {
+			$versionRecord = $versions->findByAssetAndVersion($asset, $version);
+			if (!$versionRecord instanceof DigitalAssetVersion) {
 				return $this->json(['error' => 'Asset version not found.'], Response::HTTP_NOT_FOUND);
 			}
+			$sourceChecksum = $versionRecord->getChecksum();
+		}
+
+		try {
+			foreach ($this->deliveryGuards as $deliveryGuard) {
+				$deliveryGuard->assertCanDeliver($asset, $sourceChecksum, $version, $user);
+			}
+		} catch (AccessDeniedHttpException $exception) {
+			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
 		}
 
 		if ('original' !== $variant && !$variants->findByAssetAndKey($asset, $variant) instanceof DigitalAssetVariant) {

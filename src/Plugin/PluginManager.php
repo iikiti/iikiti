@@ -21,6 +21,7 @@ use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
 use iikiti\CMS\Plugin\Exception\PluginPrimaryCategoryConflictException;
 use iikiti\CMS\Plugin\Exception\SecurityViolationException;
 use iikiti\CMS\Plugin\Lifecycle\PluginLifecycleHandler;
+use iikiti\CMS\Plugin\Lifecycle\PluginPackageMutatedEvent;
 use iikiti\CMS\Plugin\Migration\PluginMigrationManager;
 use iikiti\CMS\Plugin\Migration\PluginMigrationResult;
 use iikiti\CMS\Plugin\Migration\PluginMigrationStatus;
@@ -303,9 +304,12 @@ class PluginManager implements ResetInterface
 					$this->rollbackFreshInstall($manifest, $target, [], [], [], [], false, false);
 					$recoveryOk = $this->rebuilder->rebuild();
 					$this->recordRollbackAudit($slug, 'install', $rebuildError, [], [], $recoveryOk);
+					$this->lifecycle->packageMutated(new PluginPackageMutatedEvent($slug, 'rollback', null, $target));
 
 					throw new PluginContainerRebuildException($slug, 'install', $rebuildError, true, $recoveryOk);
 				}
+
+				$this->lifecycle->packageMutated(new PluginPackageMutatedEvent($slug, 'install', $manifest->version, $target));
 
 				return ['manifest' => $manifest, 'activatedSites' => null, 'conflicts' => [], 'categoryWarnings' => $categoryWarnings];
 			}
@@ -378,9 +382,12 @@ class PluginManager implements ResetInterface
 					$unrevertedMigrations = array_values(array_diff($executedMigrations, $revertedMigrations));
 					$recoveryOk = $this->rebuilder->rebuild();
 					$this->recordRollbackAudit($slug, 'install', $rebuildError, $revertedMigrations, $unrevertedMigrations, $recoveryOk);
+					$this->lifecycle->packageMutated(new PluginPackageMutatedEvent($slug, 'rollback', null, $target));
 
 					throw new PluginContainerRebuildException($slug, 'install', $rebuildError, true, $recoveryOk, $revertedMigrations, $unrevertedMigrations);
 				}
+
+				$this->lifecycle->packageMutated(new PluginPackageMutatedEvent($slug, 'install', $manifest->version, $target));
 
 				return ['manifest' => $manifest, 'activatedSites' => $count, 'conflicts' => $conflicts, 'categoryWarnings' => $categoryWarnings];
 			} catch (PluginContainerRebuildException $exception) {
@@ -947,9 +954,12 @@ class PluginManager implements ResetInterface
 					$backupDir = null;
 					$recoveryOk = $this->rebuilder->rebuild();
 					$this->recordRollbackAudit($manifest->slug, 'update', $rebuildError, [], $executedMigrations, $recoveryOk);
+					$this->lifecycle->packageMutated(new PluginPackageMutatedEvent($manifest->slug, 'rollback', $previousManifest->version, $target));
 
 					throw new PluginContainerRebuildException($manifest->slug, 'update', $rebuildError, true, $recoveryOk, [], $executedMigrations);
 				}
+
+				$this->lifecycle->packageMutated(new PluginPackageMutatedEvent($manifest->slug, 'update', $manifest->version, $target));
 			} catch (PluginContainerRebuildException $exception) {
 				throw $exception;
 			} catch (\Throwable $exception) {
@@ -1029,6 +1039,7 @@ class PluginManager implements ResetInterface
 		$this->recordRemove($slug);
 		$this->rebuilder->schedule();
 		$this->rebuilder->flush();
+		$this->lifecycle->packageMutated(new PluginPackageMutatedEvent($slug, 'remove', null, $target));
 	}
 
 	/**

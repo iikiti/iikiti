@@ -353,7 +353,7 @@ final class WorkflowGraphCompiler
 		if (!is_array($definition)) {
 			throw new \InvalidArgumentException('Asset processor metadata must be an object.');
 		}
-		$unknown = array_diff(array_keys($definition), ['processorKey', 'mimePattern', 'conditions', 'options', 'allSites']);
+		$unknown = array_diff(array_keys($definition), ['processorKey', 'mimePattern', 'conditions', 'options', 'allSites', 'priority']);
 		if ([] !== $unknown) {
 			throw new \InvalidArgumentException(sprintf('Unsupported asset processor property "%s".', (string) reset($unknown)));
 		}
@@ -361,11 +361,14 @@ final class WorkflowGraphCompiler
 			throw new \InvalidArgumentException('Asset processor key must be a registered stable key.');
 		}
 		$mimePattern = $definition['mimePattern'] ?? null;
-		if (!is_string($mimePattern) || 1 !== preg_match('~^[a-z0-9.+-]+/(?:[a-z0-9.+-]+|\*)$~D', strtolower($mimePattern))) {
+		if (!is_string($mimePattern) || ('*/*' !== $mimePattern && 1 !== preg_match('~^[a-z0-9.+-]+/(?:[a-z0-9.+-]+|\*)$~D', strtolower($mimePattern)))) {
 			throw new \InvalidArgumentException('Asset processor MIME pattern is invalid.');
 		}
 		if (isset($definition['allSites']) && !is_bool($definition['allSites'])) {
 			throw new \InvalidArgumentException('Asset processor allSites must be boolean.');
+		}
+		if (isset($definition['priority']) && !is_int($definition['priority'])) {
+			throw new \InvalidArgumentException('Asset processor priority must be an integer.');
 		}
 		$conditions = $definition['conditions'] ?? [];
 		if (!is_array($conditions)) {
