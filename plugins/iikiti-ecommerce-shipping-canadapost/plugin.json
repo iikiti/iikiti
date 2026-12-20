@@ -1,0 +1,42 @@
+{
+    "name": "iikiti E-Commerce Shipping — Canada Post",
+    "slug": "iikiti-ecommerce-shipping-canadapost",
+    "namespace": "iikiti\\Extension\\EcommerceShippingCanadaPost",
+    "bundle_class": "iikiti\\Extension\\EcommerceShippingCanadaPost\\EcommerceShippingCanadaPostBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "ecommerce.shipping.canadapost",
+    "secondary_categories": [
+        "ecommerce.shipping"
+    ],
+    "edition": "standard",
+    "description": "Official Canada Post REST/XML carrier adapter plugin with XXE-safe XML parsing, live rates, PDF/ZPL labels, voids, and tracking.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "dependencies": {
+        "iikiti-ecommerce-shipping-carriers": "^1.0"
+    },
+    "capabilities": {
+        "services": true,
+        "routes": false,
+        "doctrine_mappings": false
+    },
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [],
+        "external_domains": [
+            "soa-gw.canadapost.ca",
+            "ct.soa-gw.canadapost.ca"
+        ],
+        "embed_providers": []
+    }
+}

@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceShippingUps\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceShippingUpsBundle.php'

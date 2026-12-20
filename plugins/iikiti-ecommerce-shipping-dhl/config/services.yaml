@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceShippingDhl\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceShippingDhlBundle.php'

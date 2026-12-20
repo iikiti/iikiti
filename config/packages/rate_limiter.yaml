@@ -222,6 +222,18 @@ rate_limiter:
             interval: '1 minute'
             cache_pool: cache.app
             lock_factory: lock.rate_limiter.factory
+        ecommerce_shipping_webhook:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_vat_validation:
+            policy: sliding_window
+            limit: 20
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
         ecommerce_download_mint:
             policy: sliding_window
             limit: 20

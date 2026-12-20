@@ -56,6 +56,12 @@ class Cart
 	#[ORM\Column(name: 'pickup_window_end', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
 	private ?\DateTimeImmutable $pickupWindowEnd = null;
 
+	#[ORM\Column(name: 'customer_vat_id', type: Types::STRING, length: 32, nullable: true)]
+	private ?string $customerVatId = null;
+
+	#[ORM\Column(name: 'vat_reverse_charge', type: Types::BOOLEAN, options: ['default' => false])]
+	private bool $vatReverseCharge = false;
+
 	public function __construct(int $siteId, string $currencyCode = 'USD', ?int $userId = null, ?string $guestTokenHash = null)
 	{
 		$this->siteId = $siteId;
@@ -194,6 +200,33 @@ class Cart
 	{
 		$this->pickupWindowStart = $start;
 		$this->pickupWindowEnd = $end;
+		$this->updatedAt = new \DateTimeImmutable();
+
+		return $this;
+	}
+
+	public function getCustomerVatId(): ?string
+	{
+		return $this->customerVatId;
+	}
+
+	public function setCustomerVatId(?string $vatId): self
+	{
+		$normalized = null !== $vatId ? strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', trim($vatId))) : null;
+		$this->customerVatId = (null === $normalized || '' === $normalized) ? null : substr($normalized, 0, 32);
+		$this->updatedAt = new \DateTimeImmutable();
+
+		return $this;
+	}
+
+	public function isVatReverseCharge(): bool
+	{
+		return $this->vatReverseCharge;
+	}
+
+	public function setVatReverseCharge(bool $reverseCharge): self
+	{
+		$this->vatReverseCharge = $reverseCharge;
 		$this->updatedAt = new \DateTimeImmutable();
 
 		return $this;

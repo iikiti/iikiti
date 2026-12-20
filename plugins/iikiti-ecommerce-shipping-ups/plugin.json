@@ -1,0 +1,42 @@
+{
+    "name": "iikiti E-Commerce Shipping — UPS",
+    "slug": "iikiti-ecommerce-shipping-ups",
+    "namespace": "iikiti\\Extension\\EcommerceShippingUps",
+    "bundle_class": "iikiti\\Extension\\EcommerceShippingUps\\EcommerceShippingUpsBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "ecommerce.shipping.ups",
+    "secondary_categories": [
+        "ecommerce.shipping"
+    ],
+    "edition": "standard",
+    "description": "Official UPS REST OAuth2 carrier adapter plugin providing live rates, inline PDF/ZPL labels, voids, tracking, and webhook verification.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "dependencies": {
+        "iikiti-ecommerce-shipping-carriers": "^1.0"
+    },
+    "capabilities": {
+        "services": true,
+        "routes": false,
+        "doctrine_mappings": false
+    },
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [],
+        "external_domains": [
+            "onlinetools.ups.com",
+            "wwwcie.ups.com"
+        ],
+        "embed_providers": []
+    }
+}

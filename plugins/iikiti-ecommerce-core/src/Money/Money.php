@@ -43,6 +43,38 @@ final readonly class Money
 		return Currencies::getFractionDigits($this->currencyCode);
 	}
 
+	public static function fractionDigitsFor(string $currencyCode): int
+	{
+		$normalized = strtoupper(trim($currencyCode));
+		if (3 !== strlen($normalized) || !Currencies::exists($normalized)) {
+			throw new \InvalidArgumentException(sprintf('Invalid ISO-4217 currency code "%s".', $currencyCode));
+		}
+
+		return Currencies::getFractionDigits($normalized);
+	}
+
+	/**
+	 * Convert a major-unit float (e.g. 12.34 USD or 1000 JPY) returned by an external
+	 * carrier/tax API into exact integer minor units for the given ISO-4217 currency.
+	 */
+	public static function fromMajorFloat(float $major, string $currencyCode): self
+	{
+		$digits = self::fractionDigitsFor($currencyCode);
+		$factor = 10 ** $digits;
+
+		return new self((int) round($major * $factor), $currencyCode);
+	}
+
+	public function toMajorFloat(): float
+	{
+		$digits = $this->getFractionDigits();
+		if (0 === $digits) {
+			return (float) $this->amountMinor;
+		}
+
+		return $this->amountMinor / (10 ** $digits);
+	}
+
 	public function add(self $other): self
 	{
 		$this->assertSameCurrency($other);

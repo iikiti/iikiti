@@ -138,4 +138,4 @@ php bin/console iikiti:content:preview-links:revoke <tokenId> --as-user=1
 
 - See `docs/editorial-calendar.md` for the Month/Week/Agenda calendar, Kanban planning board, and `GET /api/content/publishing/scheduled` filter extensions.
 - See `docs/bulk-content-operations.md` for transactional bulk publishing, workflow transitions, taxonomy/author/locale updates, and translation job creation.
-- See `docs/editorial-comments.md` for private block-anchored editorial review threads, `@mentions`, and `WorkflowTaskSynchronizer` integration during `in_review`.
+- See `plugins/iikiti-editorial-comments/docs/README.md` for private block-anchored editorial review threads, `@mentions`, and `WorkflowTaskSynchronizer` integration during `in_review`.

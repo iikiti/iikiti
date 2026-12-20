@@ -1,0 +1,24 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceTaxProviders\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceTaxProvidersBundle.php'
+            - '../src/Entity/'
+            - '../src/Message/'
+            - '../src/Contract/*Dto.php'
+            - '../src/Contract/TaxProviderCredentials.php'
+            - '../src/Contract/LiveTaxLineItem.php'
+            - '../src/Contract/LiveTaxRequest.php'
+            - '../src/Contract/LiveTaxQuote.php'
+            - '../src/Contract/LiveTaxCommitRequest.php'
+            - '../src/Contract/LiveTaxTransactionResult.php'
+            - '../src/Contract/LiveTaxVoidRequest.php'
+            - '../src/Contract/VatValidationResult.php'
+
+    iikiti\Extension\EcommerceTaxProviders\Service\LiveTaxCalculator:
+        arguments:
+            $cache: '@cache.app'

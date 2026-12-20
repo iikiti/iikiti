@@ -14,8 +14,8 @@ use iikiti\Extension\EcommerceCore\Money\Money;
 final readonly class FulfillmentQuoteResult
 {
 	/**
-	 * @param array{country: string, state?: string, postalCode?: string} $taxDestination
-	 * @param array<string, mixed>                                        $metadata
+	 * @param array{country: string, state?: string|null, postalCode?: string|null, city?: string|null, line1?: string|null, vatId?: string|null} $taxDestination
+	 * @param array<string, mixed>                                                                                                                $metadata
 	 */
 	public function __construct(
 		public Money $fulfillmentFee,

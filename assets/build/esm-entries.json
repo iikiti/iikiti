@@ -289,5 +289,15 @@
 		"entry": "./plugins/iikiti-ecommerce-bundles/assets/storefront/index.ts",
 		"outputPath": "plugins/iikiti-ecommerce-bundles/public/dist",
 		"filename": "storefront.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-tax-providers/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-tax-providers/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-shipping-carriers/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-shipping-carriers/public/dist",
+		"filename": "admin.js"
 	}
 ]

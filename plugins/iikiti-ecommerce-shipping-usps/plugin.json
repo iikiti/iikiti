@@ -1,0 +1,42 @@
+{
+    "name": "iikiti E-Commerce Shipping — USPS",
+    "slug": "iikiti-ecommerce-shipping-usps",
+    "namespace": "iikiti\\Extension\\EcommerceShippingUsps",
+    "bundle_class": "iikiti\\Extension\\EcommerceShippingUsps\\EcommerceShippingUspsBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "ecommerce.shipping.usps",
+    "secondary_categories": [
+        "ecommerce.shipping"
+    ],
+    "edition": "standard",
+    "description": "Official USPS v3 REST OAuth2 carrier adapter plugin providing live rates, PDF/ZPL labels, label deletion, tracking, and webhook verification.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "dependencies": {
+        "iikiti-ecommerce-shipping-carriers": "^1.0"
+    },
+    "capabilities": {
+        "services": true,
+        "routes": false,
+        "doctrine_mappings": false
+    },
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [],
+        "external_domains": [
+            "apis.usps.com",
+            "apis-tem.usps.com"
+        ],
+        "embed_providers": []
+    }
+}

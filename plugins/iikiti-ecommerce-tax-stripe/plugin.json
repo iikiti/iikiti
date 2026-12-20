@@ -1,0 +1,41 @@
+{
+    "name": "iikiti E-Commerce Tax — Stripe Tax",
+    "slug": "iikiti-ecommerce-tax-stripe",
+    "namespace": "iikiti\\Extension\\EcommerceTaxStripe",
+    "bundle_class": "iikiti\\Extension\\EcommerceTaxStripe\\EcommerceTaxStripeBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "ecommerce.tax.stripe",
+    "secondary_categories": [
+        "ecommerce.tax"
+    ],
+    "edition": "standard",
+    "description": "Official Stripe Tax adapter plugin for iikiti-ecommerce-tax-providers with live calculations, transaction commits, and full/partial reversals.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "dependencies": {
+        "iikiti-ecommerce-tax-providers": "^1.0"
+    },
+    "capabilities": {
+        "services": true,
+        "routes": false,
+        "doctrine_mappings": false
+    },
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [],
+        "external_domains": [
+            "api.stripe.com"
+        ],
+        "embed_providers": []
+    }
+}

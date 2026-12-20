@@ -33,6 +33,8 @@ use iikiti\Extension\EcommerceCore\Contract\PriceableLineItem;
 use iikiti\Extension\EcommerceCore\Contract\PriceResolverInterface;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
 use iikiti\Extension\EcommerceCore\Event\OrderPlacedEvent;
+use iikiti\Extension\EcommerceCore\Exception\ShippingRateUnavailableException;
+use iikiti\Extension\EcommerceCore\Exception\TaxCalculationUnavailableException;
 use iikiti\Extension\EcommerceCore\Money\Money;
 use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
 use iikiti\Extension\EcommerceCore\Schedule\StoreHoursEvaluator;
@@ -308,13 +310,20 @@ final class StorefrontCheckoutController extends AbstractController
 				}
 			}
 		}
+		$rawVatId = is_string($data['vatId'] ?? null) ? strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', trim($data['vatId']))) : '';
+		$requestedVatId = '' !== $rawVatId ? substr($rawVatId, 0, 32) : null;
 		$destination = ['country' => ''];
 		if (is_array($data['shippingAddress'] ?? null) && is_string($data['shippingAddress']['country'] ?? null)) {
 			$destination = [
 				'country' => strtoupper(trim($data['shippingAddress']['country'])),
 				'state' => is_string($data['shippingAddress']['state'] ?? null) ? trim($data['shippingAddress']['state']) : null,
 				'postalCode' => is_string($data['shippingAddress']['postalCode'] ?? null) ? trim($data['shippingAddress']['postalCode']) : null,
+				'city' => is_string($data['shippingAddress']['city'] ?? null) ? trim($data['shippingAddress']['city']) : null,
+				'line1' => is_string($data['shippingAddress']['line1'] ?? null) ? trim($data['shippingAddress']['line1']) : null,
+				'vatId' => $requestedVatId,
 			];
+		} elseif (null !== $requestedVatId) {
+			$destination['vatId'] = $requestedVatId;
 		}
 
 		$rawGuestToken = null;
@@ -322,11 +331,12 @@ final class StorefrontCheckoutController extends AbstractController
 		$appliedTenders = [];
 		try {
 			/** @var Order $order */
-			$order = $this->entityManager->wrapInTransaction(function () use ($siteId, $cartId, $email, $userId, $customerGroupIds, $requestedTenders, $destination, $fulfillmentMode, $fulfillmentSelection, $fulfillmentProcessor, &$rawGuestToken, &$remainingDueMinor, &$appliedTenders): Order {
+			$order = $this->entityManager->wrapInTransaction(function () use ($siteId, $cartId, $email, $userId, $customerGroupIds, $requestedTenders, $destination, $requestedVatId, $fulfillmentMode, $fulfillmentSelection, $fulfillmentProcessor, &$rawGuestToken, &$remainingDueMinor, &$appliedTenders): Order {
 				$conn = $this->entityManager->getConnection();
 				$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
 
-				// Lock Cart & StoreSettings with PESSIMISTIC_WRITE to prevent duplicate orders & sequence races.
+				// Lock Cart with PESSIMISTIC_WRITE to prevent duplicate orders.
+				// StoreSettings lock is deferred until AFTER external shipping/tax HTTP calls complete.
 				/** @var Cart|null $lockedCart */
 				$lockedCart = $this->entityManager->find(Cart::class, $cartId, LockMode::PESSIMISTIC_WRITE);
 				if (null === $lockedCart) {
@@ -340,10 +350,6 @@ final class StorefrontCheckoutController extends AbstractController
 				usort($items, static fn (CartItem $a, CartItem $b): int => $a->getVariantId() <=> $b->getVariantId());
 
 				$settings = $this->settingsRepository->getOrCreateForSite($siteId);
-				if (null !== $settings->getId()) {
-					$this->entityManager->lock($settings, LockMode::PESSIMISTIC_WRITE);
-					$this->entityManager->refresh($settings);
-				}
 				$currency = $settings->getBaseCurrency();
 
 				$subtotalMinor = 0;
@@ -353,7 +359,7 @@ final class StorefrontCheckoutController extends AbstractController
 				// Batch-load all variants in a single query to avoid N+1 selects.
 				$variantIds = array_values(array_unique(array_map(static fn (CartItem $i): int => $i->getVariantId(), $items)));
 				$variantRows = $conn->fetchAllAssociative(
-					sprintf('SELECT id, product_id, sku, price_minor FROM %s.ecommerce_product_variants WHERE id IN (:ids) AND site_id = :siteId AND enabled = TRUE', $qSchema),
+					sprintf('SELECT id, product_id, sku, price_minor, tax_class_code, weight_grams FROM %s.ecommerce_product_variants WHERE id IN (:ids) AND site_id = :siteId AND enabled = TRUE', $qSchema),
 					['ids' => $variantIds, 'siteId' => $siteId],
 					['ids' => ArrayParameterType::INTEGER],
 				);
@@ -392,6 +398,7 @@ final class StorefrontCheckoutController extends AbstractController
 					$lineTotal = $safeUnitPrice * $item->getQuantity();
 					$subtotalMinor += $lineTotal;
 					$sku = is_string($variantRow['sku'] ?? null) ? $variantRow['sku'] : 'SKU-'.$item->getVariantId();
+					$taxClassCode = is_string($variantRow['tax_class_code'] ?? null) && '' !== trim($variantRow['tax_class_code']) ? trim($variantRow['tax_class_code']) : 'standard';
 					$orderLineSnapshots[] = [
 						'orderItemId' => 0,
 						'productId' => (int) ($variantRow['product_id'] ?? 0),
@@ -409,15 +416,21 @@ final class StorefrontCheckoutController extends AbstractController
 						quantity: $item->getQuantity(),
 						unitPrice: Money::ofMinor($safeUnitPrice, $currency),
 						lineTotal: Money::ofMinor($lineTotal, $currency),
+						taxClassCode: $taxClassCode,
 					);
 				}
 
 				$subtotalMoney = Money::ofMinor($subtotalMinor, $currency);
 				$grandTotalMoney = $subtotalMoney;
 				$taxMoney = Money::zero($currency);
+				$vatReverseCharge = false;
+				$taxCalculationRef = null;
+				$taxProviderCode = null;
 				$fulfillmentFee = Money::zero($currency);
 				$fulfillmentFeeLabel = 'shipping' === $fulfillmentMode ? 'Shipping' : 'Pickup Fee';
+				$effectiveVatId = $requestedVatId ?? $lockedCart->getCustomerVatId();
 				$taxDestination = $destination;
+				$taxDestination['vatId'] = $effectiveVatId;
 
 				$snapshot = new PriceableCartSnapshot(
 					siteId: $siteId,
@@ -435,9 +448,32 @@ final class StorefrontCheckoutController extends AbstractController
 					$fulfillmentFee = $quote->fulfillmentFee;
 					$fulfillmentFeeLabel = $quote->label;
 					if ('' !== $quote->taxDestination['country']) {
-						$taxDestination = $quote->taxDestination;
+						// Preserve vatId, city, and line1 when fulfillment returns a minimal destination array.
+						$taxDestination = array_merge(
+							array_filter([
+								'city' => $destination['city'] ?? null,
+								'line1' => $destination['line1'] ?? null,
+								'vatId' => $effectiveVatId,
+							], static fn (?string $v): bool => null !== $v && '' !== $v),
+							$quote->taxDestination,
+						);
+						if (!isset($taxDestination['vatId']) && null !== $effectiveVatId) {
+							$taxDestination['vatId'] = $effectiveVatId;
+						}
 					}
 				}
+
+				// Rebuild snapshot with resolved shippingTotal so live tax engines receive the authoritative fee.
+				$snapshot = new PriceableCartSnapshot(
+					siteId: $siteId,
+					currencyCode: $currency,
+					userId: $userId,
+					customerGroupIds: $customerGroupIds,
+					items: $priceableItems,
+					subtotal: $subtotalMoney,
+					shippingTotal: $fulfillmentFee,
+					appliedCouponCode: $lockedCart->getAppliedCouponCode(),
+				);
 
 				$discountLines = [];
 				$totalDiscountMinor = 0;
@@ -471,8 +507,17 @@ final class StorefrontCheckoutController extends AbstractController
 					);
 					$taxMoney = $totals['tax'];
 					$grandTotalMoney = $totals['grandTotal'];
+					$vatReverseCharge = $totals['reverseCharge'];
+					$taxCalculationRef = $totals['calculationRef'];
+					$taxProviderCode = $totals['providerCode'];
 				} else {
 					$grandTotalMoney = Money::ofMinor(max(0, $subtotalMoney->amountMinor - $discountMoney->amountMinor + $fulfillmentFee->amountMinor), $currency);
+				}
+
+				// Acquire StoreSettings write lock only now (after external HTTP calls) for race-free sequence allocation.
+				if (null !== $settings->getId()) {
+					$this->entityManager->lock($settings, LockMode::PESSIMISTIC_WRITE);
+					$this->entityManager->refresh($settings);
 				}
 
 				$seq = $settings->getNextOrderSequence();
@@ -482,6 +527,10 @@ final class StorefrontCheckoutController extends AbstractController
 				$createdOrder = new Order($siteId, $orderNumber, $email, $grandTotalMoney, $userId);
 				$createdOrder->setFulfillmentMode($fulfillmentMode);
 				$createdOrder->setSalesChannel('online');
+				$createdOrder->setCustomerVatId($effectiveVatId);
+				$createdOrder->setVatReverseCharge($vatReverseCharge);
+				$createdOrder->setTaxCalculationRef($taxCalculationRef);
+				$createdOrder->setTaxProviderCode($taxProviderCode);
 				if ('shipping' === $fulfillmentMode) {
 					$createdOrder->setShippingMethodCode(is_string($fulfillmentSelection['shippingMethodCode'] ?? null) ? $fulfillmentSelection['shippingMethodCode'] : null);
 					if ([] !== $fulfillmentSelection['shippingAddress']) {
@@ -640,6 +689,10 @@ final class StorefrontCheckoutController extends AbstractController
 
 				return $createdOrder;
 			});
+		} catch (TaxCalculationUnavailableException $e) {
+			return $this->json(['error' => 'tax_service_unavailable', 'message' => $e->getMessage()], 503);
+		} catch (ShippingRateUnavailableException $e) {
+			return $this->json(['error' => 'shipping_service_unavailable', 'message' => $e->getMessage()], 503);
 		} catch (\DomainException $e) {
 			return $this->json(['error' => $e->getMessage()], 409);
 		}

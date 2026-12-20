@@ -1,0 +1,26 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceShippingCarriers\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceShippingCarriersBundle.php'
+            - '../src/Entity/'
+            - '../src/Message/'
+            - '../src/Exception/'
+            - '../src/Contract/Carrier*.php'
+            - '../src/Contract/Normalized*.php'
+
+    iikiti\Extension\EcommerceShippingCarriers\Service\ShippingLabelStorage:
+        arguments:
+            $baseDir: '%kernel.project_dir%/var/storage/ecommerce-labels'
+
+    iikiti\Extension\EcommerceShippingCarriers\Service\CarrierOAuthTokenProvider:
+        arguments:
+            $cache: '@cache.app'
+
+    iikiti\Extension\EcommerceShippingCarriers\Service\LiveCarrierRateService:
+        arguments:
+            $cache: '@cache.app'

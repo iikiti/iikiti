@@ -25,7 +25,9 @@ Older sections are archived in `changelog/<date>.md`.
 
 ## Documentation
 
-For changes made that require configuration changes or user interaction, make sure to add or update existing documentation under /docs and include description of the feature, a walkthrough of any relevant workflows, and installation or configuration steps required to be completed.
+For changes made that require configuration changes or user interaction, make sure to add or update existing documentation under `/docs` (for core or multi-plugin guides) or under `plugins/{slug}/docs/` (for individual plugins) and include description of the feature, a walkthrough of any relevant workflows, and installation or configuration steps required to be completed.
+
+**Per-plugin documentation rule:** All documentation for a specific plugin MUST live under `plugins/{slug}/docs/` (never under top-level `docs/plugins/`). Enforced by `tests/Plugin/PluginDocsLocationComplianceTest.php`.
 
 ## Entity and repository conventions
 
@@ -58,7 +60,8 @@ Business logic should be handled by API methods. For instance, a controller for 
   application release. See `docs/plugin-security.md`.
 - Management is available via `iikiti:plugin:*` commands and the admin API; see
   `docs/plugin-api.md`.
-- When changing behaviour here, update the relevant plugin documentation and add
+- **Modular provider-plugin rule:** Multi-provider integrations (payment gateways, tax providers, shipping carriers, CDN purgers, connectors, etc.) MUST place shared SPI contracts and orchestration in a foundation plugin and ship **each third-party provider as its own separate plugin** so third-party developers can hook in additional providers cleanly via the same SPI.
+- When changing behaviour here, update the relevant plugin documentation under `plugins/{slug}/docs/` and add
   a `CHANGELOG.md` entry.
 - **Outbound Channel Registration:** Any plugin that creates email notifications,
   webhooks, or third-party integrations MUST register them with the core global

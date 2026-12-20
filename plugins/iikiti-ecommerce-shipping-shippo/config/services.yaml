@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceShippingShippo\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceShippingShippoBundle.php'

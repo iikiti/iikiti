@@ -258,6 +258,9 @@ messenger:
         'iikiti\Extension\EcommerceTax\Message\SyncTaxRatesMessage': ecommerce_integrations
         'iikiti\Extension\EcommerceSubscriptions\Message\ProcessSubscriptionRenewalMessage': ecommerce_billing
         'iikiti\Extension\EcommerceSubscriptions\Message\ProcessSubscriptionDunningAttemptMessage': ecommerce_billing
+        'iikiti\Extension\EcommerceTaxProviders\Message\CommitTaxTransactionMessage': ecommerce_integrations
+        'iikiti\Extension\EcommerceTaxProviders\Message\VoidTaxTransactionMessage': ecommerce_integrations
+        'iikiti\Extension\EcommerceShippingCarriers\Message\ProcessShippingWebhookMessage': ecommerce_webhooks
         'iikiti\Extension\PrivacyDsar\Message\ExecuteDsarRequestMessage': batch_processing
         'iikiti\Extension\Communications\Message\SendQueuedEmailMessage': communications_transactional
         'iikiti\Extension\Communications\Message\ProcessDeliveryEventMessage': communications_webhooks

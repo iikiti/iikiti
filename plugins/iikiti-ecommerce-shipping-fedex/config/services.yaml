@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceShippingFedEx\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceShippingFedExBundle.php'

@@ -1724,7 +1724,7 @@ Third-party plugins **must not** collect or send telemetry directly to external 
 
 1. Register all plugin tables via `TableProviderInterface` (with `owner` set to your plugin slug) and optional coarse metrics via `iikiti\CMS\Telemetry\AnonymousTelemetryContributorInterface`.
 2. Installations that opt in to iikiti's centralized anonymous telemetry report send a single owner-partitioned payload (schema v2) to the central iikiti telemetry service, which forwards per-plugin slices to requesting plugin vendors for installations that have not opted out globally or for that plugin slug.
-3. See [`docs/plugins/telemetry.md`](plugins/telemetry.md) for the full schema and opt-out controls.
+3. See [`plugins/iikiti-telemetry/docs/README.md`](../plugins/iikiti-telemetry/docs/README.md) for the full schema and opt-out controls.
 
 ## Plugin Primary & Secondary Categories
 

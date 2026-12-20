@@ -84,6 +84,18 @@ class Order
 	#[ORM\Column(name: 'pickup_window_end', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
 	private ?\DateTimeImmutable $pickupWindowEnd = null;
 
+	#[ORM\Column(name: 'customer_vat_id', type: Types::STRING, length: 32, nullable: true)]
+	private ?string $customerVatId = null;
+
+	#[ORM\Column(name: 'vat_reverse_charge', type: Types::BOOLEAN, options: ['default' => false])]
+	private bool $vatReverseCharge = false;
+
+	#[ORM\Column(name: 'tax_calculation_ref', type: Types::STRING, length: 191, nullable: true)]
+	private ?string $taxCalculationRef = null;
+
+	#[ORM\Column(name: 'tax_provider_code', type: Types::STRING, length: 64, nullable: true)]
+	private ?string $taxProviderCode = null;
+
 	public function __construct(int $siteId, string $orderNumber, string $customerEmail, Money $total, ?int $userId = null)
 	{
 		$this->siteId = $siteId;
@@ -236,6 +248,57 @@ class Order
 	{
 		$this->pickupWindowStart = $start;
 		$this->pickupWindowEnd = $end;
+
+		return $this;
+	}
+
+	public function getCustomerVatId(): ?string
+	{
+		return $this->customerVatId;
+	}
+
+	public function setCustomerVatId(?string $vatId): self
+	{
+		$normalized = null !== $vatId ? strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', trim($vatId))) : null;
+		$this->customerVatId = (null === $normalized || '' === $normalized) ? null : substr($normalized, 0, 32);
+
+		return $this;
+	}
+
+	public function isVatReverseCharge(): bool
+	{
+		return $this->vatReverseCharge;
+	}
+
+	public function setVatReverseCharge(bool $reverseCharge): self
+	{
+		$this->vatReverseCharge = $reverseCharge;
+
+		return $this;
+	}
+
+	public function getTaxCalculationRef(): ?string
+	{
+		return $this->taxCalculationRef;
+	}
+
+	public function setTaxCalculationRef(?string $ref): self
+	{
+		$trimmed = null !== $ref ? trim($ref) : null;
+		$this->taxCalculationRef = (null === $trimmed || '' === $trimmed) ? null : substr($trimmed, 0, 191);
+
+		return $this;
+	}
+
+	public function getTaxProviderCode(): ?string
+	{
+		return $this->taxProviderCode;
+	}
+
+	public function setTaxProviderCode(?string $code): self
+	{
+		$trimmed = null !== $code ? trim($code) : null;
+		$this->taxProviderCode = (null === $trimmed || '' === $trimmed) ? null : substr($trimmed, 0, 64);
 
 		return $this;
 	}

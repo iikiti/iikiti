@@ -1,0 +1,42 @@
+{
+    "name": "iikiti E-Commerce Tax — TaxJar",
+    "slug": "iikiti-ecommerce-tax-taxjar",
+    "namespace": "iikiti\\Extension\\EcommerceTaxTaxJar",
+    "bundle_class": "iikiti\\Extension\\EcommerceTaxTaxJar\\EcommerceTaxTaxJarBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "ecommerce.tax.taxjar",
+    "secondary_categories": [
+        "ecommerce.tax"
+    ],
+    "edition": "standard",
+    "description": "Official TaxJar v2 adapter plugin for iikiti-ecommerce-tax-providers with real-time tax calculation, order transaction commit, delete, and refunds.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "dependencies": {
+        "iikiti-ecommerce-tax-providers": "^1.0"
+    },
+    "capabilities": {
+        "services": true,
+        "routes": false,
+        "doctrine_mappings": false
+    },
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [],
+        "external_domains": [
+            "api.taxjar.com",
+            "api.sandbox.taxjar.com"
+        ],
+        "embed_providers": []
+    }
+}

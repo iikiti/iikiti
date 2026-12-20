@@ -42,7 +42,7 @@ final class EcommerceShippingBundle extends PluginBundle
 						'transitions' => [
 							'allocate' => ['from' => Shipment::STATE_PENDING, 'to' => Shipment::STATE_ALLOCATED],
 							'pack' => ['from' => Shipment::STATE_ALLOCATED, 'to' => Shipment::STATE_PACKED],
-							'ship' => ['from' => [Shipment::STATE_ALLOCATED, Shipment::STATE_PACKED], 'to' => Shipment::STATE_SHIPPED],
+							'ship' => ['from' => [Shipment::STATE_PENDING, Shipment::STATE_ALLOCATED, Shipment::STATE_PACKED], 'to' => Shipment::STATE_SHIPPED],
 							'mark_in_transit' => ['from' => Shipment::STATE_SHIPPED, 'to' => Shipment::STATE_IN_TRANSIT],
 							'deliver' => ['from' => [Shipment::STATE_SHIPPED, Shipment::STATE_IN_TRANSIT], 'to' => Shipment::STATE_DELIVERED],
 							'cancel' => ['from' => [Shipment::STATE_PENDING, Shipment::STATE_ALLOCATED, Shipment::STATE_PACKED], 'to' => Shipment::STATE_CANCELLED],
