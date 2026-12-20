@@ -6,6 +6,9 @@ namespace iikiti\CMS\Controller\Api\Admin;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\Reference\EntityImpactConflictException;
+use iikiti\CMS\Content\Reference\ImpactGuardService;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Pipeline\Pipeline;
 use iikiti\CMS\Entity\Pipeline\PipelineRun;
 use iikiti\CMS\Entity\Pipeline\PipelineVersion;
@@ -206,7 +209,7 @@ final class PipelineAdminController extends AbstractController
 	}
 
 	#[Route('/{id<\d+>}', name: 'api_admin_pipelines_patch', methods: ['PATCH'])]
-	public function patch(int $id, Request $request): JsonResponse
+	public function patch(int $id, Request $request, ?ImpactGuardService $impactGuard = null): JsonResponse
 	{
 		$pipeline = $this->findScopedPipeline($id, $request);
 		if (null === $pipeline) {
@@ -219,8 +222,31 @@ final class PipelineAdminController extends AbstractController
 		}
 
 		if (array_key_exists('enabled', $data)) {
+			$targetEnabled = (bool) $data['enabled'];
+			if (!$targetEnabled && $pipeline->isEnabled()) {
+				if (!$pipeline->isDisableable()) {
+					return new JsonResponse(['error' => 'Pipeline is locked and cannot be disabled.'], Response::HTTP_FORBIDDEN);
+				}
+				if (null !== $impactGuard) {
+					$force = $request->query->getBoolean('force') || true === ($data['force'] ?? false);
+					$user = $this->getUser();
+					try {
+						$impactGuard->assertCanProceed(
+							'pipeline',
+							(string) $pipeline->getId(),
+							'disable',
+							$pipeline->getSiteId(),
+							$force,
+							$user instanceof User ? $user : null,
+							crossSiteAdmin: 0 === $pipeline->getSiteId(),
+						);
+					} catch (EntityImpactConflictException $e) {
+						return new JsonResponse($e->toResponsePayload(), Response::HTTP_CONFLICT);
+					}
+				}
+			}
 			try {
-				$this->pipelineManager->setEnabled($pipeline, (bool) $data['enabled']);
+				$this->pipelineManager->setEnabled($pipeline, $targetEnabled);
 			} catch (\DomainException $e) {
 				return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_FORBIDDEN);
 			}
@@ -257,11 +283,34 @@ final class PipelineAdminController extends AbstractController
 	}
 
 	#[Route('/{id<\d+>}', name: 'api_admin_pipelines_delete', methods: ['DELETE'])]
-	public function delete(int $id, Request $request): JsonResponse
+	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
+	public function delete(int $id, Request $request, ?ImpactGuardService $impactGuard = null): JsonResponse
 	{
 		$pipeline = $this->findScopedPipeline($id, $request);
 		if (null === $pipeline) {
 			return new JsonResponse(['error' => 'Pipeline not found.'], Response::HTTP_NOT_FOUND);
+		}
+
+		if (!$pipeline->isDeletable()) {
+			return new JsonResponse(['error' => 'Pipeline is locked and cannot be deleted.'], Response::HTTP_FORBIDDEN);
+		}
+
+		if (null !== $impactGuard) {
+			$force = $request->query->getBoolean('force');
+			$user = $this->getUser();
+			try {
+				$impactGuard->assertCanProceed(
+					'pipeline',
+					(string) $pipeline->getId(),
+					'delete',
+					$pipeline->getSiteId(),
+					$force,
+					$user instanceof User ? $user : null,
+					crossSiteAdmin: 0 === $pipeline->getSiteId(),
+				);
+			} catch (EntityImpactConflictException $e) {
+				return new JsonResponse($e->toResponsePayload(), Response::HTTP_CONFLICT);
+			}
 		}
 
 		try {

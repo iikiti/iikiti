@@ -51,6 +51,9 @@ export { default as NotificationCenter } from './NotificationCenter.svelte';
 export { default as BatchProgress } from './BatchProgress.svelte';
 export { default as MediaPickerModal } from './MediaPickerModal.svelte';
 export { default as PipelineLinkCard } from './PipelineLinkCard.svelte';
+export { default as ImpactGraphModal } from './ImpactGraphModal.svelte';
+export { default as BrokenReferencesBanner } from './BrokenReferencesBanner.svelte';
+export { default as UsedByBadge } from './UsedByBadge.svelte';
 export { default as NodeGraphCanvas } from './NodeGraphCanvas.svelte';
 export type {
 	SocketDefinition,

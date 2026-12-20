@@ -2,6 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import * as Y from 'yjs';
 	import type { ApiClient } from '$lib/api';
+	import { BrokenReferencesBanner } from '@iikiti/ui';
 	import {
 		createFormUndoManager,
 		removeFormField,
@@ -170,6 +171,7 @@
 </script>
 
 <section class="iikiti-form-editor" aria-label="Form Editor">
+	<BrokenReferencesBanner sourceType="form" sourceId={formId} apiClient={api} />
 	<header>
 		<button type="button" onclick={onClose}>Back to Forms</button>
 		<span>Status: {collabStatus} | Peers: {peers.length} | v{version}</span>

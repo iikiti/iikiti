@@ -8,6 +8,8 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
+use iikiti\CMS\Content\Reference\EntityImpactConflictException;
+use iikiti\CMS\Content\Reference\ImpactGuardService;
 use iikiti\CMS\Content\Revision\ContentAccessPolicy;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\Page;
@@ -152,6 +154,7 @@ class PageAdminController extends AppController
 		PageRepository $pages,
 		PagePathManager $pathManager,
 		EntityManagerInterface $entityManager,
+		?ImpactGuardService $impactGuard = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		$page = $this->loadPage($pages, $id);
@@ -376,6 +379,7 @@ class PageAdminController extends AppController
 		PageRepository $pages,
 		PagePathManager $pathManager,
 		EntityManagerInterface $entityManager,
+		?ImpactGuardService $impactGuard = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		$page = $this->loadPage($pages, $id);
@@ -405,6 +409,14 @@ class PageAdminController extends AppController
 				'error' => sprintf('Page has %d child page(s). Pass ?force=1 to reparent them to the parent and delete.', count($children)),
 				'childrenCount' => count($children),
 			], Response::HTTP_CONFLICT);
+		}
+
+		if (null !== $impactGuard) {
+			try {
+				$impactGuard->assertCanProceed('page', (string) $id, 'delete', (int) $page->getSiteId(), $force, $user);
+			} catch (EntityImpactConflictException $e) {
+				return $this->json($e->toResponsePayload(), Response::HTTP_CONFLICT);
+			}
 		}
 
 		$newParentId = $page->getParentId();

@@ -6,6 +6,7 @@ namespace iikiti\Extension\Forms\Controller\Api\Admin;
 
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\Reference\EntityReferenceIndexer;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\User;
@@ -41,6 +42,7 @@ final class FormConfirmationAdminController extends AppController
 		private readonly FormDefinitionRepository $forms,
 		private readonly SiteAccessPolicy $siteAccessPolicy,
 		private readonly AuditRecorder $audit,
+		private readonly EntityReferenceIndexer $referenceIndexer,
 	) {
 		parent::__construct($security, $container);
 	}
@@ -111,6 +113,7 @@ final class FormConfirmationAdminController extends AppController
 			],
 		);
 
+		$this->referenceIndexer->reindexSource('form', (string) $formId, $siteId);
 		$this->audit->record(sprintf('Created confirmation "%s" on form #%d', $name, $formId), 'form_confirmation_created', 'form_confirmations', $id, details: ['form_id' => $formId], siteId: $siteId);
 
 		return $this->json(['id' => $id, 'name' => $name, 'mode' => $mode], Response::HTTP_CREATED);
@@ -133,6 +136,7 @@ final class FormConfirmationAdminController extends AppController
 		if (0 === $deleted) {
 			return $this->json(['error' => 'Confirmation not found.'], Response::HTTP_NOT_FOUND);
 		}
+		$this->referenceIndexer->reindexSource('form', (string) $formId, $siteId);
 		$this->audit->record(sprintf('Deleted confirmation #%d on form #%d', $id, $formId), 'form_confirmation_deleted', 'form_confirmations', $id, details: ['form_id' => $formId], siteId: $siteId);
 
 		return $this->json(['deleted' => true]);

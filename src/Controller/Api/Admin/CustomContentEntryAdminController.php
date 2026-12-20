@@ -8,6 +8,8 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
+use iikiti\CMS\Content\Reference\EntityImpactConflictException;
+use iikiti\CMS\Content\Reference\ImpactGuardService;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\ContentTypeDefinition;
@@ -313,9 +315,11 @@ class CustomContentEntryAdminController extends AppController
 	public function deleteEntry(
 		string $typeSlug,
 		int $id,
+		Request $request,
 		CustomContentEntryRepository $entries,
 		PermissionChecker $permissionChecker,
 		EntityManagerInterface $entityManager,
+		?ImpactGuardService $impactGuard = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		$siteId = SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
@@ -325,6 +329,15 @@ class CustomContentEntryAdminController extends AppController
 		}
 		if (!$user instanceof User || !$permissionChecker->canAccess($user, 'CustomContentEntry', 'delete', $entry)) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+
+		if (null !== $impactGuard) {
+			$force = $request->query->getBoolean('force');
+			try {
+				$impactGuard->assertCanProceed('custom_content_entry', (string) $id, 'delete', $siteId, $force, $user);
+			} catch (EntityImpactConflictException $e) {
+				return $this->json($e->toResponsePayload(), Response::HTTP_CONFLICT);
+			}
 		}
 
 		$entityManager->remove($entry);

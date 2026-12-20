@@ -134,6 +134,8 @@ class AuditLogEntry
 		'dlq_message_retried',
 		'dlq_message_discarded',
 		'partitions_ensured',
+		'references_rebuilt',
+		'impact_override_confirmed',
 	];
 
 	/** @var list<string> */

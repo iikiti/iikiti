@@ -9,10 +9,14 @@ use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Publishing\ContentPublishingTypeRegistry;
 use iikiti\CMS\Content\Publishing\PrePublishCheckBlockedException;
 use iikiti\CMS\Content\Publishing\ScheduledListCriteria;
+use iikiti\CMS\Content\Reference\EntityImpactConflictException;
+use iikiti\CMS\Content\Reference\EntityReferenceTypeAliases;
+use iikiti\CMS\Content\Reference\ImpactGuardService;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Exception\DigitalAssetPublishBlockedException;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\SiteAccessPolicy;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -242,6 +246,8 @@ class ContentPublishingController extends AppController
 		string $transition,
 		ContentPublishingManager $manager,
 		ContentPublishingTypeRegistry $types,
+		ImpactGuardService $impactGuard,
+		SiteAccessPolicy $siteAccessPolicy,
 	): JsonResponse {
 		$user = $this->getUser();
 		if (!$user instanceof User) {
@@ -253,9 +259,24 @@ class ContentPublishingController extends AppController
 
 		$payload = $this->payload($request);
 
-		return $this->runGuarded(fn (): JsonResponse => $this->json(
-			$manager->applyTransition($type, $targetId, $transition, $payload, $user),
-		));
+		return $this->runGuarded(function () use ($request, $type, $targetId, $transition, $payload, $user, $manager, $types, $impactGuard, $siteAccessPolicy): JsonResponse {
+			if (in_array($transition, ['unpublish', 'archive'], true)) {
+				// Authorize the exact transition permission (publish) BEFORE
+				// inspecting inbound references so write-only users get 403, not 409.
+				$subject = $manager->authorizeTarget($type, $targetId, $user, $manager->requiredPermissionForTransition($transition));
+				$canonicalType = EntityReferenceTypeAliases::normalize($types->normalizeTypeAlias($type));
+				$subjectSiteId = $subject->getEffectiveSiteId();
+				$isGlobal = $siteAccessPolicy->isGlobalAdmin($user);
+				$activeSiteId = SiteRegistry::isInitialized() && SiteRegistry::hasCurrent() ? (int) (SiteRegistry::getCurrent()->getId() ?? 0) : 0;
+				$siteId = $subjectSiteId > 0 ? $subjectSiteId : $activeSiteId;
+				$crossSiteAdmin = 0 === $subjectSiteId && $isGlobal;
+				$force = in_array($request->query->getString('force', '0'), ['1', 'true'], true) ||
+					true === ($payload['force'] ?? false);
+				$impactGuard->assertCanProceed($canonicalType, (string) $targetId, $transition, $siteId, $force, $user, $crossSiteAdmin);
+			}
+
+			return $this->json($manager->applyTransition($type, $targetId, $transition, $payload, $user));
+		});
 	}
 
 	#[Route('/{type}/{id}/schedule', name: 'api_content_publishing_schedule', methods: ['POST'], requirements: ['id' => '\d+'])]
@@ -380,6 +401,8 @@ class ContentPublishingController extends AppController
 			return $this->json(['ok' => false, 'error' => $e->getMessage(), 'violations' => $e->getViolationsAsArray()], Response::HTTP_UNPROCESSABLE_ENTITY);
 		} catch (BadRequestHttpException $e) {
 			return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+		} catch (EntityImpactConflictException $e) {
+			return $this->json($e->toResponsePayload(), Response::HTTP_CONFLICT);
 		} catch (ConflictHttpException $e) {
 			return $this->json(['error' => $e->getMessage()], Response::HTTP_CONFLICT);
 		} catch (\InvalidArgumentException $e) {

@@ -58,6 +58,7 @@
 		CustomContentEntries: () => import('./routes/CustomContentEntries.svelte'),
 		ContentRevisions: () => import('./routes/ContentRevisions.svelte'),
 		ReusableBlocks: () => import('./routes/ReusableBlocks.svelte'),
+		BrokenReferences: () => import('./routes/BrokenReferences.svelte'),
 		Templates: () => import('./routes/Templates.svelte'),
 		Layouts: () => import('./routes/Layouts.svelte'),
 		SearchReplace: () => import('./routes/SearchReplace.svelte'),

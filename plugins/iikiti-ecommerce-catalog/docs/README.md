@@ -24,3 +24,7 @@ php bin/console iikiti:plugin:enable iikiti-ecommerce-catalog --site=<site-id>
 ## Related Documentation
 
 - [E-Commerce Suite Guide](../../iikiti-ecommerce-core/docs/README.md)
+
+## Cross-Entity Dependency & Impact Graph
+
+Registers `ProductReferenceContributor` and `ProductEntityDescriptorResolver` (`sourceType`/`targetType`: `product`) to track featured DAM assets, description links, and `/products/{slug}` resolution. The Admin UI exposes a **Used By** inspection trigger using `ImpactGraphModal` from `@iikiti/ui`. See `docs/dependency-impact-graph.md`.

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Redirects\Controller\Api\Admin;
 
+use iikiti\CMS\Content\Reference\EntityImpactConflictException;
+use iikiti\CMS\Content\Reference\ImpactGuardService;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
@@ -250,7 +252,8 @@ final class RedirectRuleAdminController extends AbstractController
 	}
 
 	#[Route('/api/admin/plugins/iikiti-redirects/rules/{id}', name: 'api_admin_plugin_redirects_rules_delete', requirements: ['id' => '\d+'], methods: ['DELETE'])]
-	public function delete(int $id): JsonResponse
+	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
+	public function delete(int $id, Request $request, ?ImpactGuardService $impactGuard = null): JsonResponse
 	{
 		$site = $this->resolveAuthorizedSite();
 		if (!$site instanceof Site) {
@@ -268,6 +271,23 @@ final class RedirectRuleAdminController extends AbstractController
 
 		if (RedirectRule::MATCH_REGEX === $rule->getMatchType() && !$this->isGranted('ROLE_SITE_MANAGER')) {
 			return $this->json(['error' => 'Deleting regex redirects requires ROLE_SITE_MANAGER.'], Response::HTTP_FORBIDDEN);
+		}
+
+		if (null !== $impactGuard) {
+			$user = $this->getUser();
+			$force = $request->query->getBoolean('force');
+			try {
+				$impactGuard->assertCanProceed(
+					'redirect',
+					(string) $id,
+					'delete',
+					(int) $site->getId(),
+					$force,
+					$user instanceof User ? $user : null,
+				);
+			} catch (EntityImpactConflictException $e) {
+				return $this->json($e->toResponsePayload(), Response::HTTP_CONFLICT);
+			}
 		}
 
 		$this->redirectManager->delete($site, $rule);

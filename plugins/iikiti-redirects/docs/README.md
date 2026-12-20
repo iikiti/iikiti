@@ -91,3 +91,7 @@ Stored under `plugins.configuration.iikiti-redirects`:
 | `retention_days` | `30` | Retention window (`1..365` days) for scheduled/CLI 404 pruning. |
 | `allow_external_targets` | `true` | Allow `http://` and `https://` redirect targets in addition to relative paths. |
 | `ignored_404_patterns` | `["*.php", "*.env", ...]` | Glob patterns excluded from 404 tracking. |
+
+## Cross-Entity Dependency & Impact Graph
+
+Registers `RedirectReferenceContributor` and `RedirectEntityDescriptorResolver` (`sourceType`/`targetType`: `redirect`) to track `source_page_id` and internal `target_url` references. `RedirectRuleAdminController::delete()` enforces HTTP `409 Conflict` impact guards (`?force=1`). The Admin UI uses `ImpactGraphModal` from `@iikiti/ui`. See `docs/dependency-impact-graph.md`.

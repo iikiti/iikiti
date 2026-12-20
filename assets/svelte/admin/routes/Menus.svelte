@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
 	import PageHeader from '$components/PageHeader.svelte';
+	import ImpactGraphModal from '$components/ImpactGraphModal.svelte';
 
 	interface MenuSummary {
 		id: number;
@@ -188,19 +189,26 @@
 		}
 	}
 
-	async function deleteMenu(id: number) {
-		if (!confirm('Delete this navigation menu and all of its items?')) return;
+	let deletingMenuId = $state<number | null>(null);
+
+	function deleteMenu(id: number) {
+		deletingMenuId = id;
+	}
+
+	async function confirmDeleteMenu(opts: { force: boolean }) {
+		const id = deletingMenuId;
+		if (id === null) return;
 		saving = true;
 		error = '';
 		try {
-			await api.delete(`/admin/menus/${id}`);
+			const suffix = opts.force ? '?force=1' : '';
+			await api.delete(`/admin/menus/${id}${suffix}`);
 			if (selectedMenuId === id) {
 				selectedMenuId = null;
 				items = [];
 			}
+			deletingMenuId = null;
 			await loadMenus();
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to delete menu.';
 		} finally {
 			saving = false;
 		}
@@ -581,6 +589,18 @@
 			<p>Select or create a navigation menu to manage its items.</p>
 		{/if}
 	</section>
+
+	<ImpactGraphModal
+		open={deletingMenuId !== null}
+		targetType="navigation_menu"
+		targetId={deletingMenuId ?? ''}
+		targetLabel={menus.find((m) => m.id === deletingMenuId)?.name ?? ''}
+		action="delete"
+		allSites={menus.find((m) => m.id === deletingMenuId)?.scope === 'global'}
+		apiClient={api}
+		onConfirm={confirmDeleteMenu}
+		onClose={() => (deletingMenuId = null)}
+	/>
 </div>
 
 <style>

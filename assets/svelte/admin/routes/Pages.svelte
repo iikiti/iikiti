@@ -6,6 +6,8 @@
 	import { sortRows, type SortSpec } from '$lib/dataTable';
 	import BulkContentActionBar from '../components/BulkContentActionBar.svelte';
 	import ExportToolbarButton from '../../shared/components/export/ExportToolbarButton.svelte';
+	import ImpactGraphModal from '$components/ImpactGraphModal.svelte';
+	import UsedByBadge from '$components/UsedByBadge.svelte';
 
 	interface PageItem {
 		id: number;
@@ -87,6 +89,7 @@
 			const res = await api.get<{ items?: PageItem[]; supportedLocales?: string[] }>(`/admin/pages/tree${qs}`);
 			if (seq !== loadSeq) return;
 			items = Array.isArray(res?.items) ? res.items : [];
+			void loadReferenceCounts(items);
 			supportedLocales = Array.isArray(res?.supportedLocales) ? res.supportedLocales : [];
 		} catch (err) {
 			if (seq !== loadSeq) return;
@@ -151,30 +154,48 @@
 		}
 	}
 
-	async function deletePage(item: PageItem) {
-		if (!window.confirm(`Delete "${item.title}" (/${item.path.replace(/^\/+/, '')})?`)) return;
+	let deletingPage = $state<PageItem | null>(null);
+	let inspectingPage = $state<PageItem | null>(null);
+	let refCounts = $state<Record<string, { usedByCount: number; brokenOutgoingCount: number }>>({});
+
+	const deletingChildCount = $derived(
+		deletingPage ? items.filter((p) => p.parentId === deletingPage!.id).length : 0,
+	);
+
+	async function loadReferenceCounts(pageItems: PageItem[]) {
+		if (!pageItems.length) {
+			refCounts = {};
+			return;
+		}
+		const merged: Record<string, { usedByCount: number; brokenOutgoingCount: number }> = {};
+		const payload = pageItems.map((p) => ({ type: 'page', id: String(p.id) }));
+		for (let i = 0; i < payload.length; i += 200) {
+			try {
+				const res = await api.getReferenceCounts(payload.slice(i, i + 200));
+				if (res?.counts && typeof res.counts === 'object') {
+					Object.assign(merged, res.counts);
+				}
+			} catch {
+				// Non-fatal: list remains usable without badges.
+			}
+		}
+		refCounts = merged;
+	}
+
+	function deletePage(item: PageItem) {
+		deletingPage = item;
+	}
+
+	async function confirmDeletePage(opts: { force: boolean }) {
+		const item = deletingPage;
+		if (!item) return;
 		error = '';
 		notice = '';
-		try {
-			await api.delete(`/admin/pages/${item.id}`);
-			notice = 'Page deleted.';
-			await load();
-		} catch (err: any) {
-			if (err?.status === 409) {
-				if (!window.confirm(`${err.message}\n\nReparent child pages and delete anyway?`)) {
-					return;
-				}
-				try {
-					await api.delete(`/admin/pages/${item.id}?force=1`);
-					notice = 'Page deleted and children reparented.';
-					await load();
-				} catch (forceErr) {
-					error = forceErr instanceof Error ? forceErr.message : 'Delete failed';
-				}
-				return;
-			}
-			error = err instanceof Error ? err.message : 'Delete failed';
-		}
+		const suffix = opts.force ? '?force=1' : '';
+		await api.delete(`/admin/pages/${item.id}${suffix}`);
+		notice = opts.force ? 'Page deleted and references updated.' : 'Page deleted.';
+		deletingPage = null;
+		await load();
 	}
 
 	onMount(() => {
@@ -255,6 +276,11 @@
 				{/if}
 				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => (creating = { title: '', slug: '', parentId: row.item.id })}>+ Child</button>
 				<button type="button" class="iikiti-btn iikiti-btn--small" onclick={() => clonePage(row.item)}>Clone</button>
+				<UsedByBadge
+					usedByCount={refCounts[`page:${row.item.id}`]?.usedByCount ?? 0}
+					brokenCount={refCounts[`page:${row.item.id}`]?.brokenOutgoingCount ?? 0}
+					onclick={() => (inspectingPage = row.item)}
+				/>
 				<button type="button" class="iikiti-btn iikiti-btn--small iikiti-btn--danger" onclick={() => deletePage(row.item)}>Delete</button>
 			</div>
 		{/snippet}
@@ -306,4 +332,26 @@
 			onCompleted={() => { selectedIds = []; void load(); }}
 		/>
 	{/if}
+
+	<ImpactGraphModal
+		open={deletingPage !== null}
+		targetType="page"
+		targetId={deletingPage?.id ?? ''}
+		targetLabel={deletingPage?.title ?? ''}
+		action="delete"
+		extraWarning={deletingChildCount > 0 ? `This page has ${deletingChildCount} child page(s) that will be reparented upon deletion.` : ''}
+		requireForce={deletingChildCount > 0}
+		apiClient={api}
+		onConfirm={confirmDeletePage}
+		onClose={() => (deletingPage = null)}
+	/>
+	<ImpactGraphModal
+		open={inspectingPage !== null}
+		targetType="page"
+		targetId={inspectingPage?.id ?? ''}
+		targetLabel={inspectingPage?.title ?? ''}
+		action="inspect"
+		apiClient={api}
+		onClose={() => (inspectingPage = null)}
+	/>
 </div>

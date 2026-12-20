@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { ApiClient } from '$lib/api';
+	import { ImpactGraphModal } from '@iikiti/ui';
 	import FormEditor from './FormEditor.svelte';
 
 	interface Props {
@@ -53,6 +54,7 @@
 	let activeTab = $state<'inbox' | 'spam' | 'settings' | 'forms'>('inbox');
 	let formsList = $state<any[]>([]);
 	let editingFormId = $state<number | null>(null);
+	let inspectingForm = $state<{ id: number; title: string } | null>(null);
 	let submissions = $state<Submission[]>([]);
 	let loadingSubmissions = $state(false);
 	let statusMessage = $state('');
@@ -379,11 +381,24 @@
 							<td>{f.formType}</td>
 							<td>{f.status}</td>
 							<td>v{f.version ?? 1}</td>
-							<td><button type="button" onclick={() => (editingFormId = f.id)}>Edit</button></td>
+							<td>
+								<button type="button" onclick={() => (editingFormId = f.id)}>Edit</button>
+								<button type="button" onclick={() => (inspectingForm = { id: f.id, title: f.title })}>Used By</button>
+							</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
 		{/if}
 	{/if}
+
+	<ImpactGraphModal
+		open={inspectingForm !== null}
+		targetType="form"
+		targetId={inspectingForm?.id ?? ''}
+		targetLabel={inspectingForm?.title ?? ''}
+		action="inspect"
+		apiClient={api}
+		onClose={() => (inspectingForm = null)}
+	/>
 </section>

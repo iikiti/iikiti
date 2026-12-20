@@ -1,5 +1,9 @@
 <script lang="ts">
 	import {
+		apiBase,
+		apiSiteHost,
+		apiSiteScheme,
+		apiToken,
 		publishingConfig,
 		publishingStatus,
 		previewLinksModalOpen,
@@ -10,7 +14,10 @@
 		cancelPublishingSchedule,
 		reopenArchivedPublishing,
 	} from './state';
+	import { ApiClient } from '$lib/api';
 	import { toLocalDateTimeInput, fromLocalDateTimeInput, formatLocalDateTime } from '$lib/publishingDate';
+	import ImpactGraphModal from '$components/ImpactGraphModal.svelte';
+	import BrokenReferencesBanner from '$components/BrokenReferencesBanner.svelte';
 
 	interface TransitionOption {
 		name: string;
@@ -70,6 +77,8 @@
 		runAction(() => selectPublishingWorkflow(Number(val)));
 	}
 
+	let pendingUnpublish = $state<{ name: string; payload: Record<string, unknown> } | null>(null);
+
 	function handleTransition(name: string) {
 		const payload: Record<string, unknown> = {};
 		if (comment.trim()) payload.note = comment.trim();
@@ -78,10 +87,31 @@
 			if (pIso) payload.publishAt = pIso;
 			payload.unpublishAt = supportsUnpublish ? fromLocalDateTimeInput(unpublishAt) : null;
 		}
+		if (name === 'unpublish' || name === 'archive') {
+			pendingUnpublish = { name, payload };
+			return;
+		}
 		runAction(async () => {
 			const ok = await applyPublishingTransition(name, payload);
 			if (ok) comment = '';
 		});
+	}
+
+	const refApiClient = $derived(
+		$apiToken ? new ApiClient($apiToken, $apiBase || '/api', false, $apiSiteHost || '', $apiSiteScheme || 'https') : null,
+	);
+
+	async function confirmPendingUnpublish(opts: { force: boolean }) {
+		const pending = pendingUnpublish;
+		if (!pending) return;
+		const payload = opts.force ? { ...pending.payload, force: true } : pending.payload;
+		const ok = await applyPublishingTransition(pending.name, payload);
+		if (ok) {
+			comment = '';
+			pendingUnpublish = null;
+		} else {
+			throw new Error('Failed to apply transition. Review impact and try again.');
+		}
 	}
 
 	function handleScheduleSave(event: Event) {
@@ -191,6 +221,23 @@
 				Share preview links
 			</button>
 		</div>
+	{/if}
+
+	{#if $publishingConfig?.objectId && $publishingConfig?.objectType}
+		<BrokenReferencesBanner
+			sourceType={$publishingConfig.objectType}
+			sourceId={$publishingConfig.objectId}
+			apiClient={refApiClient}
+		/>
+		<ImpactGraphModal
+			open={pendingUnpublish !== null}
+			targetType={$publishingConfig.objectType}
+			targetId={$publishingConfig.objectId}
+			action={pendingUnpublish?.name === 'archive' ? 'archive' : 'unpublish'}
+			apiClient={refApiClient}
+			onConfirm={confirmPendingUnpublish}
+			onClose={() => (pendingUnpublish = null)}
+		/>
 	{/if}
 </div>
 

@@ -25,3 +25,7 @@ php bin/console iikiti:plugin:enable iikiti-ecommerce-promotions --site=<site-id
 ## Related Documentation
 
 - [E-Commerce Suite Guide](../../iikiti-ecommerce-core/docs/README.md)
+
+## Cross-Entity Dependency & Impact Graph
+
+Registers `PromotionReferenceContributor` and `PromotionEntityDescriptorResolver` (`price_list_entry`, `promotion`) to track product/variant pricing and promotion targeting dependencies (resolving `PriceListEntry` `site_id` from its parent `PriceList`). See `docs/dependency-impact-graph.md`.

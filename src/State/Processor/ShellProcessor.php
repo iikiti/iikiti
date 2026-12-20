@@ -9,6 +9,7 @@ use ApiPlatform\State\ProcessorInterface;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\ShellResource;
+use iikiti\CMS\Content\Reference\ImpactGuardService;
 use iikiti\CMS\Entity\Object\Shell;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
@@ -18,6 +19,8 @@ use iikiti\CMS\Web\BlockEditor\Sanitize\BlockTreeSanitizer;
 use iikiti\CMS\Web\Template\ShellValidator;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -37,6 +40,8 @@ readonly class ShellProcessor implements ProcessorInterface
 		private Security $security,
 		private ?BlockTreeSanitizer $treeSanitizer = null,
 		private ?SiteAccessPolicy $siteAccessPolicy = null,
+		private ?ImpactGuardService $impactGuard = null,
+		private ?RequestStack $requestStack = null,
 	) {
 	}
 
@@ -46,14 +51,33 @@ readonly class ShellProcessor implements ProcessorInterface
 		return match ($operation->getName()) {
 			'admin_shell_create' => $this->save(new Shell(), $data, true),
 			'admin_shell_update' => $this->save($this->find($uriVariables['id'] ?? null), $data, false),
-			'admin_shell_delete' => $this->delete($uriVariables['id'] ?? null),
+			'admin_shell_delete' => $this->delete($uriVariables['id'] ?? null, $context),
 			default => $data,
 		};
 	}
 
-	private function delete(int|string|null $id): null
+	/**
+	 * @param array<string, mixed> $context
+	 */
+	private function delete(int|string|null $id, array $context = []): null
 	{
 		$shell = $this->find($id);
+		if (null !== $this->impactGuard && null !== $shell->getId()) {
+			$request = $context['request'] ?? $this->requestStack?->getCurrentRequest();
+			$force = $request instanceof Request && $request->query->getBoolean('force');
+			$user = $this->security->getUser();
+			$shellSiteId = (int) $shell->getSiteId();
+			$crossSiteAdmin = 0 === $shellSiteId && $user instanceof User && null !== $this->siteAccessPolicy && $this->siteAccessPolicy->isGlobalAdmin($user);
+			$this->impactGuard->assertCanProceed(
+				'shell',
+				(string) $shell->getId(),
+				'delete',
+				$shellSiteId,
+				$force,
+				$user instanceof User ? $user : null,
+				crossSiteAdmin: $crossSiteAdmin,
+			);
+		}
 		$this->entityManager->remove($shell);
 		$this->entityManager->flush();
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { PageHeader, Button, Badge, Card, NodeGraphCanvas } from '../../shared/components';
+	import { PageHeader, Button, Badge, Card, NodeGraphCanvas, ImpactGraphModal } from '../../shared/components';
 	import type { CatalogEntry, GraphNode, PipelineGraphData, SocketTypeDescriptor } from './pipelines/types';
 
 	let { api, id = null }: { api: any; id?: string | number | null } = $props();
@@ -96,11 +96,17 @@
 		await openPipeline(created.id);
 	}
 
+	let pendingPipelineImpact = $state<{ pipeline: any; action: 'delete' | 'disable' } | null>(null);
+
 	async function toggleEnabled(p: any) {
-		await api.patch(`/admin/pipelines/${p.id}?scope=${scope}`, { enabled: !p.enabled });
+		if (p.enabled) {
+			pendingPipelineImpact = { pipeline: p, action: 'disable' };
+			return;
+		}
+		await api.patch(`/admin/pipelines/${p.id}?scope=${scope}`, { enabled: true });
 		await loadPipelines();
 		if (selectedPipeline?.id === p.id) {
-			selectedPipeline = { ...selectedPipeline, enabled: !p.enabled };
+			selectedPipeline = { ...selectedPipeline, enabled: true };
 		}
 	}
 
@@ -110,9 +116,26 @@
 		await openPipeline(clone.id);
 	}
 
-	async function deletePipeline(p: any) {
-		await api.delete(`/admin/pipelines/${p.id}?scope=${scope}`);
-		if (selectedPipeline?.id === p.id) selectedPipeline = null;
+	function deletePipeline(p: any) {
+		pendingPipelineImpact = { pipeline: p, action: 'delete' };
+	}
+
+	async function confirmPipelineImpact(opts: { force: boolean }) {
+		const pending = pendingPipelineImpact;
+		if (!pending) return;
+		const p = pending.pipeline;
+		if (pending.action === 'disable') {
+			const suffix = opts.force ? '&force=1' : '';
+			await api.patch(`/admin/pipelines/${p.id}?scope=${scope}${suffix}`, { enabled: false });
+			if (selectedPipeline?.id === p.id) {
+				selectedPipeline = { ...selectedPipeline, enabled: false };
+			}
+		} else {
+			const suffix = opts.force ? '&force=1' : '';
+			await api.delete(`/admin/pipelines/${p.id}?scope=${scope}${suffix}`);
+			if (selectedPipeline?.id === p.id) selectedPipeline = null;
+		}
+		pendingPipelineImpact = null;
 		await loadPipelines();
 	}
 
@@ -390,4 +413,16 @@
 			{/each}
 		</div>
 	{/if}
+
+	<ImpactGraphModal
+		open={pendingPipelineImpact !== null}
+		targetType="pipeline"
+		targetId={pendingPipelineImpact?.pipeline.id ?? ''}
+		targetLabel={pendingPipelineImpact?.pipeline.name ?? ''}
+		action={pendingPipelineImpact?.action ?? 'delete'}
+		allSites={scope === 'app'}
+		apiClient={api}
+		onConfirm={confirmPipelineImpact}
+		onClose={() => (pendingPipelineImpact = null)}
+	/>
 </div>

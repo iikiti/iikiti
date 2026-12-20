@@ -8,6 +8,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Cache\Tag\CacheTag;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
+use iikiti\CMS\Content\Reference\EntityImpactConflictException;
+use iikiti\CMS\Content\Reference\ImpactGuardService;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\ReusableBlock;
 use iikiti\CMS\Entity\Object\User;
@@ -229,6 +231,7 @@ class ReusableBlockAdminController extends AppController
 		EntityManagerInterface $entityManager,
 		?RenderedFragmentCache $renderedFragmentCache = null,
 		?AuditRecorder $auditRecorder = null,
+		?ImpactGuardService $impactGuard = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		if (!$user instanceof User || !$this->can($user, $permissionChecker, 'delete')) {
@@ -243,11 +246,16 @@ class ReusableBlockAdminController extends AppController
 			return $this->json(['error' => 'Only global administrators can delete global reusable blocks.'], Response::HTTP_FORBIDDEN);
 		}
 
-		$detach = '1' === $request->query->get('detach', '0') || '1' === $request->query->get('force', '0');
+		$detach = in_array($request->query->getString('detach', '0'), ['1', 'true'], true);
+		$force = in_array($request->query->getString('force', '0'), ['1', 'true'], true);
 		$filterSiteId = 0 === (int) $block->getSiteId() ? null : (int) $block->getSiteId();
 		$existing = $usages->findByReusableBlockId($id, $filterSiteId);
-		if ([] !== $existing) {
-			if (!$detach) {
+
+		// Check non-federated entity_references BEFORE detaching synced usages so
+		// a 409 Conflict never leaves pages/templates irreversibly detached.
+		if (null !== $impactGuard && (!$detach || !$force)) {
+			$crossSiteAdmin = 0 === (int) $block->getSiteId() && $siteAccessPolicy->isGlobalAdmin($user);
+			if (!$detach && [] !== $existing && !$force) {
 				return $this->json([
 					'error' => 'Reusable block is still referenced in active content. Pass ?detach=1 to detach usages before deleting.',
 					'usages' => array_map(static fn ($u): array => [
@@ -258,7 +266,56 @@ class ReusableBlockAdminController extends AppController
 					], $existing),
 				], Response::HTTP_CONFLICT);
 			}
+			try {
+				$impactGuard->assertCanProceed(
+					'reusable_block',
+					(string) $id,
+					'delete',
+					(int) $block->getSiteId(),
+					$force,
+					$user,
+					crossSiteAdmin: $crossSiteAdmin,
+				);
+			} catch (EntityImpactConflictException $e) {
+				// When detach=1 is requested without force=1, block only if
+				// non-federated entity_references edges remain.
+				$hasNonFederatedLive = false;
+				foreach ($e->report->items as $item) {
+					if (true !== ($item['federated'] ?? false) && true !== ($item['isDraft'] ?? false)) {
+						$hasNonFederatedLive = true;
+						break;
+					}
+				}
+				if (!$detach || $hasNonFederatedLive) {
+					return $this->json($e->toResponsePayload(), Response::HTTP_CONFLICT);
+				}
+			}
+		} elseif ([] !== $existing && !$detach && !$force) {
+			return $this->json([
+				'error' => 'Reusable block is still referenced in active content. Pass ?detach=1 to detach usages before deleting.',
+				'usages' => array_map(static fn ($u): array => [
+					'contextType' => $u->getContextType(),
+					'contextId' => (int) $u->getContextId(),
+					'isDraft' => $u->isDraft(),
+					'blockPath' => $u->getBlockPath(),
+				], $existing),
+			], Response::HTTP_CONFLICT);
+		}
+
+		if ([] !== $existing && $detach) {
 			$service->detachAllUsages($block, $filterSiteId);
+		}
+
+		if (null !== $impactGuard && $force) {
+			$impactGuard->assertCanProceed(
+				'reusable_block',
+				(string) $id,
+				'delete',
+				(int) $block->getSiteId(),
+				true,
+				$user,
+				crossSiteAdmin: 0 === (int) $block->getSiteId() && $siteAccessPolicy->isGlobalAdmin($user),
+			);
 		}
 
 		$entityManager->remove($block);
@@ -399,6 +456,8 @@ class ReusableBlockAdminController extends AppController
 		?ContentPublishingManager $publishingManager = null,
 		?RenderedFragmentCache $renderedFragmentCache = null,
 		?AuditRecorder $auditRecorder = null,
+		?Request $request = null,
+		?ImpactGuardService $impactGuard = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		if (!$user instanceof User || !$this->can($user, $permissionChecker, 'publish')) {
@@ -410,6 +469,23 @@ class ReusableBlockAdminController extends AppController
 		}
 		if (0 === (int) $block->getSiteId() && !$siteAccessPolicy->isGlobalAdmin($user)) {
 			return $this->json(['error' => 'Only global administrators can unpublish global reusable blocks.'], Response::HTTP_FORBIDDEN);
+		}
+
+		if (null !== $impactGuard) {
+			$force = null !== $request && in_array($request->query->getString('force', '0'), ['1', 'true'], true);
+			try {
+				$impactGuard->assertCanProceed(
+					'reusable_block',
+					(string) $id,
+					'unpublish',
+					(int) $block->getSiteId(),
+					$force,
+					$user,
+					crossSiteAdmin: 0 === (int) $block->getSiteId() && $siteAccessPolicy->isGlobalAdmin($user),
+				);
+			} catch (EntityImpactConflictException $e) {
+				return $this->json($e->toResponsePayload(), Response::HTTP_CONFLICT);
+			}
 		}
 
 		if (null !== $publishingManager) {

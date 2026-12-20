@@ -47,3 +47,7 @@ The **`iikiti-content-health`** first-party plugin (`plugins/iikiti-content-heal
 - `GET /staleness`, `POST /staleness/evaluate`
 - `GET /not-found`, `POST /not-found/{id}/{ignore|reopen|resolve}`, `DELETE /not-found`
 - `POST /wcag/analyze`
+
+## Cross-Entity Dependency & Impact Graph
+
+`ContentHealthAdminController::summary()` now includes `openBrokenReferences` from the core `entity_references` index alongside open broken links and 404 issues. See `docs/dependency-impact-graph.md`.

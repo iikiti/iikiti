@@ -1006,6 +1006,54 @@ export class ApiClient {
 			method: 'DELETE',
 		});
 	}
+
+	async getReferenceImpact(targetType, targetId, action = 'inspect', { limit = 50, offset = 0, allSites = false } = {}) {
+		const params = new URLSearchParams({
+			targetType: String(targetType),
+			targetId: String(targetId),
+			action: String(action),
+			limit: String(limit),
+			offset: String(offset),
+		});
+		if (allSites) {
+			params.set('allSites', '1');
+		}
+		return this.request(`/admin/references/impact?${params.toString()}`);
+	}
+
+	async getOutgoingReferences(sourceType, sourceId, { brokenOnly = false } = {}) {
+		const params = new URLSearchParams({
+			sourceType: String(sourceType),
+			sourceId: String(sourceId),
+			brokenOnly: brokenOnly ? '1' : '0',
+		});
+		return this.request(`/admin/references/outgoing?${params.toString()}`);
+	}
+
+	async getBrokenReferences({ sourceType = '', targetType = '', reason = '', page = 1, limit = 50 } = {}) {
+		const params = new URLSearchParams({
+			page: String(page),
+			limit: String(limit),
+		});
+		if (sourceType) params.set('sourceType', sourceType);
+		if (targetType) params.set('targetType', targetType);
+		if (reason) params.set('reason', reason);
+		return this.request(`/admin/references/broken?${params.toString()}`);
+	}
+
+	async getReferenceCounts(items) {
+		return this.request('/admin/references/counts', {
+			method: 'POST',
+			body: JSON.stringify({ items }),
+		});
+	}
+
+	async rebuildReferences({ sourceType = '' } = {}) {
+		return this.request('/admin/references/rebuild', {
+			method: 'POST',
+			body: JSON.stringify(sourceType ? { sourceType } : {}),
+		});
+	}
 }
 
 export class ApiError extends Error {

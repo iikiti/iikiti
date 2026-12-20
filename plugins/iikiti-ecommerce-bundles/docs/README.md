@@ -53,3 +53,7 @@ Opt-in, site-scoped first-party plugin supporting fixed virtual kits (`Product::
 
 - **Audit actions:** `ecom_bundle_saved`, `ecom_bundle_deleted`, `ecom_bundle_deducted`, `ecom_bundle_restocked`, `ecom_upsell_rule_saved`, `ecom_upsell_accepted`.
 - **Webhooks & Pipelines:** `ecommerce.bundle.order_kitted`, `ecommerce.upsell.accepted`; context links for `ecommerce_bundle` and `ecommerce_merchandising_rule`.
+
+## Cross-Entity Dependency & Impact Graph
+
+Registers `BundleReferenceContributor` and `BundleEntityDescriptorResolver` (`product_bundle`, `merchandising_rule`) to track `ProductBundle.product_id`, `BundleComponent.component_variant_id`, and `MerchandisingRule.target_variant_ids_json` dependencies targeting `product`. See `docs/dependency-impact-graph.md`.

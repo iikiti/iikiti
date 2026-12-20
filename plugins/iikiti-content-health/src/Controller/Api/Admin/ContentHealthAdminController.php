@@ -10,6 +10,7 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\EntityReferenceRepository;
 use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthBrokenLink;
@@ -51,6 +52,7 @@ final class ContentHealthAdminController extends AbstractController
 		private readonly WcagBlockTreeAnalyzer $wcagAnalyzer,
 		private readonly AuditRecorder $audit,
 		private readonly MessageBusInterface $messageBus,
+		private readonly EntityReferenceRepository $entityReferences,
 	) {
 	}
 
@@ -80,9 +82,12 @@ final class ContentHealthAdminController extends AbstractController
 			['createdAt' => 'DESC'],
 		);
 
+		$openBrokenReferences = $this->entityReferences->countBroken($siteId);
+
 		return $this->json([
 			'siteId' => $siteId,
 			'openBrokenLinks' => $openBroken,
+			'openBrokenReferences' => $openBrokenReferences,
 			'openNotFoundCount' => $openNotFound,
 			'activePoliciesCount' => $policiesCount,
 			'lastScan' => $lastScan instanceof ContentHealthLinkScan ? $lastScan->toArray() : null,

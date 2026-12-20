@@ -7,10 +7,13 @@ namespace iikiti\CMS\Controller\Api\Admin;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\Reference\EntityImpactConflictException;
+use iikiti\CMS\Content\Reference\ImpactGuardService;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\Template;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\EntityReferenceRepository;
 use iikiti\CMS\Repository\Object\TemplateRepository;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Service\DatabaseCacheManager;
@@ -103,6 +106,8 @@ class TemplateAdminController extends AppController
 		\iikiti\CMS\Doctrine\DatabaseTableNameResolver $tableNames,
 		?AuditRecorder $auditRecorder = null,
 		?DatabaseCacheManager $cacheManager = null,
+		?ImpactGuardService $impactGuard = null,
+		?EntityReferenceRepository $entityReferences = null,
 	): JsonResponse {
 		$template = $this->loadReadable($templates, $id);
 		if (!$template instanceof Template) {
@@ -128,7 +133,23 @@ class TemplateAdminController extends AppController
 		}
 		$force = $request->query->getBoolean('force');
 
-		$conflictCount = $conn->transactional(static function () use ($conn, $entityManager, $template, $force, $propsTable, $objectsTable, $scopeSql, $params): int {
+		if (null !== $impactGuard) {
+			try {
+				$impactGuard->assertCanProceed(
+					'template',
+					(string) $id,
+					'delete',
+					$templateSiteId,
+					$force,
+					$user,
+					crossSiteAdmin: 0 === $templateSiteId && $siteAccessPolicy->isGlobalAdmin($user),
+				);
+			} catch (EntityImpactConflictException $e) {
+				return $this->json($e->toResponsePayload(), Response::HTTP_CONFLICT);
+			}
+		}
+
+		$conflictCount = $conn->transactional(static function () use ($conn, $entityManager, $template, $force, $propsTable, $objectsTable, $scopeSql, $params, $entityReferences, $id, $templateSiteId): int {
 			if (!$force) {
 				$refCount = (int) $conn->fetchOne(
 					sprintf(
@@ -154,6 +175,7 @@ class TemplateAdminController extends AppController
 					),
 					$params,
 				);
+				$entityReferences?->deleteForTargetRelation('template', (string) $id, 'template', $templateSiteId > 0 ? $templateSiteId : null);
 			}
 
 			$entityManager->remove($template);

@@ -23,6 +23,7 @@ use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\DigitalAssetUsage;
 use iikiti\CMS\Entity\DigitalAssetVariant;
 use iikiti\CMS\Entity\DigitalAssetVersion;
+use iikiti\CMS\Entity\EntityReference;
 use iikiti\CMS\Entity\FirewallIpBan;
 use iikiti\CMS\Entity\FirewallVisitor;
 use iikiti\CMS\Entity\Notification\Notification;
@@ -180,6 +181,7 @@ final class CoreTableProvider implements TableProviderInterface
 				],
 			),
 			new TableDefinition(name: 'reusable_block_usages', label: 'Reusable Block Usages', entityClass: ReusableBlockUsage::class, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'entity_references', label: 'Entity References', entityClass: EntityReference::class, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'page_route_paths', label: 'Page Route Paths', primaryKeyColumns: ['site_id', 'path'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'taxonomy_slug_registry', label: 'Taxonomy Slug Registry', primaryKeyColumns: ['site_id', 'slug'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),
 			new TableDefinition(name: 'taxonomy_term_slug_registry', label: 'Taxonomy Term Slug Registry', primaryKeyColumns: ['taxonomy_id', 'slug'], autoIncrementPrimaryKey: false, auditPolicy: TableAuditPolicy::DISABLED),

@@ -47,7 +47,8 @@ class CoreAdminExtension implements AdminExtensionInterface
 			AdminMenuItem::create('Layouts', '/admin/layouts', 'panels-top-left', 34),
 			AdminMenuItem::create('Reusable Blocks', '/content/reusable-blocks', 'blocks', 34, permission: 'ReusableBlock:read'),
 			AdminMenuItem::create('Revisions', '/content/revisions', 'history', 33),
-			AdminMenuItem::create('Search & Replace', '/content/search-replace', 'replace', 32),
+			AdminMenuItem::create('Broken References', '/content/broken-references', 'unlink', 32, permission: 'ROLE_EDITOR'),
+			AdminMenuItem::create('Search & Replace', '/content/search-replace', 'replace', 31),
 			AdminMenuItem::create('Site Groups', '/site-groups', 'layers', 50),
 			AdminMenuItem::create('Plugins', '/plugins', 'puzzle', 40, [
 				AdminMenuItem::create('Installed', '/plugins'),
@@ -159,6 +160,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 			new AdminScreen(path: '/content/menus', title: 'Navigation Menus', type: 'custom', component: 'Menus', description: 'Manage site navigation menus, locations, and hierarchical link trees', permission: 'NavigationMenu:read'),
 			new AdminScreen(path: '/content/content-types', title: 'Content Types', type: 'custom', component: 'ContentTypes', description: 'Define custom content types and field schemas', permission: 'ContentTypeDefinition:read'),
 			new AdminScreen(path: '/content/revisions', title: 'Content Revisions', type: 'custom', component: 'ContentRevisions', description: 'Inspect immutable snapshots, compare diffs, and restore drafts'),
+			new AdminScreen(path: '/content/broken-references', title: 'Broken References', type: 'custom', component: 'BrokenReferences', description: 'Review broken cross-entity links, embeds, redirects, and menu items', permission: 'ROLE_EDITOR'),
 			new AdminScreen(path: '/content/reusable-blocks', title: 'Reusable Blocks', type: 'custom', component: 'ReusableBlocks', description: 'Manage Synced Components and Starter Patterns across the site', permission: 'ReusableBlock:read'),
 			new AdminScreen(path: '/content/search-replace', title: 'Search & Replace', type: 'custom', component: 'SearchReplace', description: 'Preview and replace text across content, creating new revisions'),
 			new AdminScreen(path: '/security/firewall', title: 'Firewall', type: 'custom', component: 'Firewall', description: 'Manage IP rules, rate limits, Layer 7 DoS protections, bot/AI policies, and WAF rules'),

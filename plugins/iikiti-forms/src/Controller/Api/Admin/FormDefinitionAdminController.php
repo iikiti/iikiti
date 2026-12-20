@@ -8,6 +8,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\Reference\EntityImpactConflictException;
+use iikiti\CMS\Content\Reference\ImpactGuardService;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\User;
@@ -187,7 +189,7 @@ final class FormDefinitionAdminController extends AppController
 	}
 
 	#[Route('/{id}', name: 'api_admin_forms_update', methods: ['PUT'], requirements: ['id' => '\d+'])]
-	public function update(int $id, Request $request): JsonResponse
+	public function update(int $id, Request $request, ?ImpactGuardService $impactGuard = null): JsonResponse
 	{
 		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
 			return $denied;
@@ -204,7 +206,7 @@ final class FormDefinitionAdminController extends AppController
 		if (!$user instanceof User) {
 			return $this->json(['error' => 'Forbidden.'], Response::HTTP_FORBIDDEN);
 		}
-		$result = $this->concurrency->runLocked($siteId, $id, function (FormDefinition $form, \DateTimeImmutable $now) use ($site, $user, $payload, $saveMode, $note, $ifMatch, $expectedEpoch, $request): JsonResponse {
+		$result = $this->concurrency->runLocked($siteId, $id, function (FormDefinition $form, \DateTimeImmutable $now) use ($site, $user, $payload, $saveMode, $note, $ifMatch, $expectedEpoch, $request, $impactGuard): JsonResponse {
 			$preError = $this->concurrency->assertWritePreconditions(
 				$form,
 				$site,
@@ -220,7 +222,32 @@ final class FormDefinitionAdminController extends AppController
 			}
 
 			if ('autosave' === $saveMode) {
+				// Prevent autosave from bypassing the ImpactGuardService status check.
+				unset($payload['status']);
 				$this->revisionService->maybeCapturePreSaveAutosave($form, $user, $now);
+			}
+
+			$nextStatus = is_string($payload['status'] ?? null) ? strtolower(trim($payload['status'])) : null;
+			if (
+				'autosave' !== $saveMode &&
+				null !== $impactGuard &&
+				FormDefinition::STATUS_ACTIVE === $form->getStatus() &&
+				null !== $nextStatus &&
+				in_array($nextStatus, [FormDefinition::STATUS_PAUSED, FormDefinition::STATUS_ARCHIVED], true)
+			) {
+				$force = $request->query->getBoolean('force') || true === ($payload['force'] ?? false);
+				try {
+					$impactGuard->assertCanProceed(
+						'form',
+						(string) $form->getId(),
+						'unpublish',
+						$form->getSiteId(),
+						$force,
+						$user,
+					);
+				} catch (EntityImpactConflictException $e) {
+					return $this->json($e->toResponsePayload(), Response::HTTP_CONFLICT);
+				}
 			}
 
 			$this->applyPayload($form, $payload);
@@ -260,7 +287,7 @@ final class FormDefinitionAdminController extends AppController
 	}
 
 	#[Route('/{id}', name: 'api_admin_forms_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
-	public function delete(int $id, Request $request): JsonResponse
+	public function delete(int $id, Request $request, ?ImpactGuardService $impactGuard = null): JsonResponse
 	{
 		if (null !== ($denied = $this->requireCurrentSiteAccess())) {
 			return $denied;
@@ -273,7 +300,7 @@ final class FormDefinitionAdminController extends AppController
 			return $this->json(['error' => 'Forbidden.'], Response::HTTP_FORBIDDEN);
 		}
 
-		$result = $this->concurrency->runLocked($siteId, $id, function (FormDefinition $form) use ($site, $user, $request, $siteId, $id): JsonResponse {
+		$result = $this->concurrency->runLocked($siteId, $id, function (FormDefinition $form) use ($site, $user, $request, $siteId, $id, $impactGuard): JsonResponse {
 			$resolvedMode = $this->concurrency->resolveEditingMode($form, $site);
 			if (EditingMode::Exclusive === $resolvedMode->effectiveMode && null !== $this->lockManager) {
 				$lockKey = EditorLockKey::for($siteId, 'form', $id);
@@ -286,6 +313,14 @@ final class FormDefinitionAdminController extends AppController
 					if (!$valid) {
 						return $this->json(['error' => 'Form is currently locked by an active editor.', 'lockHolder' => $holder], Response::HTTP_LOCKED);
 					}
+				}
+			}
+			if (null !== $impactGuard) {
+				$force = $request->query->getBoolean('force');
+				try {
+					$impactGuard->assertCanProceed('form', (string) $id, 'delete', $siteId, $force, $user);
+				} catch (EntityImpactConflictException $e) {
+					return $this->json($e->toResponsePayload(), Response::HTTP_CONFLICT);
 				}
 			}
 			$slug = $form->getSlug();

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api\Admin;
 
 use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
+use iikiti\CMS\Content\Reference\EntityImpactConflictException;
+use iikiti\CMS\Content\Reference\ImpactGuardService;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Entity\Object\NavigationMenu;
@@ -313,10 +315,12 @@ class NavigationMenuAdminController extends AppController
 	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
 	public function delete(
 		int $id,
+		Request $request,
 		NavigationMenuRepository $menus,
 		PermissionChecker $permissionChecker,
 		SiteAccessPolicy $siteAccessPolicy,
 		NavigationMenuService $service,
+		?ImpactGuardService $impactGuard = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		if (!$user instanceof User || !$permissionChecker->canAccess($user, 'NavigationMenu', 'delete')) {
@@ -331,6 +335,23 @@ class NavigationMenuAdminController extends AppController
 		}
 		if (0 === (int) $menu->getSiteId() && !$siteAccessPolicy->isGlobalAdmin($user)) {
 			return $this->json(['error' => 'Only global administrators can delete global navigation menus.'], Response::HTTP_FORBIDDEN);
+		}
+
+		if (null !== $impactGuard) {
+			$force = $request->query->getBoolean('force');
+			try {
+				$impactGuard->assertCanProceed(
+					'navigation_menu',
+					(string) $id,
+					'delete',
+					(int) $menu->getSiteId(),
+					$force,
+					$user,
+					crossSiteAdmin: 0 === (int) $menu->getSiteId() && $siteAccessPolicy->isGlobalAdmin($user),
+				);
+			} catch (EntityImpactConflictException $e) {
+				return $this->json($e->toResponsePayload(), Response::HTTP_CONFLICT);
+			}
 		}
 
 		$service->deleteMenu($menu);

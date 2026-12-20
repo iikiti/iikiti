@@ -6,6 +6,7 @@
 	import BulkContentActionBar from '../components/BulkContentActionBar.svelte';
 	import ExportToolbarButton from '../../shared/components/export/ExportToolbarButton.svelte';
 	import RichTextEditor from '../../shared/RichTextEditor.svelte';
+	import ImpactGraphModal from '$components/ImpactGraphModal.svelte';
 
 	interface EntryItem {
 		id: number;
@@ -201,17 +202,22 @@
 		}
 	}
 
-	async function deleteEntry(item: EntryItem) {
-		if (!typeSlug || !window.confirm(`Delete "${item.title}"?`)) return;
+	let deletingEntry = $state<EntryItem | null>(null);
+
+	function deleteEntry(item: EntryItem) {
+		deletingEntry = item;
+	}
+
+	async function confirmDeleteEntry(opts: { force: boolean }) {
+		const item = deletingEntry;
+		if (!item || !typeSlug) return;
 		error = '';
 		notice = '';
-		try {
-			await api.delete(`/admin/content-entries/${encodeURIComponent(typeSlug)}/${item.id}`);
-			notice = 'Entry deleted.';
-			await load();
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to delete entry';
-		}
+		const suffix = opts.force ? '?force=1' : '';
+		await api.delete(`/admin/content-entries/${encodeURIComponent(typeSlug)}/${item.id}${suffix}`);
+		notice = 'Entry deleted.';
+		deletingEntry = null;
+		await load();
 	}
 
 	$effect(() => {
@@ -416,4 +422,15 @@
 			onCompleted={() => { selectedIds = []; void load(); }}
 		/>
 	{/if}
+
+	<ImpactGraphModal
+		open={deletingEntry !== null}
+		targetType="custom_content_entry"
+		targetId={deletingEntry?.id ?? ''}
+		targetLabel={deletingEntry?.title ?? ''}
+		action="delete"
+		apiClient={api}
+		onConfirm={confirmDeleteEntry}
+		onClose={() => (deletingEntry = null)}
+	/>
 </div>

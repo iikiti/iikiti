@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { PageHeader, Pagination, SearchableSelect, type SearchableSelectOption } from '@iikiti/ui';
+	import { PageHeader, Pagination, SearchableSelect, ImpactGraphModal, type SearchableSelectOption } from '@iikiti/ui';
 	import type { ApiClient } from '$lib/api';
 
 	interface Props {
@@ -393,16 +393,21 @@
 		}
 	}
 
-	async function deleteRule(rule: RedirectRule) {
-		if (!confirm(`Delete redirect rule "${rule.sourcePattern}"?`)) return;
+	let deletingRule = $state<RedirectRule | null>(null);
+
+	function deleteRule(rule: RedirectRule) {
+		deletingRule = rule;
+	}
+
+	async function confirmDeleteRule(opts: { force: boolean }) {
+		const rule = deletingRule;
+		if (!rule) return;
 		clearMessages();
-		try {
-			await api.delete(`${BASE}/rules/${rule.id}`);
-			successMessage = 'Redirect rule deleted.';
-			await loadRules(true);
-		} catch (err) {
-			errorMessage = err instanceof Error ? err.message : 'Failed to delete rule.';
-		}
+		const suffix = opts.force ? '?force=1' : '';
+		await api.delete(`${BASE}/rules/${rule.id}${suffix}`);
+		successMessage = 'Redirect rule deleted.';
+		deletingRule = null;
+		await loadRules(true);
 	}
 
 	async function runImport(dryRun: boolean) {
@@ -672,9 +677,11 @@
 			</table>
 			{#if rulesTotal > PAGE_LIMIT}
 				<Pagination
-					page={rulesPage}
+					currentPage={rulesPage}
 					totalPages={Math.ceil(rulesTotal / PAGE_LIMIT)}
-					onchange={(p) => {
+					totalItems={rulesTotal}
+					itemsPerPage={PAGE_LIMIT}
+					onPageChange={(p) => {
 						rulesPage = p;
 						loadRules();
 					}}
@@ -751,9 +758,11 @@
 			</table>
 			{#if notFoundTotal > PAGE_LIMIT}
 				<Pagination
-					page={notFoundPage}
+					currentPage={notFoundPage}
 					totalPages={Math.ceil(notFoundTotal / PAGE_LIMIT)}
-					onchange={(p) => {
+					totalItems={notFoundTotal}
+					itemsPerPage={PAGE_LIMIT}
+					onPageChange={(p) => {
 						notFoundPage = p;
 						loadNotFound();
 					}}
@@ -1004,6 +1013,17 @@
 			</div>
 		</div>
 	{/if}
+
+	<ImpactGraphModal
+		open={deletingRule !== null}
+		targetType="redirect"
+		targetId={deletingRule?.id ?? ''}
+		targetLabel={deletingRule?.sourcePattern ?? ''}
+		action="delete"
+		apiClient={api}
+		onConfirm={confirmDeleteRule}
+		onClose={() => (deletingRule = null)}
+	/>
 </div>
 
 <style>

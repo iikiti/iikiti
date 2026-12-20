@@ -3,6 +3,7 @@
 	import type { ApiClient } from '$lib/api';
 	import PageHeader from '$components/PageHeader.svelte';
 	import DataTable, { type DataTableColumn } from '$components/DataTable.svelte';
+	import ImpactGraphModal from '$components/ImpactGraphModal.svelte';
 
 	interface ReusableItem {
 		id: number;
@@ -59,17 +60,48 @@
 		}, 250);
 	}
 
+	let pendingImpact = $state<{ item: ReusableItem; action: 'delete' | 'unpublish' | 'inspect' } | null>(null);
+
 	async function togglePublish(item: ReusableItem) {
+		if (item.isPublished) {
+			pendingImpact = { item, action: 'unpublish' };
+			return;
+		}
 		busyId = item.id;
 		error = '';
 		notice = '';
 		try {
-			const action = item.isPublished ? 'unpublish' : 'publish';
-			await api.post(`/admin/reusable-blocks/${item.id}/${action}`, {});
-			notice = item.isPublished ? 'Unpublished.' : 'Published.';
+			await api.post(`/admin/reusable-blocks/${item.id}/publish`, {});
+			notice = 'Published.';
 			await load();
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Action failed';
+		} finally {
+			busyId = null;
+		}
+	}
+
+	async function confirmPendingImpact(opts: { force: boolean; detach?: boolean }) {
+		const pending = pendingImpact;
+		if (!pending) return;
+		busyId = pending.item.id;
+		error = '';
+		notice = '';
+		try {
+			if (pending.action === 'unpublish') {
+				const suffix = opts.force ? '?force=1' : '';
+				await api.post(`/admin/reusable-blocks/${pending.item.id}/unpublish${suffix}`, {});
+				notice = 'Unpublished.';
+			} else if (pending.action === 'delete') {
+				const params = new URLSearchParams();
+				if (opts.detach) params.set('detach', '1');
+				if (opts.force) params.set('force', '1');
+				const qs = params.toString() ? `?${params.toString()}` : '';
+				await api.delete(`/admin/reusable-blocks/${pending.item.id}${qs}`);
+				notice = opts.detach ? 'Detached usages and deleted.' : 'Deleted.';
+			}
+			pendingImpact = null;
+			await load();
 		} finally {
 			busyId = null;
 		}
@@ -92,37 +124,8 @@
 		}
 	}
 
-	async function removeItem(item: ReusableItem) {
-		const forceMsg = item.usageCount > 0
-			? `This Synced Component is used in ${item.usageCount} place(s). Detach all usages and delete?`
-			: `Delete "${item.title}"?`;
-		if (!window.confirm(forceMsg)) return;
-		busyId = item.id;
-		error = '';
-		notice = '';
-		try {
-			const suffix = item.usageCount > 0 ? '?detach=1' : '';
-			await api.delete(`/admin/reusable-blocks/${item.id}${suffix}`);
-			notice = 'Deleted.';
-			await load();
-		} catch (err: any) {
-			if (err?.status === 409) {
-				if (!window.confirm(`${err.message}\n\nDetach usages and delete anyway?`)) {
-					return;
-				}
-				try {
-					await api.delete(`/admin/reusable-blocks/${item.id}?detach=1`);
-					notice = 'Detached usages and deleted.';
-					await load();
-				} catch (forceErr) {
-					error = forceErr instanceof Error ? forceErr.message : 'Delete failed';
-				}
-				return;
-			}
-			error = err instanceof Error ? err.message : 'Delete failed';
-		} finally {
-			busyId = null;
-		}
+	function removeItem(item: ReusableItem) {
+		pendingImpact = { item, action: 'delete' };
 	}
 
 	onMount(() => {
@@ -225,4 +228,17 @@
 			emptyMessage="No reusable blocks found. Save any block or container from the front-end editor to create one."
 		/>
 	{/if}
+
+	<ImpactGraphModal
+		open={pendingImpact !== null}
+		targetType="reusable_block"
+		targetId={pendingImpact?.item.id ?? ''}
+		targetLabel={pendingImpact?.item.title ?? ''}
+		action={pendingImpact?.action ?? 'inspect'}
+		allSites={Boolean(pendingImpact?.item.isGlobal)}
+		detachOption={pendingImpact?.action === 'delete'}
+		apiClient={api}
+		onConfirm={confirmPendingImpact}
+		onClose={() => (pendingImpact = null)}
+	/>
 </div>

@@ -31,6 +31,53 @@ final readonly class PrePublishCheckRunner
 	/**
 	 * @param array<string, mixed> $context
 	 *
+	 * @return list<PrePublishCheckViolation>
+	 */
+	public function checkAll(
+		DbObject $object,
+		?Site $site,
+		?User $actor,
+		string $transition,
+		array $context = [],
+	): array {
+		$all = [];
+		foreach ($this->checks as $check) {
+			foreach ($check->check($object, $site, $actor, $transition, $context) as $violation) {
+				$all[] = $violation;
+			}
+		}
+
+		return $all;
+	}
+
+	/**
+	 * Collects non-blocking advisory warnings (e.g. broken outgoing references)
+	 * so publishing UIs can surface them without deadlocking editors.
+	 *
+	 * @param array<string, mixed> $context
+	 *
+	 * @return list<PrePublishCheckViolation>
+	 */
+	public function collectWarnings(
+		DbObject $object,
+		?Site $site,
+		?User $actor,
+		string $transition,
+		array $context = [],
+	): array {
+		$warnings = [];
+		foreach ($this->checkAll($object, $site, $actor, $transition, $context) as $violation) {
+			if (!$violation->isBlocking()) {
+				$warnings[] = $violation;
+			}
+		}
+
+		return $warnings;
+	}
+
+	/**
+	 * @param array<string, mixed> $context
+	 *
 	 * @throws PrePublishCheckBlockedException
 	 */
 	public function assertPasses(
@@ -45,11 +92,9 @@ final readonly class PrePublishCheckRunner
 		}
 
 		$blocking = [];
-		foreach ($this->checks as $check) {
-			foreach ($check->check($object, $site, $actor, $transition, $context) as $violation) {
-				if ($violation->isBlocking()) {
-					$blocking[] = $violation;
-				}
+		foreach ($this->checkAll($object, $site, $actor, $transition, $context) as $violation) {
+			if ($violation->isBlocking()) {
+				$blocking[] = $violation;
 			}
 		}
 
