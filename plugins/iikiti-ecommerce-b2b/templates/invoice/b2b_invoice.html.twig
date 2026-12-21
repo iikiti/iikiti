@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<title>Invoice {{ invoice.invoiceNumber }}</title>
+	<style>
+		body { font-family: sans-serif; font-size: 12px; color: #111827; margin: 24px; }
+		h1 { font-size: 20px; margin: 0 0 8px; }
+		table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+		th, td { border: 1px solid #d1d5db; padding: 6px 8px; text-align: left; }
+		th { background: #f3f4f6; }
+		.num { text-align: right; }
+		.meta { margin-top: 8px; }
+	</style>
+</head>
+<body>
+	<h1>Invoice {{ invoice.invoiceNumber }}</h1>
+	<div class="meta">
+		<div><strong>Company:</strong> {{ company.legalName|default(company.name) }}</div>
+		{% if company.taxId %}<div><strong>Tax ID:</strong> {{ company.taxId }}</div>{% endif %}
+		{% if invoice.poNumber %}<div><strong>PO Number:</strong> {{ invoice.poNumber }}</div>{% endif %}
+		<div><strong>Terms:</strong> Net {{ invoice.paymentTermsDays }}</div>
+		<div><strong>Issued:</strong> {{ invoice.issuedAt }}</div>
+		<div><strong>Due Date:</strong> {{ invoice.dueAt }}</div>
+		<div><strong>Status:</strong> {{ invoice.state }}</div>
+	</div>
+	<table>
+		<thead>
+			<tr>
+				<th>SKU</th>
+				<th>Item</th>
+				<th class="num">Qty</th>
+				<th class="num">Unit Price</th>
+				<th class="num">Line Total</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for item in items|default([]) %}
+				<tr>
+					<td>{{ item.sku }}</td>
+					<td>{{ item.title }}</td>
+					<td class="num">{{ item.quantity }}</td>
+					<td class="num">{{ invoice.currencyCode }} {{ (item.unitPriceMinor / 100)|number_format(2, '.', ',') }}</td>
+					<td class="num">{{ invoice.currencyCode }} {{ (item.totalMinor / 100)|number_format(2, '.', ',') }}</td>
+				</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+	<div class="meta" style="text-align: right; margin-top: 16px;">
+		<div>Subtotal: {{ invoice.currencyCode }} {{ (invoice.subtotalMinor / 100)|number_format(2, '.', ',') }}</div>
+		{% if invoice.discountMinor > 0 %}<div>Discount: -{{ invoice.currencyCode }} {{ (invoice.discountMinor / 100)|number_format(2, '.', ',') }}</div>{% endif %}
+		{% if invoice.taxMinor > 0 %}<div>Tax: {{ invoice.currencyCode }} {{ (invoice.taxMinor / 100)|number_format(2, '.', ',') }}</div>{% endif %}
+		{% if invoice.shippingMinor > 0 %}<div>Shipping: {{ invoice.currencyCode }} {{ (invoice.shippingMinor / 100)|number_format(2, '.', ',') }}</div>{% endif %}
+		<div><strong>Total: {{ invoice.currencyCode }} {{ (invoice.totalMinor / 100)|number_format(2, '.', ',') }}</strong></div>
+		<div>Paid: {{ invoice.currencyCode }} {{ (invoice.paidMinor / 100)|number_format(2, '.', ',') }}</div>
+		<div><strong>Balance Due: {{ invoice.currencyCode }} {{ (invoice.balanceMinor / 100)|number_format(2, '.', ',') }}</strong></div>
+	</div>
+</body>
+</html>

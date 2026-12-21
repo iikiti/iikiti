@@ -1,0 +1,10 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceB2b\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceB2bBundle.php'
+            - '../src/Entity/'

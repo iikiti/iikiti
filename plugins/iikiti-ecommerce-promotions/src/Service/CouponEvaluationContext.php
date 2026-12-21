@@ -28,6 +28,7 @@ final readonly class CouponEvaluationContext
 		public ?bool $isFirstOrder = null,
 		public int $customerRedemptionCount = 0,
 		public ?\DateTimeImmutable $now = null,
+		public ?int $accountTypeId = null,
 	) {
 	}
 }

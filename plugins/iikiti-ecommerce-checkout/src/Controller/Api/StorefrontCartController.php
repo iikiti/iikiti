@@ -14,7 +14,15 @@ use iikiti\Extension\EcommerceCheckout\EcommerceCheckoutBundle;
 use iikiti\Extension\EcommerceCheckout\Entity\Cart;
 use iikiti\Extension\EcommerceCheckout\Entity\CartItem;
 use iikiti\Extension\EcommerceCheckout\Service\CartService;
+use iikiti\Extension\EcommerceCore\Contract\ContextAwarePriceResolverInterface;
+use iikiti\Extension\EcommerceCore\Contract\LineItemPricingContext;
 use iikiti\Extension\EcommerceCore\Contract\PriceResolverInterface;
+use iikiti\Extension\EcommerceCore\Money\Money;
+use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
+use iikiti\Extension\EcommerceCore\Service\CustomerPricingContextResolver;
+use iikiti\Extension\EcommercePromotions\Entity\CouponCode;
+use iikiti\Extension\EcommercePromotions\Service\CouponEligibilityEvaluator;
+use iikiti\Extension\EcommercePromotions\Service\CouponEvaluationContext;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -33,8 +41,12 @@ final class StorefrontCartController extends AbstractController
 	/** @var list<PriceResolverInterface> */
 	private array $priceResolvers = [];
 
+	/** @var list<ContextAwarePriceResolverInterface> */
+	private array $contextualPriceResolvers = [];
+
 	/**
-	 * @param iterable<PriceResolverInterface> $priceResolvers
+	 * @param iterable<PriceResolverInterface>             $priceResolvers
+	 * @param iterable<ContextAwarePriceResolverInterface> $contextualPriceResolvers
 	 */
 	public function __construct(
 		private readonly CartService $cartService,
@@ -45,11 +57,20 @@ final class StorefrontCartController extends AbstractController
 		private readonly RateLimiterFactory $couponApplyLimiter,
 		#[AutowireIterator('iikiti.ecommerce.price_resolver')]
 		iterable $priceResolvers = [],
+		private readonly ?CustomerPricingContextResolver $pricingContextResolver = null,
+		private readonly ?StoreSettingsRepository $settingsRepository = null,
+		#[AutowireIterator('iikiti.ecommerce.context_aware_price_resolver')]
+		iterable $contextualPriceResolvers = [],
+		private readonly ?CouponEligibilityEvaluator $couponEligibilityEvaluator = null,
 	) {
 		foreach ($priceResolvers as $resolver) {
 			$this->priceResolvers[] = $resolver;
 		}
 		usort($this->priceResolvers, static fn (PriceResolverInterface $a, PriceResolverInterface $b): int => $b->getPriority() <=> $a->getPriority());
+		foreach ($contextualPriceResolvers as $ctxResolver) {
+			$this->contextualPriceResolvers[] = $ctxResolver;
+		}
+		usort($this->contextualPriceResolvers, static fn (ContextAwarePriceResolverInterface $a, ContextAwarePriceResolverInterface $b): int => $b->getPriority() <=> $a->getPriority());
 	}
 
 	#[Route('', name: 'api_ecommerce_v1_cart_get', methods: ['GET'])]
@@ -58,7 +79,10 @@ final class StorefrontCartController extends AbstractController
 		$siteId = $this->requireSiteId();
 		$cart = $this->resolveCart($siteId, $request);
 		if (null === $cart) {
-			return $this->json(['items' => [], 'appliedCoupon' => null]);
+			$response = $this->json(['items' => [], 'appliedCoupon' => null]);
+			$response->headers->set('Cache-Control', 'private, no-store');
+
+			return $response;
 		}
 
 		$response = $this->json($this->serializeCart($cart));
@@ -73,6 +97,12 @@ final class StorefrontCartController extends AbstractController
 		$siteId = $this->requireSiteId();
 		if (!$this->isSameOriginSafe($request)) {
 			return $this->json(['error' => 'Cross-origin cart mutation rejected.'], 403);
+		}
+		$user = $this->getUser();
+		$isAuthenticated = $user instanceof User && null !== $user->getId();
+		$settings = $this->settingsRepository?->findForSite($siteId);
+		if (!$isAuthenticated && true === $settings?->isHideAddToCartFromGuests()) {
+			return $this->json(['error' => 'Authentication is required to add items to the cart.'], 403);
 		}
 		if (!$this->cartWriteLimiter->create($request->getClientIp() ?? 'unknown')->consume(1)->isAccepted()) {
 			return $this->json(['error' => 'Rate limit exceeded.'], 429);
@@ -93,24 +123,74 @@ final class StorefrontCartController extends AbstractController
 		$conn = $this->entityManager->getConnection();
 		$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
 		$variantRow = $conn->fetchAssociative(
-			sprintf('SELECT price_minor, currency_code FROM %s.ecommerce_product_variants WHERE id = :id AND site_id = :siteId AND enabled = TRUE', $qSchema),
+			sprintf('SELECT product_id, price_minor, currency_code FROM %s.ecommerce_product_variants WHERE id = :id AND site_id = :siteId AND enabled = TRUE', $qSchema),
 			['id' => $variantId, 'siteId' => $siteId],
 		);
 		if (false === $variantRow) {
 			return $this->json(['error' => 'Product variant not found.'], 404);
 		}
 
+		$productId = (int) ($variantRow['product_id'] ?? 0);
 		$currencyCode = is_string($variantRow['currency_code'] ?? null) ? $variantRow['currency_code'] : 'USD';
-		$unitPriceMinor = (int) ($variantRow['price_minor'] ?? 0);
-		foreach ($this->priceResolvers as $resolver) {
-			$resolved = $resolver->resolveUnitPrice($siteId, $variantId, $quantity, $currencyCode, []);
-			if (null !== $resolved) {
-				$unitPriceMinor = $resolved->amountMinor;
-				break;
-			}
+		$basePriceMinor = (int) ($variantRow['price_minor'] ?? 0);
+		$unitPriceMinor = $basePriceMinor;
+		$pricingContext = null !== $this->pricingContextResolver ?
+			$this->pricingContextResolver->resolve($siteId, $isAuthenticated ? (int) $user->getId() : null) :
+			null;
+		$customerGroupIds = null !== $pricingContext ? $pricingContext->userGroupIds : [];
+
+		$taxonomyTermIds = [];
+		if ($productId > 0) {
+			/** @var list<int|string> $termRows */
+			$termRows = $conn->fetchFirstColumn(
+				sprintf('SELECT term_id FROM %s.object_taxonomy_terms WHERE object_id = :objId', $qSchema),
+				['objId' => $productId],
+			);
+			$taxonomyTermIds = array_map(static fn (int|string $id): int => (int) $id, $termRows);
 		}
 
 		[$cart, $newGuestToken] = $this->resolveOrCreateCart($siteId, $request);
+		$effectiveQty = $quantity;
+		$existingItem = $this->entityManager->getRepository(CartItem::class)->findOneBy([
+			'cartId' => $cart->getId(),
+			'variantId' => $variantId,
+		]);
+		if ($existingItem instanceof CartItem) {
+			$effectiveQty += $existingItem->getQuantity();
+		}
+
+		$resolved = false;
+		if (null !== $pricingContext && [] !== $this->contextualPriceResolvers) {
+			$lineCtx = new LineItemPricingContext(
+				siteId: $siteId,
+				variantId: $variantId,
+				quantity: $effectiveQty,
+				currencyCode: $currencyCode,
+				baseUnitPrice: Money::ofMinor(max(0, $basePriceMinor), $currencyCode),
+				customerContext: $pricingContext,
+				productId: $productId > 0 ? $productId : null,
+				taxonomyTermIds: $taxonomyTermIds,
+				lineSubtotalMinor: max(0, $basePriceMinor) * $effectiveQty,
+			);
+			foreach ($this->contextualPriceResolvers as $ctxResolver) {
+				$candidate = $ctxResolver->resolveContextualUnitPrice($lineCtx);
+				if (null !== $candidate) {
+					$unitPriceMinor = $candidate->amountMinor;
+					$resolved = true;
+					break;
+				}
+			}
+		}
+		if (!$resolved) {
+			foreach ($this->priceResolvers as $resolver) {
+				$candidate = $resolver->resolveUnitPrice($siteId, $variantId, $effectiveQty, $currencyCode, $customerGroupIds);
+				if (null !== $candidate) {
+					$unitPriceMinor = $candidate->amountMinor;
+					break;
+				}
+			}
+		}
+
 		$this->cartService->addItem($cart, $variantId, $quantity, max(0, $unitPriceMinor));
 
 		$response = $this->json($this->serializeCart($cart), 201);
@@ -223,6 +303,48 @@ final class StorefrontCartController extends AbstractController
 		}
 
 		[$cart, $newGuestToken] = $this->resolveOrCreateCart($siteId, $request);
+
+		// Enforce identity / user_group / account_type eligibility on apply (uniform 422 avoids oracle leaks).
+		if (null !== $this->couponEligibilityEvaluator) {
+			/** @var CouponCode|null $couponEntity */
+			$couponEntity = $this->entityManager->getRepository(CouponCode::class)->findOneBy([
+				'siteId' => $siteId,
+				'codeNormalized' => CouponCode::normalizeCode($code),
+			]);
+			if ($couponEntity instanceof CouponCode) {
+				$user = $this->getUser();
+				$isAuth = $user instanceof User && null !== $user->getId();
+				$userId = $isAuth ? (int) $user->getId() : null;
+				$pricingCtx = null !== $this->pricingContextResolver ?
+					$this->pricingContextResolver->resolve($siteId, $userId) :
+					null;
+				$items = $this->cartService->getItems($cart);
+				$subtotal = 0;
+				$qty = 0;
+				foreach ($items as $ci) {
+					$subtotal += $ci->getUnitPriceMinor() * $ci->getQuantity();
+					$qty += $ci->getQuantity();
+				}
+				$emails = $isAuth ? ($user->getEmails() ?? []) : [];
+				$firstEmail = is_string($emails[0] ?? null) ? $emails[0] : null;
+				$evalCtx = new CouponEvaluationContext(
+					siteId: $siteId,
+					isAuthenticated: $isAuth,
+					userId: $userId,
+					userGroupIds: null !== $pricingCtx ? $pricingCtx->userGroupIds : [],
+					email: $firstEmail,
+					phone: null,
+					cartSubtotalMinor: $subtotal,
+					totalItemQuantity: $qty,
+					now: new \DateTimeImmutable(),
+					accountTypeId: $pricingCtx?->accountTypeId,
+				);
+				if ((null !== $pricingCtx && !$pricingCtx->allowCoupons) || !$this->couponEligibilityEvaluator->isEligible($couponEntity, $evalCtx)) {
+					return $this->json(['error' => 'Coupon code is invalid or not eligible.'], 422);
+				}
+			}
+		}
+
 		$cart->setAppliedCouponCode($code);
 		$this->entityManager->flush();
 
@@ -343,21 +465,78 @@ final class StorefrontCartController extends AbstractController
 	{
 		$items = $this->cartService->getItems($cart);
 		$couponCode = $cart->getAppliedCouponCode();
+		$user = $this->getUser();
+		$isAuthenticated = $user instanceof User && null !== $user->getId();
+		$userId = $isAuthenticated ? (int) $user->getId() : null;
+		$siteId = $cart->getSiteId();
+		$settings = $this->settingsRepository?->findForSite($siteId);
+		$hidePrices = !$isAuthenticated && true === $settings?->isHidePricesFromGuests();
+
+		$pricingContext = null !== $this->pricingContextResolver ?
+			$this->pricingContextResolver->resolve($siteId, $userId) :
+			null;
+		$serializedItems = [];
+		foreach ($items as $item) {
+			if ($hidePrices) {
+				$serializedItems[] = [
+					'id' => $item->getId(),
+					'variantId' => $item->getVariantId(),
+					'quantity' => $item->getQuantity(),
+					'priceHidden' => true,
+				];
+				continue;
+			}
+			$unitPriceMinor = $item->getUnitPriceMinor();
+			if (null !== $pricingContext && [] !== $this->contextualPriceResolvers) {
+				$conn = $this->entityManager->getConnection();
+				$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
+				$vr = $conn->fetchAssociative(
+					sprintf('SELECT product_id, price_minor FROM %s.ecommerce_product_variants WHERE id = :id AND site_id = :siteId AND enabled = TRUE', $qSchema),
+					['id' => $item->getVariantId(), 'siteId' => $siteId],
+				);
+				if (false !== $vr) {
+					$baseMinor = (int) ($vr['price_minor'] ?? $unitPriceMinor);
+					$pid = (int) ($vr['product_id'] ?? 0);
+					$lineCtx = new LineItemPricingContext(
+						siteId: $siteId,
+						variantId: $item->getVariantId(),
+						quantity: $item->getQuantity(),
+						currencyCode: $cart->getCurrencyCode(),
+						baseUnitPrice: Money::ofMinor(max(0, $baseMinor), $cart->getCurrencyCode()),
+						customerContext: $pricingContext,
+						productId: $pid > 0 ? $pid : null,
+						lineSubtotalMinor: max(0, $baseMinor) * $item->getQuantity(),
+					);
+					$resolved = null;
+					foreach ($this->contextualPriceResolvers as $ctxResolver) {
+						$candidate = $ctxResolver->resolveContextualUnitPrice($lineCtx);
+						if (null !== $candidate) {
+							$resolved = $candidate->amountMinor;
+							break;
+						}
+					}
+					$unitPriceMinor = $resolved ?? $baseMinor;
+				}
+			}
+			$serializedItems[] = [
+				'id' => $item->getId(),
+				'variantId' => $item->getVariantId(),
+				'quantity' => $item->getQuantity(),
+				'unitPriceMinor' => max(0, $unitPriceMinor),
+				'priceHidden' => false,
+			];
+		}
 
 		return [
 			'currencyCode' => $cart->getCurrencyCode(),
+			'priceHidden' => $hidePrices,
 			'appliedCoupon' => null !== $couponCode ? ['code' => $couponCode, 'label' => $couponCode, 'discountAmount' => 0] : null,
 			'fulfillmentMode' => $cart->getFulfillmentMode(),
 			'shippingMethodCode' => $cart->getShippingMethodCode(),
 			'pickupLocationId' => $cart->getPickupLocationId(),
 			'pickupWindowStart' => $cart->getPickupWindowStart()?->format(\DateTimeInterface::ATOM),
 			'pickupWindowEnd' => $cart->getPickupWindowEnd()?->format(\DateTimeInterface::ATOM),
-			'items' => array_map(static fn (CartItem $item): array => [
-				'id' => $item->getId(),
-				'variantId' => $item->getVariantId(),
-				'quantity' => $item->getQuantity(),
-				'unitPriceMinor' => $item->getUnitPriceMinor(),
-			], $items),
+			'items' => $serializedItems,
 		];
 	}
 

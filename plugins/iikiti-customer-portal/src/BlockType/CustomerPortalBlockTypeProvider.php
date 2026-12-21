@@ -24,6 +24,11 @@ final readonly class CustomerPortalBlockTypeProvider implements BlockTypeInterfa
 	public const BLOCK_PROFILE = 'portal_profile';
 	public const BLOCK_SECURITY = 'portal_security';
 	public const BLOCK_PAYWALL = 'portal_paywall';
+	public const BLOCK_B2B_COMPANY = 'portal_b2b_company';
+	public const BLOCK_B2B_APPROVALS = 'portal_b2b_approvals';
+	public const BLOCK_B2B_RFQS = 'portal_b2b_rfqs';
+	public const BLOCK_B2B_INVOICES = 'portal_b2b_invoices';
+	public const BLOCK_B2B_QUICK_ORDER = 'portal_b2b_quick_order';
 
 	/** @var list<string> */
 	public const ALL_TYPES = [
@@ -36,6 +41,11 @@ final readonly class CustomerPortalBlockTypeProvider implements BlockTypeInterfa
 		self::BLOCK_PROFILE,
 		self::BLOCK_SECURITY,
 		self::BLOCK_PAYWALL,
+		self::BLOCK_B2B_COMPANY,
+		self::BLOCK_B2B_APPROVALS,
+		self::BLOCK_B2B_RFQS,
+		self::BLOCK_B2B_INVOICES,
+		self::BLOCK_B2B_QUICK_ORDER,
 	];
 
 	#[\Override]
@@ -209,6 +219,66 @@ final readonly class CustomerPortalBlockTypeProvider implements BlockTypeInterfa
 						'loginLabel' => 'Sign In',
 						'loginUrl' => '/login',
 					],
+					elementFields: $elementFields,
+					source: $source,
+					wrapperTag: 'section',
+				),
+				new BlockType(
+					type: self::BLOCK_B2B_COMPANY,
+					label: 'Portal: B2B Company & Team',
+					category: 'portal',
+					acceptsChildren: false,
+					contentFields: [['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'default' => 'Company Account']],
+					renderTemplate: '@CustomerPortal/blocks/portal_b2b_company.twig',
+					defaults: ['heading' => 'Company Account'],
+					elementFields: $elementFields,
+					source: $source,
+					wrapperTag: 'section',
+				),
+				new BlockType(
+					type: self::BLOCK_B2B_APPROVALS,
+					label: 'Portal: B2B Purchase Approvals',
+					category: 'portal',
+					acceptsChildren: false,
+					contentFields: [['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'default' => 'Purchase Approvals']],
+					renderTemplate: '@CustomerPortal/blocks/portal_b2b_approvals.twig',
+					defaults: ['heading' => 'Purchase Approvals'],
+					elementFields: $elementFields,
+					source: $source,
+					wrapperTag: 'section',
+				),
+				new BlockType(
+					type: self::BLOCK_B2B_RFQS,
+					label: 'Portal: B2B Quotes (RFQs)',
+					category: 'portal',
+					acceptsChildren: false,
+					contentFields: [['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'default' => 'Requests for Quote']],
+					renderTemplate: '@CustomerPortal/blocks/portal_b2b_rfqs.twig',
+					defaults: ['heading' => 'Requests for Quote'],
+					elementFields: $elementFields,
+					source: $source,
+					wrapperTag: 'section',
+				),
+				new BlockType(
+					type: self::BLOCK_B2B_INVOICES,
+					label: 'Portal: B2B Net-Terms Invoices',
+					category: 'portal',
+					acceptsChildren: false,
+					contentFields: [['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'default' => 'Invoices & Statements']],
+					renderTemplate: '@CustomerPortal/blocks/portal_b2b_invoices.twig',
+					defaults: ['heading' => 'Invoices & Statements'],
+					elementFields: $elementFields,
+					source: $source,
+					wrapperTag: 'section',
+				),
+				new BlockType(
+					type: self::BLOCK_B2B_QUICK_ORDER,
+					label: 'Portal: B2B Quick-Order Pad',
+					category: 'portal',
+					acceptsChildren: false,
+					contentFields: [['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'default' => 'Quick Order']],
+					renderTemplate: '@CustomerPortal/blocks/portal_b2b_quick_order.twig',
+					defaults: ['heading' => 'Quick Order'],
 					elementFields: $elementFields,
 					source: $source,
 					wrapperTag: 'section',

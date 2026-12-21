@@ -173,6 +173,8 @@
             "iikiti\\Extension\\EcommerceCore\\": "plugins/iikiti-ecommerce-core/src/",
             "iikiti\\Extension\\EcommerceBopis\\": "plugins/iikiti-ecommerce-bopis/src/",
             "iikiti\\Extension\\EcommerceBopis\\Migrations\\": "plugins/iikiti-ecommerce-bopis/migrations/",
+            "iikiti\\Extension\\EcommerceB2b\\": "plugins/iikiti-ecommerce-b2b/src/",
+            "iikiti\\Extension\\EcommerceB2b\\Migrations\\": "plugins/iikiti-ecommerce-b2b/migrations/",
             "iikiti\\Extension\\EcommerceLicensing\\": "plugins/iikiti-ecommerce-licensing/src/",
             "iikiti\\Extension\\EcommerceLicensing\\Migrations\\": "plugins/iikiti-ecommerce-licensing/migrations/",
             "iikiti\\Extension\\EcommerceBundles\\": "plugins/iikiti-ecommerce-bundles/src/",

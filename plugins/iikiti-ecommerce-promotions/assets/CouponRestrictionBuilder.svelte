@@ -31,8 +31,9 @@
 		return `(${node.children.map(formatPreview).join(` ${node.operator} `)})`;
 	}
 
-	function addCondition(group: GroupNode): void {
-		group.children = [...group.children, { type: 'condition', field: 'email', operator: 'equals', value: '' }];
+	function addCondition(group: GroupNode, field = 'email'): void {
+		const defaultOp = field === 'account_type' ? 'equals' : 'equals';
+		group.children = [...group.children, { type: 'condition', field, operator: defaultOp, value: field === 'account_type' ? 1 : '' }];
 	}
 
 	function addGroup(group: GroupNode, depth: number): void {
@@ -66,6 +67,7 @@
 			</select>
 		</label>
 		<button type="button" onclick={() => addCondition(expression)}>+ Condition</button>
+		<button type="button" onclick={() => addCondition(expression, 'account_type')}>+ Account Type</button>
 		<button type="button" onclick={() => addGroup(expression, 1)}>+ Nested Group</button>
 		<button type="button" onclick={runDryRun}>Test Expression</button>
 	</div>

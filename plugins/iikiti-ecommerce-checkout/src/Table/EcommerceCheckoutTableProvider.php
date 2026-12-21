@@ -46,6 +46,7 @@ final class EcommerceCheckoutTableProvider implements TableProviderInterface
 					new TableColumnDefinition('vat_reverse_charge', 'boolean', 'VAT Reverse Charge'),
 					new TableColumnDefinition('tax_calculation_ref', 'string', 'Tax Calculation Ref'),
 					new TableColumnDefinition('tax_provider_code', 'string', 'Tax Provider Code'),
+					new TableColumnDefinition('paid_at', 'datetime', 'Paid At'),
 					new TableColumnDefinition('created_at', 'datetime', 'Created At'),
 				],
 			),

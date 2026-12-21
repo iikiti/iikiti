@@ -314,5 +314,10 @@
 		"entry": "./plugins/iikiti-ecommerce-shipping-carriers/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-ecommerce-shipping-carriers/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-ecommerce-b2b/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-b2b/public/dist",
+		"filename": "admin.js"
 	}
 ]

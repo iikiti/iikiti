@@ -66,6 +66,7 @@ final class CartService
 		]);
 		if (null !== $existing) {
 			$existing->setQuantity($existing->getQuantity() + $quantity);
+			$existing->setUnitPriceMinor($unitPriceMinor);
 			$this->entityManager->flush();
 
 			return $existing;

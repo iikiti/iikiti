@@ -35,7 +35,7 @@ final class ProductJsonLdBuilder
 	 *
 	 * @return array<string, mixed>
 	 */
-	public function build(int $siteId, int $productId, array $product, array $variants = []): array
+	public function build(int $siteId, int $productId, array $product, array $variants = [], bool $hidePrices = false): array
 	{
 		$schema = [
 			'@context' => 'https://schema.org',
@@ -48,10 +48,13 @@ final class ProductJsonLdBuilder
 		}
 
 		$currency = is_string($product['baseCurrency'] ?? null) ? $product['baseCurrency'] : 'USD';
-		if ([] !== $variants) {
+		if ([] !== $variants && !$hidePrices) {
 			$offers = [];
 			foreach ($variants as $variant) {
-				$priceMinor = is_int($variant['priceMinor'] ?? null) ? $variant['priceMinor'] : 0;
+				if (($variant['priceHidden'] ?? false) === true || !isset($variant['priceMinor'])) {
+					continue;
+				}
+				$priceMinor = is_int($variant['priceMinor']) ? $variant['priceMinor'] : 0;
 				$offers[] = [
 					'@type' => 'Offer',
 					'sku' => is_string($variant['sku'] ?? null) ? $variant['sku'] : '',
@@ -62,7 +65,9 @@ final class ProductJsonLdBuilder
 						'https://schema.org/OutOfStock',
 				];
 			}
-			$schema['offers'] = 1 === count($offers) ? $offers[0] : $offers;
+			if ([] !== $offers) {
+				$schema['offers'] = 1 === count($offers) ? $offers[0] : $offers;
+			}
 		}
 
 		foreach ($this->contributors as $contributor) {

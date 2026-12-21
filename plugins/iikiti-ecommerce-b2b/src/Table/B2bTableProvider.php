@@ -1,0 +1,230 @@
+<?php
+
+declare(strict_types=1);
+
+namespace iikiti\Extension\EcommerceB2b\Table;
+
+use iikiti\CMS\Query\Table\TableAuditPolicy;
+use iikiti\CMS\Query\Table\TableColumnDefinition;
+use iikiti\CMS\Query\Table\TableDefinition;
+use iikiti\CMS\Query\Table\TableExportPolicy;
+use iikiti\CMS\Query\Table\TableProviderInterface;
+use iikiti\Extension\EcommerceB2b\EcommerceB2bBundle;
+
+final class B2bTableProvider implements TableProviderInterface
+{
+	/** @return list<TableDefinition> */
+	#[\Override]
+	public static function getTables(): array
+	{
+		return [
+			new TableDefinition(
+				name: 'ecommerce_b2b_companies',
+				owner: EcommerceB2bBundle::PLUGIN_SLUG,
+				label: 'B2B Companies',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('name', 'string', 'Name'),
+					new TableColumnDefinition('legal_name', 'string', 'Legal Name'),
+					new TableColumnDefinition('code', 'string', 'Code'),
+					new TableColumnDefinition('tax_id', 'string', 'Tax ID', sensitive: true),
+					new TableColumnDefinition('status', 'string', 'Status'),
+					new TableColumnDefinition('account_type_id', 'bigint', 'Account Type ID'),
+					new TableColumnDefinition('currency_code', 'string', 'Currency Code'),
+					new TableColumnDefinition('payment_terms_days', 'integer', 'Payment Terms Days'),
+					new TableColumnDefinition('net_terms_enabled', 'boolean', 'Net Terms Enabled'),
+					new TableColumnDefinition('po_required', 'boolean', 'PO Required'),
+					new TableColumnDefinition('credit_limit_minor', 'bigint', 'Credit Limit Minor'),
+					new TableColumnDefinition('credit_used_minor', 'bigint', 'Credit Used Minor'),
+					new TableColumnDefinition('default_billing_address_json', 'json', 'Billing Address', sensitive: true),
+					new TableColumnDefinition('default_shipping_address_json', 'json', 'Shipping Address', sensitive: true),
+					new TableColumnDefinition('billing_email', 'string', 'Billing Email', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_b2b_company_members',
+				owner: EcommerceB2bBundle::PLUGIN_SLUG,
+				label: 'B2B Company Members',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('company_id', 'bigint', 'Company ID'),
+					new TableColumnDefinition('user_id', 'bigint', 'User ID'),
+					new TableColumnDefinition('role', 'string', 'Role'),
+					new TableColumnDefinition('spending_limit_per_order_minor', 'bigint', 'Per-Order Limit'),
+					new TableColumnDefinition('approval_threshold_minor', 'bigint', 'Approval Threshold'),
+					new TableColumnDefinition('monthly_spending_limit_minor', 'bigint', 'Monthly Limit'),
+					new TableColumnDefinition('can_place_po', 'boolean', 'Can Place PO'),
+					new TableColumnDefinition('can_request_quote', 'boolean', 'Can Request Quote'),
+					new TableColumnDefinition('status', 'string', 'Status'),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_b2b_applications',
+				owner: EcommerceB2bBundle::PLUGIN_SLUG,
+				label: 'B2B Applications',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('applicant_user_id', 'bigint', 'Applicant User ID'),
+					new TableColumnDefinition('company_name', 'string', 'Company Name'),
+					new TableColumnDefinition('contact_name', 'string', 'Contact Name', sensitive: true),
+					new TableColumnDefinition('contact_email', 'string', 'Contact Email', sensitive: true),
+					new TableColumnDefinition('phone', 'string', 'Phone', sensitive: true),
+					new TableColumnDefinition('tax_id', 'string', 'Tax ID', sensitive: true),
+					new TableColumnDefinition('business_type', 'string', 'Business Type'),
+					new TableColumnDefinition('notes', 'text', 'Notes', sensitive: true),
+					new TableColumnDefinition('state', 'string', 'State'),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_b2b_approval_requests',
+				owner: EcommerceB2bBundle::PLUGIN_SLUG,
+				label: 'B2B Purchase Approvals',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('company_id', 'bigint', 'Company ID'),
+					new TableColumnDefinition('requested_by_user_id', 'bigint', 'Requested By'),
+					new TableColumnDefinition('po_number', 'string', 'PO Number'),
+					new TableColumnDefinition('estimated_total_minor', 'bigint', 'Estimated Total Minor'),
+					new TableColumnDefinition('currency_code', 'string', 'Currency Code'),
+					new TableColumnDefinition('state', 'string', 'State'),
+					new TableColumnDefinition('cart_snapshot_json', 'json', 'Cart Snapshot', sensitive: true),
+					new TableColumnDefinition('decided_by_user_id', 'bigint', 'Decided By'),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_b2b_order_meta',
+				owner: EcommerceB2bBundle::PLUGIN_SLUG,
+				label: 'B2B Order Metadata',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('order_id', 'bigint', 'Order ID'),
+					new TableColumnDefinition('company_id', 'bigint', 'Company ID'),
+					new TableColumnDefinition('po_number', 'string', 'PO Number'),
+					new TableColumnDefinition('payment_terms_days', 'integer', 'Payment Terms Days'),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_b2b_rfqs',
+				owner: EcommerceB2bBundle::PLUGIN_SLUG,
+				label: 'B2B RFQs',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('rfq_number', 'string', 'RFQ Number'),
+					new TableColumnDefinition('company_id', 'bigint', 'Company ID'),
+					new TableColumnDefinition('state', 'string', 'State'),
+					new TableColumnDefinition('total_minor', 'bigint', 'Total Minor'),
+					new TableColumnDefinition('shipping_address_json', 'json', 'Shipping Address', sensitive: true),
+					new TableColumnDefinition('billing_address_json', 'json', 'Billing Address', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_b2b_rfq_items',
+				owner: EcommerceB2bBundle::PLUGIN_SLUG,
+				label: 'B2B RFQ Items',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: null,
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('rfq_id', 'bigint', 'RFQ ID'),
+					new TableColumnDefinition('sku', 'string', 'SKU'),
+					new TableColumnDefinition('quantity', 'integer', 'Quantity'),
+					new TableColumnDefinition('quoted_unit_price_minor', 'bigint', 'Quoted Unit Price Minor'),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_b2b_rfq_messages',
+				owner: EcommerceB2bBundle::PLUGIN_SLUG,
+				label: 'B2B RFQ Messages',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: null,
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('rfq_id', 'bigint', 'RFQ ID'),
+					new TableColumnDefinition('author_user_id', 'bigint', 'Author User ID'),
+					new TableColumnDefinition('author_side', 'string', 'Author Side'),
+					new TableColumnDefinition('body', 'text', 'Body', sensitive: true),
+					new TableColumnDefinition('is_internal', 'boolean', 'Is Internal'),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_b2b_invoices',
+				owner: EcommerceB2bBundle::PLUGIN_SLUG,
+				label: 'B2B Invoices',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('invoice_number', 'string', 'Invoice Number'),
+					new TableColumnDefinition('order_id', 'bigint', 'Order ID'),
+					new TableColumnDefinition('company_id', 'bigint', 'Company ID'),
+					new TableColumnDefinition('po_number', 'string', 'PO Number'),
+					new TableColumnDefinition('total_minor', 'bigint', 'Total Minor'),
+					new TableColumnDefinition('paid_minor', 'bigint', 'Paid Minor'),
+					new TableColumnDefinition('balance_minor', 'bigint', 'Balance Minor'),
+					new TableColumnDefinition('state', 'string', 'State'),
+					new TableColumnDefinition('due_at', 'datetime', 'Due At'),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_b2b_invoice_payments',
+				owner: EcommerceB2bBundle::PLUGIN_SLUG,
+				label: 'B2B Invoice Payments',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID'),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('invoice_id', 'bigint', 'Invoice ID'),
+					new TableColumnDefinition('company_id', 'bigint', 'Company ID'),
+					new TableColumnDefinition('amount_minor', 'bigint', 'Amount Minor'),
+					new TableColumnDefinition('method', 'string', 'Method'),
+					new TableColumnDefinition('reference', 'string', 'Reference'),
+				],
+			),
+			new TableDefinition(
+				name: 'ecommerce_b2b_sequences',
+				owner: EcommerceB2bBundle::PLUGIN_SLUG,
+				label: 'B2B Sequences',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				primaryKeyColumns: ['site_id', 'sequence_key'],
+				autoIncrementPrimaryKey: false,
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID'),
+					new TableColumnDefinition('sequence_key', 'string', 'Sequence Key'),
+					new TableColumnDefinition('next_value', 'bigint', 'Next Value'),
+				],
+			),
+		];
+	}
+}

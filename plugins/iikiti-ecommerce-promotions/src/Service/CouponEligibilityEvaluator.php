@@ -118,6 +118,7 @@ final class CouponEligibilityEvaluator
 
 		return match ($field) {
 			'user_group' => $this->matchIntSet($context->userGroupIds, $operator, $value),
+			'account_type' => null !== $context->accountTypeId && $this->matchIntScalar($context->accountTypeId, $operator, $value),
 			'user' => null !== $context->userId && $this->matchIntScalar($context->userId, $operator, $value),
 			'email' => null !== $context->email && $this->matchEmail($context->email, $operator, $value),
 			'phone' => null !== $context->phone && $this->matchPhone($context->phone, $operator, $value),

@@ -102,6 +102,30 @@ rate_limiter:
             interval: '1 minute'
             cache_pool: cache.app
             lock_factory: lock.rate_limiter.factory
+        ecommerce_b2b_application:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_b2b_quick_order:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_b2b_rfq_write:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        ecommerce_b2b_approval_decide:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
         events_hold_create:
             policy: sliding_window
             limit: 30

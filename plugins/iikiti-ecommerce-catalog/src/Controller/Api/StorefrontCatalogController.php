@@ -14,8 +14,12 @@ use iikiti\Extension\EcommerceCatalog\EcommerceCatalogBundle;
 use iikiti\Extension\EcommerceCatalog\Entity\Product;
 use iikiti\Extension\EcommerceCatalog\Entity\ProductVariant;
 use iikiti\Extension\EcommerceCatalog\Repository\ProductRepository;
+use iikiti\Extension\EcommerceCore\Contract\ContextAwarePriceResolverInterface;
+use iikiti\Extension\EcommerceCore\Contract\LineItemPricingContext;
 use iikiti\Extension\EcommerceCore\Contract\PriceResolverInterface;
 use iikiti\Extension\EcommerceCore\Entity\Currency;
+use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
+use iikiti\Extension\EcommerceCore\Service\CustomerPricingContextResolver;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -29,8 +33,12 @@ final class StorefrontCatalogController extends AbstractController
 	/** @var list<PriceResolverInterface> */
 	private array $priceResolvers = [];
 
+	/** @var list<ContextAwarePriceResolverInterface> */
+	private array $contextualPriceResolvers = [];
+
 	/**
-	 * @param iterable<PriceResolverInterface> $priceResolvers
+	 * @param iterable<PriceResolverInterface>             $priceResolvers
+	 * @param iterable<ContextAwarePriceResolverInterface> $contextualPriceResolvers
 	 */
 	public function __construct(
 		private readonly ProductRepository $productRepository,
@@ -38,11 +46,19 @@ final class StorefrontCatalogController extends AbstractController
 		private readonly PublishedContentContext $publishedContentContext,
 		#[AutowireIterator('iikiti.ecommerce.price_resolver')]
 		iterable $priceResolvers,
+		private readonly ?CustomerPricingContextResolver $pricingContextResolver = null,
+		private readonly ?StoreSettingsRepository $settingsRepository = null,
+		#[AutowireIterator('iikiti.ecommerce.context_aware_price_resolver')]
+		iterable $contextualPriceResolvers = [],
 	) {
 		foreach ($priceResolvers as $resolver) {
 			$this->priceResolvers[] = $resolver;
 		}
 		usort($this->priceResolvers, static fn (PriceResolverInterface $a, PriceResolverInterface $b): int => $b->getPriority() <=> $a->getPriority());
+		foreach ($contextualPriceResolvers as $ctxResolver) {
+			$this->contextualPriceResolvers[] = $ctxResolver;
+		}
+		usort($this->contextualPriceResolvers, static fn (ContextAwarePriceResolverInterface $a, ContextAwarePriceResolverInterface $b): int => $b->getPriority() <=> $a->getPriority());
 	}
 
 	#[Route('/products', name: 'api_ecommerce_v1_products_list', methods: ['GET'])]
@@ -92,27 +108,72 @@ final class StorefrontCatalogController extends AbstractController
 
 		$user = $this->getUser();
 		$isAuthenticated = $user instanceof User && null !== $user->getId();
-		$customerGroupIds = [];
-		if ($isAuthenticated) {
+		$userId = $isAuthenticated ? (int) $user->getId() : null;
+		$settings = $this->settingsRepository?->findForSite($siteId);
+		$hidePrices = !$isAuthenticated && true === $settings?->isHidePricesFromGuests();
+		$priceLabel = $settings?->getGuestPriceLabel() ?? 'Sign in for pricing';
+
+		$pricingContext = null !== $this->pricingContextResolver ?
+			$this->pricingContextResolver->resolve($siteId, $userId) :
+			null;
+		$customerGroupIds = null !== $pricingContext ? $pricingContext->userGroupIds : [];
+
+		$taxonomyTermIds = [];
+		$productId = (int) ($product->getId() ?? 0);
+		if (!$hidePrices && $productId > 0) {
 			$conn = $this->entityManager->getConnection();
 			$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
-			$rows = $conn->fetchFirstColumn(
-				sprintf('SELECT m.group_id FROM %1$s.user_group_memberships m INNER JOIN %1$s.objects g ON g.id = m.group_id WHERE m.user_id = :userId AND g.site_id = :siteId', $qSchema),
-				['userId' => $user->getId(), 'siteId' => $siteId],
+			/** @var list<int|string> $termRows */
+			$termRows = $conn->fetchFirstColumn(
+				sprintf('SELECT term_id FROM %s.object_taxonomy_terms WHERE object_id = :objId', $qSchema),
+				['objId' => $productId],
 			);
-			$customerGroupIds = array_map('intval', $rows);
+			$taxonomyTermIds = array_map(static fn (int|string $id): int => (int) $id, $termRows);
 		}
 
 		$serializedVariants = [];
 		foreach ($variants as $variant) {
 			$variantId = $variant->getId() ?? 0;
 			$basePrice = $variant->getPrice();
+			if ($hidePrices) {
+				$serializedVariants[] = [
+					'id' => $variantId,
+					'sku' => $variant->getSku(),
+					'currencyCode' => $basePrice->currencyCode,
+					'priceHidden' => true,
+					'priceLabel' => $priceLabel,
+				];
+				continue;
+			}
+
 			$resolvedPrice = null;
-			foreach ($this->priceResolvers as $resolver) {
-				$candidate = $resolver->resolveUnitPrice($siteId, $variantId, 1, $basePrice->currencyCode, $customerGroupIds);
-				if (null !== $candidate) {
-					$resolvedPrice = $candidate->amountMinor;
-					break;
+			if (null !== $pricingContext && [] !== $this->contextualPriceResolvers) {
+				$lineCtx = new LineItemPricingContext(
+					siteId: $siteId,
+					variantId: $variantId,
+					quantity: 1,
+					currencyCode: $basePrice->currencyCode,
+					baseUnitPrice: $basePrice,
+					customerContext: $pricingContext,
+					productId: $productId > 0 ? $productId : null,
+					taxonomyTermIds: $taxonomyTermIds,
+					lineSubtotalMinor: $basePrice->amountMinor,
+				);
+				foreach ($this->contextualPriceResolvers as $ctxResolver) {
+					$candidate = $ctxResolver->resolveContextualUnitPrice($lineCtx);
+					if (null !== $candidate) {
+						$resolvedPrice = $candidate->amountMinor;
+						break;
+					}
+				}
+			}
+			if (null === $resolvedPrice) {
+				foreach ($this->priceResolvers as $resolver) {
+					$candidate = $resolver->resolveUnitPrice($siteId, $variantId, 1, $basePrice->currencyCode, $customerGroupIds);
+					if (null !== $candidate) {
+						$resolvedPrice = $candidate->amountMinor;
+						break;
+					}
 				}
 			}
 			$serializedVariants[] = [
@@ -120,6 +181,7 @@ final class StorefrontCatalogController extends AbstractController
 				'sku' => $variant->getSku(),
 				'priceMinor' => $resolvedPrice ?? $basePrice->amountMinor,
 				'currencyCode' => $basePrice->currencyCode,
+				'priceHidden' => false,
 			];
 		}
 
@@ -128,10 +190,11 @@ final class StorefrontCatalogController extends AbstractController
 			'title' => $product->getSlug() ?? '',
 			'slug' => $product->getSlug(),
 			'productKind' => $product->getProductKind(),
+			'priceHidden' => $hidePrices,
 			'variants' => $serializedVariants,
 		]);
 
-		if ($isAuthenticated) {
+		if ($isAuthenticated || true === $settings?->isHidePricesFromGuests()) {
 			$response->headers->set('Cache-Control', 'private, no-store');
 		}
 

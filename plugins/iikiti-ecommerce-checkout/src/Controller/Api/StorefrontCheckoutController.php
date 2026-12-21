@@ -17,39 +17,36 @@ use iikiti\Extension\EcommerceCheckout\EcommerceCheckoutBundle;
 use iikiti\Extension\EcommerceCheckout\Entity\Cart;
 use iikiti\Extension\EcommerceCheckout\Entity\CartItem;
 use iikiti\Extension\EcommerceCheckout\Entity\Order;
-use iikiti\Extension\EcommerceCheckout\Message\SendOrderEmailMessage;
 use iikiti\Extension\EcommerceCheckout\Service\CartService;
-use iikiti\Extension\EcommerceCheckout\Service\CheckoutOrchestrator;
-use iikiti\Extension\EcommerceCheckout\Service\GuestOrderAccessGuard;
+use iikiti\Extension\EcommerceCheckout\Service\OrderCreationService;
 use iikiti\Extension\EcommerceCheckout\Service\PriceableCartSnapshot;
 use iikiti\Extension\EcommerceCore\Contract\CartDiscountEvaluatorInterface;
 use iikiti\Extension\EcommerceCore\Contract\CartLinePriceResolverInterface;
-use iikiti\Extension\EcommerceCore\Contract\CheckoutTenderContext;
+use iikiti\Extension\EcommerceCore\Contract\CheckoutGateResult;
+use iikiti\Extension\EcommerceCore\Contract\CheckoutPreOrderGateInterface;
 use iikiti\Extension\EcommerceCore\Contract\CheckoutTenderInterface;
+use iikiti\Extension\EcommerceCore\Contract\CustomerPricingContext;
 use iikiti\Extension\EcommerceCore\Contract\FulfillmentOptionProviderInterface;
 use iikiti\Extension\EcommerceCore\Contract\OrderFulfillmentProcessorInterface;
+use iikiti\Extension\EcommerceCore\Contract\OrderPlacementContext;
 use iikiti\Extension\EcommerceCore\Contract\OrderPlacementHookInterface;
 use iikiti\Extension\EcommerceCore\Contract\PriceableLineItem;
 use iikiti\Extension\EcommerceCore\Contract\PriceResolverInterface;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
-use iikiti\Extension\EcommerceCore\Event\OrderPlacedEvent;
 use iikiti\Extension\EcommerceCore\Exception\ShippingRateUnavailableException;
 use iikiti\Extension\EcommerceCore\Exception\TaxCalculationUnavailableException;
 use iikiti\Extension\EcommerceCore\Money\Money;
 use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
 use iikiti\Extension\EcommerceCore\Schedule\StoreHoursEvaluator;
 use iikiti\Extension\EcommerceCore\Schedule\StoreScheduleDefinition;
+use iikiti\Extension\EcommerceCore\Service\CustomerPricingContextResolver;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
-use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Workflow\WorkflowInterface;
-use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[RequiresPlugin(EcommerceCheckoutBundle::PLUGIN_SLUG)]
 #[Route('/api/ecommerce/v1/checkout')]
@@ -78,6 +75,9 @@ final class StorefrontCheckoutController extends AbstractController
 	/** @var list<CartLinePriceResolverInterface> */
 	private array $cartLinePriceResolvers = [];
 
+	/** @var list<CheckoutPreOrderGateInterface> */
+	private array $preOrderGates = [];
+
 	/**
 	 * @param iterable<PriceResolverInterface>             $priceResolvers
 	 * @param iterable<CheckoutTenderInterface>            $checkoutTenders
@@ -86,24 +86,18 @@ final class StorefrontCheckoutController extends AbstractController
 	 * @param iterable<CartDiscountEvaluatorInterface>     $cartDiscountEvaluators
 	 * @param iterable<OrderPlacementHookInterface>        $orderPlacementHooks
 	 * @param iterable<CartLinePriceResolverInterface>     $cartLinePriceResolvers
+	 * @param iterable<CheckoutPreOrderGateInterface>      $preOrderGates
 	 */
 	public function __construct(
 		private readonly CartService $cartService,
 		private readonly EntityManagerInterface $entityManager,
 		private readonly StoreSettingsRepository $settingsRepository,
-		private readonly GuestOrderAccessGuard $guestGuard,
-		private readonly AuditRecorder $auditRecorder,
-		private readonly MessageBusInterface $messageBus,
 		#[Autowire(service: 'limiter.ecommerce_checkout_submit')]
 		private readonly RateLimiterFactory $checkoutSubmitLimiter,
 		#[AutowireIterator('iikiti.ecommerce.price_resolver')]
 		iterable $priceResolvers = [],
-		private readonly ?EventDispatcherInterface $eventDispatcher = null,
-		private readonly ?CheckoutOrchestrator $checkoutOrchestrator = null,
 		#[AutowireIterator('iikiti.ecommerce.checkout_tender')]
 		iterable $checkoutTenders = [],
-		#[Target('ecommerce_order')]
-		private readonly ?WorkflowInterface $orderStateMachine = null,
 		private readonly ?StoreHoursEvaluator $hoursEvaluator = null,
 		#[AutowireIterator('iikiti.ecommerce.fulfillment_provider')]
 		iterable $fulfillmentProviders = [],
@@ -117,6 +111,11 @@ final class StorefrontCheckoutController extends AbstractController
 		iterable $orderPlacementHooks = [],
 		#[AutowireIterator('iikiti.ecommerce.cart_line_price_resolver')]
 		iterable $cartLinePriceResolvers = [],
+		private readonly ?CustomerPricingContextResolver $pricingContextResolver = null,
+		private readonly ?OrderCreationService $orderCreationService = null,
+		#[AutowireIterator('iikiti.ecommerce.checkout_pre_order_gate')]
+		iterable $preOrderGates = [],
+		private readonly ?AuditRecorder $auditRecorder = null,
 	) {
 		foreach ($priceResolvers as $resolver) {
 			$this->priceResolvers[] = $resolver;
@@ -144,6 +143,10 @@ final class StorefrontCheckoutController extends AbstractController
 			$this->cartLinePriceResolvers[] = $lineResolver;
 		}
 		usort($this->cartLinePriceResolvers, static fn (CartLinePriceResolverInterface $a, CartLinePriceResolverInterface $b): int => $b->getPriority() <=> $a->getPriority());
+		foreach ($preOrderGates as $gate) {
+			$this->preOrderGates[] = $gate;
+		}
+		usort($this->preOrderGates, static fn (CheckoutPreOrderGateInterface $a, CheckoutPreOrderGateInterface $b): int => $b->getPriority() <=> $a->getPriority());
 	}
 
 	#[Route('/fulfillment-options', name: 'api_ecommerce_v1_checkout_fulfillment_options', methods: ['POST'])]
@@ -186,11 +189,16 @@ final class StorefrontCheckoutController extends AbstractController
 					lineTotal: Money::ofMinor($line, $settings->getBaseCurrency()),
 				);
 			}
+			$user = $this->getUser();
+			$userId = $user instanceof User && null !== $user->getId() ? (int) $user->getId() : $cart->getUserId();
+			$customerGroupIds = null !== $this->pricingContextResolver ?
+				$this->pricingContextResolver->resolve($siteId, $userId)->userGroupIds :
+				[];
 			$snapshot = new PriceableCartSnapshot(
 				siteId: $siteId,
 				currencyCode: $settings->getBaseCurrency(),
-				userId: $cart->getUserId(),
-				customerGroupIds: [],
+				userId: $userId,
+				customerGroupIds: $customerGroupIds,
 				items: $priceable,
 				subtotal: Money::ofMinor($subtotal, $settings->getBaseCurrency()),
 				shippingTotal: Money::zero($settings->getBaseCurrency()),
@@ -291,16 +299,15 @@ final class StorefrontCheckoutController extends AbstractController
 
 		$user = $this->getUser();
 		$userId = $user instanceof User && null !== $user->getId() ? (int) $user->getId() : null;
-		$customerGroupIds = [];
-		if (null !== $userId) {
-			$conn = $this->entityManager->getConnection();
-			$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
-			$rows = $conn->fetchFirstColumn(
-				sprintf('SELECT m.group_id FROM %1$s.user_group_memberships m INNER JOIN %1$s.objects g ON g.id = m.group_id WHERE m.user_id = :userId AND g.site_id = :siteId', $qSchema),
-				['userId' => $userId, 'siteId' => $siteId],
-			);
-			$customerGroupIds = array_map('intval', $rows);
-		}
+		$isAuthenticated = null !== $userId;
+		$pricingContext = null !== $this->pricingContextResolver ?
+			$this->pricingContextResolver->resolve($siteId, $userId) :
+			new CustomerPricingContext(siteId: $siteId, userId: $userId, isAuthenticated: $isAuthenticated);
+		$customerGroupIds = $pricingContext->userGroupIds;
+		$paymentMethod = is_string($data['paymentMethod'] ?? null) ? trim($data['paymentMethod']) : 'standard';
+		$poNumber = is_string($data['poNumber'] ?? null) ? trim($data['poNumber']) : null;
+		$customerPhone = is_string($data['phone'] ?? null) ? trim($data['phone']) : null;
+		$requestPayload = $data;
 
 		$requestedTenders = [];
 		if (is_array($data['tenders'] ?? null)) {
@@ -329,18 +336,23 @@ final class StorefrontCheckoutController extends AbstractController
 		$rawGuestToken = null;
 		$remainingDueMinor = 0;
 		$appliedTenders = [];
+		$gateResponse = null;
+		$creationResult = null;
+		$mergedMeta = [];
 		try {
-			/** @var Order $order */
-			$order = $this->entityManager->wrapInTransaction(function () use ($siteId, $cartId, $email, $userId, $customerGroupIds, $requestedTenders, $destination, $requestedVatId, $fulfillmentMode, $fulfillmentSelection, $fulfillmentProcessor, &$rawGuestToken, &$remainingDueMinor, &$appliedTenders): Order {
+			/** @var Order|null $order */
+			$order = $this->entityManager->wrapInTransaction(function () use ($siteId, $cartId, $email, $customerPhone, $userId, $isAuthenticated, $pricingContext, $paymentMethod, $poNumber, $requestPayload, $requestedTenders, $destination, $requestedVatId, $fulfillmentMode, $fulfillmentSelection, $fulfillmentProcessor, &$rawGuestToken, &$remainingDueMinor, &$appliedTenders, &$gateResponse, &$creationResult, &$mergedMeta): ?Order {
 				$conn = $this->entityManager->getConnection();
 				$qSchema = $conn->quoteSingleIdentifier(new ObjectLookupViewBuilder()->resolveSchemaName($conn));
 
-				// Lock Cart with PESSIMISTIC_WRITE to prevent duplicate orders.
-				// StoreSettings lock is deferred until AFTER external shipping/tax HTTP calls complete.
+				// Step 1 of Global Lock Ordering Invariant: lock Cart with PESSIMISTIC_WRITE.
 				/** @var Cart|null $lockedCart */
 				$lockedCart = $this->entityManager->find(Cart::class, $cartId, LockMode::PESSIMISTIC_WRITE);
 				if (null === $lockedCart) {
 					throw new \DomainException('Active cart not found.');
+				}
+				if ($lockedCart->getFulfillmentMode() !== $fulfillmentMode) {
+					throw new \DomainException('Cart fulfillment method changed during checkout. Please retry.');
 				}
 
 				$items = $this->cartService->getItems($lockedCart);
@@ -352,28 +364,40 @@ final class StorefrontCheckoutController extends AbstractController
 				$settings = $this->settingsRepository->getOrCreateForSite($siteId);
 				$currency = $settings->getBaseCurrency();
 
-				$subtotalMinor = 0;
-				$orderLineSnapshots = [];
-				$priceableItems = [];
-
-				// Batch-load all variants in a single query to avoid N+1 selects.
 				$variantIds = array_values(array_unique(array_map(static fn (CartItem $i): int => $i->getVariantId(), $items)));
-				$variantRows = $conn->fetchAllAssociative(
-					sprintf('SELECT id, product_id, sku, price_minor, tax_class_code, weight_grams FROM %s.ecommerce_product_variants WHERE id IN (:ids) AND site_id = :siteId AND enabled = TRUE', $qSchema),
-					['ids' => $variantIds, 'siteId' => $siteId],
-					['ids' => ArrayParameterType::INTEGER],
-				);
-				$variantsById = [];
-				foreach ($variantRows as $vRow) {
-					$variantsById[(int) $vRow['id']] = $vRow;
+				$loaded = null !== $this->orderCreationService ?
+					$this->orderCreationService->batchLoadVariantsAndTerms($siteId, $variantIds) :
+					['variantsById' => [], 'termsByProductId' => []];
+				$variantsById = $loaded['variantsById'];
+				$termsByProductId = $loaded['termsByProductId'];
+				if ([] === $variantsById && null === $this->orderCreationService) {
+					$variantRows = $conn->fetchAllAssociative(
+						sprintf('SELECT id, product_id, sku, title, price_minor, tax_class_code, weight_grams FROM %s.ecommerce_product_variants WHERE id IN (:ids) AND site_id = :siteId AND enabled = TRUE ORDER BY id ASC', $qSchema),
+						['ids' => $variantIds, 'siteId' => $siteId],
+						['ids' => ArrayParameterType::INTEGER],
+					);
+					foreach ($variantRows as $vRow) {
+						$variantsById[(int) $vRow['id']] = $vRow;
+					}
 				}
+
+				$subtotalMinor = 0;
+				$totalQty = 0;
+				$productIds = [];
+				$allTermIds = [];
+				$priceListOrAccountDiscountApplied = false;
+				$lines = [];
+				$priceableItems = [];
 
 				foreach ($items as $item) {
 					$variantRow = $variantsById[$item->getVariantId()] ?? null;
 					if (null === $variantRow) {
 						throw new \DomainException('One or more cart items are no longer available.');
 					}
-					$unitPriceMinor = (int) ($variantRow['price_minor'] ?? 0);
+					$productId = (int) ($variantRow['product_id'] ?? 0);
+					$baseUnitPriceMinor = (int) ($variantRow['price_minor'] ?? 0);
+					$termIds = $termsByProductId[$productId] ?? [];
+					$unitPriceMinor = $baseUnitPriceMinor;
 					$resolvedByCartLine = false;
 					if (null !== $item->getId()) {
 						foreach ($this->cartLinePriceResolvers as $lineResolver) {
@@ -386,46 +410,72 @@ final class StorefrontCheckoutController extends AbstractController
 						}
 					}
 					if (!$resolvedByCartLine) {
-						foreach ($this->priceResolvers as $resolver) {
-							$resolved = $resolver->resolveUnitPrice($siteId, $item->getVariantId(), $item->getQuantity(), $currency, $customerGroupIds);
-							if (null !== $resolved) {
-								$unitPriceMinor = $resolved->amountMinor;
-								break;
+						if (null !== $this->orderCreationService) {
+							$res = $this->orderCreationService->resolveUnitPrice(
+								siteId: $siteId,
+								variantId: $item->getVariantId(),
+								quantity: $item->getQuantity(),
+								currencyCode: $currency,
+								baseUnitPriceMinor: $baseUnitPriceMinor,
+								pricingContext: $pricingContext,
+								productId: $productId > 0 ? $productId : null,
+								taxonomyTermIds: $termIds,
+								lineSubtotalMinor: max(0, $baseUnitPriceMinor) * $item->getQuantity(),
+							);
+							$unitPriceMinor = $res['unitPriceMinor'];
+							if ($res['discountApplied']) {
+								$priceListOrAccountDiscountApplied = true;
+							}
+						} else {
+							foreach ($this->priceResolvers as $resolver) {
+								$resolved = $resolver->resolveUnitPrice($siteId, $item->getVariantId(), $item->getQuantity(), $currency, $pricingContext->userGroupIds);
+								if (null !== $resolved) {
+									$unitPriceMinor = $resolved->amountMinor;
+									if ($resolved->amountMinor < $baseUnitPriceMinor) {
+										$priceListOrAccountDiscountApplied = true;
+									}
+									break;
+								}
 							}
 						}
 					}
 					$safeUnitPrice = max(0, $unitPriceMinor);
 					$lineTotal = $safeUnitPrice * $item->getQuantity();
 					$subtotalMinor += $lineTotal;
+					$totalQty += $item->getQuantity();
+					if ($productId > 0) {
+						$productIds[$productId] = $productId;
+					}
+					foreach ($termIds as $tid) {
+						$allTermIds[$tid] = $tid;
+					}
 					$sku = is_string($variantRow['sku'] ?? null) ? $variantRow['sku'] : 'SKU-'.$item->getVariantId();
+					$title = is_string($variantRow['title'] ?? null) && '' !== trim($variantRow['title']) ? $variantRow['title'] : $sku;
 					$taxClassCode = is_string($variantRow['tax_class_code'] ?? null) && '' !== trim($variantRow['tax_class_code']) ? trim($variantRow['tax_class_code']) : 'standard';
-					$orderLineSnapshots[] = [
-						'orderItemId' => 0,
-						'productId' => (int) ($variantRow['product_id'] ?? 0),
+					$lines[] = [
 						'variantId' => $item->getVariantId(),
+						'productId' => $productId,
 						'sku' => $sku,
-						'title' => $sku,
+						'title' => $title,
 						'quantity' => $item->getQuantity(),
 						'unitPriceMinor' => $safeUnitPrice,
 						'totalMinor' => $lineTotal,
+						'taxClassCode' => $taxClassCode,
+						'taxonomyTermIds' => $termIds,
 					];
 					$priceableItems[] = new PriceableLineItem(
-						productId: (int) ($variantRow['product_id'] ?? 0),
+						productId: $productId,
 						variantId: $item->getVariantId(),
 						sku: $sku,
 						quantity: $item->getQuantity(),
 						unitPrice: Money::ofMinor($safeUnitPrice, $currency),
 						lineTotal: Money::ofMinor($lineTotal, $currency),
 						taxClassCode: $taxClassCode,
+						taxonTermIds: $termIds,
 					);
 				}
 
 				$subtotalMoney = Money::ofMinor($subtotalMinor, $currency);
-				$grandTotalMoney = $subtotalMoney;
-				$taxMoney = Money::zero($currency);
-				$vatReverseCharge = false;
-				$taxCalculationRef = null;
-				$taxProviderCode = null;
 				$fulfillmentFee = Money::zero($currency);
 				$fulfillmentFeeLabel = 'shipping' === $fulfillmentMode ? 'Shipping' : 'Pickup Fee';
 				$effectiveVatId = $requestedVatId ?? $lockedCart->getCustomerVatId();
@@ -436,19 +486,19 @@ final class StorefrontCheckoutController extends AbstractController
 					siteId: $siteId,
 					currencyCode: $currency,
 					userId: $userId,
-					customerGroupIds: $customerGroupIds,
+					customerGroupIds: $pricingContext->userGroupIds,
 					items: $priceableItems,
 					subtotal: $subtotalMoney,
 					shippingTotal: Money::zero($currency),
 					appliedCouponCode: $lockedCart->getAppliedCouponCode(),
 				);
 
+				// Step 2: external shipping/tax quote calls BEFORE StoreSettings/Company/Sequence locks.
 				if (null !== $fulfillmentProcessor) {
 					$quote = $fulfillmentProcessor->resolveQuoteAndTaxDestination($siteId, $snapshot, $fulfillmentSelection);
 					$fulfillmentFee = $quote->fulfillmentFee;
 					$fulfillmentFeeLabel = $quote->label;
 					if ('' !== $quote->taxDestination['country']) {
-						// Preserve vatId, city, and line1 when fulfillment returns a minimal destination array.
 						$taxDestination = array_merge(
 							array_filter([
 								'city' => $destination['city'] ?? null,
@@ -463,231 +513,98 @@ final class StorefrontCheckoutController extends AbstractController
 					}
 				}
 
-				// Rebuild snapshot with resolved shippingTotal so live tax engines receive the authoritative fee.
-				$snapshot = new PriceableCartSnapshot(
-					siteId: $siteId,
-					currencyCode: $currency,
-					userId: $userId,
-					customerGroupIds: $customerGroupIds,
-					items: $priceableItems,
-					subtotal: $subtotalMoney,
-					shippingTotal: $fulfillmentFee,
-					appliedCouponCode: $lockedCart->getAppliedCouponCode(),
-				);
-
-				$discountLines = [];
-				$totalDiscountMinor = 0;
-				foreach ($this->cartDiscountEvaluators as $evaluator) {
-					foreach ($evaluator->evaluateCartDiscounts($siteId, $cartId, $snapshot) as $dLine) {
-						if ($dLine->amountMinor <= 0) {
-							continue;
-						}
-						$remainingCap = max(0, $subtotalMoney->amountMinor - $totalDiscountMinor);
-						if ($remainingCap <= 0) {
-							break 2;
-						}
-						$appliedMinor = min($dLine->amountMinor, $remainingCap);
-						$totalDiscountMinor += $appliedMinor;
-						$discountLines[] = [
-							'type' => $dLine->type,
-							'label' => $dLine->label,
-							'amountMinor' => $appliedMinor,
-						];
-					}
-				}
-				$discountMoney = Money::ofMinor($totalDiscountMinor, $currency);
-
-				if (null !== $this->checkoutOrchestrator && '' !== $taxDestination['country']) {
-					$totals = $this->checkoutOrchestrator->computeTotals(
-						cart: $snapshot,
-						destination: $taxDestination,
-						shippingAmount: $fulfillmentFee,
-						discountAmount: $discountMoney,
-						taxInclusive: $settings->isTaxInclusive(),
-					);
-					$taxMoney = $totals['tax'];
-					$grandTotalMoney = $totals['grandTotal'];
-					$vatReverseCharge = $totals['reverseCharge'];
-					$taxCalculationRef = $totals['calculationRef'];
-					$taxProviderCode = $totals['providerCode'];
-				} else {
-					$grandTotalMoney = Money::ofMinor(max(0, $subtotalMoney->amountMinor - $discountMoney->amountMinor + $fulfillmentFee->amountMinor), $currency);
-				}
-
-				// Acquire StoreSettings write lock only now (after external HTTP calls) for race-free sequence allocation.
-				if (null !== $settings->getId()) {
-					$this->entityManager->lock($settings, LockMode::PESSIMISTIC_WRITE);
-					$this->entityManager->refresh($settings);
-				}
-
-				$seq = $settings->getNextOrderSequence();
-				$settings->setNextOrderSequence($seq + 1);
-				$orderNumber = $settings->getOrderNumberPrefix().$seq;
-
-				$createdOrder = new Order($siteId, $orderNumber, $email, $grandTotalMoney, $userId);
-				$createdOrder->setFulfillmentMode($fulfillmentMode);
-				$createdOrder->setSalesChannel('online');
-				$createdOrder->setCustomerVatId($effectiveVatId);
-				$createdOrder->setVatReverseCharge($vatReverseCharge);
-				$createdOrder->setTaxCalculationRef($taxCalculationRef);
-				$createdOrder->setTaxProviderCode($taxProviderCode);
-				if ('shipping' === $fulfillmentMode) {
-					$createdOrder->setShippingMethodCode(is_string($fulfillmentSelection['shippingMethodCode'] ?? null) ? $fulfillmentSelection['shippingMethodCode'] : null);
-					if ([] !== $fulfillmentSelection['shippingAddress']) {
-						$createdOrder->setShippingAddressJson($fulfillmentSelection['shippingAddress']);
-					}
-				} else {
-					$createdOrder->setPickupLocationId(is_int($fulfillmentSelection['pickupLocationId'] ?? null) ? $fulfillmentSelection['pickupLocationId'] : null);
-					$createdOrder->setPickupWindow(
-						$fulfillmentSelection['pickupWindowStart'] instanceof \DateTimeImmutable ? $fulfillmentSelection['pickupWindowStart'] : null,
-						$fulfillmentSelection['pickupWindowEnd'] instanceof \DateTimeImmutable ? $fulfillmentSelection['pickupWindowEnd'] : null,
-					);
-				}
-				if (null === $userId) {
-					$rawGuestToken = $this->guestGuard->mintToken();
-					$createdOrder->setGuestAccessTokenHash(
-						$this->guestGuard->hashToken($rawGuestToken),
-						new \DateTimeImmutable()->modify('+7 days'),
-					);
-				}
-
-				$this->entityManager->persist($createdOrder);
-				$this->entityManager->flush();
-
-				$orderId = (int) $createdOrder->getId();
-				foreach ($orderLineSnapshots as $idx => $snap) {
-					$insertedItemId = (int) $conn->fetchOne(
-						sprintf('INSERT INTO %s.ecommerce_order_items (order_id, variant_id, sku, title, quantity, unit_price_minor, total_minor) VALUES (:orderId, :variantId, :sku, :title, :quantity, :unitPriceMinor, :totalMinor) RETURNING id', $qSchema),
-						[
-							'orderId' => $orderId,
-							'variantId' => $snap['variantId'],
-							'sku' => $snap['sku'],
-							'title' => $snap['title'],
-							'quantity' => $snap['quantity'],
-							'unitPriceMinor' => $snap['unitPriceMinor'],
-							'totalMinor' => $snap['totalMinor'],
-						],
-					);
-					$orderLineSnapshots[$idx]['orderItemId'] = $insertedItemId;
-				}
-
-				foreach ($discountLines as $dLine) {
-					$conn->executeStatement(
-						sprintf('INSERT INTO %s.ecommerce_order_adjustments (order_id, type, label, amount_minor) VALUES (:orderId, :type, :label, :amountMinor)', $qSchema),
-						[
-							'orderId' => $orderId,
-							'type' => $dLine['type'],
-							'label' => $dLine['label'],
-							'amountMinor' => -abs($dLine['amountMinor']),
-						],
-					);
-				}
-
-				foreach ($this->orderPlacementHooks as $hook) {
-					$hook->inOrderTransaction($siteId, $orderId, $cartId, $orderLineSnapshots);
-				}
-
-				if ($taxMoney->amountMinor > 0) {
-					$conn->executeStatement(
-						sprintf('INSERT INTO %s.ecommerce_order_adjustments (order_id, type, label, amount_minor) VALUES (:orderId, :type, :label, :amountMinor)', $qSchema),
-						[
-							'orderId' => $orderId,
-							'type' => 'tax',
-							'label' => 'Tax',
-							'amountMinor' => $taxMoney->amountMinor,
-						],
-					);
-				}
-
-				if ($fulfillmentFee->amountMinor > 0) {
-					$conn->executeStatement(
-						sprintf('INSERT INTO %s.ecommerce_order_adjustments (order_id, type, label, amount_minor) VALUES (:orderId, :type, :label, :amountMinor)', $qSchema),
-						[
-							'orderId' => $orderId,
-							'type' => 'shipping' === $fulfillmentMode ? 'shipping' : 'pickup_fee',
-							'label' => $fulfillmentFeeLabel,
-							'amountMinor' => $fulfillmentFee->amountMinor,
-						],
-					);
-				}
-
-				// Re-read authoritative locked cart fulfillment fields inside transaction.
-				$lockedMode = $lockedCart->getFulfillmentMode();
-				if ($lockedMode !== $fulfillmentMode) {
-					throw new \DomainException('Cart fulfillment method changed during checkout. Please retry.');
-				}
-
-				if (null !== $fulfillmentProcessor) {
-					$fulfillmentProcessor->processInTransaction(
+				// Run CheckoutPreOrderGateInterface BEFORE Order creation or inventory reservation.
+				if ([] !== $this->preOrderGates) {
+					$gateCtx = new OrderPlacementContext(
 						siteId: $siteId,
-						orderId: $orderId,
-						orderNumber: $orderNumber,
-						cart: $snapshot,
-						selection: $fulfillmentSelection,
-						customerContext: ['email' => $email, 'userId' => $userId],
-					);
-				}
-
-				$remainingDue = $grandTotalMoney;
-				if ([] !== $requestedTenders && [] !== $this->checkoutTenders) {
-					$tenderContext = new CheckoutTenderContext(
-						siteId: $siteId,
-						orderId: $orderId,
-						orderNumber: $orderNumber,
+						orderId: 0,
+						orderNumber: '',
+						cartId: $cartId,
 						userId: $userId,
+						isAuthenticated: $isAuthenticated,
 						customerEmail: $email,
+						customerPhone: $customerPhone,
+						pricingContext: $pricingContext,
+						appliedCouponCode: $lockedCart->getAppliedCouponCode(),
 						currencyCode: $currency,
-						requestedTenders: $requestedTenders,
+						subtotalMinor: $subtotalMinor,
+						totalItemQuantity: $totalQty,
+						productIds: array_values($productIds),
+						taxonomyTermIds: array_values($allTermIds),
+						priceListOrAccountDiscountApplied: $priceListOrAccountDiscountApplied,
+						orderLineSnapshots: array_map(static fn (array $l): array => [
+							'orderItemId' => 0,
+							'productId' => $l['productId'],
+							'variantId' => $l['variantId'],
+							'sku' => $l['sku'],
+							'title' => $l['title'],
+							'quantity' => $l['quantity'],
+							'unitPriceMinor' => $l['unitPriceMinor'],
+							'totalMinor' => $l['totalMinor'],
+						], $lines),
+						metadata: [
+							'paymentMethod' => $paymentMethod,
+							'poNumber' => $poNumber,
+							'fulfillmentMode' => $fulfillmentMode,
+							'fulfillmentSelection' => $fulfillmentSelection,
+							'shippingFeeMinor' => $fulfillmentFee->amountMinor,
+							'shippingFeeLabel' => $fulfillmentFeeLabel,
+							'destination' => $taxDestination,
+							'vatId' => $effectiveVatId,
+						],
 					);
-					foreach ($this->checkoutTenders as $tender) {
-						if ($remainingDue->amountMinor <= 0) {
-							break;
-						}
-						$result = $tender->applyInTransaction($tenderContext, $remainingDue);
-						if ($result->appliedAmount->amountMinor <= 0) {
-							continue;
-						}
-						$appliedMinor = min($remainingDue->amountMinor, $result->appliedAmount->amountMinor);
-						$remainingDue = Money::ofMinor($remainingDue->amountMinor - $appliedMinor, $currency);
-						$appliedTenders[] = [
-							'type' => $tender->getCode(),
-							'amountMinor' => $appliedMinor,
-							'metadata' => $result->metadata,
-						];
-						foreach ($result->adjustments as $adj) {
-							$conn->executeStatement(
-								sprintf('INSERT INTO %s.ecommerce_order_adjustments (order_id, type, label, amount_minor) VALUES (:orderId, :type, :label, :amountMinor)', $qSchema),
-								[
-									'orderId' => $orderId,
-									'type' => $adj['type'],
-									'label' => $adj['label'],
-									'amountMinor' => -abs($adj['amountMinor']),
-								],
-							);
-						}
-					}
-					if ([] !== $appliedTenders) {
-						if (null !== $this->orderStateMachine) {
-							if ($this->orderStateMachine->can($createdOrder, 'submit_checkout')) {
-								$this->orderStateMachine->apply($createdOrder, 'submit_checkout');
-							}
-							if (0 === $remainingDue->amountMinor && $this->orderStateMachine->can($createdOrder, 'confirm_payment')) {
-								$this->orderStateMachine->apply($createdOrder, 'confirm_payment');
-							}
-						} else {
-							$createdOrder->setState(0 === $remainingDue->amountMinor ? Order::STATE_PAID : Order::STATE_AWAITING_PAYMENT);
+					foreach ($this->preOrderGates as $gate) {
+						$gateResult = $gate->evaluate($gateCtx, $requestPayload);
+						if (CheckoutGateResult::DECISION_ALLOW !== $gateResult->decision) {
+							$gateResponse = $gateResult;
+
+							return null;
 						}
 					}
 				}
-				$remainingDueMinor = $remainingDue->amountMinor;
 
-				foreach ($items as $item) {
-					$this->entityManager->remove($item);
+				if (null !== $this->orderCreationService) {
+					$creationResult = $this->orderCreationService->createOrderInTransaction(
+						siteId: $siteId,
+						cartId: $cartId,
+						userId: $userId,
+						isAuthenticated: $isAuthenticated,
+						customerEmail: $email,
+						customerPhone: $customerPhone,
+						pricingContext: $pricingContext,
+						lines: $lines,
+						currency: $currency,
+						fulfillmentFee: $fulfillmentFee,
+						fulfillmentFeeLabel: $fulfillmentFeeLabel,
+						fulfillmentMode: $fulfillmentMode,
+						fulfillmentSelection: $fulfillmentSelection,
+						fulfillmentProcessor: $fulfillmentProcessor,
+						destination: $taxDestination,
+						effectiveVatId: $effectiveVatId,
+						appliedCouponCode: $lockedCart->getAppliedCouponCode(),
+						priceListOrAccountDiscountApplied: $priceListOrAccountDiscountApplied,
+						requestedTenders: $requestedTenders,
+						salesChannel: 'online',
+						paymentMethod: $paymentMethod,
+						metadata: [
+							'poNumber' => $poNumber,
+						],
+					);
+					$rawGuestToken = $creationResult['rawGuestToken'];
+					$remainingDueMinor = $creationResult['remainingDueMinor'];
+					$appliedTenders = $creationResult['appliedTenders'];
+					$mergedMeta = $creationResult['mergedMeta'];
+
+					foreach ($items as $item) {
+						$this->entityManager->remove($item);
+					}
+					$lockedCart->setAppliedCouponCode(null);
+					$this->entityManager->flush();
+
+					return $creationResult['order'];
 				}
-				$lockedCart->setAppliedCouponCode(null);
-				$this->entityManager->flush();
 
-				return $createdOrder;
+				throw new \RuntimeException('OrderCreationService is required.');
 			});
 		} catch (TaxCalculationUnavailableException $e) {
 			return $this->json(['error' => 'tax_service_unavailable', 'message' => $e->getMessage()], 503);
@@ -697,35 +614,34 @@ final class StorefrontCheckoutController extends AbstractController
 			return $this->json(['error' => $e->getMessage()], 409);
 		}
 
-		// Post-commit side effects: fulfillment notifications, hooks, audit & email dispatch only after transaction commits.
-		if (null !== $fulfillmentProcessor) {
-			$fulfillmentProcessor->postCommit($siteId, (int) $order->getId());
+		if (null !== $gateResponse) {
+			if (CheckoutGateResult::DECISION_HOLD_PENDING_APPROVAL === $gateResponse->decision && null !== $this->auditRecorder) {
+				$approvalId = is_int($gateResponse->payload['approvalId'] ?? null) ? $gateResponse->payload['approvalId'] : null;
+				$this->auditRecorder->record(
+					summary: sprintf('Created B2B purchase approval request%s for checkout hold', null !== $approvalId ? ' #'.$approvalId : ''),
+					action: 'ecom_b2b_approval_created',
+					objectType: 'ecommerce_b2b_approval_requests',
+					objectId: $approvalId,
+					actorType: null !== $userId ? 'user' : 'guest',
+					siteId: $siteId,
+				);
+			}
+			$body = array_merge($gateResponse->payload, [
+				'status' => $gateResponse->decision,
+				'error' => $gateResponse->errorCode,
+				'message' => $gateResponse->message,
+			]);
+			$resp = $this->json($body, $gateResponse->httpStatus);
+			$resp->headers->set('Cache-Control', 'private, no-store');
+
+			return $resp;
 		}
-		foreach ($this->orderPlacementHooks as $hook) {
-			$hook->postCommitOrderPlaced($siteId, (int) $order->getId(), $cartId);
+
+		if (null === $order || null === $creationResult) {
+			return $this->json(['error' => 'Order could not be created.'], 500);
 		}
-		$this->auditRecorder->record(
-			summary: sprintf('Placed order %s', $order->getOrderNumber()),
-			action: 'ecom_order_placed',
-			objectType: 'ecommerce_orders',
-			objectId: $order->getId(),
-			siteId: $siteId,
-		);
-		$this->messageBus->dispatch(new SendOrderEmailMessage(
-			siteId: $siteId,
-			orderId: (int) $order->getId(),
-			templateKey: 'order_confirmation',
-		));
-		$this->eventDispatcher?->dispatch(new OrderPlacedEvent(
-			siteId: $siteId,
-			orderId: (int) $order->getId(),
-			orderNumber: $order->getOrderNumber(),
-			totalMinor: $order->getTotal()->amountMinor,
-			currencyCode: $order->getTotal()->currencyCode,
-			userId: $userId,
-			cartId: $cartId,
-			orderState: $order->getState(),
-		));
+
+		$this->orderCreationService?->dispatchPostCommit($creationResult, $fulfillmentProcessor);
 
 		$payload = [
 			'orderNumber' => $order->getOrderNumber(),
@@ -735,6 +651,11 @@ final class StorefrontCheckoutController extends AbstractController
 			'currencyCode' => $order->getTotal()->currencyCode,
 			'appliedTenders' => $appliedTenders,
 		];
+		foreach (['invoiceNumber', 'dueAt', 'poNumber', 'paymentTermsDays'] as $b2bField) {
+			if (array_key_exists($b2bField, $mergedMeta)) {
+				$payload[$b2bField] = $mergedMeta[$b2bField];
+			}
+		}
 		if (null !== $rawGuestToken) {
 			$payload['guestOrderToken'] = $rawGuestToken;
 		}

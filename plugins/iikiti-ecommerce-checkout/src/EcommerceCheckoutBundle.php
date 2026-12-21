@@ -49,6 +49,8 @@ final class EcommerceCheckoutBundle extends PluginBundle
 							'retry_payment' => ['from' => Order::STATE_PAYMENT_FAILED, 'to' => Order::STATE_AWAITING_PAYMENT],
 							'cancel' => ['from' => [Order::STATE_DRAFT, Order::STATE_AWAITING_PAYMENT, Order::STATE_PAYMENT_FAILED, Order::STATE_PAID], 'to' => Order::STATE_CANCELLED],
 							'start_processing' => ['from' => Order::STATE_PAID, 'to' => Order::STATE_PROCESSING],
+							'start_processing_on_terms' => ['from' => Order::STATE_AWAITING_PAYMENT, 'to' => Order::STATE_PROCESSING],
+							'cancel_unpaid_terms' => ['from' => Order::STATE_PROCESSING, 'to' => Order::STATE_CANCELLED],
 							'ship_partial' => ['from' => Order::STATE_PROCESSING, 'to' => Order::STATE_PARTIALLY_SHIPPED],
 							'ship_all' => ['from' => [Order::STATE_PROCESSING, Order::STATE_PARTIALLY_SHIPPED], 'to' => Order::STATE_SHIPPED],
 							'complete' => ['from' => Order::STATE_SHIPPED, 'to' => Order::STATE_COMPLETED],

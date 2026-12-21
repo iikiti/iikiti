@@ -156,6 +156,7 @@ final class CouponAdminController extends AbstractController
 			productIds: is_array($ctx['productIds'] ?? null) ? array_values(array_map('intval', $ctx['productIds'])) : [],
 			taxonomyTermIds: is_array($ctx['taxonomyTermIds'] ?? null) ? array_values(array_map('intval', $ctx['taxonomyTermIds'])) : [],
 			isFirstOrder: is_bool($ctx['isFirstOrder'] ?? null) ? $ctx['isFirstOrder'] : null,
+			accountTypeId: is_int($ctx['accountTypeId'] ?? null) ? $ctx['accountTypeId'] : null,
 		);
 
 		return $this->json(['eligible' => $this->evaluator->isEligible($coupon, $evalContext)]);

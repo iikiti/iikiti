@@ -25,6 +25,9 @@ class PriceList
 	#[ORM\Column(name: 'user_group_id', type: Types::BIGINT, nullable: true)]
 	private ?int $userGroupId = null;
 
+	#[ORM\Column(name: 'account_type_id', type: Types::BIGINT, nullable: true)]
+	private ?int $accountTypeId = null;
+
 	#[ORM\Column(name: 'currency_code', type: Types::STRING, length: 3)]
 	private string $currencyCode = 'USD';
 
@@ -79,6 +82,18 @@ class PriceList
 	public function setUserGroupId(?int $userGroupId): self
 	{
 		$this->userGroupId = $userGroupId;
+
+		return $this;
+	}
+
+	public function getAccountTypeId(): ?int
+	{
+		return $this->accountTypeId;
+	}
+
+	public function setAccountTypeId(?int $accountTypeId): self
+	{
+		$this->accountTypeId = null !== $accountTypeId && $accountTypeId > 0 ? $accountTypeId : null;
 
 		return $this;
 	}

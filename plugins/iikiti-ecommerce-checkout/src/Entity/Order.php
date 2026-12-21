@@ -96,6 +96,9 @@ class Order
 	#[ORM\Column(name: 'tax_provider_code', type: Types::STRING, length: 64, nullable: true)]
 	private ?string $taxProviderCode = null;
 
+	#[ORM\Column(name: 'paid_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $paidAt = null;
+
 	public function __construct(int $siteId, string $orderNumber, string $customerEmail, Money $total, ?int $userId = null)
 	{
 		$this->siteId = $siteId;
@@ -299,6 +302,18 @@ class Order
 	{
 		$trimmed = null !== $code ? trim($code) : null;
 		$this->taxProviderCode = (null === $trimmed || '' === $trimmed) ? null : substr($trimmed, 0, 64);
+
+		return $this;
+	}
+
+	public function getPaidAt(): ?\DateTimeImmutable
+	{
+		return $this->paidAt;
+	}
+
+	public function setPaidAt(?\DateTimeImmutable $paidAt): self
+	{
+		$this->paidAt = $paidAt;
 
 		return $this;
 	}

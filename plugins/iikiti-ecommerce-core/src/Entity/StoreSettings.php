@@ -80,6 +80,15 @@ class StoreSettings
 	#[ORM\Column(name: 'allow_coupon_stack_with_price_lists', type: Types::BOOLEAN, nullable: true)]
 	private ?bool $allowCouponStackWithPriceLists = null;
 
+	#[ORM\Column(name: 'hide_prices_from_guests', type: Types::BOOLEAN, options: ['default' => false])]
+	private bool $hidePricesFromGuests = false;
+
+	#[ORM\Column(name: 'hide_add_to_cart_from_guests', type: Types::BOOLEAN, options: ['default' => false])]
+	private bool $hideAddToCartFromGuests = false;
+
+	#[ORM\Column(name: 'guest_price_label', type: Types::STRING, length: 120, nullable: true)]
+	private ?string $guestPriceLabel = null;
+
 	#[ORM\Column(name: 'store_timezone', type: Types::STRING, length: 64)]
 	private string $storeTimezone = 'UTC';
 
@@ -321,6 +330,46 @@ class StoreSettings
 	public function setAllowCouponStackWithPriceLists(?bool $allow): self
 	{
 		$this->allowCouponStackWithPriceLists = $allow;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function isHidePricesFromGuests(): bool
+	{
+		return $this->hidePricesFromGuests;
+	}
+
+	public function setHidePricesFromGuests(bool $hide): self
+	{
+		$this->hidePricesFromGuests = $hide;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function isHideAddToCartFromGuests(): bool
+	{
+		return $this->hideAddToCartFromGuests;
+	}
+
+	public function setHideAddToCartFromGuests(bool $hide): self
+	{
+		$this->hideAddToCartFromGuests = $hide;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function getGuestPriceLabel(): ?string
+	{
+		return $this->guestPriceLabel;
+	}
+
+	public function setGuestPriceLabel(?string $label): self
+	{
+		$trimmed = null !== $label ? trim($label) : null;
+		$this->guestPriceLabel = (null === $trimmed || '' === $trimmed) ? null : substr($trimmed, 0, 120);
 		$this->touch();
 
 		return $this;

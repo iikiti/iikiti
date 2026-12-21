@@ -258,6 +258,82 @@
 			<button type="submit" class="iikiti-portal-btn iikiti-portal-btn--primary">Save Preferences</button>
 		</form>
 
+	{% elseif section == 'b2b_company' %}
+		{% if data.noCompany|default(false) %}
+			<p class="iikiti-portal-empty">You are not currently assigned to a B2B company account.</p>
+		{% else %}
+			<dl class="iikiti-portal-dl">
+				<dt>Company</dt><dd>{{ data.company.name }} ({{ data.company.code }})</dd>
+				<dt>Status</dt><dd>{{ data.company.status }}</dd>
+				<dt>Payment Terms</dt><dd>{% if data.company.isNetTermsEnabled %}Net-{{ data.company.paymentTermsDays }}{% else %}Standard checkout{% endif %}</dd>
+				<dt>Credit Available</dt><dd>{{ data.company.currencyCode }} {{ (data.company.creditAvailableMinor / 100)|number_format(2) }} / {{ (data.company.creditLimitMinor / 100)|number_format(2) }}</dd>
+				<dt>Your Role</dt><dd>{{ data.member.role|replace({'_': ' '}) }}</dd>
+			</dl>
+		{% endif %}
+
+	{% elseif section == 'b2b_approvals' %}
+		{% if data.noCompany|default(false) %}
+			<p class="iikiti-portal-empty">No B2B company account linked.</p>
+		{% elseif data.approvals|default([])|length > 0 %}
+			<ul class="iikiti-portal-list" data-portal-b2b-approvals>
+				{% for approval in data.approvals %}
+					<li class="iikiti-portal-list__item" data-approval-id="{{ approval.id }}">
+						<div class="iikiti-portal-row">
+							<strong>Approval #{{ approval.id }}</strong>
+							<span class="iikiti-portal-badge">{{ approval.state }}</span>
+							<span>{{ approval.currencyCode }} {{ (approval.estimatedTotalMinor / 100)|number_format(2) }}</span>
+						</div>
+					</li>
+				{% endfor %}
+			</ul>
+		{% else %}
+			<p class="iikiti-portal-empty">No pending purchase approvals.</p>
+		{% endif %}
+
+	{% elseif section == 'b2b_rfqs' %}
+		{% if data.noCompany|default(false) %}
+			<p class="iikiti-portal-empty">No B2B company account linked.</p>
+		{% elseif data.rfqs|default([])|length > 0 %}
+			<ul class="iikiti-portal-list" data-portal-b2b-rfqs>
+				{% for rfq in data.rfqs %}
+					<li class="iikiti-portal-list__item" data-rfq-id="{{ rfq.id }}">
+						<div class="iikiti-portal-row">
+							<strong>{{ rfq.rfqNumber }}</strong>
+							<span class="iikiti-portal-badge">{{ rfq.state|replace({'_': ' '}) }}</span>
+							<span>{{ rfq.currencyCode }} {{ (rfq.totalMinor / 100)|number_format(2) }}</span>
+						</div>
+					</li>
+				{% endfor %}
+			</ul>
+		{% else %}
+			<p class="iikiti-portal-empty">No quote requests found.</p>
+		{% endif %}
+
+	{% elseif section == 'b2b_invoices' %}
+		{% if data.noCompany|default(false) %}
+			<p class="iikiti-portal-empty">No B2B company account linked.</p>
+		{% elseif data.invoices|default([])|length > 0 %}
+			<ul class="iikiti-portal-list" data-portal-b2b-invoices>
+				{% for inv in data.invoices %}
+					<li class="iikiti-portal-list__item" data-invoice-id="{{ inv.id }}">
+						<div class="iikiti-portal-row">
+							<strong>{{ inv.invoiceNumber }}</strong>
+							<span class="iikiti-portal-badge">{{ inv.state|replace({'_': ' '}) }}</span>
+							<span>Balance: {{ inv.currencyCode }} {{ (inv.balanceMinor / 100)|number_format(2) }}</span>
+							<span>Due {{ inv.dueAt|date('Y-m-d') }}</span>
+						</div>
+					</li>
+				{% endfor %}
+			</ul>
+		{% else %}
+			<p class="iikiti-portal-empty">No B2B invoices found.</p>
+		{% endif %}
+
+	{% elseif section == 'b2b_quick_order' %}
+		<div class="iikiti-portal-b2b-quick-order" data-b2b-quick-order>
+			<p class="iikiti-portal-muted">Enter SKUs and quantities or upload a UTF-8 CSV file (max 512 KB, 500 rows) via <code>/api/ecommerce/v1/b2b/quick-order</code>.</p>
+		</div>
+
 	{% elseif section == 'security' %}
 		<div class="iikiti-portal-security-grid">
 			{% if params.showPasskeys|default(true) and capabilities.mfaWebauthn %}

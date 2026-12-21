@@ -74,4 +74,11 @@ class CartItem
 	{
 		return $this->unitPriceMinor;
 	}
+
+	public function setUnitPriceMinor(int $unitPriceMinor): self
+	{
+		$this->unitPriceMinor = max(0, $unitPriceMinor);
+
+		return $this;
+	}
 }

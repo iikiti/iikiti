@@ -93,6 +93,7 @@ final class CouponRedemptionService
 			isFirstOrder: $context->isFirstOrder,
 			customerRedemptionCount: $existingCount,
 			now: $context->now ?? new \DateTimeImmutable(),
+			accountTypeId: $context->accountTypeId,
 		);
 
 		if (!$this->evaluator->isEligible($coupon, $enrichedContext)) {

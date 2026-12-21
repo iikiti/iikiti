@@ -8,6 +8,9 @@
 	let baseCurrency = $state('USD');
 	let priceListResolutionStrategy = $state<'lowest' | 'highest_priority'>('lowest');
 	let allowCouponStackWithPriceLists = $state<boolean | null>(null);
+	let hidePricesFromGuests = $state(false);
+	let hideAddToCartFromGuests = $state(false);
+	let guestPriceLabel = $state('');
 	let storeTimezone = $state('UTC');
 	let closedBehavior = $state('notice_only');
 	let closedMessage = $state('');
@@ -35,6 +38,9 @@
 		baseCurrency = data.baseCurrency ?? 'USD';
 		priceListResolutionStrategy = data.priceListResolutionStrategy ?? 'lowest';
 		allowCouponStackWithPriceLists = data.allowCouponStackWithPriceLists ?? null;
+		hidePricesFromGuests = Boolean(data.hidePricesFromGuests);
+		hideAddToCartFromGuests = Boolean(data.hideAddToCartFromGuests);
+		guestPriceLabel = data.guestPriceLabel ?? '';
 		storeTimezone = data.storeTimezone ?? 'UTC';
 		closedBehavior = data.closedBehavior ?? 'notice_only';
 		closedMessage = data.closedMessage ?? '';
@@ -57,6 +63,9 @@
 				baseCurrency,
 				priceListResolutionStrategy,
 				allowCouponStackWithPriceLists,
+				hidePricesFromGuests,
+				hideAddToCartFromGuests,
+				guestPriceLabel: guestPriceLabel || null,
 				storeTimezone,
 				closedBehavior,
 				closedMessage: closedMessage || null,
@@ -91,6 +100,9 @@
 			<option value="highest_priority">Highest Priority Wins</option>
 		</select>
 	</label>
+	<label><input type="checkbox" bind:checked={hidePricesFromGuests} /> Hide prices from guests</label>
+	<label><input type="checkbox" bind:checked={hideAddToCartFromGuests} /> Hide add-to-cart from guests</label>
+	<label>Guest Price Label <input bind:value={guestPriceLabel} maxlength="120" placeholder="Sign in to see pricing" /></label>
 
 	<StoreHoursEditor
 		{api}

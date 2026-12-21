@@ -17,6 +17,7 @@ final class CouponRestrictionExpressionValidator
 	/** @var array<string, list<string>> */
 	private const ALLOWED_FIELD_OPERATORS = [
 		'user_group' => ['equals', 'in'],
+		'account_type' => ['equals', 'in'],
 		'user' => ['equals', 'in'],
 		'email' => ['equals', 'in', 'domain_equals'],
 		'phone' => ['equals', 'in', 'prefix', 'suffix'],
@@ -27,7 +28,7 @@ final class CouponRestrictionExpressionValidator
 		'first_order' => ['equals'],
 	];
 
-	private const IDENTITY_FIELDS = ['user_group', 'user', 'email', 'phone', 'first_order'];
+	private const IDENTITY_FIELDS = ['user_group', 'account_type', 'user', 'email', 'phone', 'first_order'];
 
 	/**
 	 * Validates an AST and returns redacted structural counts for audit logging.
@@ -142,7 +143,7 @@ final class CouponRestrictionExpressionValidator
 
 	private function validateScalarItem(string $field, mixed $item): void
 	{
-		if (in_array($field, ['user_group', 'user', 'product', 'taxonomy_term'], true)) {
+		if (in_array($field, ['user_group', 'account_type', 'user', 'product', 'taxonomy_term'], true)) {
 			if (!is_int($item) || $item <= 0) {
 				throw new \InvalidArgumentException(sprintf('%s value must be a positive integer ID.', $field));
 			}

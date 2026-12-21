@@ -21,7 +21,9 @@ class UserGroupMembershipService implements ResetInterface
 	public const string SOURCE_SSO_PREFIX = 'sso:';
 	public const string SOURCE_SCIM_PREFIX = 'scim:';
 	public const string SOURCE_SUBSCRIPTION_PREFIX = 'subscription:';
-	private const string SOURCE_KEY_PATTERN = '/^(manual|sso:\d+|scim:\d+|subscription:\d+)$/';
+	public const string SOURCE_ACCOUNT_TYPE_PREFIX = 'account_type:';
+	public const string SOURCE_B2B_PREFIX = 'b2b:';
+	private const string SOURCE_KEY_PATTERN = '/^(manual|sso:\d+|scim:\d+|subscription:\d+|account_type:\d+|b2b:\d+)$/';
 
 	/** @var array<int, list<int>> */
 	private array $userGroupsCache = [];
@@ -46,6 +48,16 @@ class UserGroupMembershipService implements ResetInterface
 	public static function subscriptionSourceKey(int $siteId): string
 	{
 		return self::SOURCE_SUBSCRIPTION_PREFIX.$siteId;
+	}
+
+	public static function accountTypeSourceKey(int $accountTypeId): string
+	{
+		return self::SOURCE_ACCOUNT_TYPE_PREFIX.$accountTypeId;
+	}
+
+	public static function b2bCompanySourceKey(int $companyId): string
+	{
+		return self::SOURCE_B2B_PREFIX.$companyId;
 	}
 
 	public static function assertValidSourceKey(string $sourceKey): void
@@ -353,6 +365,24 @@ class UserGroupMembershipService implements ResetInterface
 
 			$toAdd = array_values(array_diff($desired, $current));
 			$toRemove = array_values(array_diff($current, $desired));
+
+			if ([] !== $toAdd) {
+				$objectsTable = $this->tableNames->resolve('objects');
+				$propsTable = $this->tableNames->resolve('object_properties');
+				/** @var list<array{id: int|string, site_id: int|string}> $protectedRows */
+				$protectedRows = $this->connection->fetchAllAssociative(
+					sprintf(
+						"SELECT DISTINCT o.id, o.site_id FROM %s o INNER JOIN %s p ON p.object_id = o.id WHERE o.id IN (:groupIds) AND p.name IN ('is_system', 'is_hidden') AND LOWER(COALESCE(p.value::text, '')) IN ('1', 'true', '\"1\"', '\"true\"')",
+						$objectsTable,
+						$propsTable,
+					),
+					['groupIds' => $toAdd],
+					['groupIds' => ArrayParameterType::INTEGER],
+				);
+				if ([] !== $protectedRows) {
+					throw new \InvalidArgumentException('System or hidden user groups cannot be modified by automated provisioning.');
+				}
+			}
 
 			foreach ($toAdd as $groupId) {
 				$this->connection->executeStatement(

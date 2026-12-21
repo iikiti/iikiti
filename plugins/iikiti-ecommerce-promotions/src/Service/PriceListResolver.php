@@ -5,22 +5,41 @@ declare(strict_types=1);
 namespace iikiti\Extension\EcommercePromotions\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\Extension\EcommerceCore\Contract\ContextAwarePriceResolverInterface;
+use iikiti\Extension\EcommerceCore\Contract\LineItemPricingContext;
 use iikiti\Extension\EcommerceCore\Contract\PriceResolverInterface;
 use iikiti\Extension\EcommerceCore\Entity\StoreSettings;
 use iikiti\Extension\EcommerceCore\Money\Money;
 use iikiti\Extension\EcommerceCore\Repository\StoreSettingsRepository;
+use iikiti\Extension\EcommercePromotions\Entity\AccountType;
 use iikiti\Extension\EcommercePromotions\Entity\PriceList;
 use iikiti\Extension\EcommercePromotions\Entity\PriceListEntry;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Resolves customer-type price lists (UserGroup) and bulk quantity/amount tiers.
+ * Resolves customer-type price lists (UserGroup & AccountType with fail-closed AND
+ * semantics), bulk quantity/amount tiers, and AccountType default percentage discounts
+ * using exact integer-scaled basis points math.
  */
-final class PriceListResolver implements PriceResolverInterface
+final class PriceListResolver implements PriceResolverInterface, ContextAwarePriceResolverInterface, ResetInterface
 {
+	/** @var array<string, list<PriceList>> */
+	private array $listsCache = [];
+
+	/** @var array<string, list<PriceListEntry>> */
+	private array $entriesCache = [];
+
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
 		private readonly StoreSettingsRepository $settingsRepository,
 	) {
+	}
+
+	#[\Override]
+	public function reset(): void
+	{
+		$this->listsCache = [];
+		$this->entriesCache = [];
 	}
 
 	#[\Override]
@@ -43,6 +62,40 @@ final class PriceListResolver implements PriceResolverInterface
 		return $this->resolveWithBasePrice($siteId, $variantId, $quantity, $currencyCode, null, $customerGroupIds);
 	}
 
+	#[\Override]
+	public function resolveContextualUnitPrice(LineItemPricingContext $context): ?Money
+	{
+		$cust = $context->customerContext;
+		$priceListPrice = $this->resolveWithBasePrice(
+			siteId: $context->siteId,
+			variantId: $context->variantId,
+			quantity: $context->quantity,
+			currencyCode: $context->currencyCode,
+			baseUnitPrice: $context->baseUnitPrice,
+			customerGroupIds: $cust->userGroupIds,
+			productId: $context->productId,
+			taxonomyTermIds: $context->taxonomyTermIds,
+			lineSubtotalMinor: $context->lineSubtotalMinor,
+			accountTypeId: $cust->accountTypeId,
+		);
+
+		$bps = $cust->defaultDiscountBps;
+		if ($bps <= 0) {
+			return $priceListPrice;
+		}
+
+		$accountOffBase = $this->applyPercentageOff($context->baseUnitPrice, $bps);
+		if (null === $priceListPrice) {
+			return $accountOffBase;
+		}
+
+		return match ($cust->discountStackingMode) {
+			AccountType::STACK_BEST_PRICE => $accountOffBase->amountMinor < $priceListPrice->amountMinor ? $accountOffBase : $priceListPrice,
+			AccountType::STACK_ON_PRICE_LIST => $this->applyPercentageOff($priceListPrice, $bps),
+			default => $priceListPrice, // fallback_only
+		};
+	}
+
 	/**
 	 * @param list<int> $customerGroupIds
 	 * @param list<int> $taxonomyTermIds
@@ -57,24 +110,35 @@ final class PriceListResolver implements PriceResolverInterface
 		?int $productId = null,
 		array $taxonomyTermIds = [],
 		?int $lineSubtotalMinor = null,
+		?int $accountTypeId = null,
 	): ?Money {
 		$now = new \DateTimeImmutable();
 		$currency = strtoupper(trim($currencyCode));
+		$cacheKey = $siteId.':'.$currency;
 
-		/** @var list<PriceList> $lists */
-		$lists = $this->entityManager->getRepository(PriceList::class)->findBy([
-			'siteId' => $siteId,
-			'currencyCode' => $currency,
-			'enabled' => true,
-		]);
+		if (!isset($this->listsCache[$cacheKey])) {
+			/** @var list<PriceList> $fetchedLists */
+			$fetchedLists = $this->entityManager->getRepository(PriceList::class)->findBy([
+				'siteId' => $siteId,
+				'currencyCode' => $currency,
+				'enabled' => true,
+			]);
+			$this->listsCache[$cacheKey] = $fetchedLists;
+		}
+		$lists = $this->listsCache[$cacheKey];
 
 		$activeLists = [];
 		foreach ($lists as $list) {
 			if (!$list->isActiveAt($now)) {
 				continue;
 			}
+			// Fail-closed AND semantics: every non-null targeting constraint must match.
 			$gid = $list->getUserGroupId();
 			if (null !== $gid && !in_array($gid, $customerGroupIds, true)) {
+				continue;
+			}
+			$atid = $list->getAccountTypeId();
+			if (null !== $atid && $atid !== $accountTypeId) {
 				continue;
 			}
 			$id = $list->getId();
@@ -87,10 +151,17 @@ final class PriceListResolver implements PriceResolverInterface
 			return null;
 		}
 
-		/** @var list<PriceListEntry> $entries */
-		$entries = $this->entityManager->getRepository(PriceListEntry::class)->findBy([
-			'priceListId' => array_keys($activeLists),
-		]);
+		$listIds = array_keys($activeLists);
+		sort($listIds);
+		$entriesCacheKey = $cacheKey.':'.implode(',', $listIds);
+		if (!isset($this->entriesCache[$entriesCacheKey])) {
+			/** @var list<PriceListEntry> $fetchedEntries */
+			$fetchedEntries = $this->entityManager->getRepository(PriceListEntry::class)->findBy([
+				'priceListId' => $listIds,
+			]);
+			$this->entriesCache[$entriesCacheKey] = $fetchedEntries;
+		}
+		$entries = $this->entriesCache[$entriesCacheKey];
 
 		$settings = $this->settingsRepository->findForSite($siteId);
 		$strategy = $settings?->getPriceListResolutionStrategy() ?? StoreSettings::PRICE_LIST_STRATEGY_LOWEST;
@@ -168,13 +239,18 @@ final class PriceListResolver implements PriceResolverInterface
 			if (null === $bps) {
 				return null;
 			}
-			// Exact integer-scaled decimal multiplier: (10000 - bps) / 10000
-			$keepBps = max(0, 10000 - $bps);
-			$factor = sprintf('%d.%04d', intdiv($keepBps, 10000), $keepBps % 10000);
 
-			return $baseUnitPrice->multiply($factor);
+			return $this->applyPercentageOff($baseUnitPrice, $bps);
 		}
 
 		return null;
+	}
+
+	private function applyPercentageOff(Money $price, int $bps): Money
+	{
+		$keepBps = max(0, 10000 - max(0, min(10000, $bps)));
+		$factor = sprintf('%d.%04d', intdiv($keepBps, 10000), $keepBps % 10000);
+
+		return $price->multiply($factor);
 	}
 }

@@ -155,6 +155,24 @@ final class StoreSettingsController extends AbstractController
 			}
 			$settings->setAllowCouponStackWithPriceLists($data['allowCouponStackWithPriceLists']);
 		}
+		if (array_key_exists('hidePricesFromGuests', $data)) {
+			if (!is_bool($data['hidePricesFromGuests'])) {
+				return $this->json(['error' => 'hidePricesFromGuests must be a boolean.'], 422);
+			}
+			$settings->setHidePricesFromGuests($data['hidePricesFromGuests']);
+		}
+		if (array_key_exists('hideAddToCartFromGuests', $data)) {
+			if (!is_bool($data['hideAddToCartFromGuests'])) {
+				return $this->json(['error' => 'hideAddToCartFromGuests must be a boolean.'], 422);
+			}
+			$settings->setHideAddToCartFromGuests($data['hideAddToCartFromGuests']);
+		}
+		if (array_key_exists('guestPriceLabel', $data)) {
+			if (null !== $data['guestPriceLabel'] && !is_string($data['guestPriceLabel'])) {
+				return $this->json(['error' => 'guestPriceLabel must be a string or null.'], 422);
+			}
+			$settings->setGuestPriceLabel($data['guestPriceLabel']);
+		}
 
 		$hoursChanged = false;
 		if (array_key_exists('storeTimezone', $data)) {
@@ -277,6 +295,9 @@ final class StoreSettingsController extends AbstractController
 			'allowDigitalOrderSelfCancel' => $settings->isAllowDigitalOrderSelfCancel(),
 			'priceListResolutionStrategy' => $settings->getPriceListResolutionStrategy(),
 			'allowCouponStackWithPriceLists' => $settings->getAllowCouponStackWithPriceLists(),
+			'hidePricesFromGuests' => $settings->isHidePricesFromGuests(),
+			'hideAddToCartFromGuests' => $settings->isHideAddToCartFromGuests(),
+			'guestPriceLabel' => $settings->getGuestPriceLabel(),
 			'storeTimezone' => $settings->getStoreTimezone(),
 			'closedBehavior' => $settings->getClosedBehavior(),
 			'closedMessage' => $settings->getClosedMessage(),

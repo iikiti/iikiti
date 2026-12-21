@@ -1,0 +1,14 @@
+{% if render_cache is defined and render_cache is not null %}
+	{% do render_cache.markUncacheable('customer_portal') %}
+{% endif %}
+{% if editor_mode %}
+	<div class="iikiti-portal-card iikiti-portal-editor-preview">
+		<h2>{{ content.heading|default('Requests for Quote') }}</h2>
+		<p>B2B RFQ list and quote conversion preview.</p>
+	</div>
+{% else %}
+	{{ iikiti_fragment('iikiti-customer-portal.section', {
+		section: 'b2b_rfqs',
+		heading: content.heading|default('Requests for Quote')
+	}, { delivery: 'server' }) }}
+{% endif %}

@@ -1,0 +1,14 @@
+{% if render_cache is defined and render_cache is not null %}
+	{% do render_cache.markUncacheable('customer_portal') %}
+{% endif %}
+{% if editor_mode %}
+	<div class="iikiti-portal-card iikiti-portal-editor-preview">
+		<h2>{{ content.heading|default('B2B Company Profile') }}</h2>
+		<p>Company profile, credit utilization, and Net-Terms summary preview.</p>
+	</div>
+{% else %}
+	{{ iikiti_fragment('iikiti-customer-portal.section', {
+		section: 'b2b_company',
+		heading: content.heading|default('Company Profile & Credit')
+	}, { delivery: 'server' }) }}
+{% endif %}
