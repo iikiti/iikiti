@@ -67,6 +67,8 @@ parameters:
 		- plugins/iikiti-connector-salesforce/src
 		- plugins/iikiti-connector-quickbooks/src
 		- plugins/iikiti-connector-xero/src
+		- plugins/iikiti-popups-and-banners/src
+		- plugins/iikiti-popups-and-banners/migrations
 	excludePaths:
 		- plugins/iikiti-ecommerce-paypal/src/Gateway/PayPalSdkAdapter.php
 		- plugins/iikiti-ecommerce-adyen/src/Gateway/AdyenSdkAdapter.php

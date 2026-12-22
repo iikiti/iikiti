@@ -37,6 +37,11 @@ export interface NodeExecutionResult {
 	errorMessage?: string;
 }
 
+export type FrontendActionHandler = (
+	node: FrontendPipelineNode,
+	inputs: Record<string, unknown>,
+) => Promise<NodeExecutionResult> | NodeExecutionResult;
+
 export interface RuntimeOptions {
 	hasConsent?: (category: string) => boolean;
 	onToast?: (message: string, level: string) => void;
@@ -46,6 +51,7 @@ export interface RuntimeOptions {
 	fetchImpl?: typeof fetch;
 	csrfToken?: string;
 	allowedRedirectHosts?: string[];
+	actionHandlers?: Record<string, FrontendActionHandler>;
 }
 
 const MAX_SPLIT_ITEMS = 100;
@@ -182,13 +188,33 @@ export class FrontendPipelineRuntime {
 	private pipelines: FrontendPipelineManifest[] = [];
 	private options: RuntimeOptions;
 	private firstInteractionFired = false;
+	private actionHandlers = new Map<string, FrontendActionHandler>();
+	private firedTriggerNodes = new Set<string>();
 
 	constructor(options: RuntimeOptions = {}) {
 		this.options = options;
+		if (options.actionHandlers) {
+			for (const [key, handler] of Object.entries(options.actionHandlers)) {
+				this.actionHandlers.set(key, handler);
+			}
+		}
+	}
+
+	registerActionHandler(key: string, handler: FrontendActionHandler): void {
+		this.actionHandlers.set(key, handler);
+	}
+
+	unregisterActionHandler(key: string): void {
+		this.actionHandlers.delete(key);
 	}
 
 	loadManifest(pipelines: FrontendPipelineManifest[]): void {
 		this.pipelines = pipelines;
+		this.firedTriggerNodes.clear();
+	}
+
+	getLoadedPipelines(): readonly FrontendPipelineManifest[] {
+		return this.pipelines;
 	}
 
 	async emit(triggerKey: string, payload: Record<string, unknown> = {}): Promise<Array<{ slug: string; status: string; outputs: Record<string, unknown>; errorCode?: string }>> {
@@ -262,7 +288,65 @@ export class FrontendPipelineRuntime {
 		document.addEventListener('click', onClick, { passive: true });
 		cleanups.push(() => document.removeEventListener('click', onClick));
 
-		// 6. Custom domain events (Cart, Forms, Consent, Wishlist)
+		// 6. Selective time-on-page timers driven by loaded trigger nodes
+		const configuredDelays = new Set<number>();
+		const configuredSelectors = new Set<string>();
+		for (const pipeline of this.pipelines) {
+			for (const node of pipeline.nodes) {
+				if (node.kind !== 'trigger') continue;
+				if (node.key === 'frontend.page.time_on_page') {
+					const rawSec = toNumeric(node.config?.delaySeconds ?? node.config?.seconds);
+					if (rawSec !== null && rawSec >= 0 && rawSec <= 3600) {
+						configuredDelays.add(rawSec);
+					}
+				} else if (node.key === 'frontend.element.visible') {
+					const sel = typeof node.config?.selector === 'string' ? node.config.selector.trim() : '';
+					if (sel) {
+						configuredSelectors.add(sel);
+					}
+				}
+			}
+		}
+
+		for (const seconds of configuredDelays) {
+			const timer = window.setTimeout(() => {
+				void this.emit('frontend.page.time_on_page', { seconds });
+			}, Math.round(seconds * 1000));
+			cleanups.push(() => window.clearTimeout(timer));
+		}
+
+		// 7. Selective IntersectionObserver for element.visible trigger nodes
+		if (configuredSelectors.size > 0 && typeof IntersectionObserver === 'function') {
+			const selectorByEl = new Map<Element, string[]>();
+			const observer = new IntersectionObserver((entries) => {
+				for (const entry of entries) {
+					if (!entry.isIntersecting) continue;
+					const selectors = selectorByEl.get(entry.target) ?? [];
+					for (const selector of selectors) {
+						void this.emit('frontend.element.visible', {
+							selector,
+							event: { tag: entry.target.tagName, id: entry.target.id },
+						});
+					}
+					observer.unobserve(entry.target);
+				}
+			});
+			for (const selector of configuredSelectors) {
+				try {
+					document.querySelectorAll(selector).forEach((el) => {
+						const list = selectorByEl.get(el) ?? [];
+						list.push(selector);
+						selectorByEl.set(el, list);
+						observer.observe(el);
+					});
+				} catch {
+					// Ignore invalid CSS selectors in pipeline config
+				}
+			}
+			cleanups.push(() => observer.disconnect());
+		}
+
+		// 8. Custom domain events (Cart, Forms, Consent, Wishlist, Popups)
 		const customEvents: Array<[string, string]> = [
 			['iikiti:cart:added', 'frontend.cart.item_added'],
 			['iikiti:cart:removed', 'frontend.cart.item_removed'],
@@ -274,6 +358,9 @@ export class FrontendPipelineRuntime {
 			['iikiti:form:step_changed', 'frontend.form.step_changed'],
 			['iikiti:form:submitted', 'frontend.form.submitted'],
 			['iikiti:consent:changed', 'frontend.consent.changed'],
+			['iikiti:popup:displayed', 'popups.displayed'],
+			['iikiti:popup:dismissed', 'popups.dismissed'],
+			['iikiti:popup:converted', 'popups.converted'],
 		];
 
 		for (const [domEvent, triggerKey] of customEvents) {
@@ -308,9 +395,16 @@ export class FrontendPipelineRuntime {
 
 		for (const node of pipeline.nodes) {
 			if (node.kind === 'trigger' && node.key === triggerKey) {
+				if (!this.matchesTriggerConfig(pipeline.slug, node, payload)) {
+					continue;
+				}
 				outputsByNode.set(node.id, payload);
 				activeNodes.add(node.id);
 			}
+		}
+
+		if (activeNodes.size === 0) {
+			return { slug: pipeline.slug, status: 'skipped', outputs: {} };
 		}
 
 		const skipNodes = new Set<string>();
@@ -419,6 +513,51 @@ export class FrontendPipelineRuntime {
 		}
 
 		return { slug: pipeline.slug, status: 'completed', outputs: Object.fromEntries(outputsByNode) };
+	}
+
+	private matchesTriggerConfig(pipelineSlug: string, node: FrontendPipelineNode, payload: Record<string, unknown>): boolean {
+		const cfg = node.config ?? {};
+		const fireKey = `${pipelineSlug}::${node.id}`;
+
+		if (node.key === 'frontend.page.scroll_depth') {
+			const threshold = toNumeric(cfg.percent);
+			if (threshold !== null) {
+				const actual = toNumeric(payload.percent);
+				if (actual === null || actual < threshold) {
+					return false;
+				}
+				if (this.firedTriggerNodes.has(fireKey)) {
+					return false;
+				}
+				this.firedTriggerNodes.add(fireKey);
+			}
+			return true;
+		}
+
+		if (node.key === 'frontend.page.time_on_page') {
+			const expectedSec = toNumeric(cfg.delaySeconds ?? cfg.seconds);
+			if (expectedSec !== null) {
+				const actualSec = toNumeric(payload.seconds);
+				if (actualSec === null || actualSec !== expectedSec) {
+					return false;
+				}
+				if (this.firedTriggerNodes.has(fireKey)) {
+					return false;
+				}
+				this.firedTriggerNodes.add(fireKey);
+			}
+			return true;
+		}
+
+		if (node.key === 'frontend.element.visible') {
+			const expectedSelector = typeof cfg.selector === 'string' ? cfg.selector.trim() : '';
+			if (expectedSelector !== '') {
+				return payload.selector === expectedSelector;
+			}
+			return true;
+		}
+
+		return true;
 	}
 
 	private collectInputs(
@@ -741,8 +880,13 @@ export class FrontendPipelineRuntime {
 				});
 				return { status: 'continue', outputs: { statusCode: resp.status } };
 			}
-			default:
+			default: {
+				const customHandler = this.actionHandlers.get(node.key);
+				if (customHandler) {
+					return await customHandler(node, inputs);
+				}
 				return { status: 'throw_error', errorCode: 'unknown_frontend_node', errorMessage: `Unsupported frontend node "${node.key}".` };
+			}
 		}
 	}
 
@@ -774,4 +918,82 @@ export class FrontendPipelineRuntime {
 		}
 		return order.length === pipeline.nodes.length ? order : null;
 	}
+}
+
+declare global {
+	interface Window {
+		__iikitiPipelineRuntime?: FrontendPipelineRuntime;
+		__iikitiPipelineRuntimeInit?: Promise<FrontendPipelineRuntime>;
+	}
+}
+
+function defaultHasConsent(category: string): boolean {
+	if (typeof navigator !== 'undefined' && (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl === true) {
+		return false;
+	}
+	const consent = (typeof window !== 'undefined' ? (window as { iikiti?: { consent?: { isAllowed?: (c: string) => boolean } } }).iikiti?.consent : undefined);
+	if (consent && typeof consent.isAllowed === 'function') {
+		try {
+			return consent.isAllowed(category);
+		} catch {
+			return false;
+		}
+	}
+	return false;
+}
+
+/**
+ * Lazily creates (or returns) the shared `FrontendPipelineRuntime` singleton,
+ * hydrating active `FRONTEND` pipelines from `/api/pipelines/frontend-manifest`.
+ */
+export function getOrCreateSharedPipelineRuntime(options: RuntimeOptions = {}): Promise<FrontendPipelineRuntime> {
+	if (typeof window === 'undefined') {
+		return Promise.resolve(new FrontendPipelineRuntime({ hasConsent: defaultHasConsent, ...options }));
+	}
+	if (window.__iikitiPipelineRuntime) {
+		if (options.actionHandlers) {
+			for (const [key, handler] of Object.entries(options.actionHandlers)) {
+				window.__iikitiPipelineRuntime.registerActionHandler(key, handler);
+			}
+		}
+		return Promise.resolve(window.__iikitiPipelineRuntime);
+	}
+	if (window.__iikitiPipelineRuntimeInit) {
+		return window.__iikitiPipelineRuntimeInit.then((runtime) => {
+			if (options.actionHandlers) {
+				for (const [key, handler] of Object.entries(options.actionHandlers)) {
+					runtime.registerActionHandler(key, handler);
+				}
+			}
+			return runtime;
+		});
+	}
+
+	window.__iikitiPipelineRuntimeInit = (async () => {
+		const runtime = new FrontendPipelineRuntime({
+			hasConsent: options.hasConsent ?? defaultHasConsent,
+			...options,
+		});
+		const fetchFn = options.fetchImpl ?? globalThis.fetch;
+		try {
+			const resp = await fetchFn('/api/pipelines/frontend-manifest', {
+				method: 'GET',
+				credentials: 'same-origin',
+				headers: { Accept: 'application/json' },
+			});
+			if (resp.ok) {
+				const data = (await resp.json()) as { pipelines?: FrontendPipelineManifest[] };
+				if (Array.isArray(data.pipelines)) {
+					runtime.loadManifest(data.pipelines);
+				}
+			}
+		} catch {
+			// Fail closed with empty manifest on network errors
+		}
+		window.__iikitiPipelineRuntime = runtime;
+		runtime.attachBrowserListeners();
+		return runtime;
+	})();
+
+	return window.__iikitiPipelineRuntimeInit;
 }

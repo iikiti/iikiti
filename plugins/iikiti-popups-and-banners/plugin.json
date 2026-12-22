@@ -1,0 +1,47 @@
+{
+    "name": "iikiti Popups & Banners",
+    "slug": "iikiti-popups-and-banners",
+    "namespace": "iikiti\\Extension\\PopupsAndBanners",
+    "bundle_class": "iikiti\\Extension\\PopupsAndBanners\\PopupsAndBannersBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "marketing.conversion",
+    "secondary_categories": [
+        "marketing.personalization"
+    ],
+    "edition": "standard",
+    "description": "Block-editor-authored announcement bars, slide-ins, and conversion modals triggered via Visual Pipelines with consent-aware frequency capping and optional iikiti-experiments integration.",
+    "privacy": {
+        "handles_personal_data": false,
+        "categories": [
+            "functional",
+            "marketing",
+            "analytics"
+        ],
+        "cookies": [],
+        "external_domains": [],
+        "embed_providers": []
+    },
+    "permissions": {
+        "manage_popups": {
+            "description": "Manage popup campaigns, announcement bars, slide-ins, triggers, and conversion rollups",
+            "default_roles": [
+                "ROLE_SITE_MANAGER",
+                "ROLE_ADMIN"
+            ]
+        }
+    },
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": true
+    }
+}

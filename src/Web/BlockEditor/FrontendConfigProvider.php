@@ -50,14 +50,15 @@ final class FrontendConfigProvider
 		#[Autowire('%env(default::string:COLLAB_WS_URL)%')]
 		private readonly ?string $collabWsUrl = null,
 		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
+		private readonly ?BlockEditorTargetRegistry $targetRegistry = null,
 	) {
 	}
 
 	/**
-	 * @param 'template'|'object'|'reusable_block' $contextType
-	 * @param int                                  $version         Current draft version the editor must echo back as
-	 *                                                              `If-Match` on save (omit to keep the legacy 0 default)
-	 * @param array<string,mixed>                  $settingsContext
+	 * @param 'template'|'object'|'reusable_block'|string $contextType
+	 * @param int                                         $version         Current draft version the editor must echo back as
+	 *                                                                     `If-Match` on save (omit to keep the legacy 0 default)
+	 * @param array<string,mixed>                         $settingsContext
 	 *
 	 * @return array<string,mixed>|null
 	 */
@@ -79,11 +80,13 @@ final class FrontendConfigProvider
 			return null;
 		}
 
-		$canPublish = match ($contextType) {
-			'reusable_block' => $this->permissionChecker->canAccess($user, 'ReusableBlock', 'publish') ||
+		$customProvider = $this->targetRegistry?->get($contextType);
+		$canPublish = match (true) {
+			'reusable_block' === $contextType => $this->permissionChecker->canAccess($user, 'ReusableBlock', 'publish') ||
 				$this->permissionChecker->canAccess($user, 'Template', 'publish'),
-			'object' => $this->permissionChecker->canAccess($user, 'Page', 'publish') ||
+			'object' === $contextType => $this->permissionChecker->canAccess($user, 'Page', 'publish') ||
 				$this->permissionChecker->canAccess($user, 'CustomContentEntry', 'publish'),
+			null !== $customProvider && null !== $this->siteAccessPolicy && !in_array($contextType, ['template', 'page'], true) => $customProvider->canAccessContext($user, $this->permissionChecker, $this->siteAccessPolicy, 'publish'),
 			default => $this->permissionChecker->canAccess($user, 'Page', 'publish') ||
 				$this->permissionChecker->canAccess($user, 'Template', 'publish'),
 		};
@@ -185,6 +188,12 @@ final class FrontendConfigProvider
 		if ('object' === $contextType) {
 			return $this->permissionChecker->canAccess($user, 'Page', 'write') ||
 				$this->permissionChecker->canAccess($user, 'CustomContentEntry', 'write');
+		}
+		if (null !== $contextType && !in_array($contextType, ['template', 'page'], true)) {
+			$customProvider = $this->targetRegistry?->get($contextType);
+			if (null !== $customProvider && null !== $this->siteAccessPolicy) {
+				return $customProvider->canAccessContext($user, $this->permissionChecker, $this->siteAccessPolicy, 'write');
+			}
 		}
 
 		return $this->permissionChecker->canAccess($user, 'Page', 'write') ||

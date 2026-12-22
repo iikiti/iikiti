@@ -175,6 +175,16 @@ final class CorePipelineTriggerProvider implements PipelineTriggerProviderInterf
 				accessPolicy: PipelineAccessPolicy::PUBLIC,
 			),
 			new PipelineTriggerDescriptor(
+				key: 'frontend.page.time_on_page',
+				label: 'Time on Page (Browser)',
+				group: 'Front-End Triggers',
+				executionModes: [PipelineExecutionMode::FRONTEND],
+				outputSockets: [
+					new PipelineSocketDefinition('seconds', 'Elapsed Seconds', 'output', 'core.number', maxConnections: null),
+				],
+				accessPolicy: PipelineAccessPolicy::PUBLIC,
+			),
+			new PipelineTriggerDescriptor(
 				key: 'frontend.element.clicked',
 				label: 'Element Clicked (Browser)',
 				group: 'Front-End Triggers',

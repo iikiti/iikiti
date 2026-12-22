@@ -158,6 +158,10 @@ function svelteExternals({ includeUi = true } = {}) {
 			callback(null, 'module @iikiti/ui');
 			return;
 		}
+		if (request === '@iikiti/pipeline-runtime') {
+			callback(null, 'module @iikiti/pipeline-runtime');
+			return;
+		}
 		callback();
 	};
 }
@@ -229,6 +233,7 @@ async function build() {
 			'iikiti-ui': path.join(rootDir, 'assets/svelte/shared/components/index.ts'),
 			'admin': path.join(rootDir, 'assets/admin.js'),
 			'editor': path.join(rootDir, 'assets/svelte/editor/mount.js'),
+			'pipeline-runtime': path.join(rootDir, 'assets/js/pipeline-runtime.ts'),
 		},
 		experiments: { outputModule: true },
 		output: {
@@ -269,12 +274,14 @@ async function build() {
 	const uiAsset = firstJsAsset(hostStats.assetsByChunkName, 'iikiti-ui');
 	const adminAsset = firstJsAsset(hostStats.assetsByChunkName, 'admin');
 	const editorAsset = firstJsAsset(hostStats.assetsByChunkName, 'editor');
-	if (!uiAsset || !adminAsset || !editorAsset) {
+	const pipelineRuntimeAsset = firstJsAsset(hostStats.assetsByChunkName, 'pipeline-runtime');
+	if (!uiAsset || !adminAsset || !editorAsset || !pipelineRuntimeAsset) {
 		throw new Error('Missing host ESM output asset(s)');
 	}
 	imports['@iikiti/ui'] = `/build/esm/${uiAsset}`;
 	imports['@iikiti/admin'] = `/build/esm/${uiAsset}`;
 	imports['@iikiti/editor'] = `/build/esm/${editorAsset}`;
+	imports['@iikiti/pipeline-runtime'] = `/build/esm/${pipelineRuntimeAsset}`;
 
 	const manifest = {
 		imports,
@@ -282,6 +289,7 @@ async function build() {
 			admin: `/build/esm/${adminAsset}`,
 			editor: `/build/esm/${editorAsset}`,
 			ui: `/build/esm/${uiAsset}`,
+			pipelineRuntime: `/build/esm/${pipelineRuntimeAsset}`,
 		},
 	};
 	fs.writeFileSync(path.join(esmOutputDir, 'importmap.json'), JSON.stringify(manifest, null, 2) + '\n');

@@ -236,7 +236,9 @@
             "iikiti\\Extension\\WebPush\\": "plugins/iikiti-web-push/src/",
             "iikiti\\Extension\\WebPush\\Migrations\\": "plugins/iikiti-web-push/migrations/",
             "iikiti\\Extension\\Events\\": "plugins/iikiti-events/src/",
-            "iikiti\\Extension\\Events\\Migrations\\": "plugins/iikiti-events/migrations/"
+            "iikiti\\Extension\\Events\\Migrations\\": "plugins/iikiti-events/migrations/",
+            "iikiti\\Extension\\PopupsAndBanners\\": "plugins/iikiti-popups-and-banners/src/",
+            "iikiti\\Extension\\PopupsAndBanners\\Migrations\\": "plugins/iikiti-popups-and-banners/migrations/"
         },
 		"classmap": ["config/"]
     },

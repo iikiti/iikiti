@@ -319,5 +319,22 @@
 		"entry": "./plugins/iikiti-ecommerce-b2b/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-ecommerce-b2b/public/dist",
 		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-popups-and-banners/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-popups-and-banners/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-popups-and-banners/assets/frontend/popups-runtime.ts",
+		"outputPath": "plugins/iikiti-popups-and-banners/public/dist",
+		"filename": "popups-runtime.js",
+		"copy": [
+			{
+				"from": "./plugins/iikiti-popups-and-banners/assets/frontend",
+				"to": "plugins/iikiti-popups-and-banners/public/dist",
+				"pattern": "\\.css$"
+			}
+		]
 	}
 ]

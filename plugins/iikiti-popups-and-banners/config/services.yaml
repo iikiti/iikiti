@@ -1,0 +1,10 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\PopupsAndBanners\:
+        resource: '../src/'
+        exclude:
+            - '../src/PopupsAndBannersBundle.php'
+            - '../src/Entity/'

@@ -18,6 +18,7 @@ class Experiment
 
 	public const string SCOPE_BLOCK = 'block';
 	public const string SCOPE_PAGE = 'page';
+	public const string SCOPE_POPUP = 'popup';
 
 	public const string STATUS_DRAFT = 'draft';
 	public const string STATUS_SCHEDULED = 'scheduled';
@@ -33,7 +34,7 @@ class Experiment
 	public const array VALID_KINDS = [self::KIND_AB_TEST, self::KIND_PERSONALIZATION];
 
 	/** @var list<string> */
-	public const array VALID_SCOPES = [self::SCOPE_BLOCK, self::SCOPE_PAGE];
+	public const array VALID_SCOPES = [self::SCOPE_BLOCK, self::SCOPE_PAGE, self::SCOPE_POPUP];
 
 	/** @var list<string> */
 	public const array VALID_STATUSES = [
