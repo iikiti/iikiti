@@ -9,6 +9,7 @@ use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Geo\GeoResolverInterface;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\UserGroupMembershipService;
@@ -44,6 +45,7 @@ final readonly class PageExperimentSubscriber implements EventSubscriberInterfac
 		private ContentObjectAccessGuard $accessGuard,
 		private ?Security $security = null,
 		private ?PluginActivationChecker $activationChecker = null,
+		private ?GeoResolverInterface $geoResolver = null,
 	) {
 	}
 
@@ -100,6 +102,7 @@ final readonly class PageExperimentSubscriber implements EventSubscriberInterfac
 			userGroupIds: $this->groupMembershipService->getEffectiveGroupIdsForUser($userId),
 			locale: $request->getLocale(),
 			ecommerce: $this->ecommerceResolver->resolve($site, $userId, $request),
+			geo: $this->geoResolver?->resolve($request),
 		);
 
 		foreach ($pageExperiments as $experiment) {

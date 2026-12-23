@@ -272,6 +272,9 @@ services:
     iikiti\CMS\DigitalAsset\Usage\AssetUsageIndexInterface:
         alias: iikiti\CMS\DigitalAsset\Usage\AssetUsageIndexer
 
+    iikiti\CMS\Geo\GeoResolverInterface:
+        alias: iikiti\CMS\Geo\NullGeoResolver
+
     # Auto-tag block editor extensibility interfaces so plugins (and core) register
     # block types / embed providers / query sources / save workflows / transports
     # simply by implementing the interface.

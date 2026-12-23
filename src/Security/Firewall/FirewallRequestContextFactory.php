@@ -87,6 +87,7 @@ final class FirewallRequestContextFactory
 			$request->getPathInfo(),
 			(string) $request->getClientIp(),
 			$started + ($this->maxInspectionMilliseconds * 1_000_000),
+			$request->isFromTrustedProxy(),
 		);
 	}
 

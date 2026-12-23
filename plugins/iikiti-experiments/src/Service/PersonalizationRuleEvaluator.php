@@ -105,7 +105,7 @@ final readonly class PersonalizationRuleEvaluator
 
 		$field = is_string($rules['field'] ?? null) ? $rules['field'] : '';
 
-		return str_starts_with($field, 'user_group') || str_starts_with($field, 'ecommerce.');
+		return str_starts_with($field, 'user_group') || str_starts_with($field, 'ecommerce.') || str_starts_with($field, 'geo.');
 	}
 
 	private function resolveFieldValue(string $field, VisitorContext $context): mixed
@@ -140,6 +140,20 @@ final readonly class PersonalizationRuleEvaluator
 			$key = substr($field, 10);
 
 			return $context->ecommerce[$key] ?? false;
+		}
+		if (str_starts_with($field, 'geo.')) {
+			$geo = $context->geo;
+			if (null === $geo || $geo->isEmpty()) {
+				return 'geo.is_eu' === $field ? false : null;
+			}
+
+			return match ($field) {
+				'geo.country' => null !== $geo->country ? strtolower($geo->country) : null,
+				'geo.region' => null !== $geo->getRegionKey() ? strtolower($geo->getRegionKey()) : (null !== $geo->region ? strtolower($geo->region) : null),
+				'geo.continent' => null !== $geo->continent ? strtolower($geo->continent) : null,
+				'geo.is_eu' => $geo->isEu,
+				default => null,
+			};
 		}
 
 		return null;

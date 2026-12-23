@@ -98,6 +98,7 @@ final class ExperimentAdminController extends AbstractController
 			'userGroups' => $groupItems,
 			'utmFields' => ['utm.utm_source', 'utm.utm_medium', 'utm.utm_campaign', 'utm.utm_term', 'utm.utm_content', 'utm.source'],
 			'localeFields' => ['locale.tag', 'locale.language', 'locale.region'],
+			'geoFields' => ['geo.country', 'geo.region', 'geo.continent', 'geo.is_eu'],
 			'ecommerceFields' => $ecommerceFields,
 		]);
 	}

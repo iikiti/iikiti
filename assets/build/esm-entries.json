@@ -336,5 +336,22 @@
 				"pattern": "\\.css$"
 			}
 		]
+	},
+	{
+		"entry": "./plugins/iikiti-geo-routing/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-geo-routing/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-geo-routing/assets/frontend/geo-banner.ts",
+		"outputPath": "plugins/iikiti-geo-routing/public/dist",
+		"filename": "geo-banner.js",
+		"copy": [
+			{
+				"from": "./plugins/iikiti-geo-routing/assets/frontend",
+				"to": "plugins/iikiti-geo-routing/public/dist",
+				"pattern": "\\.css$"
+			}
+		]
 	}
 ]

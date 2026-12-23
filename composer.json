@@ -29,6 +29,7 @@
         "jimbo2150/css-indexed-dom": "^2.0",
         "jimbo2150/php-css-typed-om": "^3.0",
         "matthiasmullie/minify": "^1.3",
+        "maxmind-db/reader": "^1.11",
         "mck89/peast": "^1.18",
         "microsoft/microsoft-graph": "*",
         "nelmio/cors-bundle": "^2.6",
@@ -238,7 +239,9 @@
             "iikiti\\Extension\\Events\\": "plugins/iikiti-events/src/",
             "iikiti\\Extension\\Events\\Migrations\\": "plugins/iikiti-events/migrations/",
             "iikiti\\Extension\\PopupsAndBanners\\": "plugins/iikiti-popups-and-banners/src/",
-            "iikiti\\Extension\\PopupsAndBanners\\Migrations\\": "plugins/iikiti-popups-and-banners/migrations/"
+            "iikiti\\Extension\\PopupsAndBanners\\Migrations\\": "plugins/iikiti-popups-and-banners/migrations/",
+            "iikiti\\Extension\\GeoRouting\\": "plugins/iikiti-geo-routing/src/",
+            "iikiti\\Extension\\GeoRouting\\Migrations\\": "plugins/iikiti-geo-routing/migrations/"
         },
 		"classmap": ["config/"]
     },

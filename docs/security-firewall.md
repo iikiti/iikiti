@@ -229,6 +229,8 @@ final class SecurityAuditSubscriber implements EventSubscriberInterface
 }
 ```
 
+`FirewallRequestContext` exposes `$fromTrustedProxy` (from `$request->isFromTrustedProxy()`). When the optional `iikiti-geo-routing` plugin is enabled, it registers the `geo.match` condition (`countries`, `regions`, `continents`, `isEu`, `negate`, `matchUnknown` default `false`), which honors `$fromTrustedProxy` for CDN geo headers and falls back to local MaxMind GeoLite2 lookups. Geo-routing admin/settings operations are included in `SITE_POLICY_OPERATIONS` so a misconfigured `geo.match` rule cannot lock administrators out.
+
 ## Signed Rule Packs
 
 Core and plugins register trusted sources by implementing

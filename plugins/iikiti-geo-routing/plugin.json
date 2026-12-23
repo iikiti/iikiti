@@ -1,0 +1,52 @@
+{
+    "name": "iikiti GeoIP & Edge Geo-Routing",
+    "slug": "iikiti-geo-routing",
+    "namespace": "iikiti\\Extension\\GeoRouting",
+    "bundle_class": "iikiti\\Extension\\GeoRouting\\GeoRoutingBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "both",
+    "primary_category": "security.firewall",
+    "secondary_categories": [
+        "marketing.personalization",
+        "ecommerce.storefront"
+    ],
+    "edition": "standard",
+    "description": "Privacy-safe visitor country/region resolver using trusted CDN geo headers and local MaxMind GeoLite2 (.mmdb) databases, with server-side geo-routing rules, edge-cache-safe currency/locale suggestions, Firewall geo.match condition, and Experiments targeting.",
+    "privacy": {
+        "handles_personal_data": false,
+        "categories": [
+            "functional"
+        ],
+        "cookies": [],
+        "external_domains": [],
+        "embed_providers": []
+    },
+    "permissions": {
+        "manage_geo_routing": {
+            "description": "Manage site geo-routing rules, currency/locale suggestion maps, banner settings, and simulator",
+            "default_roles": [
+                "ROLE_SITE_MANAGER",
+                "ROLE_ADMIN"
+            ]
+        },
+        "manage_geo_settings": {
+            "description": "Manage application-level MaxMind GeoLite2 (.mmdb) path and geo provider precedence",
+            "default_roles": [
+                "ROLE_ADMIN"
+            ]
+        }
+    },
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": true
+    }
+}

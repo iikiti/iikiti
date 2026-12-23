@@ -54,6 +54,7 @@ Monorepo plugins share root `composer.json` PSR-4 autoloading and `package.json`
 | `iikiti-telemetry` | `opt_in` | `application` | Production OpenTelemetry (OTLP) metrics export (Fiber, Business API, WAF, Response Composition, Cache, Messenger) plus opt-in periodic anonymous product telemetry and Plugin Telemetry API. |
 | `iikiti-editorial-comments` | `default_on` | `site` | Private block-anchored editorial review threads, `@mentions`, resolve/reopen states, pre-publish gating, and supplemental `WorkflowTaskSynchronizer` review tasks. |
 | `iikiti-importers` | `default_on` | `site` | Pluggable CMS migration importer framework (WordPress WXR, Drupal JSON:API & JSON, Markdown, CSV) with dry-run preview, field/taxonomy mapping, DAM media ingestion, and optional `iikiti-redirects` 301 generation. |
+| `iikiti-geo-routing` | `opt_in` | `both` | Shared privacy-safe visitor country/region resolver (trusted CDN headers + local MaxMind GeoLite2 `.mmdb`), server-side geo-routing rules, edge-cache-safe currency/locale suggestion banner, Firewall `geo.match` condition, and Experiments `geo.*` targeting. |
 
 *(Additional subsystems such as Asset Minification, WAF/Firewall, MCP API Server, and Search Engines follow the same pattern in dedicated roadmap phases.)*
 

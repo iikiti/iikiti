@@ -9,6 +9,7 @@ use iikiti\CMS\Content\Publishing\ContentObjectAccessGuard;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Geo\GeoResolverInterface;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Security\UserGroupMembershipService;
@@ -57,6 +58,7 @@ final class ExperimentPublicController extends AbstractController
 		#[Autowire(service: 'limiter.experiments_public_page_variant')]
 		private readonly RateLimiterFactory $pageVariantLimiter,
 		private readonly ?RichTextSanitizer $richTextSanitizer = null,
+		private readonly ?GeoResolverInterface $geoResolver = null,
 	) {
 	}
 
@@ -120,6 +122,7 @@ final class ExperimentPublicController extends AbstractController
 			locale: $request->getLocale(),
 			utm: $utm,
 			ecommerce: $ecommerce,
+			geo: $needsServerSignals ? $this->geoResolver?->resolve($request) : null,
 		);
 
 		$consentState = $this->consentResolver->resolve($request, $site);

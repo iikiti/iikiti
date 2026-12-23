@@ -65,6 +65,15 @@ final readonly class FirewallRequestSubscriber
 		'site_firewall_automation_put',
 		'site_firewall_automation_delete',
 		'site_firewall_visitors_get',
+		'admin_geo_routing_settings_get',
+		'admin_geo_routing_settings_put',
+		'site_geo_routing_settings_get',
+		'site_geo_routing_settings_put',
+		'site_geo_routing_rules_list',
+		'site_geo_routing_rules_create',
+		'site_geo_routing_rules_update',
+		'site_geo_routing_rules_delete',
+		'site_geo_routing_test',
 	];
 
 	public function __construct(
@@ -112,7 +121,9 @@ final readonly class FirewallRequestSubscriber
 
 		$siteId = $site?->getId();
 		$operation = $request->attributes->get('_api_operation_name');
-		$includeSiteRules = !is_string($operation) || !in_array($operation, self::SITE_POLICY_OPERATIONS, true);
+		$isPolicyOp = (is_string($operation) && in_array($operation, self::SITE_POLICY_OPERATIONS, true)) ||
+			(is_string($routeName) && in_array($routeName, self::SITE_POLICY_OPERATIONS, true));
+		$includeSiteRules = !$isPolicyOp;
 
 		$bypassWaf = false;
 		if (null !== $this->stageOne) {

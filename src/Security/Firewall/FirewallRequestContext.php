@@ -29,6 +29,7 @@ final class FirewallRequestContext
 		public readonly string $path,
 		public readonly string $clientIp,
 		private readonly int $deadlineNanoseconds = PHP_INT_MAX,
+		public readonly bool $fromTrustedProxy = false,
 	) {
 		foreach ($values as $target => $entries) {
 			foreach ($entries as $entry) {

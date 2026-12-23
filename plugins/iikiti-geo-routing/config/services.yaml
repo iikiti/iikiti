@@ -1,0 +1,11 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\GeoRouting\:
+        resource: '../src/'
+        exclude:
+            - '../src/GeoRoutingBundle.php'
+            - '../src/DependencyInjection/'
+            - '../src/Entity/'
