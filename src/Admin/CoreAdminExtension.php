@@ -27,6 +27,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 			AdminMenuItem::create('Users', '/users', 'users', 100),
 			AdminMenuItem::create('User Groups', '/user-groups', 'users', 90),
 			AdminMenuItem::create('Roles & Permissions', '/roles', 'shield', 80),
+			AdminMenuItem::create('Permissions Debugger', '/security/permissions-debug', 'shield-check', 75, permission: 'ROLE_ADMIN'),
 			AdminMenuItem::create('Pipelines', '/pipelines', 'git-branch', 85),
 			AdminMenuItem::create('Applications', '/applications', 'server', 70),
 			AdminMenuItem::create('Sites', '/sites', 'globe', 60),
@@ -108,6 +109,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 				],
 			]),
 			new AdminScreen(path: '/roles', title: 'Roles & Permissions', type: 'custom', component: 'Roles'),
+			new AdminScreen(path: '/security/permissions-debug', title: 'Permissions Debugger', type: 'custom', component: 'PermissionsDebug', description: 'Visual ACL matrix, read-only Explain Access simulator, and audited View As User impersonation', permission: 'ROLE_ADMIN'),
 			new AdminScreen(path: '/applications', title: 'Applications', type: 'list', apiPath: '/applications', config: [
 				'columns' => [
 					['key' => 'id', 'label' => 'ID'],

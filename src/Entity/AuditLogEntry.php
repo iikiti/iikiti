@@ -136,6 +136,9 @@ class AuditLogEntry
 		'partitions_ensured',
 		'references_rebuilt',
 		'impact_override_confirmed',
+		'impersonation_started',
+		'impersonation_ended',
+		'impersonation_revoked',
 	];
 
 	/** @var list<string> */

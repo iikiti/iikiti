@@ -13,11 +13,94 @@
 		screenTitle?: string;
 		currentUser?: string;
 		logoutCsrfToken?: string;
+		impersonation?: any;
+		impersonationExitCsrfToken?: string;
 		onNavigate?: (path: string) => void;
 		children?: Snippet;
 	}
 
-	let { menu, api, debug = false, currentPath = '/', screenTitle = '', currentUser = '', logoutCsrfToken = '', onNavigate, children }: Props = $props();
+	let { menu, api, debug = false, currentPath = '/', screenTitle = '', currentUser = '', logoutCsrfToken = '', impersonation = null, impersonationExitCsrfToken = '', onNavigate, children }: Props = $props();
+
+	let exitingImpersonation = $state(false);
+	let exitImpersonationError = $state<string | null>(null);
+	let remainingLabel = $state('');
+	let isExpired = $state(false);
+
+	function resolveAdminWebUrl(subpath: string): string {
+		const base = String(api?.baseUrl ?? '/api').replace(/\/api\/?$/, '');
+		return `${base}${subpath.startsWith('/') ? subpath : `/${subpath}`}`;
+	}
+
+	$effect(() => {
+		if (!impersonation?.active || !impersonation?.expiresAt) {
+			remainingLabel = '';
+			isExpired = false;
+			return;
+		}
+		let timer: ReturnType<typeof setInterval> | null = null;
+		const updateCountdown = () => {
+			const diffMs = new Date(impersonation.expiresAt).getTime() - Date.now();
+			if (diffMs <= 0) {
+				isExpired = true;
+				remainingLabel = 'Expired';
+				if (timer !== null) {
+					clearInterval(timer);
+					timer = null;
+				}
+				return;
+			}
+			isExpired = false;
+			const totalSec = Math.floor(diffMs / 1000);
+			const mins = Math.floor(totalSec / 60);
+			const secs = totalSec % 60;
+			remainingLabel = `${mins}m ${String(secs).padStart(2, '0')}s`;
+		};
+		updateCountdown();
+		if (!isExpired) {
+			timer = setInterval(updateCountdown, 1000);
+		}
+		return () => {
+			if (timer !== null) {
+				clearInterval(timer);
+			}
+		};
+	});
+
+	async function handleExitImpersonation() {
+		if (exitingImpersonation) return;
+		exitingImpersonation = true;
+		exitImpersonationError = null;
+		try {
+			await api.exitImpersonation().catch(() => {});
+			const res = await fetch(resolveAdminWebUrl('/admin/impersonation/exit'), {
+				method: 'POST',
+				credentials: 'include',
+				headers: {
+					Accept: 'application/json',
+					'X-CSRF-TOKEN': impersonationExitCsrfToken,
+				},
+			});
+			if (!res.ok) {
+				const body = await res.json().catch(() => ({}));
+				exitImpersonationError = body?.error ?? 'Failed to exit View As session.';
+				return;
+			}
+			if (typeof window !== 'undefined') {
+				const targetPath = '/admin';
+				const targetHash = '#/security/permissions-debug';
+				if (window.location.pathname === targetPath || window.location.pathname === `${targetPath}/`) {
+					window.location.hash = targetHash;
+					window.location.reload();
+				} else {
+					window.location.assign(`${targetPath}${targetHash}`);
+				}
+			}
+		} catch (e: any) {
+			exitImpersonationError = e?.message ?? 'Failed to exit View As session.';
+		} finally {
+			exitingImpersonation = false;
+		}
+	}
 
 	let dark = $state(false);
 	let userMenuOpen = $state(false);
@@ -136,6 +219,33 @@
 	</aside>
 
 	<div class="admin-content">
+		{#if impersonation?.active}
+			<div
+				class="flex flex-wrap items-center justify-between gap-2 bg-amber-700 text-white px-4 py-2 text-sm font-medium shadow"
+				role="region"
+				aria-label="View As impersonation status"
+			>
+				<span>
+					Viewing as <strong>{impersonation.targetUsername}</strong> (Read-Only View As)
+					{#if remainingLabel}
+						<span class="opacity-90" aria-live={isExpired ? 'polite' : 'off'}>
+							&middot; {isExpired ? 'Expired' : `${remainingLabel} remaining`}
+						</span>
+					{/if}
+					{#if exitImpersonationError}
+						<span class="ml-2 underline text-amber-100" role="alert">{exitImpersonationError}</span>
+					{/if}
+				</span>
+				<button
+					type="button"
+					class="rounded border border-white/60 bg-amber-900 hover:bg-amber-950 px-3 py-1 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+					disabled={exitingImpersonation}
+					onclick={handleExitImpersonation}
+				>
+					{exitingImpersonation ? 'Exiting…' : 'Exit View As'}
+				</button>
+			</div>
+		{/if}
 		<header class="admin-header">
 			<div class="flex items-center gap-3">
 				<button

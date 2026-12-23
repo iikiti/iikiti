@@ -41,6 +41,9 @@ class ApiToken extends DbObject
 	#[ORM\Column(name: 'api_token_auth_proofs', type: Types::JSON, nullable: true)]
 	private ?array $authenticationProofs = null;
 
+	#[ORM\Column(name: 'api_token_impersonation_session_id', type: Types::BIGINT, nullable: true)]
+	private int|string|null $impersonationSessionId = null;
+
 	public function getToken(): string
 	{
 		return $this->plainToken ?? $this->token ?? throw new \LogicException('API token value is missing.');
@@ -129,5 +132,15 @@ class ApiToken extends DbObject
 		}
 
 		$this->authenticationProofs = [] === $normalized ? null : $normalized;
+	}
+
+	public function getImpersonationSessionId(): ?int
+	{
+		return null !== $this->impersonationSessionId ? (int) $this->impersonationSessionId : null;
+	}
+
+	public function setImpersonationSessionId(?int $impersonationSessionId): void
+	{
+		$this->impersonationSessionId = $impersonationSessionId;
 	}
 }

@@ -125,6 +125,8 @@ php bin/console debug:roles ROLE_MANAGER --tree
 The Security panel of the Symfony profiler also displays the role hierarchy as
 a graph diagram.
 
+For visual ACL matrices, step-by-step access tracing across roles/ACLs/voters/intranet/locks, and time-boxed read-only "View As User" impersonation, see [Effective Permissions Debugger & Visual ACL Matrix](permissions-debugger.md).
+
 ## Permission Model
 
 Each role has two permission sets:

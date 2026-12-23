@@ -324,6 +324,49 @@ final readonly class EditorLockManager
 	}
 
 	/**
+	 * Read-only query returning all active (non-expired) exclusive editor locks
+	 * for the given target across all locales, performing zero writes or cleanup.
+	 *
+	 * @return list<array{lockKey: string, contentLocale: ?string, userId: int, displayName: string, acquiredAt: string, expiresAt: string}>
+	 */
+	public function findActiveLocksForTarget(int $siteId, string $contextType, int $contextId): array
+	{
+		$table = $this->tableNames->resolve('editor_locks');
+		$normalizedType = 'page' === $contextType ? 'object' : $contextType;
+		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+
+		/** @var list<array<string, mixed>> $rows */
+		$rows = $this->connection->fetchAllAssociative(
+			sprintf(
+				'SELECT lock_key, content_locale, holder_user_id, holder_display_name, acquired_at, expires_at FROM %s '.
+				'WHERE site_id = :siteId AND context_type = :contextType AND context_id = :contextId '.
+				'AND expires_at > :now ORDER BY expires_at DESC',
+				$table,
+			),
+			[
+				'siteId' => max(0, $siteId),
+				'contextType' => $normalizedType,
+				'contextId' => $contextId,
+				'now' => $now->format(\DateTimeInterface::ATOM),
+			],
+		);
+
+		$locks = [];
+		foreach ($rows as $row) {
+			$locks[] = [
+				'lockKey' => (string) $row['lock_key'],
+				'contentLocale' => null !== $row['content_locale'] ? (string) $row['content_locale'] : null,
+				'userId' => (int) $row['holder_user_id'],
+				'displayName' => (string) $row['holder_display_name'],
+				'acquiredAt' => (string) $row['acquired_at'],
+				'expiresAt' => (string) $row['expires_at'],
+			];
+		}
+
+		return $locks;
+	}
+
+	/**
 	 * @return array{userId:int, displayName:string, acquiredAt:string, expiresAt:string}|null
 	 */
 	public function currentHolder(string $lockKey): ?array

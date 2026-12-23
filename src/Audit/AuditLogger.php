@@ -7,6 +7,8 @@ namespace iikiti\CMS\Audit;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\AuditLogEntry;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Security\Impersonation\ImpersonationContext;
+use iikiti\CMS\Security\Impersonation\ImpersonationManager;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -175,7 +177,23 @@ class AuditLogger
 		$entry->setActorType($actorType);
 		$entry->setSummary($summary);
 
-		if (null !== $user) {
+		$impersonation = $this->resolveImpersonationContext();
+		if (null !== $impersonation) {
+			$context['impersonation'] = [
+				'session_id' => $impersonation->sessionId,
+				'actor_user_id' => $impersonation->actorUserId,
+				'actor_username' => $impersonation->actorUsername,
+				'target_user_id' => $impersonation->targetUserId,
+				'target_username' => $impersonation->targetUsername,
+			];
+			$entry->setContext($context);
+
+			$actorRef = $this->entityManager->getReference(User::class, $impersonation->actorUserId);
+			if ($actorRef instanceof User) {
+				$entry->setUser($actorRef);
+			}
+			$entry->setUsernameSnapshot($impersonation->actorUsername);
+		} elseif (null !== $user) {
 			$entry->setUser($user);
 			$entry->setUsernameSnapshot($user->getUserIdentifier());
 		}
@@ -229,6 +247,18 @@ class AuditLogger
 		}
 
 		return 'unknown';
+	}
+
+	private function resolveImpersonationContext(): ?ImpersonationContext
+	{
+		$request = $this->requestStack->getCurrentRequest();
+		if (null === $request) {
+			return null;
+		}
+
+		$context = $request->attributes->get(ImpersonationManager::REQUEST_ATTRIBUTE);
+
+		return $context instanceof ImpersonationContext ? $context : null;
 	}
 
 	private function resolveUser(): ?User

@@ -104,6 +104,9 @@ export class ApiClient {
 		if (response.status === 403 && (data?.code === 'reauthentication_required' || data?.error === 'reauthentication_required')) {
 			this.handleReauthenticationRequired(data);
 		}
+		if (response.status === 403 && data?.code === 'impersonation_read_only') {
+			data = { ...data, readOnlyImpersonation: true };
+		}
 
 		return { status: response.status, ok: response.ok, headers: response.headers, data };
 	}
@@ -132,8 +135,13 @@ export class ApiClient {
 			if (response.status === 403 && body?.code === 'reauthentication_required') {
 				this.handleReauthenticationRequired(body);
 			}
-			const err = new Error(`${response.status}: ${body.error ?? body.title ?? response.statusText}`);
+			const err = new Error(
+				body?.code === 'impersonation_read_only'
+					? '403: Read-only View As session — mutations are disabled.'
+					: `${response.status}: ${body.error ?? body.title ?? response.statusText}`,
+			);
 			err.status = response.status;
+			err.code = body?.code ?? null;
 			err.body = body;
 			throw err;
 		}
@@ -889,8 +897,13 @@ export class ApiClient {
 					if (xhr.status === 403 && body?.code === 'reauthentication_required') {
 						this.handleReauthenticationRequired(body);
 					}
-					const err = new Error(`${xhr.status}: ${body.error ?? body.title ?? xhr.statusText}`);
+					const err = new Error(
+						body?.code === 'impersonation_read_only'
+							? '403: Read-only View As session — mutations are disabled.'
+							: `${xhr.status}: ${body.error ?? body.title ?? xhr.statusText}`,
+					);
 					err.status = xhr.status;
+					err.code = body?.code ?? null;
 					err.body = body;
 					reject(err);
 				}
@@ -1052,6 +1065,59 @@ export class ApiClient {
 		return this.request('/admin/references/rebuild', {
 			method: 'POST',
 			body: JSON.stringify(sourceType ? { sourceType } : {}),
+		});
+	}
+
+	async getPermissionMatrix({ siteId = '', userId = '', search = '', objectType = '' } = {}) {
+		const params = new URLSearchParams();
+		if (siteId !== '' && siteId !== null && siteId !== undefined) params.set('siteId', String(siteId));
+		if (userId !== '' && userId !== null && userId !== undefined) params.set('userId', String(userId));
+		if (search) params.set('search', search);
+		if (objectType) params.set('objectType', objectType);
+		const qs = params.toString();
+		return this.request(`/admin/security/permissions/matrix${qs ? `?${qs}` : ''}`);
+	}
+
+	async explainAccess(payload) {
+		return this.request('/admin/security/permissions/explain', {
+			method: 'POST',
+			body: JSON.stringify(payload),
+		});
+	}
+
+	async searchPermissionObjects({ objectType = 'page', siteId = 0, search = '' } = {}) {
+		const params = new URLSearchParams({
+			objectType: String(objectType),
+			siteId: String(siteId ?? 0),
+		});
+		if (search) params.set('search', search);
+		return this.request(`/admin/security/permissions/objects?${params.toString()}`);
+	}
+
+	async getImpersonationStatus() {
+		return this.request('/admin/security/impersonation/status');
+	}
+
+	async startImpersonation(payload) {
+		return this.request('/admin/security/impersonation/start', {
+			method: 'POST',
+			body: JSON.stringify(payload),
+		});
+	}
+
+	async exitImpersonation() {
+		return this.request('/admin/security/impersonation/exit', {
+			method: 'POST',
+		});
+	}
+
+	async getImpersonationSessions(limit = 50) {
+		return this.request(`/admin/security/impersonation/sessions?limit=${encodeURIComponent(String(limit))}`);
+	}
+
+	async revokeImpersonationSession(id) {
+		return this.request(`/admin/security/impersonation/sessions/${encodeURIComponent(String(id))}/revoke`, {
+			method: 'POST',
 		});
 	}
 }

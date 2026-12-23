@@ -108,6 +108,49 @@ class UserGroupMembershipService implements ResetInterface
 		return $groupIds;
 	}
 
+	/**
+	 * Returns all group memberships for a user along with their provenance
+	 * sources (`manual`, `sso:*`, `scim:*`, etc.) in a single read-only query.
+	 *
+	 * @return list<array{groupId: int, sources: list<string>, joinedAt: string}>
+	 */
+	public function getMembershipsWithSourcesForUser(int $userId): array
+	{
+		if ($userId <= 0) {
+			return [];
+		}
+
+		$table = $this->tableNames->resolve('user_group_memberships');
+		/** @var list<array{group_id: int|string, sources_json: string, joined_at: string}> $rows */
+		$rows = $this->connection->fetchAllAssociative(
+			sprintf(
+				'SELECT group_id,
+					json_agg(DISTINCT source_key ORDER BY source_key)::text AS sources_json,
+					MIN(created_at)::text AS joined_at
+				FROM %s
+				WHERE user_id = :userId
+				GROUP BY group_id
+				ORDER BY group_id ASC',
+				$table,
+			),
+			['userId' => $userId],
+		);
+
+		$result = [];
+		foreach ($rows as $row) {
+			$decoded = json_decode($row['sources_json'], true);
+			/** @var list<string> $sources */
+			$sources = \is_array($decoded) ? array_values(array_filter($decoded, 'is_string')) : [];
+			$result[] = [
+				'groupId' => (int) $row['group_id'],
+				'sources' => $sources,
+				'joinedAt' => $row['joined_at'],
+			];
+		}
+
+		return $result;
+	}
+
 	public function getGroupSetHashForUser(int $userId): string
 	{
 		$groupIds = $this->getEffectiveGroupIdsForUser($userId);

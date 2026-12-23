@@ -16,13 +16,16 @@
 		apiToken: string;
 		apiBase?: string;
 		logoutCsrfToken?: string;
+		impersonation?: any;
+		impersonationExitCsrfToken?: string;
+		impersonationActivateCsrfToken?: string;
 		currentUser?: string;
 		debug?: boolean;
 		siteHost?: string;
 		siteScheme?: string;
 	}
 
-	let { apiToken, apiBase = '/api', logoutCsrfToken = '', currentUser = '', debug = false, siteHost = '', siteScheme = 'https' }: Props = $props();
+	let { apiToken, apiBase = '/api', logoutCsrfToken = '', impersonation = null, impersonationExitCsrfToken = '', impersonationActivateCsrfToken = '', currentUser = '', debug = false, siteHost = '', siteScheme = 'https' }: Props = $props();
 
 	const api = $derived(new ApiClient(apiToken, apiBase, debug, siteHost, siteScheme));
 
@@ -45,6 +48,7 @@
 		Users: () => import('./routes/Users.svelte'),
 		UserGroups: () => import('./routes/UserGroups.svelte'),
 		Roles: () => import('./routes/Roles.svelte'),
+		PermissionsDebug: () => import('./routes/PermissionsDebug.svelte'),
 		Applications: () => import('./routes/Applications.svelte'),
 		Sites: () => import('./routes/Sites.svelte'),
 		Assets: () => import('./routes/Assets.svelte'),
@@ -240,7 +244,7 @@
 		</div>
 	</div>
 {:else}
-		<AdminLayout {menu} {api} {debug} {currentUser} {currentPath} screenTitle={currentScreen?.title} {logoutCsrfToken} onNavigate={navigateTo}>
+		<AdminLayout {menu} {api} {debug} {currentUser} {currentPath} screenTitle={currentScreen?.title} {logoutCsrfToken} {impersonation} {impersonationExitCsrfToken} onNavigate={navigateTo}>
 		{#if currentScreen && componentErrors[currentScreen.path]}
 			<ErrorBoundary message={`Failed to load screen component "${currentScreen.component ?? currentScreen.path}".`} />
 		{:else if CurrentComponent === NotFoundRoute}
@@ -256,6 +260,8 @@
 			<CurrentComponent {api} {debug} screen={currentScreen} id={currentId} />
 		{:else if (currentScreen?.component === 'AuditLog' || currentScreen?.component === 'Pipelines') && CurrentComponent !== LoadingRoute}
 			<CurrentComponent {api} {debug} {currentPath} id={currentId} />
+		{:else if currentScreen?.component === 'PermissionsDebug' && CurrentComponent !== LoadingRoute}
+			<CurrentComponent {api} {debug} {currentPath} {impersonationActivateCsrfToken} onNavigate={navigateTo} />
 		{:else}
 			<CurrentComponent {api} {debug} screen={currentScreen} onNavigate={navigateTo} />
 		{/if}

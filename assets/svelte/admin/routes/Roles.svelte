@@ -48,7 +48,16 @@
 <PageHeader
 	title="Roles & Permissions"
 	description="Manage role definitions and their permission templates. Default permissions are immutable; only custom permissions can be modified."
-/>
+>
+	{#snippet actions()}
+		<a
+			href="#/security/permissions-debug"
+			class="admin-btn admin-btn-secondary text-xs"
+		>
+			Debug Permissions
+		</a>
+	{/snippet}
+</PageHeader>
 
 {#if error}
 	<ErrorBoundary message={error} onRetry={load} />

@@ -11,6 +11,7 @@ use iikiti\CMS\Registry\RouteContextClassifier;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\ApiTokenRepository;
 use iikiti\CMS\Repository\Object\DeliveryTokenRepository;
+use iikiti\CMS\Security\Impersonation\ImpersonationManager;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,6 +35,7 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 		?RouteContextClassifier $routeClassifier = null,
 		private ?DeliveryTokenRepository $deliveryTokenRepository = null,
 		private ?EntityManagerInterface $entityManager = null,
+		private ?ImpersonationManager $impersonationManager = null,
 	) {
 		$this->routeClassifier = $routeClassifier ?? new RouteContextClassifier();
 	}
@@ -110,6 +112,19 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 		}
 
 		$passport = new SelfValidatingPassport(new UserBadge($token->getUser()->getUserIdentifier()));
+		$impersonationSessionId = $token->getImpersonationSessionId();
+		if (null !== $impersonationSessionId) {
+			$context = $this->impersonationManager?->resolveActiveSession($impersonationSessionId);
+			if (null === $context || (int) $token->getUser()->getId() !== $context->targetUserId) {
+				throw new CustomUserMessageAuthenticationException('Impersonation session has expired or ended.');
+			}
+			$request->attributes->set(ImpersonationManager::REQUEST_ATTRIBUTE, $context);
+			$request->attributes->set('_iikiti_restricted_response', true);
+
+			// Never copy authenticationProofs on impersonation tokens so Sudo Mode fails closed.
+			return $passport;
+		}
+
 		$proofs = $token->getAuthenticationProofs();
 		if ([] !== $proofs) {
 			$passport->setAttribute('iikiti.auth_proofs', $proofs);
