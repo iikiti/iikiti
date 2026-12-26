@@ -321,23 +321,34 @@ async function build() {
 			}
 			const outDir = path.join(rootDir, spec.outputPath);
 			fs.mkdirSync(outDir, { recursive: true });
+			const isClassic = spec.classic === true;
 			await runWebpack({
 				name: `plugin:${spec.entry}`,
 				mode,
 				devtool: isProd ? false : 'source-map',
 				target: ['web', 'es2022'],
 				entry: path.resolve(rootDir, spec.entry),
-				experiments: { outputModule: true },
-				output: {
-					path: outDir,
-					filename: spec.filename,
-					module: true,
-					library: { type: 'module' },
-					chunkFormat: 'module',
-					chunkLoading: 'import',
-				},
-				externalsType: 'module',
-				externals: svelteExternals({ includeUi: true }),
+				...(isClassic
+					? {
+							output: {
+								path: outDir,
+								filename: spec.filename,
+								iife: true,
+							},
+						}
+					: {
+							experiments: { outputModule: true },
+							output: {
+								path: outDir,
+								filename: spec.filename,
+								module: true,
+								library: { type: 'module' },
+								chunkFormat: 'module',
+								chunkLoading: 'import',
+							},
+							externalsType: 'module',
+							externals: svelteExternals({ includeUi: true }),
+						}),
 				resolve: {
 					alias: commonAliases(),
 					modules: ['node_modules', path.join(rootDir, 'cms/extensions/node_modules')],

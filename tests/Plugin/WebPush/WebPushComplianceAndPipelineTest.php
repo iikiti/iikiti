@@ -7,6 +7,7 @@ namespace iikiti\CMS\Tests\Plugin\WebPush;
 use iikiti\CMS\Consent\ConsentCategory;
 use iikiti\CMS\OutboundRegistry\OutboundChannelDescriptor;
 use iikiti\CMS\Pipeline\Model\PipelineExecutionMode;
+use iikiti\CMS\ServiceWorker\CoreServiceWorkerCspDirectiveContributor;
 use iikiti\Extension\WebPush\Audit\WebPushAuditActionProvider;
 use iikiti\Extension\WebPush\Consent\WebPushConsentDeclarationProvider;
 use iikiti\Extension\WebPush\Pipeline\SendWebPushNotificationActionHandler;
@@ -44,8 +45,11 @@ final class WebPushComplianceAndPipelineTest extends TestCase
 
 	public function testCspContributorAddsWorkerSrcSelf(): void
 	{
-		$contributor = new WebPushCspDirectiveContributor();
-		self::assertSame(['worker-src' => ["'self'"]], $contributor->getDirectives('prod'));
+		$coreContributor = new CoreServiceWorkerCspDirectiveContributor();
+		self::assertSame(['worker-src' => ["'self'"]], $coreContributor->getDirectives('prod'));
+
+		$webPushContributor = new WebPushCspDirectiveContributor();
+		self::assertSame([], $webPushContributor->getDirectives('prod'));
 	}
 
 	public function testPipelineTriggersExcludeSecretsAndEndpoints(): void

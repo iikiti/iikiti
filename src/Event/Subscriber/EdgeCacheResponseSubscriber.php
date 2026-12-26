@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Event\Subscriber;
 
+use iikiti\CMS\Cache\Edge\AnonymousLiveResponsePredicate;
 use iikiti\CMS\Cache\Edge\CacheTagHeaderFormat;
 use iikiti\CMS\Cache\Edge\CdnPurgerRegistry;
 use iikiti\CMS\Cache\Edge\EdgeCacheSettings;
@@ -12,7 +13,6 @@ use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Registry\SiteRegistry;
-use iikiti\CMS\Value\IntranetSiteConfig;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -35,13 +35,17 @@ final readonly class EdgeCacheResponseSubscriber implements EventSubscriberInter
 	private const string CSP_HASH_MODE_ATTRIBUTE = '_iikiti_edge_csp_hash_mode';
 	private const string CSP_HASH_FAILED_ATTRIBUTE = '_iikiti_edge_csp_hash_failed';
 
+	private AnonymousLiveResponsePredicate $anonymousLivePredicate;
+
 	public function __construct(
 		private RequestCacheTagCollector $requestCacheTags,
 		private CacheTag $cacheTag,
 		private CdnPurgerRegistry $purgerRegistry,
-		private ?Security $security = null,
-		private ?PublishedContentContext $publishedContext = null,
+		?Security $security = null,
+		?PublishedContentContext $publishedContext = null,
+		?AnonymousLiveResponsePredicate $anonymousLivePredicate = null,
 	) {
+		$this->anonymousLivePredicate = $anonymousLivePredicate ?? new AnonymousLiveResponsePredicate($security, $publishedContext);
 	}
 
 	public static function getSubscribedEvents(): array
@@ -160,34 +164,10 @@ final readonly class EdgeCacheResponseSubscriber implements EventSubscriberInter
 		if (!$settings->enabled) {
 			return false;
 		}
-		if (IntranetSiteConfig::fromSite($site)->isIntranetMode()) {
-			return false;
-		}
-		if (!in_array($request->getMethod(), [Request::METHOD_GET, Request::METHOD_HEAD], true)) {
-			return false;
-		}
-		if (Response::HTTP_OK !== $response->getStatusCode()) {
-			return false;
-		}
 		if (!$this->hasAllowedQueryString($request)) {
 			return false;
 		}
-		if (null !== $this->security?->getUser()) {
-			return false;
-		}
-		if ($request->headers->has('Authorization') || $request->headers->has('X-AUTH-TOKEN')) {
-			return false;
-		}
-		if ($this->hasSessionOrSessionCookie($request)) {
-			return false;
-		}
-		if ([] !== $response->headers->getCookies()) {
-			return false;
-		}
-		if (true === $request->attributes->get('_iikiti_restricted_response') || true === $request->attributes->get('_iikiti_preview_response')) {
-			return false;
-		}
-		if (null !== $this->publishedContext && !$this->publishedContext->isLive()) {
+		if (!$this->anonymousLivePredicate->isSatisfied($request, $response, $site, allowHead: true, rejectAnyRequestCookie: true)) {
 			return false;
 		}
 		if (!$this->requestCacheTags->snapshot()->cacheable) {
@@ -219,17 +199,6 @@ final readonly class EdgeCacheResponseSubscriber implements EventSubscriberInter
 		}
 
 		return true;
-	}
-
-	private function hasSessionOrSessionCookie(Request $request): bool
-	{
-		if ($request->hasSession() && $request->getSession()->isStarted()) {
-			return true;
-		}
-
-		// Fail closed on any request cookie so custom session names, REMEMBERME,
-		// and plugin auth/preference cookies never receive or poison shared cache.
-		return $request->cookies->count() > 0;
 	}
 
 	private function resolveSite(): ?Site

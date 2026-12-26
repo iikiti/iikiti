@@ -57,12 +57,12 @@ async function fetchConfig(configUrl: string): Promise<PushConfig | null> {
 	}
 }
 
-async function getExistingRegistration(swUrl: string): Promise<ServiceWorkerRegistration | null> {
+async function getExistingRegistration(_swUrl: string): Promise<ServiceWorkerRegistration | null> {
 	if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
 		return null;
 	}
 	try {
-		return (await navigator.serviceWorker.getRegistration(swUrl)) ?? null;
+		return (await navigator.serviceWorker.getRegistration('/')) ?? null;
 	} catch {
 		return null;
 	}
@@ -73,7 +73,7 @@ async function ensureRegistration(swUrl: string): Promise<ServiceWorkerRegistrat
 		return null;
 	}
 	try {
-		return await navigator.serviceWorker.register(swUrl, { scope: '/' });
+		return await navigator.serviceWorker.register(swUrl || '/sw.js', { scope: '/' });
 	} catch {
 		return null;
 	}

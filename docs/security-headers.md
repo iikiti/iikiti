@@ -162,3 +162,8 @@ using a nonce-based CSP.
 
 Changes made directly in Apache or another reverse proxy are outside this API.
 Protect and configure those layers separately where needed.
+
+## Service Worker & Web App Manifest CSP
+
+- `worker-src 'self'` is emitted globally by `CoreServiceWorkerCspDirectiveContributor` for `/sw.js` and the `/_push/sw.js` alias. See [`service-workers.md`](service-workers.md).
+- `manifest-src 'self'` is emitted by `iikiti-pwa`'s `PwaCspDirectiveContributor` when the plugin is active.

@@ -1,0 +1,99 @@
+.iikiti-pwa-prompt {
+	position: fixed;
+	left: 1rem;
+	right: 1rem;
+	bottom: calc(1rem + var(--theme-bars-bottom, 0px) + env(safe-area-inset-bottom, 0px));
+	z-index: var(--iikiti-z-floating, 3000);
+	max-width: 28rem;
+	margin: 0 auto;
+	background: var(--ik-panel-bg, #ffffff);
+	color: var(--ik-panel-text, #0f172a);
+	border: 1px solid var(--ik-panel-border, #cbd5e1);
+	border-radius: var(--ik-radius, 0.75rem);
+	padding: 1rem;
+	box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+	font-family: system-ui, -apple-system, sans-serif;
+	transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.iikiti-pwa-prompt--floating {
+	left: auto;
+	right: 1rem;
+	margin: 0;
+	padding: 0.35rem;
+	border-radius: 999px;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	width: auto;
+	max-width: calc(100vw - 2rem);
+}
+
+.iikiti-pwa-prompt__title {
+	font-weight: 700;
+	font-size: 0.95rem;
+	margin: 0 0 0.25rem;
+}
+
+.iikiti-pwa-prompt__message {
+	margin: 0 0 0.75rem;
+	font-size: 0.875rem;
+	line-height: 1.4;
+	color: var(--ik-panel-text-muted, #475569);
+}
+
+.iikiti-pwa-prompt__actions {
+	display: flex;
+	gap: 0.5rem;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+}
+
+.iikiti-pwa-prompt__btn {
+	min-height: 44px;
+	min-width: 44px;
+	padding: 0.5rem 1rem;
+	border-radius: var(--ik-radius, 0.5rem);
+	font-weight: 600;
+	font-size: 0.875rem;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+}
+
+.iikiti-pwa-prompt__btn--primary {
+	background: var(--ik-accent, #1e293b);
+	color: #ffffff;
+	border: 0;
+}
+
+.iikiti-pwa-prompt__btn--floating {
+	border-radius: 999px;
+}
+
+.iikiti-pwa-prompt__btn--secondary {
+	background: transparent;
+	color: var(--ik-panel-text, #334155);
+	border: 1px solid var(--ik-panel-border, #cbd5e1);
+}
+
+.iikiti-pwa-prompt__btn--close {
+	background: transparent;
+	color: var(--ik-panel-text-muted, #475569);
+	border: 0;
+	border-radius: 999px;
+	padding: 0;
+}
+
+.iikiti-pwa-prompt__btn:focus-visible {
+	outline: 2px solid var(--ik-accent, #1e293b);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.iikiti-pwa-prompt {
+		transition: none;
+	}
+}

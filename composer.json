@@ -241,7 +241,8 @@
             "iikiti\\Extension\\PopupsAndBanners\\": "plugins/iikiti-popups-and-banners/src/",
             "iikiti\\Extension\\PopupsAndBanners\\Migrations\\": "plugins/iikiti-popups-and-banners/migrations/",
             "iikiti\\Extension\\GeoRouting\\": "plugins/iikiti-geo-routing/src/",
-            "iikiti\\Extension\\GeoRouting\\Migrations\\": "plugins/iikiti-geo-routing/migrations/"
+            "iikiti\\Extension\\GeoRouting\\Migrations\\": "plugins/iikiti-geo-routing/migrations/",
+            "iikiti\\Extension\\Pwa\\": "plugins/iikiti-pwa/src/"
         },
 		"classmap": ["config/"]
     },

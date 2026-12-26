@@ -42,3 +42,7 @@ Requires `ROLE_SITE_MANAGER` for the target site:
 - Configure your CDN/Varnish to **bypass cache** when the session cookie is present and for `/admin`, `/api`, `/_editor`, and `/_preview`.
 - Strip tag headers (`Surrogate-Key`, `xkey`) before sending responses to browsers (Cloudflare strips `Cache-Tag` automatically).
 - Origin IP bans and firewall challenges do not run on CDN cache hits; enforce WAF rules at the CDN.
+
+## Shared Anonymity Predicate
+
+The core anonymity and live-publication checks (HTTP method/status, no authenticated user or auth headers, no started session or `Set-Cookie`, live `PublishedContentContext`, not preview/editor/restricted, and non-intranet site) live in `iikiti\CMS\Cache\Edge\AnonymousLiveResponsePredicate`. `EdgeCacheResponseSubscriber` layers its `edge_cache.enabled` toggle and `RequestCacheTagCollector` checks on top, while `iikiti-pwa` reuses the predicate to emit `X-Iikiti-Offline: allow`.

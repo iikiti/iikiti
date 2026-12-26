@@ -58,7 +58,7 @@ final readonly class WebPushPageRenderContributor implements PageRenderContribut
 
 		return new PageRenderContribution(
 			headHtml: [
-				'<script defer src="/admin-plugins/iikiti-web-push/dist/push-client.js" data-config-url="/_push/config"></script>',
+				'<script type="module" src="/plugin-assets/iikiti-web-push/dist/push-client.js" data-config-url="/_push/config"></script>',
 			],
 		);
 	}

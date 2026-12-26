@@ -39,6 +39,8 @@ final readonly class PublicAssetApiProxy
 		'content-range',
 		'vary',
 		'x-robots-tag',
+		'service-worker-allowed',
+		'x-iikiti-offline',
 	];
 
 	public function __construct(
@@ -47,6 +49,20 @@ final readonly class PublicAssetApiProxy
 		private FiberTaskRunner $tasks,
 		private GuestApiTokenManager $guestTokens,
 	) {
+	}
+
+	public function serviceWorker(Request $request): Response
+	{
+		return $this->proxyPath($request, '/api/public/service-worker');
+	}
+
+	public function pwaDocument(Request $request, string $doc): Response
+	{
+		if (!in_array($doc, ['manifest', 'config', 'offline'], true)) {
+			return new Response('', Response::HTTP_NOT_FOUND, ['Cache-Control' => 'no-store']);
+		}
+
+		return $this->proxyPath($request, '/api/public/pwa/'.$doc);
 	}
 
 	public function file(Request $request, string $publicToken, string $variant): Response

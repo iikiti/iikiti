@@ -85,6 +85,76 @@ final readonly class PublicPageApiProxy
 		return $this->proxyDiscoveryDocument($request, $apiPath, $expectedContentType);
 	}
 
+	public function proxyServiceWorker(Request $request, string $apiPath): Response
+	{
+		$siteHost = strtolower($request->getHost());
+		$guestToken = $this->guestTokens->issue($siteHost);
+		$headers = [
+			'X-SITE-HOST' => $siteHost,
+			'X-SITE-SCHEME' => $request->getScheme(),
+			'X-Forwarded-Proto' => $request->getScheme(),
+		];
+
+		try {
+			$result = $this->api->request('GET', $apiPath, $guestToken, headers: $headers);
+			if (!is_string($result['body'] ?? null)) {
+				return new Response('// Service worker unavailable', Response::HTTP_SERVICE_UNAVAILABLE, [
+					'Content-Type' => 'application/javascript; charset=utf-8',
+					'Cache-Control' => 'no-store',
+				]);
+			}
+
+			return new Response($result['body'], Response::HTTP_OK, [
+				'Content-Type' => 'application/javascript; charset=utf-8',
+				'Service-Worker-Allowed' => '/',
+				'Cache-Control' => 'no-cache',
+				'ETag' => '"'.hash('sha256', $result['body']).'"',
+			]);
+		} catch (\Throwable $exception) {
+			$this->logger?->error('Public service worker proxy failed.', ['path' => $apiPath, 'exception' => $exception]);
+
+			return new Response('// Service worker unavailable', Response::HTTP_SERVICE_UNAVAILABLE, [
+				'Content-Type' => 'application/javascript; charset=utf-8',
+				'Cache-Control' => 'no-store',
+			]);
+		}
+	}
+
+	public function proxyPublicResponse(Request $request, string $apiPath, string $fallbackContentType = 'application/json', string $cacheControl = 'public, max-age=300'): Response
+	{
+		$siteHost = strtolower($request->getHost());
+		$guestToken = $this->guestTokens->issue($siteHost);
+		$headers = [
+			'X-SITE-HOST' => $siteHost,
+			'X-SITE-SCHEME' => $request->getScheme(),
+			'X-Forwarded-Proto' => $request->getScheme(),
+		];
+
+		try {
+			$result = $this->api->request('GET', $apiPath, $guestToken, headers: $headers);
+			$body = is_string($result['body'] ?? null) ? $result['body'] : '';
+			$contentType = is_string($result['contentType'] ?? null) && '' !== $result['contentType'] ?
+				$result['contentType'] :
+				$fallbackContentType;
+
+			return new Response($body, Response::HTTP_OK, [
+				'Content-Type' => $contentType,
+				'Cache-Control' => $cacheControl,
+				'Vary' => 'X-Forwarded-Proto',
+			]);
+		} catch (BusinessApiException $exception) {
+			$status = in_array($exception->statusCode, [Response::HTTP_NOT_FOUND, Response::HTTP_FORBIDDEN, Response::HTTP_BAD_REQUEST], true) ?
+				$exception->statusCode :
+				Response::HTTP_BAD_GATEWAY;
+
+			return new Response('', $status, ['Cache-Control' => 'no-store']);
+		} catch (\Throwable $exception) {
+			$this->logger?->error('Public proxy request failed.', ['path' => $apiPath, 'exception' => $exception]);
+
+			return new Response('', Response::HTTP_BAD_GATEWAY, ['Cache-Control' => 'no-store']);
+		}
+	}
+
 	public function fragment(Request $request, string $provider): Response
 	{
 		$siteHost = strtolower($request->getHost());

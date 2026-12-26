@@ -353,5 +353,28 @@
 				"pattern": "\\.css$"
 			}
 		]
+	},
+	{
+		"entry": "./plugins/iikiti-pwa/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-pwa/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-pwa/assets/frontend/pwa-client.ts",
+		"outputPath": "plugins/iikiti-pwa/public/dist",
+		"filename": "pwa-client.js",
+		"copy": [
+			{
+				"from": "./plugins/iikiti-pwa/assets/frontend",
+				"to": "plugins/iikiti-pwa/public/dist",
+				"pattern": "\\.css$"
+			}
+		]
+	},
+	{
+		"entry": "./plugins/iikiti-pwa/assets/sw/sw-entry.ts",
+		"outputPath": "plugins/iikiti-pwa/public/dist",
+		"filename": "sw-pwa.js",
+		"classic": true
 	}
 ]

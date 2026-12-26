@@ -23,6 +23,11 @@ final class RouteContextClassifier
 		'digital_asset_signed_file',
 		'public_fragment',
 		'public_plugin_asset',
+		'service_worker',
+		'service_worker_push_alias',
+		'pwa_web_manifest',
+		'pwa_public_config',
+		'pwa_offline_fallback',
 		'content_release_preview_bootstrap',
 		'content_release_preview_exit',
 		'admin_home',
@@ -226,7 +231,11 @@ final class RouteContextClassifier
 
 	public function isGuestTokenAllowedPath(string $path): bool
 	{
-		if ('/api/search' === $path) {
+		if (
+			'/api/search' === $path ||
+			'/api/public/service-worker' === $path ||
+			str_starts_with($path, '/api/public/pwa/')
+		) {
 			return true;
 		}
 

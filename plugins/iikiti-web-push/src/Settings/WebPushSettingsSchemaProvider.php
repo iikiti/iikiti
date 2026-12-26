@@ -26,7 +26,7 @@ final class WebPushSettingsSchemaProvider implements SettingsSchemaProviderInter
 				new SettingsSection(key: 'retention', label: 'Retention & Cleanup'),
 			],
 			fields: [
-				new SettingsField(key: 'enabled', type: 'boolean', label: 'Enable Web Push Notifications', section: 'general', default: false),
+				new SettingsField(key: 'enabled', type: 'bool', label: 'Enable Web Push Notifications', section: 'general', default: false),
 				new SettingsField(key: 'vapidSubject', type: 'string', label: 'VAPID Subject (mailto: or https://)', section: 'general', default: ''),
 				new SettingsField(key: 'defaultIconUrl', type: 'string', label: 'Default Notification Icon URL', section: 'general', default: ''),
 				new SettingsField(key: 'defaultBadgeUrl', type: 'string', label: 'Default Notification Badge URL', section: 'general', default: ''),
@@ -35,11 +35,12 @@ final class WebPushSettingsSchemaProvider implements SettingsSchemaProviderInter
 					['value' => 'soft_banner', 'label' => 'Soft Banner'],
 					['value' => 'floating_bell', 'label' => 'Floating Bell Button'],
 				]),
-				new SettingsField(key: 'promptDelaySeconds', type: 'integer', label: 'Prompt Delay (Seconds)', section: 'prompt', default: 15),
+				new SettingsField(key: 'promptDelaySeconds', type: 'int', label: 'Prompt Delay (Seconds)', section: 'prompt', default: 15, min: 0, max: 300),
 				new SettingsField(key: 'promptTitle', type: 'string', label: 'Prompt Title', section: 'prompt', default: 'Stay updated'),
 				new SettingsField(key: 'promptMessage', type: 'string', label: 'Prompt Message', section: 'prompt', default: 'Get notified about new updates and alerts.'),
-				new SettingsField(key: 'retentionDays', type: 'integer', label: 'Delivery Log Retention (Days)', section: 'retention', default: 90),
+				new SettingsField(key: 'retentionDays', type: 'int', label: 'Delivery Log Retention (Days)', section: 'retention', default: 90, min: 1, max: 3650),
 			],
+			pluginSlug: 'iikiti-web-push',
 		);
 	}
 }

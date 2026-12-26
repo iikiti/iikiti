@@ -39,3 +39,11 @@ For high-volume deployments, add `web_push_delivery` to `BACKGROUND_RUNNER_EXCLU
 ```bash
 php bin/console messenger:consume web_push_fanout web_push_delivery --time-limit=3600
 ```
+
+## Service Worker Composition
+
+Web Push registers its `push`, `notificationclick`, and `pushsubscriptionchange` handlers via `WebPushServiceWorkerContributor` into the core-owned `/sw.js` Service Worker (see `docs/service-workers.md`).
+
+- `/_push/config` returns `swUrl: "/sw.js"`.
+- `/_push/sw.js` remains active as a **core-owned compatibility alias** returning the same composed worker so existing push registrations continue updating cleanly.
+- `WebPushServiceWorkerContributor::supports()` checks **only** plugin activation (not the `enabled` toggle or VAPID key presence), ensuring temporarily disabling Web Push never emits a tombstone that unregisters active subscriptions.

@@ -202,3 +202,7 @@ Plugins that fulfil translation requests implement `iikiti\CMS\Content\Translati
 - **`POST /api/admin/plugins/install`, `update`, `enable`**:
   - Returns HTTP `409 Conflict` with header `X-Plugin-Primary-Category-Conflict` (JSON payload `{ candidate, category, primaryCategory, plugin, pluginName }`) when another installed plugin already owns the candidate's `primary_category`. This cannot be overridden with `forceConflicts: true`.
   - On success, `result.categoryWarnings` lists any secondary category overlaps.
+
+## Service Workers
+
+Plugins that need to run code inside the single root-scoped Service Worker (`/sw.js`) implement `iikiti\CMS\ServiceWorker\ServiceWorkerScriptContributorInterface` instead of registering their own worker script. See [`service-workers.md`](service-workers.md).

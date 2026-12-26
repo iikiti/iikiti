@@ -11,8 +11,7 @@ final readonly class WebPushCspDirectiveContributor implements CspDirectiveContr
 	/** @return array<string, list<string>> */
 	public function getDirectives(string $environment): array
 	{
-		return [
-			'worker-src' => ["'self'"],
-		];
+		// `worker-src 'self'` is now emitted globally by core's CoreServiceWorkerCspDirectiveContributor.
+		return [];
 	}
 }

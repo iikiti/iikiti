@@ -1,0 +1,10 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+
+  iikiti\Extension\Pwa\:
+    resource: '../src/'
+    exclude:
+      - '../src/PwaBundle.php'
+      - '../src/Dto/'
