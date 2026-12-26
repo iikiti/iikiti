@@ -1,0 +1,40 @@
+{
+    "name": "Related Content & Recommendations",
+    "slug": "iikiti-related-content",
+    "namespace": "iikiti\\Extension\\RelatedContent",
+    "bundle_class": "iikiti\\Extension\\RelatedContent\\RelatedContentBundle",
+    "version": "1.0.0",
+    "iikiti_version": ">=1.0.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "content.recommendations",
+    "secondary_categories": [
+        "editor.blocks",
+        "content.discovery"
+    ],
+    "edition": "standard",
+    "description": "Zero-query related content and complementary ('goes with') recommendation foundation plugin with curated links, category complement rules, SPI for vector similarity and co-purchase providers, strict ACL and live-publishing enforcement, and generation-keyed caching.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": false
+    },
+    "admin_ui": {
+        "entry": "dist/admin.js"
+    },
+    "privacy": {
+        "handles_personal_data": false,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [],
+        "external_domains": [],
+        "embed_providers": []
+    }
+}

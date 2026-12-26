@@ -38,6 +38,7 @@ final class HybridSearchExecutor
 		private readonly DatabaseTableNameResolver $tableNames,
 		private readonly PostgreSQLSearchSqlHelper $sqlHelper = new PostgreSQLSearchSqlHelper(),
 		private readonly LoggerInterface $logger = new NullLogger(),
+		private readonly VectorQueryRunner $queryRunner = new VectorQueryRunner(),
 	) {
 	}
 
@@ -207,44 +208,19 @@ final class HybridSearchExecutor
 			);
 		}
 
-		$startedTransaction = false;
-		$savepointName = null;
 		try {
-			if ($connection->isTransactionActive()) {
-				if ($connection->getDatabasePlatform()->supportsSavepoints()) {
-					$savepointName = 'iikiti_hybrid_search_sp';
-					$connection->createSavepoint($savepointName);
-				}
-			} else {
-				$connection->beginTransaction();
-				$startedTransaction = true;
-			}
-			$connection->executeStatement(sprintf('SET LOCAL hnsw.ef_search = %d', $efSearch));
-			if ($capability->iterativeScanSupported) {
-				$connection->executeStatement('SET LOCAL hnsw.iterative_scan = relaxed_order');
-			}
-
-			$rows = $connection->executeQuery(
-				$sql,
-				$boundParams,
-				$this->sqlHelper->resolveParameterTypes($boundParams),
-			)->fetchAllAssociative();
-
-			if (null !== $savepointName) {
-				$connection->releaseSavepoint($savepointName);
-			} elseif ($startedTransaction && $connection->isTransactionActive()) {
-				$connection->commit();
-			}
+			$rows = $this->queryRunner->run(
+				$connection,
+				$efSearch,
+				$capability,
+				'iikiti_hybrid_search_sp',
+				fn ($conn): array => $conn->executeQuery(
+					$sql,
+					$boundParams,
+					$this->sqlHelper->resolveParameterTypes($boundParams),
+				)->fetchAllAssociative(),
+			);
 		} catch (TableNotFoundException) {
-			if (null !== $savepointName) {
-				try {
-					$connection->rollbackSavepoint($savepointName);
-				} catch (\Throwable) {
-				}
-			} elseif ($startedTransaction && $connection->isTransactionActive()) {
-				$connection->rollBack();
-			}
-
 			return new SearchResult(
 				hits: [],
 				total: 0,
@@ -254,17 +230,6 @@ final class HybridSearchExecutor
 				mode: $requestedMode,
 			);
 		} catch (\Throwable $exception) {
-			if (null !== $savepointName) {
-				try {
-					$connection->rollbackSavepoint($savepointName);
-				} catch (\Throwable) {
-				}
-			} elseif ($startedTransaction && $connection->isTransactionActive()) {
-				try {
-					$connection->rollBack();
-				} catch (\Throwable) {
-				}
-			}
 			$this->logger->warning('Hybrid pgvector query failed; degrading to lexical search: '.$exception->getMessage(), [
 				'index' => $index->getSlug(),
 			]);

@@ -52,6 +52,7 @@ final readonly class SearchParams
 		public string $siteDefaultAccessMode = 'public',
 		/** @var list<int> */
 		public array $siteDefaultGroupIds = [],
+		public bool $applySectionAccess = true,
 	) {
 	}
 
@@ -71,6 +72,7 @@ final readonly class SearchParams
 		array $viewerGroupIds = [],
 		string $siteDefaultAccessMode = 'public',
 		array $siteDefaultGroupIds = [],
+		bool $applySectionAccess = true,
 	): self {
 		return clone($this, [
 			'assetSiteId' => $siteId,
@@ -82,6 +84,7 @@ final readonly class SearchParams
 			'viewerGroupIds' => $viewerGroupIds,
 			'siteDefaultAccessMode' => $siteDefaultAccessMode,
 			'siteDefaultGroupIds' => $siteDefaultGroupIds,
+			'applySectionAccess' => $applySectionAccess,
 		]);
 	}
 

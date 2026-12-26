@@ -11,7 +11,7 @@ use iikiti\Extension\AiAuthoring\Service\AiAuthoringConfig;
  * output (`emit_block_layout`), with a fenced/unfenced JSON text fallback for
  * Anthropic-compatible proxies.
  */
-final class AnthropicLayoutProvider extends AbstractHttpLayoutProvider
+final class AnthropicLayoutProvider extends AbstractHttpLayoutProvider implements AiJsonCompletionProviderInterface
 {
 	private const ANTHROPIC_VERSION = '2023-06-01';
 	private const TOOL_NAME = 'emit_block_layout';
@@ -78,6 +78,66 @@ final class AnthropicLayoutProvider extends AbstractHttpLayoutProvider
 		}
 
 		// Fallback path: text block containing fenced or unfenced JSON.
+		foreach ($blocks as $block) {
+			if (is_array($block) && 'text' === ($block['type'] ?? null) && is_string($block['text'] ?? null) && '' !== trim($block['text'])) {
+				$text = $block['text'];
+
+				return new ProviderResponse($text, $this->decodeModelJson($text), $usage);
+			}
+		}
+
+		throw new \RuntimeException('Anthropic response did not contain a tool_use or text payload.');
+	}
+
+	#[\Override]
+	public function completeJson(
+		string $systemPrompt,
+		string $userPrompt,
+		array $jsonSchema,
+		AiAuthoringConfig $config,
+	): ProviderResponse {
+		$toolName = 'emit_json_result';
+		$decoded = $this->postJson(
+			$config->resolvedEndpoint().'/v1/messages',
+			[
+				'headers' => $this->headers($config),
+				'json' => [
+					'model' => $config->model,
+					'max_tokens' => 1024,
+					'system' => $systemPrompt,
+					'tools' => [[
+						'name' => $toolName,
+						'description' => 'Return the structured JSON output.',
+						'input_schema' => $jsonSchema,
+					]],
+					'tool_choice' => ['type' => 'tool', 'name' => $toolName],
+					'messages' => [['role' => 'user', 'content' => $userPrompt]],
+				],
+			],
+			$config,
+		);
+
+		$usage = [];
+		if (is_array($decoded['usage'] ?? null)) {
+			if (is_numeric($decoded['usage']['input_tokens'] ?? null)) {
+				$usage['prompt_tokens'] = (int) $decoded['usage']['input_tokens'];
+			}
+			if (is_numeric($decoded['usage']['output_tokens'] ?? null)) {
+				$usage['completion_tokens'] = (int) $decoded['usage']['output_tokens'];
+			}
+		}
+
+		$blocks = $decoded['content'] ?? null;
+		if (!is_array($blocks)) {
+			throw new \RuntimeException('Anthropic response did not contain content blocks.');
+		}
+		foreach ($blocks as $block) {
+			if (is_array($block) && 'tool_use' === ($block['type'] ?? null) && $toolName === ($block['name'] ?? null) && is_array($block['input'] ?? null)) {
+				$rawJson = json_encode($block['input'], JSON_THROW_ON_ERROR);
+
+				return new ProviderResponse($rawJson, $block['input'], $usage);
+			}
+		}
 		foreach ($blocks as $block) {
 			if (is_array($block) && 'text' === ($block['type'] ?? null) && is_string($block['text'] ?? null) && '' !== trim($block['text'])) {
 				$text = $block['text'];

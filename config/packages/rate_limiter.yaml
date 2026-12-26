@@ -408,3 +408,15 @@ rate_limiter:
             interval: '1 minute'
             cache_pool: cache.app
             lock_factory: lock.rate_limiter.factory
+        related_content_public:
+            policy: sliding_window
+            limit: '%related_content_api_rate_limit%'
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        related_content_ai:
+            policy: sliding_window
+            limit: 10
+            interval: '1 hour'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory

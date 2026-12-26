@@ -8,6 +8,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Search\Strategy\PostgreSQL\PostgreSQLSearchSqlHelper;
+use iikiti\CMS\Service\DatabaseCacheManager;
+use iikiti\Extension\RelatedContent\Cache\EmbeddingsGenerationMarker;
 use iikiti\Extension\SemanticSearch\Service\SemanticSearchConfigResolver;
 use iikiti\Extension\SemanticSearch\Service\VectorSchemaManager;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -30,6 +32,7 @@ final class EmbeddingsPruneCommand extends Command
 		private readonly VectorSchemaManager $schemaManager,
 		private readonly PostgreSQLSearchSqlHelper $sqlHelper = new PostgreSQLSearchSqlHelper(),
 		private readonly ?AuditRecorder $auditRecorder = null,
+		private readonly ?DatabaseCacheManager $cacheManager = null,
 	) {
 		parent::__construct();
 	}
@@ -74,6 +77,7 @@ final class EmbeddingsPruneCommand extends Command
 		}
 
 		if ($orphans + $staleModels > 0) {
+			$this->cacheManager?->bumpGeneration(EmbeddingsGenerationMarker::class);
 			$this->auditRecorder?->record(
 				summary: sprintf('Pruned %d orphaned and %d stale-model semantic embedding row(s)', $orphans, $staleModels),
 				action: 'semantic_embeddings_pruned',

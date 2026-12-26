@@ -1,0 +1,17 @@
+{% set resolved_object_id = (content.sourceObjectId|default(0) > 0) ? content.sourceObjectId : (object and object.id ? object.id : 0) %}
+{% if resolved_object_id > 0 %}
+	{% set frag_params = {
+		objectId: resolved_object_id,
+		title: content.title|default('Related content'),
+		kind: content.kind|default('related'),
+		limit: content.limit|default(6),
+		types: content.types|default([]),
+		layout: content.layout|default('grid'),
+		showImages: content.showImages is defined ? (content.showImages ? true : false) : true,
+	} %}
+	{{ iikiti_fragment('iikiti-related-content.block', frag_params, {delivery: 'server'}) }}
+{% elseif editor_mode|default(false) %}
+	<div class="iikiti-related-content-placeholder">
+		Related Content block — displays automatically when rendered on a page or with a source object ID.
+	</div>
+{% endif %}

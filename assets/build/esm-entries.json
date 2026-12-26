@@ -69,6 +69,11 @@
 		"filename": "admin.js"
 	},
 	{
+		"entry": "./plugins/iikiti-related-content/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-related-content/public/dist",
+		"filename": "admin.js"
+	},
+	{
 		"entry": "./plugins/iikiti-dam-enrichment/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-dam-enrichment/public/dist",
 		"filename": "admin.js"

@@ -29,5 +29,14 @@
     },
     "editor_ui": {
         "entry": "dist/editor.js"
+    },
+    "privacy": {
+        "handles_personal_data": false,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [],
+        "external_domains": [],
+        "embed_providers": []
     }
 }

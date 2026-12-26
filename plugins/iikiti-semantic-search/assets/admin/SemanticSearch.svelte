@@ -58,6 +58,7 @@
 		visionModel: string;
 		captionPrivateAssets: boolean;
 		embedPrivateAssets: boolean;
+		relatedContentTypes?: string[];
 		configured: boolean;
 	}
 
@@ -113,6 +114,7 @@
 		visionModel: string;
 		captionPrivateAssets: boolean;
 		embedPrivateAssets: boolean;
+		relatedContentTypes: string[];
 	}
 
 	interface SnippetToken {
@@ -181,6 +183,13 @@
 	let visionModel = $state('');
 	let captionPrivateAssets = $state(false);
 	let embedPrivateAssets = $state(false);
+	let relatedContentTypes = $state<string[]>([]);
+
+	function toggleRelatedType(type: string, checked: boolean) {
+		relatedContentTypes = checked
+			? Array.from(new Set([...relatedContentTypes, type]))
+			: relatedContentTypes.filter((t) => t !== type);
+	}
 
 	let playgroundQuery = $state('');
 	let playgroundMode = $state('hybrid');
@@ -266,6 +275,8 @@
 		if (apiKey.trim() !== '' || clearApiKey) return true;
 		const normalizedCurrentSlugs = [...hybridIndexSlugs].sort().join(',');
 		const normalizedSavedSlugs = [...savedSnapshot.hybridIndexSlugs].sort().join(',');
+		const normalizedCurrentRelated = [...relatedContentTypes].sort().join(',');
+		const normalizedSavedRelated = [...savedSnapshot.relatedContentTypes].sort().join(',');
 		return (
 			provider !== savedSnapshot.provider ||
 			endpoint.trim() !== savedSnapshot.endpoint ||
@@ -277,6 +288,7 @@
 			minSimilarity !== savedSnapshot.minSimilarity ||
 			queryTimeoutMs !== savedSnapshot.queryTimeoutMs ||
 			normalizedCurrentSlugs !== normalizedSavedSlugs ||
+			normalizedCurrentRelated !== normalizedSavedRelated ||
 			visionCaptioningEnabled !== savedSnapshot.visionCaptioningEnabled ||
 			visionModel.trim() !== savedSnapshot.visionModel ||
 			captionPrivateAssets !== savedSnapshot.captionPrivateAssets ||
@@ -359,6 +371,7 @@
 			visionModel: cfg.visionModel ?? '',
 			captionPrivateAssets: Boolean(cfg.captionPrivateAssets),
 			embedPrivateAssets: Boolean(cfg.embedPrivateAssets),
+			relatedContentTypes: Array.isArray(cfg.relatedContentTypes) ? [...cfg.relatedContentTypes] : [],
 		};
 
 		if (resetForm) {
@@ -376,6 +389,7 @@
 			visionModel = savedSnapshot.visionModel;
 			captionPrivateAssets = savedSnapshot.captionPrivateAssets;
 			embedPrivateAssets = savedSnapshot.embedPrivateAssets;
+			relatedContentTypes = [...savedSnapshot.relatedContentTypes];
 			apiKey = '';
 			clearApiKey = false;
 		}
@@ -487,6 +501,7 @@
 			visionModel: visionModel.trim(),
 			captionPrivateAssets: visionCaptioningEnabled ? captionPrivateAssets : false,
 			embedPrivateAssets,
+			relatedContentTypes,
 		};
 		if (clearApiKey) {
 			body.clearApiKey = true;
@@ -1048,6 +1063,25 @@
 							<p class="text-xs text-text-muted pl-6">
 								Disabled by default. Frontend indexes never embed private or expired <code>make_private</code> assets; sensitive user, site, application, and API token records are always excluded. Enabling sends private DAM metadata/<code>extracted_text</code> to <strong>{selectedProviderInfo.label}</strong> (<code>{effectiveTargetEndpoint}</code>).
 							</p>
+						</div>
+
+						<div class="rounded-lg border border-warning bg-warning-subtle p-3 space-y-2">
+							<div class="text-sm text-text font-medium">Related Content vector index opt-ins</div>
+							<p class="text-xs text-text-muted">
+								All off by default. Checked types are added to the <code>frontend</code> index <code>public_types</code> (so they will also appear in public search results) and queued for embedding backfill. Prices and stock counts are never embedded.
+							</p>
+							<div class="flex flex-wrap gap-4 pt-1">
+								{#each [['product', 'Products'], ['event', 'Events'], ['customcontententry', 'Custom Content Entries (Docs)']] as [typeKey, typeLabel]}
+									<label class="flex items-center gap-2 text-sm text-text">
+										<input
+											type="checkbox"
+											checked={relatedContentTypes.includes(typeKey)}
+											onchange={(e) => toggleRelatedType(typeKey, (e.currentTarget as HTMLInputElement).checked)}
+										/>
+										{typeLabel}
+									</label>
+								{/each}
+							</div>
 						</div>
 
 						<div class="flex items-start gap-2.5 pt-1">

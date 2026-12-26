@@ -158,6 +158,8 @@
             "iikiti\\Extension\\CdnVarnish\\": "plugins/iikiti-cdn-varnish/src/",
             "iikiti\\Extension\\MediaAv\\": "plugins/iikiti-media-av/src/",
             "iikiti\\Extension\\SemanticSearch\\": "plugins/iikiti-semantic-search/src/",
+            "iikiti\\Extension\\RelatedContent\\": "plugins/iikiti-related-content/src/",
+            "iikiti\\Extension\\RelatedContent\\Migrations\\": "plugins/iikiti-related-content/migrations/",
             "iikiti\\Extension\\DamEnrichment\\": "plugins/iikiti-dam-enrichment/src/",
             "iikiti\\Extension\\MalwareScan\\": "plugins/iikiti-malware-scan/src/",
             "iikiti\\Extension\\MalwareScan\\Migrations\\": "plugins/iikiti-malware-scan/migrations/",

@@ -1,0 +1,34 @@
+{% if groups is not empty %}
+<div class="iikiti-related-content iikiti-related-content--{{ layout|e('html_attr') }}" data-source-object-id="{{ source_object_id }}">
+	{% for group in groups %}
+		{% if group.items is not empty %}
+			<div class="iikiti-related-content__group" data-kind="{{ group.kind|e('html_attr') }}">
+				{% if group.heading %}
+					<h3 class="iikiti-related-content__heading">{{ group.heading }}</h3>
+				{% endif %}
+				<ul class="iikiti-related-content__list">
+					{% for item in group.items %}
+						<li class="iikiti-related-content__item" data-object-id="{{ item.id }}" data-object-type="{{ item.type|e('html_attr') }}">
+							<a class="iikiti-related-content__link" href="{{ item.url|e('html_attr') }}">
+								{% if show_images and item.imageAssetId %}
+									<img
+										class="iikiti-related-content__image"
+										src="{{ (item.meta.thumbnailUrl|default('/assets/' ~ item.imageAssetId ~ '?variant=thumbnail'))|e('html_attr') }}"
+										alt="{{ item.title|e('html_attr') }}"
+										loading="lazy"
+										decoding="async"
+									/>
+								{% endif %}
+								<span class="iikiti-related-content__title">{{ item.title }}</span>
+								{% if item.excerpt %}
+									<span class="iikiti-related-content__excerpt">{{ item.excerpt }}</span>
+								{% endif %}
+							</a>
+						</li>
+					{% endfor %}
+				</ul>
+			</div>
+		{% endif %}
+	{% endfor %}
+</div>
+{% endif %}

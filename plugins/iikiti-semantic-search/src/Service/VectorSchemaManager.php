@@ -8,6 +8,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Query\Table\TableRegistry;
+use iikiti\CMS\Service\DatabaseCacheManager;
+use iikiti\Extension\RelatedContent\Cache\EmbeddingsGenerationMarker;
 use iikiti\CMS\Search\Strategy\PostgreSQL\PostgreSQLSearchSqlHelper;
 use iikiti\Extension\SemanticSearch\Table\SemanticSearchTableProvider;
 
@@ -24,6 +26,7 @@ final class VectorSchemaManager
 		private readonly DatabaseTableNameResolver $tableNames,
 		private readonly PostgreSQLSearchSqlHelper $sqlHelper = new PostgreSQLSearchSqlHelper(),
 		private readonly ?TableRegistry $tableRegistry = null,
+		private readonly ?DatabaseCacheManager $cacheManager = null,
 	) {
 	}
 
@@ -213,7 +216,7 @@ final class VectorSchemaManager
 			return;
 		}
 
-		$connection->executeStatement(
+		$deleted = (int) $connection->executeStatement(
 			sprintf('DELETE FROM %s WHERE index_slug = :slug AND lower(object_type) = lower(:type) AND object_id = :id', $table),
 			[
 				'slug' => $indexSlug,
@@ -221,6 +224,9 @@ final class VectorSchemaManager
 				'id' => $objectId,
 			],
 		);
+		if ($deleted > 0) {
+			$this->cacheManager?->bumpGeneration(EmbeddingsGenerationMarker::class);
+		}
 	}
 
 	public function deleteIndexEmbeddings(string $indexSlug): void
@@ -231,10 +237,13 @@ final class VectorSchemaManager
 			return;
 		}
 
-		$connection->executeStatement(
+		$deleted = (int) $connection->executeStatement(
 			sprintf('DELETE FROM %s WHERE index_slug = :slug', $table),
 			['slug' => $indexSlug],
 		);
+		if ($deleted > 0) {
+			$this->cacheManager?->bumpGeneration(EmbeddingsGenerationMarker::class);
+		}
 	}
 
 	/**

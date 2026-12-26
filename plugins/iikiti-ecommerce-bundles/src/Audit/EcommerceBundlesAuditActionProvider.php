@@ -19,6 +19,7 @@ final readonly class EcommerceBundlesAuditActionProvider implements AuditActionP
 			'ecom_upsell_rule_saved',
 			'ecom_upsell_rule_deleted',
 			'ecom_upsell_accepted',
+			'ecommerce_copurchase_rebuilt',
 		];
 	}
 }

@@ -183,6 +183,16 @@ final class EcommerceBundlesTableProvider implements TableProviderInterface
 					new TableColumnDefinition('created_at', 'datetime', 'Created At'),
 				],
 			),
+			new TableDefinition(
+				name: 'ecommerce_copurchase_pairs',
+				owner: EcommerceBundlesBundle::PLUGIN_SLUG,
+				label: 'E-Commerce Co-Purchase Pairs',
+				primaryKeyColumns: ['site_id', 'product_id', 'related_product_id'],
+				autoIncrementPrimaryKey: false,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::DISABLED,
+			),
 		];
 	}
 }

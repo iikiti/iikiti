@@ -99,12 +99,14 @@ parameters:
     mcp_api_max_response_bytes_default: 131072
     mcp_api_max_page_size_default: 200
     mcp_api_rate_limit_default: 120
+    related_content_api_rate_limit_default: 60
     mcp_http_enabled: '%env(bool:default:mcp_http_enabled_default:MCP_ENABLED)%'
     mcp_allowed_hosts: '%env(csv:default:mcp_allowed_hosts_default:MCP_ALLOWED_HOSTS)%'
     mcp_api_max_request_bytes: '%env(int:default:mcp_api_max_request_bytes_default:MCP_API_MAX_REQUEST_BYTES)%'
     mcp_api_max_response_bytes: '%env(int:default:mcp_api_max_response_bytes_default:MCP_API_MAX_RESPONSE_BYTES)%'
     mcp_api_max_page_size: '%env(int:default:mcp_api_max_page_size_default:MCP_API_MAX_PAGE_SIZE)%'
     mcp_api_rate_limit: '%env(int:default:mcp_api_rate_limit_default:MCP_API_RATE_LIMIT)%'
+    related_content_api_rate_limit: '%env(int:default:related_content_api_rate_limit_default:RELATED_CONTENT_API_RATE_LIMIT)%'
     iikiti_security_headers_default: 'default'
     iikiti_security_headers: '%env(default:iikiti_security_headers_default:IIKITI_SECURITY_HEADERS)%'
     iikiti_default_application_id_default: 0

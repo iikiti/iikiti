@@ -1,0 +1,12 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\RelatedContent\:
+        resource: '../src/'
+        exclude:
+            - '../src/RelatedContentBundle.php'
+            - '../src/Entity/'
+            - '../src/Contract/'
+            - '../src/Cache/*GenerationMarker.php'

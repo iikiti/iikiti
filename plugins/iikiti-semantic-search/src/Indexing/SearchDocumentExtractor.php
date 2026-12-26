@@ -97,6 +97,10 @@ final class SearchDocumentExtractor
 
 		if ($isAsset) {
 			$this->collectAssetText($parts, $objectRow, $properties, $prefix, $objectId);
+		} elseif ('product' === $normalizedType) {
+			$this->collectProductText($parts, $objectRow, $properties, $prefix, $objectId);
+		} elseif ('event' === $normalizedType) {
+			$this->collectEventText($parts, $objectRow, $properties, $prefix, $objectId);
 		} else {
 			$this->collectConfiguredFields($parts, $index, $objectRow, $properties, $normalizedType);
 			if ('page' === $normalizedType && isset($properties['dynamic_blocks'])) {
@@ -203,6 +207,89 @@ final class SearchDocumentExtractor
 				}
 			} catch (\Throwable) {
 			}
+		}
+	}
+
+	/**
+	 * Extracts conceptual text for ecommerce products (title, descriptions,
+	 * taxonomy terms). Never embeds prices, stock counts, or internal IDs.
+	 *
+	 * @param list<string>        $parts
+	 * @param array<string,mixed> $objectRow
+	 * @param array<string,mixed> $properties
+	 */
+	private function collectProductText(
+		array &$parts,
+		array $objectRow,
+		array $properties,
+		string $prefix,
+		int|string $objectId,
+	): void {
+		$seen = [];
+		foreach (['title', 'short_description', 'description', 'meta_description', 'tags'] as $propKey) {
+			if (isset($properties[$propKey])) {
+				$this->appendReadableValue($parts, $properties[$propKey], $seen);
+			}
+		}
+		if (isset($objectRow['ecom_slug']) && is_string($objectRow['ecom_slug'])) {
+			$this->appendReadableValue($parts, str_replace(['-', '_'], ' ', $objectRow['ecom_slug']), $seen);
+		}
+		$this->collectTaxonomyTermNames($parts, $prefix, $objectId, $seen);
+	}
+
+	/**
+	 * Extracts conceptual text for events (title, summary, description, venue,
+	 * start date, taxonomy terms).
+	 *
+	 * @param list<string>        $parts
+	 * @param array<string,mixed> $objectRow
+	 * @param array<string,mixed> $properties
+	 */
+	private function collectEventText(
+		array &$parts,
+		array $objectRow,
+		array $properties,
+		string $prefix,
+		int|string $objectId,
+	): void {
+		$seen = [];
+		foreach (['title', 'summary', 'description', 'meta_description'] as $propKey) {
+			if (isset($properties[$propKey])) {
+				$this->appendReadableValue($parts, $properties[$propKey], $seen);
+			}
+		}
+		if (isset($objectRow['evt_venue_name']) && is_string($objectRow['evt_venue_name'])) {
+			$this->appendReadableValue($parts, $objectRow['evt_venue_name'], $seen);
+		}
+		if (isset($objectRow['evt_start_at']) && is_string($objectRow['evt_start_at'])) {
+			$this->appendReadableValue($parts, substr($objectRow['evt_start_at'], 0, 10), $seen);
+		}
+		$this->collectTaxonomyTermNames($parts, $prefix, $objectId, $seen);
+	}
+
+	/**
+	 * @param list<string>       $parts
+	 * @param array<string,bool> $seen
+	 */
+	private function collectTaxonomyTermNames(array &$parts, string $prefix, int|string $objectId, array &$seen): void
+	{
+		try {
+			$rows = $this->entityManager->getConnection()->fetchFirstColumn(
+				sprintf(
+					"SELECT p.value ".
+					"FROM %sobject_taxonomy_terms ot ".
+					"INNER JOIN %sobject_properties p ON p.object_id = ot.term_id AND p.name IN ('name', 'title') AND p.secret = FALSE ".
+					"WHERE ot.object_id = :id",
+					$prefix,
+					$prefix,
+				),
+				['id' => $objectId],
+			);
+			foreach ($rows as $rawValue) {
+				$decoded = $this->decodePropertyValue($rawValue);
+				$this->appendReadableValue($parts, $decoded, $seen);
+			}
+		} catch (\Throwable) {
 		}
 	}
 

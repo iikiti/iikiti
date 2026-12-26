@@ -77,11 +77,17 @@ final readonly class SemanticSearchConfig
 	public bool $visionCaptioningEnabled;
 	public string $visionModel;
 	public bool $captionPrivateAssets;
+	/** @var list<string> */
+	public const ALLOWED_RELATED_CONTENT_TYPES = ['product', 'event', 'customcontententry'];
+
 	public bool $embedPrivateAssets;
 	public string $apiKeySource;
+	/** @var list<string> */
+	public array $relatedContentTypes;
 
 	/**
 	 * @param list<string> $hybridIndexSlugs
+	 * @param list<string> $relatedContentTypes
 	 */
 	public function __construct(
 		string $provider = self::PROVIDER_OPENAI,
@@ -104,6 +110,7 @@ final readonly class SemanticSearchConfig
 		bool $captionPrivateAssets = false,
 		bool $embedPrivateAssets = false,
 		string $apiKeySource = 'none',
+		array $relatedContentTypes = [],
 	) {
 		$normalizedProvider = strtolower(trim($provider));
 		if (!in_array($normalizedProvider, self::ALLOWED_PROVIDERS, true)) {
@@ -178,7 +185,16 @@ final readonly class SemanticSearchConfig
 		$this->visionCaptioningEnabled = $visionCaptioningEnabled;
 		$this->visionModel = $normalizedVisionModel;
 		$this->captionPrivateAssets = $captionPrivateAssets;
+		$normalizedRelatedTypes = [];
+		foreach ($relatedContentTypes as $relType) {
+			$trimmedType = strtolower(trim($relType));
+			if (in_array($trimmedType, self::ALLOWED_RELATED_CONTENT_TYPES, true)) {
+				$normalizedRelatedTypes[] = $trimmedType;
+			}
+		}
+
 		$this->embedPrivateAssets = $embedPrivateAssets;
+		$this->relatedContentTypes = array_values(array_unique($normalizedRelatedTypes));
 		$this->apiKeySource = '' !== $this->apiKey && in_array($apiKeySource, ['secret', 'env'], true) ?
 			$apiKeySource :
 			('' !== $this->apiKey ? 'env' : 'none');
@@ -259,6 +275,11 @@ final readonly class SemanticSearchConfig
 			$hybridIndexSlugs = array_values(array_filter($stored['hybridIndexSlugs'], 'is_string'));
 		}
 
+		$relatedContentTypes = [];
+		if (array_key_exists('relatedContentTypes', $stored) && is_array($stored['relatedContentTypes'])) {
+			$relatedContentTypes = array_values(array_filter($stored['relatedContentTypes'], 'is_string'));
+		}
+
 		return new self(
 			provider: $provider,
 			endpoint: $endpoint,
@@ -282,6 +303,7 @@ final readonly class SemanticSearchConfig
 			captionPrivateAssets: (bool) ($stored['captionPrivateAssets'] ?? false),
 			embedPrivateAssets: (bool) ($stored['embedPrivateAssets'] ?? false),
 			apiKeySource: $apiKeySource,
+			relatedContentTypes: $relatedContentTypes,
 		);
 	}
 
@@ -355,6 +377,7 @@ final readonly class SemanticSearchConfig
 			'resolvedVisionModel' => $this->resolvedVisionModel(),
 			'captionPrivateAssets' => $this->captionPrivateAssets,
 			'embedPrivateAssets' => $this->embedPrivateAssets,
+			'relatedContentTypes' => $this->relatedContentTypes,
 			'configured' => $this->isConfigured(),
 		];
 	}

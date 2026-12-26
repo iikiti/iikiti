@@ -62,6 +62,7 @@ final class SearchService
 		private readonly ?SiteAccessPolicy $siteAccessPolicy = null,
 		private readonly ?IntranetPrincipalResolver $principalResolver = null,
 		private readonly ?UserGroupMembershipService $membershipService = null,
+		private readonly ?SearchViewerContextResolver $viewerContextResolver = null,
 	) {
 	}
 
@@ -164,29 +165,24 @@ final class SearchService
 		}
 
 		$currentSite = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
-		$intranetConfig = IntranetSiteConfig::fromSite($currentSite);
-		$viewer = null !== $this->principalResolver ?
-			$this->principalResolver->resolveAuthenticatedUser() :
-			(($u = $this->security->getUser()) instanceof User ? $u : null);
-		$viewerAuthenticated = $viewer instanceof User;
-		$viewerIsSiteAdmin = $includePrivateAssets || ($viewer instanceof User && (
-			true === $this->siteAccessPolicy?->isGlobalAdmin($viewer) ||
-			(null !== $currentSite && true === $this->siteAccessPolicy?->canManageSite($viewer, $currentSite, ['ROLE_SITE_MANAGER', 'ROLE_ADMIN', 'ROLE_SYSTEM']))
-		));
-		$viewerGroupIds = $viewer instanceof User && null !== $viewer->getId() && null !== $this->membershipService ?
-			$this->membershipService->getEffectiveGroupIdsForUser((int) $viewer->getId()) :
-			[];
+		$viewerResolver = $this->viewerContextResolver ?? new SearchViewerContextResolver(
+			$this->security,
+			$this->siteAccessPolicy,
+			$this->principalResolver,
+			$this->membershipService,
+		);
+		$viewerContext = $viewerResolver->resolve($currentSite, $includePrivateAssets);
 
 		$params = $params->withAssetAccess(
 			$siteId,
 			$includePrivateAssets,
 			$includeAllSites,
 			$allowedTypes,
-			$viewerAuthenticated,
-			$viewerIsSiteAdmin,
-			$viewerGroupIds,
-			$intranetConfig->defaultAccessMode,
-			$intranetConfig->defaultAllowedGroupIds,
+			$viewerContext->authenticated,
+			$viewerContext->isSiteAdmin,
+			$viewerContext->groupIds,
+			$viewerContext->siteDefaultAccessMode,
+			$viewerContext->siteDefaultGroupIds,
 		);
 
 		// Resolve active filters for this index + user context
@@ -233,29 +229,24 @@ final class SearchService
 
 		$siteId = $this->resolveCurrentSiteId();
 		$currentSite = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
-		$intranetConfig = IntranetSiteConfig::fromSite($currentSite);
-		$viewer = null !== $this->principalResolver ?
-			$this->principalResolver->resolveAuthenticatedUser() :
-			(($u = $this->security->getUser()) instanceof User ? $u : null);
-		$viewerAuthenticated = $viewer instanceof User;
-		$viewerIsSiteAdmin = $viewer instanceof User && (
-			true === $this->siteAccessPolicy?->isGlobalAdmin($viewer) ||
-			(null !== $currentSite && true === $this->siteAccessPolicy?->canManageSite($viewer, $currentSite, ['ROLE_SITE_MANAGER', 'ROLE_ADMIN', 'ROLE_SYSTEM']))
+		$viewerResolver = $this->viewerContextResolver ?? new SearchViewerContextResolver(
+			$this->security,
+			$this->siteAccessPolicy,
+			$this->principalResolver,
+			$this->membershipService,
 		);
-		$viewerGroupIds = $viewer instanceof User && null !== $viewer->getId() && null !== $this->membershipService ?
-			$this->membershipService->getEffectiveGroupIdsForUser((int) $viewer->getId()) :
-			[];
+		$viewerContext = $viewerResolver->resolve($currentSite, false);
 
 		$params = new SearchParams(limit: $limit)->withAssetAccess(
 			$siteId,
 			false,
 			false,
 			$this->resolvePublicAllowedTypes($index, null),
-			$viewerAuthenticated,
-			$viewerIsSiteAdmin,
-			$viewerGroupIds,
-			$intranetConfig->defaultAccessMode,
-			$intranetConfig->defaultAllowedGroupIds,
+			$viewerContext->authenticated,
+			$viewerContext->isSiteAdmin,
+			$viewerContext->groupIds,
+			$viewerContext->siteDefaultAccessMode,
+			$viewerContext->siteDefaultGroupIds,
 		);
 
 		$engine = $this->engineRegistry->resolveForConfig($index);

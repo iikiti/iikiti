@@ -62,6 +62,7 @@ final class SemanticSearchAdminController extends AbstractController
 		'visionModel',
 		'captionPrivateAssets',
 		'embedPrivateAssets',
+		'relatedContentTypes',
 	];
 
 	public function __construct(
@@ -91,7 +92,7 @@ final class SemanticSearchAdminController extends AbstractController
 
 		$config = $this->configResolver->resolveForApplication($application);
 
-		return new JsonResponse($this->buildStateResponse($config));
+		return $this->privateJson($this->buildStateResponse($config));
 	}
 
 	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
@@ -110,7 +111,7 @@ final class SemanticSearchAdminController extends AbstractController
 			$payload = $this->decodeJsonObject($request);
 			$validated = $this->validateConfigPayload($payload, $existing);
 		} catch (\InvalidArgumentException $exception) {
-			return new JsonResponse(['error' => $exception->getMessage()], JsonResponse::HTTP_BAD_REQUEST);
+			return $this->privateJson(['error' => $exception->getMessage()], JsonResponse::HTTP_BAD_REQUEST);
 		}
 
 		$targetProvider = $validated['settings']['provider'];
@@ -123,7 +124,7 @@ final class SemanticSearchAdminController extends AbstractController
 			null === $validated['apiKey'] &&
 			!$validated['clearApiKey']
 		) {
-			return new JsonResponse([
+			return $this->privateJson([
 				'error' => 'Changing the provider or endpoint while an encrypted API key is stored requires re-entering the API key or clearing it (clearApiKey: true).',
 			], JsonResponse::HTTP_BAD_REQUEST);
 		}
@@ -132,7 +133,7 @@ final class SemanticSearchAdminController extends AbstractController
 			null === $validated['apiKey'] &&
 			SemanticSearchConfig::PROVIDER_OLLAMA !== $targetProvider
 		) {
-			return new JsonResponse([
+			return $this->privateJson([
 				'error' => 'Changing the provider or endpoint while an environment API key is active requires entering a new API key (or switching to a keyless provider such as Ollama).',
 			], JsonResponse::HTTP_BAD_REQUEST);
 		}
@@ -162,13 +163,16 @@ final class SemanticSearchAdminController extends AbstractController
 				'dimensions' => $validated['settings']['dimensions'],
 				'visionCaptioningEnabled' => $validated['settings']['visionCaptioningEnabled'],
 				'embedPrivateAssets' => $validated['settings']['embedPrivateAssets'],
+				'relatedContentTypes' => $validated['settings']['relatedContentTypes'],
 				'apiKeyUpdated' => $validated['clearApiKey'] || null !== $validated['apiKey'],
 			],
 		);
 
+		$this->syncRelatedContentPublicTypes($existing->relatedContentTypes, $validated['settings']['relatedContentTypes']);
+
 		$updated = $this->configResolver->resolveForApplication($application);
 
-		return new JsonResponse($this->buildStateResponse($updated));
+		return $this->privateJson($this->buildStateResponse($updated));
 	}
 
 	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
@@ -185,7 +189,7 @@ final class SemanticSearchAdminController extends AbstractController
 		$pgvector = $this->schemaManager->probeCapability()->toArray();
 
 		if (!$config->isConfigured()) {
-			return new JsonResponse([
+			return $this->privateJson([
 				'ok' => false,
 				'pgvector' => $pgvector,
 				'error' => 'Semantic search embedding provider is not fully configured.',
@@ -195,7 +199,7 @@ final class SemanticSearchAdminController extends AbstractController
 		try {
 			SemanticSearchConfig::assertSafeEndpointUrl($config->resolvedEndpoint(), 'endpoint', resolveDns: true);
 		} catch (\InvalidArgumentException $exception) {
-			return new JsonResponse([
+			return $this->privateJson([
 				'ok' => false,
 				'pgvector' => $pgvector,
 				'error' => $exception->getMessage(),
@@ -208,7 +212,7 @@ final class SemanticSearchAdminController extends AbstractController
 			$vectors = $provider->embedTexts(['semantic search health check'], $config, EmbeddingPurpose::Query);
 			$latencyMs = round((hrtime(true) - $startedAt) / 1_000_000, 2);
 
-			return new JsonResponse([
+			return $this->privateJson([
 				'ok' => true,
 				'provider' => $config->provider,
 				'model' => $config->model,
@@ -217,7 +221,7 @@ final class SemanticSearchAdminController extends AbstractController
 				'pgvector' => $pgvector,
 			]);
 		} catch (\Throwable $exception) {
-			return new JsonResponse([
+			return $this->privateJson([
 				'ok' => false,
 				'provider' => $config->provider,
 				'model' => $config->model,
@@ -239,13 +243,13 @@ final class SemanticSearchAdminController extends AbstractController
 
 		$config = $this->configResolver->resolveForApplication($application);
 		if (!$config->isConfigured()) {
-			return new JsonResponse(['ok' => false, 'error' => 'Embedding provider must be configured before backfilling.'], JsonResponse::HTTP_BAD_REQUEST);
+			return $this->privateJson(['ok' => false, 'error' => 'Embedding provider must be configured before backfilling.'], JsonResponse::HTTP_BAD_REQUEST);
 		}
 		if (!$config->isEndpointAllowed()) {
-			return new JsonResponse(['ok' => false, 'error' => 'Embedding provider endpoint is blocked by private-network policy.'], JsonResponse::HTTP_BAD_REQUEST);
+			return $this->privateJson(['ok' => false, 'error' => 'Embedding provider endpoint is blocked by private-network policy.'], JsonResponse::HTTP_BAD_REQUEST);
 		}
 		if (null === $this->messageBus) {
-			return new JsonResponse(['ok' => false, 'error' => 'Async message bus is not available.'], JsonResponse::HTTP_SERVICE_UNAVAILABLE);
+			return $this->privateJson(['ok' => false, 'error' => 'Async message bus is not available.'], JsonResponse::HTTP_SERVICE_UNAVAILABLE);
 		}
 
 		$indexSlug = null;
@@ -268,7 +272,7 @@ final class SemanticSearchAdminController extends AbstractController
 					$matchingIndex = $this->indexRepository->findBySlug($slug) ??
 						$this->indexRepository->findOneBy(['slug' => $slug, 'isEnabled' => true]);
 					if (null === $matchingIndex || !$matchingIndex->isEnabled()) {
-						return new JsonResponse([
+						return $this->privateJson([
 							'ok' => false,
 							'error' => sprintf('Search index "%s" does not exist or is disabled.', $slug),
 						], JsonResponse::HTTP_BAD_REQUEST);
@@ -288,13 +292,13 @@ final class SemanticSearchAdminController extends AbstractController
 					$pruneStale = $payload['pruneStale'];
 				}
 			} catch (\InvalidArgumentException $exception) {
-				return new JsonResponse(['ok' => false, 'error' => $exception->getMessage()], JsonResponse::HTTP_BAD_REQUEST);
+				return $this->privateJson(['ok' => false, 'error' => $exception->getMessage()], JsonResponse::HTTP_BAD_REQUEST);
 			}
 		}
 
 		$status = $this->schemaManager->ensureSchema($config);
 		if (!$status->schemaReady) {
-			return new JsonResponse([
+			return $this->privateJson([
 				'ok' => false,
 				'pgvector' => $status->toArray(),
 				'error' => $status->message,
@@ -327,7 +331,7 @@ final class SemanticSearchAdminController extends AbstractController
 			],
 		);
 
-		return new JsonResponse([
+		return $this->privateJson([
 			'ok' => true,
 			'queuedIndexes' => $queued,
 			'prunedRows' => $prunedRows,
@@ -566,6 +570,22 @@ final class SemanticSearchAdminController extends AbstractController
 			$this->boolField($payload['embedPrivateAssets'], 'embedPrivateAssets') :
 			$existing->embedPrivateAssets;
 
+		$relatedContentTypes = $existing->relatedContentTypes;
+		if (array_key_exists('relatedContentTypes', $payload)) {
+			if (!is_array($payload['relatedContentTypes']) || !array_is_list($payload['relatedContentTypes'])) {
+				throw new \InvalidArgumentException('Field "relatedContentTypes" must be a list of strings.');
+			}
+			$relatedContentTypes = [];
+			foreach ($payload['relatedContentTypes'] as $item) {
+				$normalized = strtolower(trim($this->stringField($item, 'relatedContentTypes[]', 64)));
+				if (!in_array($normalized, SemanticSearchConfig::ALLOWED_RELATED_CONTENT_TYPES, true)) {
+					throw new \InvalidArgumentException(sprintf('Unsupported relatedContentTypes value "%s".', $normalized));
+				}
+				$relatedContentTypes[] = $normalized;
+			}
+			$relatedContentTypes = array_values(array_unique($relatedContentTypes));
+		}
+
 		$clearApiKey = array_key_exists('clearApiKey', $payload) ?
 			$this->boolField($payload['clearApiKey'], 'clearApiKey') :
 			false;
@@ -598,6 +618,7 @@ final class SemanticSearchAdminController extends AbstractController
 				'visionModel' => $visionModel,
 				'captionPrivateAssets' => $captionPrivateAssets,
 				'embedPrivateAssets' => $embedPrivateAssets,
+				'relatedContentTypes' => $relatedContentTypes,
 			],
 			'apiKey' => $apiKey,
 			'clearApiKey' => $clearApiKey,
@@ -651,6 +672,64 @@ final class SemanticSearchAdminController extends AbstractController
 		}
 
 		return $float;
+	}
+
+	/**
+	 * Syncs opt-in `relatedContentTypes` into the `frontend` search index `public_types`
+	 * option and queues a backfill when new types are added.
+	 *
+	 * @param list<string> $previous
+	 * @param list<string> $next
+	 */
+	private function syncRelatedContentPublicTypes(array $previous, array $next): void
+	{
+		if ($previous === $next) {
+			return;
+		}
+
+		$frontend = $this->indexRepository->findBySlug('frontend')
+			?? $this->indexRepository->findOneBy(['slug' => 'frontend', 'isEnabled' => true]);
+		if (null === $frontend) {
+			return;
+		}
+
+		$options = $frontend->getOptions();
+		$currentPublicTypes = is_array($options['public_types'] ?? null) ?
+			array_values(array_filter($options['public_types'], 'is_string')) :
+			\iikiti\CMS\Search\Service\SearchService::DEFAULT_PUBLIC_ALLOWED_TYPES;
+
+		$baseTypes = array_values(array_diff($currentPublicTypes, SemanticSearchConfig::ALLOWED_RELATED_CONTENT_TYPES));
+		$merged = array_values(array_unique(array_merge($baseTypes, $next)));
+		$options['public_types'] = $merged;
+		$frontend->setOptions($options);
+		$this->entityManager->flush();
+
+		$removed = array_values(array_diff($previous, $next));
+		if ([] !== $removed) {
+			try {
+				$embTable = $this->schemaManager->getTableName();
+				$this->entityManager->getConnection()->executeStatement(
+					sprintf('DELETE FROM %s WHERE index_slug = :slug AND lower(object_type) IN (:types)', $embTable),
+					['slug' => 'frontend', 'types' => $removed],
+					['types' => \Doctrine\DBAL\ArrayParameterType::STRING],
+				);
+			} catch (\Throwable) {
+				// Best-effort prune when search_embeddings table does not yet exist.
+			}
+		}
+
+		$added = array_values(array_diff($next, $previous));
+		if ([] !== $added && null !== $this->messageBus) {
+			$this->messageBus->dispatch(new BackfillSearchEmbeddings('frontend'));
+		}
+	}
+
+	/**
+	 * @param array<string, mixed> $data
+	 */
+	private function privateJson(array $data, int $status = JsonResponse::HTTP_OK): JsonResponse
+	{
+		return new JsonResponse($data, $status, ['Cache-Control' => 'private, no-store']);
 	}
 
 	private function boolField(mixed $value, string $field): bool

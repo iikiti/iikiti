@@ -8,6 +8,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\CMS\Search\Entity\SearchIndex;
 use iikiti\CMS\Search\Repository\SearchIndexRepository;
+use iikiti\CMS\Service\DatabaseCacheManager;
+use iikiti\Extension\RelatedContent\Cache\EmbeddingsGenerationMarker;
 use iikiti\Extension\SemanticSearch\Embedding\EmbeddingProviderException;
 use iikiti\Extension\SemanticSearch\Embedding\EmbeddingProviderRegistry;
 use iikiti\Extension\SemanticSearch\Embedding\EmbeddingPurpose;
@@ -38,6 +40,7 @@ final class EmbedSearchObjectHandler
 		private readonly TextChunker $chunker,
 		private readonly EmbeddingProviderRegistry $providerRegistry,
 		private readonly LoggerInterface $logger = new NullLogger(),
+		private readonly ?DatabaseCacheManager $cacheManager = null,
 	) {
 	}
 
@@ -89,6 +92,7 @@ final class EmbedSearchObjectHandler
 
 		if ([] === $chunks) {
 			$this->schemaManager->deleteObjectEmbeddings($message->indexSlug, $normalizedType, $message->objectId);
+			$this->cacheManager?->bumpGeneration(EmbeddingsGenerationMarker::class);
 
 			return 'deleted';
 		}
@@ -193,6 +197,7 @@ final class EmbedSearchObjectHandler
 			);
 
 			$connection->commit();
+			$this->cacheManager?->bumpGeneration(EmbeddingsGenerationMarker::class);
 
 			return 'embedded';
 		} catch (\Throwable $exception) {

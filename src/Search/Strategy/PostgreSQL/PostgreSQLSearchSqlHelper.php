@@ -201,7 +201,7 @@ final class PostgreSQLSearchSqlHelper
 		}
 
 		// Enforce per-section / intranet access control for pages and DAM assets
-		if (!$params->viewerIsSiteAdmin) {
+		if ($params->applySectionAccess && !$params->viewerIsSiteAdmin) {
 			$boundParams['sec_viewer_auth'] = $params->viewerAuthenticated;
 
 			$viewerGroupMatchSql = 'FALSE';

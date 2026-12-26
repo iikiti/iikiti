@@ -198,6 +198,97 @@ class SectionAccessEvaluator
 	}
 
 	/**
+	 * Batch-evaluates effective access decisions for a set of DigitalAssetFolder
+	 * (or section) IDs using at most two DBAL queries and a single membership lookup.
+	 *
+	 * @param list<int> $folderIds
+	 *
+	 * @return array<int, SectionAccessDecision>
+	 */
+	public function evaluateFolderModes(?User $user, array $folderIds, ?Site $site = null): array
+	{
+		$normalizedIds = array_values(array_unique(array_filter($folderIds, static fn (int $id): bool => $id > 0)));
+		if ([] === $normalizedIds) {
+			return [];
+		}
+
+		$resolvedSite = $site ?? (SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null);
+		$defaultDecision = $this->evaluateSiteDefault($user, $resolvedSite);
+
+		$isAdmin = $user instanceof User && (
+			$this->siteAccessPolicy->isGlobalAdmin($user) ||
+			(null !== $resolvedSite && $this->siteAccessPolicy->canManageSite($user, $resolvedSite, ['ROLE_SITE_MANAGER', 'ROLE_ADMIN', 'ROLE_SYSTEM']))
+		);
+		if ($isAdmin) {
+			return array_fill_keys($normalizedIds, SectionAccessDecision::ALLOW);
+		}
+
+		$effectiveTable = $this->tableNames->resolve('section_effective_access');
+		$rows = $this->connection->fetchAllAssociative(
+			sprintf('SELECT object_id, effective_mode FROM %s WHERE object_id IN (:ids)', $effectiveTable),
+			['ids' => $normalizedIds],
+			['ids' => \Doctrine\DBAL\ArrayParameterType::INTEGER],
+		);
+
+		$modesById = [];
+		$restrictedIds = [];
+		foreach ($rows as $row) {
+			$oid = (int) ($row['object_id'] ?? 0);
+			$mode = (string) ($row['effective_mode'] ?? SectionAccessManager::MODE_INHERIT);
+			if ($oid <= 0 || SectionAccessManager::MODE_INHERIT === $mode) {
+				continue;
+			}
+			$modesById[$oid] = $mode;
+			if (SectionAccessManager::MODE_RESTRICTED === $mode) {
+				$restrictedIds[] = $oid;
+			}
+		}
+
+		$groupsById = [];
+		$viewerGroups = [];
+		if ($user instanceof User && [] !== $restrictedIds) {
+			$groupsTable = $this->tableNames->resolve('section_effective_access_groups');
+			$groupRows = $this->connection->fetchAllAssociative(
+				sprintf('SELECT object_id, group_id FROM %s WHERE object_id IN (:ids)', $groupsTable),
+				['ids' => $restrictedIds],
+				['ids' => \Doctrine\DBAL\ArrayParameterType::INTEGER],
+			);
+			foreach ($groupRows as $row) {
+				$groupsById[(int) $row['object_id']][] = (int) $row['group_id'];
+			}
+			$userId = (int) ($user->getId() ?? 0);
+			if ($userId > 0) {
+				$viewerGroups = $this->memberships->getEffectiveGroupIdsForUser($userId);
+			}
+		}
+
+		$decisions = [];
+		foreach ($normalizedIds as $id) {
+			if (!isset($modesById[$id])) {
+				$decisions[$id] = $defaultDecision;
+				continue;
+			}
+			$mode = $modesById[$id];
+			if (SectionAccessManager::MODE_PUBLIC === $mode) {
+				$decisions[$id] = SectionAccessDecision::ALLOW;
+			} elseif (!$user instanceof User) {
+				$decisions[$id] = SectionAccessDecision::REQUIRE_LOGIN;
+			} elseif (SectionAccessManager::MODE_AUTHENTICATED === $mode) {
+				$decisions[$id] = SectionAccessDecision::ALLOW;
+			} elseif (SectionAccessManager::MODE_RESTRICTED === $mode) {
+				$allowed = $groupsById[$id] ?? [];
+				$decisions[$id] = [] !== $allowed && [] !== array_intersect($viewerGroups, $allowed) ?
+					SectionAccessDecision::ALLOW :
+					SectionAccessDecision::DENY_FORBIDDEN;
+			} else {
+				$decisions[$id] = $defaultDecision;
+			}
+		}
+
+		return $decisions;
+	}
+
+	/**
 	 * @return array{mode: string, groups: list<int>}
 	 */
 	private function resolveEffectivePolicy(int $objectId, ?Site $site): array
