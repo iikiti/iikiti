@@ -218,6 +218,33 @@ Uploaded files are indexed by their SHA-256 digest (`idx_objects_asset_checksum`
   - `reject`: abort the upload with HTTP `409 Conflict` and return matching existing assets.
   - `reuse`: return the existing accessible asset without storing a duplicate binary.
 
+### Perceptual near-duplicate detection (`dHash` / `pHash`)
+
+In addition to exact SHA-256 deduplication, uploaded images compute 64-bit `dHash` (difference hash) and `pHash` (DCT-II perceptual hash) digests (`PerceptualHashEncoder`, stored in `objects.asset_dhash` and `objects.asset_phash`).
+
+- **Configuration:** Set `ASSET_PERCEPTUAL_MAX_DISTANCE` (default `10`, clamped `0..32`) to tune Hamming distance sensitivity.
+- **Advisory upload & pre-upload checks:** `POST /api/admin/assets/check-duplicate` and `POST /api/editor/assets/check-duplicate` accept optional `dhash` / `phash` / `maxDistance` fields and return `nearDuplicate` and `nearMatches` without auto-blocking uploads. Upload responses (`201 Created`) include an advisory `nearDuplicates` list.
+- **Similar images endpoint:** `GET /api/admin/assets/{id}/similar?maxDistance=10&limit=10` returns site-scoped near-duplicates (enforcing SQL-level manageable-site scoping before `LIMIT` for non-global admins).
+- **Backfill CLI:** Compute perceptual hashes for existing uploaded images with:
+
+```sh
+php bin/console iikiti:asset:perceptual-hash:backfill --batch-size=50
+```
+
+### Non-destructive in-browser image editor
+
+Administrators can open the lazy-loaded **Edit Image** modal (`ImageEditorModal.svelte`) from any uploaded image's detail dialog to crop, rotate/flip, apply aspect-ratio presets, add permanent redactions (`solid`, `blur`, `pixelate`), and overlay text or DAM image watermarks (9-point position or `tile`).
+
+- **Server-authoritative recipe rendering:** The browser `<canvas>` previews edits live; saving submits a validated JSON recipe (`ImageEditRecipeValidator`) rendered from the original binary by ImageMagick (`ImageEditRenderer`, strict argument arrays, ICC profile preserved, EXIF/GPS stripped, `%`/`@` watermark text escaped).
+- **Derived variants (`edit_<slug>`):** Stored as `DigitalAssetVariant` rows with `is_custom_edit = true`, `edit_label`, `edit_recipe`, and `source_version`. Custom edits are preserved across `ImageThumbnailProcessor` reprocessing and version replace/rollback (`isStale` flags edits rendered from an older asset version).
+- **Admin endpoints (guarded by `LockFactory` `digital_asset_mutate_{id}`):**
+  - `GET /api/admin/assets/{id}/edits`
+  - `POST /api/admin/assets/{id}/edits` (save/re-render derived variant)
+  - `DELETE /api/admin/assets/{id}/edits/{variantKey}`
+  - `POST /api/admin/assets/{id}/edits/save-as-asset` (create a standalone `UploadedDigitalAsset`)
+- **Block Editor selection (fail-closed):** `MediaPickerControl` offers a **Variant** selector when custom edits exist. `AssetRenderResolver` serves the selected `variantKey` directly without polluting the automatic responsive `srcset` ladder and returns `null` (fail-closed) if a referenced or malformed `variantKey` is missing.
+- **Audit & Visual Pipelines:** Records `digital_asset_edit_saved`, `digital_asset_edit_deleted`, `digital_asset_derived_created`, and `digital_asset_phash_backfill` via `AuditRecorder`, dispatches `DigitalAssetEvents::VARIANT_EDITED`, and triggers `core.asset.variant_edited` via `AsyncPipelineDispatcher`.
+
 ### Rights management and scheduled expiration
 
 Assets support structured licensing metadata via `PUT /api/admin/assets/{id}`:

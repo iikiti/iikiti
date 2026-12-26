@@ -141,6 +141,16 @@ final class CorePipelineTriggerProvider implements PipelineTriggerProviderInterf
 				],
 			),
 			new PipelineTriggerDescriptor(
+				key: 'core.asset.variant_edited',
+				label: 'Digital Asset Derived Variant Saved',
+				group: 'Digital Assets',
+				executionModes: [PipelineExecutionMode::ASYNC],
+				outputSockets: [
+					new PipelineSocketDefinition('asset', 'Digital Asset', 'output', 'core.digital_asset', maxConnections: null),
+					new PipelineSocketDefinition('variantKey', 'Variant Key', 'output', 'core.string', maxConnections: null),
+				],
+			),
+			new PipelineTriggerDescriptor(
 				key: 'core.trigger.notification_created',
 				label: 'Notification Created',
 				group: 'Notifications',

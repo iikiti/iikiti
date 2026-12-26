@@ -149,9 +149,9 @@ final class SearchQueryRewriter
 		if ([] !== $semanticExtras) {
 			$uniqueExtras = array_values(array_unique($semanticExtras));
 			$candidate = trim($effectiveQuery.' '.implode(' ', $uniqueExtras));
-			$semanticQuery = mb_strlen($candidate) > self::MAX_SEMANTIC_QUERY_LENGTH
-				? mb_substr($candidate, 0, self::MAX_SEMANTIC_QUERY_LENGTH)
-				: $candidate;
+			$semanticQuery = mb_strlen($candidate) > self::MAX_SEMANTIC_QUERY_LENGTH ?
+				mb_substr($candidate, 0, self::MAX_SEMANTIC_QUERY_LENGTH) :
+				$candidate;
 		}
 
 		return [
@@ -173,8 +173,8 @@ final class SearchQueryRewriter
 	}
 
 	/**
-	 * @param array<string, array{to: string, id: int}>              $overrides
-	 * @param list<array{from: string, to: string, synonymId: int}>  $applied
+	 * @param array<string, array{to: string, id: int}>             $overrides
+	 * @param list<array{from: string, to: string, synonymId: int}> $applied
 	 */
 	private function applyTypoOverrides(string $normalized, array $overrides, array &$applied): string
 	{
@@ -264,9 +264,9 @@ final class SearchQueryRewriter
 
 	private function hasWebsearchOperators(string $query): bool
 	{
-		return str_contains($query, '"')
-			|| str_contains($query, ' -')
-			|| str_starts_with($query, '-')
-			|| 1 === preg_match('/\bOR\b/', $query);
+		return str_contains($query, '"') ||
+			str_contains($query, ' -') ||
+			str_starts_with($query, '-') ||
+			1 === preg_match('/\bOR\b/', $query);
 	}
 }

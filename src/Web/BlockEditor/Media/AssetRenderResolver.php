@@ -27,6 +27,10 @@ final class AssetRenderResolver
 		'image/webp',
 	];
 
+	private const INVALID_VARIANT_KEY = '__invalid__';
+
+	private const CUSTOM_EDIT_KEY_PATTERN = '/^edit_[a-z0-9][a-z0-9_-]{0,58}$/';
+
 	private const ALLOWED_LOADING = ['lazy', 'eager'];
 	private const ALLOWED_FETCHPRIORITY = ['auto', 'high', 'low'];
 
@@ -47,7 +51,8 @@ final class AssetRenderResolver
 	 *     assetId: ?int,
 	 *     publicToken: ?string,
 	 *     url: string,
-	 *     focalPoint: ?array{x: float, y: float}
+	 *     focalPoint: ?array{x: float, y: float},
+	 *     variantKey: ?string
 	 * }
 	 */
 	public static function normalizeSource(mixed $source): array
@@ -64,6 +69,7 @@ final class AssetRenderResolver
 				'publicToken' => null,
 				'url' => $url,
 				'focalPoint' => null,
+				'variantKey' => null,
 			];
 		}
 
@@ -76,6 +82,7 @@ final class AssetRenderResolver
 		$assetId = self::normalizePositiveInt($source['assetId'] ?? null);
 		$publicToken = self::normalizePublicToken($source['publicToken'] ?? null);
 		$url = is_string($source['url'] ?? null) ? self::sanitizeUrl($source['url']) : '';
+		$variantKey = self::normalizeVariantKey($source['variantKey'] ?? null);
 
 		if ('asset' === $kind || (null === $kind && null !== $assetId)) {
 			if (null !== $assetId) {
@@ -85,6 +92,7 @@ final class AssetRenderResolver
 					'publicToken' => $publicToken,
 					'url' => $url,
 					'focalPoint' => $focalPoint,
+					'variantKey' => $variantKey,
 				];
 			}
 			if ('' !== $url) {
@@ -94,6 +102,7 @@ final class AssetRenderResolver
 					'publicToken' => null,
 					'url' => $url,
 					'focalPoint' => $focalPoint,
+					'variantKey' => null,
 				];
 			}
 
@@ -111,6 +120,7 @@ final class AssetRenderResolver
 				'publicToken' => null,
 				'url' => $url,
 				'focalPoint' => $focalPoint,
+				'variantKey' => null,
 			];
 		}
 
@@ -228,6 +238,7 @@ final class AssetRenderResolver
 				'checksum' => $variant->getChecksum(),
 				'format' => $variant->getFormat(),
 				'focalCrop' => $variant->isFocalCrop(),
+				'isCustomEdit' => $variant->isCustomEdit(),
 			];
 		}
 
@@ -379,6 +390,46 @@ final class AssetRenderResolver
 		$caption = '' !== $blockCaption ? $blockCaption : $defaultCaption;
 
 		$rawVariants = is_array($record['variants'] ?? null) ? $record['variants'] : [];
+		$requestedVariantKey = $normalized['variantKey'];
+
+		// Fail closed when a specific derived variantKey is malformed or missing (e.g. a deleted redacted edit).
+		if (null !== $requestedVariantKey) {
+			if (self::INVALID_VARIANT_KEY === $requestedVariantKey) {
+				return null;
+			}
+			$matchedVariant = null;
+			foreach ($rawVariants as $candidate) {
+				if (is_array($candidate) && ($candidate['key'] ?? null) === $requestedVariantKey) {
+					$matchedVariant = $candidate;
+					break;
+				}
+			}
+			if (null === $matchedVariant) {
+				return null;
+			}
+			$varChecksum = is_string($matchedVariant['checksum'] ?? null) ? $matchedVariant['checksum'] : null;
+
+			return [
+				'mode' => 'asset',
+				'src' => self::buildAssetUrl($publicToken, $requestedVariantKey, $varChecksum),
+				'srcset' => '',
+				'sizes' => $sizes,
+				'sources' => [],
+				'width' => self::normalizePositiveInt($matchedVariant['width'] ?? null),
+				'height' => self::normalizePositiveInt($matchedVariant['height'] ?? null),
+				'alt' => $alt,
+				'caption' => $caption,
+				'loading' => $loading,
+				'fetchpriority' => $fetchpriority,
+				'decoding' => 'async',
+				'objectPosition' => self::formatObjectPosition($focalPoint),
+				'dominantColor' => is_string($record['dominantColor'] ?? null) ? $record['dominantColor'] : null,
+				'blurhash' => is_string($record['blurhash'] ?? null) ? $record['blurhash'] : null,
+				'isExternal' => true === ($record['isExternal'] ?? false),
+				'link' => $link,
+			];
+		}
+
 		$resolvedVariants = $this->buildResponsiveSources($publicToken, $assetChecksum, $rawVariants);
 
 		$width = $assetWidth ?? $resolvedVariants['fallbackWidth'];
@@ -454,6 +505,10 @@ final class AssetRenderResolver
 			$width = self::normalizePositiveInt($variant['width'] ?? null);
 			$height = self::normalizePositiveInt($variant['height'] ?? null);
 			$focalCrop = true === ($variant['focalCrop'] ?? false);
+			$isCustomEdit = true === ($variant['isCustomEdit'] ?? false) || str_starts_with($key, 'edit_');
+			if ($isCustomEdit) {
+				continue;
+			}
 			$url = self::buildAssetUrl($publicToken, $key, $checksum);
 			$isResponsiveKey = 1 === preg_match('/^w\d+_[a-z0-9]+$/i', $key);
 
@@ -635,7 +690,7 @@ final class AssetRenderResolver
 		}
 	}
 
-	/** @return array{mode: 'empty', assetId: null, publicToken: null, url: string, focalPoint: null} */
+	/** @return array{mode: 'empty', assetId: null, publicToken: null, url: string, focalPoint: null, variantKey: null} */
 	private static function emptySource(): array
 	{
 		return [
@@ -644,7 +699,27 @@ final class AssetRenderResolver
 			'publicToken' => null,
 			'url' => '',
 			'focalPoint' => null,
+			'variantKey' => null,
 		];
+	}
+
+	private static function normalizeVariantKey(mixed $value): ?string
+	{
+		if (null === $value) {
+			return null;
+		}
+		if (!is_string($value)) {
+			return self::INVALID_VARIANT_KEY;
+		}
+		$trimmed = strtolower(trim($value));
+		if ('' === $trimmed) {
+			return null;
+		}
+		if (1 !== preg_match(self::CUSTOM_EDIT_KEY_PATTERN, $trimmed)) {
+			return self::INVALID_VARIANT_KEY;
+		}
+
+		return $trimmed;
 	}
 
 	private static function normalizePositiveInt(mixed $value): ?int

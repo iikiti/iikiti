@@ -145,6 +145,10 @@ class AuditLogEntry
 		'impersonation_started',
 		'impersonation_ended',
 		'impersonation_revoked',
+		'digital_asset_edit_saved',
+		'digital_asset_edit_deleted',
+		'digital_asset_derived_created',
+		'digital_asset_phash_backfill',
 	];
 
 	/** @var list<string> */

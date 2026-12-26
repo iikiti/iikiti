@@ -307,6 +307,8 @@ final class ImageThumbnailProcessor implements DigitalAssetProcessorInterface
 				$existingKey = $existingVariant->getKey();
 				if (
 					isset($generatedVariantKeys[$existingKey]) ||
+					$existingVariant->isCustomEdit() ||
+					str_starts_with($existingKey, 'edit_') ||
 					str_starts_with($existingKey, 'hls_') ||
 					'poster' === $existingKey ||
 					str_starts_with($existingKey, 'poster_')

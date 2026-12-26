@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\DigitalAsset\PerceptualHash\PerceptualHashEncoder;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\AssetWorkflowDefinition;
 use iikiti\CMS\Storage\AssetStorageInterface;
@@ -24,6 +25,7 @@ final class ImageMetadataProcessor implements DigitalAssetProcessorInterface
 		private readonly AssetStorageInterface $storage,
 		private readonly EntityManagerInterface $entityManager,
 		private readonly BlurHashEncoder $blurHashEncoder = new BlurHashEncoder(),
+		private readonly PerceptualHashEncoder $perceptualHashEncoder = new PerceptualHashEncoder(),
 	) {
 	}
 
@@ -80,6 +82,14 @@ final class ImageMetadataProcessor implements DigitalAssetProcessorInterface
 				if (null !== $visual) {
 					$asset->setDominantColor($visual['dominantColor']);
 					$asset->setBlurhash($visual['blurhash']);
+				}
+			}
+
+			if (null === $asset->getDhash() || null === $asset->getPhash()) {
+				$perceptual = $this->perceptualHashEncoder->encodeFromFile($source);
+				if (null !== $perceptual) {
+					$asset->setDhash($perceptual->dhash);
+					$asset->setPhash($perceptual->phash);
 				}
 			}
 

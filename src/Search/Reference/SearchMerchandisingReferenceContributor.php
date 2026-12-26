@@ -74,9 +74,9 @@ final class SearchMerchandisingReferenceContributor implements ReferenceContribu
 			return [];
 		}
 
-		$rule = $entity instanceof SearchMerchandisingRule
-			? $entity
-			: $this->ruleRepository->find((int) $sourceId);
+		$rule = $entity instanceof SearchMerchandisingRule ?
+			$entity :
+			$this->ruleRepository->find((int) $sourceId);
 
 		if (!$rule instanceof SearchMerchandisingRule) {
 			return [];

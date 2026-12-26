@@ -30,16 +30,16 @@ class SearchMerchandisingRuleRepository extends ServiceEntityRepository
 	{
 		$normalizedSlug = strtolower(trim($indexSlug));
 
-		$qb = $this->createQueryBuilder('r')
-			->leftJoin('r.targets', 't')
-			->addSelect('t')
-			->where('r.enabled = true')
-			->andWhere('r.siteId = :siteId')
-			->andWhere('(r.indexSlug IS NULL OR LOWER(r.indexSlug) = :indexSlug)')
-			->setParameter('siteId', $siteId)
-			->setParameter('indexSlug', $normalizedSlug)
-			->orderBy('r.priority', 'ASC')
-			->addOrderBy('r.id', 'ASC');
+		$qb = $this->createQueryBuilder('r')->
+			leftJoin('r.targets', 't')->
+			addSelect('t')->
+			where('r.enabled = true')->
+			andWhere('r.siteId = :siteId')->
+			andWhere('(r.indexSlug IS NULL OR LOWER(r.indexSlug) = :indexSlug)')->
+			setParameter('siteId', $siteId)->
+			setParameter('indexSlug', $normalizedSlug)->
+			orderBy('r.priority', 'ASC')->
+			addOrderBy('r.id', 'ASC');
 
 		/** @var list<SearchMerchandisingRule> $result */
 		$result = $qb->getQuery()->getResult();

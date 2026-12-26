@@ -289,4 +289,70 @@ final class AssetRenderResolverTest extends TestCase
 		self::assertNotNull($https);
 		self::assertSame('https://example.test/docs', $https['link']);
 	}
+
+	public function testVariantKeyRendersDerivedEditAndFailsClosedOnMissingOrMalformed(): void
+	{
+		$resolver = new AssetRenderResolver();
+		$token = str_repeat('a', 64);
+		$prefetched = [
+			42 => [
+				'id' => 42,
+				'publicToken' => $token,
+				'mimeType' => 'image/jpeg',
+				'checksum' => str_repeat('b', 64),
+				'visibility' => 'public',
+				'width' => 1600,
+				'height' => 900,
+				'focalPoint' => ['x' => 0.5, 'y' => 0.5],
+				'dominantColor' => '#112233',
+				'blurhash' => null,
+				'defaultAlt' => 'Test image',
+				'defaultCaption' => '',
+				'isExternal' => false,
+				'variants' => [
+					[
+						'key' => 'w640_webp',
+						'mimeType' => 'image/webp',
+						'width' => 640,
+						'height' => 360,
+						'checksum' => str_repeat('c', 64),
+						'format' => 'webp',
+						'focalCrop' => false,
+						'isCustomEdit' => false,
+					],
+					[
+						'key' => 'edit_redacted_hero',
+						'mimeType' => 'image/webp',
+						'width' => 800,
+						'height' => 600,
+						'checksum' => str_repeat('d', 64),
+						'format' => 'webp',
+						'focalCrop' => true,
+						'isCustomEdit' => true,
+					],
+				],
+			],
+		];
+
+		// 1. Default render excludes custom edits from responsive srcset.
+		$default = $resolver->resolveForRender(['source' => 'asset', 'assetId' => 42], [], $prefetched);
+		self::assertNotNull($default);
+		self::assertCount(1, $default['sources']);
+		self::assertStringNotContainsString('edit_redacted_hero', $default['sources'][0]['srcset']);
+
+		// 2. Explicit valid variantKey serves derived variant directly with empty responsive sources.
+		$edited = $resolver->resolveForRender(['source' => 'asset', 'assetId' => 42, 'variantKey' => 'edit_redacted_hero'], [], $prefetched);
+		self::assertNotNull($edited);
+		self::assertStringContainsString('/assets/'.$token.'/edit_redacted_hero?v=', $edited['src']);
+		self::assertSame([], $edited['sources']);
+		self::assertSame('', $edited['srcset']);
+		self::assertSame(800, $edited['width']);
+		self::assertSame(600, $edited['height']);
+
+		// 3. Missing variantKey fails closed (never falls back to unredacted original).
+		self::assertNull($resolver->resolveForRender(['source' => 'asset', 'assetId' => 42, 'variantKey' => 'edit_deleted'], [], $prefetched));
+
+		// 4. Malformed variantKey fails closed (never falls back to unredacted original).
+		self::assertNull($resolver->resolveForRender(['source' => 'asset', 'assetId' => 42, 'variantKey' => '../original'], [], $prefetched));
+	}
 }

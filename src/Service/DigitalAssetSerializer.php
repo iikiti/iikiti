@@ -112,6 +112,13 @@ final class DigitalAssetSerializer
 				continue;
 			}
 			$versionedUrl = self::buildAssetUrl($publicToken, $key, $variant->getChecksum());
+			$isCustomEdit = $variant->isCustomEdit();
+			$sourceVersion = $variant->getSourceVersion();
+			$isStale = $isCustomEdit &&
+				$asset->isUploaded() &&
+				null !== $sourceVersion &&
+				$sourceVersion > 0 &&
+				$sourceVersion !== $asset->getCurrentVersion();
 			$variantData[] = [
 				'key' => $key,
 				'mimeType' => $variant->getMimeType(),
@@ -122,7 +129,14 @@ final class DigitalAssetSerializer
 				'format' => $variant->getFormat(),
 				'quality' => $variant->getQuality(),
 				'focalCrop' => $variant->isFocalCrop(),
+				'isCustomEdit' => $isCustomEdit,
+				'editLabel' => $variant->getEditLabel(),
+				'editRecipe' => $variant->getEditRecipe(),
+				'sourceVersion' => $sourceVersion,
+				'isStale' => $isStale,
+				'updatedAt' => $variant->getUpdatedAt()?->format(\DateTimeInterface::ATOM),
 				'url' => '/assets/'.$publicToken.'/'.$key,
+				'versionedUrl' => $versionedUrl,
 			];
 			if ('thumbnail' === $key) {
 				$thumbnailUrl = $versionedUrl;
@@ -199,6 +213,8 @@ final class DigitalAssetSerializer
 			'originalName' => $asset->getOriginalName(),
 			'size' => $asset->getSize(),
 			'checksum' => $asset->getChecksum(),
+			'dhash' => $asset->getDhash(),
+			'phash' => $asset->getPhash(),
 			'uri' => $asset->getExternalUri(),
 			'visibility' => $asset->getVisibility(),
 			'siteIds' => $siteIds,

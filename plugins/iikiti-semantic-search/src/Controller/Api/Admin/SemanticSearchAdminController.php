@@ -687,8 +687,8 @@ final class SemanticSearchAdminController extends AbstractController
 			return;
 		}
 
-		$frontend = $this->indexRepository->findBySlug('frontend')
-			?? $this->indexRepository->findOneBy(['slug' => 'frontend', 'isEnabled' => true]);
+		$frontend = $this->indexRepository->findBySlug('frontend') ??
+			$this->indexRepository->findOneBy(['slug' => 'frontend', 'isEnabled' => true]);
 		if (null === $frontend) {
 			return;
 		}

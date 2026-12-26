@@ -149,6 +149,72 @@
 	let licenseExpiresAt = $state('');
 	let licenseExpiryAction = $state<DigitalAssetExpiryAction>('alert');
 
+	// Non-destructive image editor & similar images state
+	let editorOpen = $state(false);
+	let editingVariant = $state<any>(null);
+	let ImageEditorModalComp = $state<any>(null);
+	let similarLoadedForId = $state<string | null>(null);
+	let loadingSimilar = $state(false);
+	let similarError = $state('');
+	let similarItems = $state<any[]>([]);
+	let deletingEditKey = $state<string | null>(null);
+	let confirmDeleteEditKey = $state<string | null>(null);
+
+	const customEdits = $derived(
+		(currentAsset?.variants ?? []).filter((v: any) => Boolean(v?.isCustomEdit) || String(v?.key ?? '').startsWith('edit_')),
+	);
+	const standardVariants = $derived(
+		(currentAsset?.variants ?? []).filter((v: any) => !Boolean(v?.isCustomEdit) && !String(v?.key ?? '').startsWith('edit_')),
+	);
+
+	async function openImageEditor(variant: any = null) {
+		if (!ImageEditorModalComp) {
+			const mod = await import('./ImageEditorModal.svelte');
+			ImageEditorModalComp = mod.default;
+		}
+		editingVariant = variant;
+		editorOpen = true;
+	}
+
+	async function loadSimilarImages(assetId: string | number) {
+		const idStr = String(assetId);
+		if (loadingSimilar) return;
+		loadingSimilar = true;
+		similarError = '';
+		try {
+			const res = await api.getSimilarDigitalAssets(assetId, { limit: 6 });
+			similarItems = Array.isArray(res?.similar) ? res.similar : [];
+			similarLoadedForId = idStr;
+		} catch (e: any) {
+			similarItems = [];
+			similarLoadedForId = idStr;
+			similarError = e?.message ?? 'Failed to load similar images.';
+		} finally {
+			loadingSimilar = false;
+		}
+	}
+
+	async function deleteDerivedEdit(variantKey: string) {
+		if (!currentAsset?.id || deletingEditKey) return;
+		deletingEditKey = variantKey;
+		confirmDeleteEditKey = null;
+		error = '';
+		try {
+			const res = await api.deleteDigitalAssetEdit(currentAsset.id, variantKey);
+			if (res?.asset) {
+				currentAsset = res.asset;
+				onAssetUpdated(res.asset);
+			} else {
+				await refreshAssetDetail(currentAsset.id);
+			}
+			notice = `Deleted derived edit "${variantKey}".`;
+		} catch (e: any) {
+			error = e?.message ?? 'Failed to delete derived edit.';
+		} finally {
+			deletingEditKey = null;
+		}
+	}
+
 	const flatFolders = $derived(flattenFolderTree(buildFolderTree(folders)));
 
 	const availableLocales = $derived.by(() => {
@@ -1108,17 +1174,146 @@
 							<p class="text-xs text-text-muted">Optimized WebP/AVIF thumbnails, posters, and responsive renditions.</p>
 						</div>
 						{#if currentAsset.type === 'upload'}
-							<button
-								type="button"
-								class="admin-btn admin-btn-secondary admin-btn-sm gap-1.5"
-								disabled={reprocessing}
-								onclick={() => void triggerReprocess()}
-							>
-								<Icon name="refresh-cw" size={14} />
-								<span>{reprocessing ? 'Queuing…' : 'Reprocess Asset'}</span>
-							</button>
+							<div class="flex flex-wrap items-center gap-2">
+								{#if isImage}
+									<button
+										type="button"
+										class="admin-btn admin-btn-primary admin-btn-sm gap-1.5"
+										onclick={() => void openImageEditor(null)}
+									>
+										<Icon name="sliders" size={14} />
+										<span>Edit Image</span>
+									</button>
+									<button
+										type="button"
+										class="admin-btn admin-btn-secondary admin-btn-sm gap-1.5"
+										disabled={loadingSimilar}
+										onclick={() => void loadSimilarImages(currentAsset.id)}
+									>
+										<Icon name="copy" size={14} />
+										<span>{loadingSimilar ? 'Finding…' : 'Find Similar'}</span>
+									</button>
+								{/if}
+								<button
+									type="button"
+									class="admin-btn admin-btn-secondary admin-btn-sm gap-1.5"
+									disabled={reprocessing}
+									onclick={() => void triggerReprocess()}
+								>
+									<Icon name="refresh-cw" size={14} />
+									<span>{reprocessing ? 'Queuing…' : 'Reprocess Asset'}</span>
+								</button>
+							</div>
 						{/if}
 					</div>
+
+					{#if isImage && customEdits.length > 0}
+						<div class="space-y-2 rounded-lg border border-border bg-surface p-3">
+							<h5 class="text-xs font-semibold uppercase tracking-wide text-text-muted">
+								Derived Edits ({customEdits.length})
+							</h5>
+							<ul class="divide-y divide-border">
+								{#each customEdits as edit (edit.key)}
+									<li class="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
+										<div class="flex items-center gap-3 min-w-0">
+											<img
+												src={edit.versionedUrl || edit.url}
+												alt={edit.editLabel || edit.key}
+												class="h-10 w-10 rounded border border-border object-cover bg-bg"
+											/>
+											<div class="min-w-0">
+												<div class="flex items-center gap-2">
+													<span class="font-medium text-text truncate">{edit.editLabel || edit.key}</span>
+													<code class="text-[11px] text-text-muted">{edit.key}</code>
+													{#if edit.isStale}
+														<Badge status="warning">Stale (v{edit.sourceVersion})</Badge>
+													{/if}
+												</div>
+												<p class="text-xs text-text-muted">
+													{edit.format || edit.mimeType}
+													{#if edit.width && edit.height} · {edit.width}×{edit.height}{/if}
+													{#if edit.size} · {formatBytes(edit.size)}{/if}
+												</p>
+											</div>
+										</div>
+										<div class="flex items-center gap-1.5">
+											<button
+												type="button"
+												class="admin-btn admin-btn-secondary admin-btn-sm"
+												onclick={() => void openImageEditor(edit)}
+											>
+												{edit.isStale ? 'Re-render' : 'Re-edit'}
+											</button>
+											{#if confirmDeleteEditKey === edit.key}
+												<span class="text-xs text-danger">Delete?</span>
+												<button
+													type="button"
+													class="admin-btn admin-btn-danger admin-btn-sm"
+													disabled={deletingEditKey === edit.key}
+													onclick={() => void deleteDerivedEdit(edit.key)}
+												>
+													{deletingEditKey === edit.key ? 'Deleting…' : 'Confirm'}
+												</button>
+												<button
+													type="button"
+													class="admin-btn admin-btn-ghost admin-btn-sm"
+													onclick={() => (confirmDeleteEditKey = null)}
+												>
+													Cancel
+												</button>
+											{:else}
+												<button
+													type="button"
+													class="admin-btn admin-btn-ghost admin-btn-sm text-danger"
+													disabled={deletingEditKey === edit.key}
+													onclick={() => (confirmDeleteEditKey = edit.key)}
+												>
+													Delete
+												</button>
+											{/if}
+										</div>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+
+					{#if isImage && similarLoadedForId === String(currentAsset.id)}
+						<div class="space-y-2 rounded-lg border border-border bg-surface p-3">
+							<h5 class="text-xs font-semibold uppercase tracking-wide text-text-muted">
+								Similar Images ({similarItems.length})
+							</h5>
+							{#if similarError}
+								<p class="rounded-md border border-danger/40 bg-danger-subtle px-2.5 py-1.5 text-xs text-danger" role="alert">
+									{similarError}
+								</p>
+							{:else if similarItems.length === 0}
+								<p class="text-xs text-text-muted">No perceptually similar images found within threshold.</p>
+							{:else}
+								<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+									{#each similarItems as sim (sim.asset?.id)}
+										<button
+											type="button"
+											class="flex items-center gap-2 rounded border border-border p-2 text-left text-xs transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+											onclick={() => sim.asset?.id && void refreshAssetDetail(sim.asset.id)}
+										>
+											{#if sim.asset?.thumbnailUrl}
+												<img src={sim.asset.thumbnailUrl} alt={sim.asset.title} class="h-10 w-10 shrink-0 rounded object-cover bg-bg" />
+											{:else}
+												<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-bg text-text-muted">
+													<Icon name="image" size={16} />
+												</span>
+											{/if}
+											<div class="min-w-0">
+												<p class="truncate font-medium text-text">{sim.asset?.title}</p>
+												<p class="text-text-muted">{Math.round((Number(sim.similarity ?? 0)) * 100)}% similar</p>
+											</div>
+										</button>
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{/if}
 
 					{#if currentAsset.variants && currentAsset.variants.length > 0}
 						<div class="overflow-x-auto rounded-lg border border-border">
@@ -1601,4 +1796,22 @@
 			{/if}
 		</div>
 	</ModalDialog>
+
+	{#if editorOpen && ImageEditorModalComp && currentAsset}
+		<ImageEditorModalComp
+			{api}
+			asset={currentAsset}
+			open={editorOpen}
+			initialVariant={editingVariant}
+			onClose={() => { editorOpen = false; editingVariant = null; }}
+			onSaved={(updatedAsset: any, savedKey: string) => {
+				currentAsset = updatedAsset;
+				onAssetUpdated(updatedAsset);
+				notice = `Saved derived edit "${savedKey}".`;
+			}}
+			onSavedAsNew={(newAsset: any) => {
+				notice = `Created new asset "${newAsset?.title ?? newAsset?.id ?? ''}" from edit.`;
+			}}
+		/>
+	{/if}
 {/if}

@@ -53,12 +53,12 @@ final readonly class RelatedContentDescriptorResolver implements EntityDescripto
 
 		$rows = $this->connection->fetchAllAssociative(
 			sprintf(
-				"SELECT o.id, o.site_id, lower(o.type) AS obj_type, ".
-				"COALESCE(".
+				'SELECT o.id, o.site_id, lower(o.type) AS obj_type, '.
+				'COALESCE('.
 				"  (SELECT p.value FROM %s p WHERE p.object_id = o.id AND p.secret = FALSE AND p.name IN ('title', 'page_title', 'asset_title') LIMIT 1), ".
 				"  o.asset_title, o.ecom_slug, o.evt_slug, '#' || o.id::text".
-				") AS raw_title ".
-				"FROM %s o WHERE o.id IN (:ids)%s",
+				') AS raw_title '.
+				'FROM %s o WHERE o.id IN (:ids)%s',
 				$propsTable,
 				$lookupTable,
 				$siteClause,

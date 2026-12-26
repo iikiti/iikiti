@@ -51,6 +51,25 @@ class DigitalAssetVariant
 	#[ORM\Column(name: 'focal_crop', type: Types::BOOLEAN, options: ['default' => false])]
 	private bool $focalCrop = false;
 
+	#[ORM\Column(name: 'is_custom_edit', type: Types::BOOLEAN, options: ['default' => false])]
+	private bool $isCustomEdit = false;
+
+	#[ORM\Column(name: 'edit_label', type: Types::STRING, length: 120, nullable: true)]
+	private ?string $editLabel = null;
+
+	/** @var array<string,mixed>|null */
+	#[ORM\Column(name: 'edit_recipe', type: Types::JSON, nullable: true, options: ['jsonb' => true])]
+	private ?array $editRecipe = null;
+
+	#[ORM\Column(name: 'source_version', type: Types::INTEGER, nullable: true)]
+	private ?int $sourceVersion = null;
+
+	#[ORM\Column(name: 'created_by_id', type: Types::BIGINT, nullable: true)]
+	private int|string|null $createdById = null;
+
+	#[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $updatedAt = null;
+
 	public function __construct(
 		AbstractDigitalAsset $asset,
 		string $key,
@@ -213,6 +232,84 @@ class DigitalAssetVariant
 	public function setFocalCrop(bool $focalCrop): static
 	{
 		$this->focalCrop = $focalCrop;
+
+		return $this;
+	}
+
+	public function isCustomEdit(): bool
+	{
+		return $this->isCustomEdit;
+	}
+
+	public function setIsCustomEdit(bool $isCustomEdit): static
+	{
+		$this->isCustomEdit = $isCustomEdit;
+
+		return $this;
+	}
+
+	public function getEditLabel(): ?string
+	{
+		return $this->editLabel;
+	}
+
+	public function setEditLabel(?string $editLabel): static
+	{
+		$trimmed = null !== $editLabel ? trim($editLabel) : null;
+		$this->editLabel = null !== $trimmed && '' !== $trimmed ? mb_substr($trimmed, 0, 120) : null;
+
+		return $this;
+	}
+
+	/** @return array<string,mixed>|null */
+	public function getEditRecipe(): ?array
+	{
+		return $this->editRecipe;
+	}
+
+	/** @param array<string,mixed>|null $editRecipe */
+	public function setEditRecipe(?array $editRecipe): static
+	{
+		$this->editRecipe = $editRecipe;
+
+		return $this;
+	}
+
+	public function getSourceVersion(): ?int
+	{
+		return $this->sourceVersion;
+	}
+
+	public function setSourceVersion(?int $sourceVersion): static
+	{
+		if (null !== $sourceVersion && $sourceVersion < 1) {
+			throw new \InvalidArgumentException('Variant source version must be a positive integer.');
+		}
+		$this->sourceVersion = $sourceVersion;
+
+		return $this;
+	}
+
+	public function getCreatedById(): int|string|null
+	{
+		return $this->createdById;
+	}
+
+	public function setCreatedById(int|string|null $createdById): static
+	{
+		$this->createdById = DigitalAssetVersion::normalizeCreatedById($createdById);
+
+		return $this;
+	}
+
+	public function getUpdatedAt(): ?\DateTimeImmutable
+	{
+		return $this->updatedAt;
+	}
+
+	public function setUpdatedAt(?\DateTimeImmutable $updatedAt): static
+	{
+		$this->updatedAt = $updatedAt;
 
 		return $this;
 	}

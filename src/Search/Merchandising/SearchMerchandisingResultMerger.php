@@ -91,7 +91,7 @@ final class SearchMerchandisingResultMerger
 
 	/**
 	 * @param list<array{position: int, objectType: string, objectId: int, ruleId: int, rulePriority: int, hit: SearchHit}> $eligiblePins
-	 * @param list<array{position: int, objectType: string, objectId: int, ruleId: int, reason: string}>                  $skippedPins
+	 * @param list<array{position: int, objectType: string, objectId: int, ruleId: int, reason: string}>                    $skippedPins
 	 */
 	public function merge(
 		SearchResult $organicResult,

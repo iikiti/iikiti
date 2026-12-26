@@ -203,9 +203,9 @@ final class SearchService
 
 		$currentSite = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
 		if ($forceAnonymousViewer) {
-			$sitePolicy = $currentSite instanceof \iikiti\CMS\Entity\Object\Site
-				? IntranetSiteConfig::fromSite($currentSite)
-				: new IntranetSiteConfig();
+			$sitePolicy = $currentSite instanceof \iikiti\CMS\Entity\Object\Site ?
+				IntranetSiteConfig::fromSite($currentSite) :
+				new IntranetSiteConfig();
 			$viewerContext = new SearchViewerContext(
 				viewer: null,
 				authenticated: false,

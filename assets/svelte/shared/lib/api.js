@@ -777,9 +777,59 @@ export class ApiClient {
 		});
 	}
 
-	/** @param {{ checksum: string, siteIds?: Array<string|number> }} payload */
+	/** @param {{ checksum?: string, dhash?: string, phash?: string, maxDistance?: number, siteIds?: Array<string|number> }} payload */
 	async checkDigitalAssetDuplicate(payload) {
 		return this.request('/admin/assets/check-duplicate', {
+			method: 'POST',
+			body: JSON.stringify(payload),
+		});
+	}
+
+	/**
+	 * @param {string|number} id
+	 * @param {{ maxDistance?: number, limit?: number }} [params]
+	 */
+	async getSimilarDigitalAssets(id, params = {}) {
+		const qs = new URLSearchParams();
+		if (params.maxDistance !== undefined) qs.set('maxDistance', String(params.maxDistance));
+		if (params.limit !== undefined) qs.set('limit', String(params.limit));
+		const suffix = qs.toString() ? `?${qs.toString()}` : '';
+		return this.request(`/admin/assets/${encodeURIComponent(String(id))}/similar${suffix}`);
+	}
+
+	/** @param {string|number} id */
+	async getDigitalAssetEdits(id) {
+		return this.request(`/admin/assets/${encodeURIComponent(String(id))}/edits`);
+	}
+
+	/**
+	 * @param {string|number} id
+	 * @param {{ variantKey: string, label: string, recipe: Record<string, any> }} payload
+	 */
+	async saveDigitalAssetEdit(id, payload) {
+		return this.request(`/admin/assets/${encodeURIComponent(String(id))}/edits`, {
+			method: 'POST',
+			body: JSON.stringify(payload),
+		});
+	}
+
+	/**
+	 * @param {string|number} id
+	 * @param {string} variantKey
+	 */
+	async deleteDigitalAssetEdit(id, variantKey) {
+		return this.request(
+			`/admin/assets/${encodeURIComponent(String(id))}/edits/${encodeURIComponent(variantKey)}`,
+			{ method: 'DELETE' },
+		);
+	}
+
+	/**
+	 * @param {string|number} id
+	 * @param {{ title: string, recipe: Record<string, any>, visibility?: string, siteIds?: Array<string|number>, folderId?: string|number|null }} payload
+	 */
+	async saveDigitalAssetEditAsNew(id, payload) {
+		return this.request(`/admin/assets/${encodeURIComponent(String(id))}/edits/save-as-asset`, {
 			method: 'POST',
 			body: JSON.stringify(payload),
 		});

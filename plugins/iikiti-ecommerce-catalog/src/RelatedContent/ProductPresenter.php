@@ -70,12 +70,12 @@ final readonly class ProductPresenter implements RelatedItemPresenterInterface
 			if ($id <= 0) {
 				continue;
 			}
-			$title = PropertyTextHelper::readString($object, 'title')
-				?? $object->getSlug()
-				?? sprintf('Product #%d', $id);
-			$excerpt = PropertyTextHelper::readString($object, 'short_description')
-				?? PropertyTextHelper::readString($object, 'description')
-				?? '';
+			$title = PropertyTextHelper::readString($object, 'title') ??
+				$object->getSlug() ??
+				sprintf('Product #%d', $id);
+			$excerpt = PropertyTextHelper::readString($object, 'short_description') ??
+				PropertyTextHelper::readString($object, 'description') ??
+				'';
 			$slug = $object->getSlug() ?? (string) $id;
 
 			$views[$id] = new RelatedItemView(

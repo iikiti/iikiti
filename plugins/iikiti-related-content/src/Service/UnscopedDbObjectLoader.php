@@ -32,10 +32,10 @@ final class UnscopedDbObjectLoader
 		}
 		try {
 			/** @var list<DbObject> $objects */
-			$objects = $entityManager
-				->createQuery('SELECT o FROM '.DbObject::class.' o WHERE o.id IN (:ids)')
-				->setParameter('ids', $uniqueIds)
-				->getResult();
+			$objects = $entityManager->
+				createQuery('SELECT o FROM '.DbObject::class.' o WHERE o.id IN (:ids)')->
+				setParameter('ids', $uniqueIds)->
+				getResult();
 
 			return $objects;
 		} finally {

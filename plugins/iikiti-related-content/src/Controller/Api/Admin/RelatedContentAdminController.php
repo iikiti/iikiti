@@ -160,25 +160,25 @@ final class RelatedContentAdminController extends AbstractController
 
 		$rows = $this->connection->fetchAllAssociative(
 			sprintf(
-				"SELECT o.id, lower(o.type) AS type, ".
-				"COALESCE(".
+				'SELECT o.id, lower(o.type) AS type, '.
+				'COALESCE('.
 				"  (SELECT CASE WHEN jsonb_typeof(p.value::jsonb) = 'string' THEN p.value::jsonb #>> '{}' ELSE NULL END ".
 				"   FROM %s p WHERE p.object_id = o.id AND p.secret = FALSE AND p.name IN ('title', 'asset_title', 'page_title') LIMIT 1), ".
 				"  o.asset_title, o.ecom_slug, o.evt_slug, '#' || o.id::text".
-				") AS title ".
-				"FROM %s o ".
-				"WHERE lower(o.type) IN (:types) ".
+				') AS title '.
+				'FROM %s o '.
+				'WHERE lower(o.type) IN (:types) '.
 				"AND (CASE WHEN lower(o.type) IN ('uploadeddigitalasset', 'externaldigitalasset') THEN ".
-				"  EXISTS (SELECT 1 FROM %s g WHERE g.asset_id = o.id AND g.site_id = :site_id) ".
+				'  EXISTS (SELECT 1 FROM %s g WHERE g.asset_id = o.id AND g.site_id = :site_id) '.
 				"  AND o.asset_visibility = 'public' ".
 				"  AND NOT (o.asset_expires_at IS NOT NULL AND o.asset_expires_at <= :asset_now AND o.asset_expiry_action = 'make_private') ".
-				"ELSE o.site_id = :site_id END) ".
-				"AND lower(COALESCE(".
+				'ELSE o.site_id = :site_id END) '.
+				'AND lower(COALESCE('.
 				"  (SELECT CASE WHEN jsonb_typeof(p.value::jsonb) = 'string' THEN p.value::jsonb #>> '{}' ELSE NULL END ".
 				"   FROM %s p WHERE p.object_id = o.id AND p.secret = FALSE AND p.name IN ('title', 'asset_title', 'page_title') LIMIT 1), ".
 				"  o.asset_title, o.ecom_slug, o.evt_slug, '#' || o.id::text".
-				")) LIKE :pattern ".
-				"ORDER BY o.id DESC LIMIT 20",
+				')) LIKE :pattern '.
+				'ORDER BY o.id DESC LIMIT 20',
 				$propsTable,
 				$lookupTable,
 				$grantsTable,

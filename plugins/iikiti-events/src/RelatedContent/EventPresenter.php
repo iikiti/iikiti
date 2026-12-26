@@ -78,12 +78,12 @@ final readonly class EventPresenter implements RelatedItemPresenterInterface
 			if ($id <= 0) {
 				continue;
 			}
-			$title = PropertyTextHelper::readString($object, 'title')
-				?? $object->getSlug()
-				?? sprintf('Event #%d', $id);
-			$excerpt = PropertyTextHelper::readString($object, 'summary')
-				?? PropertyTextHelper::readString($object, 'description')
-				?? '';
+			$title = PropertyTextHelper::readString($object, 'title') ??
+				$object->getSlug() ??
+				sprintf('Event #%d', $id);
+			$excerpt = PropertyTextHelper::readString($object, 'summary') ??
+				PropertyTextHelper::readString($object, 'description') ??
+				'';
 			$slug = $object->getSlug() ?? (string) $id;
 			$startAt = $object->getStartAt();
 

@@ -30,16 +30,16 @@ class SearchSynonymRepository extends ServiceEntityRepository
 	{
 		$normalizedSlug = strtolower(trim($indexSlug));
 
-		$qb = $this->createQueryBuilder('s')
-			->addSelect('CASE WHEN s.indexSlug IS NULL THEN 0 ELSE 1 END AS HIDDEN idx_specificity')
-			->where('s.enabled = true')
-			->andWhere('s.siteId IN (:siteIds)')
-			->andWhere('(s.indexSlug IS NULL OR LOWER(s.indexSlug) = :indexSlug)')
-			->setParameter('siteIds', array_values(array_unique([0, $siteId])))
-			->setParameter('indexSlug', $normalizedSlug)
-			->orderBy('s.siteId', 'ASC')
-			->addOrderBy('idx_specificity', 'ASC')
-			->addOrderBy('s.id', 'ASC');
+		$qb = $this->createQueryBuilder('s')->
+			addSelect('CASE WHEN s.indexSlug IS NULL THEN 0 ELSE 1 END AS HIDDEN idx_specificity')->
+			where('s.enabled = true')->
+			andWhere('s.siteId IN (:siteIds)')->
+			andWhere('(s.indexSlug IS NULL OR LOWER(s.indexSlug) = :indexSlug)')->
+			setParameter('siteIds', array_values(array_unique([0, $siteId])))->
+			setParameter('indexSlug', $normalizedSlug)->
+			orderBy('s.siteId', 'ASC')->
+			addOrderBy('idx_specificity', 'ASC')->
+			addOrderBy('s.id', 'ASC');
 
 		/** @var list<SearchSynonym> $result */
 		$result = $qb->getQuery()->getResult();

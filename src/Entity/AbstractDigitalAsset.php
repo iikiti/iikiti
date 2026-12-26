@@ -82,6 +82,12 @@ abstract class AbstractDigitalAsset extends DbObject
 	#[ORM\Column(name: 'asset_blurhash', type: Types::STRING, length: 64, nullable: true)]
 	private ?string $blurhash = null;
 
+	#[ORM\Column(name: 'asset_dhash', type: Types::STRING, length: 16, nullable: true)]
+	private ?string $dhash = null;
+
+	#[ORM\Column(name: 'asset_phash', type: Types::STRING, length: 16, nullable: true)]
+	private ?string $phash = null;
+
 	#[ORM\Column(name: 'asset_duration_ms', type: Types::INTEGER, nullable: true)]
 	private ?int $durationMs = null;
 
@@ -396,6 +402,46 @@ abstract class AbstractDigitalAsset extends DbObject
 		$this->blurhash = $trimmed;
 
 		return $this;
+	}
+
+	public function getDhash(): ?string
+	{
+		return $this->dhash;
+	}
+
+	public function setDhash(?string $dhash): static
+	{
+		$this->dhash = self::normalizePerceptualHash($dhash, 'dHash');
+
+		return $this;
+	}
+
+	public function getPhash(): ?string
+	{
+		return $this->phash;
+	}
+
+	public function setPhash(?string $phash): static
+	{
+		$this->phash = self::normalizePerceptualHash($phash, 'pHash');
+
+		return $this;
+	}
+
+	private static function normalizePerceptualHash(?string $hash, string $label): ?string
+	{
+		if (null === $hash) {
+			return null;
+		}
+		$normalized = strtolower(trim($hash));
+		if ('' === $normalized) {
+			return null;
+		}
+		if (1 !== preg_match('/^[a-f0-9]{16}$/', $normalized)) {
+			throw new \InvalidArgumentException(sprintf('%s must be a 16-character lowercase hexadecimal digest.', $label));
+		}
+
+		return $normalized;
 	}
 
 	public function getDurationMs(): ?int

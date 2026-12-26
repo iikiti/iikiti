@@ -76,13 +76,13 @@ final class SearchMerchandisingController extends AbstractController
 			return $this->privateJson(['error' => $e->getMessage()], JsonResponse::HTTP_UNPROCESSABLE_ENTITY);
 		}
 
-		$qb = $this->ruleRepository->createQueryBuilder('r')
-			->leftJoin('r.targets', 't')
-			->addSelect('t')
-			->where('r.siteId = :siteId')
-			->setParameter('siteId', $siteId)
-			->orderBy('r.priority', 'ASC')
-			->addOrderBy('r.id', 'ASC');
+		$qb = $this->ruleRepository->createQueryBuilder('r')->
+			leftJoin('r.targets', 't')->
+			addSelect('t')->
+			where('r.siteId = :siteId')->
+			setParameter('siteId', $siteId)->
+			orderBy('r.priority', 'ASC')->
+			addOrderBy('r.id', 'ASC');
 
 		$indexSlug = $request->query->get('indexSlug');
 		if (is_string($indexSlug) && '' !== trim($indexSlug)) {
@@ -100,8 +100,8 @@ final class SearchMerchandisingController extends AbstractController
 		$q = $request->query->get('q');
 		if (is_string($q) && '' !== trim($q)) {
 			$escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower(trim($q)));
-			$qb->andWhere("(LOWER(r.name) LIKE :q ESCAPE '\\' OR LOWER(r.queryPattern) LIKE :q ESCAPE '\\')")
-				->setParameter('q', '%'.$escaped.'%');
+			$qb->andWhere("(LOWER(r.name) LIKE :q ESCAPE '\\' OR LOWER(r.queryPattern) LIKE :q ESCAPE '\\')")->
+				setParameter('q', '%'.$escaped.'%');
 		}
 
 		/** @var list<SearchMerchandisingRule> $rules */
@@ -254,11 +254,11 @@ final class SearchMerchandisingController extends AbstractController
 			return $this->privateJson(['error' => $e->getMessage()], JsonResponse::HTTP_UNPROCESSABLE_ENTITY);
 		}
 
-		$qb = $this->synonymRepository->createQueryBuilder('s')
-			->where('s.siteId IN (:siteIds)')
-			->setParameter('siteIds', 0 === $siteId ? [0] : [0, $siteId])
-			->orderBy('s.siteId', 'DESC')
-			->addOrderBy('s.id', 'DESC');
+		$qb = $this->synonymRepository->createQueryBuilder('s')->
+			where('s.siteId IN (:siteIds)')->
+			setParameter('siteIds', 0 === $siteId ? [0] : [0, $siteId])->
+			orderBy('s.siteId', 'DESC')->
+			addOrderBy('s.id', 'DESC');
 
 		$type = $request->query->get('type');
 		if (is_string($type) && '' !== trim($type)) {
@@ -446,9 +446,9 @@ final class SearchMerchandisingController extends AbstractController
 		}
 
 		$rawMode = $request->query->get('mode', SearchParams::MODE_HYBRID);
-		$mode = in_array(strtolower(trim($rawMode)), SearchParams::ALLOWED_MODES, true)
-			? strtolower(trim($rawMode))
-			: SearchParams::MODE_HYBRID;
+		$mode = in_array(strtolower(trim($rawMode)), SearchParams::ALLOWED_MODES, true) ?
+			strtolower(trim($rawMode)) :
+			SearchParams::MODE_HYBRID;
 
 		$limit = max(1, min(50, (int) $request->query->get('limit', 20)));
 		$offset = max(0, min(1000, (int) $request->query->get('offset', 0)));
@@ -589,17 +589,17 @@ final class SearchMerchandisingController extends AbstractController
 			$bannerConfig = $this->validateBannerConfig($data['bannerConfig']);
 		}
 
-		$rule->setSiteId($siteId)
-			->setName($name)
-			->setDescription(is_string($data['description'] ?? null) ? trim($data['description']) : null)
-			->setIndexSlug($indexSlug)
-			->setMatchType($matchType)
-			->setQueryPattern($pattern)
-			->setPriority(max(0, min(10000, (int) ($data['priority'] ?? 100))))
-			->setEnabled((bool) ($data['enabled'] ?? true))
-			->setStartsAt($startsAt)
-			->setEndsAt($endsAt)
-			->setBannerConfig($bannerConfig);
+		$rule->setSiteId($siteId)->
+			setName($name)->
+			setDescription(is_string($data['description'] ?? null) ? trim($data['description']) : null)->
+			setIndexSlug($indexSlug)->
+			setMatchType($matchType)->
+			setQueryPattern($pattern)->
+			setPriority(max(0, min(10000, (int) ($data['priority'] ?? 100))))->
+			setEnabled((bool) ($data['enabled'] ?? true))->
+			setStartsAt($startsAt)->
+			setEndsAt($endsAt)->
+			setBannerConfig($bannerConfig);
 
 		if (isset($data['targets']) && is_array($data['targets'])) {
 			if (count($data['targets']) > self::MAX_TARGETS_PER_RULE) {
@@ -662,10 +662,10 @@ final class SearchMerchandisingController extends AbstractController
 				}
 
 				if (isset($existingByKey[$dedupeKey])) {
-					$existingByKey[$dedupeKey]
-						->setAction($action)
-						->setPosition($position)
-						->setWeight($weight);
+					$existingByKey[$dedupeKey]->
+						setAction($action)->
+						setPosition($position)->
+						setWeight($weight);
 					unset($existingByKey[$dedupeKey]);
 				} else {
 					$rule->addTarget(new SearchMerchandisingTarget($rule, $action, $objectType, $objectId, $position, $weight));
@@ -731,14 +731,14 @@ final class SearchMerchandisingController extends AbstractController
 			}
 		}
 
-		return $synonym
-			->setSiteId($siteId)
-			->setIndexSlug($indexSlug)
-			->setType($type)
-			->setSourceTerm($sourceTerm)
-			->setTerms($terms)
-			->setEnabled((bool) ($data['enabled'] ?? true))
-			->setNotes(is_string($data['notes'] ?? null) ? trim($data['notes']) : null);
+		return $synonym->
+			setSiteId($siteId)->
+			setIndexSlug($indexSlug)->
+			setType($type)->
+			setSourceTerm($sourceTerm)->
+			setTerms($terms)->
+			setEnabled((bool) ($data['enabled'] ?? true))->
+			setNotes(is_string($data['notes'] ?? null) ? trim($data['notes']) : null);
 	}
 
 	/**

@@ -6,6 +6,10 @@ namespace iikiti\CMS\Controller\Api\Admin;
 
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Controller\AppController;
+use iikiti\CMS\DigitalAsset\ImageEdit\ImageEditManager;
+use iikiti\CMS\DigitalAsset\ImageEdit\ImageEditRecipeValidator;
+use iikiti\CMS\DigitalAsset\PerceptualHash\PerceptualDuplicateFinder;
+use iikiti\CMS\DigitalAsset\PerceptualHash\PerceptualHashEncoder;
 use iikiti\CMS\DigitalAsset\Publish\DigitalAssetDeliveryGuardInterface;
 use iikiti\CMS\DigitalAsset\Usage\AssetUsageIndexInterface;
 use iikiti\CMS\DigitalAsset\Usage\AssetUsageReference;
@@ -171,6 +175,7 @@ final class DigitalAssetController extends AppController
 		DigitalAssetRepository $assets,
 		DigitalAssetAccessPolicy $accessPolicy,
 		DigitalAssetSerializer $serializer,
+		?PerceptualDuplicateFinder $perceptualDuplicates = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		if (!$user instanceof User || !$this->isGranted('ROLE_ADMIN')) {
@@ -181,8 +186,19 @@ final class DigitalAssetController extends AppController
 		$checksum = isset($payload['checksum']) && is_string($payload['checksum']) ?
 			strtolower(trim($payload['checksum'])) :
 			'';
-		if (1 !== preg_match('/^[a-f0-9]{64}$/', $checksum)) {
-			return $this->json(['error' => 'checksum must be a valid 64-character SHA-256 hex digest.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		$rawDhash = isset($payload['dhash']) && is_string($payload['dhash']) ? strtolower(trim($payload['dhash'])) : null;
+		$rawPhash = isset($payload['phash']) && is_string($payload['phash']) ? strtolower(trim($payload['phash'])) : null;
+		$hasDhash = null !== $rawDhash && '' !== $rawDhash;
+		$hasPhash = null !== $rawPhash && '' !== $rawPhash;
+
+		if (1 !== preg_match('/^[a-f0-9]{64}$/', $checksum) && !$hasDhash && !$hasPhash) {
+			return $this->json(['error' => 'checksum must be a valid 64-character SHA-256 hex digest (or provide dhash/phash).'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+		if ($hasDhash && !PerceptualHashEncoder::isValidHexHash($rawDhash)) {
+			return $this->json(['error' => 'dhash must be a valid 16-character hexadecimal string.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+		if ($hasPhash && !PerceptualHashEncoder::isValidHexHash($rawPhash)) {
+			return $this->json(['error' => 'phash must be a valid 16-character hexadecimal string.'], Response::HTTP_UNPROCESSABLE_ENTITY);
 		}
 
 		try {
@@ -211,18 +227,48 @@ final class DigitalAssetController extends AppController
 				$manageableSiteIds;
 		}
 
-		$matches = $assets->findByChecksumForSites($checksum, $scopeSiteIds, $isGlobalAdmin);
-		if (!$isGlobalAdmin) {
-			$matches = array_values(array_filter(
-				$matches,
-				static fn (AbstractDigitalAsset $match): bool => $accessPolicy->canManageAsset($user, $match),
+		$matches = [];
+		if (1 === preg_match('/^[a-f0-9]{64}$/', $checksum)) {
+			$matches = $assets->findByChecksumForSites($checksum, $scopeSiteIds, $isGlobalAdmin);
+			if (!$isGlobalAdmin) {
+				$matches = array_values(array_filter(
+					$matches,
+					static fn (AbstractDigitalAsset $match): bool => $accessPolicy->canManageAsset($user, $match),
+				));
+			}
+		}
+
+		$maxDistance = isset($payload['maxDistance']) && (is_int($payload['maxDistance']) || (is_string($payload['maxDistance']) && ctype_digit($payload['maxDistance']))) ?
+			(int) $payload['maxDistance'] :
+			null;
+		$nearMatches = [];
+		if (($hasDhash || $hasPhash) && null !== $perceptualDuplicates) {
+			$exactIds = array_map(static fn (AbstractDigitalAsset $a): string => (string) $a->getId(), $matches);
+			$candidates = $perceptualDuplicates->findMatches(
+				$hasDhash ? $rawDhash : null,
+				$hasPhash ? $rawPhash : null,
+				$scopeSiteIds,
+				$isGlobalAdmin,
+				$maxDistance,
+				null,
+				10,
+				!$isGlobalAdmin,
+			);
+			$nearMatches = array_values(array_filter(
+				$candidates,
+				static fn (array $entry): bool => !in_array((string) ($entry['asset']['id'] ?? ''), $exactIds, true),
 			));
 		}
 
-		return $this->json([
+		$response = $this->json([
 			'duplicate' => [] !== $matches,
 			'matches' => $serializer->serializeMany($matches, null, false),
+			'nearDuplicate' => [] !== $nearMatches,
+			'nearMatches' => $nearMatches,
 		]);
+		$response->headers->set('Cache-Control', 'private, no-store');
+
+		return $response;
 	}
 
 	#[Route('/upload', name: 'upload', methods: ['POST'])]
@@ -230,6 +276,8 @@ final class DigitalAssetController extends AppController
 		Request $request,
 		DigitalAssetManager $manager,
 		DigitalAssetSerializer $serializer,
+		DigitalAssetAccessPolicy $accessPolicy,
+		?PerceptualDuplicateFinder $perceptualDuplicates = null,
 	): JsonResponse {
 		if (!$this->isGranted('ROLE_ADMIN')) {
 			return $this->forbidden();
@@ -284,6 +332,21 @@ final class DigitalAssetController extends AppController
 		} else {
 			$payload = $serializer->serialize($asset, null, false, [], 0);
 			$payload['workflowInstances'] = [];
+		}
+
+		if (null !== $perceptualDuplicates && (null !== $asset->getDhash() || null !== $asset->getPhash())) {
+			$isGlobalAdmin = $accessPolicy->isGlobalAdmin($user);
+			$scopeSiteIds = $isGlobalAdmin ? [] : $accessPolicy->getManageableSiteIds($user);
+			$payload['nearDuplicates'] = $perceptualDuplicates->findSimilarToAsset(
+				$asset,
+				$scopeSiteIds,
+				$isGlobalAdmin,
+				null,
+				5,
+				!$isGlobalAdmin,
+			);
+		} else {
+			$payload['nearDuplicates'] = [];
 		}
 
 		return $this->json($payload, Response::HTTP_CREATED);
@@ -527,7 +590,7 @@ final class DigitalAssetController extends AppController
 			}
 		}
 
-		$serializedAsset = $serializer->serialize($result['asset'], null, true, []);
+		$serializedAsset = $serializer->serialize($result['asset'], null, true, null);
 		$serializedVersion = $versionManager->serializeVersion($result['version'], $result['asset']);
 
 		return $this->json(array_merge($serializedAsset, [
@@ -588,7 +651,7 @@ final class DigitalAssetController extends AppController
 			}
 		}
 
-		$serializedAsset = $serializer->serialize($result['asset'], null, true, []);
+		$serializedAsset = $serializer->serialize($result['asset'], null, true, null);
 		$serializedVersion = $versionManager->serializeVersion($result['version'], $result['asset']);
 
 		return $this->json(array_merge($serializedAsset, [
@@ -707,6 +770,298 @@ final class DigitalAssetController extends AppController
 		$serialized['queued'] = true;
 
 		return $this->json($serialized);
+	}
+
+	#[Route('/{id}/similar', name: 'similar', methods: ['GET'], requirements: ['id' => '\\d+'])]
+	public function similar(
+		int $id,
+		Request $request,
+		DigitalAssetRepository $assets,
+		DigitalAssetAccessPolicy $accessPolicy,
+		PerceptualDuplicateFinder $perceptualDuplicates,
+	): JsonResponse {
+		$user = $this->getUser();
+		if (!$user instanceof User || !$this->isGranted('ROLE_ADMIN')) {
+			return $this->forbidden();
+		}
+		$asset = $assets->find($id);
+		if (!$asset instanceof AbstractDigitalAsset || !$accessPolicy->canManageAsset($user, $asset)) {
+			return $this->json(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+		}
+
+		$rawDist = $request->query->get('maxDistance');
+		$maxDistance = is_string($rawDist) && ctype_digit($rawDist) ? (int) $rawDist : null;
+		$rawLimit = $request->query->get('limit');
+		$limit = is_string($rawLimit) && ctype_digit($rawLimit) ? (int) $rawLimit : 10;
+
+		$isGlobalAdmin = $accessPolicy->isGlobalAdmin($user);
+		$scopeSiteIds = $isGlobalAdmin ? [] : $accessPolicy->getManageableSiteIds($user);
+
+		$response = $this->json([
+			'assetId' => $asset->getId(),
+			'dhash' => $asset->getDhash(),
+			'phash' => $asset->getPhash(),
+			'similar' => $perceptualDuplicates->findSimilarToAsset(
+				$asset,
+				$scopeSiteIds,
+				$isGlobalAdmin,
+				$maxDistance,
+				$limit,
+				!$isGlobalAdmin,
+			),
+		]);
+		$response->headers->set('Cache-Control', 'private, no-store');
+
+		return $response;
+	}
+
+	#[Route('/{id}/edits', name: 'edits_list', methods: ['GET'], requirements: ['id' => '\\d+'])]
+	public function listEdits(
+		int $id,
+		DigitalAssetRepository $assets,
+		DigitalAssetVariantRepository $variants,
+		DigitalAssetAccessPolicy $accessPolicy,
+	): JsonResponse {
+		$user = $this->getUser();
+		if (!$user instanceof User || !$this->isGranted('ROLE_ADMIN')) {
+			return $this->forbidden();
+		}
+		$asset = $assets->find($id);
+		if (!$asset instanceof AbstractDigitalAsset || !$accessPolicy->canManageAsset($user, $asset)) {
+			return $this->json(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+		}
+
+		$token = $asset->getPublicToken();
+		$currentVersion = $asset->getCurrentVersion();
+		$items = [];
+		foreach ($variants->findByAsset($asset) as $variant) {
+			if (!$variant->isCustomEdit()) {
+				continue;
+			}
+			$sourceVersion = $variant->getSourceVersion();
+			$items[] = [
+				'key' => $variant->getKey(),
+				'editLabel' => $variant->getEditLabel(),
+				'editRecipe' => $variant->getEditRecipe(),
+				'mimeType' => $variant->getMimeType(),
+				'format' => $variant->getFormat(),
+				'quality' => $variant->getQuality(),
+				'width' => $variant->getWidth(),
+				'height' => $variant->getHeight(),
+				'size' => $variant->getSize(),
+				'checksum' => $variant->getChecksum(),
+				'sourceVersion' => $sourceVersion,
+				'isStale' => $asset->isUploaded() && null !== $sourceVersion && $sourceVersion > 0 && $sourceVersion !== $currentVersion,
+				'updatedAt' => $variant->getUpdatedAt()?->format(\DateTimeInterface::ATOM),
+				'url' => '/assets/'.$token.'/'.$variant->getKey(),
+				'versionedUrl' => DigitalAssetSerializer::buildAssetUrl($token, $variant->getKey(), $variant->getChecksum()),
+			];
+		}
+
+		$response = $this->json(['edits' => $items]);
+		$response->headers->set('Cache-Control', 'private, no-store');
+
+		return $response;
+	}
+
+	#[Route('/{id}/edits', name: 'edits_save', methods: ['POST'], requirements: ['id' => '\\d+'])]
+	#[IsGranted('ROLE_ADMIN')]
+	public function saveEdit(
+		int $id,
+		Request $request,
+		DigitalAssetRepository $assets,
+		DigitalAssetAccessPolicy $accessPolicy,
+		ImageEditRecipeValidator $recipeValidator,
+		ImageEditManager $editManager,
+		DigitalAssetSerializer $serializer,
+		?LockFactory $lockFactory = null,
+	): JsonResponse {
+		$user = $this->getUser();
+		if (!$user instanceof User || !$this->isGranted('ROLE_ADMIN')) {
+			return $this->forbidden();
+		}
+		$asset = $assets->find($id);
+		if (!$asset instanceof AbstractDigitalAsset || !$accessPolicy->canManageAsset($user, $asset)) {
+			return $this->json(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+		}
+		if (!$asset instanceof UploadedDigitalAsset) {
+			return $this->json(['error' => 'Only uploaded image assets can be edited.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+
+		$payload = $this->payload($request);
+		$variantKey = isset($payload['variantKey']) && is_string($payload['variantKey']) ? $payload['variantKey'] : '';
+		$label = isset($payload['label']) && is_string($payload['label']) ? $payload['label'] : $variantKey;
+		$rawRecipe = $payload['recipe'] ?? null;
+		if (!is_array($rawRecipe)) {
+			return $this->json(['error' => 'recipe must be a JSON object.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+
+		try {
+			$normalizedKey = $recipeValidator->validateVariantKey($variantKey);
+			$recipe = $recipeValidator->validate($rawRecipe);
+		} catch (\InvalidArgumentException $exception) {
+			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+
+		$lock = $lockFactory?->createLock('digital_asset_mutate_'.$id, 60.0);
+		$lockAcquired = false;
+		if (null !== $lock) {
+			$lockAcquired = $lock->acquire(false);
+			if (!$lockAcquired) {
+				return $this->json(['error' => 'Another mutation is already in progress for this asset.'], Response::HTTP_CONFLICT);
+			}
+		}
+
+		try {
+			$variant = $editManager->saveDerivedVariant($asset, $normalizedKey, $label, $recipe, $user);
+		} catch (AccessDeniedHttpException $exception) {
+			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
+		} catch (\InvalidArgumentException $exception) {
+			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+		} catch (\RuntimeException) {
+			return $this->json(['error' => 'Image rendering failed.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+		} finally {
+			if ($lockAcquired) {
+				$lock->release();
+			}
+		}
+
+		$serializedAsset = $serializer->serialize($asset, null, true);
+		$token = $asset->getPublicToken();
+
+		return $this->json([
+			'asset' => $serializedAsset,
+			'variant' => [
+				'key' => $variant->getKey(),
+				'editLabel' => $variant->getEditLabel(),
+				'editRecipe' => $variant->getEditRecipe(),
+				'mimeType' => $variant->getMimeType(),
+				'format' => $variant->getFormat(),
+				'quality' => $variant->getQuality(),
+				'width' => $variant->getWidth(),
+				'height' => $variant->getHeight(),
+				'size' => $variant->getSize(),
+				'checksum' => $variant->getChecksum(),
+				'sourceVersion' => $variant->getSourceVersion(),
+				'isStale' => false,
+				'updatedAt' => $variant->getUpdatedAt()?->format(\DateTimeInterface::ATOM),
+				'url' => '/assets/'.$token.'/'.$variant->getKey(),
+				'versionedUrl' => DigitalAssetSerializer::buildAssetUrl($token, $variant->getKey(), $variant->getChecksum()),
+			],
+		]);
+	}
+
+	#[Route('/{id}/edits/save-as-asset', name: 'edits_save_as_asset', methods: ['POST'], requirements: ['id' => '\\d+'])]
+	#[IsGranted('ROLE_ADMIN')]
+	public function saveEditAsAsset(
+		int $id,
+		Request $request,
+		DigitalAssetRepository $assets,
+		DigitalAssetAccessPolicy $accessPolicy,
+		ImageEditRecipeValidator $recipeValidator,
+		ImageEditManager $editManager,
+		DigitalAssetSerializer $serializer,
+		?LockFactory $lockFactory = null,
+	): JsonResponse {
+		$user = $this->getUser();
+		if (!$user instanceof User || !$this->isGranted('ROLE_ADMIN')) {
+			return $this->forbidden();
+		}
+		$asset = $assets->find($id);
+		if (!$asset instanceof AbstractDigitalAsset || !$accessPolicy->canManageAsset($user, $asset)) {
+			return $this->json(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+		}
+		if (!$asset instanceof UploadedDigitalAsset) {
+			return $this->json(['error' => 'Only uploaded image assets can be edited.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+
+		$payload = $this->payload($request);
+		$title = isset($payload['title']) && is_string($payload['title']) ? $payload['title'] : '';
+		$visibility = isset($payload['visibility']) && is_string($payload['visibility']) ? $payload['visibility'] : null;
+		$folderId = isset($payload['folderId']) && (is_int($payload['folderId']) || is_string($payload['folderId'])) ? $payload['folderId'] : null;
+		$siteIds = isset($payload['siteIds']) && is_array($payload['siteIds']) ? array_values($payload['siteIds']) : null;
+		$rawRecipe = $payload['recipe'] ?? null;
+		if (!is_array($rawRecipe)) {
+			return $this->json(['error' => 'recipe must be a JSON object.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+
+		try {
+			$recipe = $recipeValidator->validate($rawRecipe);
+		} catch (\InvalidArgumentException $exception) {
+			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+
+		$lock = $lockFactory?->createLock('digital_asset_mutate_'.$id, 60.0);
+		$lockAcquired = false;
+		if (null !== $lock) {
+			$lockAcquired = $lock->acquire(false);
+			if (!$lockAcquired) {
+				return $this->json(['error' => 'Another mutation is already in progress for this asset.'], Response::HTTP_CONFLICT);
+			}
+		}
+
+		try {
+			$newAsset = $editManager->saveAsNewAsset($asset, $title, $recipe, $user, $visibility, $siteIds, $folderId);
+		} catch (AccessDeniedHttpException $exception) {
+			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
+		} catch (\InvalidArgumentException $exception) {
+			return $this->json(['error' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+		} catch (\RuntimeException) {
+			return $this->json(['error' => 'Image rendering failed.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+		} finally {
+			if ($lockAcquired) {
+				$lock->release();
+			}
+		}
+
+		return $this->json($serializer->serialize($newAsset, null, false, [], 0), Response::HTTP_CREATED);
+	}
+
+	#[Route('/{id}/edits/{variantKey}', name: 'edits_delete', methods: ['DELETE'], requirements: ['id' => '\\d+', 'variantKey' => '[a-z][a-z0-9_-]{0,63}'])]
+	#[IsGranted('ROLE_ADMIN')]
+	public function deleteEdit(
+		int $id,
+		string $variantKey,
+		DigitalAssetRepository $assets,
+		DigitalAssetAccessPolicy $accessPolicy,
+		ImageEditManager $editManager,
+		DigitalAssetSerializer $serializer,
+		?LockFactory $lockFactory = null,
+	): JsonResponse {
+		$user = $this->getUser();
+		if (!$user instanceof User || !$this->isGranted('ROLE_ADMIN')) {
+			return $this->forbidden();
+		}
+		$asset = $assets->find($id);
+		if (!$asset instanceof AbstractDigitalAsset || !$accessPolicy->canManageAsset($user, $asset)) {
+			return $this->json(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+		}
+		if (!$asset instanceof UploadedDigitalAsset) {
+			return $this->json(['error' => 'Only uploaded image assets have derived edits.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+
+		$lock = $lockFactory?->createLock('digital_asset_mutate_'.$id, 60.0);
+		$lockAcquired = false;
+		if (null !== $lock) {
+			$lockAcquired = $lock->acquire(false);
+			if (!$lockAcquired) {
+				return $this->json(['error' => 'Another mutation is already in progress for this asset.'], Response::HTTP_CONFLICT);
+			}
+		}
+
+		try {
+			$editManager->deleteDerivedVariant($asset, $variantKey, $user);
+		} catch (AccessDeniedHttpException $exception) {
+			return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
+		} catch (\InvalidArgumentException $exception) {
+			return $this->json(['error' => $exception->getMessage()], Response::HTTP_NOT_FOUND);
+		} finally {
+			if ($lockAcquired) {
+				$lock->release();
+			}
+		}
+
+		return $this->json(['asset' => $serializer->serialize($asset, null, true)]);
 	}
 
 	#[Route('/{id}/signed-url', name: 'signed_url', methods: ['POST'], requirements: ['id' => '\\d+'])]

@@ -28,6 +28,7 @@ describe('normalizeMediaValue', () => {
 			focalPoint: { x: 0.5, y: 0.5 },
 			dominantColor: null,
 			defaultAlt: '',
+			variantKey: null,
 		};
 
 		expect(normalizeMediaValue(null)).toEqual(expectedEmpty);
@@ -58,6 +59,7 @@ describe('normalizeMediaValue', () => {
 			focalPoint: { x: 0.5, y: 0.5 },
 			dominantColor: null,
 			defaultAlt: '',
+			variantKey: null,
 		});
 	});
 
@@ -87,6 +89,7 @@ describe('normalizeMediaValue', () => {
 			focalPoint: { x: 0.2, y: 0.8 },
 			dominantColor: '#3a4f66',
 			defaultAlt: 'Mountain sunrise',
+			variantKey: null,
 		});
 
 		expect(normalized).toEqual({
@@ -102,6 +105,7 @@ describe('normalizeMediaValue', () => {
 			focalPoint: { x: 0.2, y: 0.8 },
 			dominantColor: '#3a4f66',
 			defaultAlt: 'Mountain sunrise',
+			variantKey: null,
 		});
 
 		const snakeCase = normalizeMediaValue({
@@ -118,6 +122,34 @@ describe('normalizeMediaValue', () => {
 		expect(snakeCase.url).toBe('/assets/tok_xyz98765/original');
 		expect(snakeCase.focalPoint).toEqual({ x: 1, y: 0 });
 		expect(snakeCase.dominantColor).toBe('#112233');
+		expect(snakeCase.variantKey).toBeNull();
+
+		const withValidEdit = normalizeMediaValue({
+			source: 'asset',
+			assetId: 42,
+			variantKey: 'EDIT_Hero_Crop',
+		});
+		expect(withValidEdit.variantKey).toBe('edit_hero_crop');
+
+		const withInvalidEdit = normalizeMediaValue({
+			source: 'asset',
+			assetId: 42,
+			variantKey: '../etc/passwd',
+		});
+		expect(withInvalidEdit.variantKey).toBeNull();
+
+		const built = buildAssetMediaValue({
+			id: 42,
+			publicToken: 'tok_abc12345',
+			variants: [
+				{ key: 'thumbnail', url: '/assets/tok_abc12345/thumbnail', isCustomEdit: false },
+				{ key: 'edit_redacted', editLabel: 'Redacted', url: '/assets/tok_abc12345/edit_redacted', versionedUrl: '/assets/tok_abc12345/edit_redacted?v=abcd1234', isCustomEdit: true },
+			],
+		});
+		expect(built.variants).toEqual([
+			{ key: 'edit_redacted', editLabel: 'Redacted', url: '/assets/tok_abc12345/edit_redacted', versionedUrl: '/assets/tok_abc12345/edit_redacted?v=abcd1234', isCustomEdit: true },
+		]);
+		expect(resolvePreviewUrl({ ...built, variantKey: 'edit_redacted' })).toBe('/assets/tok_abc12345/edit_redacted?v=abcd1234');
 		expect(snakeCase.defaultAlt).toBe('Fallback alt');
 	});
 });

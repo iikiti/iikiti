@@ -119,9 +119,9 @@ final class HybridSearchExecutor
 		);
 		$tsBound = [];
 		$tsQueryExpr = $this->sqlHelper->buildTsQueryExpression($params, $language, $tsBound, 'query', $query);
-		$headlineSelect = $params->highlight
-			? ', '.$this->sqlHelper->buildHeadlineExpression($index, $language, $tsQueryExpr, 'indexed').' AS headline'
-			: '';
+		$headlineSelect = $params->highlight ?
+			', '.$this->sqlHelper->buildHeadlineExpression($index, $language, $tsQueryExpr, 'indexed').' AS headline' :
+			'';
 		if (SearchParams::MODE_SEMANTIC !== $requestedMode || ($params->highlight && str_contains($headlineSelect, $tsQueryExpr))) {
 			$boundParams = [...$boundParams, ...$tsBound];
 		}

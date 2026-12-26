@@ -19,11 +19,11 @@ final class RelatedContentBundle extends PluginBundle
 	{
 		parent::build($container);
 
-		$container->registerForAutoconfiguration(RelatedItemsProviderInterface::class)
-			->addTag('iikiti.related_content.provider');
-		$container->registerForAutoconfiguration(RelatedCandidateRankerInterface::class)
-			->addTag('iikiti.related_content.ranker');
-		$container->registerForAutoconfiguration(RelatedItemPresenterInterface::class)
-			->addTag('iikiti.related_content.presenter');
+		$container->registerForAutoconfiguration(RelatedItemsProviderInterface::class)->
+			addTag('iikiti.related_content.provider');
+		$container->registerForAutoconfiguration(RelatedCandidateRankerInterface::class)->
+			addTag('iikiti.related_content.ranker');
+		$container->registerForAutoconfiguration(RelatedItemPresenterInterface::class)->
+			addTag('iikiti.related_content.presenter');
 	}
 }

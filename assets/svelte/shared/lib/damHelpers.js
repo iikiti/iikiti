@@ -427,13 +427,15 @@ export async function computeFileSha256(file) {
  * @param {object} options
  * @param {number} [options.concurrency=3]
  * @param {(file: any, item: UploadQueueItem) => Promise<string|null>} [options.hashFile]
- * @param {(checksum: string, item: UploadQueueItem) => Promise<{ duplicate?: boolean, matches?: any[] } | null>} [options.checkDuplicate]
+ * @param {(file: any, item: UploadQueueItem) => Promise<{ dhash: string, phash: string } | null>} [options.perceptualHashFile]
+ * @param {(checksum: string, item: UploadQueueItem, perceptual?: { dhash: string, phash: string } | null) => Promise<{ duplicate?: boolean, matches?: any[], nearDuplicate?: boolean, nearMatches?: any[] } | null>} [options.checkDuplicate]
  * @param {(item: UploadQueueItem, ctx: { onProgress: (pct: number) => void, signal: AbortSignal }) => Promise<any>} options.uploadFile
  * @param {(snapshot: ReturnType<ReturnType<typeof createUploadQueueManager>['getSnapshot']>) => void} [options.onChange]
  */
 export function createUploadQueueManager(options) {
 	const concurrency = Math.max(1, Number(options?.concurrency ?? 3) || 3);
 	const hashFile = options?.hashFile ?? ((file) => computeFileSha256(file));
+	const perceptualHashFile = options?.perceptualHashFile ?? null;
 	const checkDuplicate = options?.checkDuplicate ?? null;
 	const uploadFile = options?.uploadFile;
 	const onChange = options?.onChange ?? null;
@@ -460,6 +462,7 @@ export function createUploadQueueManager(options) {
 		return {
 			...item,
 			duplicateMatches: [...item.duplicateMatches],
+			nearDuplicateMatches: [...(item.nearDuplicateMatches ?? [])],
 			meta: { ...item.meta },
 		};
 	}
@@ -545,16 +548,25 @@ export function createUploadQueueManager(options) {
 					item.checksum = await hashFile(item.file, item);
 				}
 
+				let perceptual = null;
+				if (typeof perceptualHashFile === 'function') {
+					try {
+						perceptual = await perceptualHashFile(item.file, item);
+					} catch {
+						perceptual = null;
+					}
+				}
+
 				if (controller.signal.aborted || item.status === 'cancelled') {
 					item.status = 'cancelled';
 					emit();
 					return;
 				}
 
-				if (item.checksum && typeof checkDuplicate === 'function') {
+				if ((item.checksum || perceptual) && typeof checkDuplicate === 'function') {
 					let dupResult = null;
 					try {
-						dupResult = await checkDuplicate(item.checksum, cloneItem(item));
+						dupResult = await checkDuplicate(item.checksum, cloneItem(item), perceptual);
 					} catch {
 						// Pre-flight duplicate check is advisory; proceed to upload if unavailable.
 						dupResult = null;
@@ -564,6 +576,11 @@ export function createUploadQueueManager(options) {
 						item.status = 'cancelled';
 						emit();
 						return;
+					}
+
+					const nearMatches = Array.isArray(dupResult?.nearMatches) ? dupResult.nearMatches : [];
+					if (nearMatches.length > 0) {
+						item.nearDuplicateMatches = nearMatches;
 					}
 
 					const matches = Array.isArray(dupResult?.matches) ? dupResult.matches : [];

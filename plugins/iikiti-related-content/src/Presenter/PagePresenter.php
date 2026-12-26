@@ -38,17 +38,17 @@ final readonly class PagePresenter implements RelatedItemPresenterInterface
 			}
 			$title = trim($object->getTitle());
 			if ('' === $title) {
-				$title = PropertyTextHelper::readString($object, 'title')
-					?? PropertyTextHelper::readString($object, 'page_title')
-					?? sprintf('Page #%d', $id);
+				$title = PropertyTextHelper::readString($object, 'title') ??
+					PropertyTextHelper::readString($object, 'page_title') ??
+					sprintf('Page #%d', $id);
 			}
-			$excerpt = PropertyTextHelper::readString($object, 'meta_description')
-				?? PropertyTextHelper::readString($object, 'description')
-				?? '';
+			$excerpt = PropertyTextHelper::readString($object, 'meta_description') ??
+				PropertyTextHelper::readString($object, 'description') ??
+				'';
 			$path = trim($object->getPagePath() ?? '');
 			$url = '' === $path || '/' === $path ? '/' : '/'.ltrim($path, '/');
-			$imageId = PropertyTextHelper::readPositiveInt($object, 'featured_image_id')
-				?? PropertyTextHelper::readPositiveInt($object, 'og_image_id');
+			$imageId = PropertyTextHelper::readPositiveInt($object, 'featured_image_id') ??
+				PropertyTextHelper::readPositiveInt($object, 'og_image_id');
 
 			$views[$id] = new RelatedItemView(
 				id: $id,

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\RelatedContent\Provider;
 
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\Extension\RelatedContent\Contract\RelatedCandidate;

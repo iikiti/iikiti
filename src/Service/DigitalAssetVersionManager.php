@@ -6,6 +6,7 @@ namespace iikiti\CMS\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\DigitalAsset\PerceptualHash\PerceptualHashEncoder;
 use iikiti\CMS\DigitalAsset\Publish\DigitalAssetUploadQuarantinePolicyInterface;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\DigitalAssetVariant;
@@ -54,6 +55,7 @@ final class DigitalAssetVersionManager
 		/** @var iterable<DigitalAssetUploadQuarantinePolicyInterface> */
 		#[AutowireIterator('iikiti.digital_asset_upload_quarantine_policy')]
 		private readonly iterable $uploadQuarantinePolicies = [],
+		private readonly ?PerceptualHashEncoder $perceptualHashEncoder = null,
 	) {
 		$this->mimeRegistry = $mimeRegistry ?? new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider()]);
 	}
@@ -157,8 +159,14 @@ final class DigitalAssetVersionManager
 			}
 		}
 
+		$newPerceptual = null;
+		if (str_starts_with($mimeType, 'image/')) {
+			$encoder = $this->perceptualHashEncoder ?? new PerceptualHashEncoder();
+			$newPerceptual = $encoder->encodeFromFile($file->getPathname());
+		}
+
 		try {
-			$persistReplace = function () use ($asset, $mimeType, $size, $checksum, $newStorageKey, $originalName, $previousVersion, $previousVisibility, $forceQuarantine, $changeNote, $user, &$oldVariantKeys): DigitalAssetVersion {
+			$persistReplace = function () use ($asset, $mimeType, $size, $checksum, $newStorageKey, $originalName, $previousVersion, $previousVisibility, $forceQuarantine, $changeNote, $user, $newPerceptual, &$oldVariantKeys): DigitalAssetVersion {
 				$maxVersion = $this->ensureBaselineVersionAndGetMax($asset);
 				$nextVersion = max($previousVersion, $maxVersion) + 1;
 
@@ -190,11 +198,16 @@ final class DigitalAssetVersionManager
 				$asset->setBlurhash(null);
 				$asset->setDominantColor(null);
 				$asset->setMediaMetadata(null);
+				$asset->setDhash($newPerceptual?->dhash);
+				$asset->setPhash($newPerceptual?->phash);
 				if ($forceQuarantine) {
 					$asset->setVisibility(AbstractDigitalAsset::VISIBILITY_PRIVATE);
 				}
 
 				foreach ($this->variants->findByAsset($asset) as $variant) {
+					if ($variant->isCustomEdit() || str_starts_with($variant->getKey(), 'edit_')) {
+						continue;
+					}
 					$oldVariantKeys[] = $variant->getStorageKey();
 					$this->entityManager->remove($variant);
 				}
@@ -297,8 +310,24 @@ final class DigitalAssetVersionManager
 			}
 		}
 
+		$rollbackPerceptual = null;
+		if (str_starts_with($target->getMimeType(), 'image/')) {
+			$ext = pathinfo($target->getStorageKey(), PATHINFO_EXTENSION);
+			try {
+				$localTarget = $this->storage->materializeToLocalTemp($target->getStorageKey(), '' !== $ext ? $ext : null);
+				try {
+					$encoder = $this->perceptualHashEncoder ?? new PerceptualHashEncoder();
+					$rollbackPerceptual = $encoder->encodeFromFile($localTarget->path);
+				} finally {
+					$localTarget->cleanup();
+				}
+			} catch (\Throwable) {
+				$rollbackPerceptual = null;
+			}
+		}
+
 		$oldVariantKeys = [];
-		$persistRollback = function () use ($asset, $target, $nextVersion, $resolvedNote, $user, $previousVisibility, $needsQuarantine, &$oldVariantKeys): DigitalAssetVersion {
+		$persistRollback = function () use ($asset, $target, $nextVersion, $resolvedNote, $user, $previousVisibility, $needsQuarantine, $rollbackPerceptual, &$oldVariantKeys): DigitalAssetVersion {
 			$newVersion = new DigitalAssetVersion(
 				asset: $asset,
 				versionNumber: $nextVersion,
@@ -327,11 +356,16 @@ final class DigitalAssetVersionManager
 			$asset->setBlurhash(null);
 			$asset->setDominantColor(null);
 			$asset->setMediaMetadata(null);
+			$asset->setDhash($rollbackPerceptual?->dhash);
+			$asset->setPhash($rollbackPerceptual?->phash);
 			if ($needsQuarantine) {
 				$asset->setVisibility(AbstractDigitalAsset::VISIBILITY_PRIVATE);
 			}
 
 			foreach ($this->variants->findByAsset($asset) as $variant) {
+				if ($variant->isCustomEdit() || str_starts_with($variant->getKey(), 'edit_')) {
+					continue;
+				}
 				$oldVariantKeys[] = $variant->getStorageKey();
 				$this->entityManager->remove($variant);
 			}

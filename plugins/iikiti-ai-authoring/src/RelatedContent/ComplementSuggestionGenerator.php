@@ -48,8 +48,8 @@ final readonly class ComplementSuggestionGenerator
 	/**
 	 * @return array{suggestions: list<array<string, mixed>>, created: int}
 	 *
-	 * @throws \LogicException            When disabled, intranet site, or provider lacks JSON completion
-	 * @throws \InvalidArgumentException  When source object is missing or not publicly live
+	 * @throws \LogicException           When disabled, intranet site, or provider lacks JSON completion
+	 * @throws \InvalidArgumentException When source object is missing or not publicly live
 	 */
 	public function generate(Site $site, int $sourceObjectId, ?User $actor = null): array
 	{
@@ -89,13 +89,13 @@ final readonly class ComplementSuggestionGenerator
 
 		$sourceRow = $this->connection->fetchAssociative(
 			sprintf(
-				"SELECT o.id, lower(o.type) AS type, ".
-				"COALESCE(".
+				'SELECT o.id, lower(o.type) AS type, '.
+				'COALESCE('.
 				"  (SELECT CASE WHEN jsonb_typeof(p.value::jsonb) = 'string' THEN p.value::jsonb #>> '{}' ELSE NULL END ".
 				"   FROM %s p WHERE p.object_id = o.id AND p.secret = FALSE AND p.name IN ('title', 'page_title', 'asset_title') LIMIT 1), ".
 				"  o.asset_title, o.ecom_slug, o.evt_slug, ''".
-				") AS title ".
-				"FROM %s o WHERE o.id = :id",
+				') AS title '.
+				'FROM %s o WHERE o.id = :id',
 				$propsTable,
 				$lookupTable,
 			),
@@ -108,22 +108,22 @@ final readonly class ComplementSuggestionGenerator
 		// Public, live, non-restricted candidates from OTHER categories only (no prices/customer data).
 		$candidates = $this->connection->fetchAllAssociative(
 			sprintf(
-				"SELECT o.id, lower(o.type) AS type, ".
-				"COALESCE(".
+				'SELECT o.id, lower(o.type) AS type, '.
+				'COALESCE('.
 				"  (SELECT CASE WHEN jsonb_typeof(p.value::jsonb) = 'string' THEN p.value::jsonb #>> '{}' ELSE NULL END ".
 				"   FROM %s p WHERE p.object_id = o.id AND p.secret = FALSE AND p.name IN ('title', 'page_title', 'asset_title') LIMIT 1), ".
 				"  o.asset_title, o.ecom_slug, o.evt_slug, ''".
-				") AS title ".
-				"FROM %s o ".
-				"WHERE o.site_id = :site_id AND o.id <> :src_id ".
+				') AS title '.
+				'FROM %s o '.
+				'WHERE o.site_id = :site_id AND o.id <> :src_id '.
 				"AND lower(o.type) IN ('product', 'page', 'event', 'customcontententry') ".
-				"AND (o.is_published IS NULL OR (o.is_published = TRUE AND (o.unpublish_at IS NULL OR o.unpublish_at > :now_utc))) ".
+				'AND (o.is_published IS NULL OR (o.is_published = TRUE AND (o.unpublish_at IS NULL OR o.unpublish_at > :now_utc))) '.
 				"AND NOT EXISTS (SELECT 1 FROM %s sea WHERE sea.object_id = o.id AND sea.effective_mode <> 'public') ".
-				"AND NOT EXISTS (".
-				"  SELECT 1 FROM %s st INNER JOIN %s tt ON tt.term_id = st.term_id ".
-				"  WHERE st.object_id = :src_id AND tt.object_id = o.id".
-				") ".
-				"ORDER BY o.created_date DESC, o.id DESC LIMIT :limit",
+				'AND NOT EXISTS ('.
+				'  SELECT 1 FROM %s st INNER JOIN %s tt ON tt.term_id = st.term_id '.
+				'  WHERE st.object_id = :src_id AND tt.object_id = o.id'.
+				') '.
+				'ORDER BY o.created_date DESC, o.id DESC LIMIT :limit',
 				$propsTable,
 				$lookupTable,
 				$seaTable,

@@ -74,8 +74,8 @@ final readonly class VectorSimilarityProvider implements RelatedItemsProviderInt
 			return [];
 		}
 
-		$index = $this->indexRepository->findBySlug('frontend')
-			?? $this->indexRepository->findOneBy(['slug' => 'frontend', 'isEnabled' => true]);
+		$index = $this->indexRepository->findBySlug('frontend') ??
+			$this->indexRepository->findOneBy(['slug' => 'frontend', 'isEnabled' => true]);
 		if (!$index instanceof SearchIndex || !$index->isEnabled()) {
 			return [];
 		}

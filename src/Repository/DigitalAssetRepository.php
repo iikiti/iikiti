@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Repository;
 
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
+use iikiti\CMS\DigitalAsset\PerceptualHash\PerceptualHashEncoder;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Object\DigitalAssetFolder;
 use iikiti\CMS\Entity\Object\Site;
@@ -616,6 +619,255 @@ class DigitalAssetRepository extends ObjectRepository
 		$results = $qb->getQuery()->getResult();
 
 		return $results;
+	}
+
+	/**
+	 * Finds perceptually similar image assets within Hamming distance threshold,
+	 * enforcing site-grant scoping inside SQL before ordering/limiting so closer
+	 * matches on unmanageable sites never truncate valid manageable results.
+	 *
+	 * @param list<int|string> $siteIds
+	 *
+	 * @return list<array{asset: AbstractDigitalAsset, dhashDistance: ?int, phashDistance: ?int, minDistance: int, similarity: float}>
+	 */
+	public function findNearDuplicatesForSites(
+		?string $dhash,
+		?string $phash,
+		array $siteIds,
+		bool $isGlobalAdmin,
+		int $maxDistance = 10,
+		int|string|null $excludeAssetId = null,
+		int $limit = 10,
+		bool $requireAllSitesManageable = false,
+	): array {
+		$normalizedDhash = null !== $dhash && PerceptualHashEncoder::isValidHexHash($dhash) ? strtolower(trim($dhash)) : null;
+		$normalizedPhash = null !== $phash && PerceptualHashEncoder::isValidHexHash($phash) ? strtolower(trim($phash)) : null;
+		if (null === $normalizedDhash && null === $normalizedPhash) {
+			return [];
+		}
+
+		$normalizedSiteIds = array_values(array_unique(array_filter(
+			array_map(static fn (int|string $id): int => (int) trim((string) $id), $siteIds),
+			static fn (int $id): bool => $id > 0,
+		)));
+
+		if (!$isGlobalAdmin && [] === $normalizedSiteIds) {
+			return [];
+		}
+
+		$clampedDistance = max(0, min(32, $maxDistance));
+		$clampedLimit = max(1, min(25, $limit));
+		$excludeId = null !== $excludeAssetId && ctype_digit(trim((string) $excludeAssetId)) ? (int) trim((string) $excludeAssetId) : null;
+
+		$conn = $this->getEntityManager()->getConnection();
+		if ($conn->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+			return $this->findNearDuplicatesPostgres(
+				$normalizedDhash,
+				$normalizedPhash,
+				$normalizedSiteIds,
+				$isGlobalAdmin,
+				$clampedDistance,
+				$excludeId,
+				$clampedLimit,
+				$requireAllSitesManageable,
+			);
+		}
+
+		return $this->findNearDuplicatesFallback(
+			$normalizedDhash,
+			$normalizedPhash,
+			$normalizedSiteIds,
+			$isGlobalAdmin,
+			$clampedDistance,
+			$excludeId,
+			$clampedLimit,
+			$requireAllSitesManageable,
+		);
+	}
+
+	/**
+	 * @param list<int> $siteIds
+	 *
+	 * @return list<array{asset: AbstractDigitalAsset, dhashDistance: ?int, phashDistance: ?int, minDistance: int, similarity: float}>
+	 */
+	private function findNearDuplicatesPostgres(
+		?string $dhash,
+		?string $phash,
+		array $siteIds,
+		bool $isGlobalAdmin,
+		int $maxDistance,
+		?int $excludeId,
+		int $limit,
+		bool $requireAllSitesManageable,
+	): array {
+		$conn = $this->getEntityManager()->getConnection();
+		$distanceParts = [];
+		$whereOr = [];
+		$params = ['maxDist' => $maxDistance, 'limitCount' => $limit];
+		$types = [];
+
+		if (null !== $dhash) {
+			$dExpr = "bit_count(('x' || o.asset_dhash)::bit(64) # ('x' || :dhash)::bit(64))";
+			$distanceParts['dhash'] = "CASE WHEN o.asset_dhash IS NOT NULL AND o.asset_dhash ~ '^[a-f0-9]{16}$' THEN {$dExpr} ELSE NULL END";
+			$whereOr[] = "(o.asset_dhash IS NOT NULL AND o.asset_dhash ~ '^[a-f0-9]{16}$' AND {$dExpr} <= :maxDist)";
+			$params['dhash'] = $dhash;
+		} else {
+			$distanceParts['dhash'] = 'NULL::int';
+		}
+
+		if (null !== $phash) {
+			$pExpr = "bit_count(('x' || o.asset_phash)::bit(64) # ('x' || :phash)::bit(64))";
+			$distanceParts['phash'] = "CASE WHEN o.asset_phash IS NOT NULL AND o.asset_phash ~ '^[a-f0-9]{16}$' THEN {$pExpr} ELSE NULL END";
+			$whereOr[] = "(o.asset_phash IS NOT NULL AND o.asset_phash ~ '^[a-f0-9]{16}$' AND {$pExpr} <= :maxDist)";
+			$params['phash'] = $phash;
+		} else {
+			$distanceParts['phash'] = 'NULL::int';
+		}
+
+		$sql = sprintf(
+			"SELECT o.id, %s AS dhash_dist, %s AS phash_dist
+			 FROM objects o
+			 WHERE LOWER(o.type) = 'uploadeddigitalasset'
+			   AND o.asset_mime_type LIKE 'image/%%'
+			   AND (%s)",
+			$distanceParts['dhash'],
+			$distanceParts['phash'],
+			implode(' OR ', $whereOr),
+		);
+
+		if (null !== $excludeId) {
+			$sql .= ' AND o.id <> :excludeId';
+			$params['excludeId'] = $excludeId;
+		}
+
+		if ([] !== $siteIds) {
+			if ($requireAllSitesManageable && !$isGlobalAdmin) {
+				$sql .= ' AND EXISTS (
+					SELECT 1 FROM digital_asset_site_grants m_site
+					WHERE m_site.asset_id = o.id AND m_site.site_id IN (:scopeSiteIds)
+				) AND NOT EXISTS (
+					SELECT 1 FROM digital_asset_site_grants m_other
+					WHERE m_other.asset_id = o.id AND m_other.site_id NOT IN (:scopeSiteIds)
+				)';
+			} else {
+				$sql .= ' AND EXISTS (
+					SELECT 1 FROM digital_asset_site_grants g
+					WHERE g.asset_id = o.id AND g.site_id IN (:scopeSiteIds)
+				)';
+			}
+			$params['scopeSiteIds'] = $siteIds;
+			$types['scopeSiteIds'] = ArrayParameterType::INTEGER;
+		}
+
+		$sql .= ' ORDER BY LEAST(COALESCE('.$distanceParts['dhash'].', 999), COALESCE('.$distanceParts['phash'].', 999)) ASC, o.id DESC LIMIT :limitCount';
+
+		/** @var list<array{id: int|string, dhash_dist: int|string|null, phash_dist: int|string|null}> $rows */
+		$rows = $conn->executeQuery($sql, $params, $types)->fetchAllAssociative();
+		if ([] === $rows) {
+			return [];
+		}
+
+		$ids = array_map(static fn (array $r): int => (int) $r['id'], $rows);
+		/** @var list<AbstractDigitalAsset> $entities */
+		$entities = $this->findBy(['id' => $ids]);
+		$byId = [];
+		foreach ($entities as $entity) {
+			$byId[(int) $entity->getId()] = $entity;
+		}
+
+		$results = [];
+		foreach ($rows as $row) {
+			$asset = $byId[(int) $row['id']] ?? null;
+			if (!$asset instanceof AbstractDigitalAsset) {
+				continue;
+			}
+			$dDist = null !== $row['dhash_dist'] ? (int) $row['dhash_dist'] : null;
+			$pDist = null !== $row['phash_dist'] ? (int) $row['phash_dist'] : null;
+			$validDistances = array_filter([$dDist, $pDist], static fn (?int $d): bool => null !== $d);
+			if ([] === $validDistances) {
+				continue;
+			}
+			$minDist = min($validDistances);
+			$results[] = [
+				'asset' => $asset,
+				'dhashDistance' => $dDist,
+				'phashDistance' => $pDist,
+				'minDistance' => $minDist,
+				'similarity' => PerceptualHashEncoder::similarityScore($dDist, $pDist),
+			];
+		}
+
+		return $results;
+	}
+
+	/**
+	 * @param list<int> $siteIds
+	 *
+	 * @return list<array{asset: AbstractDigitalAsset, dhashDistance: ?int, phashDistance: ?int, minDistance: int, similarity: float}>
+	 */
+	private function findNearDuplicatesFallback(
+		?string $dhash,
+		?string $phash,
+		array $siteIds,
+		bool $isGlobalAdmin,
+		int $maxDistance,
+		?int $excludeId,
+		int $limit,
+		bool $requireAllSitesManageable,
+	): array {
+		$qb = $this->createQueryBuilder('asset')->
+			andWhere("asset.mimeType LIKE 'image/%'")->
+			andWhere('(asset.dhash IS NOT NULL OR asset.phash IS NOT NULL)');
+
+		if (null !== $excludeId) {
+			$qb->andWhere('asset.id <> :excludeId')->setParameter('excludeId', $excludeId);
+		}
+
+		if ([] !== $siteIds) {
+			if ($requireAllSitesManageable && !$isGlobalAdmin) {
+				$qb->andWhere(
+					'asset.id IN (SELECT nd_a.id FROM '.AbstractDigitalAsset::class.' nd_a INNER JOIN nd_a.accessSites nd_s GROUP BY nd_a.id HAVING COUNT(DISTINCT nd_s.id) = SUM(CASE WHEN nd_s.id IN (:scopeSiteIds) THEN 1 ELSE 0 END) AND COUNT(DISTINCT nd_s.id) > 0)'
+				)->setParameter('scopeSiteIds', $siteIds);
+			} else {
+				$qb->andWhere(
+					'asset.id IN (SELECT nd_a.id FROM '.AbstractDigitalAsset::class.' nd_a INNER JOIN nd_a.accessSites nd_s WHERE nd_s.id IN (:scopeSiteIds))'
+				)->setParameter('scopeSiteIds', $siteIds);
+			}
+		}
+
+		/** @var list<AbstractDigitalAsset> $candidates */
+		$candidates = $qb->getQuery()->getResult();
+		$scored = [];
+		foreach ($candidates as $candidate) {
+			$dDist = (null !== $dhash && null !== $candidate->getDhash()) ? PerceptualHashEncoder::hammingDistance($dhash, $candidate->getDhash()) : null;
+			$pDist = (null !== $phash && null !== $candidate->getPhash()) ? PerceptualHashEncoder::hammingDistance($phash, $candidate->getPhash()) : null;
+			$valid = array_filter([$dDist, $pDist], static fn (?int $d): bool => null !== $d);
+			if ([] === $valid) {
+				continue;
+			}
+			$minDist = min($valid);
+			if ($minDist > $maxDistance) {
+				continue;
+			}
+			$scored[] = [
+				'asset' => $candidate,
+				'dhashDistance' => $dDist,
+				'phashDistance' => $pDist,
+				'minDistance' => $minDist,
+				'similarity' => PerceptualHashEncoder::similarityScore($dDist, $pDist),
+			];
+		}
+
+		usort($scored, static function (array $a, array $b): int {
+			$cmp = $a['minDistance'] <=> $b['minDistance'];
+			if (0 !== $cmp) {
+				return $cmp;
+			}
+
+			return ((int) $b['asset']->getId()) <=> ((int) $a['asset']->getId());
+		});
+
+		return array_slice($scored, 0, $limit);
 	}
 
 	/**

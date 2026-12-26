@@ -56,21 +56,21 @@ final readonly class SharedTermsFallbackProvider implements RelatedItemsProvider
 
 		$rows = $this->connection->fetchAllAssociative(
 			sprintf(
-				"SELECT o.id, lower(o.type) AS type, COUNT(DISTINCT ot.term_id) AS overlap ".
-				"FROM %s src ".
-				"INNER JOIN %s ot ON ot.term_id = src.term_id ".
-				"INNER JOIN %s o ON o.id = ot.object_id ".
-				"WHERE src.object_id = :source_id ".
-				"AND ot.object_id <> :source_id ".
-				"AND lower(o.type) IN (:allowed_types) ".
+				'SELECT o.id, lower(o.type) AS type, COUNT(DISTINCT ot.term_id) AS overlap '.
+				'FROM %s src '.
+				'INNER JOIN %s ot ON ot.term_id = src.term_id '.
+				'INNER JOIN %s o ON o.id = ot.object_id '.
+				'WHERE src.object_id = :source_id '.
+				'AND ot.object_id <> :source_id '.
+				'AND lower(o.type) IN (:allowed_types) '.
 				"AND (CASE WHEN lower(o.type) IN ('uploadeddigitalasset', 'externaldigitalasset') THEN ".
-				"  EXISTS (SELECT 1 FROM %s g WHERE g.asset_id = o.id AND g.site_id = :site_id) ".
+				'  EXISTS (SELECT 1 FROM %s g WHERE g.asset_id = o.id AND g.site_id = :site_id) '.
 				"  AND o.asset_visibility = 'public' ".
 				"  AND NOT (o.asset_expires_at IS NOT NULL AND o.asset_expires_at <= :asset_now AND o.asset_expiry_action = 'make_private') ".
-				"ELSE o.site_id = :site_id END) ".
-				"GROUP BY o.id, o.type, o.created_date ".
-				"ORDER BY overlap DESC, o.created_date DESC, o.id DESC ".
-				"LIMIT :limit",
+				'ELSE o.site_id = :site_id END) '.
+				'GROUP BY o.id, o.type, o.created_date '.
+				'ORDER BY overlap DESC, o.created_date DESC, o.id DESC '.
+				'LIMIT :limit',
 				$termsTable,
 				$termsTable,
 				$lookupTable,

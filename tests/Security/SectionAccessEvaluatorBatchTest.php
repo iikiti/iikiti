@@ -45,9 +45,9 @@ final class SectionAccessEvaluatorBatchTest extends TestCase
 	{
 		$connection = $this->createMock(Connection::class);
 		$connection->method('quoteSingleIdentifier')->willReturnCallback(static fn (string $v): string => '"'.$v.'"');
-		$connection->expects(self::once())
-			->method('fetchAllAssociative')
-			->willReturn([
+		$connection->expects(self::once())->
+			method('fetchAllAssociative')->
+			willReturn([
 				['object_id' => 10, 'effective_mode' => 'public'],
 				['object_id' => 20, 'effective_mode' => 'authenticated'],
 				['object_id' => 30, 'effective_mode' => 'restricted'],
@@ -78,9 +78,9 @@ final class SectionAccessEvaluatorBatchTest extends TestCase
 
 		$connection = $this->createMock(Connection::class);
 		$connection->method('quoteSingleIdentifier')->willReturnCallback(static fn (string $v): string => '"'.$v.'"');
-		$connection->expects(self::exactly(2))
-			->method('fetchAllAssociative')
-			->willReturnOnConsecutiveCalls(
+		$connection->expects(self::exactly(2))->
+			method('fetchAllAssociative')->
+			willReturnOnConsecutiveCalls(
 				[
 					['object_id' => 10, 'effective_mode' => 'restricted'],
 					['object_id' => 20, 'effective_mode' => 'restricted'],

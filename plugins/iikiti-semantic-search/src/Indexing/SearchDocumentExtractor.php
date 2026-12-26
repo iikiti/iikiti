@@ -276,10 +276,10 @@ final class SearchDocumentExtractor
 		try {
 			$rows = $this->entityManager->getConnection()->fetchFirstColumn(
 				sprintf(
-					"SELECT p.value ".
-					"FROM %sobject_taxonomy_terms ot ".
+					'SELECT p.value '.
+					'FROM %sobject_taxonomy_terms ot '.
 					"INNER JOIN %sobject_properties p ON p.object_id = ot.term_id AND p.name IN ('name', 'title') AND p.secret = FALSE ".
-					"WHERE ot.object_id = :id",
+					'WHERE ot.object_id = :id',
 					$prefix,
 					$prefix,
 				),

@@ -42,13 +42,13 @@ final readonly class DigitalAssetPresenter implements RelatedItemPresenterInterf
 				$title = trim($object->getOriginalName() ?? '');
 			}
 			if ('' === $title) {
-				$title = PropertyTextHelper::readString($object, 'asset_title')
-					?? PropertyTextHelper::readString($object, 'asset_original_name')
-					?? sprintf('Document #%d', $id);
+				$title = PropertyTextHelper::readString($object, 'asset_title') ??
+					PropertyTextHelper::readString($object, 'asset_original_name') ??
+					sprintf('Document #%d', $id);
 			}
-			$excerpt = PropertyTextHelper::readString($object, 'description')
-				?? PropertyTextHelper::readString($object, 'default_caption')
-				?? '';
+			$excerpt = PropertyTextHelper::readString($object, 'description') ??
+				PropertyTextHelper::readString($object, 'default_caption') ??
+				'';
 			$mime = trim($object->getMimeType());
 			$isImage = str_starts_with(strtolower($mime), 'image/');
 			$token = trim($object->getPublicToken());

@@ -8,9 +8,9 @@ use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Query\Table\TableRegistry;
+use iikiti\CMS\Search\Strategy\PostgreSQL\PostgreSQLSearchSqlHelper;
 use iikiti\CMS\Service\DatabaseCacheManager;
 use iikiti\Extension\RelatedContent\Cache\EmbeddingsGenerationMarker;
-use iikiti\CMS\Search\Strategy\PostgreSQL\PostgreSQLSearchSqlHelper;
 use iikiti\Extension\SemanticSearch\Table\SemanticSearchTableProvider;
 
 /**

@@ -14,4 +14,5 @@ final class DigitalAssetEvents
 	public const PROCESSING_STARTED = 'iikiti.digital_asset.processing_started';
 	public const PROCESSING_COMPLETED = 'iikiti.digital_asset.processing_completed';
 	public const PROCESSING_FAILED = 'iikiti.digital_asset.processing_failed';
+	public const VARIANT_EDITED = 'iikiti.digital_asset.variant_edited';
 }

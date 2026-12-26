@@ -68,41 +68,41 @@ final readonly class CoPurchaseRollupBuilder
 
 			$insertedCount = (int) $this->connection->executeStatement(
 				sprintf(
-					"WITH raw_order_products AS (".
-					"SELECT DISTINCT o.id AS order_id, ".
+					'WITH raw_order_products AS ('.
+					'SELECT DISTINCT o.id AS order_id, '.
 					"COALESCE(o.user_id::text, encode(sha256(convert_to(NULLIF(trim(lower(o.customer_email)), ''), 'UTF8')), 'hex')) AS customer_key, ".
-					"v.product_id ".
-					"FROM %s o ".
-					"INNER JOIN %s oi ON oi.order_id = o.id ".
-					"INNER JOIN %s v ON v.id = oi.variant_id ".
-					"WHERE o.site_id = :site_id ".
+					'v.product_id '.
+					'FROM %s o '.
+					'INNER JOIN %s oi ON oi.order_id = o.id '.
+					'INNER JOIN %s v ON v.id = oi.variant_id '.
+					'WHERE o.site_id = :site_id '.
 					"AND o.state IN ('paid', 'processing', 'partially_shipped', 'shipped', 'completed') ".
-					"AND o.created_at >= :since".
-					"), eligible_order_products AS (".
-					"SELECT order_id, customer_key, product_id FROM raw_order_products WHERE customer_key IS NOT NULL".
-					"), product_counts AS (".
-					"SELECT product_id, COUNT(DISTINCT order_id)::double precision AS prod_orders ".
-					"FROM eligible_order_products GROUP BY product_id".
-					"), total_orders AS (".
-					"SELECT GREATEST(COUNT(DISTINCT order_id), 1)::double precision AS cnt FROM eligible_order_products".
-					"), pair_stats AS (".
-					"SELECT a.product_id, b.product_id AS related_product_id, ".
-					"COUNT(DISTINCT a.customer_key) AS customer_count, ".
-					"COUNT(DISTINCT a.order_id) AS order_count ".
-					"FROM eligible_order_products a ".
-					"INNER JOIN eligible_order_products b ON b.order_id = a.order_id AND b.product_id <> a.product_id ".
-					"GROUP BY a.product_id, b.product_id ".
-					"HAVING COUNT(DISTINCT a.customer_key) >= :min_customers".
-					") ".
-					"INSERT INTO %s (site_id, product_id, related_product_id, customer_count, order_count, lift, score, computed_at) ".
-					"SELECT :site_id, ps.product_id, ps.related_product_id, ps.customer_count, ps.order_count, ".
-					"(ps.order_count::double precision * t.cnt) / GREATEST(pa.prod_orders * pb.prod_orders, 1.0) AS lift, ".
-					"ps.customer_count::double precision * ((ps.order_count::double precision * t.cnt) / GREATEST(pa.prod_orders * pb.prod_orders, 1.0)) AS score, ".
-					"NOW() ".
-					"FROM pair_stats ps ".
-					"INNER JOIN product_counts pa ON pa.product_id = ps.product_id ".
-					"INNER JOIN product_counts pb ON pb.product_id = ps.related_product_id ".
-					"CROSS JOIN total_orders t",
+					'AND o.created_at >= :since'.
+					'), eligible_order_products AS ('.
+					'SELECT order_id, customer_key, product_id FROM raw_order_products WHERE customer_key IS NOT NULL'.
+					'), product_counts AS ('.
+					'SELECT product_id, COUNT(DISTINCT order_id)::double precision AS prod_orders '.
+					'FROM eligible_order_products GROUP BY product_id'.
+					'), total_orders AS ('.
+					'SELECT GREATEST(COUNT(DISTINCT order_id), 1)::double precision AS cnt FROM eligible_order_products'.
+					'), pair_stats AS ('.
+					'SELECT a.product_id, b.product_id AS related_product_id, '.
+					'COUNT(DISTINCT a.customer_key) AS customer_count, '.
+					'COUNT(DISTINCT a.order_id) AS order_count '.
+					'FROM eligible_order_products a '.
+					'INNER JOIN eligible_order_products b ON b.order_id = a.order_id AND b.product_id <> a.product_id '.
+					'GROUP BY a.product_id, b.product_id '.
+					'HAVING COUNT(DISTINCT a.customer_key) >= :min_customers'.
+					') '.
+					'INSERT INTO %s (site_id, product_id, related_product_id, customer_count, order_count, lift, score, computed_at) '.
+					'SELECT :site_id, ps.product_id, ps.related_product_id, ps.customer_count, ps.order_count, '.
+					'(ps.order_count::double precision * t.cnt) / GREATEST(pa.prod_orders * pb.prod_orders, 1.0) AS lift, '.
+					'ps.customer_count::double precision * ((ps.order_count::double precision * t.cnt) / GREATEST(pa.prod_orders * pb.prod_orders, 1.0)) AS score, '.
+					'NOW() '.
+					'FROM pair_stats ps '.
+					'INNER JOIN product_counts pa ON pa.product_id = ps.product_id '.
+					'INNER JOIN product_counts pb ON pb.product_id = ps.related_product_id '.
+					'CROSS JOIN total_orders t',
 					$ordersTable,
 					$itemsTable,
 					$variantsTable,

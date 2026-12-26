@@ -6,6 +6,7 @@ namespace iikiti\CMS\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\DigitalAsset\PerceptualHash\PerceptualHashEncoder;
 use iikiti\CMS\DigitalAsset\Publish\DigitalAssetPublishGuardInterface;
 use iikiti\CMS\DigitalAsset\Publish\DigitalAssetUploadQuarantinePolicyInterface;
 use iikiti\CMS\DigitalAsset\Usage\AssetUsageIndexInterface;
@@ -83,6 +84,7 @@ final class DigitalAssetManager
 		/** @var iterable<DigitalAssetUploadQuarantinePolicyInterface> */
 		#[AutowireIterator('iikiti.digital_asset_upload_quarantine_policy')]
 		private readonly iterable $uploadQuarantinePolicies = [],
+		private readonly ?PerceptualHashEncoder $perceptualHashEncoder = null,
 	) {
 		$this->mimeRegistry = $mimeRegistry ?? new AssetMimeTypeRegistry([new CoreAssetMimeTypeProvider()]);
 	}
@@ -130,6 +132,48 @@ final class DigitalAssetManager
 			$isGlobalAdmin,
 			true,
 		);
+	}
+
+	/**
+	 * Creates an uploaded digital asset from an internal local file path
+	 * (e.g., server-rendered derived image edits saved as standalone assets).
+	 *
+	 * @param list<mixed> $siteIds
+	 * @param list<mixed> $tagIds
+	 */
+	public function createFromLocalPath(
+		string $localPath,
+		string $originalName,
+		string $title,
+		string $visibility,
+		array $siteIds,
+		User $creator,
+		int|string|null $folderId = null,
+		array $tagIds = [],
+	): UploadedDigitalAsset {
+		$mimeType = new \finfo(FILEINFO_MIME_TYPE)->file($localPath);
+		$file = new UploadedFile(
+			$localPath,
+			$originalName,
+			is_string($mimeType) ? $mimeType : null,
+			null,
+			true,
+		);
+		$asset = $this->createUpload(
+			$file,
+			$title,
+			$visibility,
+			$siteIds,
+			$creator,
+			$folderId,
+			$tagIds,
+			self::DUPLICATE_POLICY_ALLOW,
+		);
+		if (!$asset instanceof UploadedDigitalAsset) {
+			throw new \RuntimeException('Expected an uploaded digital asset.');
+		}
+
+		return $asset;
 	}
 
 	/**
@@ -282,6 +326,15 @@ final class DigitalAssetManager
 		}
 
 		$asset->setChecksum($normalizedChecksum);
+
+		if (str_starts_with(strtolower($mimeType), 'image/')) {
+			$encoder = $this->perceptualHashEncoder ?? new PerceptualHashEncoder();
+			$perceptual = $encoder->encodeFromFile($file->getPathname());
+			if (null !== $perceptual) {
+				$asset->setDhash($perceptual->dhash);
+				$asset->setPhash($perceptual->phash);
+			}
+		}
 
 		$storageKey = $this->storage->storeUploadedFile($file, $mimeType);
 		$asset->setStorageKey($storageKey);

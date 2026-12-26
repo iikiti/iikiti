@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api\Editor;
 
 use iikiti\CMS\Controller\AppController;
+use iikiti\CMS\DigitalAsset\PerceptualHash\PerceptualDuplicateFinder;
+use iikiti\CMS\DigitalAsset\PerceptualHash\PerceptualHashEncoder;
 use iikiti\CMS\Entity\AbstractDigitalAsset;
 use iikiti\CMS\Entity\Object\DigitalAssetCollection;
 use iikiti\CMS\Entity\Object\DigitalAssetFolder;
@@ -125,6 +127,7 @@ final class EditorAssetController extends AppController
 		PermissionChecker $permissionChecker,
 		DigitalAssetRepository $assets,
 		DigitalAssetSerializer $serializer,
+		?PerceptualDuplicateFinder $perceptualDuplicates = null,
 	): JsonResponse {
 		if (null === $this->authorizedEditor($permissionChecker)) {
 			return $this->forbidden();
@@ -140,15 +143,49 @@ final class EditorAssetController extends AppController
 		$checksum = is_array($payload) && isset($payload['checksum']) && is_string($payload['checksum']) ?
 			strtolower(trim($payload['checksum'])) :
 			'';
-		if (1 !== preg_match('/^[a-f0-9]{64}$/', $checksum)) {
-			return $this->json(['error' => 'checksum must be a valid 64-character SHA-256 hex digest.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		$rawDhash = is_array($payload) && isset($payload['dhash']) && is_string($payload['dhash']) ? strtolower(trim($payload['dhash'])) : null;
+		$rawPhash = is_array($payload) && isset($payload['phash']) && is_string($payload['phash']) ? strtolower(trim($payload['phash'])) : null;
+		$hasDhash = null !== $rawDhash && '' !== $rawDhash;
+		$hasPhash = null !== $rawPhash && '' !== $rawPhash;
+
+		if (1 !== preg_match('/^[a-f0-9]{64}$/', $checksum) && !$hasDhash && !$hasPhash) {
+			return $this->json(['error' => 'checksum must be a valid 64-character SHA-256 hex digest (or provide dhash/phash).'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+		if ($hasDhash && !PerceptualHashEncoder::isValidHexHash($rawDhash)) {
+			return $this->json(['error' => 'dhash must be a valid 16-character hexadecimal string.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+		if ($hasPhash && !PerceptualHashEncoder::isValidHexHash($rawPhash)) {
+			return $this->json(['error' => 'phash must be a valid 16-character hexadecimal string.'], Response::HTTP_UNPROCESSABLE_ENTITY);
 		}
 
-		$matches = $assets->findByChecksumForSites($checksum, [$siteId], false);
+		$matches = 1 === preg_match('/^[a-f0-9]{64}$/', $checksum) ?
+			$assets->findByChecksumForSites($checksum, [$siteId], false) :
+			[];
+
+		$nearMatches = [];
+		if (($hasDhash || $hasPhash) && null !== $perceptualDuplicates) {
+			$maxDistance = isset($payload['maxDistance']) && (is_int($payload['maxDistance']) || (is_string($payload['maxDistance']) && ctype_digit($payload['maxDistance']))) ?
+				(int) $payload['maxDistance'] :
+				null;
+			$exactIds = array_map(static fn (AbstractDigitalAsset $a): string => (string) $a->getId(), $matches);
+			$candidates = $perceptualDuplicates->findMatches(
+				$hasDhash ? $rawDhash : null,
+				$hasPhash ? $rawPhash : null,
+				[$siteId],
+				false,
+				$maxDistance,
+			);
+			$nearMatches = array_values(array_filter(
+				$candidates,
+				static fn (array $entry): bool => !in_array((string) ($entry['asset']['id'] ?? ''), $exactIds, true),
+			));
+		}
 
 		return $this->json([
 			'duplicate' => [] !== $matches,
 			'matches' => $serializer->serializeMany($matches, null, false),
+			'nearDuplicate' => [] !== $nearMatches,
+			'nearMatches' => $nearMatches,
 		]);
 	}
 
@@ -189,6 +226,7 @@ final class EditorAssetController extends AppController
 		PermissionChecker $permissionChecker,
 		DigitalAssetManager $manager,
 		DigitalAssetSerializer $serializer,
+		?PerceptualDuplicateFinder $perceptualDuplicates = null,
 	): JsonResponse {
 		$user = $this->authorizedEditor($permissionChecker);
 		if (null === $user) {
@@ -240,11 +278,15 @@ final class EditorAssetController extends AppController
 		}
 
 		$isReuse = DigitalAssetManager::DUPLICATE_POLICY_REUSE === $duplicatePolicy;
+		$responsePayload = $serializer->serialize($asset, null, false, $isReuse ? null : [], $isReuse ? null : 0);
+		$siteId = $site->getId();
+		if (null !== $perceptualDuplicates && null !== $siteId && (null !== $asset->getDhash() || null !== $asset->getPhash())) {
+			$responsePayload['nearDuplicates'] = $perceptualDuplicates->findSimilarToAsset($asset, [$siteId], false, null, 5);
+		} else {
+			$responsePayload['nearDuplicates'] = [];
+		}
 
-		return $this->json(
-			$serializer->serialize($asset, null, false, $isReuse ? null : [], $isReuse ? null : 0),
-			Response::HTTP_CREATED,
-		);
+		return $this->json($responsePayload, Response::HTTP_CREATED);
 	}
 
 	private function authorizedEditor(PermissionChecker $permissionChecker): ?User

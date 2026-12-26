@@ -29,10 +29,10 @@ final class RebuildCoPurchaseCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addOption('site', null, InputOption::VALUE_REQUIRED, 'Optional site ID to rebuild.')
-			->addOption('lookback-days', null, InputOption::VALUE_REQUIRED, 'Order lookback window in days (30-730).', (string) CoPurchaseRollupBuilder::DEFAULT_LOOKBACK_DAYS)
-			->addOption('min-customers', null, InputOption::VALUE_REQUIRED, 'Minimum distinct customers per pair (>=3).', (string) CoPurchaseRollupBuilder::MIN_CUSTOMERS_FLOOR);
+		$this->
+			addOption('site', null, InputOption::VALUE_REQUIRED, 'Optional site ID to rebuild.')->
+			addOption('lookback-days', null, InputOption::VALUE_REQUIRED, 'Order lookback window in days (30-730).', (string) CoPurchaseRollupBuilder::DEFAULT_LOOKBACK_DAYS)->
+			addOption('min-customers', null, InputOption::VALUE_REQUIRED, 'Minimum distinct customers per pair (>=3).', (string) CoPurchaseRollupBuilder::MIN_CUSTOMERS_FLOOR);
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int

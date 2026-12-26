@@ -299,9 +299,9 @@ final class PostgreSQLSearchSqlHelper
 		?string $queryValue = null,
 	): string {
 		$safeLang = $this->sanitizeLanguage($language);
-		$groups = $params->merchandisingPlan instanceof \iikiti\CMS\Search\Merchandising\SearchMerchandisingPlan
-			? $params->merchandisingPlan->synonymTokenGroups
-			: [];
+		$groups = $params->merchandisingPlan instanceof \iikiti\CMS\Search\Merchandising\SearchMerchandisingPlan ?
+			$params->merchandisingPlan->synonymTokenGroups :
+			[];
 
 		if ([] === $groups) {
 			if (null !== $queryValue) {
@@ -326,9 +326,9 @@ final class PostgreSQLSearchSqlHelper
 				$altExpressions[] = sprintf("%s('%s', :%s)", $tsFunc, $safeLang, $paramKey);
 			}
 			if ([] !== $altExpressions) {
-				$groupExpressions[] = count($altExpressions) === 1
-					? $altExpressions[0]
-					: '('.implode(' || ', $altExpressions).')';
+				$groupExpressions[] = 1 === count($altExpressions) ?
+					$altExpressions[0] :
+					'('.implode(' || ', $altExpressions).')';
 			}
 		}
 
@@ -356,9 +356,9 @@ final class PostgreSQLSearchSqlHelper
 		string $idExpr,
 		array &$boundParams,
 	): string {
-		$multipliers = $params->merchandisingPlan instanceof \iikiti\CMS\Search\Merchandising\SearchMerchandisingPlan
-			? $params->merchandisingPlan->boostMultipliers
-			: [];
+		$multipliers = $params->merchandisingPlan instanceof \iikiti\CMS\Search\Merchandising\SearchMerchandisingPlan ?
+			$params->merchandisingPlan->boostMultipliers :
+			[];
 		if ([] === $multipliers) {
 			return '1.0';
 		}

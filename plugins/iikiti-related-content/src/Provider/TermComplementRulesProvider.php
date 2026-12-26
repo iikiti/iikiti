@@ -112,21 +112,21 @@ final readonly class TermComplementRulesProvider implements RelatedItemsProvider
 
 		$rows = $this->connection->fetchAllAssociative(
 			sprintf(
-				"WITH ranked AS (".
-				"  SELECT ot.term_id, o.id, lower(o.type) AS type, ".
-				"  ROW_NUMBER() OVER (PARTITION BY ot.term_id ORDER BY o.created_date DESC, o.id DESC) AS rn ".
-				"  FROM %s ot ".
-				"  INNER JOIN %s o ON o.id = ot.object_id ".
-				"  WHERE ot.term_id IN (:term_ids) ".
-				"  AND o.id <> :source_id ".
-				"  AND lower(o.type) IN (:allowed_types) ".
+				'WITH ranked AS ('.
+				'  SELECT ot.term_id, o.id, lower(o.type) AS type, '.
+				'  ROW_NUMBER() OVER (PARTITION BY ot.term_id ORDER BY o.created_date DESC, o.id DESC) AS rn '.
+				'  FROM %s ot '.
+				'  INNER JOIN %s o ON o.id = ot.object_id '.
+				'  WHERE ot.term_id IN (:term_ids) '.
+				'  AND o.id <> :source_id '.
+				'  AND lower(o.type) IN (:allowed_types) '.
 				"  AND (CASE WHEN lower(o.type) IN ('uploadeddigitalasset', 'externaldigitalasset') THEN ".
-				"    EXISTS (SELECT 1 FROM %s g WHERE g.asset_id = o.id AND g.site_id = :site_id) ".
+				'    EXISTS (SELECT 1 FROM %s g WHERE g.asset_id = o.id AND g.site_id = :site_id) '.
 				"    AND o.asset_visibility = 'public' ".
 				"    AND NOT (o.asset_expires_at IS NOT NULL AND o.asset_expires_at <= :asset_now AND o.asset_expiry_action = 'make_private') ".
-				"  ELSE o.site_id = :site_id END) ".
-				") ".
-				"SELECT term_id, id, type FROM ranked WHERE rn <= :pool_limit ORDER BY term_id, rn",
+				'  ELSE o.site_id = :site_id END) '.
+				') '.
+				'SELECT term_id, id, type FROM ranked WHERE rn <= :pool_limit ORDER BY term_id, rn',
 				$termsTable,
 				$lookupTable,
 				$grantsTable,

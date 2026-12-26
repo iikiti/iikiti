@@ -61,7 +61,7 @@ final readonly class TermComplementRulesService
 			['ids' => [$sourceTermId, $targetTermId], 'site_id' => $siteId],
 			['ids' => ArrayParameterType::INTEGER],
 		);
-		if (count($validTerms) !== 2) {
+		if (2 !== count($validTerms)) {
 			throw new \InvalidArgumentException('Source and target terms must exist as taxonomy terms in this site.');
 		}
 

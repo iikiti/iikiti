@@ -113,10 +113,10 @@ final readonly class RelatedSiteScope
 
 		$rows = $this->connection->fetchFirstColumn(
 			sprintf(
-				"SELECT asset_object.id FROM %s asset_object ".
-				"INNER JOIN %s site_grant ON site_grant.asset_id = asset_object.id ".
-				"WHERE asset_object.id IN (:ids) ".
-				"AND site_grant.site_id = :site_id ".
+				'SELECT asset_object.id FROM %s asset_object '.
+				'INNER JOIN %s site_grant ON site_grant.asset_id = asset_object.id '.
+				'WHERE asset_object.id IN (:ids) '.
+				'AND site_grant.site_id = :site_id '.
 				"AND asset_object.asset_visibility = 'public' ".
 				"AND NOT (asset_object.asset_expires_at IS NOT NULL AND asset_object.asset_expires_at <= :asset_now AND asset_object.asset_expiry_action = 'make_private')",
 				$lookupTable,

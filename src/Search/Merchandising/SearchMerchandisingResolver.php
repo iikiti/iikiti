@@ -269,9 +269,9 @@ final class SearchMerchandisingResolver
 			return true;
 		}
 
-		$candidates = $normalizedOriginal === $normalizedEffective
-			? [$normalizedEffective]
-			: [$normalizedEffective, $normalizedOriginal];
+		$candidates = $normalizedOriginal === $normalizedEffective ?
+			[$normalizedEffective] :
+			[$normalizedEffective, $normalizedOriginal];
 
 		if (SearchMerchandisingMatchType::Regex->value === $matchType) {
 			if ('' === $pattern || mb_strlen($pattern) > SearchMerchandisingRule::MAX_REGEX_LENGTH) {
@@ -363,12 +363,12 @@ final class SearchMerchandisingResolver
 			$imageAssetId = (int) $config['imageAssetId'];
 		}
 
-		$placement = is_string($config['placement'] ?? null) && in_array($config['placement'], ['top', 'sidebar', 'inline'], true)
-			? $config['placement']
-			: 'top';
-		$variant = is_string($config['variant'] ?? null) && in_array($config['variant'], ['info', 'promo', 'accent', 'warning'], true)
-			? $config['variant']
-			: 'promo';
+		$placement = is_string($config['placement'] ?? null) && in_array($config['placement'], ['top', 'sidebar', 'inline'], true) ?
+			$config['placement'] :
+			'top';
+		$variant = is_string($config['variant'] ?? null) && in_array($config['variant'], ['info', 'promo', 'accent', 'warning'], true) ?
+			$config['variant'] :
+			'promo';
 
 		$banner = [
 			'ruleId' => $ruleId,
@@ -481,9 +481,9 @@ final class SearchMerchandisingResolver
 				);
 			}
 
-			$siteDefaultAllows = 'public' === $params->siteDefaultAccessMode
-				|| ('authenticated' === $params->siteDefaultAccessMode && $params->viewerAuthenticated)
-				|| ('restricted' === $params->siteDefaultAccessMode && $params->viewerAuthenticated && [] !== array_intersect($params->viewerGroupIds, $params->siteDefaultGroupIds));
+			$siteDefaultAllows = 'public' === $params->siteDefaultAccessMode ||
+				('authenticated' === $params->siteDefaultAccessMode && $params->viewerAuthenticated) ||
+				('restricted' === $params->siteDefaultAccessMode && $params->viewerAuthenticated && [] !== array_intersect($params->viewerGroupIds, $params->siteDefaultGroupIds));
 			$siteDefaultSql = $siteDefaultAllows ? 'TRUE' : 'FALSE';
 
 			$folderAccessSql = sprintf(
@@ -496,17 +496,17 @@ final class SearchMerchandisingResolver
 		}
 
 		$sql = sprintf(
-			"SELECT ao.id, ao.asset_public_token ".
-			"FROM %sobject_lookup ao ".
-			"INNER JOIN %sdigital_asset_site_grants site_grant ON site_grant.asset_id = ao.id ".
-			"WHERE ao.id IN (%s) ".
+			'SELECT ao.id, ao.asset_public_token '.
+			'FROM %sobject_lookup ao '.
+			'INNER JOIN %sdigital_asset_site_grants site_grant ON site_grant.asset_id = ao.id '.
+			'WHERE ao.id IN (%s) '.
 			"AND lower(ao.type) = 'uploadeddigitalasset' ".
-			"AND lower(ao.asset_mime_type) IN (%s) ".
-			"AND site_grant.site_id = :asset_site_id ".
+			'AND lower(ao.asset_mime_type) IN (%s) '.
+			'AND site_grant.site_id = :asset_site_id '.
 			"AND ao.asset_visibility = 'public' ".
 			"AND NOT (ao.asset_expires_at IS NOT NULL AND ao.asset_expires_at <= :asset_now AND ao.asset_expiry_action = 'make_private') ".
-			"AND ao.asset_public_token IS NOT NULL ".
-			"AND %s",
+			'AND ao.asset_public_token IS NOT NULL '.
+			'AND %s',
 			$prefix,
 			$prefix,
 			implode(', ', $idPlaceholders),

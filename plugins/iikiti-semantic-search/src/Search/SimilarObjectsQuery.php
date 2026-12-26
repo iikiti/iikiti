@@ -58,123 +58,123 @@ final readonly class SimilarObjectsQuery
 		}
 
 		$run = function () use ($index, $config, $capability, $siteId, $sourceObjectType, $sourceObjectId, $limit, $allowedTypes, $preloadedVectorLiteral): array {
-				$vectorLiteral = $preloadedVectorLiteral ?? $this->sourceVectorLoader->loadAverageVectorLiteral(
-					$index->getSlug(),
-					$sourceObjectType,
-					$sourceObjectId,
-					$config,
+			$vectorLiteral = $preloadedVectorLiteral ?? $this->sourceVectorLoader->loadAverageVectorLiteral(
+				$index->getSlug(),
+				$sourceObjectType,
+				$sourceObjectId,
+				$config,
+			);
+			if (null === $vectorLiteral) {
+				return [];
+			}
+
+			$schema = $this->tableNames->getSchema();
+			$indexTable = $this->sqlHelper->getIndexTableName($index, $schema);
+			$embTable = $this->schemaManager->getTableName();
+			$castType = $this->schemaManager->vectorCastType($config->dimensions, $capability) ??
+				sprintf('vector(%d)', $config->dimensions);
+
+			$resolvedLimit = max(1, min(60, $limit));
+			$chunkCandidateLimit = max(60, $resolvedLimit * $config->candidateMultiplier * 4);
+			$efSearch = max(100, min(1000, $chunkCandidateLimit));
+			$maxDistance = max(0.0, min(2.0, 1.0 - $config->minSimilarity));
+
+			$providerQuoted = $this->connection->quote($config->provider);
+			$modelQuoted = $this->connection->quote($config->model);
+			$dimensionsInt = $config->dimensions;
+			$distanceExpr = sprintf('emb.embedding::%s <=> CAST(:query_vector AS %s)', $castType, $castType);
+
+			// Viewer-independent SQL: site scope + denied types + allowed types + public assets only.
+			// Per-viewer section access rules are enforced in PHP by RelatedItemAccessFilter.
+			$params = new SearchParams(limit: $resolvedLimit)->withAssetAccess(
+				siteId: $siteId,
+				includePrivate: false,
+				includeAllSites: false,
+				allowedTypes: $allowedTypes,
+				viewerAuthenticated: false,
+				viewerIsSiteAdmin: false,
+				viewerGroupIds: [],
+				siteDefaultAccessMode: 'public',
+				siteDefaultGroupIds: [],
+				applySectionAccess: false,
+			);
+
+			$boundParams = [
+				'index_slug' => $index->getSlug(),
+				'query_vector' => $vectorLiteral,
+				'src_id' => $sourceObjectId,
+				'src_type' => strtolower(trim($sourceObjectType)),
+				'chunk_candidate_limit' => $chunkCandidateLimit,
+				'max_distance' => $maxDistance,
+				'limit' => $resolvedLimit,
+			];
+			$securityClause = $this->sqlHelper->buildSecurityAndFilterClause($params, 'indexed', $schema, $boundParams);
+
+			$sql = sprintf(
+				'WITH semantic_chunks AS ('.
+				'SELECT emb.object_type, emb.object_id, (%s) AS distance '.
+				'FROM %s emb '.
+				'INNER JOIN %s indexed ON lower(indexed.object_type) = lower(emb.object_type) AND indexed.object_id = emb.object_id '.
+				'WHERE emb.index_slug = :index_slug AND emb.provider = %s AND emb.model = %s AND emb.dimensions = %d '.
+				'AND NOT (emb.object_id = :src_id AND lower(emb.object_type) = :src_type)%s '.
+				'ORDER BY %s ASC LIMIT :chunk_candidate_limit'.
+				'), semantic_agg AS ('.
+				'SELECT sc.object_type, sc.object_id, MIN(sc.distance) AS min_distance '.
+				'FROM semantic_chunks sc '.
+				'GROUP BY sc.object_type, sc.object_id '.
+				'HAVING MIN(sc.distance) <= CAST(:max_distance AS double precision)'.
+				') '.
+				'SELECT object_type, object_id, (1.0 - min_distance) AS sem_score '.
+				'FROM semantic_agg '.
+				'ORDER BY min_distance ASC, object_id ASC LIMIT :limit',
+				$distanceExpr,
+				$embTable,
+				$indexTable,
+				$providerQuoted,
+				$modelQuoted,
+				$dimensionsInt,
+				$securityClause,
+				$distanceExpr,
+			);
+
+			try {
+				$rows = $this->queryRunner->run(
+					$this->connection,
+					$efSearch,
+					$capability,
+					'iikiti_similar_objects_sp',
+					fn (Connection $conn): array => $conn->executeQuery(
+						$sql,
+						$boundParams,
+						$this->sqlHelper->resolveParameterTypes($boundParams),
+					)->fetchAllAssociative(),
 				);
-				if (null === $vectorLiteral) {
-					return [];
+			} catch (TableNotFoundException) {
+				return [];
+			} catch (\Throwable $exception) {
+				$this->logger->warning('SimilarObjectsQuery failed: '.$exception->getMessage(), [
+					'index' => $index->getSlug(),
+					'sourceObjectId' => $sourceObjectId,
+				]);
+
+				return [];
+			}
+
+			$results = [];
+			foreach ($rows as $row) {
+				$id = (int) ($row['object_id'] ?? 0);
+				$type = strtolower((string) ($row['object_type'] ?? ''));
+				if ($id <= 0 || '' === $type) {
+					continue;
 				}
-
-				$schema = $this->tableNames->getSchema();
-				$indexTable = $this->sqlHelper->getIndexTableName($index, $schema);
-				$embTable = $this->schemaManager->getTableName();
-				$castType = $this->schemaManager->vectorCastType($config->dimensions, $capability)
-					?? sprintf('vector(%d)', $config->dimensions);
-
-				$resolvedLimit = max(1, min(60, $limit));
-				$chunkCandidateLimit = max(60, $resolvedLimit * $config->candidateMultiplier * 4);
-				$efSearch = max(100, min(1000, $chunkCandidateLimit));
-				$maxDistance = max(0.0, min(2.0, 1.0 - $config->minSimilarity));
-
-				$providerQuoted = $this->connection->quote($config->provider);
-				$modelQuoted = $this->connection->quote($config->model);
-				$dimensionsInt = $config->dimensions;
-				$distanceExpr = sprintf('emb.embedding::%s <=> CAST(:query_vector AS %s)', $castType, $castType);
-
-				// Viewer-independent SQL: site scope + denied types + allowed types + public assets only.
-				// Per-viewer section access rules are enforced in PHP by RelatedItemAccessFilter.
-				$params = new SearchParams(limit: $resolvedLimit)->withAssetAccess(
-					siteId: $siteId,
-					includePrivate: false,
-					includeAllSites: false,
-					allowedTypes: $allowedTypes,
-					viewerAuthenticated: false,
-					viewerIsSiteAdmin: false,
-					viewerGroupIds: [],
-					siteDefaultAccessMode: 'public',
-					siteDefaultGroupIds: [],
-					applySectionAccess: false,
-				);
-
-				$boundParams = [
-					'index_slug' => $index->getSlug(),
-					'query_vector' => $vectorLiteral,
-					'src_id' => $sourceObjectId,
-					'src_type' => strtolower(trim($sourceObjectType)),
-					'chunk_candidate_limit' => $chunkCandidateLimit,
-					'max_distance' => $maxDistance,
-					'limit' => $resolvedLimit,
+				$results[] = [
+					'id' => $id,
+					'type' => $type,
+					'score' => round((float) ($row['sem_score'] ?? 0.0), 6),
 				];
-				$securityClause = $this->sqlHelper->buildSecurityAndFilterClause($params, 'indexed', $schema, $boundParams);
+			}
 
-				$sql = sprintf(
-					'WITH semantic_chunks AS ('.
-					'SELECT emb.object_type, emb.object_id, (%s) AS distance '.
-					'FROM %s emb '.
-					'INNER JOIN %s indexed ON lower(indexed.object_type) = lower(emb.object_type) AND indexed.object_id = emb.object_id '.
-					'WHERE emb.index_slug = :index_slug AND emb.provider = %s AND emb.model = %s AND emb.dimensions = %d '.
-					'AND NOT (emb.object_id = :src_id AND lower(emb.object_type) = :src_type)%s '.
-					'ORDER BY %s ASC LIMIT :chunk_candidate_limit'.
-					'), semantic_agg AS ('.
-					'SELECT sc.object_type, sc.object_id, MIN(sc.distance) AS min_distance '.
-					'FROM semantic_chunks sc '.
-					'GROUP BY sc.object_type, sc.object_id '.
-					'HAVING MIN(sc.distance) <= CAST(:max_distance AS double precision)'.
-					') '.
-					'SELECT object_type, object_id, (1.0 - min_distance) AS sem_score '.
-					'FROM semantic_agg '.
-					'ORDER BY min_distance ASC, object_id ASC LIMIT :limit',
-					$distanceExpr,
-					$embTable,
-					$indexTable,
-					$providerQuoted,
-					$modelQuoted,
-					$dimensionsInt,
-					$securityClause,
-					$distanceExpr,
-				);
-
-				try {
-					$rows = $this->queryRunner->run(
-						$this->connection,
-						$efSearch,
-						$capability,
-						'iikiti_similar_objects_sp',
-						fn (Connection $conn): array => $conn->executeQuery(
-							$sql,
-							$boundParams,
-							$this->sqlHelper->resolveParameterTypes($boundParams),
-						)->fetchAllAssociative(),
-					);
-				} catch (TableNotFoundException) {
-					return [];
-				} catch (\Throwable $exception) {
-					$this->logger->warning('SimilarObjectsQuery failed: '.$exception->getMessage(), [
-						'index' => $index->getSlug(),
-						'sourceObjectId' => $sourceObjectId,
-					]);
-
-					return [];
-				}
-
-				$results = [];
-				foreach ($rows as $row) {
-					$id = (int) ($row['object_id'] ?? 0);
-					$type = strtolower((string) ($row['object_type'] ?? ''));
-					if ($id <= 0 || '' === $type) {
-						continue;
-					}
-					$results[] = [
-						'id' => $id,
-						'type' => $type,
-						'score' => round((float) ($row['sem_score'] ?? 0.0), 6),
-					];
-				}
-
-				return $results;
+			return $results;
 		};
 
 		return null !== $this->profilerTimer ?
@@ -213,8 +213,8 @@ final readonly class SimilarObjectsQuery
 		}
 
 		$embTable = $this->schemaManager->getTableName();
-		$castType = $this->schemaManager->vectorCastType($config->dimensions, $capability)
-			?? sprintf('vector(%d)', $config->dimensions);
+		$castType = $this->schemaManager->vectorCastType($config->dimensions, $capability) ??
+			sprintf('vector(%d)', $config->dimensions);
 
 		try {
 			$rows = $this->connection->fetchAllAssociative(

@@ -10,6 +10,7 @@
 		createUploadQueueManager,
 		flattenFolderTree,
 	} from '$lib/damHelpers.js';
+	import { computeImagePerceptualHashes } from '$lib/perceptualHash.js';
 	import type { ApiClient } from '$lib/api';
 	import type {
 		DigitalAssetFolder,
@@ -72,10 +73,13 @@
 	const queue = createUploadQueueManager({
 		concurrency: 3,
 		hashFile: (file) => computeFileSha256(file),
-		checkDuplicate: async (checksum, item) => {
+		perceptualHashFile: (file) => computeImagePerceptualHashes(file),
+		checkDuplicate: async (checksum, item, perceptual) => {
 			try {
 				return await api.checkDigitalAssetDuplicate({
-					checksum,
+					...(checksum ? { checksum } : {}),
+					...(perceptual?.dhash ? { dhash: perceptual.dhash } : {}),
+					...(perceptual?.phash ? { phash: perceptual.phash } : {}),
 					siteIds: item.meta?.siteIds ?? [],
 				});
 			} catch {
@@ -328,7 +332,7 @@
 				</div>
 				<p class="text-sm font-medium text-text">Drag and drop files here, or click to browse</p>
 				<p class="text-xs text-text-muted">
-					Uploads up to 3 files concurrently with pre-flight SHA-256 duplicate detection.
+					Uploads up to 3 files concurrently with pre-flight SHA-256 and perceptual near-duplicate detection.
 				</p>
 			</div>
 
@@ -445,6 +449,33 @@
 										>
 											Skip
 										</button>
+									</div>
+								</div>
+							{/if}
+
+							{#if item.nearDuplicateMatches && item.nearDuplicateMatches.length > 0 && item.status !== 'duplicate_prompt'}
+								{@const near = item.nearDuplicateMatches[0]}
+								<div
+									class="flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning-subtle p-2 text-xs text-text"
+									role="status"
+								>
+									{#if near?.asset?.thumbnailUrl}
+										<img
+											src={near.asset.thumbnailUrl}
+											alt={near.asset.title || 'Similar image'}
+											class="h-8 w-8 shrink-0 rounded border border-border object-cover bg-bg"
+										/>
+									{/if}
+									<div class="flex min-w-0 flex-1 items-center gap-2">
+										<Icon name="alert-triangle" size={14} class="shrink-0 text-warning" />
+										<span class="truncate">
+											<strong>Visually similar image found:</strong>
+											{near?.asset?.title || near?.asset?.originalName || `Asset #${near?.asset?.id ?? ''}`}
+											({Math.round((Number(near?.similarity ?? 0)) * 100)}% similar)
+											{#if item.nearDuplicateMatches.length > 1}
+												(+{item.nearDuplicateMatches.length - 1} more)
+											{/if}
+										</span>
 									</div>
 								</div>
 							{/if}

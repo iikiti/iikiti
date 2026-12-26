@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Plugin\RelatedContent;
 
 use iikiti\Extension\RelatedContent\Contract\RelatedCandidate;
-use iikiti\Extension\RelatedContent\Contract\RelatedItemsProviderInterface;
-use iikiti\Extension\RelatedContent\Contract\RelatedQuery;
 use iikiti\Extension\RelatedContent\Contract\RelationKind;
 use PHPUnit\Framework\TestCase;
 

@@ -24,6 +24,7 @@
  * @property {FocalPoint} focalPoint
  * @property {string|null} dominantColor
  * @property {string} defaultAlt
+ * @property {string|null} variantKey
  */
 
 const DEFAULT_FOCAL_POINT = Object.freeze({ x: 0.5, y: 0.5 });
@@ -163,6 +164,7 @@ export function normalizeMediaValue(value) {
 		focalPoint: { x: 0.5, y: 0.5 },
 		dominantColor: null,
 		defaultAlt: '',
+		variantKey: null,
 	});
 
 	if (value === null || value === undefined) {
@@ -211,6 +213,10 @@ export function normalizeMediaValue(value) {
 	const defaultAlt = typeof (raw.defaultAlt ?? raw.default_alt) === 'string'
 		? String(raw.defaultAlt ?? raw.default_alt)
 		: '';
+	const rawVariantKey = cleanString(raw.variantKey ?? raw.variant_key).toLowerCase();
+	const variantKey = rawVariantKey && /^edit_[a-z0-9][a-z0-9_-]{0,58}$/.test(rawVariantKey)
+		? rawVariantKey
+		: null;
 
 	const isAsset =
 		declaredSource === 'asset'
@@ -242,6 +248,7 @@ export function normalizeMediaValue(value) {
 		focalPoint,
 		dominantColor,
 		defaultAlt,
+		variantKey,
 	};
 }
 
@@ -268,6 +275,19 @@ export function buildAssetMediaValue(asset) {
 	const previewUrl = explicitPreview || variantPreview || null;
 	const thumbnailUrl = explicitThumb || variantThumb || null;
 
+	const customVariants = Array.isArray(raw.variants)
+		? raw.variants
+				.filter((v) => v && typeof v === 'object' && (Boolean(v.isCustomEdit) || String(v.key ?? '').startsWith('edit_')))
+				.map((v) => ({
+					key: cleanString(v.key),
+					editLabel: cleanString(v.editLabel) || cleanString(v.key),
+					url: cleanString(v.url),
+					versionedUrl: cleanString(v.versionedUrl) || cleanString(v.url),
+					isCustomEdit: true,
+				}))
+				.filter((v) => v.key !== '')
+		: [];
+
 	return {
 		source: /** @type {'asset'} */ ('asset'),
 		assetId,
@@ -287,6 +307,7 @@ export function buildAssetMediaValue(asset) {
 		defaultAlt: typeof (raw.defaultAlt ?? raw.default_alt) === 'string'
 			? String(raw.defaultAlt ?? raw.default_alt)
 			: '',
+		...(customVariants.length > 0 ? { variants: customVariants } : {}),
 	};
 }
 
@@ -318,6 +339,20 @@ export function resolvePreviewUrl(mediaValue) {
 		return '';
 	}
 	const raw = /** @type {Record<string, unknown>} */ (mediaValue);
+	const variantKey = cleanString(raw.variantKey ?? raw.variant_key).toLowerCase();
+	if (variantKey && /^edit_[a-z0-9][a-z0-9_-]{0,58}$/.test(variantKey)) {
+		if (Array.isArray(raw.variants)) {
+			const matched = raw.variants.find(
+				(v) => v && typeof v === 'object' && cleanString(v.key).toLowerCase() === variantKey,
+			);
+			if (matched) {
+				const matchedUrl = cleanString(matched.versionedUrl) || cleanString(matched.url);
+				if (matchedUrl) return matchedUrl;
+			}
+		}
+		const vt = cleanString(raw.publicToken ?? raw.public_token);
+		if (vt) return `/assets/${vt}/${variantKey}`;
+	}
 	const previewUrl = cleanString(raw.previewUrl ?? raw.preview_url);
 	if (previewUrl) return previewUrl;
 	const thumbnailUrl = cleanString(raw.thumbnailUrl ?? raw.thumbnail_url);

@@ -21,16 +21,16 @@ final class SearchMerchandisingCacheTest extends TestCase
 		$cacheManager = new DatabaseCacheManager($pool, new CacheState(), new CachingStrategyRegistry([]));
 
 		$synRepo = $this->createMock(SearchSynonymRepository::class);
-		$synRepo->expects(self::exactly(2))
-			->method('findEnabledForSiteAndIndex')
-			->with(1, 'frontend')
-			->willReturn([]);
+		$synRepo->expects(self::exactly(2))->
+			method('findEnabledForSiteAndIndex')->
+			with(1, 'frontend')->
+			willReturn([]);
 
 		$ruleRepo = $this->createMock(SearchMerchandisingRuleRepository::class);
-		$ruleRepo->expects(self::exactly(2))
-			->method('findEnabledForSiteAndIndex')
-			->with(1, 'frontend')
-			->willReturn([]);
+		$ruleRepo->expects(self::exactly(2))->
+			method('findEnabledForSiteAndIndex')->
+			with(1, 'frontend')->
+			willReturn([]);
 
 		$cache = new SearchMerchandisingCache($synRepo, $ruleRepo, $cacheManager, $pool);
 

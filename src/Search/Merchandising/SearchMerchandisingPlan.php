@@ -11,13 +11,13 @@ namespace iikiti\CMS\Search\Merchandising;
 final readonly class SearchMerchandisingPlan
 {
 	/**
-	 * @param list<array{from: string, to: string, synonymId: int}>                                     $appliedRewrites
-	 * @param list<list<string>>                                                                        $synonymTokenGroups
+	 * @param list<array{from: string, to: string, synonymId: int}>                                         $appliedRewrites
+	 * @param list<list<string>>                                                                            $synonymTokenGroups
 	 * @param list<array{position: int, objectType: string, objectId: int, ruleId: int, rulePriority: int}> $pins
-	 * @param list<array{objectType: string, objectId: int}>                                            $hiddenTargets
-	 * @param array<string, float>                                                                      $boostMultipliers
-	 * @param list<array<string, mixed>>                                                                $banners
-	 * @param list<array<string, mixed>>                                                                $matchedRules
+	 * @param list<array{objectType: string, objectId: int}>                                                $hiddenTargets
+	 * @param array<string, float>                                                                          $boostMultipliers
+	 * @param list<array<string, mixed>>                                                                    $banners
+	 * @param list<array<string, mixed>>                                                                    $matchedRules
 	 */
 	public function __construct(
 		public string $originalQuery,
@@ -36,11 +36,11 @@ final readonly class SearchMerchandisingPlan
 
 	public function hasActiveEffects(): bool
 	{
-		return $this->queryRewritten
-			|| [] !== $this->synonymTokenGroups
-			|| [] !== $this->pins
-			|| [] !== $this->hiddenTargets
-			|| [] !== $this->boostMultipliers
-			|| [] !== $this->banners;
+		return $this->queryRewritten ||
+			[] !== $this->synonymTokenGroups ||
+			[] !== $this->pins ||
+			[] !== $this->hiddenTargets ||
+			[] !== $this->boostMultipliers ||
+			[] !== $this->banners;
 	}
 }

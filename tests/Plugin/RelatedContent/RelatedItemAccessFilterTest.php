@@ -24,9 +24,9 @@ final class RelatedItemAccessFilterTest extends TestCase
 	public function testDenyListFiltersRestrictedPagesInSingleQuery(): void
 	{
 		$evaluator = $this->createMock(SectionAccessEvaluator::class);
-		$evaluator->expects(self::once())
-			->method('getPageAccessFilterForDql')
-			->willReturn(['mode' => 'deny_list', 'ids' => [20]]);
+		$evaluator->expects(self::once())->
+			method('getPageAccessFilterForDql')->
+			willReturn(['mode' => 'deny_list', 'ids' => [20]]);
 
 		$filter = new RelatedItemAccessFilter($evaluator);
 		$pages = [$this->makePage(10), $this->makePage(20), $this->makePage(30)];
@@ -39,9 +39,9 @@ final class RelatedItemAccessFilterTest extends TestCase
 	public function testAllowListKeepsOnlyPermittedPages(): void
 	{
 		$evaluator = $this->createMock(SectionAccessEvaluator::class);
-		$evaluator->expects(self::once())
-			->method('getPageAccessFilterForDql')
-			->willReturn(['mode' => 'allow_list', 'ids' => [20]]);
+		$evaluator->expects(self::once())->
+			method('getPageAccessFilterForDql')->
+			willReturn(['mode' => 'allow_list', 'ids' => [20]]);
 
 		$filter = new RelatedItemAccessFilter($evaluator);
 		$pages = [$this->makePage(10), $this->makePage(20), $this->makePage(30)];

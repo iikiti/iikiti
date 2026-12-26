@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Plugin\EcommerceBundles;
 
 use iikiti\CMS\Batch\BatchMessage;
-use iikiti\CMS\Batch\BatchMessageContext;
 use iikiti\Extension\EcommerceBundles\Schedule\RebuildCoPurchaseTaskProvider;
 use PHPUnit\Framework\TestCase;
 

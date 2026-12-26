@@ -28,7 +28,7 @@
 	const allowExternalUrl = $derived(field.allowExternalUrl !== false);
 	const valueFormat = $derived(field.valueFormat === 'url' ? 'url' : 'object');
 	const media = $derived(normalizeMediaValue(value));
-	const previewSrc = $derived(resolvePreviewUrl(media));
+	const previewSrc = $derived(resolvePreviewUrl(value));
 	const hasMedia = $derived(media.source !== 'empty');
 	const isVisualImage = $derived(
 		hasMedia && Boolean(previewSrc) && !previewBroken && (!media.mimeType || isImageMimeType(media.mimeType)),
@@ -36,6 +36,25 @@
 	const canEditFocalPoint = $derived(isVisualImage && valueFormat === 'object');
 	const focalLabel = $derived(formatObjectPosition(media.focalPoint));
 	const fetchHeaders = $derived(() => authHeader($apiToken));
+	const customEditVariants = $derived.by(() => {
+		if (!value || typeof value !== 'object' || Array.isArray(value)) return [] as Array<{ key: string; editLabel?: string }>;
+		const rawVariants = (value as Record<string, unknown>).variants;
+		if (!Array.isArray(rawVariants)) return [] as Array<{ key: string; editLabel?: string }>;
+		return rawVariants.filter(
+			(v: any) => v && typeof v === 'object' && (Boolean(v.isCustomEdit) || String(v.key ?? '').startsWith('edit_')),
+		);
+	});
+
+	function emitVariantKey(nextKey: string) {
+		if (valueFormat !== 'object' || !value || typeof value !== 'object' || Array.isArray(value)) return;
+		const base = { ...(value as Record<string, unknown>) };
+		if (nextKey) {
+			base.variantKey = nextKey;
+		} else {
+			delete base.variantKey;
+		}
+		onChange(base);
+	}
 
 	$effect(() => {
 		void previewSrc;
@@ -164,6 +183,21 @@
 					<p class="iikiti-media-control__alt">
 						Default alt: <span>{media.defaultAlt}</span>
 					</p>
+				{/if}
+				{#if customEditVariants.length > 0 && valueFormat === 'object'}
+					<label class="iikiti-media-control__variant">
+						<span>Variant</span>
+						<select
+							class="iikiti-media-control__select"
+							value={media.variantKey ?? ''}
+							onchange={(e) => emitVariantKey((e.currentTarget as HTMLSelectElement).value)}
+						>
+							<option value="">Original (Responsive)</option>
+							{#each customEditVariants as v (v.key)}
+								<option value={v.key}>{v.editLabel || v.key}</option>
+							{/each}
+						</select>
+					</label>
 				{/if}
 			</div>
 
@@ -337,6 +371,28 @@
 		text-overflow: ellipsis;
 	}
 
+	.iikiti-media-control__variant {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 0.375rem;
+		font-size: 0.75rem;
+		color: var(--ik-panel-text-muted, #6b7280);
+	}
+	.iikiti-media-control__select {
+		flex: 1;
+		min-width: 0;
+		padding: 0.25rem 0.5rem;
+		border-radius: 0.25rem;
+		border: 1px solid var(--ik-panel-border, #d1d5db);
+		background: var(--ik-panel-bg, #ffffff);
+		color: var(--ik-panel-text, #111827);
+		font-size: 0.75rem;
+	}
+	.iikiti-media-control__select:focus-visible {
+		outline: 2px solid var(--ik-accent, #a6613c);
+		outline-offset: 1px;
+	}
 	.iikiti-media-control__alt {
 		margin: 0;
 		font-size: 0.75rem;
