@@ -262,7 +262,135 @@ final class PostgreSQLSearchSqlHelper
 			++$filterIndex;
 		}
 
+		// Exclude hidden merchandising targets and eligible pinned targets (to prevent duplicates).
+		if ([] !== $params->merchandisingExcludedTargets) {
+			$excludeClauses = [];
+			foreach ($params->merchandisingExcludedTargets as $i => $target) {
+				$objectType = strtolower(trim($target['objectType']));
+				$objectId = $target['objectId'];
+				if ('' === $objectType || $objectId <= 0) {
+					continue;
+				}
+				$tk = 'merch_ex_t_'.$i;
+				$ik = 'merch_ex_id_'.$i;
+				$excludeClauses[] = sprintf('(lower(%s.object_type) = :%s AND %s.object_id = :%s)', $indexedAlias, $tk, $indexedAlias, $ik);
+				$boundParams[$tk] = $objectType;
+				$boundParams[$ik] = $objectId;
+			}
+			if ([] !== $excludeClauses) {
+				$clauses[] = 'NOT ('.implode(' OR ', $excludeClauses).')';
+			}
+		}
+
 		return ' AND '.implode(' AND ', $clauses);
+	}
+
+	/**
+	 * Build a parameterized PostgreSQL `tsquery` expression incorporating any
+	 * query-time synonym token groups from {@see SearchParams::$merchandisingPlan}.
+	 *
+	 * @param array<string,mixed> $boundParams
+	 */
+	public function buildTsQueryExpression(
+		SearchParams $params,
+		string $language,
+		array &$boundParams,
+		string $queryParamName = 'query',
+		?string $queryValue = null,
+	): string {
+		$safeLang = $this->sanitizeLanguage($language);
+		$groups = $params->merchandisingPlan instanceof \iikiti\CMS\Search\Merchandising\SearchMerchandisingPlan
+			? $params->merchandisingPlan->synonymTokenGroups
+			: [];
+
+		if ([] === $groups) {
+			if (null !== $queryValue) {
+				$boundParams[$queryParamName] = $queryValue;
+			}
+			$func = 'websearch_to_tsquery' === $params->queryType ? 'WEBSEARCH_TO_TSQUERY' : 'PLAINTO_TSQUERY';
+
+			return sprintf("%s('%s', :%s)", $func, $safeLang, $queryParamName);
+		}
+
+		$groupExpressions = [];
+		foreach ($groups as $gi => $alternatives) {
+			$altExpressions = [];
+			foreach ($alternatives as $ai => $term) {
+				$trimmed = trim($term);
+				if ('' === $trimmed) {
+					continue;
+				}
+				$paramKey = sprintf('merch_syn_g%d_a%d', $gi, $ai);
+				$boundParams[$paramKey] = $trimmed;
+				$tsFunc = str_contains($trimmed, ' ') ? 'PHRASETO_TSQUERY' : 'PLAINTO_TSQUERY';
+				$altExpressions[] = sprintf("%s('%s', :%s)", $tsFunc, $safeLang, $paramKey);
+			}
+			if ([] !== $altExpressions) {
+				$groupExpressions[] = count($altExpressions) === 1
+					? $altExpressions[0]
+					: '('.implode(' || ', $altExpressions).')';
+			}
+		}
+
+		if ([] === $groupExpressions) {
+			if (null !== $queryValue) {
+				$boundParams[$queryParamName] = $queryValue;
+			}
+			$func = 'websearch_to_tsquery' === $params->queryType ? 'WEBSEARCH_TO_TSQUERY' : 'PLAINTO_TSQUERY';
+
+			return sprintf("%s('%s', :%s)", $func, $safeLang, $queryParamName);
+		}
+
+		return '('.implode(' && ', $groupExpressions).')';
+	}
+
+	/**
+	 * Build a parameterized SQL CASE multiplier expression for boost/demote
+	 * merchandising rules using explicit `$typeExpr` and `$idExpr` SQL expressions.
+	 *
+	 * @param array<string,mixed> $boundParams
+	 */
+	public function buildBoostMultiplierExpression(
+		SearchParams $params,
+		string $typeExpr,
+		string $idExpr,
+		array &$boundParams,
+	): string {
+		$multipliers = $params->merchandisingPlan instanceof \iikiti\CMS\Search\Merchandising\SearchMerchandisingPlan
+			? $params->merchandisingPlan->boostMultipliers
+			: [];
+		if ([] === $multipliers) {
+			return '1.0';
+		}
+
+		$cases = [];
+		$i = 0;
+		foreach ($multipliers as $objKey => $weight) {
+			$sep = strrpos($objKey, ':');
+			if (false === $sep) {
+				continue;
+			}
+			$objectType = strtolower(trim(substr($objKey, 0, $sep)));
+			$objectId = (int) substr($objKey, $sep + 1);
+			if ('' === $objectType || $objectId <= 0) {
+				continue;
+			}
+			$clamped = max(0.05, min(10.0, $weight));
+			$tk = 'merch_b_t_'.$i;
+			$ik = 'merch_b_id_'.$i;
+			$wk = 'merch_b_w_'.$i;
+			$boundParams[$tk] = $objectType;
+			$boundParams[$ik] = $objectId;
+			$boundParams[$wk] = sprintf('%.6F', $clamped);
+			$cases[] = sprintf('WHEN lower(%s) = :%s AND %s = :%s THEN CAST(:%s AS double precision)', $typeExpr, $tk, $idExpr, $ik, $wk);
+			++$i;
+		}
+
+		if ([] === $cases) {
+			return '1.0';
+		}
+
+		return '(CASE '.implode(' ', $cases).' ELSE 1.0 END)';
 	}
 
 	/**

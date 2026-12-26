@@ -77,6 +77,7 @@
 		PluginStore: () => import('./routes/PluginStore.svelte'),
 		SearchIndexes: () => import('./routes/SearchIndexes.svelte'),
 		SearchFilters: () => import('./routes/SearchFilters.svelte'),
+		SearchMerchandising: () => import('./routes/SearchMerchandising.svelte'),
 		SearchSiteGroups: () => import('./routes/SearchSiteGroups.svelte'),
 		Firewall: () => import('./routes/Firewall.svelte'),
 		OpsConsole: () => import('./routes/OpsConsole.svelte'),

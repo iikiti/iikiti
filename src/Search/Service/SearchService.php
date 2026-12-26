@@ -12,6 +12,9 @@ use iikiti\CMS\Search\Enum\SearchIndexType;
 use iikiti\CMS\Search\Event\FilterSearchEvent;
 use iikiti\CMS\Search\Event\SearchEvent;
 use iikiti\CMS\Search\Event\SearchEvents;
+use iikiti\CMS\Search\Merchandising\SearchMerchandisingResolver;
+use iikiti\CMS\Search\Merchandising\SearchMerchandisingResultMerger;
+use iikiti\CMS\Search\Merchandising\SearchPinnedHitLoader;
 use iikiti\CMS\Search\Repository\SearchFilterRepository;
 use iikiti\CMS\Search\Repository\SearchIndexRepository;
 use iikiti\CMS\Search\Strategy\ContextAwareAutocompleteInterface;
@@ -63,6 +66,9 @@ final class SearchService
 		private readonly ?IntranetPrincipalResolver $principalResolver = null,
 		private readonly ?UserGroupMembershipService $membershipService = null,
 		private readonly ?SearchViewerContextResolver $viewerContextResolver = null,
+		private readonly ?SearchMerchandisingResolver $merchandisingResolver = null,
+		private readonly ?SearchPinnedHitLoader $pinnedHitLoader = null,
+		private readonly SearchMerchandisingResultMerger $merchandisingMerger = new SearchMerchandisingResultMerger(),
 	) {
 	}
 
@@ -147,12 +153,43 @@ final class SearchService
 		return $this->searchWithIndex($index, $query, SearchParams::fromOptions($options));
 	}
 
+	/**
+	 * Internal-only anonymous public-visibility simulation for the Admin Merchandising
+	 * Preview & Explain endpoint. Forces an unauthenticated, non-admin viewer context
+	 * so admins observe exact public visibility including `section_effective_access`.
+	 *
+	 * @param array<string,mixed> $options
+	 */
+	public function searchMerchandisingPreview(
+		string $slug,
+		string $query,
+		array $options = [],
+		?\DateTimeImmutable $previewAt = null,
+	): SearchResult {
+		$index = $this->resolveIndex($slug);
+		if (null === $index || SearchIndexType::Admin === $index->getType() || 'admin' === strtolower($index->getSlug())) {
+			return new SearchResult();
+		}
+
+		$params = SearchParams::fromOptions($options)->withAnonymousPreview($previewAt, includeScoreDetails: true);
+
+		return $this->searchWithIndex(
+			$index,
+			$query,
+			$params,
+			includePrivateAssets: false,
+			includeAllSites: false,
+			forceAnonymousViewer: true,
+		);
+	}
+
 	private function searchWithIndex(
 		SearchIndex $index,
 		string $query,
 		SearchParams $params,
 		bool $includePrivateAssets = false,
 		bool $includeAllSites = false,
+		bool $forceAnonymousViewer = false,
 	): SearchResult {
 		if (!$this->enabled) {
 			return new SearchResult();
@@ -165,13 +202,27 @@ final class SearchService
 		}
 
 		$currentSite = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
-		$viewerResolver = $this->viewerContextResolver ?? new SearchViewerContextResolver(
-			$this->security,
-			$this->siteAccessPolicy,
-			$this->principalResolver,
-			$this->membershipService,
-		);
-		$viewerContext = $viewerResolver->resolve($currentSite, $includePrivateAssets);
+		if ($forceAnonymousViewer) {
+			$sitePolicy = $currentSite instanceof \iikiti\CMS\Entity\Object\Site
+				? IntranetSiteConfig::fromSite($currentSite)
+				: new IntranetSiteConfig();
+			$viewerContext = new SearchViewerContext(
+				viewer: null,
+				authenticated: false,
+				isSiteAdmin: false,
+				groupIds: [],
+				siteDefaultAccessMode: $sitePolicy->defaultAccessMode,
+				siteDefaultGroupIds: $sitePolicy->defaultAllowedGroupIds,
+			);
+		} else {
+			$viewerResolver = $this->viewerContextResolver ?? new SearchViewerContextResolver(
+				$this->security,
+				$this->siteAccessPolicy,
+				$this->principalResolver,
+				$this->membershipService,
+			);
+			$viewerContext = $viewerResolver->resolve($currentSite, $includePrivateAssets);
+		}
 
 		$params = $params->withAssetAccess(
 			$siteId,
@@ -197,18 +248,95 @@ final class SearchService
 		$filterEvent = new FilterSearchEvent($index, $params->filters, $resolvedFilterEntities);
 		$this->eventDispatcher->dispatch($filterEvent, SearchEvents::FILTER_RESOLVE);
 
-		// Dispatch pre-search event — listeners can short-circuit
-		$searchEvent = new SearchEvent($index, $query, $params);
+		$requestedLimit = max(1, $params->limit ?? 20);
+		$requestedOffset = max(0, $params->offset ?? 0);
+		$effectiveQuery = $query;
+		$merchandisingPlan = null;
+		$eligiblePins = [];
+		$skippedPins = [];
+		$discardOrganic = false;
+		$organicOffset = $requestedOffset;
+
+		// Resolve merchandising plan and eligible pins BEFORE SearchEvents::SEARCH
+		// so both lexical FTS and hybrid/semantic subscribers share one pipeline.
+		if (null !== $this->merchandisingResolver) {
+			$merchandisingPlan = $this->merchandisingResolver->resolve($index, $params, $query);
+			if (null !== $merchandisingPlan) {
+				$effectiveQuery = $merchandisingPlan->effectiveQuery;
+				if ([] !== $merchandisingPlan->pins && null !== $this->pinnedHitLoader) {
+					$loadedPins = $this->pinnedHitLoader->load($index, $params, $merchandisingPlan->pins);
+					$eligiblePins = $loadedPins['eligible'];
+					$skippedPins = $loadedPins['skipped'];
+				}
+
+				$excludedTargets = $merchandisingPlan->hiddenTargets;
+				foreach ($eligiblePins as $pin) {
+					$excludedTargets[] = [
+						'objectType' => $pin['objectType'],
+						'objectId' => $pin['objectId'],
+					];
+				}
+
+				$window = $this->merchandisingMerger->computeOrganicWindow($requestedLimit, $requestedOffset, $eligiblePins);
+				$organicOffset = $window['organicOffset'];
+				$discardOrganic = $window['discardOrganic'];
+
+				$params = $params->withMerchandising(
+					$merchandisingPlan,
+					$excludedTargets,
+					$window['organicLimit'],
+					$organicOffset,
+				);
+			}
+		}
+
+		// Dispatch pre-search event — listeners (e.g. HybridSearchSubscriber) can short-circuit
+		$searchEvent = new SearchEvent($index, $effectiveQuery, $params);
 		$this->eventDispatcher->dispatch($searchEvent, SearchEvents::SEARCH);
 
 		if ($searchEvent->isHandled() || [] !== $searchEvent->getResult()->hits) {
-			return $searchEvent->getResult();
+			$organicResult = $searchEvent->getResult();
+		} else {
+			$engine = $this->engineRegistry->resolveForConfig($index);
+			$organicResult = $engine->search($index, $searchEvent->getParams(), $searchEvent->getQuery());
 		}
 
-		// Delegate to the engine
-		$engine = $this->engineRegistry->resolveForConfig($index);
+		if (null === $merchandisingPlan) {
+			return $organicResult;
+		}
 
-		return $engine->search($index, $searchEvent->getParams(), $searchEvent->getQuery());
+		// Empty-page COUNT(*) OVER() fallback: if offset exceeded organicTotal,
+		// fetch offset=0, limit=1 to obtain the exact organicTotal so total and
+		// clamped tail pins are never undercounted.
+		$overrideOrganicTotal = null;
+		if ([] === $organicResult->hits && $organicOffset > 0 && [] !== $eligiblePins) {
+			$countParams = $searchEvent->getParams()->withMerchandising(
+				$merchandisingPlan,
+				$searchEvent->getParams()->merchandisingExcludedTargets,
+				1,
+				0,
+			);
+			$countEvent = new SearchEvent($index, $searchEvent->getQuery(), $countParams);
+			$this->eventDispatcher->dispatch($countEvent, SearchEvents::SEARCH);
+			if ($countEvent->isHandled() || [] !== $countEvent->getResult()->hits) {
+				$overrideOrganicTotal = $countEvent->getResult()->total;
+			} else {
+				$engine = $this->engineRegistry->resolveForConfig($index);
+				$overrideOrganicTotal = $engine->search($index, $countEvent->getParams(), $countEvent->getQuery())->total;
+			}
+		}
+
+		return $this->merchandisingMerger->merge(
+			organicResult: $organicResult,
+			plan: $merchandisingPlan,
+			eligiblePins: $eligiblePins,
+			skippedPins: $skippedPins,
+			requestedLimit: $requestedLimit,
+			requestedOffset: $requestedOffset,
+			discardOrganic: $discardOrganic,
+			includeDebug: $params->includeScoreDetails,
+			overrideOrganicTotal: $overrideOrganicTotal,
+		);
 	}
 
 	/**

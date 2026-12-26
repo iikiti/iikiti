@@ -54,17 +54,41 @@ final class SearchQueryController extends AbstractController
 			'includeScoreDetails' => false,
 		]);
 
-		return new JsonResponse([
+		$publicBanners = array_map(static function (array $banner): array {
+			$public = [
+				'title' => $banner['title'] ?? '',
+				'placement' => $banner['placement'] ?? 'top',
+				'variant' => $banner['variant'] ?? 'promo',
+			];
+			foreach (['body', 'ctaLabel', 'ctaUrl', 'imageUrl'] as $key) {
+				if (isset($banner[$key])) {
+					$public[$key] = $banner[$key];
+				}
+			}
+
+			return $public;
+		}, $result->banners);
+
+		$payload = [
 			'query' => $query,
 			'mode' => $result->mode,
 			'total' => $result->total,
 			'limit' => $result->limit,
 			'offset' => $result->offset,
 			'elapsedMs' => round($result->elapsedMs, 2),
+			'banners' => $publicBanners,
 			'hits' => array_map(
 				fn (SearchHit $hit): array => $this->formatHit($hit, includeScores: false),
 				$result->hits,
 			),
+		];
+		if (null !== $result->rewrittenQuery) {
+			$payload['rewrittenQuery'] = $result->rewrittenQuery;
+		}
+
+		return new JsonResponse($payload, JsonResponse::HTTP_OK, [
+			'Cache-Control' => 'private, no-store',
+			'Vary' => 'Authorization, Cookie, X-AUTH-TOKEN',
 		]);
 	}
 
@@ -145,8 +169,14 @@ final class SearchQueryController extends AbstractController
 		if ($debug && $includeAllSites) {
 			$payload['degradedReason'] = $result->degradedReason;
 		}
+		if ($debug && null !== $result->merchandisingDebug) {
+			$payload['merchandising'] = $result->merchandisingDebug;
+		}
 
-		return new JsonResponse($payload);
+		return new JsonResponse($payload, JsonResponse::HTTP_OK, [
+			'Cache-Control' => 'private, no-store',
+			'Vary' => 'Authorization, Cookie, X-AUTH-TOKEN',
+		]);
 	}
 
 	private function requireQuery(Request $request, int $maxLength): string
@@ -255,7 +285,8 @@ final class SearchQueryController extends AbstractController
 	{
 		$data = $hit->data;
 		$scores = $data['_scores'] ?? null;
-		unset($data['_scores']);
+		$merchandising = $data['_merchandising'] ?? null;
+		unset($data['_scores'], $data['_merchandising']);
 
 		$formatted = [
 			'id' => $hit->id,
@@ -264,6 +295,10 @@ final class SearchQueryController extends AbstractController
 			'data' => $data,
 			'highlights' => $hit->highlights,
 		];
+
+		if (is_array($merchandising) && true === ($merchandising['pinned'] ?? false)) {
+			$formatted['pinned'] = true;
+		}
 
 		if ($includeScores && is_array($scores)) {
 			$formatted['scores'] = $scores;

@@ -281,14 +281,13 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 			$params->language ?? $config->getLanguage(),
 			$this->getDefaultLanguage(),
 		);
-		$func = 'websearch_to_tsquery' === $params->queryType ? 'WEBSEARCH_TO_TSQUERY' : 'PLAINTO_TSQUERY';
-		$tsQueryExpr = sprintf("%s('%s', :query)", $func, $language);
 
 		$boundParams = [
-			'query' => $query,
 			'limit' => $limit,
 			'offset' => $offset,
 		];
+		$tsQueryExpr = $this->sqlHelper->buildTsQueryExpression($params, $language, $boundParams, 'query', $query);
+		$boostExpr = $this->sqlHelper->buildBoostMultiplierExpression($params, 'indexed.object_type', 'indexed.object_id', $boundParams);
 		$securityAndFilter = $this->sqlHelper->buildSecurityAndFilterClause($params, 'indexed', $this->schema, $boundParams);
 
 		$headlineSelect = $params->highlight ?
@@ -296,10 +295,11 @@ final class PostgreSQLSearchEngine implements SearchEngineInterface, ContextAwar
 			'';
 
 		$sql = sprintf(
-			'SELECT indexed.object_type, indexed.object_id, indexed.data, ts_rank(indexed.search_vector, %s) AS rank, COUNT(*) OVER() AS total_count%s '.
+			'SELECT indexed.object_type, indexed.object_id, indexed.data, (ts_rank(indexed.search_vector, %s) * %s) AS rank, COUNT(*) OVER() AS total_count%s '.
 			'FROM %s indexed WHERE indexed.search_vector @@ %s%s '.
 			'ORDER BY rank DESC, indexed.object_id ASC LIMIT :limit OFFSET :offset',
 			$tsQueryExpr,
+			$boostExpr,
 			$headlineSelect,
 			$tableName,
 			$tsQueryExpr,

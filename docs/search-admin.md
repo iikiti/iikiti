@@ -309,3 +309,36 @@ To reset it to defaults, run:
 ```bash
 php bin/console iikiti:search:config:init --force
 ```
+
+## Search Merchandising Rules, Synonyms & Preview Simulator
+
+Navigate to **Admin → Search → Merchandising** (`/search/merchandising`) to shape public and custom search rankings without rebuilding search indexes. Merchandising rules and synonyms never apply to the system `admin` index, cross-site (`includeAllSites`) queries, or private-asset admin queries.
+
+### Query Rules tab
+
+Create site-scoped (`site_id > 0`) rules evaluated in ascending `priority` order (lower number = higher priority):
+
+- **Match types:** `exact`, `contains`, `starts_with`, `regex` (max 200 chars), or `all_queries`.
+- **UTC scheduling:** Optional `starts_at` (inclusive) and `ends_at` (exclusive) evaluated at query time.
+- **Targets:**
+  - `pin`: Place an object at a 1-based slot (`1..50`). Pinned hits are verified at query time against tenant isolation, DAM visibility/expiry, `allowedTypes`, section/intranet ACLs, and active filters.
+  - `boost` / `demote`: Multiply relevance score (`1.1`–`10.0` or `0.05`–`0.95`) in SQL across PostgreSQL FTS and `iikiti-semantic-search`.
+  - `hide`: Exclude the object in SQL so pagination totals stay exact.
+- **Scheduled structured banners:** Plain-text `title`/`body`, optional `ctaLabel`/`ctaUrl` (validated via `UriHelper`), optional DAM `imageAssetId` (verified at query time against the 4-part DAM visibility predicate), `placement`, and `variant`.
+
+### Synonyms & Typos tab
+
+Manage query-time entries scoped per site (or global `site_id = 0` fallback for global admins):
+
+- **Equivalent (two-way):** Matches any term in the group (≥ 2 terms).
+- **One-way expansion:** Expands `source_term` to target terms without reversing.
+- **Typo override:** Single-pass longest-match rewrite before PostgreSQL FTS and `iikiti-semantic-search` embedding generation; returns `rewrittenQuery` in `/api/search`.
+
+### Preview & Explain tab
+
+Simulates anonymous public visitor visibility (`GET /api/admin/search/merchandising/preview`) for any query, non-admin index slug, search mode (`hybrid`, `lexical`, `semantic`), and optional UTC `previewAt` timestamp. Displays rendered banners, rewritten-query notice, pinned badges, and an expandable explain panel (matched rules, synonym groups, skipped/ineligible pins, and scores).
+
+### Visual Pipelines & Audit Logging
+
+- **Pipeline trigger:** `core.search.merchandising_updated` (async post-commit, emits non-sensitive change metadata: `siteId`, `entityType`, `entityId`, `action`, `indexSlug`).
+- **Audit actions:** `search_synonym_created`, `search_synonym_updated`, `search_synonym_deleted`, `search_merch_rule_created`, `search_merch_rule_updated`, `search_merch_rule_deleted`.

@@ -68,7 +68,9 @@ final class HybridSearchExecutor
 		}
 
 		try {
-			$vector = $this->queryCache->getQueryEmbedding($query, $config);
+			$semanticQuery = $params->merchandisingPlan?->semanticQuery;
+			$embeddingQuery = (null !== $semanticQuery && '' !== $semanticQuery) ? $semanticQuery : $query;
+			$vector = $this->queryCache->getQueryEmbedding($embeddingQuery, $config);
 			$vectorLiteral = $this->schemaManager->formatVectorLiteral($vector, $config->dimensions);
 		} catch (\Throwable $exception) {
 			$this->logger->warning('Semantic query embedding failed; degrading to lexical search: '.$exception->getMessage(), [
@@ -115,11 +117,14 @@ final class HybridSearchExecutor
 			$params->language ?? $index->getLanguage(),
 			$this->lexicalEngine->getDefaultLanguage(),
 		);
-		$func = 'websearch_to_tsquery' === $params->queryType ? 'WEBSEARCH_TO_TSQUERY' : 'PLAINTO_TSQUERY';
-		$tsQueryExpr = sprintf("%s('%s', :query)", $func, $language);
-		$headlineSelect = $params->highlight ?
-			', '.$this->sqlHelper->buildHeadlineExpression($index, $language, $tsQueryExpr, 'indexed').' AS headline' :
-			'';
+		$tsBound = [];
+		$tsQueryExpr = $this->sqlHelper->buildTsQueryExpression($params, $language, $tsBound, 'query', $query);
+		$headlineSelect = $params->highlight
+			? ', '.$this->sqlHelper->buildHeadlineExpression($index, $language, $tsQueryExpr, 'indexed').' AS headline'
+			: '';
+		if (SearchParams::MODE_SEMANTIC !== $requestedMode || ($params->highlight && str_contains($headlineSelect, $tsQueryExpr))) {
+			$boundParams = [...$boundParams, ...$tsBound];
+		}
 
 		$semanticCte = sprintf(
 			'semantic_chunks AS ('.
@@ -155,23 +160,27 @@ final class HybridSearchExecutor
 		);
 
 		if (SearchParams::MODE_SEMANTIC === $requestedMode) {
-			if (str_contains($headlineSelect, ':query')) {
-				$boundParams['query'] = $query;
-			}
+			$boostExpr = $this->sqlHelper->buildBoostMultiplierExpression($params, 'object_type', 'object_id', $boundParams);
 			$sql = sprintf(
-				'WITH %s SELECT object_type, object_id, data, sem_score AS rrf_score, '.
+				'WITH %s SELECT object_type, object_id, data, (sem_score * %s) AS rrf_score, '.
 				'NULL::double precision AS lex_score, NULL::bigint AS lex_rank, sem_score, sem_rank, '.
 				'COUNT(*) OVER() AS total_count%s '.
 				'FROM semantic_candidates '.
-				'ORDER BY sem_score DESC, object_id ASC LIMIT :limit OFFSET :offset',
+				'ORDER BY rrf_score DESC, object_id ASC LIMIT :limit OFFSET :offset',
 				$semanticCte,
+				$boostExpr,
 				$params->highlight ? ', headline' : '',
 			);
 		} else {
-			$boundParams['query'] = $query;
 			$boundParams['rrf_k'] = $config->rrfK;
 			$boundParams['lex_weight'] = $config->lexicalWeight;
 			$boundParams['sem_weight'] = $config->semanticWeight;
+			$boostExpr = $this->sqlHelper->buildBoostMultiplierExpression(
+				$params,
+				'COALESCE(l.object_type, s.object_type)',
+				'COALESCE(l.object_id, s.object_id)',
+				$boundParams,
+			);
 
 			$lexicalCte = sprintf(
 				'lexical_candidates AS ('.
@@ -195,7 +204,7 @@ final class HybridSearchExecutor
 				'SELECT COALESCE(l.object_type, s.object_type) AS object_type, '.
 				'COALESCE(l.object_id, s.object_id) AS object_id, '.
 				'COALESCE(l.data, s.data) AS data, '.
-				'(COALESCE(CAST(:lex_weight AS double precision) / (:rrf_k + l.lex_rank)::double precision, 0.0) + COALESCE(CAST(:sem_weight AS double precision) / (:rrf_k + s.sem_rank)::double precision, 0.0)) AS rrf_score, '.
+				'((COALESCE(CAST(:lex_weight AS double precision) / (:rrf_k + l.lex_rank)::double precision, 0.0) + COALESCE(CAST(:sem_weight AS double precision) / (:rrf_k + s.sem_rank)::double precision, 0.0)) * %s) AS rrf_score, '.
 				'l.lex_score, l.lex_rank, s.sem_score, s.sem_rank, '.
 				'COUNT(*) OVER() AS total_count%s '.
 				'FROM lexical_candidates l '.
@@ -204,6 +213,7 @@ final class HybridSearchExecutor
 				'LIMIT :limit OFFSET :offset',
 				$lexicalCte,
 				$semanticCte,
+				$boostExpr,
 				$headlineFused,
 			);
 		}

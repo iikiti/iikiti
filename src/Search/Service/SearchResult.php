@@ -18,7 +18,10 @@ final readonly class SearchResult
 	 * @param float             $elapsedMs      Query execution time in milliseconds
 	 * @param string            $mode           Effective search mode executed (lexical, hybrid, semantic)
 	 * @param bool              $degraded       Whether hybrid/semantic execution fell back to lexical FTS
-	 * @param ?string           $degradedReason Diagnostic reason when degraded (admin-only)
+	 * @param ?string                   $degradedReason     Diagnostic reason when degraded (admin-only)
+	 * @param ?string                   $rewrittenQuery     Canonical query after typo override (null when unchanged)
+	 * @param list<array<string,mixed>> $banners            Active scheduled structured banners
+	 * @param ?array<string,mixed>      $merchandisingDebug Admin explain breakdown (only when includeScoreDetails = true)
 	 */
 	public function __construct(
 		public array $hits = [],
@@ -30,6 +33,9 @@ final readonly class SearchResult
 		public string $mode = SearchParams::MODE_LEXICAL,
 		public bool $degraded = false,
 		public ?string $degradedReason = null,
+		public ?string $rewrittenQuery = null,
+		public array $banners = [],
+		public ?array $merchandisingDebug = null,
 	) {
 	}
 

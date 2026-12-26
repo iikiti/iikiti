@@ -123,3 +123,14 @@ php bin/console iikiti:search:embeddings:backfill --sync --batch-size=25
 # Remove orphaned embeddings (and optionally embeddings from old models)
 php bin/console iikiti:search:embeddings:prune --all-models
 ```
+
+---
+
+## 7. Query Merchandising Integration
+
+`iikiti-semantic-search` automatically honors core **Search Query Merchandising Rules** configured under **Admin → Search → Merchandising** on non-admin indexes:
+
+- **Typo overrides:** Applied before calling `QueryEmbeddingCache::getQueryEmbedding()` so embeddings match the canonical query.
+- **Synonyms:** Lexical `tsquery` expansion applies in `hybrid` mode (and semantic headline highlighting when `highlight=true`); one-way target terms are appended to `semanticQuery` (capped at 500 chars). In pure `semantic` mode with `highlight=false`, lexical `tsquery` parameters are omitted cleanly.
+- **Boost / demote / hide / pin:** Multipliers apply directly to final `rrf_score` (hybrid) and `sem_score` (semantic); hidden and eligible pinned targets are excluded in both `lexical_candidates` and `semantic_candidates` CTEs via the shared security/filter clause.
+- **Graceful fallback:** When hybrid/semantic execution degrades to lexical FTS, the active merchandising plan is preserved automatically.

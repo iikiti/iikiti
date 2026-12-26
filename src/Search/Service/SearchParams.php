@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Search\Service;
 
+use iikiti\CMS\Search\Merchandising\SearchMerchandisingPlan;
+
 /**
  * Parameters that control how a search query is executed.
  *
@@ -53,7 +55,46 @@ final readonly class SearchParams
 		/** @var list<int> */
 		public array $siteDefaultGroupIds = [],
 		public bool $applySectionAccess = true,
+		public ?SearchMerchandisingPlan $merchandisingPlan = null,
+		/** @var list<array{objectType: string, objectId: int}> */
+		public array $merchandisingExcludedTargets = [],
+		public ?\DateTimeImmutable $merchandisingPreviewAt = null,
+		public bool $applyMerchandising = true,
 	) {
+	}
+
+	/**
+	 * @param list<array{objectType: string, objectId: int}> $excludedTargets
+	 */
+	#[\NoDiscard]
+	public function withMerchandising(
+		?SearchMerchandisingPlan $plan,
+		array $excludedTargets = [],
+		?int $limit = null,
+		?int $offset = null,
+	): self {
+		return clone($this, [
+			'merchandisingPlan' => $plan,
+			'merchandisingExcludedTargets' => $excludedTargets,
+			'limit' => $limit ?? $this->limit,
+			'offset' => $offset ?? $this->offset,
+		]);
+	}
+
+	#[\NoDiscard]
+	public function withAnonymousPreview(?\DateTimeImmutable $previewAt = null, bool $includeScoreDetails = true): self
+	{
+		return clone($this, [
+			'includePrivateAssets' => false,
+			'includeAllSites' => false,
+			'includeScoreDetails' => $includeScoreDetails,
+			'merchandisingPreviewAt' => $previewAt,
+			'viewerAuthenticated' => false,
+			'viewerIsSiteAdmin' => false,
+			'viewerGroupIds' => [],
+			'applySectionAccess' => true,
+			'applyMerchandising' => true,
+		]);
 	}
 
 	/**

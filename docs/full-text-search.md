@@ -301,3 +301,17 @@ PostgreSQL `search_path`). Tables:
 | `search_filters` | Filter definitions (visibility, roles, hook). |
 | `search_config_groups` | Groups of configurations for site assignment. |
 | `search_site_groups` | Groups of sites for bulk config assignment. |
+| `search_synonyms` | Per-site (or global `site_id = 0`) query-time synonyms and typo overrides. |
+| `search_merchandising_rules` | Per-site query merchandising rules with priority, UTC schedule, and optional structured banner config. |
+| `search_merchandising_targets` | Pin/boost/demote/hide object actions belonging to a merchandising rule. |
+
+## Query-Time Merchandising
+
+Public and custom search queries automatically pass through the core merchandising pipeline (`src/Search/Merchandising/`) before execution:
+
+- Typo overrides rewrite queries in a single pass and populate `rewrittenQuery` on `GET /api/search`.
+- Equivalent and one-way synonyms expand lexical `tsquery` expressions (bounded to 10 groups × 8 alternatives; skipped for `websearch_to_tsquery` operator queries).
+- Pinned hits are verified in SQL against the active tenant, DAM visibility/expiry, `allowedTypes`, section ACLs, and filters; hidden targets are excluded in SQL; boost/demote multipliers adjust `ORDER BY` ranking.
+- Active scheduled banners are returned in `banners[]` on `GET /api/search` (DAM banner images are verified at query time and never cached).
+
+See [`docs/search-admin.md`](search-admin.md#search-merchandising-rules-synonyms--preview-simulator) for configuration details.

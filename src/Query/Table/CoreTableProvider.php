@@ -53,6 +53,9 @@ use iikiti\CMS\Search\Entity\SearchConfigGroup;
 use iikiti\CMS\Search\Entity\SearchFilter;
 use iikiti\CMS\Search\Entity\SearchIndex;
 use iikiti\CMS\Search\Entity\SearchIndexField;
+use iikiti\CMS\Search\Entity\SearchMerchandisingRule;
+use iikiti\CMS\Search\Entity\SearchMerchandisingTarget;
+use iikiti\CMS\Search\Entity\SearchSynonym;
 use iikiti\CMS\Search\Entity\SiteGroup as SearchSiteGroup;
 
 /**
@@ -246,6 +249,9 @@ final class CoreTableProvider implements TableProviderInterface
 			new TableDefinition(name: 'search_analyzer_layers', label: 'Search Analyzer Layers', entityClass: SearchAnalyzerLayer::class),
 			new TableDefinition(name: 'search_config_groups', label: 'Search Config Groups', entityClass: SearchConfigGroup::class),
 			new TableDefinition(name: 'search_site_groups', label: 'Search Site Groups', entityClass: SearchSiteGroup::class),
+			new TableDefinition(name: 'search_synonyms', label: 'Search Synonyms', entityClass: SearchSynonym::class, exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id'),
+			new TableDefinition(name: 'search_merchandising_rules', label: 'Search Merchandising Rules', entityClass: SearchMerchandisingRule::class, exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id'),
+			new TableDefinition(name: 'search_merchandising_targets', label: 'Search Merchandising Targets', entityClass: SearchMerchandisingTarget::class, exportPolicy: TableExportPolicy::EXCLUDED),
 
 			// Connected Accounts & Global Outbound Registry
 			new TableDefinition(name: 'connected_account_site_links', label: 'Connected Account Site Links', auditPolicy: TableAuditPolicy::ENABLED),

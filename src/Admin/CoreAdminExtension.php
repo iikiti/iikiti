@@ -59,6 +59,7 @@ class CoreAdminExtension implements AdminExtensionInterface
 			AdminMenuItem::create('Search', '/search/indexes', 'search', 30, [
 				AdminMenuItem::create('Indexes', '/search/indexes'),
 				AdminMenuItem::create('Filters', '/search/filters'),
+				AdminMenuItem::create('Merchandising', '/search/merchandising'),
 				AdminMenuItem::create('Site Groups', '/search/site-groups'),
 			]),
 			AdminMenuItem::create('Audit Log', '/audit-log', 'history', 20),
@@ -154,6 +155,13 @@ class CoreAdminExtension implements AdminExtensionInterface
 					['key' => 'name', 'label' => 'Name'],
 				],
 			]),
+			new AdminScreen(
+				path: '/search/merchandising',
+				title: 'Search Merchandising',
+				type: 'custom',
+				component: 'SearchMerchandising',
+				description: 'Configure per-site synonyms, typo overrides, pinned/buried results, and scheduled search banners.',
+			),
 			// Custom component: the list shows human summaries and the detail view
 			// is addressed by #/audit-log?id=N, which the generic list cannot do.
 			new AdminScreen(path: '/audit-log', title: 'Audit Log', type: 'custom', apiPath: '/admin/audit-logs', component: 'AuditLog'),

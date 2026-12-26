@@ -96,6 +96,15 @@ final class CorePipelineTriggerProvider implements PipelineTriggerProviderInterf
 				],
 			),
 			new PipelineTriggerDescriptor(
+				key: 'core.search.merchandising_updated',
+				label: 'Search Merchandising Updated',
+				group: 'Search',
+				executionModes: [PipelineExecutionMode::ASYNC],
+				outputSockets: [
+					new PipelineSocketDefinition('record', 'Change Summary', 'output', 'core.record', maxConnections: null),
+				],
+			),
+			new PipelineTriggerDescriptor(
 				key: 'core.page.paths_changed',
 				label: 'Page Paths Changed',
 				group: 'Content',
