@@ -10,6 +10,9 @@ use iikiti\CMS\Query\Table\TableDefinition;
 use iikiti\CMS\Query\Table\TableExportPolicy;
 use iikiti\CMS\Query\Table\TableProviderInterface;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthBrokenLink;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthConsentAllowlist;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthConsentDriftIssue;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthConsentDriftScan;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthLinkScan;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthNotFoundIssue;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthReviewPolicy;
@@ -128,6 +131,67 @@ final class ContentHealthTableProvider implements TableProviderInterface
 					new TableColumnDefinition('hit_count', 'bigint', 'Hit Count', sortable: true, selectable: true),
 					new TableColumnDefinition('first_seen_at', 'datetime', 'First Seen At', sortable: true, selectable: true),
 					new TableColumnDefinition('last_seen_at', 'datetime', 'Last Seen At', sortable: true, selectable: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_health_consent_drift_scans',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Consent Drift Scans',
+				entityClass: ContentHealthConsentDriftScan::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('status', 'string', 'Status', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('trigger_type', 'string', 'Trigger Type', filterable: true, selectable: true),
+					new TableColumnDefinition('pages_scanned', 'integer', 'Pages Scanned', sortable: true, selectable: true),
+					new TableColumnDefinition('csp_reports_correlated', 'integer', 'CSP Reports Correlated', sortable: true, selectable: true),
+					new TableColumnDefinition('headless_used', 'boolean', 'Headless Used', filterable: true, selectable: true),
+					new TableColumnDefinition('findings_opened', 'integer', 'Findings Opened', sortable: true, selectable: true),
+					new TableColumnDefinition('findings_resolved', 'integer', 'Findings Resolved', sortable: true, selectable: true),
+					new TableColumnDefinition('created_at', 'datetime', 'Created At', sortable: true, selectable: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_health_consent_drift_issues',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Consent Drift Issues',
+				entityClass: ContentHealthConsentDriftIssue::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('finding_type', 'string', 'Finding Type', filterable: true, selectable: true),
+					new TableColumnDefinition('severity', 'string', 'Severity', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('identifier', 'string', 'Identifier', filterable: true, selectable: true),
+					new TableColumnDefinition('origin', 'string', 'Origin', filterable: true, selectable: true),
+					new TableColumnDefinition('csp_violation_count', 'integer', 'CSP Violations', sortable: true, selectable: true),
+					new TableColumnDefinition('matched_known_vendor', 'string', 'Known Vendor', filterable: true, selectable: true),
+					new TableColumnDefinition('status', 'string', 'Status', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('first_detected_at', 'datetime', 'First Detected At', sortable: true, selectable: true),
+					new TableColumnDefinition('last_detected_at', 'datetime', 'Last Detected At', sortable: true, selectable: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_health_consent_allowlist',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Consent Allowlist',
+				entityClass: ContentHealthConsentAllowlist::class,
+				exportPolicy: TableExportPolicy::SITE_SCOPED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('entry_type', 'string', 'Entry Type', filterable: true, selectable: true),
+					new TableColumnDefinition('pattern', 'string', 'Pattern', filterable: true, selectable: true),
+					new TableColumnDefinition('reason', 'string', 'Reason', selectable: true),
+					new TableColumnDefinition('expires_at', 'datetime', 'Expires At', sortable: true, selectable: true),
+					new TableColumnDefinition('created_at', 'datetime', 'Created At', sortable: true, selectable: true),
 				],
 			),
 		];

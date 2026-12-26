@@ -25,6 +25,9 @@ final class ContentHealthAuditActionProvider implements AuditActionProviderInter
 			'health_404_ignore',
 			'health_404_resolve',
 			'health_404_clear',
+			'health_drift_scan',
+			'health_drift_triage',
+			'health_drift_allowlist',
 		];
 	}
 }

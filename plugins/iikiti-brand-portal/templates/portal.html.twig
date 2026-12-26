@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<meta name="robots" content="noindex,nofollow,noarchive" />
+	<title>Brand Portal</title>
+	<style nonce="{{ csp_nonce() }}">
+		:root {
+			--bp-bg: #f8fafc;
+			--bp-surface: #ffffff;
+			--bp-text: #0f172a;
+			--bp-muted: #475569;
+			--bp-border: #e2e8f0;
+			--bp-accent: #0f172a;
+			--bp-accent-fg: #ffffff;
+			--bp-danger: #b91c1c;
+			--bp-checker: #f1f5f9;
+		}
+		@media (prefers-color-scheme: dark) {
+			:root {
+				--bp-bg: #111315;
+				--bp-surface: #1b1e22;
+				--bp-text: #f1f5f9;
+				--bp-muted: #94a3b8;
+				--bp-border: #2e343b;
+				--bp-accent: #3b82f6;
+				--bp-accent-fg: #ffffff;
+				--bp-danger: #f87171;
+				--bp-checker: #252a30;
+			}
+		}
+		body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 2rem; background: var(--bp-bg); color: var(--bp-text); line-height: 1.5; }
+		.container { max-width: 1120px; margin: 0 auto; }
+		.card { background: var(--bp-surface); border: 1px solid var(--bp-border); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.25rem; }
+		.unlock-card { max-width: 420px; margin: 4rem auto; }
+		.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+		.swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.75rem; }
+		.swatch-btn { text-align: left; background: none; border: 1px solid var(--bp-border); border-radius: 8px; padding: 0.4rem; cursor: pointer; color: var(--bp-text); font: inherit; font-size: 0.75rem; }
+		.swatch-color { height: 48px; border-radius: 6px; margin-bottom: 0.35rem; border: 1px solid rgba(128,128,128,0.2); }
+		.logo-box { display: flex; align-items: center; justify-content: center; height: 140px; padding: 1rem; border-radius: 8px; background: var(--bp-checker); }
+		.logo-box-dark { background: #0f172a; }
+		.logo-box-light { background: #f8fafc; }
+		.logo-box img, .asset img { max-width: 100%; max-height: 100%; object-fit: contain; }
+		.asset-thumb { width: 100%; height: 160px; background: var(--bp-checker); border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+		.asset-title { margin-top: 0.5rem; font-weight: 600; }
+		.muted { color: var(--bp-muted); font-size: 0.875rem; }
+		.error { color: var(--bp-danger); font-size: 0.875rem; }
+		.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; align-items: center; }
+		.btn { display: inline-block; padding: 0.45rem 0.9rem; border-radius: 6px; border: 1px solid var(--bp-accent); background: var(--bp-accent); color: var(--bp-accent-fg); text-decoration: none; cursor: pointer; font-size: 0.875rem; }
+		.btn-outline { background: transparent; color: var(--bp-text); border-color: var(--bp-border); }
+		.btn:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, .swatch-btn:focus-visible { outline: 2px solid var(--bp-accent); outline-offset: 2px; }
+		label { display: block; font-size: 0.8rem; margin-bottom: 0.25rem; color: var(--bp-muted); }
+		input, textarea, select { width: 100%; padding: 0.5rem; border: 1px solid var(--bp-border); border-radius: 6px; box-sizing: border-box; margin-bottom: 0.6rem; background: var(--bp-bg); color: var(--bp-text); font: inherit; }
+		.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+	</style>
+</head>
+<body>
+	<main class="container" id="bp-root" data-mode="{{ mode }}" data-api-url="{{ apiUrl }}">
+		<p role="status" aria-live="polite">Loading brand assets…</p>
+	</main>
+	<script nonce="{{ csp_nonce() }}">
+	(() => {
+		const root = document.getElementById('bp-root');
+		const apiUrl = root.dataset.apiUrl;
+		const mode = root.dataset.mode;
+
+		function esc(s) {
+			return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+		}
+
+		async function load() {
+			try {
+				const res = await fetch(apiUrl, { credentials: 'same-origin' });
+				if (res.status === 403) {
+					const body = await res.json();
+					if (body.passcodeRequired) {
+						renderUnlock(body.title || body.label || 'Protected Brand Portal');
+						return;
+					}
+				}
+				if (!res.ok) {
+					root.innerHTML = '<div class="card"><h1>Not Available</h1><p class="muted">This brand portal or share link is invalid, expired, or revoked.</p></div>';
+					return;
+				}
+				const data = await res.json();
+				document.title = (data.title || data.label || 'Brand Portal') + ' — Brand Portal';
+				render(data);
+			} catch {
+				root.innerHTML = '<div class="card" role="alert"><h1>Unable to load</h1><p class="error">A network error occurred while loading brand assets.</p></div>';
+			}
+		}
+
+		function renderUnlock(title) {
+			root.innerHTML = `<div class="card unlock-card"><h1>${esc(title)}</h1><p class="muted">Enter the passcode to view these brand assets.</p><form id="bp-unlock"><label for="bp-pw">Passcode</label><input type="password" id="bp-pw" placeholder="Passcode" required /><button class="btn" id="bp-unlock-btn" type="submit">Unlock</button></form><p id="bp-err" class="error" role="alert" aria-live="assertive"></p></div>`;
+			document.getElementById('bp-unlock').onsubmit = async (e) => {
+				e.preventDefault();
+				const btn = document.getElementById('bp-unlock-btn');
+				const err = document.getElementById('bp-err');
+				btn.disabled = true;
+				err.textContent = '';
+				try {
+					const r = await fetch(apiUrl + '/unlock', {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({ passcode: document.getElementById('bp-pw').value }),
+					});
+					if (r.ok) {
+						load();
+					} else if (r.status === 429) {
+						err.textContent = 'Too many attempts. Please try again later.';
+					} else {
+						err.textContent = 'Invalid passcode.';
+					}
+				} catch {
+					err.textContent = 'Network error. Please try again.';
+				} finally {
+					btn.disabled = false;
+				}
+			};
+		}
+
+		function render(data) {
+			const presets = Array.isArray(data.presets) ? data.presets : [];
+			let html = `<div class="card"><h1>${esc(data.title || data.label || 'Brand Portal')}</h1>`;
+			if (data.description) html += `<p class="muted">${esc(data.description)}</p>`;
+			if (data.guidelinesHtml) html += `<div>${data.guidelinesHtml}</div>`;
+			html += '<div class="actions">';
+			if (mode === 'share' && data.allowDownloads && !data.requireDownloadApproval && !data.watermarkEnabled) {
+				html += `<a class="btn" href="${esc(apiUrl)}/download-zip">Download Collection ZIP</a>`;
+			}
+			if (mode === 'portal' && data.tokens && data.tokens.source === 'design-tokens') {
+				html += `<a class="btn btn-outline" href="${esc(apiUrl)}/tokens.dtcg.json">Export W3C DTCG JSON</a>`;
+			}
+			html += '</div></div>';
+
+			// Palettes from Design Tokens
+			const palettes = data.tokens && data.tokens.tokens && data.tokens.tokens.palettes ? data.tokens.tokens.palettes : null;
+			if (palettes && typeof palettes === 'object') {
+				html += '<div class="card"><h2>Color Palettes</h2><div class="swatch-grid">';
+				for (const [group, shades] of Object.entries(palettes)) {
+					if (shades && typeof shades === 'object') {
+						for (const [step, hex] of Object.entries(shades)) {
+							const safeHex = /^#[0-9a-fA-F]{3,8}$/.test(String(hex)) ? String(hex) : '#888888';
+							html += `<button type="button" class="swatch-btn" data-copy="${esc(safeHex)}" aria-label="Copy ${esc(group)} ${esc(step)} ${esc(safeHex)}"><div class="swatch-color" data-hex="${esc(safeHex)}"></div><div><strong>${esc(group)}-${esc(step)}</strong></div><div class="muted">${esc(safeHex)}</div></button>`;
+						}
+					}
+				}
+				html += '</div><p id="bp-copy-status" class="muted" role="status" aria-live="polite"></p></div>';
+			}
+
+			// Logos
+			if (Array.isArray(data.logos) && data.logos.length) {
+				html += '<div class="card"><h2>Logos</h2><div class="grid">';
+				for (const l of data.logos) {
+					const bgClass = l.backgroundHint === 'dark' ? 'logo-box logo-box-dark' : (l.backgroundHint === 'light' ? 'logo-box logo-box-light' : 'logo-box');
+					html += `<div class="asset"><div class="${bgClass}"><img src="${esc(l.previewUrl)}" alt="${esc(l.label)}" /></div><div class="asset-title">${esc(l.label)}</div>`;
+					if (l.usageNote) html += `<div class="muted">${esc(l.usageNote)}</div>`;
+					if (!data.requireDownloadApproval && l.downloadUrl) {
+						html += `<div class="actions"><a class="btn btn-outline" href="${esc(l.downloadUrl)}">Download</a></div>`;
+					}
+					html += '</div>';
+				}
+				html += '</div></div>';
+			}
+
+			// Assets
+			const assets = data.assets || (data.collections || []).flatMap(c => c.assets || []);
+			html += '<div class="card"><h2>Assets</h2>';
+			if (!assets.length) {
+				html += '<p class="muted">No downloadable assets are currently published in this portal.</p>';
+			} else {
+				html += '<div class="grid">';
+				for (const a of assets) {
+					html += `<div class="asset"><div class="asset-thumb"><img src="${esc(a.previewUrl)}" alt="${esc(a.title)}" /></div><div class="asset-title">${esc(a.title)}</div>`;
+					if (data.allowDownloads !== false && !data.requireDownloadApproval) {
+						html += `<div class="actions">`;
+						if (presets.length) {
+							html += `<select class="bp-preset" data-dl="${esc(a.downloadUrl)}" aria-label="Preset size for ${esc(a.title)}">`;
+							for (const p of presets) {
+								html += `<option value="${esc(p.key)}">${esc(p.label)}</option>`;
+							}
+							html += `</select>`;
+						}
+						html += `<a class="btn btn-outline bp-dl-link" href="${esc(a.downloadUrl)}">Download</a></div>`;
+					}
+					html += '</div>';
+				}
+				html += '</div>';
+			}
+			html += '</div>';
+
+			// Download request form when approval is required
+			if (data.requireDownloadApproval && assets.length) {
+				html += `<div class="card"><h2>Request Download Approval</h2><form id="bp-req-form"><label for="req-asset">Asset</label><select id="req-asset">`;
+				for (const a of assets) html += `<option value="${esc(a.id)}">${esc(a.title)}</option>`;
+				html += `</select><label for="req-name">Full name</label><input id="req-name" required /><label for="req-email">Work email</label><input id="req-email" type="email" required /><label for="req-reason">Usage reason</label><textarea id="req-reason" rows="3" required></textarea><button class="btn" type="submit">Submit Request</button></form><p id="bp-req-status" class="muted" role="status" aria-live="polite"></p></div>`;
+			}
+
+			// Review feedback form for share links
+			if (mode === 'share' && assets.length) {
+				html += `<div class="card"><h2>Agency Review Feedback</h2><form id="bp-fb-form"><label for="fb-asset">Asset</label><select id="fb-asset">`;
+				for (const a of assets) html += `<option value="${esc(a.id)}">${esc(a.title)}</option>`;
+				html += `</select><label for="fb-name">Your name</label><input id="fb-name" required /><label for="fb-email">Your email</label><input id="fb-email" type="email" required /><label for="fb-decision">Decision</label><select id="fb-decision"><option value="comment">Comment</option><option value="approved">Approved</option><option value="changes_requested">Changes Requested</option></select><label for="fb-comment">Notes</label><textarea id="fb-comment" rows="3" required></textarea><button class="btn" type="submit">Submit Feedback</button></form><p id="bp-fb-status" class="muted" role="status" aria-live="polite"></p></div>`;
+			}
+
+			root.innerHTML = html;
+
+			// Apply swatch background colors safely via DOM API (no inline style attr).
+			root.querySelectorAll('.swatch-color').forEach(el => {
+				el.style.backgroundColor = el.dataset.hex;
+			});
+			root.querySelectorAll('.swatch-btn').forEach(btn => {
+				btn.addEventListener('click', async () => {
+					try {
+						await navigator.clipboard.writeText(btn.dataset.copy);
+						document.getElementById('bp-copy-status').textContent = `Copied ${btn.dataset.copy}`;
+					} catch {
+						document.getElementById('bp-copy-status').textContent = btn.dataset.copy;
+					}
+				});
+			});
+			root.querySelectorAll('.bp-preset').forEach(sel => {
+				const link = sel.parentElement.querySelector('.bp-dl-link');
+				const base = sel.dataset.dl;
+				const update = () => {
+					const sep = base.includes('?') ? '&' : '?';
+					link.href = `${base}${sep}preset=${encodeURIComponent(sel.value)}`;
+				};
+				sel.addEventListener('change', update);
+				update();
+			});
+
+			const reqForm = document.getElementById('bp-req-form');
+			if (reqForm) {
+				reqForm.onsubmit = async (e) => {
+					e.preventDefault();
+					const status = document.getElementById('bp-req-status');
+					const payload = {
+						assetId: Number(document.getElementById('req-asset').value),
+						requesterName: document.getElementById('req-name').value,
+						requesterEmail: document.getElementById('req-email').value,
+						usageReason: document.getElementById('req-reason').value,
+					};
+					if (mode === 'share') payload.shareToken = apiUrl.split('/').pop();
+					else payload.portalSlug = apiUrl.split('/').pop();
+					const r = await fetch('/api/public/brand-portal/download-requests', {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify(payload),
+					});
+					status.textContent = r.ok ? 'Request submitted! You will receive an email once reviewed.' : 'Could not submit request. Please check your details.';
+					if (r.ok) reqForm.reset();
+				};
+			}
+
+			const fbForm = document.getElementById('bp-fb-form');
+			if (fbForm) {
+				fbForm.onsubmit = async (e) => {
+					e.preventDefault();
+					const status = document.getElementById('bp-fb-status');
+					const r = await fetch(apiUrl + '/feedback', {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({
+							assetId: Number(document.getElementById('fb-asset').value),
+							reviewerName: document.getElementById('fb-name').value,
+							reviewerEmail: document.getElementById('fb-email').value,
+							decision: document.getElementById('fb-decision').value,
+							comment: document.getElementById('fb-comment').value,
+						}),
+					});
+					status.textContent = r.ok ? 'Feedback submitted. Thank you!' : 'Could not submit feedback.';
+					if (r.ok) fbForm.reset();
+				};
+			}
+		}
+
+		load();
+	})();
+	</script>
+</body>
+</html>

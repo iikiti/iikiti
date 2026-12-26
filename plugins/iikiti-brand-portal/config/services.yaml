@@ -1,0 +1,10 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\BrandPortal\:
+        resource: '../src/'
+        exclude:
+            - '../src/BrandPortalBundle.php'
+            - '../src/Entity/'

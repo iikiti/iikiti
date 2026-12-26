@@ -94,6 +94,11 @@
 		"filename": "admin.js"
 	},
 	{
+		"entry": "./plugins/iikiti-brand-portal/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-brand-portal/public/dist",
+		"filename": "admin.js"
+	},
+	{
 		"entry": "./plugins/iikiti-privacy-dsar/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-privacy-dsar/public/dist",
 		"filename": "admin.js"

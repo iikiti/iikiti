@@ -420,3 +420,33 @@ rate_limiter:
             interval: '1 hour'
             cache_pool: cache.app
             lock_factory: lock.rate_limiter.factory
+        brand_portal_unlock:
+            policy: sliding_window
+            limit: 10
+            interval: '15 minutes'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        brand_portal_download_request:
+            policy: sliding_window
+            limit: 10
+            interval: '1 hour'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        brand_portal_feedback:
+            policy: sliding_window
+            limit: 20
+            interval: '1 hour'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        brand_portal_derivative_render:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory
+        brand_portal_zip_download:
+            policy: sliding_window
+            limit: 10
+            interval: '10 minutes'
+            cache_pool: cache.app
+            lock_factory: lock.rate_limiter.factory

@@ -1,0 +1,62 @@
+{
+    "name": "Brand Portal & Share Links",
+    "slug": "iikiti-brand-portal",
+    "namespace": "iikiti\\Extension\\BrandPortal",
+    "bundle_class": "iikiti\\Extension\\BrandPortal\\BrandPortalBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "media.dam",
+    "secondary_categories": [
+        "brand.portal",
+        "media.sharing"
+    ],
+    "edition": "standard",
+    "description": "Self-service external Brand Portal and password-, expiration-, and watermark-protected DAM Collection Share & Review Links with Design Tokens sync, preset sizes, ZIP bundles, and download-request approval workflows.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": true
+    },
+    "admin_ui": {
+        "entry": "dist/admin.js"
+    },
+    "permissions": [
+        {
+            "key": "brand_portal.manage",
+            "label": "Manage Brand Portals",
+            "default_roles": ["ROLE_ADMIN", "ROLE_EDITOR"]
+        },
+        {
+            "key": "brand_portal.share",
+            "label": "Create & Revoke Share Links",
+            "default_roles": ["ROLE_ADMIN", "ROLE_EDITOR"]
+        },
+        {
+            "key": "brand_portal.approve_downloads",
+            "label": "Approve Partner Download Requests",
+            "default_roles": ["ROLE_ADMIN", "ROLE_EDITOR"]
+        }
+    ],
+    "privacy": {
+        "cookies": [
+            {
+                "name": "iikiti_bp_unlock_*",
+                "category": "necessary",
+                "purpose": "Maintains passcode unlock state for password-protected Brand Portals and DAM Share Links.",
+                "duration": "session",
+                "http_only": true,
+                "same_site": "Lax"
+            }
+        ],
+        "storage_keys": [],
+        "services": []
+    }
+}

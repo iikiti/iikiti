@@ -33,6 +33,12 @@ final readonly class ContentHealthSettings
 	 *     not_found_retention_days: int,
 	 *     not_found_rate_limit_per_ip_per_min: int,
 	 *     not_found_site_surge_limit_per_min: int,
+	 *     drift_enabled: bool,
+	 *     drift_max_pages: int,
+	 *     drift_csp_window_days: int,
+	 *     drift_csp_min_hits: int,
+	 *     drift_csp_max_new_per_scan: int,
+	 *     drift_headless_enabled: bool,
 	 * }
 	 */
 	public function forSite(?Site $site): array
@@ -78,6 +84,12 @@ final readonly class ContentHealthSettings
 			'not_found_retention_days' => max(1, min(365, (int) ($raw['notFoundRetentionDays'] ?? 30))),
 			'not_found_rate_limit_per_ip_per_min' => max(1, min(60, (int) ($raw['notFoundRateLimitPerIpPerMin'] ?? 5))),
 			'not_found_site_surge_limit_per_min' => max(5, min(500, (int) ($raw['notFoundSiteSurgeLimitPerMin'] ?? 30))),
+			'drift_enabled' => (bool) ($raw['driftEnabled'] ?? false),
+			'drift_max_pages' => max(5, min(500, (int) ($raw['driftMaxPages'] ?? 100))),
+			'drift_csp_window_days' => max(1, min(90, (int) ($raw['driftCspWindowDays'] ?? 7))),
+			'drift_csp_min_hits' => max(1, min(1000, (int) ($raw['driftCspMinHits'] ?? 3))),
+			'drift_csp_max_new_per_scan' => max(1, min(200, (int) ($raw['driftCspMaxNewPerScan'] ?? 50))),
+			'drift_headless_enabled' => (bool) ($raw['driftHeadlessEnabled'] ?? false),
 		];
 	}
 }

@@ -14,10 +14,14 @@ use iikiti\CMS\Repository\EntityReferenceRepository;
 use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthBrokenLink;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthConsentAllowlist;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthConsentDriftIssue;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthConsentDriftScan;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthLinkScan;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthNotFoundIssue;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthReviewPolicy;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthReviewState;
+use iikiti\Extension\ContentHealth\Message\RunConsentDriftScanMessage;
 use iikiti\Extension\ContentHealth\Message\RunLinkScanMessage;
 use iikiti\Extension\ContentHealth\Service\ContentHealthSettings;
 use iikiti\Extension\ContentHealth\Service\ContentStalenessEvaluator;
@@ -83,6 +87,19 @@ final class ContentHealthAdminController extends AbstractController
 		);
 
 		$openBrokenReferences = $this->entityReferences->countBroken($siteId);
+		$openConsentDrift = $this->entityManager->getRepository(ContentHealthConsentDriftIssue::class)->count([
+			'siteId' => $siteId,
+			'status' => ContentHealthConsentDriftIssue::STATUS_OPEN,
+		]);
+		$criticalConsentDrift = $this->entityManager->getRepository(ContentHealthConsentDriftIssue::class)->count([
+			'siteId' => $siteId,
+			'status' => ContentHealthConsentDriftIssue::STATUS_OPEN,
+			'severity' => ContentHealthConsentDriftIssue::SEVERITY_CRITICAL,
+		]);
+		$lastConsentDriftScan = $this->entityManager->getRepository(ContentHealthConsentDriftScan::class)->findOneBy(
+			['siteId' => $siteId],
+			['createdAt' => 'DESC'],
+		);
 
 		return $this->json([
 			'siteId' => $siteId,
@@ -91,6 +108,9 @@ final class ContentHealthAdminController extends AbstractController
 			'openNotFoundCount' => $openNotFound,
 			'activePoliciesCount' => $policiesCount,
 			'lastScan' => $lastScan instanceof ContentHealthLinkScan ? $lastScan->toArray() : null,
+			'openConsentDrift' => $openConsentDrift,
+			'criticalConsentDrift' => $criticalConsentDrift,
+			'lastConsentDriftScan' => $lastConsentDriftScan instanceof ContentHealthConsentDriftScan ? $lastConsentDriftScan->toArray() : null,
 			'settings' => $this->settings->forSite($site),
 		]);
 	}
@@ -399,6 +419,273 @@ final class ContentHealthAdminController extends AbstractController
 		return $this->json([
 			'violations' => array_map(static fn ($v): array => $v->toArray(), $violations),
 		]);
+	}
+
+	#[Route('/consent-drift/issues', name: 'api_admin_content_health_consent_drift_issues', methods: ['GET'])]
+	public function consentDriftIssues(Request $request): JsonResponse
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request, self::EDITOR_ROLES);
+		if (null !== $error || null === $site || null === $site->getId()) {
+			return $error ?? $this->json(['error' => 'Site context required.'], Response::HTTP_BAD_REQUEST);
+		}
+		$siteId = (int) $site->getId();
+		$criteria = ['siteId' => $siteId];
+
+		$status = $request->query->getString('status', ContentHealthConsentDriftIssue::STATUS_OPEN);
+		if ('all' !== $status && in_array($status, [
+			ContentHealthConsentDriftIssue::STATUS_OPEN,
+			ContentHealthConsentDriftIssue::STATUS_ACKNOWLEDGED,
+			ContentHealthConsentDriftIssue::STATUS_RESOLVED,
+			ContentHealthConsentDriftIssue::STATUS_FALSE_POSITIVE,
+		], true)) {
+			$criteria['status'] = $status;
+		}
+
+		$severity = $request->query->getString('severity', '');
+		if (in_array($severity, [
+			ContentHealthConsentDriftIssue::SEVERITY_CRITICAL,
+			ContentHealthConsentDriftIssue::SEVERITY_HIGH,
+			ContentHealthConsentDriftIssue::SEVERITY_MEDIUM,
+			ContentHealthConsentDriftIssue::SEVERITY_LOW,
+		], true)) {
+			$criteria['severity'] = $severity;
+		}
+
+		$findingType = $request->query->getString('findingType', '');
+		if ('' !== $findingType) {
+			$criteria['findingType'] = $findingType;
+		}
+
+		/** @var list<ContentHealthConsentDriftIssue> $issues */
+		$issues = $this->entityManager->getRepository(ContentHealthConsentDriftIssue::class)->findBy(
+			$criteria,
+			['lastDetectedAt' => 'DESC'],
+			200,
+		);
+
+		$signalFilter = $request->query->getString('signal', '');
+		if ('' !== $signalFilter) {
+			$issues = array_values(array_filter(
+				$issues,
+				static fn (ContentHealthConsentDriftIssue $i): bool => in_array($signalFilter, $i->getSourceSignals(), true),
+			));
+		}
+
+		return $this->json([
+			'items' => array_map(static fn (ContentHealthConsentDriftIssue $i): array => $i->toArray(), $issues),
+		], Response::HTTP_OK, [
+			'Cache-Control' => 'private, no-store, max-age=0',
+			'CDN-Cache-Control' => 'no-store',
+		]);
+	}
+
+	#[Route('/consent-drift/issues/{id}/{action}', name: 'api_admin_content_health_consent_drift_triage', methods: ['POST'], requirements: ['id' => '\d+', 'action' => 'acknowledge|resolve|false-positive|reopen'])]
+	public function triageConsentDriftIssue(int $id, string $action, Request $request): JsonResponse
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request, self::EDITOR_ROLES);
+		if (null !== $error || null === $site || null === $site->getId()) {
+			return $error ?? $this->json(['error' => 'Site context required.'], Response::HTTP_BAD_REQUEST);
+		}
+		$siteId = (int) $site->getId();
+
+		$issue = $this->entityManager->getRepository(ContentHealthConsentDriftIssue::class)->find($id);
+		if (!$issue instanceof ContentHealthConsentDriftIssue || $issue->getSiteId() !== $siteId) {
+			return $this->json(['error' => 'Consent drift issue not found.'], Response::HTTP_NOT_FOUND);
+		}
+
+		$data = json_decode($request->getContent(), true);
+		$note = is_array($data) && is_string($data['note'] ?? null) ? trim($data['note']) : null;
+		$user = $this->getUser();
+		$userId = $user instanceof User && null !== $user->getId() ? (int) $user->getId() : null;
+
+		$newStatus = match ($action) {
+			'acknowledge' => ContentHealthConsentDriftIssue::STATUS_ACKNOWLEDGED,
+			'resolve' => ContentHealthConsentDriftIssue::STATUS_RESOLVED,
+			'false-positive' => ContentHealthConsentDriftIssue::STATUS_FALSE_POSITIVE,
+			default => ContentHealthConsentDriftIssue::STATUS_OPEN,
+		};
+		$issue->setStatus($newStatus);
+		if (in_array($newStatus, [ContentHealthConsentDriftIssue::STATUS_RESOLVED, ContentHealthConsentDriftIssue::STATUS_FALSE_POSITIVE], true)) {
+			$issue->setResolvedAt(new \DateTimeImmutable());
+			$issue->setResolvedByUserId($userId);
+		} elseif (ContentHealthConsentDriftIssue::STATUS_OPEN === $newStatus) {
+			$issue->setResolvedAt(null);
+			$issue->setResolvedByUserId(null);
+		}
+		if (null !== $note && '' !== $note) {
+			$issue->setResolutionNote(mb_substr($note, 0, 1000));
+		}
+
+		$this->entityManager->flush();
+		$this->audit->record(
+			summary: sprintf('Consent drift issue #%d marked as %s', $id, $newStatus),
+			action: 'health_drift_triage',
+			objectType: 'content_health_consent_drift_issue',
+			objectId: $id,
+			siteId: $siteId,
+		);
+
+		return $this->json($issue->toArray());
+	}
+
+	#[Route('/consent-drift/scans', name: 'api_admin_content_health_consent_drift_scans', methods: ['GET'])]
+	public function consentDriftScans(Request $request): JsonResponse
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request, self::EDITOR_ROLES);
+		if (null !== $error || null === $site || null === $site->getId()) {
+			return $error ?? $this->json(['error' => 'Site context required.'], Response::HTTP_BAD_REQUEST);
+		}
+		$siteId = (int) $site->getId();
+
+		/** @var list<ContentHealthConsentDriftScan> $scans */
+		$scans = $this->entityManager->getRepository(ContentHealthConsentDriftScan::class)->findBy(
+			['siteId' => $siteId],
+			['createdAt' => 'DESC'],
+			25,
+		);
+
+		return $this->json([
+			'items' => array_map(static fn (ContentHealthConsentDriftScan $s): array => $s->toArray(), $scans),
+		]);
+	}
+
+	#[Route('/consent-drift/scans', name: 'api_admin_content_health_consent_drift_scan_start', methods: ['POST'])]
+	public function triggerConsentDriftScan(Request $request): JsonResponse
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request, self::EDITOR_ROLES);
+		if (null !== $error || null === $site || null === $site->getId()) {
+			return $error ?? $this->json(['error' => 'Site context required.'], Response::HTTP_BAD_REQUEST);
+		}
+		$siteId = (int) $site->getId();
+
+		$data = json_decode($request->getContent(), true);
+		$forceHeadless = is_array($data) && (bool) ($data['headless'] ?? false);
+		if ($forceHeadless) {
+			$user = $this->getUser();
+			if (!$user instanceof User || !$this->siteAccessPolicy->canManageSite($user, $site, self::ADMIN_ROLES)) {
+				return $this->json(['error' => 'Only administrators may force headless scans.'], Response::HTTP_FORBIDDEN);
+			}
+		}
+
+		$this->messageBus->dispatch(new RunConsentDriftScanMessage(
+			siteId: $siteId,
+			triggerType: ContentHealthConsentDriftScan::TRIGGER_MANUAL,
+			forceHeadless: $forceHeadless,
+		));
+
+		return $this->json(['status' => 'queued', 'siteId' => $siteId], Response::HTTP_ACCEPTED, [
+			'Cache-Control' => 'private, no-store, max-age=0',
+			'CDN-Cache-Control' => 'no-store',
+		]);
+	}
+
+	#[Route('/consent-drift/allowlist', name: 'api_admin_content_health_consent_allowlist_list', methods: ['GET'])]
+	public function listConsentAllowlist(Request $request): JsonResponse
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request, self::EDITOR_ROLES);
+		if (null !== $error || null === $site || null === $site->getId()) {
+			return $error ?? $this->json(['error' => 'Site context required.'], Response::HTTP_BAD_REQUEST);
+		}
+		$siteId = (int) $site->getId();
+
+		/** @var list<ContentHealthConsentAllowlist> $items */
+		$items = $this->entityManager->getRepository(ContentHealthConsentAllowlist::class)->findBy(
+			['siteId' => $siteId],
+			['createdAt' => 'DESC'],
+			200,
+		);
+
+		return $this->json([
+			'items' => array_map(static fn (ContentHealthConsentAllowlist $a): array => $a->toArray(), $items),
+		]);
+	}
+
+	#[Route('/consent-drift/allowlist', name: 'api_admin_content_health_consent_allowlist_create', methods: ['POST'])]
+	public function createConsentAllowlist(Request $request): JsonResponse
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request, self::ADMIN_ROLES);
+		if (null !== $error || null === $site || null === $site->getId()) {
+			return $error ?? $this->json(['error' => 'Site context required.'], Response::HTTP_BAD_REQUEST);
+		}
+		$siteId = (int) $site->getId();
+
+		$data = json_decode($request->getContent(), true);
+		if (!is_array($data)) {
+			return $this->json(['error' => 'Invalid JSON payload.'], Response::HTTP_BAD_REQUEST);
+		}
+
+		$entryType = is_string($data['entryType'] ?? null) ? trim($data['entryType']) : '';
+		$pattern = is_string($data['pattern'] ?? null) ? trim($data['pattern']) : '';
+		$reason = is_string($data['reason'] ?? null) ? trim($data['reason']) : '';
+
+		if (!in_array($entryType, [
+			ContentHealthConsentAllowlist::TYPE_COOKIE,
+			ContentHealthConsentAllowlist::TYPE_STORAGE_KEY,
+			ContentHealthConsentAllowlist::TYPE_ORIGIN,
+		], true)) {
+			return $this->json(['error' => 'Invalid entryType.'], Response::HTTP_BAD_REQUEST);
+		}
+		if ('' === $pattern || '' === $reason) {
+			return $this->json(['error' => 'Both pattern and reason are required.'], Response::HTTP_BAD_REQUEST);
+		}
+		if ('*' === $pattern || substr_count($pattern, '*') > 3) {
+			return $this->json(['error' => 'Pattern cannot be a bare wildcard (*) or contain more than 3 wildcards.'], Response::HTTP_BAD_REQUEST);
+		}
+
+		$expiresAt = null;
+		if (is_string($data['expiresAt'] ?? null) && '' !== trim($data['expiresAt'])) {
+			try {
+				$expiresAt = new \DateTimeImmutable(trim($data['expiresAt']));
+			} catch (\Throwable) {
+				return $this->json(['error' => 'Invalid expiresAt timestamp.'], Response::HTTP_BAD_REQUEST);
+			}
+		}
+
+		$user = $this->getUser();
+		$userId = $user instanceof User && null !== $user->getId() ? (int) $user->getId() : null;
+
+		$entry = new ContentHealthConsentAllowlist($siteId, $entryType, $pattern, $reason, $expiresAt, $userId);
+		$this->entityManager->persist($entry);
+		$this->entityManager->flush();
+
+		$this->audit->record(
+			summary: sprintf('Added consent allowlist %s rule: %s', $entryType, $pattern),
+			action: 'health_drift_allowlist',
+			objectType: 'content_health_consent_allowlist',
+			objectId: $entry->getId(),
+			siteId: $siteId,
+		);
+
+		return $this->json($entry->toArray(), Response::HTTP_CREATED);
+	}
+
+	#[Route('/consent-drift/allowlist/{id}', name: 'api_admin_content_health_consent_allowlist_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
+	public function deleteConsentAllowlist(int $id, Request $request): JsonResponse
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request, self::ADMIN_ROLES);
+		if (null !== $error || null === $site || null === $site->getId()) {
+			return $error ?? $this->json(['error' => 'Site context required.'], Response::HTTP_BAD_REQUEST);
+		}
+		$siteId = (int) $site->getId();
+
+		$entry = $this->entityManager->getRepository(ContentHealthConsentAllowlist::class)->find($id);
+		if (!$entry instanceof ContentHealthConsentAllowlist || $entry->getSiteId() !== $siteId) {
+			return $this->json(['error' => 'Allowlist entry not found.'], Response::HTTP_NOT_FOUND);
+		}
+
+		$pattern = $entry->getPattern();
+		$this->entityManager->remove($entry);
+		$this->entityManager->flush();
+
+		$this->audit->record(
+			summary: sprintf('Removed consent allowlist rule: %s', $pattern),
+			action: 'health_drift_allowlist',
+			objectType: 'content_health_consent_allowlist',
+			objectId: $id,
+			siteId: $siteId,
+		);
+
+		return $this->json(['deleted' => true]);
 	}
 
 	/**

@@ -12,15 +12,21 @@ use iikiti\Extension\CspReporting\Repository\CspReportRepository;
  * CSP violation report.
  *
  * Stores violation reports posted by browsers to /api/internal/csp-reports so
- * administrators can review them before enforcing a Content-Security-Policy.
+ * administrators can review them and correlate runtime script/origin drift.
  */
 #[ORM\Entity(repositoryClass: CspReportRepository::class)]
 #[ORM\Table(name: 'csp_reports')]
 #[ORM\Index(name: 'idx_csp_reports_created', columns: ['created_at'])]
 #[ORM\Index(name: 'idx_csp_reports_site', columns: ['site_id'])]
 #[ORM\Index(name: 'idx_csp_reports_directive', columns: ['violated_directive'])]
+#[ORM\Index(name: 'idx_csp_reports_site_created', columns: ['site_id', 'created_at'])]
+#[ORM\Index(name: 'idx_csp_reports_site_fingerprint', columns: ['site_id', 'fingerprint'])]
+#[ORM\Index(name: 'idx_csp_reports_site_origin', columns: ['site_id', 'blocked_origin'])]
 final class CspReport
 {
+	public const FORMAT_CSP2 = 'csp2';
+	public const FORMAT_REPORTING_API_V1 = 'reporting_api_v1';
+
 	#[ORM\Id]
 	#[ORM\GeneratedValue(strategy: 'IDENTITY')]
 	#[ORM\Column(type: Types::BIGINT, options: ['unsigned' => true])]
@@ -38,11 +44,17 @@ final class CspReport
 	#[ORM\Column(name: 'document_uri', type: Types::STRING, length: 2048, nullable: true)]
 	private ?string $documentUri = null;
 
+	#[ORM\Column(name: 'document_path', type: Types::STRING, length: 512, nullable: true)]
+	private ?string $documentPath = null;
+
 	#[ORM\Column(name: 'referrer', type: Types::STRING, length: 2048, nullable: true)]
 	private ?string $referrer = null;
 
 	#[ORM\Column(name: 'blocked_uri', type: Types::STRING, length: 2048, nullable: true)]
 	private ?string $blockedUri = null;
+
+	#[ORM\Column(name: 'blocked_origin', type: Types::STRING, length: 255, nullable: true)]
+	private ?string $blockedOrigin = null;
 
 	#[ORM\Column(name: 'violated_directive', type: Types::STRING, length: 255, nullable: true)]
 	private ?string $violatedDirective = null;
@@ -55,6 +67,12 @@ final class CspReport
 
 	#[ORM\Column(name: 'status_code', type: Types::SMALLINT, nullable: true)]
 	private ?int $statusCode = null;
+
+	#[ORM\Column(name: 'report_format', type: Types::STRING, length: 32, nullable: true)]
+	private ?string $reportFormat = null;
+
+	#[ORM\Column(name: 'fingerprint', type: Types::STRING, length: 64, nullable: true)]
+	private ?string $fingerprint = null;
 
 	/**
 	 * @var array<string,mixed>
@@ -115,6 +133,16 @@ final class CspReport
 		$this->documentUri = $documentUri;
 	}
 
+	public function getDocumentPath(): ?string
+	{
+		return $this->documentPath;
+	}
+
+	public function setDocumentPath(?string $documentPath): void
+	{
+		$this->documentPath = $documentPath;
+	}
+
 	public function getReferrer(): ?string
 	{
 		return $this->referrer;
@@ -133,6 +161,16 @@ final class CspReport
 	public function setBlockedUri(?string $blockedUri): void
 	{
 		$this->blockedUri = $blockedUri;
+	}
+
+	public function getBlockedOrigin(): ?string
+	{
+		return $this->blockedOrigin;
+	}
+
+	public function setBlockedOrigin(?string $blockedOrigin): void
+	{
+		$this->blockedOrigin = $blockedOrigin;
 	}
 
 	public function getViolatedDirective(): ?string
@@ -173,6 +211,26 @@ final class CspReport
 	public function setStatusCode(?int $statusCode): void
 	{
 		$this->statusCode = $statusCode;
+	}
+
+	public function getReportFormat(): ?string
+	{
+		return $this->reportFormat;
+	}
+
+	public function setReportFormat(?string $reportFormat): void
+	{
+		$this->reportFormat = $reportFormat;
+	}
+
+	public function getFingerprint(): ?string
+	{
+		return $this->fingerprint;
+	}
+
+	public function setFingerprint(?string $fingerprint): void
+	{
+		$this->fingerprint = $fingerprint;
 	}
 
 	/**

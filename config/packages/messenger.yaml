@@ -284,6 +284,7 @@ messenger:
         'iikiti\Extension\EcommerceTaxProviders\Message\VoidTaxTransactionMessage': ecommerce_integrations
         'iikiti\Extension\EcommerceShippingCarriers\Message\ProcessShippingWebhookMessage': ecommerce_webhooks
         'iikiti\Extension\PrivacyDsar\Message\ExecuteDsarRequestMessage': batch_processing
+        'iikiti\Extension\ContentHealth\Message\RunConsentDriftScanMessage': batch_processing
         'iikiti\Extension\Communications\Message\SendQueuedEmailMessage': communications_transactional
         'iikiti\Extension\Communications\Message\ProcessDeliveryEventMessage': communications_webhooks
         'iikiti\Extension\WebPush\Message\DispatchWebPushCampaignMessage': web_push_fanout

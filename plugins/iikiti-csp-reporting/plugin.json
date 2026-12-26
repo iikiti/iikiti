@@ -19,5 +19,10 @@
         }
     ],
     "license": "MIT",
-    "edition": "standard"
+    "edition": "standard",
+    "capabilities": {
+        "services": true,
+        "routes": true,
+        "doctrine_mappings": true
+    }
 }
