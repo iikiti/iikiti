@@ -1,0 +1,10 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\Translation\:
+        resource: '../src/'
+        exclude:
+            - '../src/IikitiTranslationBundle.php'
+            - '../src/Dto/'

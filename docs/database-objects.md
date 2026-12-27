@@ -231,3 +231,11 @@ Standalone plugin entities (`Version20261227000001`, `DirectoryTableProvider`) s
 
 ### Customer Loyalty, Points & VIP Tiers (`ecommerce_loyalty_programs`, `ecommerce_loyalty_tiers`, `ecommerce_loyalty_accounts`, `ecommerce_loyalty_ledger`, `ecommerce_loyalty_lot_consumptions`, `ecommerce_loyalty_tier_history` in `plugins/iikiti-ecommerce-loyalty/`)
 Standalone plugin entities (`Version20261227150000`, `LoyaltyTableProvider`) matching the E-Commerce Suite standalone convention. Kept outside partitioned `objects` to enforce site-scoped unique constraints (`(site_id)`, `(site_id, slug)`, `(site_id, rank_order)`, `(site_id, user_id)`, `(site_id, idempotency_key)`), advisory/pessimistic locking, partial FIFO expiration indexes, append-only ledger history, and `TableExportPolicy::EXCLUDED` isolation for financial/PII tables (`SITE_SCOPED` for `ecommerce_loyalty_programs` and `ecommerce_loyalty_tiers`). All FKs to `User`/`UserGroup` reference `object_identity(id)`. `birth_month` and `birth_day` are marked `sensitive: true`.
+
+### Translation Management tables (`plugins/iikiti-translation`, `Version20261228000001`)
+
+- `translation_locale_states` — High-churn materialized per-object, per-locale coverage and drift index; unique on `(site_id, object_type, object_id, locale)`. Excluded from Site Transfer (`TableExportPolicy::EXCLUDED`) because it is deterministically rebuildable via `iikiti:translation:scan-drift`.
+- `translation_memory_entries` — Translation Memory store with site-scoped (`site_id > 0`) and global-shared (`site_id = 0`) rows, exact SHA-256 lookup index, and PostgreSQL `pg_trgm` GIN similarity index on `source_text`.
+- `translation_glossary_terms` — Per-site and global terminology / Do-Not-Translate (DNT) list unique on `(site_id, source_locale, target_locale, normalized_term)`.
+- `translation_connector_bindings` — Site-scoped TMS/MT connector binding configuration referencing `ConnectedAccount`. `webhook_secret_ref` must be marked `sensitive: true` in any `TableProviderInterface` exposure.
+- `translation_external_syncs` — External TMS file/batch sync ledger for idempotency and polling; excluded from Site Transfer (`TableExportPolicy::EXCLUDED`).

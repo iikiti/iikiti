@@ -109,6 +109,16 @@
 		"filename": "editor.js"
 	},
 	{
+		"entry": "./plugins/iikiti-translation/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-translation/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-translation/assets/editor/index.js",
+		"outputPath": "plugins/iikiti-translation/public/dist",
+		"filename": "editor.js"
+	},
+	{
 		"entry": "./plugins/iikiti-webhooks/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-webhooks/public/dist",
 		"filename": "admin.js"

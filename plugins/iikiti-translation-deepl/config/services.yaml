@@ -1,0 +1,9 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\TranslationDeepL\:
+        resource: '../src/'
+        exclude:
+            - '../src/TranslationDeepLBundle.php'

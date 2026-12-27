@@ -73,6 +73,10 @@ parameters:
 		- plugins/iikiti-popups-and-banners/migrations
 		- plugins/iikiti-directory/src
 		- plugins/iikiti-directory/migrations
+		- plugins/iikiti-translation/src
+		- plugins/iikiti-translation/migrations
+		- plugins/iikiti-translation-deepl/src
+		- plugins/iikiti-translation-crowdin/src
 	excludePaths:
 		- plugins/iikiti-ecommerce-paypal/src/Gateway/PayPalSdkAdapter.php
 		- plugins/iikiti-ecommerce-adyen/src/Gateway/AdyenSdkAdapter.php

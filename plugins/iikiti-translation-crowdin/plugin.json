@@ -1,0 +1,37 @@
+{
+    "name": "iikiti Crowdin Translation Connector",
+    "slug": "iikiti-translation-crowdin",
+    "namespace": "iikiti\\Extension\\TranslationCrowdin",
+    "bundle_class": "iikiti\\Extension\\TranslationCrowdin\\TranslationCrowdinBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "site",
+    "primary_category": "connector.translation.crowdin",
+    "secondary_categories": [
+        "content.localization"
+    ],
+    "edition": "standard",
+    "description": "Crowdin API v2 TMS connector for iikiti-translation with XLIFF 2.1 sync, HMAC-authenticated inbound webhooks, scheduled polling fallback, and intranet fail-closed isolation.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "capabilities": {
+        "services": true,
+        "routes": true
+    },
+    "privacy": {
+        "handles_personal_data": true,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [],
+        "external_domains": [
+            "api.crowdin.com"
+        ],
+        "embed_providers": []
+    }
+}

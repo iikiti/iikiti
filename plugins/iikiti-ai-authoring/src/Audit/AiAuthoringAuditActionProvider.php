@@ -14,6 +14,7 @@ final readonly class AiAuthoringAuditActionProvider implements AuditActionProvid
 		return [
 			'ai_authoring_generated',
 			'ai_authoring_applied',
+			'ai_translation_draft',
 		];
 	}
 }
