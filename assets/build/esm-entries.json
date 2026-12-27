@@ -306,6 +306,11 @@
 		"filename": "admin.js"
 	},
 	{
+		"entry": "./plugins/iikiti-ecommerce-loyalty/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-ecommerce-loyalty/public/dist",
+		"filename": "admin.js"
+	},
+	{
 		"entry": "./plugins/iikiti-ecommerce-bundles/assets/admin/index.ts",
 		"outputPath": "plugins/iikiti-ecommerce-bundles/public/dist",
 		"filename": "admin.js"

@@ -183,6 +183,8 @@
             "iikiti\\Extension\\EcommerceB2b\\Migrations\\": "plugins/iikiti-ecommerce-b2b/migrations/",
             "iikiti\\Extension\\EcommerceLicensing\\": "plugins/iikiti-ecommerce-licensing/src/",
             "iikiti\\Extension\\EcommerceLicensing\\Migrations\\": "plugins/iikiti-ecommerce-licensing/migrations/",
+            "iikiti\\Extension\\EcommerceLoyalty\\": "plugins/iikiti-ecommerce-loyalty/src/",
+            "iikiti\\Extension\\EcommerceLoyalty\\Migrations\\": "plugins/iikiti-ecommerce-loyalty/migrations/",
             "iikiti\\Extension\\EcommerceBundles\\": "plugins/iikiti-ecommerce-bundles/src/",
             "iikiti\\Extension\\EcommerceBundles\\Migrations\\": "plugins/iikiti-ecommerce-bundles/migrations/",
             "iikiti\\Extension\\EcommerceCore\\Migrations\\": "plugins/iikiti-ecommerce-core/migrations/",

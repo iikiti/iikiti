@@ -26,6 +26,7 @@ use iikiti\Extension\EcommerceCheckout\Service\CustomerOrderQueryService;
 use iikiti\Extension\EcommerceCheckout\Service\CustomerReturnService;
 use iikiti\Extension\EcommerceCheckout\Service\DigitalDownloadService;
 use iikiti\Extension\EcommerceCore\Contract\CustomerLicensePortalProviderInterface;
+use iikiti\Extension\EcommerceCore\Contract\CustomerLoyaltyPortalProviderInterface;
 use iikiti\Extension\EcommerceSubscriptions\Service\SubscriptionManagementService;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
@@ -46,6 +47,7 @@ final readonly class CustomerPortalSectionFragmentProvider implements FragmentPr
 	 * @param (\Closure(): ?CustomerAddressService)|null                 $addressService
 	 * @param (\Closure(): ?SubscriptionManagementService)|null          $subscriptionService
 	 * @param (\Closure(): ?CustomerLicensePortalProviderInterface)|null $licenseProvider
+	 * @param (\Closure(): ?CustomerLoyaltyPortalProviderInterface)|null $loyaltyProvider
 	 */
 	public function __construct(
 		private Environment $twig,
@@ -67,6 +69,8 @@ final readonly class CustomerPortalSectionFragmentProvider implements FragmentPr
 		#[AutowireServiceClosure(CustomerLicensePortalProviderInterface::class)]
 		private ?\Closure $licenseProvider = null,
 		private ?EntityManagerInterface $entityManager = null,
+		#[AutowireServiceClosure(CustomerLoyaltyPortalProviderInterface::class)]
+		private ?\Closure $loyaltyProvider = null,
 	) {
 	}
 
@@ -146,6 +150,9 @@ final readonly class CustomerPortalSectionFragmentProvider implements FragmentPr
 			'licenses' => $caps['ecommerceLicensing'] && $siteId > 0 ? [
 				'licenses' => ($this->licenseProvider ? ($this->licenseProvider)()?->listCustomerLicenses($siteId, $userId) : null) ?? [],
 			] : ['unavailable' => true],
+			'loyalty' => ($caps['ecommerceLoyalty'] ?? false) && $siteId > 0 ?
+				(($this->loyaltyProvider ? ($this->loyaltyProvider)()?->getCustomerLoyaltySummary($siteId, $userId, max(1, (int) ($params['ledgerLimit'] ?? 20))) : null) ?? ['unavailable' => true]) :
+				['unavailable' => true],
 			'addresses' => $caps['ecommerceCheckout'] && $siteId > 0 ? [
 				'addresses' => ($this->addressService ? ($this->addressService)()?->list($siteId, $userId) : null) ?? [],
 			] : ['unavailable' => true],

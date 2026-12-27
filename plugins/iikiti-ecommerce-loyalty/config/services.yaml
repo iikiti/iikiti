@@ -1,0 +1,12 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\EcommerceLoyalty\:
+        resource: '../src/'
+        exclude:
+            - '../src/EcommerceLoyaltyBundle.php'
+            - '../src/Entity/'
+
+    iikiti\Extension\EcommerceCore\Contract\CustomerLoyaltyPortalProviderInterface: '@iikiti\Extension\EcommerceLoyalty\Portal\LoyaltyPortalProvider'

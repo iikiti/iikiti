@@ -597,6 +597,33 @@ function wireSection(sectionEl: Element): void {
 				if (!res.ok) return handleApiError(sectionEl, res);
 				sectionEl.querySelector('[data-totp-enroll-box]')?.setAttribute('hidden', '');
 				setStatus(sectionEl, 'Authenticator app MFA enrolled.');
+			} else if (kind === 'save-loyalty-birthday') {
+				const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+				const run = async (): Promise<void> => {
+					const month = Number(payload.birthMonth);
+					const day = Number(payload.birthDay);
+					const res = await apiFetch('/api/ecommerce/v1/loyalty/birthday', {
+						method: 'PUT',
+						body: JSON.stringify({ birthMonth: month, birthDay: day }),
+					});
+					if (!res.ok) return handleApiError(sectionEl, res);
+					const saved = (await res.json()) as { birthdayLockedUntil?: string | null };
+					form.querySelectorAll('input, select, button').forEach((el) => {
+						(el as HTMLInputElement | HTMLSelectElement | HTMLButtonElement).disabled = true;
+					});
+					const lockDate = typeof saved.birthdayLockedUntil === 'string' ? saved.birthdayLockedUntil.slice(0, 10) : '';
+					setStatus(
+						sectionEl,
+						lockDate
+							? `Birthday saved for annual bonus points. Can be updated again after ${lockDate}.`
+							: 'Birthday saved for annual bonus points.',
+					);
+				};
+				if (submitBtn) {
+					await withBusy(submitBtn, run);
+				} else {
+					await run();
+				}
 			}
 		} catch (err) {
 			setStatus(sectionEl, err instanceof Error ? err.message : 'Submission failed.', true);

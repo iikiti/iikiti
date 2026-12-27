@@ -1,0 +1,17 @@
+{% if render_cache is defined and render_cache is not null %}
+	{% do render_cache.markUncacheable('customer_portal') %}
+{% endif %}
+{% if editor_mode %}
+	<div class="iikiti-portal-card iikiti-portal-editor-preview">
+		<h2>{{ content.heading|default('Loyalty & Rewards') }}</h2>
+		<p>Customer points balance, VIP tier progress, expiring points, and ledger history preview.</p>
+	</div>
+{% else %}
+	{{ iikiti_fragment('iikiti-customer-portal.section', {
+		section: 'loyalty',
+		heading: content.heading|default('Loyalty & Rewards'),
+		ledgerLimit: content.ledgerLimit|default(20),
+		showTierBenefits: content.showTierBenefits|default(true),
+		allowBirthdayOptIn: content.allowBirthdayOptIn|default(true)
+	}, { delivery: 'server' }) }}
+{% endif %}

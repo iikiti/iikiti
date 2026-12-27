@@ -334,6 +334,118 @@
 			<p class="iikiti-portal-muted">Enter SKUs and quantities or upload a UTF-8 CSV file (max 512 KB, 500 rows) via <code>/api/ecommerce/v1/b2b/quick-order</code>.</p>
 		</div>
 
+	{% elseif section == 'loyalty' %}
+		<div class="iikiti-portal-loyalty" data-portal-loyalty>
+			<div class="iikiti-portal-row">
+				<strong>{{ data.balancePoints|default(0) }} {{ data.pointsName|default('Points') }}</strong>
+				{% if data.currentTier is not null %}
+					<span class="iikiti-portal-badge" data-loyalty-tier>{{ data.currentTier.name }}</span>
+				{% endif %}
+				{% if data.currencyValueMinor|default(0) > 0 %}
+					<span class="iikiti-portal-muted">≈ {{ data.currencyValueFormatted|default(data.baseCurrencyCode|default('USD') ~ ' ' ~ (data.currencyValueMinor / 100)|number_format(2)) }}</span>
+				{% endif %}
+			</div>
+
+			{% if data.redeemablePoints|default(0) != data.balancePoints|default(0) and data.balancePoints|default(0) > 0 %}
+				<p class="iikiti-portal-muted">{{ data.redeemablePoints }} {{ data.pointsName|default('Points') }} currently redeemable.</p>
+			{% endif %}
+
+			{% if data.balancePoints|default(0) < 0 %}
+				<p class="iikiti-portal-callout iikiti-portal-callout--warning" role="note">
+					Your balance is currently negative due to a prior order refund clawback. Future earned {{ data.pointsName|default('Points') }} will automatically settle this balance.
+				</p>
+			{% endif %}
+
+			{% if data.expiringSoonPoints|default(0) > 0 and data.earliestExpiresAt is not null %}
+				<p class="iikiti-portal-muted" data-loyalty-expiring-soon>
+					{{ data.expiringSoonPoints }} {{ data.pointsName|default('Points') }} expiring starting <time datetime="{{ data.earliestExpiresAt }}">{{ data.earliestExpiresAt|slice(0, 10) }}</time>.
+				</p>
+			{% endif %}
+
+			{% if data.nextTier is not null %}
+				{% set remainingToNext = max(0, (data.nextTier.thresholdValue|default(0)) - (data.qualifyingValue|default(0))) %}
+				<div class="iikiti-portal-tier-progress">
+					<p class="iikiti-portal-muted">Next tier: <strong>{{ data.nextTier.name }}</strong> ({{ data.progressPercent|default(0) }}% — {{ remainingToNext }} {{ data.tierBasis|default('points') == 'spend_minor' ? 'qualifying spend remaining' : (data.pointsName|default('Points') ~ ' remaining') }})</p>
+					<progress value="{{ data.progressPercent|default(0) }}" max="100" aria-label="Progress to {{ data.nextTier.name }}" aria-valuetext="{{ data.progressPercent|default(0) }}% toward {{ data.nextTier.name }}">{{ data.progressPercent|default(0) }}%</progress>
+				</div>
+			{% endif %}
+
+			{% if data.tierGraceUntil is not null %}
+				<p class="iikiti-portal-muted">Tier grace period ends <time datetime="{{ data.tierGraceUntil }}">{{ data.tierGraceUntil|slice(0, 10) }}</time>.</p>
+			{% endif %}
+
+			{% if params.showTierBenefits|default(true) and data.currentTier is not null and data.currentTier.benefits|default([])|length > 0 %}
+				<h3 class="iikiti-portal-subtitle">Your Tier Benefits</h3>
+				<ul class="iikiti-portal-list">
+					{% for benefit in data.currentTier.benefits %}
+						<li class="iikiti-portal-list__item">{{ benefit }}</li>
+					{% endfor %}
+				</ul>
+			{% endif %}
+
+			{% if params.allowBirthdayOptIn|default(true) and data.birthdayPoints|default(0) > 0 %}
+				{% set bdayLocked = data.isBirthdayLocked|default(false) %}
+				<form class="iikiti-portal-form" method="post" data-portal-form="save-loyalty-birthday">
+					<fieldset class="iikiti-portal-fieldset">
+						<legend class="iikiti-portal-subtitle">Birthday Bonus (+{{ data.birthdayPoints }} {{ data.pointsName|default('Points') }})</legend>
+						{% if bdayLocked and data.birthdayLockedUntil is not null %}
+							<p class="iikiti-portal-muted" data-loyalty-birthday-lock>
+								Birthday saved ({{ data.birthMonth }}/{{ data.birthDay }}). Can be updated again after <time datetime="{{ data.birthdayLockedUntil }}">{{ data.birthdayLockedUntil|slice(0, 10) }}</time>.
+							</p>
+						{% endif %}
+						<label class="iikiti-portal-field">
+							<span>Birth Month</span>
+							<select name="birthMonth" autocomplete="bday-month" required {% if bdayLocked %}disabled{% endif %}>
+								<option value="">Select month</option>
+								{% set months = ['January','February','March','April','May','June','July','August','September','October','November','December'] %}
+								{% for idx, label in months %}
+									<option value="{{ idx + 1 }}" {% if data.birthMonth == (idx + 1) %}selected{% endif %}>{{ label }}</option>
+								{% endfor %}
+							</select>
+						</label>
+						<label class="iikiti-portal-field">
+							<span>Birth Day (1–31)</span>
+							<input type="number" name="birthDay" inputmode="numeric" autocomplete="bday-day" min="1" max="31" required value="{{ data.birthDay ?? '' }}" {% if bdayLocked %}disabled{% endif %}>
+						</label>
+						<button type="submit" class="iikiti-portal-btn iikiti-portal-btn--secondary" {% if bdayLocked %}disabled{% endif %}>Save Birthday</button>
+					</fieldset>
+				</form>
+			{% endif %}
+
+			{% if data.tierHistory|default([])|length > 0 %}
+				<h3 class="iikiti-portal-subtitle">Tier History</h3>
+				<ul class="iikiti-portal-list" data-portal-loyalty-tier-history>
+					{% for th in data.tierHistory %}
+						<li class="iikiti-portal-list__item">
+							<div class="iikiti-portal-row">
+								<span>{{ th.fromTierName ?? 'None' }} → <strong>{{ th.toTierName ?? 'None' }}</strong></span>
+								<span class="iikiti-portal-badge">{{ th.reason|replace({'_': ' '})|title }}</span>
+								<time class="iikiti-portal-muted" datetime="{{ th.createdAt }}">{{ th.createdAt|slice(0, 10) }}</time>
+							</div>
+						</li>
+					{% endfor %}
+				</ul>
+			{% endif %}
+
+			<h3 class="iikiti-portal-subtitle">Points History</h3>
+			{% if data.ledger|default([])|length > 0 %}
+				<ul class="iikiti-portal-list" data-portal-loyalty-ledger>
+					{% for entry in data.ledger %}
+						<li class="iikiti-portal-list__item">
+							<div class="iikiti-portal-row">
+								<strong>{{ entry.deltaPoints > 0 ? '+' ~ entry.deltaPoints : entry.deltaPoints }}</strong>
+								<span class="iikiti-portal-badge">{{ entry.reason|replace({'_': ' '})|title }}</span>
+								<span>Balance: {{ entry.balanceAfterPoints }}</span>
+								<time class="iikiti-portal-muted" datetime="{{ entry.createdAt }}">{{ entry.createdAt|slice(0, 10) }}</time>
+							</div>
+						</li>
+					{% endfor %}
+				</ul>
+			{% else %}
+				<p class="iikiti-portal-empty">No loyalty activity yet.</p>
+			{% endif %}
+		</div>
+
 	{% elseif section == 'security' %}
 		<div class="iikiti-portal-security-grid">
 			{% if params.showPasskeys|default(true) and capabilities.mfaWebauthn %}

@@ -20,6 +20,7 @@ final readonly class CustomerPortalBlockTypeProvider implements BlockTypeInterfa
 	public const BLOCK_RETURNS = 'portal_returns';
 	public const BLOCK_SUBSCRIPTIONS = 'portal_subscriptions';
 	public const BLOCK_LICENSES = 'portal_licenses';
+	public const BLOCK_LOYALTY = 'portal_loyalty';
 	public const BLOCK_ADDRESSES = 'portal_addresses';
 	public const BLOCK_PROFILE = 'portal_profile';
 	public const BLOCK_SECURITY = 'portal_security';
@@ -37,6 +38,7 @@ final readonly class CustomerPortalBlockTypeProvider implements BlockTypeInterfa
 		self::BLOCK_RETURNS,
 		self::BLOCK_SUBSCRIPTIONS,
 		self::BLOCK_LICENSES,
+		self::BLOCK_LOYALTY,
 		self::BLOCK_ADDRESSES,
 		self::BLOCK_PROFILE,
 		self::BLOCK_SECURITY,
@@ -138,6 +140,23 @@ final readonly class CustomerPortalBlockTypeProvider implements BlockTypeInterfa
 					],
 					renderTemplate: '@CustomerPortal/blocks/portal_licenses.twig',
 					defaults: ['heading' => 'Software Licenses', 'allowReveal' => true, 'allowDeactivate' => true],
+					elementFields: $elementFields,
+					source: $source,
+					wrapperTag: 'section',
+				),
+				new BlockType(
+					type: self::BLOCK_LOYALTY,
+					label: 'Portal: Loyalty Points & VIP Tier',
+					category: 'portal',
+					acceptsChildren: false,
+					contentFields: [
+						['key' => 'heading', 'label' => 'Heading', 'type' => 'text', 'default' => 'Loyalty & Rewards'],
+						['key' => 'ledgerLimit', 'label' => 'Recent ledger entries', 'type' => 'number', 'default' => 20],
+						['key' => 'showTierBenefits', 'label' => 'Show VIP tier benefits', 'type' => 'checkbox', 'default' => true],
+						['key' => 'allowBirthdayOptIn', 'label' => 'Allow birthday bonus opt-in', 'type' => 'checkbox', 'default' => true],
+					],
+					renderTemplate: '@CustomerPortal/blocks/portal_loyalty.twig',
+					defaults: ['heading' => 'Loyalty & Rewards', 'ledgerLimit' => 20, 'showTierBenefits' => true, 'allowBirthdayOptIn' => true],
 					elementFields: $elementFields,
 					source: $source,
 					wrapperTag: 'section',

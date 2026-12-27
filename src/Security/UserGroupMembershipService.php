@@ -23,7 +23,8 @@ class UserGroupMembershipService implements ResetInterface
 	public const string SOURCE_SUBSCRIPTION_PREFIX = 'subscription:';
 	public const string SOURCE_ACCOUNT_TYPE_PREFIX = 'account_type:';
 	public const string SOURCE_B2B_PREFIX = 'b2b:';
-	private const string SOURCE_KEY_PATTERN = '/^(manual|sso:\d+|scim:\d+|subscription:\d+|account_type:\d+|b2b:\d+)$/';
+	public const string SOURCE_LOYALTY_PREFIX = 'loyalty:';
+	private const string SOURCE_KEY_PATTERN = '/^(manual|sso:\d+|scim:\d+|subscription:\d+|account_type:\d+|b2b:\d+|loyalty:\d+)$/';
 
 	/** @var array<int, list<int>> */
 	private array $userGroupsCache = [];
@@ -58,6 +59,11 @@ class UserGroupMembershipService implements ResetInterface
 	public static function b2bCompanySourceKey(int $companyId): string
 	{
 		return self::SOURCE_B2B_PREFIX.$companyId;
+	}
+
+	public static function loyaltySourceKey(int $siteId): string
+	{
+		return self::SOURCE_LOYALTY_PREFIX.$siteId;
 	}
 
 	public static function assertValidSourceKey(string $sourceKey): void
