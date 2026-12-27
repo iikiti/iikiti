@@ -35,6 +35,7 @@ use iikiti\CMS\Entity\Pipeline\PipelineBinding;
 use iikiti\CMS\Entity\Pipeline\PipelineRun;
 use iikiti\CMS\Entity\Pipeline\PipelineRunStep;
 use iikiti\CMS\Entity\Pipeline\PipelineVersion;
+use iikiti\CMS\Entity\Plugin\ExternalPluginSource;
 use iikiti\CMS\Entity\Plugin\PluginRecord;
 use iikiti\CMS\Entity\ReusableBlockUsage;
 use iikiti\CMS\Entity\Role;
@@ -86,6 +87,7 @@ final class CoreTableProvider implements TableProviderInterface
 
 			// Plugins & Messenger
 			new TableDefinition(name: 'plugin_registry', label: 'Plugin Registry', entityClass: PluginRecord::class),
+			new TableDefinition(name: 'external_plugin_sources', label: 'External Plugin Sources', entityClass: ExternalPluginSource::class, exportPolicy: TableExportPolicy::EXCLUDED),
 			new TableDefinition(name: 'messenger_messages', label: 'Messenger Messages', auditPolicy: TableAuditPolicy::DISABLED, autoQualifySchema: false),
 
 			// Notifications

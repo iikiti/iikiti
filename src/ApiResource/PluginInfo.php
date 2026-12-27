@@ -46,6 +46,7 @@ class PluginInfo
 	 * @param array<string,string>                                                                                           $npmRequire
 	 * @param list<string>                                                                                                   $secondaryCategories
 	 * @param list<array{plugin: string, pluginName: string, category: string, candidateRole: string, existingRole: string}> $categoryWarnings
+	 * @param array<string,mixed>|null                                                                                       $externalSource
 	 */
 	public function __construct(
 		public string $slug = '',
@@ -81,6 +82,9 @@ class PluginInfo
 		public string $primaryCategory = '',
 		public array $secondaryCategories = [],
 		public array $categoryWarnings = [],
+		public ?array $externalSource = null,
+		public bool $unmonitoredExternal = false,
+		public bool $externalSourcesEnabled = false,
 	) {
 	}
 }

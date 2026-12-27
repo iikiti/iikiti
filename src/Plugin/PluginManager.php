@@ -9,6 +9,7 @@ use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
+use iikiti\CMS\Entity\Plugin\ExternalPluginSource;
 use iikiti\CMS\Entity\Plugin\PluginRecord;
 use iikiti\CMS\ORM\QueryBuilder as OrmQueryBuilder;
 use iikiti\CMS\Plugin\Composer\PluginComposerManager;
@@ -20,6 +21,7 @@ use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
 use iikiti\CMS\Plugin\Exception\PluginPrimaryCategoryConflictException;
 use iikiti\CMS\Plugin\Exception\SecurityViolationException;
+use iikiti\CMS\Plugin\External\ExternalPluginCredentialStore;
 use iikiti\CMS\Plugin\Lifecycle\PluginLifecycleHandler;
 use iikiti\CMS\Plugin\Lifecycle\PluginPackageMutatedEvent;
 use iikiti\CMS\Plugin\Migration\PluginMigrationManager;
@@ -28,6 +30,7 @@ use iikiti\CMS\Plugin\Migration\PluginMigrationStatus;
 use iikiti\CMS\Plugin\Npm\PluginNpmManager;
 use iikiti\CMS\Plugin\Npm\PluginNpmSyncResult;
 use iikiti\CMS\Query\QueryBuilderFactory;
+use iikiti\CMS\Repository\Plugin\ExternalPluginSourceRepository;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Service\ResetInterface;
@@ -73,6 +76,10 @@ class PluginManager implements ResetInterface
 		private readonly ?PluginMigrationManager $migrationManager = null,
 		private readonly ?AuditRecorder $auditRecorder = null,
 		private readonly PluginCategoryMatcher $categoryMatcher = new PluginCategoryMatcher(),
+		#[Autowire('%iikiti.plugin.allow_external_sources%')]
+		private readonly bool $allowExternalSources = false,
+		private readonly ?ExternalPluginSourceRepository $externalSourceRepository = null,
+		private readonly ?ExternalPluginCredentialStore $externalCredentialStore = null,
 	) {
 	}
 
@@ -272,6 +279,41 @@ class PluginManager implements ResetInterface
 	}
 
 	/**
+	 * Extract and statically validate an untrusted external plugin package
+	 * without registering an autoloader or executing any plugin PHP code.
+	 *
+	 * @return array{0: string, 1: PluginManifest}
+	 */
+	public function extractAndValidatePackageStatically(PluginPackage $package): array
+	{
+		if (1 !== preg_match(PluginManifest::SLUG_PATTERN, $package->slug)) {
+			throw new SecurityViolationException(sprintf('Invalid plugin slug "%s".', $package->slug));
+		}
+		if (!is_file($package->filePath)) {
+			throw new PluginNotFoundException(sprintf('Plugin package file "%s" does not exist.', $package->filePath));
+		}
+
+		$this->ensureDirectory($this->loader->getCachePath());
+		$temp = $this->loader->getCachePath().'/extract-'.$package->slug.'-'.bin2hex(random_bytes(6));
+		$this->ensureDirectory($temp);
+
+		try {
+			$this->extractZip($package->filePath, $temp);
+
+			$manifest = PluginManifest::fromFile($temp.'/'.PluginManifest::FILENAME);
+			$this->validator->validateManifest($manifest, $package->source->isTrusted());
+			$this->validator->validateComposerRequire($manifest, $package->source);
+			$this->validator->validateNpmRequire($manifest, $package->source);
+			$this->validator->validateBundleClassStatically($manifest, $temp);
+		} catch (\Throwable $exception) {
+			$this->deleteDirectory($temp);
+			throw $exception;
+		}
+
+		return [$temp, $manifest];
+	}
+
+	/**
 	 * Install a package and optionally activate it, rolling back all changes
 	 * (files, symlink, site/app configs, newly executed migrations, and packages)
 	 * if any post-install step or the Symfony container rebuild fails.
@@ -451,6 +493,7 @@ class PluginManager implements ResetInterface
 					$this->assertCanActivateForSites($manifest, $sitesToCheck, $overrideConflicts, false);
 				}
 
+				$this->assertStateAllowed($manifest, $package);
 				$this->validateDependenciesFor($manifest, $package->slug);
 
 				$target = $this->loader->getInstalledPath().'/'.$manifest->slug;
@@ -892,7 +935,7 @@ class PluginManager implements ResetInterface
 				]);
 			}
 
-			$this->assertStateAllowed($manifest);
+			$this->assertStateAllowed($manifest, $package);
 			$this->validateDependenciesFor($manifest, $package->slug);
 			$this->assertCanActivateForSites($manifest, $activeSiteIds, $overrideConflicts, false);
 
@@ -1037,6 +1080,7 @@ class PluginManager implements ResetInterface
 			$this->syncPluginPackages();
 		}
 		$this->recordRemove($slug);
+		$this->cleanupExternalSource($slug);
 		$this->rebuilder->schedule();
 		$this->rebuilder->flush();
 		$this->lifecycle->packageMutated(new PluginPackageMutatedEvent($slug, 'remove', null, $target));
@@ -1564,7 +1608,19 @@ class PluginManager implements ResetInterface
 			$state = $package->state;
 		}
 
-		$this->validator->enforceState($state, $this->allowNonApproved, $this->environment);
+		$this->validator->enforceState($state, $this->allowNonApproved, $this->environment, $this->allowExternalSources);
+	}
+
+	private function cleanupExternalSource(string $slug): void
+	{
+		if (null !== $this->externalSourceRepository) {
+			$source = $this->externalSourceRepository->findBySlug($slug);
+			if ($source instanceof ExternalPluginSource) {
+				$this->entityManager->remove($source);
+				$this->entityManager->flush();
+			}
+		}
+		$this->externalCredentialStore?->delete($slug);
 	}
 
 	/**
@@ -1748,6 +1804,13 @@ class PluginManager implements ResetInterface
 		}
 
 		$totalBytes = 0;
+		$realTargetRoot = realpath($targetDir);
+		if (false === $realTargetRoot) {
+			$zip->close();
+
+			throw new PluginException(sprintf('Target extraction directory "%s" does not exist.', $targetDir));
+		}
+
 		for ($i = 0; $i < $zip->numFiles; ++$i) {
 			$name = $zip->getNameIndex($i);
 			if (false === $name) {
@@ -1755,7 +1818,7 @@ class PluginManager implements ResetInterface
 			}
 
 			$normalized = str_replace('\\', '/', $name);
-			if (str_contains($normalized, '..') || str_starts_with($normalized, '/') || 1 === preg_match('/^[A-Za-z]:/', $normalized)) {
+			if (str_contains($name, "\x00") || str_contains($normalized, '..') || str_starts_with($normalized, '/') || 1 === preg_match('/^[A-Za-z]:/', $normalized)) {
 				$zip->close();
 
 				throw new SecurityViolationException(sprintf('Plugin package contains an unsafe path "%s".', $name));
@@ -1769,20 +1832,56 @@ class PluginManager implements ResetInterface
 				throw new SecurityViolationException(sprintf('Plugin package contains a disallowed symlink entry "%s".', $name));
 			}
 
-			$stat = $zip->statIndex($i);
-			$entrySize = is_array($stat) ? $stat['size'] : 0;
-			if ($entrySize < 0 || ($totalBytes + $entrySize) > $maxUncompressedBytes) {
+			$destPath = $realTargetRoot.'/'.ltrim($normalized, '/');
+			if (str_ends_with($normalized, '/')) {
+				$this->ensureDirectory($destPath);
+				continue;
+			}
+
+			$this->ensureDirectory(dirname($destPath));
+			$stream = $zip->getStreamIndex($i);
+			if (false === $stream) {
 				$zip->close();
 
-				throw new SecurityViolationException('Plugin package exceeds maximum uncompressed size limit.');
+				throw new PluginException(sprintf('Could not read entry "%s" from plugin package "%s".', $name, $zipPath));
 			}
-			$totalBytes += $entrySize;
-		}
 
-		if (true !== $zip->extractTo($targetDir)) {
-			$zip->close();
+			$out = fopen($destPath, 'wb');
+			if (false === $out) {
+				fclose($stream);
+				$zip->close();
 
-			throw new PluginException(sprintf('Could not extract plugin package "%s".', $zipPath));
+				throw new PluginException(sprintf('Could not write entry "%s" while extracting plugin package.', $name));
+			}
+
+			try {
+				while (!feof($stream)) {
+					$chunk = fread($stream, 65536);
+					if (false === $chunk) {
+						throw new PluginException(sprintf('Could not read stream for entry "%s".', $name));
+					}
+					$chunkLen = strlen($chunk);
+					if ($chunkLen > 0) {
+						$totalBytes += $chunkLen;
+						if ($totalBytes > $maxUncompressedBytes) {
+							throw new SecurityViolationException('Plugin package exceeds maximum uncompressed size limit.');
+						}
+						if (false === fwrite($out, $chunk)) {
+							throw new PluginException(sprintf('Could not write extracted data for entry "%s".', $name));
+						}
+					}
+				}
+			} catch (\Throwable $exception) {
+				fclose($out);
+				fclose($stream);
+				$zip->close();
+				@unlink($destPath);
+
+				throw $exception;
+			}
+
+			fclose($out);
+			fclose($stream);
 		}
 
 		$zip->close();

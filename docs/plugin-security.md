@@ -105,6 +105,10 @@ Any plugin that sets non-necessary cookies, uses browser storage (`localStorage`
 
 Enforced by `NoUndeclaredPluginCookieRule` (PHPStan) and `tests/Consent/ConsentComplianceTest.php`.
 
+## External & Custom Plugins (Outside the Store)
+
+Operators can explicitly opt into installing unmonitored custom-built or third-party plugins via Git repositories or direct ZIP archive uploads by setting `PLUGIN_ALLOW_EXTERNAL_SOURCES=true`. External plugins are marked `PluginState::UnverifiedExternal`, never bypass reserved `iikiti\` namespace checks or archive safety checks, store private credentials encrypted via `SecretsApi`, and require Global Admin, Sudo Mode, `expectedChecksum` TOCTOU verification, and explicit acknowledgement of the unmonitored security warning on every install and update. See [`external-plugins.md`](external-plugins.md).
+
 ## Global-Admin Authorization & Download SSRF Protection
 
 - **Global-Admin Enforcement:** All `/api/admin/plugins/*` lifecycle operations (`install`, `update`, `remove`, `enable`, `disable`, `verify`, `preview`), `/api/admin/plugins/marketplace*`, and `/api/admin/plugins/migrate-configuration` require a **global administrator** (`SiteAccessPolicy::isGlobalAdmin()`, which inspects `getGlobalRoles()` only—site-scoped `ROLE_ADMIN` or `ROLE_SUPER_ADMIN` grants are rejected with HTTP `403`). Per-site `/api/admin/plugins/configure` requires `SiteAccessPolicy::canManageSite()` for the target `siteId`.

@@ -182,6 +182,45 @@ final class PluginCommandsApiTest extends TestCase
 		self::assertSame(0, $tester->execute(['slug' => 'acme-blog', '--force-conflicts' => true]));
 	}
 
+	public function testUpdateSkipsArchiveUploadAndUpToDateGitPlugins(): void
+	{
+		putenv('INTERNAL_API_TOKEN=v2_user-bound-admin-token');
+		$request = 0;
+		$api = $this->api(static function (string $method, string $url, array $options) use (&$request): MockResponse {
+			++$request;
+			if (1 === $request) {
+				return new MockResponse(json_encode(['hydra:member' => [
+					[
+						'slug' => 'custom-zip',
+						'version' => '1.0.0',
+						'unmonitoredExternal' => true,
+						'externalSource' => ['provider' => 'archive_upload'],
+					],
+					[
+						'slug' => 'custom-git',
+						'version' => '1.2.0',
+						'unmonitoredExternal' => true,
+						'externalSource' => ['provider' => 'git'],
+					],
+				]], JSON_THROW_ON_ERROR));
+			}
+
+			self::assertSame('POST', $method);
+			self::assertSame('https://api.example.test/api/admin/plugins/update', $url);
+			$body = self::decodeBody($options);
+			self::assertSame('custom-git', $body['slug']);
+			self::assertTrue($body['dryRun']);
+
+			return new MockResponse('{"success":true,"message":"Plugin \\"custom-git\\" is up to date.","result":{"updateAvailable":false}}');
+		});
+
+		$tester = new CommandTester(new UpdateCommand($api));
+		self::assertSame(0, $tester->execute([]));
+		self::assertStringContainsString('manual ZIP archive upload (skipped)', $tester->getDisplay());
+		self::assertStringContainsString('up to date', $tester->getDisplay());
+		self::assertSame(2, $request);
+	}
+
 	public function testConfigureForwardsOptionalSiteHostContext(): void
 	{
 		putenv('INTERNAL_API_TOKEN=v2_user-bound-admin-token');

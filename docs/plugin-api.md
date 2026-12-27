@@ -74,6 +74,12 @@ Admin-only (`ROLE_ADMIN`). All routes are under `/api/admin/plugins`.
 | POST | `/api/admin/plugins/verify` | Verify a plugin |
 | POST | `/api/admin/plugins/configure` | Read/update per-site plugin configuration |
 | POST | `/api/admin/plugins/migrate-configuration` | Migrate legacy site configuration keys |
+| POST | `/api/admin/plugins/external/upload` | Stage and preview a custom `.zip` plugin archive |
+| POST | `/api/admin/plugins/external/preview` | Preview an external Git repository or staged archive |
+| POST | `/api/admin/plugins/external/install` | Install an external plugin (requires `acknowledgeSecurityWarning: true`) |
+| GET/PUT | `/api/admin/plugins/external/{slug}` | Read/update external tracking settings and credentials |
+| POST | `/api/admin/plugins/external/{slug}/check-update` | Check a single external plugin for updates |
+| POST | `/api/admin/plugins/external/check-updates` | Check all tracked external plugins for updates |
 
 Command body:
 

@@ -6,15 +6,21 @@ namespace iikiti\CMS\State\Processor;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\ApiResource\PluginOperation;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Entity\Plugin\ExternalPluginSource;
 use iikiti\CMS\Plugin\Exception\PluginActionConflictException;
 use iikiti\CMS\Plugin\Exception\PluginContainerRebuildException;
 use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginNotFoundException;
 use iikiti\CMS\Plugin\Exception\PluginPrimaryCategoryConflictException;
+use iikiti\CMS\Plugin\Exception\PluginStateException;
 use iikiti\CMS\Plugin\Exception\SecurityViolationException;
+use iikiti\CMS\Plugin\External\ExternalPluginCredentialStore;
+use iikiti\CMS\Plugin\External\ExternalPluginSourceRegistry;
+use iikiti\CMS\Plugin\External\ExternalPluginWarning;
 use iikiti\CMS\Plugin\Marketplace\PluginInstallPreviewService;
 use iikiti\CMS\Plugin\PluginAutoloader;
 use iikiti\CMS\Plugin\PluginDownloader;
@@ -22,6 +28,7 @@ use iikiti\CMS\Plugin\PluginLoader;
 use iikiti\CMS\Plugin\PluginManager;
 use iikiti\CMS\Plugin\PluginPackage;
 use iikiti\CMS\Plugin\PluginValidator;
+use iikiti\CMS\Repository\Plugin\ExternalPluginSourceRepository;
 use iikiti\CMS\Security\SiteAccessPolicy;
 use iikiti\CMS\Security\SudoModeGuard;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -53,6 +60,12 @@ readonly class PluginProcessor implements ProcessorInterface
 		private ?PluginInstallPreviewService $previewService = null,
 		#[Autowire('%kernel.debug%')]
 		private bool $debug = false,
+		private ?ExternalPluginSourceRepository $externalSourceRepository = null,
+		private ?ExternalPluginSourceRegistry $externalProviderRegistry = null,
+		private ?ExternalPluginCredentialStore $externalCredentialStore = null,
+		private ?EntityManagerInterface $entityManager = null,
+		#[Autowire('%iikiti.plugin.allow_external_sources%')]
+		private bool $allowExternalSources = false,
 	) {
 	}
 
@@ -180,9 +193,25 @@ readonly class PluginProcessor implements ProcessorInterface
 
 	private function update(PluginOperation $operation): void
 	{
-		$this->pluginDownloader->resolveSource($operation->storeUrl);
 		$this->requireInstalled($operation->slug);
 		$current = $this->pluginManager->getInstalled()[$operation->slug]['manifest']->version;
+
+		$externalSource = $this->externalSourceRepository?->findBySlug($operation->slug);
+		if ($externalSource instanceof ExternalPluginSource && null !== $this->externalProviderRegistry && $this->externalProviderRegistry->has($externalSource->getProvider())) {
+			$provider = $this->externalProviderRegistry->get($externalSource->getProvider());
+			if (!$provider->supportsUpdateChecking()) {
+				$operation->success = true;
+				$operation->message = sprintf('Plugin "%s" is managed via manual ZIP archive upload. Upload a new archive to update it.', $operation->slug);
+
+				return;
+			}
+
+			$this->updateFromExternal($operation, $externalSource, $current);
+
+			return;
+		}
+
+		$this->pluginDownloader->resolveSource($operation->storeUrl);
 
 		$version = $operation->version;
 		if (null === $version) {
@@ -238,6 +267,136 @@ readonly class PluginProcessor implements ProcessorInterface
 		if ([] !== $categoryWarnings) {
 			$operation->message .= sprintf(' Warning: %d secondary category overlap(s) detected.', count($categoryWarnings));
 		}
+	}
+
+	private function updateFromExternal(PluginOperation $operation, ExternalPluginSource $externalSource, string $currentVersion): void
+	{
+		if (!$this->allowExternalSources) {
+			throw new PluginStateException('External/custom plugins are disabled. Set PLUGIN_ALLOW_EXTERNAL_SOURCES=true to enable them.');
+		}
+		if (null === $this->externalProviderRegistry) {
+			throw new PluginException('ExternalPluginSourceRegistry is not configured.');
+		}
+
+		$provider = $this->externalProviderRegistry->get($externalSource->getProvider());
+		$config = $provider->validateConfig([
+			'repoUrl' => $externalSource->getRepoUrl(),
+			'trackingMode' => $externalSource->getTrackingMode(),
+			'trackedRef' => $externalSource->getTrackedRef(),
+			'versionPolicy' => $externalSource->getVersionPolicy(),
+			'allowPrerelease' => $externalSource->isAllowPrerelease(),
+			'subpath' => $externalSource->getSubpath(),
+			'authType' => $externalSource->getAuthType(),
+			'sshKnownHosts' => $externalSource->getSshKnownHosts(),
+			'expectedSlug' => $operation->slug,
+		]);
+		$credentials = $this->externalCredentialStore?->get($operation->slug);
+
+		if ($operation->dryRun) {
+			$updateInfo = $provider->checkForUpdate($config, $currentVersion, $externalSource->getInstalledCommitSha(), $credentials);
+			if (null === $updateInfo || !$updateInfo->updateAvailable) {
+				$operation->success = true;
+				$operation->message = null !== $updateInfo?->blockedMajorVersion ?
+					sprintf('Plugin "%s" is up to date under policy "%s" (major version %s is available but excluded).', $operation->slug, $config->versionPolicy->value, $updateInfo->blockedMajorVersion) :
+					sprintf('Plugin "%s" is up to date.', $operation->slug);
+				$operation->result = ['blockedMajorVersion' => $updateInfo?->blockedMajorVersion];
+
+				return;
+			}
+
+			$operation->success = true;
+			$targetLabel = $updateInfo->availableVersion ?? $updateInfo->availableCommitSha ?? $updateInfo->availableRef ?? 'unknown';
+			$operation->message = sprintf('Update available: %s -> %s (%s).', $currentVersion, $targetLabel, $updateInfo->availableRef ?? '');
+			$operation->result = $updateInfo->toArray();
+
+			return;
+		}
+
+		if (null === $operation->version || '' === trim($operation->version)) {
+			$updateInfo = $provider->checkForUpdate($config, $currentVersion, $externalSource->getInstalledCommitSha(), $credentials);
+			if (null === $updateInfo || !$updateInfo->updateAvailable) {
+				$operation->success = true;
+				$operation->message = null !== $updateInfo?->blockedMajorVersion ?
+					sprintf('Plugin "%s" is up to date under policy "%s" (major version %s is available but excluded).', $operation->slug, $config->versionPolicy->value, $updateInfo->blockedMajorVersion) :
+					sprintf('Plugin "%s" is up to date.', $operation->slug);
+				$operation->result = ['blockedMajorVersion' => $updateInfo?->blockedMajorVersion];
+
+				return;
+			}
+		}
+
+		if (!$operation->acknowledgeSecurityWarning) {
+			throw new PluginException('You must explicitly acknowledge the unmonitored external plugin security warning (acknowledgeSecurityWarning: true).');
+		}
+		if (null === $operation->expectedChecksum || '' === trim($operation->expectedChecksum)) {
+			throw new SecurityViolationException('A previewed package SHA-256 expectedChecksum is required to update an external plugin.');
+		}
+
+		$target = $provider->resolveTarget($config, $currentVersion, $externalSource->getInstalledCommitSha(), $operation->version, $credentials);
+		$package = $provider->fetchPackage($config, $target, $credentials);
+		try {
+			$this->assertExpectedChecksum($package, $operation->expectedChecksum);
+			$now = new \DateTimeImmutable();
+			$extMeta = ($package->externalMetadata ?? []) + [
+				'warningAcknowledgedAt' => $now->format(\DateTimeInterface::ATOM),
+				'warningVersion' => ExternalPluginWarning::WARNING_VERSION,
+			];
+			$enriched = new PluginPackage(
+				slug: $package->slug,
+				version: $package->version,
+				filePath: $package->filePath,
+				source: $package->source,
+				state: $package->state,
+				checksum: $package->checksum,
+				signature: $package->signature,
+				signedBy: $package->signedBy,
+				externalMetadata: $extMeta,
+			);
+			$manifest = $this->pluginManager->updatePackage($enriched, $operation->forceConflicts);
+
+			$user = $this->security?->getUser();
+			$externalSource->setInstalledRef($extMeta['installedRef'] ?? $target->ref);
+			$externalSource->setInstalledCommitSha($extMeta['installedCommitSha'] ?? $target->commitSha);
+			$externalSource->clearAvailableUpdate();
+			$externalSource->acknowledgeWarning(ExternalPluginWarning::WARNING_VERSION, $user instanceof User ? $user->getId() : null);
+			$learnedHosts = $extMeta['learnedSshKnownHosts'] ?? $target->learnedSshKnownHosts;
+			if (null !== $learnedHosts && (null === $externalSource->getSshKnownHosts() || '' === trim($externalSource->getSshKnownHosts()))) {
+				$externalSource->setSshKnownHosts($learnedHosts);
+			}
+			$this->entityManager?->flush();
+
+			$this->auditRecorder->record(
+				summary: sprintf('Updated external plugin "%s" from %s to %s', $manifest->slug, $currentVersion, $manifest->version),
+				action: 'external_plugin_updated',
+				objectType: 'plugin',
+				details: [
+					'slug' => $manifest->slug,
+					'fromVersion' => $currentVersion,
+					'toVersion' => $manifest->version,
+					'provider' => $externalSource->getProvider(),
+					'repoUrl' => $externalSource->getRepoUrl(),
+					'resolvedRef' => $externalSource->getInstalledRef(),
+					'resolvedCommitSha' => $externalSource->getInstalledCommitSha(),
+					'warningVersion' => ExternalPluginWarning::WARNING_VERSION,
+					'warningAcknowledged' => true,
+				],
+			);
+		} finally {
+			if (is_file($package->filePath)) {
+				@unlink($package->filePath);
+			}
+		}
+
+		$categoryWarnings = $this->pluginManager->getSecondaryCategoryWarnings($manifest);
+		$operation->success = true;
+		$operation->message = sprintf('Updated external plugin to %s.', $manifest->version);
+		$operation->result = [
+			'slug' => $manifest->slug,
+			'version' => $manifest->version,
+			'installedRef' => $externalSource->getInstalledRef(),
+			'installedCommitSha' => $externalSource->getInstalledCommitSha(),
+			'categoryWarnings' => $categoryWarnings,
+		];
 	}
 
 	private function remove(PluginOperation $operation): void
@@ -318,6 +477,10 @@ readonly class PluginProcessor implements ProcessorInterface
 	private function assertExpectedChecksum(PluginPackage $package, ?string $expectedChecksum): void
 	{
 		if (null === $expectedChecksum || '' === trim($expectedChecksum)) {
+			if ($package->source->isExternal()) {
+				throw new SecurityViolationException('A previewed package SHA-256 expectedChecksum is required for external plugins.');
+			}
+
 			return;
 		}
 		$actualHash = hash_file('sha256', $package->filePath);

@@ -78,6 +78,15 @@ final class CorePipelineTriggerProvider implements PipelineTriggerProviderInterf
 				],
 			),
 			new PipelineTriggerDescriptor(
+				key: 'core.plugin.external_update_available',
+				label: 'External Plugin Update Available',
+				group: 'Plugins',
+				executionModes: [PipelineExecutionMode::ASYNC],
+				outputSockets: [
+					new PipelineSocketDefinition('record', 'Update Details', 'output', 'core.record', maxConnections: null),
+				],
+			),
+			new PipelineTriggerDescriptor(
 				key: 'core.workflow.transitioned',
 				label: 'Workflow Transitioned',
 				group: 'Editorial & Workflows',

@@ -155,6 +155,158 @@ class PluginValidator
 	}
 
 	/**
+	 * Validate a plugin bundle class statically using {@see \PhpToken::tokenize()}
+	 * without registering an autoloader or executing any untrusted PHP code.
+	 *
+	 * Used during external plugin previews before the administrator has
+	 * acknowledged the unmonitored plugin security warning.
+	 *
+	 * @throws InvalidManifestException
+	 * @throws NamespaceViolationException
+	 * @throws SecurityViolationException
+	 */
+	public function validateBundleClassStatically(PluginManifest $manifest, string $pluginPath): void
+	{
+		$class = ltrim($manifest->bundleClass, '\\');
+		$namespace = trim($manifest->namespace, '\\');
+		if (!str_starts_with($class, $namespace.'\\')) {
+			throw new NamespaceViolationException(sprintf('Bundle class "%s" does not live inside the declared namespace "%s".', $class, $manifest->namespace));
+		}
+
+		$relativeClass = substr($class, strlen($namespace) + 1);
+		$candidateFile = rtrim($pluginPath, '/\\').'/src/'.str_replace('\\', '/', $relativeClass).'.php';
+		if (!is_file($candidateFile)) {
+			throw new InvalidManifestException(sprintf('Plugin "%s" declares bundle class "%s" but "%s" does not exist.', $manifest->slug, $class, 'src/'.str_replace('\\', '/', $relativeClass).'.php'));
+		}
+
+		$realFile = realpath($candidateFile);
+		$realRoot = realpath($pluginPath);
+		if (false === $realFile || false === $realRoot || !str_starts_with($realFile, $realRoot.DIRECTORY_SEPARATOR)) {
+			throw new SecurityViolationException(sprintf('Bundle class "%s" resolves outside the plugin directory.', $class));
+		}
+
+		$source = file_get_contents($realFile);
+		if (false === $source) {
+			throw new InvalidManifestException(sprintf('Could not read bundle class file for "%s".', $class));
+		}
+
+		$tokens = \PhpToken::tokenize($source);
+		$count = count($tokens);
+		$declaredNamespace = '';
+		$imports = [];
+		$foundClass = null;
+		$extendsName = null;
+
+		for ($i = 0; $i < $count; ++$i) {
+			$token = $tokens[$i];
+			if ($token->is(T_NAMESPACE)) {
+				$ns = $this->readQualifiedName($tokens, $i + 1);
+				$declaredNamespace = trim($ns, '\\');
+				continue;
+			}
+			if ($token->is(T_USE)) {
+				$fqcn = '';
+				$alias = null;
+				$j = $i + 1;
+				while ($j < $count && $tokens[$j]->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT])) {
+					++$j;
+				}
+				if ($j < $count && $tokens[$j]->is([T_FUNCTION, T_CONST])) {
+					continue;
+				}
+				$fqcn = ltrim($this->readQualifiedName($tokens, $j), '\\');
+				while ($j < $count && ';' !== $tokens[$j]->text && ',' !== $tokens[$j]->text) {
+					if ($tokens[$j]->is(T_AS)) {
+						++$j;
+						while ($j < $count && $tokens[$j]->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT])) {
+							++$j;
+						}
+						if ($j < $count && $tokens[$j]->is(T_STRING)) {
+							$alias = $tokens[$j]->text;
+						}
+					}
+					++$j;
+				}
+				if ('' !== $fqcn) {
+					$short = $alias ?? (false !== ($pos = strrpos($fqcn, '\\')) ? substr($fqcn, $pos + 1) : $fqcn);
+					$imports[$short] = $fqcn;
+				}
+				continue;
+			}
+			if ($token->is(T_CLASS)) {
+				$prev = $i - 1;
+				while ($prev >= 0 && $tokens[$prev]->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT])) {
+					--$prev;
+				}
+				if ($prev >= 0 && ($tokens[$prev]->is(T_DOUBLE_COLON) || $tokens[$prev]->is(T_NEW))) {
+					continue;
+				}
+				$j = $i + 1;
+				while ($j < $count && $tokens[$j]->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT])) {
+					++$j;
+				}
+				if ($j < $count && $tokens[$j]->is(T_STRING)) {
+					$foundClass = $tokens[$j]->text;
+					$k = $j + 1;
+					while ($k < $count && '{' !== $tokens[$k]->text) {
+						if ($tokens[$k]->is(T_EXTENDS)) {
+							$extendsName = $this->readQualifiedName($tokens, $k + 1);
+							break;
+						}
+						++$k;
+					}
+					break;
+				}
+			}
+		}
+
+		$shortClass = false !== ($pos = strrpos($class, '\\')) ? substr($class, $pos + 1) : $class;
+		$expectedNamespace = false !== ($pos = strrpos($class, '\\')) ? substr($class, 0, $pos) : '';
+		if ($declaredNamespace !== $expectedNamespace || $foundClass !== $shortClass) {
+			throw new InvalidManifestException(sprintf('Bundle file for "%s" does not declare class "%s" in namespace "%s".', $manifest->slug, $shortClass, $expectedNamespace));
+		}
+		if (null === $extendsName || '' === $extendsName) {
+			throw new InvalidManifestException(sprintf('Bundle class "%s" must extend "%s".', $class, PluginBundle::class));
+		}
+
+		if (str_starts_with($extendsName, '\\')) {
+			$resolvedParent = ltrim($extendsName, '\\');
+		} elseif (isset($imports[$extendsName])) {
+			$resolvedParent = $imports[$extendsName];
+		} elseif (str_contains($extendsName, '\\')) {
+			$firstSeg = substr($extendsName, 0, (int) strpos($extendsName, '\\'));
+			$resolvedParent = isset($imports[$firstSeg]) ?
+				$imports[$firstSeg].substr($extendsName, strlen($firstSeg)) :
+				('' !== $declaredNamespace ? $declaredNamespace.'\\' : '').$extendsName;
+		} else {
+			$resolvedParent = ('' !== $declaredNamespace ? $declaredNamespace.'\\' : '').$extendsName;
+		}
+
+		if (PluginBundle::class !== $resolvedParent) {
+			throw new InvalidManifestException(sprintf('Bundle class "%s" must directly extend "%s" (found "%s").', $class, PluginBundle::class, $resolvedParent));
+		}
+	}
+
+	/**
+	 * @param array<int, \PhpToken> $tokens
+	 */
+	private function readQualifiedName(array $tokens, int $start): string
+	{
+		$count = count($tokens);
+		$i = $start;
+		while ($i < $count && $tokens[$i]->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT])) {
+			++$i;
+		}
+		$name = '';
+		while ($i < $count && $tokens[$i]->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NS_SEPARATOR])) {
+			$name .= $tokens[$i]->text;
+			++$i;
+		}
+
+		return $name;
+	}
+
+	/**
 	 * Validate that the declared bundle class exists, extends the plugin base
 	 * class, and lives inside the declared namespace.
 	 *
@@ -221,6 +373,7 @@ class PluginValidator
 	 * Enforce a plugin's review state for the current environment.
 	 *
 	 * Published plugins are always allowed. Rejected plugins are never allowed.
+	 * Unverified external plugins require explicit `PLUGIN_ALLOW_EXTERNAL_SOURCES=true`.
 	 * Any other state requires the explicit `PLUGIN_ALLOW_NON_APPROVED` opt-in and
 	 * is still refused on production.
 	 *
@@ -230,6 +383,7 @@ class PluginValidator
 		PluginState $state,
 		bool $allowNonApproved,
 		string $environment,
+		bool $allowExternalSources = false,
 	): void {
 		if ($state->isApproved()) {
 			return;
@@ -237,6 +391,14 @@ class PluginValidator
 
 		if ($state->isPermanentlyBlocked()) {
 			throw new PluginStateException('Plugin has been rejected by the store and cannot be installed.');
+		}
+
+		if (PluginState::UnverifiedExternal === $state) {
+			if (!$allowExternalSources) {
+				throw new PluginStateException('External/custom plugins are disabled. Set PLUGIN_ALLOW_EXTERNAL_SOURCES=true to enable them.');
+			}
+
+			return;
 		}
 
 		if (!$allowNonApproved) {

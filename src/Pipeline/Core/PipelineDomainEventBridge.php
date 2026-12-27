@@ -9,6 +9,7 @@ use iikiti\CMS\Event\DigitalAssetEvents;
 use iikiti\CMS\Event\PagePathsChangedEvent;
 use iikiti\CMS\Event\UserDeactivatedEvent;
 use iikiti\CMS\Pipeline\Runtime\AsyncPipelineDispatcher;
+use iikiti\CMS\Plugin\External\Batch\ExternalPluginUpdateAvailableEvent;
 use iikiti\CMS\Registry\SiteRegistry;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -26,6 +27,7 @@ final readonly class PipelineDomainEventBridge implements EventSubscriberInterfa
 			PagePathsChangedEvent::class => 'onPagePathsChanged',
 			DigitalAssetEvents::CREATED => 'onAssetUploaded',
 			DigitalAssetEvents::PROCESSING_COMPLETED => 'onAssetProcessed',
+			ExternalPluginUpdateAvailableEvent::class => 'onExternalPluginUpdateAvailable',
 		];
 	}
 
@@ -57,6 +59,21 @@ final readonly class PipelineDomainEventBridge implements EventSubscriberInterfa
 		$siteId = SiteRegistry::hasCurrent() ? (int) SiteRegistry::getCurrent()->getId() : 0;
 		$this->dispatcher->dispatch($siteId, 'core.asset.processed', [
 			'asset' => ['id' => $event->getAsset()->getId()],
+		]);
+	}
+
+	public function onExternalPluginUpdateAvailable(ExternalPluginUpdateAvailableEvent $event): void
+	{
+		$this->dispatcher->dispatch(0, 'core.plugin.external_update_available', [
+			'record' => [
+				'slug' => $event->slug,
+				'currentVersion' => $event->currentVersion,
+				'availableVersion' => $event->availableVersion,
+				'availableRef' => $event->availableRef,
+				'provider' => $event->provider,
+				'repoUrl' => $event->repoUrl,
+				'blockedMajorVersion' => $event->blockedMajorVersion,
+			],
 		]);
 	}
 }

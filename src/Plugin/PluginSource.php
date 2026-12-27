@@ -25,8 +25,19 @@ enum PluginSource: string
 	/** Copied into place manually (e.g. by a developer). */
 	case Manual = 'manual';
 
+	/** Installed from an external Git repository (unmonitored by iikiti). */
+	case ExternalGit = 'external_git';
+
+	/** Uploaded directly as a custom ZIP archive (unmonitored by iikiti). */
+	case ExternalArchive = 'external_archive';
+
 	public function isTrusted(): bool
 	{
 		return self::IikitiStore === $this;
+	}
+
+	public function isExternal(): bool
+	{
+		return in_array($this, [self::ExternalGit, self::ExternalArchive], true);
 	}
 }

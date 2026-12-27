@@ -83,6 +83,7 @@ class PluginOperation
 		public bool $forceConflicts = false,
 		public bool $purgeData = false,
 		public ?string $expectedChecksum = null,
+		public bool $acknowledgeSecurityWarning = false,
 		public string $mode = 'install',
 		public bool $success = false,
 		public ?string $message = null,

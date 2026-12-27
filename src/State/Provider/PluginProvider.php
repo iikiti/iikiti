@@ -7,13 +7,17 @@ namespace iikiti\CMS\State\Provider;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use iikiti\CMS\ApiResource\PluginInfo;
+use iikiti\CMS\Entity\Plugin\ExternalPluginSource;
+use iikiti\CMS\Plugin\External\ExternalPluginCredentialStore;
 use iikiti\CMS\Plugin\PluginCategoryMatcher;
 use iikiti\CMS\Plugin\PluginCategoryOverlap;
 use iikiti\CMS\Plugin\PluginInstallInfo;
 use iikiti\CMS\Plugin\PluginManager;
 use iikiti\CMS\Plugin\PluginManifest;
 use iikiti\CMS\Plugin\PluginRegistry;
+use iikiti\CMS\Repository\Plugin\ExternalPluginSourceRepository;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -28,6 +32,10 @@ readonly class PluginProvider implements ProviderInterface
 		private PluginManager $pluginManager,
 		private PluginRegistry $pluginRegistry,
 		private PluginCategoryMatcher $categoryMatcher = new PluginCategoryMatcher(),
+		private ?ExternalPluginSourceRepository $externalSourceRepository = null,
+		private ?ExternalPluginCredentialStore $externalCredentialStore = null,
+		#[Autowire('%iikiti.plugin.allow_external_sources%')]
+		private bool $allowExternalSources = false,
 	) {
 	}
 
@@ -46,15 +54,18 @@ readonly class PluginProvider implements ProviderInterface
 				throw new NotFoundHttpException(sprintf('Plugin "%s" is not installed.', $slug));
 			}
 
-			return $this->toPluginInfo($installed[$slug], $this->pluginManager->getActiveSiteIdsByPlugin([$slug])[$slug] ?? [], $installedManifests);
+			$externalSource = $this->externalSourceRepository?->findBySlug($slug);
+
+			return $this->toPluginInfo($installed[$slug], $this->pluginManager->getActiveSiteIdsByPlugin([$slug])[$slug] ?? [], $installedManifests, $externalSource);
 		}
 
 		// Single pass over all sites, then reuse the map for every plugin.
 		$activeByPlugin = $this->pluginManager->getActiveSiteIdsByPlugin();
+		$externalBySlug = $this->externalSourceRepository?->findAllIndexedBySlug() ?? [];
 
 		$plugins = [];
 		foreach ($installed as $slug => $plugin) {
-			$plugins[] = $this->toPluginInfo($plugin, $activeByPlugin[$slug] ?? [], $installedManifests);
+			$plugins[] = $this->toPluginInfo($plugin, $activeByPlugin[$slug] ?? [], $installedManifests, $externalBySlug[$slug] ?? null);
 		}
 
 		return $plugins;
@@ -65,7 +76,7 @@ readonly class PluginProvider implements ProviderInterface
 	 * @param list<string>                                                                                   $activeSiteIds
 	 * @param array<string, PluginManifest>                                                                  $installedManifests
 	 */
-	private function toPluginInfo(array $plugin, array $activeSiteIds, array $installedManifests): PluginInfo
+	private function toPluginInfo(array $plugin, array $activeSiteIds, array $installedManifests, ?ExternalPluginSource $externalSource = null): PluginInfo
 	{
 		$manifest = $plugin['manifest'];
 		$installInfo = $plugin['installInfo'];
@@ -109,6 +120,11 @@ readonly class PluginProvider implements ProviderInterface
 			primaryCategory: $manifest->primaryCategory,
 			secondaryCategories: $manifest->secondaryCategories,
 			categoryWarnings: $categoryWarnings,
+			externalSource: null !== $externalSource ?
+				$externalSource->toArray('none' !== $externalSource->getAuthType() && ($this->externalCredentialStore?->has($manifest->slug) ?? false)) :
+				null,
+			unmonitoredExternal: ($installInfo?->source->isExternal() ?? false) || null !== $externalSource,
+			externalSourcesEnabled: $this->allowExternalSources,
 		);
 	}
 }

@@ -9,6 +9,9 @@ namespace iikiti\CMS\Plugin;
  */
 final readonly class PluginPackage
 {
+	/**
+	 * @param array<string,mixed>|null $externalMetadata non-secret external source tracking metadata
+	 */
 	public function __construct(
 		public string $slug,
 		public string $version,
@@ -18,6 +21,7 @@ final readonly class PluginPackage
 		public ?string $checksum = null,
 		public ?string $signature = null,
 		public ?string $signedBy = null,
+		public ?array $externalMetadata = null,
 	) {
 	}
 
@@ -26,7 +30,7 @@ final readonly class PluginPackage
 	 */
 	public function toInstallInfoArray(?string $installedAt = null): array
 	{
-		return [
+		$data = [
 			'slug' => $this->slug,
 			'version' => $this->version,
 			'source' => $this->source->value,
@@ -36,5 +40,10 @@ final readonly class PluginPackage
 			'state' => $this->state->value,
 			'installed_at' => $installedAt ?? new \DateTimeImmutable()->format(\DateTimeInterface::ATOM),
 		];
+		if (null !== $this->externalMetadata) {
+			$data['external_metadata'] = $this->externalMetadata;
+		}
+
+		return $data;
 	}
 }

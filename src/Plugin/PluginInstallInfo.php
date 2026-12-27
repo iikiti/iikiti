@@ -16,6 +16,9 @@ final readonly class PluginInstallInfo
 {
 	public const FILENAME = '.iikiti-install.json';
 
+	/**
+	 * @param array<string,mixed>|null $externalMetadata non-secret external source tracking metadata
+	 */
 	public function __construct(
 		public string $slug,
 		public string $version,
@@ -25,6 +28,7 @@ final readonly class PluginInstallInfo
 		public ?string $signedBy = null,
 		public PluginState $state = PluginState::PendingReview,
 		public ?string $installedAt = null,
+		public ?array $externalMetadata = null,
 	) {
 	}
 
@@ -60,6 +64,7 @@ final readonly class PluginInstallInfo
 			signedBy: isset($data['signed_by']) ? (string) $data['signed_by'] : null,
 			state: PluginState::fromStore(isset($data['state']) ? (string) $data['state'] : null),
 			installedAt: isset($data['installed_at']) ? (string) $data['installed_at'] : null,
+			externalMetadata: is_array($data['external_metadata'] ?? null) ? $data['external_metadata'] : null,
 		);
 	}
 
@@ -92,7 +97,7 @@ final readonly class PluginInstallInfo
 	 */
 	public function toArray(): array
 	{
-		return [
+		$data = [
 			'slug' => $this->slug,
 			'version' => $this->version,
 			'source' => $this->source->value,
@@ -102,6 +107,11 @@ final readonly class PluginInstallInfo
 			'state' => $this->state->value,
 			'installed_at' => $this->installedAt,
 		];
+		if (null !== $this->externalMetadata) {
+			$data['external_metadata'] = $this->externalMetadata;
+		}
+
+		return $data;
 	}
 
 	/**

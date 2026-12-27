@@ -28,6 +28,9 @@ enum PluginState: string
 	/** Review failed or plugin denied. */
 	case Rejected = 'rejected';
 
+	/** Installed from an external source outside the store (not reviewed or monitored by iikiti). */
+	case UnverifiedExternal = 'unverified_external';
+
 	/**
 	 * Whether the plugin may be installed without an explicit override.
 	 */

@@ -35,3 +35,19 @@ parameters:
     # that clear the cache themselves can disable this via PLUGIN_AUTO_REBUILD.
     iikiti.plugin.auto_rebuild_fallback: 'true'
     iikiti.plugin.auto_rebuild: '%env(bool:default:iikiti.plugin.auto_rebuild_fallback:PLUGIN_AUTO_REBUILD)%'
+
+    # Allow installing/updating custom or third-party plugins outside the store
+    # (Git repositories or direct ZIP uploads). Fail closed by default.
+    iikiti.plugin.allow_external_sources_fallback: 'false'
+    iikiti.plugin.allow_external_sources: '%env(bool:default:iikiti.plugin.allow_external_sources_fallback:PLUGIN_ALLOW_EXTERNAL_SOURCES)%'
+
+    # Optional CSV allow-list of hostnames permitted for external Git remotes
+    # and release API requests. Empty allows any public non-private-network host.
+    iikiti.plugin.allowed_git_hosts_fallback: ''
+    iikiti.plugin.allowed_git_hosts: '%env(csv:default:iikiti.plugin.allowed_git_hosts_fallback:PLUGIN_ALLOWED_GIT_HOSTS)%'
+
+    # Timeout (seconds) for external Git operations and release API requests.
+    iikiti.plugin.git_timeout: 60
+
+    # Maximum upload size (bytes) for direct ZIP archive plugin uploads (50 MiB).
+    iikiti.plugin.max_upload_bytes: 52428800
