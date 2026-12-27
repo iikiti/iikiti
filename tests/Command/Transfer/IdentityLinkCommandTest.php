@@ -116,11 +116,14 @@ final class IdentityLinkCommandTest extends TestCase
 				return '01950000-0000-7000-8000-000000000001';
 			},
 		);
-		$connection->method('executeQuery')->with(
-			self::stringContains('WHERE uuid IN (?)'),
-			[[$targetUuid]],
-			[ArrayParameterType::STRING],
-		)->willReturn($uuidCheckResult);
+		$connection->expects(self::once())->
+			method('executeQuery')->
+			with(
+				self::stringContains('WHERE uuid IN (?)'),
+				[[$targetUuid]],
+				[ArrayParameterType::STRING],
+			)->
+			willReturn($uuidCheckResult);
 		$connection->expects(self::never())->method('beginTransaction');
 
 		$tableNames = new DatabaseTableNameResolver($connection, 'public');
