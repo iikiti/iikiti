@@ -288,10 +288,10 @@
 			"SLOW_TEST_GUARD=fail XDEBUG_MODE=off php -d opcache.enable_cli=1 vendor/bin/phpunit --fail-on-phpunit-warning"
 		],
 		"test:db:migrate": [
-			"APP_ENV=test php bin/console doctrine:migrations:migrate --no-interaction"
+			"APP_ENV=test php -d memory_limit=512M bin/console doctrine:migrations:migrate --no-interaction"
 		],
 		"test:db:check": [
-			"APP_ENV=test php bin/console doctrine:migrations:up-to-date"
+			"APP_ENV=test php -d memory_limit=512M bin/console doctrine:migrations:up-to-date"
 		],
 		"test:db:reset": [
 			"Composer\\Config::disableProcessTimeout",
@@ -355,10 +355,10 @@
 			"php-cs-fixer fix"
 		],
 		"db:migrate": [
-			"php -d memory_limit=512M bin/console doctrine:migrations:execute"
+			"php -d memory_limit=512M bin/console doctrine:migrations:migrate --no-interaction"
 		],
 		"db:migrate:test": [
-			"php -d memory_limit=512M bin/console doctrine:migrations:execute --env=test"
+			"APP_ENV=test php -d memory_limit=512M bin/console doctrine:migrations:migrate --no-interaction"
 		]
     },
     "conflict": {

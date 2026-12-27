@@ -146,4 +146,23 @@ final class ObjectLookupViewBuilderTest extends TestCase
 		self::assertStringNotContainsString('"uuid"', $statements[5]);
 		self::assertStringNotContainsString('"uuid"', $statements[6]);
 	}
+
+	public function testAutoDetectsMissingUuidColumnOnOlderSchema(): void
+	{
+		$connection = self::createStub(Connection::class);
+		$connection->method('quoteSingleIdentifier')->willReturnCallback(
+			static fn (string $identifier): string => '"'.str_replace('"', '""', $identifier).'"',
+		);
+		$connection->method('quote')->willReturnCallback(
+			static fn (string $value): string => "'".str_replace("'", "''", $value)."'",
+		);
+		$connection->method('fetchFirstColumn')->willReturn(['id', 'site_id', 'created_date', 'token', 'slug']);
+
+		$builder = new ObjectLookupViewBuilder();
+		$statements = $builder->buildRefreshSql($connection, 'cms_prod', ['id', 'site_id', 'created_date', 'type']);
+
+		self::assertStringNotContainsString('"uuid"', $statements[4]);
+		self::assertStringNotContainsString('"uuid"', $statements[5]);
+		self::assertStringNotContainsString('"uuid"', $statements[6]);
+	}
 }

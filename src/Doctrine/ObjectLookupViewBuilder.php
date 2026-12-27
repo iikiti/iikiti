@@ -40,9 +40,9 @@ final class ObjectLookupViewBuilder
 	 * `iikiti_object_lookup_insert`, `iikiti_object_lookup_update`, and
 	 * `iikiti_object_lookup_delete` trigger functions and triggers.
 	 *
-	 * @param list<string> $objectColumns
-	 * @param list<string> $identityColumns
-	 * @param list<string> $identityOnlyColumns
+	 * @param list<string>      $objectColumns
+	 * @param list<string>      $identityColumns
+	 * @param list<string>|null $identityOnlyColumns
 	 *
 	 * @return list<string>
 	 */
@@ -51,9 +51,10 @@ final class ObjectLookupViewBuilder
 		string $schemaName,
 		array $objectColumns,
 		array $identityColumns = self::IDENTITY_COLUMNS,
-		array $identityOnlyColumns = self::IDENTITY_ONLY_COLUMNS,
+		?array $identityOnlyColumns = null,
 	): array {
 		$this->assertValidIdentifier($schemaName, 'schema');
+		$resolvedIdentityOnly = $identityOnlyColumns ?? $this->resolveExistingIdentityOnlyColumns($connection, $schemaName);
 		$lookup = $this->qualifiedName($connection, $schemaName, 'object_lookup');
 
 		return [
@@ -61,7 +62,7 @@ final class ObjectLookupViewBuilder
 			sprintf('DROP TRIGGER IF EXISTS object_lookup_update ON %s', $lookup),
 			sprintf('DROP TRIGGER IF EXISTS object_lookup_delete ON %s', $lookup),
 			sprintf('DROP VIEW IF EXISTS %s', $lookup),
-			...$this->buildCreateSql($connection, $schemaName, $objectColumns, $identityColumns, replaceFunctions: true, identityOnlyColumns: $identityOnlyColumns),
+			...$this->buildCreateSql($connection, $schemaName, $objectColumns, $identityColumns, replaceFunctions: true, identityOnlyColumns: $resolvedIdentityOnly),
 		];
 	}
 
@@ -205,7 +206,7 @@ final class ObjectLookupViewBuilder
 	 *
 	 * @param list<string>|null $objectColumns
 	 * @param list<string>      $identityColumns
-	 * @param list<string>      $identityOnlyColumns
+	 * @param list<string>|null $identityOnlyColumns
 	 *
 	 * @return list<string>
 	 */
@@ -214,12 +215,39 @@ final class ObjectLookupViewBuilder
 		?string $schemaName = null,
 		?array $objectColumns = null,
 		array $identityColumns = self::IDENTITY_COLUMNS,
-		array $identityOnlyColumns = self::IDENTITY_ONLY_COLUMNS,
+		?array $identityOnlyColumns = null,
 	): array {
 		$resolvedSchema = $schemaName ?? $this->resolveSchemaName($connection);
 		$resolvedColumns = $objectColumns ?? $this->fetchObjectColumns($connection, $resolvedSchema);
 
 		return $this->buildRefreshSql($connection, $resolvedSchema, $resolvedColumns, $identityColumns, $identityOnlyColumns);
+	}
+
+	/**
+	 * Auto-detects which `IDENTITY_ONLY_COLUMNS` currently exist on `object_identity`
+	 * so historical migrations running before `Version20261227120000` do not fail
+	 * with `column identity.uuid does not exist`.
+	 *
+	 * @return list<string>
+	 */
+	private function resolveExistingIdentityOnlyColumns(Connection $connection, string $schemaName): array
+	{
+		$columns = $connection->fetchFirstColumn(
+			'SELECT column_name FROM information_schema.columns WHERE table_schema = :schema AND table_name = \'object_identity\'',
+			['schema' => $schemaName],
+		);
+		if ([] === $columns) {
+			return self::IDENTITY_ONLY_COLUMNS;
+		}
+
+		$existing = [];
+		foreach ($columns as $column) {
+			if (is_string($column) && '' !== $column) {
+				$existing[] = $column;
+			}
+		}
+
+		return array_values(array_intersect(self::IDENTITY_ONLY_COLUMNS, $existing));
 	}
 
 	/**
