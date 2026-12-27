@@ -15,6 +15,7 @@
 		formSlug: string;
 		status: string;
 		payload: Record<string, unknown>;
+		metaJson?: { directoryLink?: { entryId?: number; contentTypeSlug?: string; publishState?: string; profileSlug?: string } };
 		spamScore: number;
 		spamSignals: Array<{ layer?: string; code?: string; detail?: string; score?: number }>;
 		createdAt: string;
@@ -51,7 +52,8 @@
 		allowedKeywords: string[];
 	};
 
-	let activeTab = $state<'inbox' | 'spam' | 'settings' | 'forms'>('inbox');
+	let activeTab = $state<'inbox' | 'content_intake' | 'spam' | 'settings' | 'forms'>('inbox');
+	let formModeFilter = $state<'all' | 'standard' | 'content_intake'>('all');
 	let formsList = $state<any[]>([]);
 	let editingFormId = $state<number | null>(null);
 	let inspectingForm = $state<{ id: number; title: string } | null>(null);
@@ -194,12 +196,12 @@
 		}
 	}
 
-	function selectTab(tab: 'inbox' | 'spam' | 'settings' | 'forms'): void {
+	function selectTab(tab: 'inbox' | 'content_intake' | 'spam' | 'settings' | 'forms'): void {
 		activeTab = tab;
 		statusMessage = '';
 		errorMessage = '';
-		if (tab === 'inbox' || tab === 'spam') {
-			void loadSubmissions(tab);
+		if (tab === 'inbox' || tab === 'content_intake' || tab === 'spam') {
+			void loadSubmissions(tab === 'spam' ? 'spam' : 'inbox');
 		} else if (tab === 'settings') {
 			void loadSpamSettings();
 		} else if (tab === 'forms') {
@@ -207,6 +209,20 @@
 			void loadFormsList();
 		}
 	}
+
+	const visibleSubmissions = $derived(
+		activeTab === 'content_intake'
+			? submissions.filter((s) => Boolean(s.metaJson?.directoryLink?.entryId))
+			: activeTab === 'inbox'
+				? submissions.filter((s) => !s.metaJson?.directoryLink?.entryId)
+				: submissions,
+	);
+
+	const visibleForms = $derived(
+		formModeFilter === 'all'
+			? formsList
+			: formsList.filter((f) => (f.submissionMode ?? 'standard') === formModeFilter),
+	);
 
 	onMount(() => {
 		void loadSubmissions('inbox');
@@ -217,8 +233,9 @@
 	<header class="iikiti-forms-admin__header">
 		<h1>Forms &amp; Submissions Inbox</h1>
 		<nav aria-label="Forms sections">
-			<button type="button" aria-pressed={activeTab === 'inbox'} onclick={() => selectTab('inbox')}>Inbox</button>
-			<button type="button" aria-pressed={activeTab === 'spam'} onclick={() => selectTab('spam')}>Spam Queue</button>
+			<button type="button" class="admin-tab {activeTab === 'inbox' ? 'active' : ''}" aria-pressed={activeTab === 'inbox'} onclick={() => selectTab('inbox')}>Inbox</button>
+			<button type="button" class="admin-tab {activeTab === 'content_intake' ? 'active' : ''}" aria-pressed={activeTab === 'content_intake'} onclick={() => selectTab('content_intake')}>Content Intake</button>
+			<button type="button" class="admin-tab {activeTab === 'spam' ? 'active' : ''}" aria-pressed={activeTab === 'spam'} onclick={() => selectTab('spam')}>Spam Queue</button>
 			<button type="button" aria-pressed={activeTab === 'settings'} onclick={() => selectTab('settings')}>Spam Settings</button>
 			<button type="button" aria-pressed={activeTab === 'forms'} onclick={() => selectTab('forms')}>Forms Manager</button>
 		</nav>
@@ -231,17 +248,21 @@
 		<p role="alert">{errorMessage}</p>
 	{/if}
 
-	{#if activeTab === 'inbox' || activeTab === 'spam'}
+	{#if activeTab === 'inbox' || activeTab === 'content_intake' || activeTab === 'spam'}
 		{#if loadingSubmissions}
 			<p>Loading submissions...</p>
-		{:else if submissions.length === 0}
-			<p>{activeTab === 'spam' ? 'No spam submissions.' : 'No submissions in inbox.'}</p>
+		{:else if visibleSubmissions.length === 0}
+			<p>{activeTab === 'spam' ? 'No spam submissions.' : activeTab === 'content_intake' ? 'No content intake submissions.' : 'No submissions in inbox.'}</p>
 		{:else}
 			<table>
 				<thead>
 					<tr>
 						<th>ID</th>
 						<th>Form</th>
+						{#if activeTab === 'content_intake'}
+							<th>Content Entry</th>
+							<th>Workflow</th>
+						{/if}
 						<th>Status</th>
 						<th>Spam Score</th>
 						<th>Payload</th>
@@ -249,10 +270,14 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each submissions as sub (sub.id)}
+					{#each visibleSubmissions as sub (sub.id)}
 						<tr>
 							<td>#{sub.id}</td>
 							<td>{sub.formSlug}</td>
+							{#if activeTab === 'content_intake'}
+								<td>#{sub.metaJson?.directoryLink?.entryId ?? '—'} ({sub.metaJson?.directoryLink?.contentTypeSlug ?? 'content'})</td>
+								<td>{sub.metaJson?.directoryLink?.publishState ?? 'draft'}</td>
+							{/if}
 							<td>{sub.status}</td>
 							<td>
 								{sub.spamScore}
@@ -262,7 +287,9 @@
 							</td>
 							<td><code>{JSON.stringify(sub.payload)}</code></td>
 							<td>
-								{#if activeTab === 'inbox'}
+								{#if activeTab === 'content_intake'}
+									<a class="admin-btn admin-btn-secondary" href="#/directory?tab=moderation">Moderate</a>
+								{:else if activeTab === 'inbox'}
 									<button type="button" onclick={() => setSubmissionStatus(sub.id, 'spam')}>Mark as Spam</button>
 								{:else}
 									<button type="button" onclick={() => setSubmissionStatus(sub.id, 'read')}>Not Spam</button>
@@ -369,15 +396,28 @@
 		{#if editingFormId !== null}
 			<FormEditor {api} formId={editingFormId} onClose={() => { editingFormId = null; void loadFormsList(); }} />
 		{:else}
+			<div role="group" aria-label="Filter forms by submission mode" class="iikiti-forms-mode-filters">
+				<button type="button" aria-pressed={formModeFilter === 'all'} onclick={() => (formModeFilter = 'all')}>All</button>
+				<button type="button" aria-pressed={formModeFilter === 'standard'} onclick={() => (formModeFilter = 'standard')}>Standard Forms</button>
+				<button type="button" aria-pressed={formModeFilter === 'content_intake'} onclick={() => (formModeFilter = 'content_intake')}>Content Intake</button>
+			</div>
 			<table>
 				<thead>
-					<tr><th>Title</th><th>Slug</th><th>Type</th><th>Status</th><th>Version</th><th>Actions</th></tr>
+					<tr><th>Title</th><th>Slug</th><th>Mode</th><th>Type</th><th>Status</th><th>Version</th><th>Actions</th></tr>
 				</thead>
 				<tbody>
-					{#each formsList as f (f.id)}
+					{#each visibleForms as f (f.id)}
 						<tr>
 							<td>{f.title}</td>
 							<td>{f.slug}</td>
+							<td>
+								{#if f.submissionMode === 'content_intake'}
+									<span class="admin-badge admin-badge-accent">Content Intake</span>
+									<a class="ml-2 underline" href="#/directory?tab=profiles">Directory</a>
+								{:else}
+									<span class="admin-badge admin-badge-primary">Form Submission</span>
+								{/if}
+							</td>
 							<td>{f.formType}</td>
 							<td>{f.status}</td>
 							<td>v{f.version ?? 1}</td>

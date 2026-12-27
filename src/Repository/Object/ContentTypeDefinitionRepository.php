@@ -75,6 +75,7 @@ class ContentTypeDefinitionRepository extends ObjectRepository
 			addSelect('props')->
 			where('ct.slug = :slug')->
 			andWhere('ct.site IN (:siteIds)')->
+			orderBy('ct.site', 'DESC')->
 			setParameter('slug', $slug)->
 			setParameter('siteIds', [$siteId, 0]);
 

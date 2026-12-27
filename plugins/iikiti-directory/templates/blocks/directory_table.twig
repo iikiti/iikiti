@@ -1,0 +1,23 @@
+{% set slug = content.directorySlug|default('') %}
+{% set pageSize = content.pageSize|default(20) + 0 %}
+{% set config = {
+	directorySlug: slug,
+	endpoint: '/api/directory/public/' ~ slug ~ '/query',
+	pageSize: pageSize > 0 and pageSize <= 100 ? pageSize : 20,
+} %}
+<div class="iikiti-dir-table" data-iikiti-directory-widget="table" data-directory-slug="{{ slug }}">
+	<script type="application/json" data-iikiti-directory-config>{{ config|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}</script>
+	<p class="iikiti-dir-status" data-iikiti-dir-status role="status" aria-live="polite">Loading listings…</p>
+	<div class="iikiti-dir-table__scroll">
+		<table>
+			<thead>
+				<tr>
+					<th scope="col">Title</th>
+					<th scope="col">Updated</th>
+				</tr>
+			</thead>
+			<tbody data-iikiti-dir-rows></tbody>
+		</table>
+	</div>
+	<nav class="iikiti-dir-pagination" aria-label="Directory pagination" data-iikiti-dir-pagination></nav>
+</div>

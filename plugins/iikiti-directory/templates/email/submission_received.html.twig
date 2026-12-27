@@ -1,0 +1,4 @@
+<p>Your listing <strong>{{ entryTitle }}</strong> via {{ profileTitle }} has been created as a draft (<code>{{ publishState }}</code>) and routed for editorial review.</p>
+{% if ownerEditToken is defined and ownerEditToken %}
+<p>Signed owner-edit token (expires {{ ownerEditExpiresAt|default('soon') }}): <code>{{ ownerEditToken }}</code></p>
+{% endif %}

@@ -41,6 +41,20 @@
 	let statusMessage = $state('');
 	let errorMessage = $state('');
 	let saving = $state(false);
+	let pendingModeChange = $state<'standard' | 'content_intake' | null>(null);
+	let modeDialogEl = $state<HTMLDialogElement | null>(null);
+	let modeSelectEl = $state<HTMLSelectElement | null>(null);
+
+	function openModeDialog(next: 'standard' | 'content_intake'): void {
+		pendingModeChange = next;
+		modeDialogEl?.showModal();
+	}
+
+	function closeModeDialog(): void {
+		modeDialogEl?.close();
+		pendingModeChange = null;
+		modeSelectEl?.focus();
+	}
 
 	let ydoc: Y.Doc | null = null;
 	let undoManager: Y.UndoManager | null = null;
@@ -201,9 +215,56 @@
 	<p role="alert" aria-live="assertive" aria-atomic="true" hidden={!errorMessage}>{errorMessage}</p>
 
 	{#if form}
+		{#if form.submissionMode === 'content_intake'}
+			<div role="note" class="admin-card border-l-4 px-4 py-3 text-sm">
+				<strong>Content Intake Mode:</strong> Submissions create draft Custom Content entries and enter Editorial Review — they are not standard inbox-only messages.
+				<a class="underline ml-2" href="#/directory?tab=profiles">Open Directory Manager</a>
+			</div>
+		{/if}
+
+		<dialog
+			bind:this={modeDialogEl}
+			aria-labelledby="mode-dialog-title"
+			aria-describedby="mode-dialog-desc"
+			class="admin-card p-6 max-w-md space-y-4"
+			oncancel={(e) => { e.preventDefault(); closeModeDialog(); }}
+		>
+			<h2 id="mode-dialog-title" class="text-base font-semibold">Confirm Submission Mode Change</h2>
+			<p id="mode-dialog-desc" class="text-sm">
+				{#if pendingModeChange === 'content_intake'}
+					Switch to <strong>Content Intake</strong> mode? Submissions will create draft Custom Content entries and route through Editorial Review instead of the regular Forms Inbox.
+				{:else}
+					Switch back to <strong>Standard Form</strong> mode? Submissions will go to the regular Forms Inbox and object mappings will no longer execute.
+				{/if}
+			</p>
+			<div class="flex gap-2 justify-end">
+				<button type="button" class="admin-btn admin-btn-secondary" onclick={closeModeDialog}>Cancel</button>
+				<button type="button" class="admin-btn admin-btn-primary" onclick={() => {
+					if (ydoc && pendingModeChange) {
+						setFormMeta(ydoc, 'submissionMode', pendingModeChange);
+						form = yjsToFormPayload(ydoc);
+					}
+					closeModeDialog();
+				}}>Confirm Change</button>
+			</div>
+		</dialog>
+
 		<label>
 			Title
 			<input type="text" disabled={isReadOnly} value={form.title} oninput={(e) => { const v = (e.target as HTMLInputElement).value; if (ydoc) { setFormMeta(ydoc, 'title', v); form = yjsToFormPayload(ydoc); } }} />
+		</label>
+		<label>
+			Submission Mode
+			<select bind:this={modeSelectEl} disabled={isReadOnly} value={form.submissionMode ?? 'standard'} onchange={(e) => {
+				const next = (e.target as HTMLSelectElement).value as 'standard' | 'content_intake';
+				if (next !== (form?.submissionMode ?? 'standard')) {
+					(e.target as HTMLSelectElement).value = form?.submissionMode ?? 'standard';
+					openModeDialog(next);
+				}
+			}}>
+				<option value="standard">Standard Form Submission (Inbox Only)</option>
+				<option value="content_intake">Content Intake (Creates Draft CMS Entries)</option>
+			</select>
 		</label>
 		<label>
 			Status

@@ -1,0 +1,6 @@
+Your listing "{{ entryTitle }}" via {{ profileTitle }} has been created as a draft ({{ publishState }}) and routed for editorial review.
+
+{% if ownerEditToken is defined and ownerEditToken %}
+You can manage your submission using your signed owner-edit token (expires {{ ownerEditExpiresAt|default('soon') }}):
+{{ ownerEditToken }}
+{% endif %}

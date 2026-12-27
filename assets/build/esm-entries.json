@@ -386,5 +386,39 @@
 		"outputPath": "plugins/iikiti-pwa/public/dist",
 		"filename": "sw-pwa.js",
 		"classic": true
+	},
+	{
+		"entry": "./plugins/iikiti-directory/assets/admin/index.ts",
+		"outputPath": "plugins/iikiti-directory/public/dist",
+		"filename": "admin.js"
+	},
+	{
+		"entry": "./plugins/iikiti-directory/assets/frontend/directory.ts",
+		"outputPath": "plugins/iikiti-directory/public/dist",
+		"filename": "directory.js",
+		"copy": [
+			{
+				"from": "./plugins/iikiti-directory/assets/frontend",
+				"to": "plugins/iikiti-directory/public/dist",
+				"pattern": "\\.css$"
+			}
+		]
+	},
+	{
+		"entry": "./plugins/iikiti-directory/assets/frontend/map-leaflet.ts",
+		"outputPath": "plugins/iikiti-directory/public/dist",
+		"filename": "map-leaflet.js",
+		"copy": [
+			{
+				"from": "node_modules/leaflet/dist",
+				"to": "plugins/iikiti-directory/public/dist/leaflet",
+				"pattern": "^leaflet\\.css$"
+			},
+			{
+				"from": "node_modules/leaflet/dist/images",
+				"to": "plugins/iikiti-directory/public/dist/leaflet/images",
+				"pattern": "\\.png$"
+			}
+		]
 	}
 ]

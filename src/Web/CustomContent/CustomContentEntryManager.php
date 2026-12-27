@@ -46,7 +46,7 @@ final readonly class CustomContentEntryManager
 		string $initialStatus = 'default',
 		int $creatorId = 0,
 	): array {
-		$ct = $this->contentTypes->findOneBy(['site' => $siteId, 'slug' => $contentTypeSlug]);
+		$ct = $this->contentTypes->findBySlugForSite($contentTypeSlug, $siteId);
 		if (!$ct instanceof ContentTypeDefinition) {
 			throw new \InvalidArgumentException(sprintf('Custom content type "%s" not found for site %d.', $contentTypeSlug, $siteId));
 		}

@@ -370,6 +370,12 @@ final class FormDefinitionAdminController extends AppController
 		if (is_bool($payload['ajaxEnabled'] ?? null)) {
 			$form->setAjaxEnabled($payload['ajaxEnabled']);
 		}
+		if (is_string($payload['submissionMode'] ?? null)) {
+			$mode = strtolower(trim($payload['submissionMode']));
+			if (in_array($mode, [FormDefinition::SUBMISSION_MODE_STANDARD, FormDefinition::SUBMISSION_MODE_CONTENT_INTAKE], true)) {
+				$form->setSubmissionMode($mode);
+			}
+		}
 		if (is_array($payload['spamConfig'] ?? null)) {
 			$form->setSpamConfig($payload['spamConfig']);
 		}

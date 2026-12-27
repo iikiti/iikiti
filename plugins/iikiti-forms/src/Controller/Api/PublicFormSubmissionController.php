@@ -106,6 +106,13 @@ final class PublicFormSubmissionController extends AppController
 		if (!$form instanceof FormDefinition) {
 			return $this->json(['error' => 'Form not found.'], Response::HTTP_NOT_FOUND);
 		}
+		if ($form->isContentIntake()) {
+			return $this->json([
+				'error' => 'content_intake_form_requires_directory_endpoint',
+				'submissionMode' => $form->getSubmissionMode(),
+				'message' => 'This form is configured for Content Intake and must be loaded through its Directory Submission Profile endpoint.',
+			], Response::HTTP_CONFLICT);
+		}
 
 		$effectiveSpamConfig = null !== $this->spamConfigResolver ?
 			$this->spamConfigResolver->resolve($siteId, $form->getSpamConfig()) :
@@ -150,6 +157,13 @@ final class PublicFormSubmissionController extends AppController
 		$form = $this->forms->findActiveBySiteAndSlug($siteId, $slug);
 		if (!$form instanceof FormDefinition) {
 			return $this->json(['error' => 'Form not found.'], Response::HTTP_NOT_FOUND);
+		}
+		if ($form->isContentIntake()) {
+			return $this->json([
+				'error' => 'content_intake_form_requires_directory_endpoint',
+				'submissionMode' => $form->getSubmissionMode(),
+				'message' => 'This form is configured for Content Intake and must be submitted through its Directory Submission Profile endpoint.',
+			], Response::HTTP_CONFLICT);
 		}
 
 		$clientIp = $request->getClientIp() ?? '0.0.0.0';

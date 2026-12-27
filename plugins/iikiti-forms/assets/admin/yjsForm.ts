@@ -17,6 +17,7 @@ export interface FormDocPayload {
 	slug: string;
 	description: string | null;
 	formType: string;
+	submissionMode: 'standard' | 'content_intake';
 	status: string;
 	ajaxEnabled: boolean;
 	captureWorkflowKey: string | null;
@@ -32,7 +33,7 @@ export interface FormDocPayload {
 	objectMappings: Array<Record<string, unknown>>;
 }
 
-const META_KEYS = ['title', 'slug', 'description', 'formType', 'status', 'ajaxEnabled', 'captureWorkflowKey'] as const;
+const META_KEYS = ['title', 'slug', 'description', 'formType', 'submissionMode', 'status', 'ajaxEnabled', 'captureWorkflowKey'] as const;
 const CONFIG_KEYS = ['typeConfig', 'a11yConfig', 'confirmationConfig', 'spamConfig', 'uploadConfig', 'retentionConfig', 'saveResumeConfig', 'pdfConfig', 'objectMappings'] as const;
 
 export function normalizeFieldId(field: Record<string, unknown>, index: number): string {

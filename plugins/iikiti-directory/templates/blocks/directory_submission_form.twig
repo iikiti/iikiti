@@ -1,0 +1,22 @@
+{% set profileSlug = content.profileSlug|default('') %}
+{% set submitLabel = content.submitLabel|default('Submit Listing for Review') %}
+{% set config = {
+	profileSlug: profileSlug,
+	bootstrapUrl: '/api/directory/public/' ~ profileSlug ~ '/bootstrap',
+	submitUrl: '/api/directory/public/' ~ profileSlug ~ '/submit',
+	submitLabel: submitLabel,
+} %}
+<section class="iikiti-dir-intake" data-iikiti-directory-widget="submission_form" data-profile-slug="{{ profileSlug }}" aria-label="Submit a directory listing">
+	<script type="application/json" data-iikiti-directory-config>{{ config|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}</script>
+	<p class="iikiti-dir-intake__notice">
+		<strong>Content Intake:</strong> Submitting this form creates a draft directory entry routed for editorial review before publication.
+	</p>
+	<form data-iikiti-dir-intake-form method="post" action="{{ config.submitUrl }}" enctype="multipart/form-data">
+		<div data-iikiti-dir-intake-fields>
+			<p class="iikiti-dir-status">Loading submission form…</p>
+		</div>
+		<button type="submit" data-iikiti-dir-intake-submit disabled>{{ submitLabel }}</button>
+	</form>
+	<div class="iikiti-dir-intake__status" data-iikiti-dir-intake-status role="status" aria-live="polite"></div>
+	<div class="iikiti-dir-intake__token" data-iikiti-dir-intake-token hidden></div>
+</section>

@@ -51,6 +51,10 @@ final readonly class FormObjectMapper
 	 */
 	public function mapSubmission(FormDefinition $form, array $payload, ?int $submissionId = null, int $creatorId = 0): array
 	{
+		if (!$form->isContentIntake()) {
+			return [];
+		}
+
 		$results = [];
 		foreach ($form->getObjectMappings() as $mapping) {
 			if (true !== ($mapping['enabled'] ?? false)) {

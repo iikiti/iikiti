@@ -187,6 +187,42 @@ final readonly class ContentPublishingManager
 		return $this->serializeStatus($subject, $freshState, $actor);
 	}
 
+	private const SYSTEM_ALLOWED_TRANSITIONS = ['submit_for_review', 'start_new_draft', 'return_to_draft'];
+
+	/**
+	 * Internal system transition path for verified non-user flows (e.g., directory
+	 * content-intake submissions or signed owner-edit tokens). Callers must enforce
+	 * their own domain verification and record explicit actorType: 'system' audit logs.
+	 *
+	 * @param array<string,mixed> $context
+	 */
+	public function applySystemTransition(string $type, int $id, string $transitionName, array $context = [], ?int $expectedSiteId = null): ContentPublishingState
+	{
+		if (!in_array($transitionName, self::SYSTEM_ALLOWED_TRANSITIONS, true)) {
+			throw new BadRequestHttpException(sprintf('Transition "%s" is not permitted via system transition path.', $transitionName));
+		}
+
+		$normalized = $this->types->normalizeTypeAlias($type);
+		$subject = $this->subjectResolver->resolve($normalized.':'.$id);
+		if (!$subject instanceof ContentWorkflowSubject) {
+			throw new NotFoundHttpException('Content target not found.');
+		}
+		if (null !== $expectedSiteId && $subject->getEffectiveSiteId() !== $expectedSiteId) {
+			throw new NotFoundHttpException('Content target not found.');
+		}
+		if ($subject->object instanceof CustomContentEntry && !$this->isPublishableCustomEntry($subject)) {
+			throw new BadRequestHttpException('This content type does not support publishing workflows.');
+		}
+
+		$state = $this->synchronizer->getOrCreateState($subject);
+		$this->entityManager->flush();
+
+		$instance = $this->ensureActiveInstance($subject, $state, null);
+		$this->workflowInstances->applyTransition($instance, $transitionName, null, $context);
+
+		return $this->states->findByObjectId($subject->objectId) ?? $state;
+	}
+
 	/**
 	 * @return array<string,mixed>
 	 */

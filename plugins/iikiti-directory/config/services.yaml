@@ -1,0 +1,25 @@
+parameters:
+    env(IIKITI_DIRECTORY_ENCRYPTION_KEYS): ''
+    env(IIKITI_DIRECTORY_ENCRYPTION_ACTIVE_KEY_ID): ''
+    env(IIKITI_DIRECTORY_TOKEN_SIGNING_SECRET): '%kernel.secret%'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\Directory\:
+        resource: '../src/'
+        exclude:
+            - '../src/DirectoryBundle.php'
+            - '../src/Entity/'
+
+    iikiti\Extension\Directory\Crypto\DirectoryKeyring:
+        factory: ['iikiti\Extension\Directory\Crypto\DirectoryKeyring', 'fromRawJson']
+        arguments:
+            $rawKeysJson: '%env(default::IIKITI_DIRECTORY_ENCRYPTION_KEYS)%'
+            $activeKeyId: '%env(default::IIKITI_DIRECTORY_ENCRYPTION_ACTIVE_KEY_ID)%'
+
+    iikiti\Extension\Directory\Crypto\DirectoryOwnerEditTokenSigner:
+        arguments:
+            $signingSecret: '%env(default::IIKITI_DIRECTORY_TOKEN_SIGNING_SECRET)%'

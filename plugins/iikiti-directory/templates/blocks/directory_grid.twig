@@ -1,0 +1,16 @@
+{% set slug = content.directorySlug|default('') %}
+{% set rawCols = content.columns|default(3) + 0 %}
+{% set columns = rawCols >= 1 and rawCols <= 6 ? rawCols : 3 %}
+{% set pageSize = content.pageSize|default(12) + 0 %}
+{% set config = {
+	directorySlug: slug,
+	endpoint: '/api/directory/public/' ~ slug ~ '/query',
+	pageSize: pageSize > 0 and pageSize <= 100 ? pageSize : 12,
+	columns: columns,
+} %}
+<div class="iikiti-dir-grid" data-iikiti-directory-widget="grid" data-directory-slug="{{ slug }}" data-columns="{{ columns }}">
+	<script type="application/json" data-iikiti-directory-config>{{ config|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}</script>
+	<p class="iikiti-dir-status" data-iikiti-dir-status role="status" aria-live="polite">Loading listings…</p>
+	<div class="iikiti-dir-grid__items" data-iikiti-dir-cards role="list" hidden></div>
+	<nav class="iikiti-dir-pagination" aria-label="Directory pagination" data-iikiti-dir-pagination></nav>
+</div>

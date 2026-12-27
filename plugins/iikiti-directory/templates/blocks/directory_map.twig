@@ -1,0 +1,25 @@
+{% set slug = content.directorySlug|default('') %}
+{% set rawHeight = content.height|default(420) + 0 %}
+{% set height = rawHeight >= 200 and rawHeight <= 1000 ? rawHeight : 420 %}
+{% set config = {
+	directorySlug: slug,
+	endpoint: '/api/directory/public/' ~ slug ~ '/query',
+	height: height,
+	syncBounds: content.syncBounds is defined ? content.syncBounds : true,
+	consentServiceKey: 'osm_tiles',
+	consentCategory: 'functional',
+	leafletAssetBase: '/plugin-assets/iikiti-directory/dist/leaflet',
+} %}
+<section class="iikiti-dir-map" data-iikiti-directory-widget="map" data-directory-slug="{{ slug }}" data-map-height="{{ height }}" data-consent-category="functional" data-consent-service="osm_tiles" aria-label="Directory map">
+	<script type="application/json" data-iikiti-directory-config>{{ config|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}</script>
+	<div class="iikiti-dir-map__toolbar">
+		<button type="button" data-iikiti-dir-map-toggle hidden>Switch to list view</button>
+	</div>
+	<div class="iikiti-dir-map__canvas" data-iikiti-dir-map-canvas tabindex="-1" hidden></div>
+	<div class="iikiti-dir-map__fallback" data-iikiti-dir-map-fallback>
+		<p>Interactive map tiles require <strong>functional</strong> consent. Enable map tiles to load the live map, or browse the accessible listing below.</p>
+		<button type="button" data-iikiti-dir-map-enable>Allow Functional Tiles &amp; Load Map</button>
+		<p class="iikiti-dir-status" data-iikiti-dir-map-status role="status" aria-live="polite"></p>
+		<ul data-iikiti-dir-map-list></ul>
+	</div>
+</section>

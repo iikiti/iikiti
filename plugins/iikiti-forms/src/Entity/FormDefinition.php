@@ -17,6 +17,9 @@ class FormDefinition
 	public const TYPE_SURVEY = 'survey';
 	public const TYPE_QUIZ = 'quiz';
 
+	public const SUBMISSION_MODE_STANDARD = 'standard';
+	public const SUBMISSION_MODE_CONTENT_INTAKE = 'content_intake';
+
 	public const STATUS_ACTIVE = 'active';
 	public const STATUS_PAUSED = 'paused';
 	public const STATUS_ARCHIVED = 'archived';
@@ -40,6 +43,9 @@ class FormDefinition
 
 	#[ORM\Column(name: 'form_type', type: Types::STRING, length: 24)]
 	private string $formType = self::TYPE_STANDARD;
+
+	#[ORM\Column(name: 'submission_mode', type: Types::STRING, length: 24)]
+	private string $submissionMode = self::SUBMISSION_MODE_STANDARD;
 
 	#[ORM\Column(type: Types::STRING, length: 24)]
 	private string $status = self::STATUS_ACTIVE;
@@ -375,6 +381,28 @@ class FormDefinition
 		return $this->captureWorkflowKey;
 	}
 
+	public function getSubmissionMode(): string
+	{
+		return $this->submissionMode;
+	}
+
+	public function setSubmissionMode(string $submissionMode): self
+	{
+		$normalized = strtolower(trim($submissionMode));
+		if (!in_array($normalized, [self::SUBMISSION_MODE_STANDARD, self::SUBMISSION_MODE_CONTENT_INTAKE], true)) {
+			throw new \InvalidArgumentException(sprintf('Invalid submission mode "%s".', $submissionMode));
+		}
+		$this->submissionMode = $normalized;
+		$this->touch();
+
+		return $this;
+	}
+
+	public function isContentIntake(): bool
+	{
+		return self::SUBMISSION_MODE_CONTENT_INTAKE === $this->submissionMode;
+	}
+
 	public function setCaptureWorkflowKey(?string $captureWorkflowKey): self
 	{
 		$this->captureWorkflowKey = null !== $captureWorkflowKey && '' !== trim($captureWorkflowKey) ? trim($captureWorkflowKey) : null;
@@ -478,6 +506,7 @@ class FormDefinition
 			'title' => $this->title,
 			'description' => $this->description,
 			'formType' => $this->formType,
+			'submissionMode' => $this->submissionMode,
 			'status' => $this->status,
 			'ajaxEnabled' => $this->ajaxEnabled,
 			'fieldsSchema' => $this->fieldsSchema,

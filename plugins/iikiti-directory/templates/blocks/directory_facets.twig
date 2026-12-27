@@ -1,0 +1,32 @@
+{% set slug = content.directorySlug|default('') %}
+{% set instanceId = (block.id|default(slug))|replace({' ': '-'}) %}
+{% set config = {
+	directorySlug: slug,
+	endpoint: '/api/directory/public/' ~ slug ~ '/query',
+	showSearch: content.showSearch is defined ? content.showSearch : true,
+	showSort: content.showSort is defined ? content.showSort : true,
+} %}
+<aside class="iikiti-dir-facets" data-iikiti-directory-widget="facets" data-directory-slug="{{ slug }}" aria-label="Directory filters">
+	<script type="application/json" data-iikiti-directory-config>{{ config|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}</script>
+	{% if config.showSearch %}
+		<div class="iikiti-dir-facets__search">
+			<label for="dir-q-{{ instanceId }}">Search</label>
+			<input id="dir-q-{{ instanceId }}" type="search" name="q" placeholder="Search listings..." autocomplete="off" />
+		</div>
+	{% endif %}
+	{% if config.showSort %}
+		<div class="iikiti-dir-facets__sort">
+			<label for="dir-sort-{{ instanceId }}">Sort by</label>
+			<select id="dir-sort-{{ instanceId }}" name="sort">
+				<option value="newest">Newest</option>
+				<option value="title_asc">Title (A–Z)</option>
+				<option value="title_desc">Title (Z–A)</option>
+			</select>
+		</div>
+	{% endif %}
+	<div class="iikiti-dir-facets__groups" data-iikiti-dir-facet-groups></div>
+	<div class="iikiti-dir-facets__actions">
+		<button type="button" class="iikiti-dir-facets__reset-bbox" data-iikiti-dir-reset-bbox hidden>Reset map area</button>
+		<button type="button" class="iikiti-dir-facets__reset" data-iikiti-dir-reset>Clear filters</button>
+	</div>
+</aside>
