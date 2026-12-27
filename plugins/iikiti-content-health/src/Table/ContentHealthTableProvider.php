@@ -10,13 +10,17 @@ use iikiti\CMS\Query\Table\TableDefinition;
 use iikiti\CMS\Query\Table\TableExportPolicy;
 use iikiti\CMS\Query\Table\TableProviderInterface;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthBrokenLink;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthComplianceOverride;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthConsentAllowlist;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthConsentDriftIssue;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthConsentDriftScan;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthGlossaryTerm;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthLinkScan;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthNotFoundIssue;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthRegulatoryRule;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthReviewPolicy;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthReviewState;
+use iikiti\Extension\ContentHealth\Entity\ContentHealthStyleGuide;
 
 final class ContentHealthTableProvider implements TableProviderInterface
 {
@@ -190,6 +194,85 @@ final class ContentHealthTableProvider implements TableProviderInterface
 					new TableColumnDefinition('entry_type', 'string', 'Entry Type', filterable: true, selectable: true),
 					new TableColumnDefinition('pattern', 'string', 'Pattern', filterable: true, selectable: true),
 					new TableColumnDefinition('reason', 'string', 'Reason', selectable: true),
+					new TableColumnDefinition('expires_at', 'datetime', 'Expires At', sortable: true, selectable: true),
+					new TableColumnDefinition('created_at', 'datetime', 'Created At', sortable: true, selectable: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_health_style_guides',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Style Guides',
+				entityClass: ContentHealthStyleGuide::class,
+				exportPolicy: TableExportPolicy::SITE_SCOPED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('locale', 'string', 'Locale', filterable: true, selectable: true),
+					new TableColumnDefinition('formality', 'string', 'Formality', filterable: true, selectable: true),
+					new TableColumnDefinition('reading_level_target', 'integer', 'Reading Level Target', selectable: true),
+					new TableColumnDefinition('enabled', 'boolean', 'Enabled', filterable: true, selectable: true),
+					new TableColumnDefinition('updated_at', 'datetime', 'Updated At', sortable: true, selectable: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_health_glossary_terms',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Glossary Terms',
+				entityClass: ContentHealthGlossaryTerm::class,
+				exportPolicy: TableExportPolicy::SITE_SCOPED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('locale', 'string', 'Locale', filterable: true, selectable: true),
+					new TableColumnDefinition('phrase', 'string', 'Phrase', filterable: true, selectable: true),
+					new TableColumnDefinition('preferred_replacement', 'string', 'Preferred Replacement', selectable: true),
+					new TableColumnDefinition('rule_type', 'string', 'Rule Type', filterable: true, selectable: true),
+					new TableColumnDefinition('severity', 'string', 'Severity', filterable: true, selectable: true),
+					new TableColumnDefinition('category', 'string', 'Category', filterable: true, selectable: true),
+					new TableColumnDefinition('enabled', 'boolean', 'Enabled', filterable: true, selectable: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_health_regulatory_rules',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Regulatory Rules',
+				entityClass: ContentHealthRegulatoryRule::class,
+				exportPolicy: TableExportPolicy::SITE_SCOPED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('locale', 'string', 'Locale', filterable: true, selectable: true),
+					new TableColumnDefinition('name', 'string', 'Name', filterable: true, selectable: true),
+					new TableColumnDefinition('rule_kind', 'string', 'Rule Kind', filterable: true, selectable: true),
+					new TableColumnDefinition('severity', 'string', 'Severity', filterable: true, selectable: true),
+					new TableColumnDefinition('content_type', 'string', 'Content Type', filterable: true, selectable: true),
+					new TableColumnDefinition('path_prefix', 'string', 'Path Prefix', filterable: true, selectable: true),
+					new TableColumnDefinition('priority', 'integer', 'Priority', sortable: true, selectable: true),
+					new TableColumnDefinition('enabled', 'boolean', 'Enabled', filterable: true, selectable: true),
+				],
+			),
+			new TableDefinition(
+				name: 'content_health_compliance_overrides',
+				owner: 'iikiti-content-health',
+				label: 'Content Health Compliance Overrides',
+				entityClass: ContentHealthComplianceOverride::class,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::ENABLED,
+				columns: [
+					new TableColumnDefinition('id', 'bigint', 'ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('site_id', 'bigint', 'Site ID', filterable: true, sortable: true, selectable: true),
+					new TableColumnDefinition('object_type', 'string', 'Object Type', filterable: true, selectable: true),
+					new TableColumnDefinition('object_id', 'bigint', 'Object ID', filterable: true, selectable: true),
+					new TableColumnDefinition('content_locale', 'string', 'Locale', filterable: true, selectable: true),
+					new TableColumnDefinition('content_hash', 'string', 'Content Hash', selectable: true),
+					new TableColumnDefinition('granted_by_user_id', 'bigint', 'Granted By', filterable: true, selectable: true),
 					new TableColumnDefinition('expires_at', 'datetime', 'Expires At', sortable: true, selectable: true),
 					new TableColumnDefinition('created_at', 'datetime', 'Created At', sortable: true, selectable: true),
 				],

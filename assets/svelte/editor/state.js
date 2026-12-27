@@ -498,7 +498,7 @@ const ROOT_CONTAINER_TYPE = 'container';
  * @param {number} [position]
  * @returns {string|null} the new block id, or null when placement is invalid
  */
-export function addBlock(regionId, parentId, type, position) {
+export function addBlock(regionId, parentId, type, position, initialContent = null) {
 	if (get(isEditorReadOnly)) return null;
 	const id = 'blk_' + crypto.randomUUID().slice(0, 12);
 	let inserted = false;
@@ -508,11 +508,15 @@ export function addBlock(regionId, parentId, type, position) {
 		const parent = parentId ? findNode(Object.values(s.tree).flat(), parentId) : null;
 		const targetPosition = position ?? (parent?.children?.length ?? (s.tree[regionId] ?? []).length);
 		if (!canPlaceBlock({ tree: s.tree, blockTypes: s.blockTypes, type, parentId, position: targetPosition })) return s;
+		const baseContent = defaultContentFor(type, s.blockTypes);
+		const mergedContent = initialContent && typeof initialContent === 'object'
+			? { ...(baseContent ?? {}), ...initialContent }
+			: baseContent;
 		/** @type {BlockNode} */
 		const node = {
 			id,
 			type,
-			content: defaultContentFor(type, s.blockTypes),
+			content: mergedContent,
 			element: defaultElementFor(type, s.blockTypes),
 			children: s.blockTypes[type]?.acceptsChildren ? [] : undefined,
 		};
@@ -1885,6 +1889,20 @@ export function installDocumentApi() {
 		getSelected: () => get(state).selected,
 		select: (blockId) => select(blockId ? String(blockId) : null),
 		getRegions: () => structuredClone(get(state).regions),
+		updateBlockContent: (id, patch) => {
+			if (!id || !patch || typeof patch !== 'object') return;
+			const targetId = String(id);
+			const existing = findNode(Object.values(get(state).tree).flat(), targetId);
+			if (!existing) return;
+			updateNode(targetId, { content: { ...(existing.content ?? {}), ...patch } });
+		},
+		insertBlock: (regionId, parentId, type, position, initialContent = null) => {
+			return addBlock(regionId, parentId ?? null, type, position, initialContent);
+		},
+		subscribeTree: (cb) => {
+			if (typeof cb !== 'function') return () => {};
+			return tree.subscribe((value) => cb(value));
+		},
 		applyServerDraftTree,
 		reloadLatest: () => void reloadEditorLatest(),
 	};

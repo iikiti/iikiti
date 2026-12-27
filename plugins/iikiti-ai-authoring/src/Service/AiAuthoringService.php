@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\Extension\AiAuthoring\Service;
 
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Content\Compliance\BrandVoiceGuardrailProviderInterface;
 use iikiti\CMS\Content\Publishing\ContentPublishingManager;
 use iikiti\CMS\Content\Revision\BlockContentKeys;
 use iikiti\CMS\Content\Revision\Diff\BlockTreeDiffer;
@@ -79,6 +80,7 @@ final readonly class AiAuthoringService
 		private ?ContentPublishingManager $publishingManager = null,
 		private ?AuditRecorder $auditRecorder = null,
 		private ?LockFactory $lockFactory = null,
+		private ?BrandVoiceGuardrailProviderInterface $brandGuardrails = null,
 	) {
 	}
 
@@ -148,6 +150,15 @@ final readonly class AiAuthoringService
 			$this->reusableCatalog->build($targetSiteId, $normalizedType, $req->contextId) :
 			[];
 
+		$pagePath = $target instanceof Page ? $target->getPagePath() : null;
+		// Only apply guardrails when the active site matches the target object's site (prevents cross-site rule leakage for global admins).
+		$guardrailSite = ($site instanceof \iikiti\CMS\Entity\Object\Site && (0 === $targetSiteId || (int) $site->getId() === $targetSiteId)) ?
+			$site :
+			null;
+		$guardrailBlock = (null !== $guardrailSite && null !== $this->brandGuardrails) ?
+			$this->brandGuardrails->getPromptGuardrails($guardrailSite, $contentLocale, $pagePath) :
+			null;
+
 		$layoutPrompt = $this->promptBuilder->build(
 			mode: $req->mode,
 			userPrompt: $promptText,
@@ -160,6 +171,7 @@ final readonly class AiAuthoringService
 			parentType: $parentType,
 			parentAllowedChildTypes: $parentAllowedChildTypes,
 			refinementNote: $req->refinementNote,
+			brandVoiceGuardrails: $guardrailBlock,
 		);
 
 		$provider = $this->providers->get($config->provider);
@@ -236,6 +248,10 @@ final readonly class AiAuthoringService
 			details: ['provider' => $config->provider, 'model' => $config->model, 'mode' => $req->mode, 'region' => $req->regionId],
 		);
 
+		$complianceFindings = (null !== $guardrailSite && null !== $this->brandGuardrails) ?
+			$this->brandGuardrails->lintCandidateTree($candidateTree, $guardrailSite, $contentLocale, $pagePath) :
+			[];
+
 		return new AiAuthoringGenerateResult(
 			proposalId: $proposalId,
 			summary: '' !== $normalizedSummary ? $normalizedSummary : 'Generated AI layout draft.',
@@ -245,6 +261,7 @@ final readonly class AiAuthoringService
 			warnings: $warnings,
 			baseVersion: $baseVersion,
 			usage: $usage,
+			complianceFindings: $complianceFindings,
 		);
 	}
 

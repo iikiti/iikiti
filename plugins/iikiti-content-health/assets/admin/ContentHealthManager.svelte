@@ -1,16 +1,18 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import ConsentDriftTab from './ConsentDriftTab.svelte';
+	import BrandComplianceTab from './BrandComplianceTab.svelte';
 
 	type ApiClientLike = {
 		get: (path: string) => Promise<any>;
 		post: (path: string, body?: any) => Promise<any>;
+		put: (path: string, body?: any) => Promise<any>;
 		delete: (path: string) => Promise<any>;
 	};
 
 	let { api }: { api: ApiClientLike } = $props();
 
-	const TABS = ['broken-links', 'staleness', 'not-found', 'consent-drift', 'settings'] as const;
+	const TABS = ['broken-links', 'staleness', 'not-found', 'consent-drift', 'brand-compliance', 'settings'] as const;
 	type TabId = (typeof TABS)[number];
 
 	let activeTab = $state<TabId>('broken-links');
@@ -147,14 +149,20 @@
 	}
 
 	function handleTabKeydown(e: KeyboardEvent, idx: number) {
+		let next: TabId | null = null;
 		if (e.key === 'ArrowRight') {
-			activeTab = TABS[(idx + 1) % TABS.length];
+			next = TABS[(idx + 1) % TABS.length];
 		} else if (e.key === 'ArrowLeft') {
-			activeTab = TABS[(idx - 1 + TABS.length) % TABS.length];
+			next = TABS[(idx - 1 + TABS.length) % TABS.length];
 		} else if (e.key === 'Home') {
-			activeTab = TABS[0];
+			next = TABS[0];
 		} else if (e.key === 'End') {
-			activeTab = TABS[TABS.length - 1];
+			next = TABS[TABS.length - 1];
+		}
+		if (next) {
+			e.preventDefault();
+			activeTab = next;
+			document.getElementById(`ch-tab-${next}`)?.focus();
 		}
 	}
 
@@ -165,7 +173,7 @@
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<div>
 			<h1 class="text-2xl font-semibold">Content health</h1>
-			<p class="text-sm opacity-75">Pre-publish WCAG 2.2 AA governance, broken-link scanning, review cadences, passive 404 tracking, and consent drift scanning.</p>
+			<p class="text-sm opacity-75">Pre-publish WCAG 2.2 AA &amp; brand/regulatory compliance governance, broken-link scanning, review cadences, passive 404 tracking, and consent drift scanning.</p>
 		</div>
 		<button type="button" class="admin-btn admin-btn-primary" disabled={busy} onclick={triggerScan}>
 			Scan links now
@@ -192,7 +200,10 @@
 		<button id="ch-tab-consent-drift" role="tab" type="button" aria-selected={activeTab === 'consent-drift'} aria-controls="ch-panel-consent-drift" tabindex={activeTab === 'consent-drift' ? 0 : -1} class="admin-tab {activeTab === 'consent-drift' ? 'active' : ''}" onclick={() => activeTab = 'consent-drift'} onkeydown={(e) => handleTabKeydown(e, 3)}>
 			Consent &amp; Script Drift ({summary?.openConsentDrift ?? 0})
 		</button>
-		<button id="ch-tab-settings" role="tab" type="button" aria-selected={activeTab === 'settings'} aria-controls="ch-panel-settings" tabindex={activeTab === 'settings' ? 0 : -1} class="admin-tab {activeTab === 'settings' ? 'active' : ''}" onclick={() => activeTab = 'settings'} onkeydown={(e) => handleTabKeydown(e, 4)}>
+		<button id="ch-tab-brand-compliance" role="tab" type="button" aria-selected={activeTab === 'brand-compliance'} aria-controls="ch-panel-brand-compliance" tabindex={activeTab === 'brand-compliance' ? 0 : -1} class="admin-tab {activeTab === 'brand-compliance' ? 'active' : ''}" onclick={() => activeTab = 'brand-compliance'} onkeydown={(e) => handleTabKeydown(e, 4)}>
+			Brand &amp; Compliance
+		</button>
+		<button id="ch-tab-settings" role="tab" type="button" aria-selected={activeTab === 'settings'} aria-controls="ch-panel-settings" tabindex={activeTab === 'settings' ? 0 : -1} class="admin-tab {activeTab === 'settings' ? 'active' : ''}" onclick={() => activeTab = 'settings'} onkeydown={(e) => handleTabKeydown(e, 5)}>
 			WCAG &amp; Settings
 		</button>
 	</div>
@@ -318,9 +329,14 @@
 		<div id="ch-panel-consent-drift" role="tabpanel" aria-labelledby="ch-tab-consent-drift">
 			<ConsentDriftTab {api} />
 		</div>
+	{:else if activeTab === 'brand-compliance'}
+		<div id="ch-panel-brand-compliance" role="tabpanel" aria-labelledby="ch-tab-brand-compliance">
+			<BrandComplianceTab {api} />
+		</div>
 	{:else}
 		<div id="ch-panel-settings" role="tabpanel" aria-labelledby="ch-tab-settings" class="space-y-2 text-sm">
 			<p><strong>WCAG 2.2 AA Mode:</strong> {summary?.settings?.wcag_mode ?? 'advisory'}</p>
+			<p><strong>Brand Voice &amp; Regulatory Linter:</strong> {summary?.settings?.brand_lint_mode ?? 'advisory'}</p>
 			<p><strong>Scheduled Link Scanner:</strong> {summary?.settings?.link_scanner_enabled ? 'Enabled' : 'Disabled'} (every {summary?.settings?.scan_interval_hours ?? 24}h)</p>
 			<p><strong>Default Review Cadence:</strong> {summary?.settings?.default_review_cadence_days ?? 0} days</p>
 			<p><strong>Same-Domain 404 Monitor:</strong> {summary?.settings?.not_found_monitor_enabled ? 'Enabled' : 'Disabled'}</p>

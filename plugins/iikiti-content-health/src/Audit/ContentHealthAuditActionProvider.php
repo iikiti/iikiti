@@ -28,6 +28,11 @@ final class ContentHealthAuditActionProvider implements AuditActionProviderInter
 			'health_drift_scan',
 			'health_drift_triage',
 			'health_drift_allowlist',
+			'health_style_guide_update',
+			'health_glossary_update',
+			'health_reg_rule_update',
+			'health_brand_override',
+			'health_ai_tone_check',
 		];
 	}
 }

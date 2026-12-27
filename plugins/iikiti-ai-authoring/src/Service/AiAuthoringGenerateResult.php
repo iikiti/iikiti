@@ -14,6 +14,7 @@ final readonly class AiAuthoringGenerateResult
 	 * @param array<string,mixed>                     $diff
 	 * @param list<string>                            $warnings
 	 * @param array<string,int>                       $usage
+	 * @param list<array<string,mixed>>               $complianceFindings
 	 */
 	public function __construct(
 		public string $proposalId,
@@ -24,6 +25,7 @@ final readonly class AiAuthoringGenerateResult
 		public array $warnings,
 		public int $baseVersion,
 		public array $usage = [],
+		public array $complianceFindings = [],
 	) {
 	}
 
@@ -41,6 +43,7 @@ final readonly class AiAuthoringGenerateResult
 			'warnings' => $this->warnings,
 			'baseVersion' => $this->baseVersion,
 			'usage' => $this->usage,
+			'complianceFindings' => $this->complianceFindings,
 		];
 	}
 }

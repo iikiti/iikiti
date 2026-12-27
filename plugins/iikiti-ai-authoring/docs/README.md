@@ -38,6 +38,10 @@ All endpoints require the `iikiti-ai-authoring` plugin to be enabled:
 |---|---|---|
 | `POST /api/editor/ai-authoring/generate` | Authenticated + MFA + target `write` ACL | Generate/refactor candidate tree, diff, sandboxed preview HTML, and single-use `proposalId`. |
 | `POST /api/editor/ai-authoring/apply` | Authenticated + MFA + target `write` ACL + `If-Match` + `X-Editor-Lock-Token`/`X-Editor-Tab-Id` | Create pre-apply checkpoint (non-localized targets) and save validated candidate tree to **draft only**. |
+
+## Brand Voice & Compliance Integration
+
+When `iikiti-content-health` is active for a site, `AiAuthoringService` automatically injects the site's compiled style guide, terminology glossary, and regulatory guardrails into `LayoutPromptBuilder` system prompts, runs post-generation compliance linting on proposals (`complianceFindings`), and exposes `AiToneConsistencyService` (`ToneConsistencyAnalyzerInterface`) for on-demand, PII-redacted tone checks (fail-closed on intranet sites). See `plugins/iikiti-content-health/docs/brand-compliance-linter.md`.
 | `GET /api/admin/ai-authoring/config` | `ROLE_SUPER_ADMIN` | Fetch redacted configuration (never exposes raw API key). |
 | `PUT /api/admin/ai-authoring/config` | `ROLE_SUPER_ADMIN` | Update provider, model, endpoint, guardrails, and encrypted API key. |
 | `POST /api/admin/ai-authoring/test-connection` | `ROLE_SUPER_ADMIN` | Verify provider connectivity. |

@@ -39,6 +39,13 @@ final readonly class ContentHealthSettings
 	 *     drift_csp_min_hits: int,
 	 *     drift_csp_max_new_per_scan: int,
 	 *     drift_headless_enabled: bool,
+	 *     brand_lint_mode: string,
+	 *     brand_lint_pii_enabled: bool,
+	 *     brand_lint_pii_flag_emails: bool,
+	 *     brand_lint_pii_flag_phones: bool,
+	 *     brand_lint_allow_pii_override: bool,
+	 *     brand_lint_ai_tone_enabled: bool,
+	 *     brand_lint_override_ttl_hours: int,
 	 * }
 	 */
 	public function forSite(?Site $site): array
@@ -51,6 +58,11 @@ final readonly class ContentHealthSettings
 		$wcagMode = is_string($raw['wcagMode'] ?? null) ? strtolower(trim($raw['wcagMode'])) : 'advisory';
 		if (!in_array($wcagMode, ['advisory', 'strict', 'off'], true)) {
 			$wcagMode = 'advisory';
+		}
+
+		$brandLintMode = is_string($raw['brandLintMode'] ?? null) ? strtolower(trim($raw['brandLintMode'])) : 'advisory';
+		if (!in_array($brandLintMode, ['advisory', 'strict', 'off'], true)) {
+			$brandLintMode = 'advisory';
 		}
 
 		$excludedRaw = $raw['excludedExternalDomains'] ?? [];
@@ -90,6 +102,13 @@ final readonly class ContentHealthSettings
 			'drift_csp_min_hits' => max(1, min(1000, (int) ($raw['driftCspMinHits'] ?? 3))),
 			'drift_csp_max_new_per_scan' => max(1, min(200, (int) ($raw['driftCspMaxNewPerScan'] ?? 50))),
 			'drift_headless_enabled' => (bool) ($raw['driftHeadlessEnabled'] ?? false),
+			'brand_lint_mode' => $brandLintMode,
+			'brand_lint_pii_enabled' => (bool) ($raw['brandLintPiiEnabled'] ?? true),
+			'brand_lint_pii_flag_emails' => (bool) ($raw['brandLintPiiFlagEmails'] ?? false),
+			'brand_lint_pii_flag_phones' => (bool) ($raw['brandLintPiiFlagPhones'] ?? false),
+			'brand_lint_allow_pii_override' => (bool) ($raw['brandLintAllowPiiOverride'] ?? false),
+			'brand_lint_ai_tone_enabled' => (bool) ($raw['brandLintAiToneEnabled'] ?? true),
+			'brand_lint_override_ttl_hours' => max(1, min(168, (int) ($raw['brandLintOverrideTtlHours'] ?? 24))),
 		];
 	}
 }

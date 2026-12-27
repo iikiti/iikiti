@@ -38,6 +38,11 @@ The **`iikiti-content-health`** first-party plugin (`plugins/iikiti-content-heal
 - **DoS/DDoS protection**: fast in-memory rejection in `KernelEvents::RESPONSE`; cache-backed per-IP rate limit (default 5/min), per-site surge circuit breaker (default 30/min → 5-minute silent cooldown), 60-second per-pair deduplication cooldown, 5-minute cached in-process referrer validation (zero self-HTTP calls), 500-row LRU cap, and daily retention pruning (`ContentHealthNotFoundPruneTask`).
 - **Non-intrusive**: never creates Workflow Task Inbox items, notifications, urgent banners, or per-hit audit logs; surfaced passively under **Content Health → Visitor 404s (Low Priority)**.
 
+## 5. Brand Voice, Style Guide & Regulatory Claim Linter
+
+- Site-scoped style guides, terminology glossaries, regulatory claim/disclaimer rules, deterministic PII & secret detection with zero-leakage masking, hybrid inline + optional AI tone checks, `iikiti-ai-authoring` prompt guardrail injection, and optional `strict` Editorial Workflow approval gates with audited hash-bound overrides.
+- See [brand-compliance-linter.md](./brand-compliance-linter.md) for full details.
+
 ## Admin API Endpoints (`/api/admin/content-health/*`)
 
 - `GET /summary`

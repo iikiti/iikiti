@@ -43,6 +43,7 @@
 		previewHtml: string;
 		diff: { blocks?: Array<Record<string, unknown>> };
 		warnings: string[];
+		complianceFindings?: Array<{ code: string; category: string; severity: string; message: string }>;
 		baseVersion: number;
 	} | null>(null);
 
@@ -140,21 +141,25 @@
 		}
 	}
 
+	function closeModal() {
+		abortController?.abort();
+		onClose();
+	}
+
 	function handleKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
-			abortController?.abort();
-			onClose();
+			closeModal();
 		}
 	}
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="ik-ai-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-	<div class="ik-ai-dialog" role="dialog" aria-modal="true" aria-label="AI Page & Block Authoring">
+<div class="ik-ai-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) closeModal(); }}>
+	<div class="ik-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="ik-ai-dialog-title">
 		<header class="ik-ai-dialog__header">
-			<h2>AI Page &amp; Block Authoring</h2>
-			<button type="button" onclick={onClose} aria-label="Close">×</button>
+			<h2 id="ik-ai-dialog-title">AI Page &amp; Block Authoring</h2>
+			<button type="button" onclick={closeModal} aria-label="Close">×</button>
 		</header>
 
 		{#if errorMessage}
@@ -211,6 +216,20 @@
 					</ul>
 				{/if}
 
+				{#if proposal.complianceFindings?.length}
+					<div class="ik-ai-dialog__warnings" role="status" aria-live="polite">
+						<strong>Brand &amp; Compliance notices ({proposal.complianceFindings.length}):</strong>
+						<ul>
+							{#each proposal.complianceFindings.slice(0, 6) as finding, fIdx (`${finding.code}:${fIdx}`)}
+								<li class="ik-ai-finding--{finding.severity}">[{finding.severity.toUpperCase()} / {finding.category}] {finding.message}</li>
+							{/each}
+							{#if proposal.complianceFindings.length > 6}
+								<li>+{proposal.complianceFindings.length - 6} more notice(s) — open Brand &amp; Compliance panel after applying.</li>
+							{/if}
+						</ul>
+					</div>
+				{/if}
+
 				<div class="ik-ai-dialog__tabs" role="tablist">
 					<button type="button" role="tab" aria-selected={activeTab === 'preview'} onclick={() => (activeTab = 'preview')}>Visual Preview</button>
 					<button type="button" role="tab" aria-selected={activeTab === 'diff'} onclick={() => (activeTab = 'diff')}>
@@ -256,14 +275,18 @@
 </div>
 
 <style>
-	.ik-ai-backdrop { position: fixed; inset: 0; z-index: 10000; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; padding: 1rem; }
-	.ik-ai-dialog { width: min(56rem, 100%); max-height: 90vh; overflow: auto; background: var(--ik-surface, #fff); color: var(--ik-text, #111); border-radius: 0.75rem; border: 1px solid var(--ik-border, #cbd5e1); padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+	.ik-ai-backdrop { position: fixed; inset: 0; z-index: var(--iikiti-z-modal, 3500); background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+	.ik-ai-dialog { width: min(56rem, 100%); max-height: 90vh; overflow: auto; background: var(--ik-panel-bg, #fff); color: var(--ik-panel-text, #111); border-radius: 0.75rem; border: 1px solid var(--ik-panel-border, #cbd5e1); padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
 	.ik-ai-dialog__header { display: flex; align-items: center; justify-content: space-between; }
 	.ik-ai-dialog__body { display: flex; flex-direction: column; gap: 0.75rem; }
 	.ik-ai-dialog__controls { display: flex; flex-direction: column; gap: 0.75rem; }
 	.ik-ai-dialog__controls label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; }
-	.ik-ai-dialog__iframe { width: 100%; height: 22rem; border: 1px solid var(--ik-border, #cbd5e1); border-radius: 0.5rem; background: #fff; }
+	.ik-ai-dialog__iframe { width: 100%; height: 22rem; border: 1px solid var(--ik-panel-border, #cbd5e1); border-radius: 0.5rem; background: #fff; }
 	.ik-ai-dialog__tabs, .ik-ai-dialog__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-	.ik-ai-dialog__error { padding: 0.6rem 0.8rem; border-radius: 0.4rem; background: rgba(185, 28, 28, 0.12); color: #b91c1c; }
+	.ik-ai-dialog__tabs button[aria-selected='true'], button.primary { background: var(--ik-accent, #2563eb); color: #fff; border-color: var(--ik-accent, #2563eb); }
+	.ik-ai-dialog__error { padding: 0.6rem 0.8rem; border-radius: 0.4rem; background: color-mix(in srgb, var(--iikiti-danger, #dc2626) 14%, transparent); color: var(--iikiti-danger, #dc2626); border: 1px solid var(--iikiti-danger, #dc2626); }
+	.ik-ai-dialog__warnings { padding: 0.6rem 0.8rem; border-radius: 0.4rem; background: color-mix(in srgb, var(--iikiti-warning, #d97706) 12%, transparent); border: 1px solid var(--iikiti-warning, #d97706); font-size: 0.85rem; }
+	.ik-ai-dialog__warnings ul { margin: 0.35rem 0 0; padding-left: 1.2rem; }
+	.ik-ai-finding--error { color: var(--iikiti-danger, #dc2626); font-weight: 500; }
 	.ik-ai-dialog__diff { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.35rem; max-height: 18rem; overflow: auto; }
 </style>
