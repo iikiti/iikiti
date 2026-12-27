@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace iikiti\CMS\Tests\Unit\Directory;
 
 use Doctrine\DBAL\Connection;
-use iikiti\CMS\Service\DatabaseCacheManager;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Service\DatabaseCacheManager;
 use iikiti\CMS\Web\CustomContent\CustomContentEntryManager;
 use iikiti\Extension\Directory\Crypto\DirectoryOwnerEditTokenSigner;
 use iikiti\Extension\Directory\Entity\DirectoryDefinition;
@@ -42,12 +42,12 @@ final class DirectoryCoreServicesTest extends TestCase
 	public function testDirectoryFieldMapperExtractsDotNotationGeoTaxonomyAndMedia(): void
 	{
 		$profile = new DirectorySubmissionProfile(1, 'jobs', 'Jobs Intake', 10, 'job');
-		$profile->setTitleFieldPath('listing.title')
-			->setFieldMap(['company.name' => 'company', 'salary' => 'salary'])
-			->setMediaMap(['logo' => 'logo_asset'])
-			->setGeoMap(['latPath' => 'location.lat', 'lngPath' => 'location.lng', 'targetLatField' => 'lat', 'targetLngField' => 'lng'])
-			->setTaxonomyMap(['defaultTermIds' => [5], 'fields' => ['category' => 'job_category']])
-			->setSubmitterEmailFieldPath('contact.email');
+		$profile->setTitleFieldPath('listing.title')->
+			setFieldMap(['company.name' => 'company', 'salary' => 'salary'])->
+			setMediaMap(['logo' => 'logo_asset'])->
+			setGeoMap(['latPath' => 'location.lat', 'lngPath' => 'location.lng', 'targetLatField' => 'lat', 'targetLngField' => 'lng'])->
+			setTaxonomyMap(['defaultTermIds' => [5], 'fields' => ['category' => 'job_category']])->
+			setSubmitterEmailFieldPath('contact.email');
 
 		$mapper = new DirectoryFieldMapper();
 		$result = $mapper->map($profile, [
@@ -102,7 +102,7 @@ final class DirectoryCoreServicesTest extends TestCase
 
 		$svc = new DirectoryQueryService(
 			$this->createStub(Connection::class),
-			(new \ReflectionClass(DatabaseTableNameResolver::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(DatabaseTableNameResolver::class)->newInstanceWithoutConstructor(),
 			$this->createStub(CacheInterface::class),
 			$this->createStub(DatabaseCacheManager::class),
 			new PublishedContentContext(),

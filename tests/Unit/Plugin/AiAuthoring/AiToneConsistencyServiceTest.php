@@ -72,7 +72,7 @@ final class AiToneConsistencyServiceTest extends TestCase
 				return AiAuthoringConfig::PROVIDER_OPENAI === $provider;
 			}
 
-			public function generateLayoutJson(\iikiti\Extension\AiAuthoring\Provider\LayoutPrompt $prompt, \iikiti\Extension\AiAuthoring\Service\AiAuthoringConfig $config): ProviderResponse
+			public function generateLayoutJson(\iikiti\Extension\AiAuthoring\Provider\LayoutPrompt $prompt, AiAuthoringConfig $config): ProviderResponse
 			{
 				return new ProviderResponse('{}', []);
 			}

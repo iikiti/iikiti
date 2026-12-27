@@ -69,9 +69,9 @@ final class DirectorySubmissionController extends AppController
 			return $this->json(['error' => 'Bound form is unavailable or not in Content Intake mode.'], Response::HTTP_CONFLICT);
 		}
 
-		$effectiveSpamConfig = null !== $this->spamConfigResolver
-			? $this->spamConfigResolver->resolve($siteId, $form->getSpamConfig())
-			: $form->getSpamConfig();
+		$effectiveSpamConfig = null !== $this->spamConfigResolver ?
+			$this->spamConfigResolver->resolve($siteId, $form->getSpamConfig()) :
+			$form->getSpamConfig();
 
 		$challenges = [];
 		foreach ($this->challengeProviders as $provider) {

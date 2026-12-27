@@ -30,9 +30,9 @@ final class BrandCompliancePrePublishCheckTest extends TestCase
 		$site = $this->createStrictSite(siteId: 10, allowPiiOverride: false);
 		$page = $this->createPageWithText('This cures disease guaranteed.');
 
-		$rule = (new ContentHealthRegulatoryRule(10, 'No Cure Claims', ContentHealthRegulatoryRule::KIND_PROHIBITED_CLAIM))
-			->setTriggerPhrases(['cures disease'])
-			->setSeverity('error');
+		$rule = new ContentHealthRegulatoryRule(10, 'No Cure Claims', ContentHealthRegulatoryRule::KIND_PROHIBITED_CLAIM)->
+			setTriggerPhrases(['cures disease'])->
+			setSeverity('error');
 
 		$extractor = new PageContentTextExtractor();
 		$hash = $extractor->computeContentHash($extractor->extract($page, null, true));
@@ -53,7 +53,7 @@ final class BrandCompliancePrePublishCheckTest extends TestCase
 			overriddenCodes: [$violations[0]->code],
 			reason: 'Approved by legal counsel for historical citation.',
 			grantedByUserId: 1,
-			expiresAt: (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify('+24 hours'),
+			expiresAt: new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify('+24 hours'),
 		);
 		$checkWithOverride = $this->makeCheck($site, [$rule], [$override]);
 		$afterOverride = $checkWithOverride->check($page, $site, null, 'approve');
@@ -78,7 +78,7 @@ final class BrandCompliancePrePublishCheckTest extends TestCase
 			overriddenCodes: ['pii_ssn'],
 			reason: 'Attempted override for SSN finding.',
 			grantedByUserId: 1,
-			expiresAt: (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify('+24 hours'),
+			expiresAt: new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify('+24 hours'),
 		);
 
 		$check = $this->makeCheck($site, [], [$override]);

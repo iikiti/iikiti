@@ -18,7 +18,6 @@ use iikiti\CMS\Privacy\DataSubjectIdentifier;
 use iikiti\CMS\Privacy\RetentionPruneResult;
 use iikiti\Extension\Directory\Crypto\DirectoryKeyring;
 use iikiti\Extension\Directory\DirectoryBundle;
-use iikiti\Extension\Directory\Entity\DirectoryOwnerEditToken;
 use iikiti\Extension\Directory\Entity\DirectorySubmissionLink;
 use iikiti\Extension\Directory\Repository\DirectoryOwnerEditTokenRepository;
 use iikiti\Extension\Directory\Repository\DirectorySubmissionLinkRepository;

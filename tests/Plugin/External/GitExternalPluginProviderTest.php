@@ -46,7 +46,7 @@ final class GitExternalPluginProviderTest extends TestCase
 
 	public function testResolvesTagWithExcludeMajorAndPackagesDeterministically(): void
 	{
-		$fakeRunner = new class() implements GitRunnerInterface {
+		$fakeRunner = new class implements GitRunnerInterface {
 			public function lsRemote(string $repoUrl, ?string $httpOrigin, bool $heads, bool $tags, ?string $pattern, ?ExternalSourceCredentials $credentials, ?string $sshKnownHosts): array
 			{
 				return [

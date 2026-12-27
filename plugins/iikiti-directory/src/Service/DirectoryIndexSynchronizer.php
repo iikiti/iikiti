@@ -138,13 +138,13 @@ final readonly class DirectoryIndexSynchronizer
 
 	public function reindexContentType(int $siteId, string $contentTypeSlug): int
 	{
-		$qb = $this->entries->createQueryBuilder('e', null, ['filterBySite' => false, 'filterByPublished' => false])
-			->leftJoin('e.properties', 'p')
-			->addSelect('p')
-			->where('e.site = :siteId')
-			->andWhere('e.contentTypeSlug = :ctSlug')
-			->setParameter('siteId', $siteId)
-			->setParameter('ctSlug', strtolower(trim($contentTypeSlug)));
+		$qb = $this->entries->createQueryBuilder('e', null, ['filterBySite' => false, 'filterByPublished' => false])->
+			leftJoin('e.properties', 'p')->
+			addSelect('p')->
+			where('e.site = :siteId')->
+			andWhere('e.contentTypeSlug = :ctSlug')->
+			setParameter('siteId', $siteId)->
+			setParameter('ctSlug', strtolower(trim($contentTypeSlug)));
 
 		/** @var list<CustomContentEntry> $rows */
 		$rows = $qb->getQuery()->getResult();

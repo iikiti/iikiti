@@ -1,8 +1,8 @@
 # Layout shells
 
 Layout shells are the header, footer, sidebars and dialogs of a site. They are
-global objects (type `Shell`), not part of a single template. Only the main
-content region belongs to a template.
+site-scoped objects (type `Shell`, `SITE_SPECIFIC = true`), not part of a single
+template. Only the main content region belongs to a template.
 
 ## Roles
 

@@ -71,7 +71,7 @@ final readonly class BrandCompliancePrePublishCheck implements PrePublishCheckIn
 		}
 
 		$siteId = (int) $resolvedSite->getId();
-		$objectType = strtolower((new \ReflectionClass($object))->getShortName());
+		$objectType = strtolower(new \ReflectionClass($object)->getShortName());
 		$objectId = (int) ($object->getId() ?? 0);
 
 		$overriddenCodes = $this->loadActiveOverrideCodes($siteId, $objectType, $objectId, $report->contentHash, $report->locale);
@@ -134,21 +134,21 @@ final readonly class BrandCompliancePrePublishCheck implements PrePublishCheckIn
 
 		try {
 			$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
-			$overrides = $this->entityManager->getRepository(ContentHealthComplianceOverride::class)->createQueryBuilder('o')
-				->where('o.siteId = :siteId')
-				->andWhere('o.objectType = :objectType')
-				->andWhere('o.objectId = :objectId')
-				->andWhere('o.contentLocale = :contentLocale')
-				->andWhere('o.contentHash = :contentHash')
-				->andWhere('o.expiresAt > :now')
-				->setParameter('siteId', $siteId)
-				->setParameter('objectType', $objectType)
-				->setParameter('objectId', $objectId)
-				->setParameter('contentLocale', $contentLocale)
-				->setParameter('contentHash', $contentHash)
-				->setParameter('now', $now)
-				->getQuery()
-				->getResult();
+			$overrides = $this->entityManager->getRepository(ContentHealthComplianceOverride::class)->createQueryBuilder('o')->
+				where('o.siteId = :siteId')->
+				andWhere('o.objectType = :objectType')->
+				andWhere('o.objectId = :objectId')->
+				andWhere('o.contentLocale = :contentLocale')->
+				andWhere('o.contentHash = :contentHash')->
+				andWhere('o.expiresAt > :now')->
+				setParameter('siteId', $siteId)->
+				setParameter('objectType', $objectType)->
+				setParameter('objectId', $objectId)->
+				setParameter('contentLocale', $contentLocale)->
+				setParameter('contentHash', $contentHash)->
+				setParameter('now', $now)->
+				getQuery()->
+				getResult();
 		} catch (TableNotFoundException) {
 			return [];
 		}

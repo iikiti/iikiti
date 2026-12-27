@@ -95,9 +95,9 @@ final readonly class DirectorySubmissionProcessor
 		}
 		$normalizedPayload = $validation['normalized'];
 
-		$effectiveSpamConfig = null !== $this->spamConfigResolver
-			? $this->spamConfigResolver->resolve($siteId, $form->getSpamConfig())
-			: $form->getSpamConfig();
+		$effectiveSpamConfig = null !== $this->spamConfigResolver ?
+			$this->spamConfigResolver->resolve($siteId, $form->getSpamConfig()) :
+			$form->getSpamConfig();
 
 		$contentHash = hash('sha256', json_encode($normalizedPayload, \JSON_THROW_ON_ERROR));
 		$ipHash = hash('sha256', $siteId.'|'.$clientIp);
@@ -315,9 +315,9 @@ final readonly class DirectorySubmissionProcessor
 		]);
 
 		$customMsg = is_string($profile->getConfirmationConfig()['message'] ?? null) ? trim($profile->getConfirmationConfig()['message']) : '';
-		$message = '' !== $customMsg
-			? $customMsg
-			: sprintf('Your listing "%s" has been created as a draft and submitted for editorial review.', $entry->getTitle());
+		$message = '' !== $customMsg ?
+			$customMsg :
+			sprintf('Your listing "%s" has been created as a draft and submitted for editorial review.', $entry->getTitle());
 
 		$response = [
 			'status' => 'created',

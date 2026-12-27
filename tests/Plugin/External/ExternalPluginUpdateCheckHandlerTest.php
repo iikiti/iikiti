@@ -19,7 +19,6 @@ use iikiti\CMS\Plugin\External\ExternalPluginSourceProviderInterface;
 use iikiti\CMS\Plugin\External\ExternalPluginSourceRegistry;
 use iikiti\CMS\Plugin\External\ExternalPluginWarning;
 use iikiti\CMS\Plugin\External\Model\ExternalAuthType;
-use iikiti\CMS\Plugin\External\Model\ExternalSourceConfig;
 use iikiti\CMS\Plugin\External\Model\ExternalSourceCredentials;
 use iikiti\CMS\Plugin\External\Model\ExternalUpdateInfo;
 use iikiti\CMS\Plugin\PluginManager;

@@ -13,7 +13,7 @@ use iikiti\Extension\Directory\Entity\DirectorySubmissionProfile;
 final readonly class DirectoryFieldMapper
 {
 	/**
-	 * @param array<string,mixed> $payload
+	 * @param array<string,mixed>     $payload
 	 * @param array<string,list<int>> $uploadedMediaIds fieldName => list of UploadedDigitalAsset IDs
 	 *
 	 * @return array{title:string,values:array<string,mixed>,termIds:list<int>,latitude:?float,longitude:?float,submitterEmail:?string}

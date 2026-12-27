@@ -18,14 +18,14 @@ final class BrandComplianceLinterTest extends TestCase
 {
 	public function testGlossaryMatcherFlagsBannedAndCaseSensitiveTerms(): void
 	{
-		$banned = (new ContentHealthGlossaryTerm(1, 'leverage'))
-			->setPreferredReplacement('use')
-			->setRuleType(ContentHealthGlossaryTerm::RULE_BANNED)
-			->setSeverity(ContentHealthGlossaryTerm::SEVERITY_WARNING);
+		$banned = new ContentHealthGlossaryTerm(1, 'leverage')->
+			setPreferredReplacement('use')->
+			setRuleType(ContentHealthGlossaryTerm::RULE_BANNED)->
+			setSeverity(ContentHealthGlossaryTerm::SEVERITY_WARNING);
 
-		$brandCase = (new ContentHealthGlossaryTerm(1, 'iikiti CMS'))
-			->setRuleType(ContentHealthGlossaryTerm::RULE_CASE_SENSITIVE)
-			->setSeverity(ContentHealthGlossaryTerm::SEVERITY_ERROR);
+		$brandCase = new ContentHealthGlossaryTerm(1, 'iikiti CMS')->
+			setRuleType(ContentHealthGlossaryTerm::RULE_CASE_SENSITIVE)->
+			setSeverity(ContentHealthGlossaryTerm::SEVERITY_ERROR);
 
 		$matcher = new GlossaryMatcher();
 		$findings = $matcher->analyze(
@@ -40,15 +40,15 @@ final class BrandComplianceLinterTest extends TestCase
 
 	public function testRegulatoryClaimCheckerFlagsProhibitedAndMissingDisclaimer(): void
 	{
-		$prohibited = (new ContentHealthRegulatoryRule(1, 'No Cure Claims', ContentHealthRegulatoryRule::KIND_PROHIBITED_CLAIM))
-			->setTriggerPhrases(['cures disease'])
-			->setSeverity('error');
+		$prohibited = new ContentHealthRegulatoryRule(1, 'No Cure Claims', ContentHealthRegulatoryRule::KIND_PROHIBITED_CLAIM)->
+			setTriggerPhrases(['cures disease'])->
+			setSeverity('error');
 
-		$disclaimer = (new ContentHealthRegulatoryRule(1, 'Investment Disclaimer', ContentHealthRegulatoryRule::KIND_REQUIRED_DISCLAIMER))
-			->setPathPrefix('/invest')
-			->setTriggerPhrases(['returns'])
-			->setRequiredDisclaimerText('Past performance does not guarantee future results.')
-			->setSeverity('error');
+		$disclaimer = new ContentHealthRegulatoryRule(1, 'Investment Disclaimer', ContentHealthRegulatoryRule::KIND_REQUIRED_DISCLAIMER)->
+			setPathPrefix('/invest')->
+			setTriggerPhrases(['returns'])->
+			setRequiredDisclaimerText('Past performance does not guarantee future results.')->
+			setSeverity('error');
 
 		$checker = new RegulatoryClaimChecker();
 		$segments = [new ContentTextSegment('This product cures disease and boosts returns.', 'blk_2', 'content')];
@@ -67,9 +67,9 @@ final class BrandComplianceLinterTest extends TestCase
 
 	public function testToneHeuristicAnalyzerDetectsLongSentenceAndAllCaps(): void
 	{
-		$guide = (new ContentHealthStyleGuide(1))
-			->setMaxSentenceWords(10)
-			->setDisallowAllCaps(true);
+		$guide = new ContentHealthStyleGuide(1)->
+			setMaxSentenceWords(10)->
+			setDisallowAllCaps(true);
 
 		$analyzer = new ToneHeuristicAnalyzer();
 		$findings = $analyzer->analyze(
@@ -95,9 +95,9 @@ final class BrandComplianceLinterTest extends TestCase
 
 	public function testCaseSensitiveMixedOccurrencesAndAlignedSuggestion(): void
 	{
-		$brandCase = (new ContentHealthGlossaryTerm(1, 'iikiti CMS'))
-			->setRuleType(ContentHealthGlossaryTerm::RULE_CASE_SENSITIVE)
-			->setSeverity(ContentHealthGlossaryTerm::SEVERITY_ERROR);
+		$brandCase = new ContentHealthGlossaryTerm(1, 'iikiti CMS')->
+			setRuleType(ContentHealthGlossaryTerm::RULE_CASE_SENSITIVE)->
+			setSeverity(ContentHealthGlossaryTerm::SEVERITY_ERROR);
 
 		$matcher = new GlossaryMatcher();
 		$findings = $matcher->analyze(
@@ -124,10 +124,10 @@ final class BrandComplianceLinterTest extends TestCase
 
 	public function testRegulatoryPathPrefixEnforcesSegmentBoundaryAndIgnoresEmptyTriggers(): void
 	{
-		$rule = (new ContentHealthRegulatoryRule(1, 'Invest Rule', ContentHealthRegulatoryRule::KIND_PROHIBITED_CLAIM))
-			->setPathPrefix('/invest')
-			->setTriggerPhrases(['', '   ', 'guaranteed returns'])
-			->setSeverity('error');
+		$rule = new ContentHealthRegulatoryRule(1, 'Invest Rule', ContentHealthRegulatoryRule::KIND_PROHIBITED_CLAIM)->
+			setPathPrefix('/invest')->
+			setTriggerPhrases(['', '   ', 'guaranteed returns'])->
+			setSeverity('error');
 
 		$checker = new RegulatoryClaimChecker();
 		$seg = [new ContentTextSegment('No guaranteed returns here.', 'blk_1', 'content')];
@@ -154,8 +154,8 @@ final class BrandComplianceLinterTest extends TestCase
 		$ref = new \ReflectionProperty($site, 'id');
 		$ref->setValue($site, 5);
 
-		$guide = (new ContentHealthStyleGuide(5))
-			->setBrandVoiceSummary('Contact internal@example.com. '.str_repeat('Clear concise voice. ', 200));
+		$guide = new ContentHealthStyleGuide(5)->
+			setBrandVoiceSummary('Contact internal@example.com. '.str_repeat('Clear concise voice. ', 200));
 
 		$em = self::createStub(\Doctrine\ORM\EntityManagerInterface::class);
 		$guideRepo = self::createStub(\Doctrine\ORM\EntityRepository::class);

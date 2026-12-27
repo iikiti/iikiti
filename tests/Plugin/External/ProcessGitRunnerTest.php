@@ -36,21 +36,21 @@ final class ProcessGitRunnerTest extends TestCase
 		$envDump = $this->tempDir.'/env.json';
 		$fakeGit = $this->tempDir.'/fake-git';
 		file_put_contents($fakeGit, <<<PHP
-#!/usr/bin/env php
-<?php
-file_put_contents('{$envDump}', json_encode([
-	'argv' => \$argv,
-	'GIT_CONFIG_COUNT' => getenv('GIT_CONFIG_COUNT'),
-	'GIT_CONFIG_KEY_0' => getenv('GIT_CONFIG_KEY_0'),
-	'GIT_CONFIG_VALUE_0' => getenv('GIT_CONFIG_VALUE_0'),
-	'GIT_ALLOW_PROTOCOL' => getenv('GIT_ALLOW_PROTOCOL'),
-	'SSH_AUTH_SOCK' => getenv('SSH_AUTH_SOCK'),
-	'GIT_SSH_COMMAND' => getenv('GIT_SSH_COMMAND'),
-]));
-echo "1111111111111111111111111111111111111111\trefs/tags/v1.0.0\n";
-echo "malformed-line\n";
-echo str_repeat('a', 64)."\trefs/tags/v2.0.0\n";
-PHP);
+			#!/usr/bin/env php
+			<?php
+			file_put_contents('{$envDump}', json_encode([
+				'argv' => \$argv,
+				'GIT_CONFIG_COUNT' => getenv('GIT_CONFIG_COUNT'),
+				'GIT_CONFIG_KEY_0' => getenv('GIT_CONFIG_KEY_0'),
+				'GIT_CONFIG_VALUE_0' => getenv('GIT_CONFIG_VALUE_0'),
+				'GIT_ALLOW_PROTOCOL' => getenv('GIT_ALLOW_PROTOCOL'),
+				'SSH_AUTH_SOCK' => getenv('SSH_AUTH_SOCK'),
+				'GIT_SSH_COMMAND' => getenv('GIT_SSH_COMMAND'),
+			]));
+			echo "1111111111111111111111111111111111111111\trefs/tags/v1.0.0\n";
+			echo "malformed-line\n";
+			echo str_repeat('a', 64)."\trefs/tags/v2.0.0\n";
+			PHP);
 		chmod($fakeGit, 0o755);
 
 		$runner = new ProcessGitRunner(timeoutSeconds: 10, gitBinary: $fakeGit, environment: 'prod');
@@ -78,11 +78,11 @@ PHP);
 		$fakeGit = $this->tempDir.'/fake-git-fail';
 		$basic = base64_encode('x-access-token:'.$token);
 		file_put_contents($fakeGit, <<<PHP
-#!/usr/bin/env php
-<?php
-fwrite(STDERR, "fatal: auth failed for {$token} and {$basic}\n");
-exit(128);
-PHP);
+			#!/usr/bin/env php
+			<?php
+			fwrite(STDERR, "fatal: auth failed for {$token} and {$basic}\n");
+			exit(128);
+			PHP);
 		chmod($fakeGit, 0o755);
 
 		$runner = new ProcessGitRunner(timeoutSeconds: 10, gitBinary: $fakeGit, environment: 'prod');
@@ -103,18 +103,18 @@ PHP);
 		$keyPathDump = $this->tempDir.'/keypath.txt';
 		$fakeGit = $this->tempDir.'/fake-git-ssh';
 		file_put_contents($fakeGit, <<<PHP
-#!/usr/bin/env php
-<?php
-\$cmd = (string) getenv('GIT_SSH_COMMAND');
-if (preg_match("/-i '([^']+)'/", \$cmd, \$m)) {
-	\$perms = substr(sprintf('%o', fileperms(\$m[1])), -4);
-	file_put_contents('{$keyPathDump}', \$m[1]."\n".\$perms."\n".\$cmd);
-}
-if (preg_match("/UserKnownHostsFile='([^']+)'/", \$cmd, \$kh)) {
-	file_put_contents(\$kh[1], "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA\n");
-}
-echo "1111111111111111111111111111111111111111\trefs/heads/main\n";
-PHP);
+			#!/usr/bin/env php
+			<?php
+			\$cmd = (string) getenv('GIT_SSH_COMMAND');
+			if (preg_match("/-i '([^']+)'/", \$cmd, \$m)) {
+				\$perms = substr(sprintf('%o', fileperms(\$m[1])), -4);
+				file_put_contents('{$keyPathDump}', \$m[1]."\n".\$perms."\n".\$cmd);
+			}
+			if (preg_match("/UserKnownHostsFile='([^']+)'/", \$cmd, \$kh)) {
+				file_put_contents(\$kh[1], "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA\n");
+			}
+			echo "1111111111111111111111111111111111111111\trefs/heads/main\n";
+			PHP);
 		chmod($fakeGit, 0o755);
 
 		$runner = new ProcessGitRunner(timeoutSeconds: 10, gitBinary: $fakeGit, environment: 'prod');

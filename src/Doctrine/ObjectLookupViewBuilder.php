@@ -22,6 +22,17 @@ final class ObjectLookupViewBuilder
 		'api_token_user_id',
 	];
 
+	/**
+	 * Columns that live exclusively on `object_identity` (not on the partitioned
+	 * `objects` table), projected through `object_lookup` without rewriting every
+	 * `objects` partition during backfill.
+	 *
+	 * @var list<string>
+	 */
+	public const IDENTITY_ONLY_COLUMNS = [
+		'uuid',
+	];
+
 	private const IDENTIFIER_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*$/';
 
 	/**
@@ -31,6 +42,7 @@ final class ObjectLookupViewBuilder
 	 *
 	 * @param list<string> $objectColumns
 	 * @param list<string> $identityColumns
+	 * @param list<string> $identityOnlyColumns
 	 *
 	 * @return list<string>
 	 */
@@ -39,6 +51,7 @@ final class ObjectLookupViewBuilder
 		string $schemaName,
 		array $objectColumns,
 		array $identityColumns = self::IDENTITY_COLUMNS,
+		array $identityOnlyColumns = self::IDENTITY_ONLY_COLUMNS,
 	): array {
 		$this->assertValidIdentifier($schemaName, 'schema');
 		$lookup = $this->qualifiedName($connection, $schemaName, 'object_lookup');
@@ -48,7 +61,7 @@ final class ObjectLookupViewBuilder
 			sprintf('DROP TRIGGER IF EXISTS object_lookup_update ON %s', $lookup),
 			sprintf('DROP TRIGGER IF EXISTS object_lookup_delete ON %s', $lookup),
 			sprintf('DROP VIEW IF EXISTS %s', $lookup),
-			...$this->buildCreateSql($connection, $schemaName, $objectColumns, $identityColumns, replaceFunctions: true),
+			...$this->buildCreateSql($connection, $schemaName, $objectColumns, $identityColumns, replaceFunctions: true, identityOnlyColumns: $identityOnlyColumns),
 		];
 	}
 
@@ -58,6 +71,7 @@ final class ObjectLookupViewBuilder
 	 *
 	 * @param list<string> $objectColumns
 	 * @param list<string> $identityColumns
+	 * @param list<string> $identityOnlyColumns
 	 *
 	 * @return list<string>
 	 */
@@ -67,9 +81,10 @@ final class ObjectLookupViewBuilder
 		array $objectColumns,
 		array $identityColumns = self::IDENTITY_COLUMNS,
 		bool $replaceFunctions = false,
+		array $identityOnlyColumns = self::IDENTITY_ONLY_COLUMNS,
 	): array {
 		$this->assertValidIdentifier($schemaName, 'schema');
-		$this->assertValidColumns($objectColumns, $identityColumns);
+		$this->assertValidColumns($objectColumns, $identityColumns, $identityOnlyColumns);
 
 		$identity = $this->qualifiedName($connection, $schemaName, 'object_identity');
 		$objects = $this->qualifiedName($connection, $schemaName, 'objects');
@@ -84,21 +99,36 @@ final class ObjectLookupViewBuilder
 				$select[] = sprintf('row.%s AS %s', $quoted, $quoted);
 			}
 		}
+		foreach ($identityOnlyColumns as $column) {
+			$quoted = $this->quoteIdentifier($connection, $column);
+			$select[] = sprintf('identity.%s AS %s', $quoted, $quoted);
+		}
 
 		$insertFunction = $this->qualifiedName($connection, $schemaName, 'iikiti_object_lookup_insert');
 		$updateFunction = $this->qualifiedName($connection, $schemaName, 'iikiti_object_lookup_update');
 		$deleteFunction = $this->qualifiedName($connection, $schemaName, 'iikiti_object_lookup_delete');
 
 		$allIdentityColumns = ['site_id', 'created_date', ...$identityColumns];
+		$insertIdentityColumns = [...$allIdentityColumns, ...$identityOnlyColumns];
 		$identityValues = array_map(
-			fn (string $column): string => 'NEW.'.$this->quoteIdentifier($connection, $column),
-			$allIdentityColumns,
+			fn (string $column): string => 'uuid' === $column ?
+				sprintf('COALESCE(NEW.%s, gen_random_uuid())', $this->quoteIdentifier($connection, $column)) :
+				'NEW.'.$this->quoteIdentifier($connection, $column),
+			$insertIdentityColumns,
 		);
 		$insertColumns = $this->quotedColumns($connection, $objectColumns);
 		$insertValues = implode(', ', array_map(
 			fn (string $column): string => 'NEW.'.$this->quoteIdentifier($connection, $column),
 			$objectColumns,
 		));
+
+		$hasUuid = in_array('uuid', $identityOnlyColumns, true);
+		$insertNullIdReturning = $hasUuid ?
+			'RETURNING id, "uuid" INTO NEW.id, NEW."uuid"' :
+			'RETURNING id INTO NEW.id';
+		$insertExplicitIdReturning = $hasUuid ?
+			' RETURNING "uuid" INTO NEW."uuid"' :
+			'';
 
 		$identityAssignments = [];
 		foreach ($allIdentityColumns as $column) {
@@ -115,6 +145,10 @@ final class ObjectLookupViewBuilder
 			$rowAssignments[] = sprintf('%s = NEW.%s', $quoted, $quoted);
 		}
 
+		$uuidImmutableGuard = $hasUuid ?
+			' IF NEW."uuid" IS DISTINCT FROM OLD."uuid" THEN RAISE EXCEPTION \'object UUIDs are immutable\'; END IF;' :
+			'';
+
 		$sequence = $connection->quote($schemaName.'.object_identity');
 		$functionKeyword = $replaceFunctions ? 'CREATE OR REPLACE FUNCTION' : 'CREATE FUNCTION';
 
@@ -127,24 +161,27 @@ final class ObjectLookupViewBuilder
 				$objects,
 			),
 			sprintf(
-				'%s %s() RETURNS TRIGGER LANGUAGE plpgsql AS $iikiti$ DECLARE sequence_name REGCLASS; BEGIN IF NEW.id IS NULL THEN INSERT INTO %s (%s) VALUES (%s) RETURNING id INTO NEW.id; ELSE INSERT INTO %s (id, %s) VALUES (NEW.id, %s); sequence_name := pg_get_serial_sequence(%s, \'id\')::REGCLASS; PERFORM setval(sequence_name, GREATEST(NEW.id, COALESCE(pg_sequence_last_value(sequence_name), 0)), true); END IF; INSERT INTO %s (%s) VALUES (%s); RETURN NEW; END $iikiti$',
+				'%s %s() RETURNS TRIGGER LANGUAGE plpgsql AS $iikiti$ DECLARE sequence_name REGCLASS; BEGIN IF NEW.id IS NULL THEN INSERT INTO %s (%s) VALUES (%s) %s; ELSE INSERT INTO %s (id, %s) VALUES (NEW.id, %s)%s; sequence_name := pg_get_serial_sequence(%s, \'id\')::REGCLASS; PERFORM setval(sequence_name, GREATEST(NEW.id, COALESCE(pg_sequence_last_value(sequence_name), 0)), true); END IF; INSERT INTO %s (%s) VALUES (%s); RETURN NEW; END $iikiti$',
 				$functionKeyword,
 				$insertFunction,
 				$identity,
-				$this->quotedColumns($connection, $allIdentityColumns),
+				$this->quotedColumns($connection, $insertIdentityColumns),
 				implode(', ', $identityValues),
+				$insertNullIdReturning,
 				$identity,
-				$this->quotedColumns($connection, $allIdentityColumns),
+				$this->quotedColumns($connection, $insertIdentityColumns),
 				implode(', ', $identityValues),
+				$insertExplicitIdReturning,
 				$sequence,
 				$objects,
 				$insertColumns,
 				$insertValues,
 			),
 			sprintf(
-				'%s %s() RETURNS TRIGGER LANGUAGE plpgsql AS $iikiti$ BEGIN IF NEW.id <> OLD.id THEN RAISE EXCEPTION \'object IDs are immutable\'; END IF; UPDATE %s SET %s WHERE id = OLD.id; UPDATE %s SET %s WHERE id = NEW.id AND site_id = NEW.site_id AND created_date = NEW.created_date; RETURN NEW; END $iikiti$',
+				'%s %s() RETURNS TRIGGER LANGUAGE plpgsql AS $iikiti$ BEGIN IF NEW.id <> OLD.id THEN RAISE EXCEPTION \'object IDs are immutable\'; END IF;%s UPDATE %s SET %s WHERE id = OLD.id; UPDATE %s SET %s WHERE id = NEW.id AND site_id = NEW.site_id AND created_date = NEW.created_date; RETURN NEW; END $iikiti$',
 				$functionKeyword,
 				$updateFunction,
+				$uuidImmutableGuard,
 				$identity,
 				implode(', ', $identityAssignments),
 				$objects,
@@ -168,6 +205,7 @@ final class ObjectLookupViewBuilder
 	 *
 	 * @param list<string>|null $objectColumns
 	 * @param list<string>      $identityColumns
+	 * @param list<string>      $identityOnlyColumns
 	 *
 	 * @return list<string>
 	 */
@@ -176,11 +214,12 @@ final class ObjectLookupViewBuilder
 		?string $schemaName = null,
 		?array $objectColumns = null,
 		array $identityColumns = self::IDENTITY_COLUMNS,
+		array $identityOnlyColumns = self::IDENTITY_ONLY_COLUMNS,
 	): array {
 		$resolvedSchema = $schemaName ?? $this->resolveSchemaName($connection);
 		$resolvedColumns = $objectColumns ?? $this->fetchObjectColumns($connection, $resolvedSchema);
 
-		return $this->buildRefreshSql($connection, $resolvedSchema, $resolvedColumns, $identityColumns);
+		return $this->buildRefreshSql($connection, $resolvedSchema, $resolvedColumns, $identityColumns, $identityOnlyColumns);
 	}
 
 	/**
@@ -223,8 +262,9 @@ final class ObjectLookupViewBuilder
 	/**
 	 * @param list<string> $objectColumns
 	 * @param list<string> $identityColumns
+	 * @param list<string> $identityOnlyColumns
 	 */
-	private function assertValidColumns(array $objectColumns, array $identityColumns): void
+	private function assertValidColumns(array $objectColumns, array $identityColumns, array $identityOnlyColumns = []): void
 	{
 		if ([] === $objectColumns) {
 			throw new \InvalidArgumentException('Object column list cannot be empty.');
@@ -234,6 +274,12 @@ final class ObjectLookupViewBuilder
 		}
 		foreach ($identityColumns as $column) {
 			$this->assertValidIdentifier($column, 'identity column');
+		}
+		foreach ($identityOnlyColumns as $column) {
+			$this->assertValidIdentifier($column, 'identity-only column');
+			if (in_array($column, $objectColumns, true)) {
+				throw new \InvalidArgumentException(sprintf('Identity-only column "%s" must not appear in the objects column list.', $column));
+			}
 		}
 		foreach (['id', 'site_id', 'created_date'] as $required) {
 			if (!in_array($required, $objectColumns, true)) {

@@ -290,6 +290,9 @@ final class CoreTableProvider implements TableProviderInterface
 					new TableColumnDefinition(name: 'output_summary_json', type: 'json', sensitive: true),
 				],
 			),
+
+			// Transfer & GitOps
+			new TableDefinition(name: 'config_sync_state', label: 'Config Sync State', exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
 		];
 	}
 }

@@ -77,7 +77,7 @@ final readonly class GlossaryMatcher
 
 				$replacement = $term->getPreferredReplacement();
 				if (ContentHealthGlossaryTerm::RULE_CASE_SENSITIVE === $term->getRuleType()) {
-					$replacement = $replacement ?? $phrase;
+					$replacement ??= $phrase;
 					$message = sprintf('Use exact casing "%s".', $phrase);
 				} else {
 					$message = null !== $replacement ?

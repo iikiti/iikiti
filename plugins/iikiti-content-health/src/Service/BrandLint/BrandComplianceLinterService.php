@@ -12,7 +12,6 @@ use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Profiler\ProfilerTimer;
-use iikiti\Extension\ContentHealth\Dto\BrandLintFinding;
 use iikiti\Extension\ContentHealth\Dto\BrandLintReport;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthGlossaryTerm;
 use iikiti\Extension\ContentHealth\Entity\ContentHealthRegulatoryRule;
@@ -65,7 +64,7 @@ final class BrandComplianceLinterService implements ResetInterface
 		bool $draft = true,
 	): BrandLintReport {
 		$segments = $this->extractSegments($object, $locale, $draft);
-		$contentType = strtolower((new \ReflectionClass($object))->getShortName());
+		$contentType = strtolower(new \ReflectionClass($object)->getShortName());
 		$path = $object instanceof Page ? $object->getPagePath() : null;
 
 		return $this->lintSegments($segments, $site, $contentType, $locale, $path);

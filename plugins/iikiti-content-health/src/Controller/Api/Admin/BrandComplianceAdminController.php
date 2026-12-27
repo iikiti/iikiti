@@ -502,7 +502,7 @@ final class BrandComplianceAdminController extends AbstractController
 		}
 
 		// Derive authoritative objectType from the loaded entity (never trust client-supplied type).
-		$objectType = strtolower((new \ReflectionClass($object))->getShortName());
+		$objectType = strtolower(new \ReflectionClass($object)->getShortName());
 		if ([] === $this->linter->extractSegments($object, '' !== $contentLocale ? $contentLocale : null, draft: true)) {
 			return $this->privateJson(['error' => 'Target object does not support brand compliance linting.'], Response::HTTP_UNPROCESSABLE_ENTITY);
 		}
@@ -510,7 +510,7 @@ final class BrandComplianceAdminController extends AbstractController
 		// Compute authoritative server-side contentHash from the draft object.
 		$report = $this->linter->lintObject($object, $site, '' !== $contentLocale ? $contentLocale : null, draft: true);
 		$ttlHours = $siteSettings['brand_lint_override_ttl_hours'];
-		$expiresAt = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('+%d hours', $ttlHours));
+		$expiresAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d hours', $ttlHours));
 
 		$override = new ContentHealthComplianceOverride(
 			siteId: $siteId,

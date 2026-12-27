@@ -1,0 +1,21 @@
+parameters:
+    sync_credential_keyring_default: '{}'
+    sync_credential_keyring: '%env(json:default:sync_credential_keyring_default:SYNC_CREDENTIAL_KEYRING)%'
+    sync_credential_active_key_id_default: ''
+    sync_credential_active_key_id: '%env(default:sync_credential_active_key_id_default:SYNC_CREDENTIAL_ACTIVE_KEY_ID)%'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    iikiti\Extension\Sync\:
+        resource: '../src/'
+        exclude:
+            - '../src/SyncBundle.php'
+            - '../src/Crypto/SyncCredentialKeyring.php'
+
+    iikiti\Extension\Sync\Crypto\SyncCredentialKeyring:
+        arguments:
+            $encodedKeys: '%sync_credential_keyring%'
+            $activeKeyId: '%sync_credential_active_key_id%'

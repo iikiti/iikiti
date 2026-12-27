@@ -37,9 +37,20 @@ historical site-transfer imports.
 
 PostgreSQL cannot enforce a global `PRIMARY KEY (id)` or a simple inbound
 foreign key on a table partitioned by both `site_id` and `created_date`.
-`object_identity` therefore owns the globally unique ID, the partition key, and
-the values whose uniqueness spans partitions (`token`, `slug`, asset public
-token, and icon-set/name). `objects` has a composite physical key containing
+`object_identity` therefore owns the globally unique ID, the stable cross-environment
+`uuid` (identity-only column projected by `object_lookup`, assigned as UUIDv7 on
+insert by `DbObjectUuidListener`, and immutable via the `object_lookup` update
+trigger), the partition key, and the values whose uniqueness spans partitions
+(`token`, `slug`, asset public token, and icon-set/name).
+
+Operational GitOps and `iikiti-sync` state tables (`config_sync_state`,
+`sync_remotes`, `sync_policies`, `sync_change_log`, `sync_watermarks`,
+`sync_leases`, `sync_conflicts`, `sync_tombstones`, and `sync_pending_events`)
+are intentionally standalone tables rather than `DbObject` subtypes because they
+store high-volume sync state with composite or non-object primary keys
+(`(xact_id, seq)`, `(policy_id, direction)`, `peer_instance_id`) and encrypted
+peer credentials (`sensitive: true`). `objects` has a composite
+physical key containing
 `site_id`, `created_date`, and `id`; a composite cascading foreign key keeps it
 paired with the registry. Existing object references target
 `object_identity.id`. Deferred integrity triggers prevent identity/partition

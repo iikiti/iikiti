@@ -114,9 +114,9 @@ final class DirectoryMemberController extends AppController
 		}
 
 		$link = $this->links->findBySiteAndEntryId($siteId, $id);
-		$profile = $link instanceof DirectorySubmissionLink
-			? $this->profiles->findOneBy(['id' => $link->getProfileId(), 'siteId' => $siteId])
-			: null;
+		$profile = $link instanceof DirectorySubmissionLink ?
+			$this->profiles->findOneBy(['id' => $link->getProfileId(), 'siteId' => $siteId]) :
+			null;
 		if (!$profile instanceof DirectorySubmissionProfile) {
 			return $this->privateJson(['error' => 'Submission profile not found for this entry.'], Response::HTTP_NOT_FOUND);
 		}

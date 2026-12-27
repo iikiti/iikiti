@@ -11,9 +11,9 @@ use iikiti\CMS\Entity\DbObject;
 use iikiti\CMS\Repository\Object\ShellRepository;
 
 /**
- * A global layout shell: a header, footer, sidebar or dialog. Shells are not
- * owned by a template. Each one is shown on requests where one of its
- * `display_rules` matches (see {@see \iikiti\CMS\Web\Template\ShellResolver}).
+ * A site-scoped layout shell (`SITE_SPECIFIC = true`): a header, footer, sidebar
+ * or dialog. Shells are not owned by a template. Each one is shown on requests
+ * where one of its `display_rules` matches (see {@see \iikiti\CMS\Web\Template\ShellResolver}).
  *
  * Stored as an `objects` row (type discriminator `Shell`).
  */

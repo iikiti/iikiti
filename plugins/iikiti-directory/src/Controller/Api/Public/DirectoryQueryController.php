@@ -8,7 +8,6 @@ use iikiti\CMS\Cache\Tag\CacheTag;
 use iikiti\CMS\Cache\Tag\RequestCacheTagCollector;
 use iikiti\CMS\Content\Publishing\PublishedContentContext;
 use iikiti\CMS\Controller\AppController;
-use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
 use iikiti\CMS\Registry\SiteRegistry;

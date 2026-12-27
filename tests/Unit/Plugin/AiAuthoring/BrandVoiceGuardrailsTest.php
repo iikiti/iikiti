@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Tests\Unit\Plugin\AiAuthoring;
 
-use iikiti\CMS\Entity\Object\Site;
 use iikiti\Extension\AiAuthoring\Prompt\LayoutPromptBuilder;
 use iikiti\Extension\AiAuthoring\Service\AiAuthoringConfig;
 use PHPUnit\Framework\TestCase;

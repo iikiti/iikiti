@@ -14,6 +14,7 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Repository\ObjectRepository;
 use iikiti\CMS\Trait\LocaleConfigurableTrait;
 use iikiti\CMS\Trait\PropertiedTrait;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Database object entity, mapped through object_lookup to the partitioned objects table.
@@ -40,6 +41,13 @@ class DbObject implements SitePartitionedInterface
 	#[ORM\GeneratedValue(strategy: 'IDENTITY')]
 	#[ORM\Column(type: Types::BIGINT, options: ['unsigned' => true])]
 	protected int|string|null $id;
+
+	/**
+	 * Stable cross-environment UUID stored exclusively on `object_identity` and
+	 * projected through `object_lookup`. Immutable once assigned.
+	 */
+	#[ORM\Column(name: 'uuid', type: Types::GUID, unique: true)]
+	private ?string $uuid = null;
 
 	#[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
 	private \DateTimeImmutable $created_date;
@@ -83,6 +91,27 @@ class DbObject implements SitePartitionedInterface
 	public function getId(): int|string|null
 	{
 		return $this->id ?? null;
+	}
+
+	public function getUuid(): ?string
+	{
+		return $this->uuid;
+	}
+
+	/**
+	 * Assigns the object's stable UUID before initial persistence (for imports in
+	 * PRESERVE mode or automatic UUIDv7 generation). Immutable once set.
+	 */
+	public function assignUuid(string $uuid): void
+	{
+		$normalized = strtolower(trim($uuid));
+		if (!Uuid::isValid($normalized)) {
+			throw new \InvalidArgumentException(sprintf('Invalid UUID "%s".', $uuid));
+		}
+		if (null !== $this->uuid && $this->uuid !== $normalized) {
+			throw new \LogicException('Object UUIDs are immutable and cannot be reassigned.');
+		}
+		$this->uuid = $normalized;
 	}
 
 	public function getSiteId(): int|string

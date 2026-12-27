@@ -156,9 +156,9 @@ final readonly class DirectoryQueryService
 		$defaultSort = is_string($sortConfig['default'] ?? null) ? $sortConfig['default'] : 'newest';
 		$allowedSorts = is_array($sortConfig['options'] ?? null) ? $sortConfig['options'] : [];
 		$requestedSort = is_string($rawParams['sort'] ?? null) ? trim($rawParams['sort']) : $defaultSort;
-		$sort = ('newest' === $requestedSort || 'title_asc' === $requestedSort || 'title_desc' === $requestedSort || array_key_exists($requestedSort, $allowedSorts))
-			? $requestedSort
-			: $defaultSort;
+		$sort = ('newest' === $requestedSort || 'title_asc' === $requestedSort || 'title_desc' === $requestedSort || array_key_exists($requestedSort, $allowedSorts)) ?
+			$requestedSort :
+			$defaultSort;
 
 		$defaultLimit = is_numeric($directory->getDisplayConfig()['pageSize'] ?? null) ? (int) $directory->getDisplayConfig()['pageSize'] : 20;
 		$limit = is_numeric($rawParams['limit'] ?? null) ? (int) $rawParams['limit'] : $defaultLimit;

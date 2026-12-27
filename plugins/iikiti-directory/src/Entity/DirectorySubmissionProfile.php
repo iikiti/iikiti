@@ -271,9 +271,9 @@ class DirectorySubmissionProfile
 
 	public function setInitialWorkflowTransition(string $transition): self
 	{
-		$this->initialWorkflowTransition = in_array($transition, [self::INITIAL_TRANSITION_DRAFT, self::INITIAL_TRANSITION_SUBMIT_FOR_REVIEW], true)
-			? $transition
-			: self::INITIAL_TRANSITION_SUBMIT_FOR_REVIEW;
+		$this->initialWorkflowTransition = in_array($transition, [self::INITIAL_TRANSITION_DRAFT, self::INITIAL_TRANSITION_SUBMIT_FOR_REVIEW], true) ?
+			$transition :
+			self::INITIAL_TRANSITION_SUBMIT_FOR_REVIEW;
 		$this->touch();
 
 		return $this;
@@ -286,9 +286,9 @@ class DirectorySubmissionProfile
 
 	public function setEditPolicy(string $policy): self
 	{
-		$this->editPolicy = in_array($policy, [self::EDIT_POLICY_REMODERATE, self::EDIT_POLICY_LIVE_UPDATE, self::EDIT_POLICY_DRAFT_ONLY], true)
-			? $policy
-			: self::EDIT_POLICY_REMODERATE;
+		$this->editPolicy = in_array($policy, [self::EDIT_POLICY_REMODERATE, self::EDIT_POLICY_LIVE_UPDATE, self::EDIT_POLICY_DRAFT_ONLY], true) ?
+			$policy :
+			self::EDIT_POLICY_REMODERATE;
 		$this->touch();
 
 		return $this;

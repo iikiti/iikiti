@@ -23,6 +23,7 @@ use iikiti\CMS\Query\Table\TableDefinition;
 use iikiti\CMS\Query\Table\TableExportPolicy;
 use iikiti\CMS\Query\Table\TableRegistry;
 use iikiti\CMS\Url\UriHelper;
+use Symfony\Component\Uid\Uuid;
 
 final class SiteTransferCatalog
 {
@@ -129,6 +130,9 @@ final class SiteTransferCatalog
 			throw new \InvalidArgumentException('At least one supported object type must be selected.');
 		}
 		$connection = $this->entityManager->getConnection();
+		$hasIdentityTable = $this->hasObjectIdentityTable();
+		$objectSelect = $hasIdentityTable ? 'object.*, identity.uuid AS uuid' : 'object.*';
+		$identityJoin = $hasIdentityTable ? ' LEFT JOIN object_identity identity ON identity.id = object.id' : '';
 		$siteDiscriminator = array_search(Site::class, $classesByDiscriminator, true);
 		if (false !== $siteDiscriminator) {
 			$siteRecord = $connection->fetchAssociative($this->sql('SELECT * FROM object_lookup WHERE id = :id AND type = :type'), ['id' => $siteId, 'type' => $siteDiscriminator]);
@@ -174,7 +178,7 @@ final class SiteTransferCatalog
 							' SELECT id, 0 AS depth, ARRAY[id] AS path FROM objects WHERE type = ? AND site_id = ? AND (%1$s IS NULL OR %1$s = 0)'.
 							' UNION ALL'.
 							' SELECT c.id, tree.depth + 1, tree.path || c.id FROM objects c INNER JOIN tree ON c.%1$s = tree.id WHERE c.type = ? AND c.site_id = ? AND NOT (c.id = ANY(tree.path))'.
-							') SELECT object.* FROM objects object LEFT JOIN tree ON tree.id = object.id WHERE object.type = ? AND object.site_id = ? ORDER BY COALESCE(tree.depth, 999999) ASC, object.id ASC',
+							') SELECT '.$objectSelect.' FROM objects object'.$identityJoin.' LEFT JOIN tree ON tree.id = object.id WHERE object.type = ? AND object.site_id = ? ORDER BY COALESCE(tree.depth, 999999) ASC, object.id ASC',
 							$parentCol,
 						)),
 						[$typeName, $siteId, $typeName, $siteId, $typeName, $siteId],
@@ -197,13 +201,13 @@ final class SiteTransferCatalog
 				do {
 					if ([] === $assetDiscriminators) {
 						$rows = $connection->executeQuery(
-							$this->sql(' SELECT object.* FROM objects object WHERE object.id > ? AND object.type IN (?) AND object.site_id = ? ORDER BY object.id ASC LIMIT 100'),
+							$this->sql(' SELECT '.$objectSelect.' FROM objects object'.$identityJoin.' WHERE object.id > ? AND object.type IN (?) AND object.site_id = ? ORDER BY object.id ASC LIMIT 100'),
 							[$lastId, $batchDiscriminators, $siteId],
 							[\Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
 						)->fetchAllAssociative();
 					} else {
 						$rows = $connection->executeQuery(
-							$this->sql(' SELECT object.* FROM objects object WHERE object.id > ? AND object.type IN (?) AND (object.site_id = ? OR (object.type IN (?) AND EXISTS (SELECT 1 FROM digital_asset_site_grants grant_site WHERE grant_site.asset_id = object.id AND grant_site.site_id = ?))) ORDER BY object.id ASC LIMIT 100'),
+							$this->sql(' SELECT '.$objectSelect.' FROM objects object'.$identityJoin.' WHERE object.id > ? AND object.type IN (?) AND (object.site_id = ? OR (object.type IN (?) AND EXISTS (SELECT 1 FROM digital_asset_site_grants grant_site WHERE grant_site.asset_id = object.id AND grant_site.site_id = ?))) ORDER BY object.id ASC LIMIT 100'),
 							[$lastId, $batchDiscriminators, $siteId, $assetDiscriminators, $siteId],
 							[\Doctrine\DBAL\ParameterType::INTEGER, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING, ArrayParameterType::STRING, \Doctrine\DBAL\ParameterType::STRING],
 						)->fetchAllAssociative();
@@ -456,7 +460,7 @@ final class SiteTransferCatalog
 		$metadata = $this->entityManager->getClassMetadata($class);
 		$fields = [];
 		foreach ($metadata->fieldMappings as $field => $mapping) {
-			if (in_array($field, ['id', 'site', 'creator_id'], true) || self::isSensitiveName($field)) {
+			if (in_array($field, ['id', 'uuid', 'site', 'creator_id'], true) || self::isSensitiveName($field)) {
 				continue;
 			}
 			if (is_subclass_of($class, AbstractDigitalAsset::class) && 'externalUri' === $field) {
@@ -472,6 +476,9 @@ final class SiteTransferCatalog
 			$properties = array_intersect_key($properties, array_fill_keys($propertySelection[$class], true));
 		}
 		$record = ['sourceId' => (string) $row['id'], 'type' => $class, 'siteId' => (string) $siteId, 'fields' => $fields, 'properties' => $properties];
+		if (isset($row['uuid']) && is_string($row['uuid']) && Uuid::isValid($row['uuid'])) {
+			$record['uuid'] = strtolower($row['uuid']);
+		}
 		$termIds = $termsByObject[(string) $row['id']] ?? [];
 		if ([] !== $termIds) {
 			$record['taxonomyTermIds'] = $termIds;
@@ -531,6 +538,15 @@ final class SiteTransferCatalog
 		}
 
 		return $value;
+	}
+
+	private function hasObjectIdentityTable(): bool
+	{
+		try {
+			return $this->entityManager->getConnection()->createSchemaManager()->tablesExist(['object_identity']);
+		} catch (\Throwable) {
+			return false;
+		}
 	}
 
 	private function sql(string $sql): string

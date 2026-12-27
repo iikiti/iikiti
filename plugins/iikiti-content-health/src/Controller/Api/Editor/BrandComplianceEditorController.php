@@ -8,7 +8,6 @@ use iikiti\CMS\Content\Compliance\ContentTextSegment;
 use iikiti\CMS\Content\Compliance\ToneConsistencyAnalyzerInterface;
 use iikiti\CMS\Content\Revision\Target\RevisionTargetRegistry;
 use iikiti\CMS\Entity\DbObject;
-use iikiti\CMS\Entity\Object\Page;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;

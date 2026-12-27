@@ -39,7 +39,7 @@ final readonly class DirectoryOwnerEditTokenManager
 		$boundedTtl = max(300, min(7_776_000, $ttlSeconds));
 		$tokenId = bin2hex(random_bytes(16));
 		$stateSalt = bin2hex(random_bytes(16));
-		$expiresAt = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify(sprintf('+%d seconds', $boundedTtl));
+		$expiresAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify(sprintf('+%d seconds', $boundedTtl));
 
 		$entity = new DirectoryOwnerEditToken($tokenId, $siteId, $entryId, $profileId, $stateSalt, $expiresAt, $maxUses);
 		$this->entityManager->persist($entity);

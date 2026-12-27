@@ -40,8 +40,10 @@ use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Storage\AssetMimeTypeRegistry;
 use iikiti\CMS\Storage\AssetStorageInterface;
 use iikiti\CMS\Storage\CoreAssetMimeTypeProvider;
+use iikiti\CMS\Transfer\Identity\IdentityMode;
 use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Web\Taxonomy\TaxonomyService;
+use Symfony\Component\Uid\Uuid;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 final class SiteTransferImporter
@@ -91,7 +93,7 @@ final class SiteTransferImporter
 	 * @param array<string,mixed>                                $payload
 	 * @param (callable(string, array<string,mixed>): void)|null $onWarning
 	 */
-	public function importRecordDirect(array $payload, int|string $creatorId, ?callable $onWarning = null): void
+	public function importRecordDirect(array $payload, int|string $creatorId, ?callable $onWarning = null, IdentityMode $identityMode = IdentityMode::FRESH): void
 	{
 		$record = $payload['record'] ?? null;
 		$type = is_array($record) ? ($record['type'] ?? null) : null;
@@ -116,15 +118,16 @@ final class SiteTransferImporter
 			}
 		}
 		$reporter = $onWarning ?? static function (string $message, array $details): void {};
-		$this->processRecord($payload, $creatorIdStr, $reporter, null);
+		$this->processRecord($payload, $creatorIdStr, $reporter, null, $identityMode);
 	}
 
 	/**
 	 * @param array<string,mixed>                         $payload
 	 * @param callable(string, array<string,mixed>): void $reportWarning
 	 */
-	private function processRecord(array $payload, string $creatorId, callable $reportWarning, ?int $batchId): void
+	private function processRecord(array $payload, string $creatorId, callable $reportWarning, ?int $batchId, ?IdentityMode $identityMode = null): void
 	{
+		$effectiveIdentityMode = $identityMode ?? $this->resolveIdentityMode($payload);
 		$record = $payload['record'] ?? null;
 		$type = is_array($record) ? ($record['type'] ?? null) : null;
 		if (!is_array($record) || !is_string($type) || !$this->catalog->isSupportedType($type)) {
@@ -173,11 +176,11 @@ final class SiteTransferImporter
 			if (null === $batchId && is_a($type, UploadedDigitalAsset::class, true)) {
 				throw new \InvalidArgumentException('Uploaded digital assets require a batch job for credentialed download.');
 			}
-			$this->importAsset($record, $payload, $batchId, $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $creatorId);
+			$this->importAsset($record, $payload, $batchId, $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $creatorId, $effectiveIdentityMode);
 
 			return;
 		}
-		$this->importObject($record, $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $creatorId);
+		$this->importObject($record, $sourceInstanceId, (string) $sourceSiteId, (string) $targetSiteId, $creatorId, $effectiveIdentityMode);
 	}
 
 	/**
@@ -412,7 +415,7 @@ final class SiteTransferImporter
 	}
 
 	/** @param array<string,mixed> $record */
-	private function importObject(array $record, string $sourceInstanceId, string $sourceSiteId, string $destinationSiteId, string $creatorId): void
+	private function importObject(array $record, string $sourceInstanceId, string $sourceSiteId, string $destinationSiteId, string $creatorId, IdentityMode $identityMode = IdentityMode::FRESH): void
 	{
 		$type = $record['type'] ?? null;
 		if (!is_string($type) || !$this->catalog->isSupportedType($type) || !is_a($type, DbObject::class, true)) {
@@ -422,7 +425,7 @@ final class SiteTransferImporter
 		if (!ctype_digit($sourceId)) {
 			throw new \InvalidArgumentException('Source object ID is invalid.');
 		}
-		$existingId = $this->findMapped($sourceInstanceId, $sourceSiteId, $type, $sourceId, $destinationSiteId);
+		$existingId = $this->resolveExistingObjectId($record, $type, $sourceInstanceId, $sourceSiteId, $sourceId, $destinationSiteId, $identityMode);
 		$metadata = $this->entityManager->getClassMetadata($type);
 		$object = null === $existingId ? null : $this->entityManager->find($type, $existingId);
 		$isNew = !$object instanceof DbObject;
@@ -432,6 +435,12 @@ final class SiteTransferImporter
 				throw new \UnexpectedValueException('Mapped transfer type is not a CMS database object.');
 			}
 			$object->setProperties(new ArrayCollection());
+			if (IdentityMode::PRESERVE === $identityMode && isset($record['uuid']) && is_string($record['uuid'])) {
+				$normalizedUuid = strtolower(trim($record['uuid']));
+				if (Uuid::isValid($normalizedUuid)) {
+					$object->assignUuid($normalizedUuid);
+				}
+			}
 		}
 		if (Site::class === $type) {
 			$object->setSiteId(0);
@@ -445,7 +454,7 @@ final class SiteTransferImporter
 			$object->setCreatedDate(new \DateTimeImmutable());
 		}
 		foreach (($record['fields'] ?? []) as $field => $value) {
-			if (!is_string($field) || in_array($field, ['id', 'site', 'creator_id'], true) || SiteTransferCatalog::isSensitiveName($field) || !$metadata->hasField($field)) {
+			if (!is_string($field) || in_array($field, ['id', 'uuid', 'site', 'creator_id'], true) || SiteTransferCatalog::isSensitiveName($field) || !$metadata->hasField($field)) {
 				continue;
 			}
 			$mapping = $metadata->getFieldMapping($field);
@@ -511,7 +520,7 @@ final class SiteTransferImporter
 	/** @param array<string,mixed> $record
 	 * @param array<string,mixed> $payload
 	 */
-	private function importAsset(array $record, array $payload, ?int $batchId, string $sourceInstanceId, string $sourceSiteId, string $destinationSiteId, string $creatorId): void
+	private function importAsset(array $record, array $payload, ?int $batchId, string $sourceInstanceId, string $sourceSiteId, string $destinationSiteId, string $creatorId, IdentityMode $identityMode = IdentityMode::FRESH): void
 	{
 		$assetInfo = $record['asset'] ?? null;
 		if (!is_array($assetInfo)) {
@@ -526,7 +535,7 @@ final class SiteTransferImporter
 		if (!$targetSite instanceof Site) {
 			throw new \InvalidArgumentException('Destination site no longer exists.');
 		}
-		$existingId = $this->findMapped($sourceInstanceId, $sourceSiteId, $type, $sourceId, $destinationSiteId);
+		$existingId = $this->resolveExistingObjectId($record, $type, $sourceInstanceId, $sourceSiteId, $sourceId, $destinationSiteId, $identityMode);
 		$existing = null === $existingId ? null : $this->entityManager->find($type, $existingId);
 		$mimeType = strtolower((string) ($assetInfo['mimeType'] ?? 'application/octet-stream'));
 		$trimmedTitle = trim((string) ($assetInfo['title'] ?? 'Imported asset'));
@@ -615,6 +624,9 @@ final class SiteTransferImporter
 		} else {
 			throw new \InvalidArgumentException('Unsupported digital asset subtype.');
 		}
+		if (!$existing instanceof AbstractDigitalAsset && IdentityMode::PRESERVE === $identityMode && isset($record['uuid']) && is_string($record['uuid']) && Uuid::isValid($record['uuid'])) {
+			$asset->assignUuid($record['uuid']);
+		}
 		$asset->setSiteId((int) $destinationSiteId);
 		$asset->setCreatorId((int) $creatorId);
 		$asset->setCreatedDate(new \DateTimeImmutable());
@@ -651,6 +663,64 @@ final class SiteTransferImporter
 			}
 			throw $exception;
 		}
+	}
+
+	/** @param array<string,mixed> $payload */
+	private function resolveIdentityMode(array $payload): IdentityMode
+	{
+		$raw = $payload['identityMode'] ?? null;
+		if ($raw instanceof IdentityMode) {
+			return $raw;
+		}
+		if (is_string($raw)) {
+			return IdentityMode::tryFrom(strtolower(trim($raw))) ?? IdentityMode::FRESH;
+		}
+
+		return IdentityMode::FRESH;
+	}
+
+	/**
+	 * Resolves an existing local object ID by UUID first in PRESERVE mode (failing
+	 * closed on cross-type or cross-site UUID collisions), falling back to the
+	 * legacy `site_transfer_object_map`.
+	 *
+	 * @param array<string,mixed>    $record
+	 * @param class-string<DbObject> $type
+	 */
+	private function resolveExistingObjectId(
+		array $record,
+		string $type,
+		string $sourceInstanceId,
+		string $sourceSiteId,
+		string $sourceId,
+		string $destinationSiteId,
+		IdentityMode $identityMode,
+	): int|string|null {
+		if (IdentityMode::PRESERVE === $identityMode && isset($record['uuid']) && is_string($record['uuid']) && Uuid::isValid($record['uuid'])) {
+			$uuid = strtolower(trim($record['uuid']));
+			$row = $this->connection->fetchAssociative(
+				$this->sql('SELECT id, type, site_id FROM object_lookup WHERE uuid = :uuid LIMIT 1'),
+				['uuid' => $uuid],
+			);
+			if (is_array($row)) {
+				$baseMetadata = $this->entityManager->getClassMetadata(DbObject::class);
+				$expectedDiscriminator = array_search($type, $baseMetadata->discriminatorMap, true);
+				if (false === $expectedDiscriminator) {
+					throw new \InvalidArgumentException(sprintf('Object type "%s" is not mapped in the DbObject discriminator map.', $type));
+				}
+				if ((string) $row['type'] !== (string) $expectedDiscriminator) {
+					throw new \InvalidArgumentException(sprintf('UUID "%s" already exists with type "%s" (expected "%s").', $uuid, (string) $row['type'], (string) $expectedDiscriminator));
+				}
+				$expectedSiteId = (Site::class === $type || !$type::SITE_SPECIFIC) ? 0 : (int) $destinationSiteId;
+				if ((int) $row['site_id'] !== $expectedSiteId) {
+					throw new \InvalidArgumentException(sprintf('UUID "%s" already exists in site %d (expected site %d).', $uuid, (int) $row['site_id'], $expectedSiteId));
+				}
+
+				return (int) $row['id'];
+			}
+		}
+
+		return $this->findMapped($sourceInstanceId, $sourceSiteId, $type, $sourceId, $destinationSiteId);
 	}
 
 	private function findMapped(string $instanceId, string $sourceSiteId, string $type, string $sourceId, string $destinationSiteId): int|string|null

@@ -30,9 +30,9 @@ final readonly class PageContentTextExtractor implements ContentTextExtractorInt
 
 		$normalizedLocale = null !== $locale && '' !== trim($locale) ? trim($locale) : null;
 		$title = $object->getTitle($normalizedLocale);
-		$tree = $object->getDynamicBlocksForLocale($normalizedLocale, draft: $draft)
-			?? ($draft ? $object->getDynamicBlocksForLocale($normalizedLocale, draft: false) : null)
-			?? [];
+		$tree = $object->getDynamicBlocksForLocale($normalizedLocale, draft: $draft) ??
+			($draft ? $object->getDynamicBlocksForLocale($normalizedLocale, draft: false) : null) ??
+			[];
 
 		$segments = $this->extractFromTree($tree, $title);
 

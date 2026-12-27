@@ -134,12 +134,12 @@ final readonly class DirectoryOwnerEditService
 			}
 		}
 
-		$cleanTitle = isset($patch['title']) && is_string($patch['title']) && '' !== trim($patch['title'])
-			? mb_substr(trim($patch['title']), 0, 255)
-			: null;
-		$termIds = isset($patch['termIds']) && is_array($patch['termIds'])
-			? array_values(array_unique(array_filter(array_map('intval', $patch['termIds']), static fn (int $id): bool => $id > 0)))
-			: null;
+		$cleanTitle = isset($patch['title']) && is_string($patch['title']) && '' !== trim($patch['title']) ?
+			mb_substr(trim($patch['title']), 0, 255) :
+			null;
+		$termIds = isset($patch['termIds']) && is_array($patch['termIds']) ?
+			array_values(array_unique(array_filter(array_map('intval', $patch['termIds']), static fn (int $id): bool => $id > 0))) :
+			null;
 
 		$link = $this->links->findBySiteAndEntryId($siteId, $entryId);
 

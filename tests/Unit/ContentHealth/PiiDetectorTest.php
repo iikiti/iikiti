@@ -21,7 +21,7 @@ final class PiiDetectorTest extends TestCase
 
 	public function testDetectsAndMasksValidPaymentCardWithoutLeakingRawDigits(): void
 	{
-		$pan = '4532'.'-0151-'.'1283-0366';
+		$pan = '4532-0151-1283-0366';
 		$findings = $this->detector->analyze([new ContentTextSegment('Card: '.$pan, 'blk_1', 'content')]);
 
 		self::assertCount(1, $findings);
@@ -61,7 +61,7 @@ final class PiiDetectorTest extends TestCase
 
 	public function testDetectsSecrets(): void
 	{
-		$key = 'sk_live_'.'1234567890abcdef1234';
+		$key = 'sk_live_1234567890abcdef1234';
 		$findings = $this->detector->analyze([new ContentTextSegment('Key='.$key, 'blk_4', 'content')]);
 
 		self::assertCount(1, $findings);

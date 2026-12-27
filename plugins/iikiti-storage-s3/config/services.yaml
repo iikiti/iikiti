@@ -28,3 +28,4 @@ services:
             - '../src/Service/S3StorageConfig.php'
             - '../src/Storage/S3AssetStorage.php'
             - '../src/Storage/FlysystemBridgeStorage.php'
+            - '../src/Backup/S3BackupDestination.php'

@@ -104,7 +104,7 @@ final class DynamicDiscriminatorMapTest extends TestCase
 		);
 
 		$connection = $em->getConnection();
-		$connection->executeStatement("INSERT INTO object_lookup (id, site_id, created_date, creator_id, type) VALUES (99, 1, '2026-11-22 12:00:00', 1, 'retired_plugin.widget')");
+		$connection->executeStatement("INSERT INTO object_lookup (id, uuid, site_id, created_date, creator_id, type) VALUES (99, '01950000-0000-7000-8000-000000000099', 1, '2026-11-22 12:00:00', 1, 'retired_plugin.widget')");
 
 		$rootMeta = $em->getClassMetadata(DbObject::class);
 		self::assertArrayHasKey('retired_plugin.widget', $rootMeta->discriminatorMap);
@@ -129,7 +129,7 @@ final class DynamicDiscriminatorMapTest extends TestCase
 			applicationRole: 'consumer',
 		);
 
-		$em->getConnection()->executeStatement("INSERT INTO object_lookup (id, site_id, created_date, creator_id, type) VALUES (101, 1, '2026-11-22 12:00:00', 1, 'consumer_ignored.widget')");
+		$em->getConnection()->executeStatement("INSERT INTO object_lookup (id, uuid, site_id, created_date, creator_id, type) VALUES (101, '01950000-0000-7000-8000-000000000101', 1, '2026-11-22 12:00:00', 1, 'consumer_ignored.widget')");
 
 		$rootMeta = $em->getClassMetadata(DbObject::class);
 		self::assertArrayNotHasKey('consumer_ignored.widget', $rootMeta->discriminatorMap);

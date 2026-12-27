@@ -64,12 +64,12 @@ final readonly class DirectoryUploadHandler
 		$constraints = $profile->getUploadConstraints();
 		$maxFiles = is_numeric($constraints['maxFiles'] ?? null) ? max(1, min(20, (int) $constraints['maxFiles'])) : self::DEFAULT_MAX_FILES;
 		$maxBytes = is_numeric($constraints['maxBytesPerFile'] ?? null) ? max(1024, min(52_428_800, (int) $constraints['maxBytesPerFile'])) : self::DEFAULT_MAX_BYTES;
-		$allowedMimes = is_array($constraints['allowedMimeTypes'] ?? null) && [] !== $constraints['allowedMimeTypes']
-			? array_values(array_filter(
+		$allowedMimes = is_array($constraints['allowedMimeTypes'] ?? null) && [] !== $constraints['allowedMimeTypes'] ?
+			array_values(array_filter(
 				array_map(static fn (mixed $m): string => is_string($m) ? strtolower(trim($m)) : '', $constraints['allowedMimeTypes']),
 				static fn (string $m): bool => '' !== $m,
-			))
-			: self::DEFAULT_ALLOWED_MIMES;
+			)) :
+			self::DEFAULT_ALLOWED_MIMES;
 
 		if (count($flatFiles) > $maxFiles) {
 			throw new UnprocessableEntityHttpException(sprintf('Too many uploaded files (maximum %d allowed).', $maxFiles));
