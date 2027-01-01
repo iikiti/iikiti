@@ -341,7 +341,7 @@ final class InlineAssetMinificationFilterTest extends TestCase
 		// Poisoned cache entries containing rawtext closing tags must be rejected by both filters.
 		$poisonCache = new ArrayAdapter();
 		$cssSource = '.card { color: red; margin: 0 1px; }';
-		$cssKey = 'inline_css_min_v2_0_'.hash('sha256', $cssSource);
+		$cssKey = 'inline_css_min_v3_0_'.hash('sha256', $cssSource);
 		$cssItem = $poisonCache->getItem($cssKey);
 		$cssItem->set(['changed' => true, 'output' => '</style><script>alert(1)</script>']);
 		$poisonCache->save($cssItem);
@@ -359,6 +359,8 @@ final class InlineAssetMinificationFilterTest extends TestCase
 		$safeHtml = (string) $safeResponse->getContent();
 		self::assertStringNotContainsString('alert(1)', $safeHtml);
 		self::assertStringNotContainsString('<img src=x>', $safeHtml);
+		self::assertStringContainsString($cssSource, $safeHtml);
+		self::assertStringContainsString($jsSource, $safeHtml);
 	}
 
 	public function testOutputParserSkipsSymfonyProfilerAndWdtRoutes(): void

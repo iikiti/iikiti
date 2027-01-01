@@ -126,9 +126,9 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 			return PipelineNodeResult::continue(['sent' => false, 'status' => 'suppressed_loop', 'messageId' => null]);
 		}
 
-		$replyToRaw = is_string($context->inputs['replyTo'] ?? $context->config['replyTo'] ?? null)
-			? trim((string) ($context->inputs['replyTo'] ?? $context->config['replyTo']))
-			: null;
+		$replyToRaw = is_string($context->inputs['replyTo'] ?? $context->config['replyTo'] ?? null) ?
+			trim((string) ($context->inputs['replyTo'] ?? $context->config['replyTo'])) :
+			null;
 		$replyTo = null !== $replyToRaw && '' !== $replyToRaw ? new Address($replyToRaw) : null;
 
 		$result = $this->emailSender->send(new OutboundEmail(
@@ -215,9 +215,9 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 			$secretKey = substr($credentialRef, 7);
 			$resolvedSecret = $this->secretsApi->get(SiteRegistry::getCurrent(), $secretKey);
 			if (is_string($resolvedSecret) && '' !== $resolvedSecret && !str_contains($resolvedSecret, "\r") && !str_contains($resolvedSecret, "\n")) {
-				$authHeader = is_string($context->config['authHeaderName'] ?? null) && '' !== trim($context->config['authHeaderName'])
-					? trim($context->config['authHeaderName'])
-					: 'Authorization';
+				$authHeader = is_string($context->config['authHeaderName'] ?? null) && '' !== trim($context->config['authHeaderName']) ?
+					trim($context->config['authHeaderName']) :
+					'Authorization';
 				$headers[$authHeader] = $resolvedSecret;
 			}
 		}
@@ -372,9 +372,9 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 			trim($context->inputs['actionUrl']) :
 			(is_string($context->config['actionUrl'] ?? null) ? trim($context->config['actionUrl']) : null);
 
-		$category = is_string($context->inputs['category'] ?? $context->config['category'] ?? null) && '' !== trim((string) ($context->inputs['category'] ?? $context->config['category']))
-			? trim((string) ($context->inputs['category'] ?? $context->config['category']))
-			: 'pipeline.alert';
+		$category = is_string($context->inputs['category'] ?? $context->config['category'] ?? null) && '' !== trim((string) ($context->inputs['category'] ?? $context->config['category'])) ?
+			trim((string) ($context->inputs['category'] ?? $context->config['category'])) :
+			'pipeline.alert';
 		$rawSeverity = strtolower(trim((string) ($context->inputs['severity'] ?? $context->config['severity'] ?? 'info')));
 		$severity = NotificationSeverity::tryFrom($rawSeverity) ?? NotificationSeverity::Info;
 

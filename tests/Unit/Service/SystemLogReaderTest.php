@@ -14,7 +14,7 @@ final class SystemLogReaderTest extends TestCase
 	protected function setUp(): void
 	{
 		$this->tempDir = sys_get_temp_dir().'/iikiti_log_reader_'.bin2hex(random_bytes(6));
-		mkdir($this->tempDir, 0700, true);
+		mkdir($this->tempDir, 0o700, true);
 	}
 
 	protected function tearDown(): void

@@ -392,13 +392,13 @@ final class SiteLifecycleService
 			$config = new SiteDatabaseConfig($siteId, $host, $port, $databaseName, $username, $schemaName, $sslMode);
 			$this->entityManager->persist($config);
 		} else {
-			$config
-				->setHost($host)
-				->setPort($port)
-				->setDatabaseName($databaseName)
-				->setUsername($username)
-				->setSchemaName($schemaName)
-				->setSslMode($sslMode);
+			$config->
+				setHost($host)->
+				setPort($port)->
+				setDatabaseName($databaseName)->
+				setUsername($username)->
+				setSchemaName($schemaName)->
+				setSslMode($sslMode);
 		}
 
 		if (array_key_exists('password', $data) && is_string($data['password']) && '' !== $data['password']) {

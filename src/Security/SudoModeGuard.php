@@ -38,9 +38,9 @@ final readonly class SudoModeGuard
 		$context = $this->requestStack?->getCurrentRequest()?->attributes->get(ApiConnectionContext::REQUEST_ATTRIBUTE);
 		if ($context instanceof ApiConnectionContext) {
 			if (
-				null !== $requiredAbility
-				&& null !== $this->abilityMatcher
-				&& $this->abilityMatcher->hasGrantedSudoAbility($context->connection, $requiredAbility)
+				null !== $requiredAbility &&
+				null !== $this->abilityMatcher &&
+				$this->abilityMatcher->hasGrantedSudoAbility($context->connection, $requiredAbility)
 			) {
 				$user = $this->security->getUser();
 				$this->auditRecorder?->record(

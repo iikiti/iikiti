@@ -146,14 +146,14 @@ final class RouteAbilityResolver
 
 		// Content
 		if (
-			str_starts_with($normalized, '/api/admin/pages')
-			|| str_starts_with($normalized, '/api/admin/content-')
-			|| str_starts_with($normalized, '/api/admin/assets')
-			|| str_starts_with($normalized, '/api/admin/templates')
-			|| str_starts_with($normalized, '/api/admin/shells')
-			|| str_starts_with($normalized, '/api/editor')
-			|| str_starts_with($normalized, '/api/content')
-			|| str_starts_with($normalized, '/api/delivery')
+			str_starts_with($normalized, '/api/admin/pages') ||
+			str_starts_with($normalized, '/api/admin/content-') ||
+			str_starts_with($normalized, '/api/admin/assets') ||
+			str_starts_with($normalized, '/api/admin/templates') ||
+			str_starts_with($normalized, '/api/admin/shells') ||
+			str_starts_with($normalized, '/api/editor') ||
+			str_starts_with($normalized, '/api/content') ||
+			str_starts_with($normalized, '/api/delivery')
 		) {
 			if ($isRead) {
 				return 'content:read';

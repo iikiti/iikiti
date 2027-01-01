@@ -338,7 +338,7 @@ final readonly class ExecutePipelineRunHandler
 		return $names;
 	}
 
-	private function shouldCatchNodeError(PipelineGraph $graph, \iikiti\CMS\Pipeline\Model\PipelineNode $node): bool
+	private function shouldCatchNodeError(PipelineGraph $graph, PipelineNode $node): bool
 	{
 		if ((bool) ($node->config['continueOnError'] ?? false)) {
 			return true;

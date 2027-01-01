@@ -91,16 +91,12 @@ final class SiteDatabaseBootstrapper
 			throw new \InvalidArgumentException(sprintf('Database host "%s" could not be resolved.', $normalized));
 		}
 
-		$allowPrivate = $this->runtimeMode->allowsPrivateNetwork()
-			&& in_array($normalized, $this->runtimeMode->getAllowedDbHosts(), true);
+		$allowPrivate = $this->runtimeMode->allowsPrivateNetwork() &&
+			in_array($normalized, $this->runtimeMode->getAllowedDbHosts(), true);
 
 		foreach ($ips as $ip) {
 			if (IpUtils::checkIp($ip, self::BLOCKED_CIDRS) && !$allowPrivate) {
-				throw new \InvalidArgumentException(sprintf(
-					'Database host "%s" resolves to a restricted address (%s). Add it to CONTROL_PLANE_ALLOWED_DB_HOSTS and enable CONTROL_PLANE_ALLOW_PRIVATE_NETWORK only for trusted private networks.',
-					$normalized,
-					$ip,
-				));
+				throw new \InvalidArgumentException(sprintf('Database host "%s" resolves to a restricted address (%s). Add it to CONTROL_PLANE_ALLOWED_DB_HOSTS and enable CONTROL_PLANE_ALLOW_PRIVATE_NETWORK only for trusted private networks.', $normalized, $ip));
 			}
 		}
 	}
@@ -216,7 +212,7 @@ final class SiteDatabaseBootstrapper
 			'user' => $config->getUsername(),
 			'password' => $this->decryptPassword($config) ?? '',
 			'sslmode' => $config->getSslMode(),
-			'options' => "--statement_timeout=15000",
+			'options' => '--statement_timeout=15000',
 			'driverOptions' => [
 				\PDO::ATTR_TIMEOUT => 5,
 			],

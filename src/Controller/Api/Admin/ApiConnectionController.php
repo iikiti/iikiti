@@ -50,9 +50,9 @@ final class ApiConnectionController extends AbstractController
 	{
 		$user = $this->requireUser();
 		$repo = $this->entityManager->getRepository(ApiConnection::class);
-		$connections = $this->siteAccessPolicy->isGlobalAdmin($user)
-			? $repo->findBy([], ['createdAt' => 'DESC'])
-			: $repo->findBy(['ownerUserId' => (int) $user->getId()], ['createdAt' => 'DESC']);
+		$connections = $this->siteAccessPolicy->isGlobalAdmin($user) ?
+			$repo->findBy([], ['createdAt' => 'DESC']) :
+			$repo->findBy(['ownerUserId' => (int) $user->getId()], ['createdAt' => 'DESC']);
 
 		$items = array_map(static fn (ApiConnection $c): array => $c->toPublicArray(), $connections);
 
@@ -96,18 +96,18 @@ final class ApiConnectionController extends AbstractController
 		}
 
 		$siteScope = is_string($data['siteScope'] ?? null) ? strtolower(trim($data['siteScope'])) : ApiConnection::SITE_SCOPE_ALL;
-		$allowedSiteIds = isset($data['allowedSiteIds']) && is_array($data['allowedSiteIds'])
-			? array_values(array_unique(array_map('intval', $data['allowedSiteIds'])))
-			: [];
+		$allowedSiteIds = isset($data['allowedSiteIds']) && is_array($data['allowedSiteIds']) ?
+			array_values(array_unique(array_map('intval', $data['allowedSiteIds']))) :
+			[];
 		if (ApiConnection::SITE_SCOPE_SPECIFIC === $siteScope && [] === $allowedSiteIds) {
 			return $this->json(['error' => 'allowedSiteIds is required when siteScope is specific.'], Response::HTTP_UNPROCESSABLE_ENTITY);
 		}
 
 		$ipAllowlist = $this->normalizeStringList($data['ipAllowlist'] ?? []);
 		$expiresAt = $this->parseExpiresAt($data['expiresAt'] ?? null);
-		$rateLimit = isset($data['rateLimitPerMinute']) && is_numeric($data['rateLimitPerMinute'])
-			? max(1, (int) $data['rateLimitPerMinute'])
-			: null;
+		$rateLimit = isset($data['rateLimitPerMinute']) && is_numeric($data['rateLimitPerMinute']) ?
+			max(1, (int) $data['rateLimitPerMinute']) :
+			null;
 
 		$actorId = (int) ($user->getId() ?? 0);
 		[$rawToken, $prefix, $hash] = $this->generateToken($channel);
@@ -191,9 +191,9 @@ final class ApiConnectionController extends AbstractController
 		}
 		if (array_key_exists('siteScope', $data) || array_key_exists('allowedSiteIds', $data)) {
 			$scope = is_string($data['siteScope'] ?? null) ? strtolower(trim($data['siteScope'])) : $connection->getSiteScope();
-			$siteIds = isset($data['allowedSiteIds']) && is_array($data['allowedSiteIds'])
-				? array_values(array_unique(array_map('intval', $data['allowedSiteIds'])))
-				: $connection->getAllowedSiteIds();
+			$siteIds = isset($data['allowedSiteIds']) && is_array($data['allowedSiteIds']) ?
+				array_values(array_unique(array_map('intval', $data['allowedSiteIds']))) :
+				$connection->getAllowedSiteIds();
 			$connection->setSiteRestriction($scope, $siteIds);
 		}
 		if (array_key_exists('ipAllowlist', $data)) {

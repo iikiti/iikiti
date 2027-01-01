@@ -142,9 +142,9 @@ final class OAuth21Controller extends AbstractController
 	#[Route('/api/oauth/token', name: 'api_oauth_token', methods: ['POST'])]
 	public function token(Request $request): JsonResponse
 	{
-		$data = str_contains((string) $request->headers->get('Content-Type'), 'application/json')
-			? $request->toArray()
-			: $request->request->all();
+		$data = str_contains((string) $request->headers->get('Content-Type'), 'application/json') ?
+			$request->toArray() :
+			$request->request->all();
 
 		$grantType = is_string($data['grant_type'] ?? null) ? $data['grant_type'] : '';
 		$clientId = is_string($data['client_id'] ?? null) ? $data['client_id'] : '';
@@ -174,9 +174,9 @@ final class OAuth21Controller extends AbstractController
 	#[Route('/api/oauth/revoke', name: 'api_oauth_revoke', methods: ['POST'])]
 	public function revoke(Request $request): JsonResponse
 	{
-		$data = str_contains((string) $request->headers->get('Content-Type'), 'application/json')
-			? $request->toArray()
-			: $request->request->all();
+		$data = str_contains((string) $request->headers->get('Content-Type'), 'application/json') ?
+			$request->toArray() :
+			$request->request->all();
 		$token = is_string($data['token'] ?? null) ? $data['token'] : '';
 		$this->oauthServer->revokeToken($token);
 

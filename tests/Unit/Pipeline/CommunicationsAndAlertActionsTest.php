@@ -28,7 +28,7 @@ final class CommunicationsAndAlertActionsTest extends TestCase
 {
 	public function testCommunicationsPipelineSocketsUseCanonicalDirectionsAndTypes(): void
 	{
-		$resendHandler = (new \ReflectionClass(ResendEmailActionHandler::class))->newInstanceWithoutConstructor();
+		$resendHandler = new \ReflectionClass(ResendEmailActionHandler::class)->newInstanceWithoutConstructor();
 		$provider = new CommunicationsPipelineProvider($resendHandler, new SelectTransportActionHandler());
 
 		foreach ($provider->getTriggers() as $trigger) {
@@ -64,7 +64,7 @@ final class CommunicationsAndAlertActionsTest extends TestCase
 
 	public function testWebPushPipelineActionUsesCanonicalSocketTypes(): void
 	{
-		$handler = (new \ReflectionClass(SendWebPushNotificationActionHandler::class))->newInstanceWithoutConstructor();
+		$handler = new \ReflectionClass(SendWebPushNotificationActionHandler::class)->newInstanceWithoutConstructor();
 		$provider = new WebPushPipelineActionProvider($handler);
 
 		foreach ($provider->getActions() as $action) {
@@ -114,7 +114,7 @@ final class CommunicationsAndAlertActionsTest extends TestCase
 			supportsWebhooks: false,
 		));
 
-		$activation = (new \ReflectionClass(\iikiti\CMS\Plugin\PluginActivationChecker::class))->newInstanceWithoutConstructor();
+		$activation = new \ReflectionClass(\iikiti\CMS\Plugin\PluginActivationChecker::class)->newInstanceWithoutConstructor();
 		$em = self::createStub(\Doctrine\ORM\EntityManagerInterface::class);
 		$registry = new EmailTransportProviderRegistry([$smtpProvider], $activation, $em);
 
@@ -130,7 +130,7 @@ final class CommunicationsAndAlertActionsTest extends TestCase
 	{
 		$handler = new CoreActionNodeHandler(
 			self::createStub(EmailSenderInterface::class),
-			(new \ReflectionClass(AuditRecorder::class))->newInstanceWithoutConstructor(),
+			new \ReflectionClass(AuditRecorder::class)->newInstanceWithoutConstructor(),
 			self::createStub(ConsentGateInterface::class),
 			self::createStub(HttpClientInterface::class),
 			new RequestStack(),

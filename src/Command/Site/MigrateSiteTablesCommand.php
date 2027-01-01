@@ -27,9 +27,9 @@ final class MigrateSiteTablesCommand extends Command
 
 	protected function configure(): void
 	{
-		$this
-			->addArgument('siteId', InputArgument::REQUIRED, 'Positive integer site ID')
-			->addOption('execute', null, InputOption::VALUE_NONE, 'Actually create site_{id}_* tables (default is dry-run)');
+		$this->
+			addArgument('siteId', InputArgument::REQUIRED, 'Positive integer site ID')->
+			addOption('execute', null, InputOption::VALUE_NONE, 'Actually create site_{id}_* tables (default is dry-run)');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int
