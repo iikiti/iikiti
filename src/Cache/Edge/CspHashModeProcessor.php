@@ -47,6 +47,7 @@ final readonly class CspHashModeProcessor
 		$externalScriptOrigins = [];
 		$externalStyleOrigins = [];
 
+		$removedNonce = false;
 		foreach ($doc->getElementsByTagName('*') as $element) {
 			foreach ($element->attributes as $attr) {
 				$attrName = strtolower($attr->localName);
@@ -56,6 +57,10 @@ final readonly class CspHashModeProcessor
 			}
 
 			$tag = strtolower($element->localName);
+			if (('script' === $tag || 'style' === $tag) && $element->hasAttribute('nonce')) {
+				$element->removeAttribute('nonce');
+				$removedNonce = true;
+			}
 			if ('script' === $tag) {
 				$src = $element->getAttribute('src');
 				if (null !== $src && '' !== trim($src)) {
@@ -117,6 +122,9 @@ final readonly class CspHashModeProcessor
 
 		foreach ($rewrittenHeaders as $headerName => $value) {
 			$response->headers->set($headerName, $value);
+		}
+		if ($removedNonce && [] !== $rewrittenHeaders) {
+			$response->setContent($doc->saveHtml());
 		}
 
 		return true;

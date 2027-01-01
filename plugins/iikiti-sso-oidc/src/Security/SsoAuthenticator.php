@@ -143,14 +143,15 @@ final class SsoAuthenticator extends AbstractAuthenticator
 		};
 
 		$now = time();
-		$proofTime = null !== $assertion->authTime ? min($assertion->authTime, $now) : $now;
-		// Stamp authentication proofs from the IdP's auth_time/AuthnInstant so stale
-		// IdP sessions cannot silently re-grant Sudo Mode (IS_AUTHENTICATED_RECENTLY).
-		$proofs = [
-			AuthenticationMethod::UNSPECIFIED => $proofTime,
-		];
-		if ($assertion->idpAssertedMfa) {
-			$proofs[AuthenticationMethod::MULTIPLE_FACTORS] = $proofTime;
+		// Stamp authentication proofs strictly from an IdP-attested auth_time/AuthnInstant
+		// so stale or timeless IdP sessions cannot silently re-grant Sudo Mode.
+		$proofs = [];
+		if (null !== $assertion->authTime) {
+			$proofTime = min($assertion->authTime, $now);
+			$proofs[AuthenticationMethod::UNSPECIFIED] = $proofTime;
+			if ($assertion->idpAssertedMfa) {
+				$proofs[AuthenticationMethod::MULTIPLE_FACTORS] = $proofTime;
+			}
 		}
 
 		$passport = new SelfValidatingPassport(new UserBadge(

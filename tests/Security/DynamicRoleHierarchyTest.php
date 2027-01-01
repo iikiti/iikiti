@@ -32,10 +32,12 @@ final class DynamicRoleHierarchyTest extends TestCase
 
 		self::assertArrayHasKey('ROLE_*', $wildcard);
 		self::assertSame(['ROLE_USER'], $wildcard['ROLE_*']);
-		self::assertArrayHasKey('ROLE_PLUGIN_*', $wildcard);
-		self::assertSame(['ROLE_ADMIN'], $wildcard['ROLE_PLUGIN_*']);
-		self::assertArrayHasKey('ROLE_SITE_*', $wildcard);
-		self::assertSame(['ROLE_SITE_MANAGER'], $wildcard['ROLE_SITE_*']);
+		self::assertArrayHasKey('ROLE_PLUGIN_*_ADMIN', $wildcard);
+		self::assertSame(['ROLE_ADMIN'], $wildcard['ROLE_PLUGIN_*_ADMIN']);
+		self::assertArrayHasKey('ROLE_SITE_*_MANAGER', $wildcard);
+		self::assertSame(['ROLE_SITE_MANAGER'], $wildcard['ROLE_SITE_*_MANAGER']);
+		self::assertArrayNotHasKey('ROLE_PLUGIN_*', $wildcard);
+		self::assertArrayNotHasKey('ROLE_SITE_*', $wildcard);
 		self::assertArrayHasKey('ROLE_*_MODERATOR', $wildcard);
 		self::assertSame(['ROLE_MODERATOR'], $wildcard['ROLE_*_MODERATOR']);
 	}
@@ -52,7 +54,8 @@ final class DynamicRoleHierarchyTest extends TestCase
 
 		// Wildcard patterns present
 		self::assertSame(['ROLE_USER'], $merged['ROLE_*']);
-		self::assertSame(['ROLE_ADMIN'], $merged['ROLE_PLUGIN_*']);
+		self::assertSame(['ROLE_ADMIN'], $merged['ROLE_PLUGIN_*_ADMIN']);
+		self::assertSame(['ROLE_SITE_MANAGER'], $merged['ROLE_SITE_*_MANAGER']);
 		self::assertSame(['ROLE_MODERATOR'], $merged['ROLE_*_MODERATOR']);
 
 		// Dynamically-registered enum roles present as standalone keys
@@ -130,22 +133,28 @@ final class DynamicRoleHierarchyTest extends TestCase
 
 	public function testGetWildcardParentsReturnsMatchingPatterns(): void
 	{
-		$hierarchy = new DynamicRoleHierarchy(['ROLE_SITE_BLOGGER']);
+		$hierarchy = new DynamicRoleHierarchy(['ROLE_SITE_BLOGGER', 'ROLE_SITE_BLOG_MANAGER']);
 
-		$parents = $hierarchy->getWildcardParents('ROLE_SITE_BLOGGER');
+		$nonManagerParents = $hierarchy->getWildcardParents('ROLE_SITE_BLOGGER');
+		self::assertNotContains('ROLE_SITE_MANAGER', $nonManagerParents);
+		self::assertContains('ROLE_USER', $nonManagerParents);
 
-		self::assertContains('ROLE_SITE_MANAGER', $parents);
-		self::assertContains('ROLE_USER', $parents); // Matches ROLE_* too
+		$managerParents = $hierarchy->getWildcardParents('ROLE_SITE_BLOG_MANAGER');
+		self::assertContains('ROLE_SITE_MANAGER', $managerParents);
+		self::assertContains('ROLE_USER', $managerParents);
 	}
 
 	public function testGetWildcardParentsForPluginRole(): void
 	{
-		$hierarchy = new DynamicRoleHierarchy(['ROLE_PLUGIN_SEOPACK']);
+		$hierarchy = new DynamicRoleHierarchy(['ROLE_PLUGIN_SEOPACK', 'ROLE_PLUGIN_SEOPACK_ADMIN']);
 
-		$parents = $hierarchy->getWildcardParents('ROLE_PLUGIN_SEOPACK');
+		$nonAdminParents = $hierarchy->getWildcardParents('ROLE_PLUGIN_SEOPACK');
+		self::assertNotContains('ROLE_ADMIN', $nonAdminParents);
+		self::assertContains('ROLE_USER', $nonAdminParents);
 
-		self::assertContains('ROLE_ADMIN', $parents);
-		self::assertContains('ROLE_USER', $parents);
+		$adminParents = $hierarchy->getWildcardParents('ROLE_PLUGIN_SEOPACK_ADMIN');
+		self::assertContains('ROLE_ADMIN', $adminParents);
+		self::assertContains('ROLE_USER', $adminParents);
 	}
 
 	public function testGetWildcardParentsForModeratorRole(): void

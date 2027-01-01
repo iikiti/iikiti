@@ -331,6 +331,7 @@ final readonly class CommunicationsAdminController
 	}
 
 	#[Route('/transports', name: 'api_admin_comm_transports_create', methods: ['POST'])]
+	#[IsGranted('ROLE_ADMIN')]
 	public function createTransport(Request $request): JsonResponse
 	{
 		$this->sudoModeGuard->requireRecentAuthentication();

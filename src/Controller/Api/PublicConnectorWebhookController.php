@@ -27,6 +27,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -52,6 +53,8 @@ final readonly class PublicConnectorWebhookController
 		private AuditRecorder $auditRecorder,
 		#[Autowire(service: 'cache.app')]
 		private CacheItemPoolInterface $cache,
+		#[Autowire(service: 'limiter.connector_webhook')]
+		private ?RateLimiterFactory $webhookLimiter = null,
 	) {
 	}
 
@@ -159,6 +162,10 @@ final readonly class PublicConnectorWebhookController
 	private function isRateLimited(Request $request, int $bindingId): bool
 	{
 		$ip = $request->getClientIp() ?? 'unknown';
+		if (null !== $this->webhookLimiter) {
+			return !$this->webhookLimiter->create($bindingId.':'.hash('xxh128', $ip))->consume(1)->isAccepted();
+		}
+
 		$bucket = (int) floor(time() / 60);
 		$key = sprintf('conn_wh_rl_%d_%s_%d', $bindingId, hash('xxh128', $ip), $bucket);
 		$item = $this->cache->getItem($key);

@@ -32,20 +32,19 @@ final readonly class SquareWebhookSignatureVerifier implements WebhookSignatureV
 
 		$rawBody = $request->getContent();
 		$decoded = json_decode($rawBody, true);
-		if (is_array($decoded) && isset($decoded['created_at'])) {
-			if (!is_string($decoded['created_at'])) {
-				return false;
-			}
-			$createdTs = strtotime($decoded['created_at']);
-			$nowTs = $now ?? time();
-			if (false === $createdTs || abs($nowTs - $createdTs) > self::REPLAY_TOLERANCE_SECONDS) {
-				return false;
-			}
+		if (!is_array($decoded) || !isset($decoded['created_at']) || !is_string($decoded['created_at'])) {
+			return false;
+		}
+		$createdTs = strtotime($decoded['created_at']);
+		$nowTs = $now ?? time();
+		if (false === $createdTs || abs($nowTs - $createdTs) > self::REPLAY_TOLERANCE_SECONDS) {
+			return false;
 		}
 
 		$notificationUrl = $request->attributes->getString('_square_notification_url', $this->canonicalNotificationUrl ?? '');
 		if ('' === $notificationUrl) {
-			$notificationUrl = $request->getUri();
+			// Fail closed rather than trusting client-controlled Request::getUri().
+			return false;
 		}
 
 		$payloadToSign = $notificationUrl.$rawBody;

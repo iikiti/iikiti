@@ -1143,7 +1143,9 @@ final class BlockRenderer
 			}
 		}
 
-		return '' === $css ? '' : '<style data-iikiti-responsive-styles>'.$css.'</style>';
+		$safeCss = str_ireplace('</style', '\\3C /style', $css);
+
+		return '' === $safeCss ? '' : '<style data-iikiti-responsive-styles>'.$safeCss.'</style>';
 	}
 
 	/**

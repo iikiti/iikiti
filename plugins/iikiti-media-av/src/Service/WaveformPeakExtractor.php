@@ -151,6 +151,7 @@ final readonly class WaveformPeakExtractor
 			'-y',
 			'-v', 'error',
 			'-threads', '1',
+			'-protocol_whitelist', 'file,pipe',
 			'-i', $path,
 			'-t', (string) self::MAX_DURATION_SECONDS,
 			'-vn',

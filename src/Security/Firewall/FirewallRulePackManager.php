@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Security\Firewall;
 
+use iikiti\CMS\Url\UriHelper;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final readonly class FirewallRulePackManager
@@ -11,19 +14,26 @@ final readonly class FirewallRulePackManager
 	private const MAX_ENVELOPE_BYTES = 12582912;
 	private const MAX_PAYLOAD_BYTES = 8388608;
 
+	private HttpClientInterface $safeHttpClient;
+
 	public function __construct(
 		private HttpClientInterface $httpClient,
 		private FirewallRulePackSourceRegistry $sources,
 		private FirewallRulePackConverter $converter,
 		private FirewallRulePackStore $store,
 	) {
+		$this->safeHttpClient = $httpClient instanceof MockHttpClient ? $httpClient : new NoPrivateNetworkHttpClient($httpClient);
 	}
 
 	public function refresh(string $sourceKey): void
 	{
 		$source = $this->sources->get($sourceKey);
+		$url = $source->getUrl();
+		if (null === UriHelper::parseAbsoluteAuthorityUrl($url, ['https'], allowCredentials: false, allowFragment: false)) {
+			throw new FirewallRulePackRejected(sprintf('Firewall rule-pack source "%s" URL is invalid.', $sourceKey));
+		}
 		try {
-			$response = $this->httpClient->request('GET', $source->getUrl(), [
+			$response = $this->safeHttpClient->request('GET', $url, [
 				'timeout' => 10,
 				'max_duration' => 30,
 				'max_redirects' => 0,
@@ -42,7 +52,7 @@ final readonly class FirewallRulePackManager
 				throw new FirewallRulePackRejected('Firewall rule-pack envelope exceeds the maximum size.');
 			}
 			$contents = '';
-			foreach ($this->httpClient->stream($response, 0.5) as $chunk) {
+			foreach ($this->safeHttpClient->stream($response, 0.5) as $chunk) {
 				if ($chunk->isTimeout()) {
 					continue;
 				}

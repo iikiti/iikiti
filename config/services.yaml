@@ -81,7 +81,7 @@ parameters:
     guest_api_token_allow_legacy: '%env(bool:default:guest_api_token_allow_legacy_default:GUEST_API_TOKEN_ALLOW_LEGACY)%'
     firewall_automation_keyring_default: '{}'
     firewall_automation_active_key_id_default: ''
-    firewall_automation_allow_legacy_default: true
+    firewall_automation_allow_legacy_default: false
     firewall_automation_keyring: '%env(json:default:firewall_automation_keyring_default:FIREWALL_AUTOMATION_KEYRING)%'
     firewall_automation_active_key_id: '%env(default:firewall_automation_active_key_id_default:FIREWALL_AUTOMATION_ACTIVE_KEY_ID)%'
     firewall_automation_allow_legacy: '%env(bool:default:firewall_automation_allow_legacy_default:FIREWALL_AUTOMATION_ALLOW_LEGACY)%'

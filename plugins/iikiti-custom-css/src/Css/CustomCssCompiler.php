@@ -45,6 +45,12 @@ final class CustomCssCompiler implements PluginCustomCssCompilerInterface
 		if (1 !== preg_match('/^[.#a-zA-Z0-9_\-\s>,\[\]="\\\\]+$/', $selector)) {
 			throw new \InvalidArgumentException('The CSS scope selector is invalid.');
 		}
+		if (str_contains(strtolower($source), '</style')) {
+			throw new \InvalidArgumentException('Invalid CSS: closing style tags are not allowed.');
+		}
+		if (!$this->hasBalancedBraces($source)) {
+			throw new \InvalidArgumentException('Invalid CSS: unbalanced braces are not allowed.');
+		}
 		$cacheKey = hash('sha256', $selector."\0".($minWidth ?? 'base')."\0".$source);
 		if (isset($this->compiled[$cacheKey])) {
 			return $this->compiled[$cacheKey];
@@ -62,6 +68,7 @@ final class CustomCssCompiler implements PluginCustomCssCompilerInterface
 
 		try {
 			$css = trim($compiler->compileString($scopedRules, syntax: Syntax::CSS)->getCss());
+			$css = str_ireplace('</style', '\\3C /style', $css);
 			if (count($this->compiled) >= 512) {
 				$this->compiled = [];
 			}
@@ -71,6 +78,52 @@ final class CustomCssCompiler implements PluginCustomCssCompilerInterface
 		} catch (\Throwable $error) {
 			throw new \InvalidArgumentException($this->messageFor($error), previous: $error);
 		}
+	}
+
+	/**
+	 * Rejects unbalanced braces or any closing `}` at depth 0 that would break
+	 * out of the enclosing scope selector.
+	 */
+	private function hasBalancedBraces(string $source): bool
+	{
+		$depth = 0;
+		$length = strlen($source);
+		$quote = null;
+		for ($i = 0; $i < $length; ++$i) {
+			$char = $source[$i];
+			if (null !== $quote) {
+				if ('\\' === $char) {
+					++$i;
+					continue;
+				}
+				if ($quote === $char) {
+					$quote = null;
+				}
+				continue;
+			}
+			if ('/' === $char && $i + 1 < $length && '*' === $source[$i + 1]) {
+				$end = strpos($source, '*/', $i + 2);
+				if (false === $end) {
+					return false;
+				}
+				$i = $end + 1;
+				continue;
+			}
+			if ('"' === $char || "'" === $char) {
+				$quote = $char;
+				continue;
+			}
+			if ('{' === $char) {
+				++$depth;
+			} elseif ('}' === $char) {
+				--$depth;
+				if ($depth < 0) {
+					return false;
+				}
+			}
+		}
+
+		return null === $quote && 0 === $depth;
 	}
 
 	private function messageFor(\Throwable $error): string

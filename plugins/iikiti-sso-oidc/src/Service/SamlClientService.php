@@ -24,13 +24,6 @@ class SamlClientService
 	private const string CACHE_PREFIX = 'iikiti_sso_saml_req_';
 	private const string SAML_NS = 'urn:oasis:names:tc:SAML:2.0:assertion';
 
-	/** @var list<string> */
-	private const array DEFAULT_MFA_AUTHN_CONTEXTS = [
-		'urn:oasis:names:tc:SAML:2.0:ac:classes:MultiFactor',
-		'https://refeds.org/profile/mfa',
-		'http://schemas.microsoft.com/claims/multipleauthn',
-	];
-
 	public function __construct(
 		private readonly CacheItemPoolInterface $cache,
 		private readonly SsoSecretStore $secrets,
@@ -147,17 +140,23 @@ class SamlClientService
 			$username = $this->firstAttributeString($attributes, $usernameAttr);
 			$groups = $this->attributeStringList($attributes, $groupsAttr);
 
-			$trustedMfa = [] !== $provider->getTrustedIdpMfaValues() ?
-				$provider->getTrustedIdpMfaValues() :
-				self::DEFAULT_MFA_AUTHN_CONTEXTS;
+			$trustedMfa = $provider->getTrustedIdpMfaValues();
 
 			$xml = $auth->getLastResponseXML() ?? '';
+			$authTime = self::extractAssertionAuthnInstant($xml);
+			$reauthRequestedAt = $pending['reauth_requested_at'] ?? null;
+			if (\is_int($reauthRequestedAt) && (null === $authTime || $authTime < ($reauthRequestedAt - 60))) {
+				throw new \InvalidArgumentException('SAML assertion AuthnInstant is stale for forced re-authentication.');
+			}
+
 			$authnContexts = self::extractAssertionAuthnContextClassRefs($xml);
 			$idpAssertedMfa = false;
-			foreach ($authnContexts as $ctx) {
-				if (\in_array($ctx, $trustedMfa, true)) {
-					$idpAssertedMfa = true;
-					break;
+			if ([] !== $trustedMfa) {
+				foreach ($authnContexts as $ctx) {
+					if (\in_array($ctx, $trustedMfa, true)) {
+						$idpAssertedMfa = true;
+						break;
+					}
 				}
 			}
 
@@ -168,6 +167,7 @@ class SamlClientService
 				username: $username,
 				groups: $groups,
 				idpAssertedMfa: $idpAssertedMfa,
+				authTime: $authTime,
 			);
 		} finally {
 			if ('' !== $spPrivateKey) {
@@ -218,6 +218,36 @@ class SamlClientService
 		}
 
 		return array_values(array_unique($refs));
+	}
+
+	/**
+	 * Extracts the `AuthnInstant` attribute from the verified `<saml:Assertion>/<saml:AuthnStatement>`
+	 * as a UTC UNIX timestamp.
+	 */
+	public static function extractAssertionAuthnInstant(string $xml): ?int
+	{
+		if ('' === trim($xml)) {
+			return null;
+		}
+		$dom = new \DOMDocument();
+		if (false === @$dom->loadXML($xml, LIBXML_NONET)) {
+			return null;
+		}
+		$xpath = new \DOMXPath($dom);
+		$xpath->registerNamespace('saml', self::SAML_NS);
+		$nodes = $xpath->query('//saml:Assertion/saml:AuthnStatement/@AuthnInstant');
+		if (false === $nodes || 0 === $nodes->length) {
+			return null;
+		}
+		$raw = trim((string) $nodes->item(0)?->nodeValue);
+		if ('' === $raw) {
+			return null;
+		}
+		try {
+			return new \DateTimeImmutable($raw, new \DateTimeZone('UTC'))->getTimestamp();
+		} catch (\Throwable) {
+			return null;
+		}
 	}
 
 	private function loadSpPrivateKeyIfNeeded(SsoProvider $provider, bool $isAuthnRequest): string

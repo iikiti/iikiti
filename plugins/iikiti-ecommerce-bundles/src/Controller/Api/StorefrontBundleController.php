@@ -149,7 +149,10 @@ final class StorefrontBundleController extends AbstractController
 			return $this->json(['error' => 'Invalid JSON payload.'], 400);
 		}
 
-		$quantity = max(1, (int) ($data['quantity'] ?? 1));
+		$quantity = (int) ($data['quantity'] ?? 1);
+		if ($quantity < 1 || $quantity > CartService::MAX_ITEM_QUANTITY) {
+			return $this->json(['error' => 'Quantity must be between 1 and '.CartService::MAX_ITEM_QUANTITY.'.'], 422);
+		}
 		$hydrated = $this->bundleService->loadHydrated($bundle);
 		$currencyCode = $bundleVariant->getPrice()->currencyCode;
 

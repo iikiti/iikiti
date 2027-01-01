@@ -282,14 +282,11 @@ final readonly class AiAuthoringConfig
 
 		return in_array($clean, ['localhost', '127.0.0.1', '::1'], true) ||
 			str_ends_with($clean, '.localhost') ||
-			str_starts_with($clean, '127.');
+			(false !== filter_var($clean, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && IpUtils::checkIp($clean, '127.0.0.0/8'));
 	}
 
 	private static function assertIpAllowed(string $ip, string $label, bool $allowPrivate, bool $allowLoopbackHttp): void
 	{
-		if ($allowPrivate) {
-			return;
-		}
 		$normalized = strtolower(trim($ip, '[]'));
 		$packed = @inet_pton($normalized);
 		if (is_string($packed) && 16 === strlen($packed) && "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff" === substr($packed, 0, 12)) {
@@ -297,6 +294,13 @@ final readonly class AiAuthoringConfig
 			if (is_string($unwrapped)) {
 				$normalized = $unwrapped;
 			}
+		}
+		// Unconditionally block link-local / cloud metadata addresses even when private endpoints are enabled.
+		if (IpUtils::checkIp($normalized, ['169.254.0.0/16', 'fe80::/10', '0.0.0.0/8', '::/128'])) {
+			throw new \InvalidArgumentException(sprintf('%s URL resolves to a disallowed link-local or metadata IP address.', ucfirst($label)));
+		}
+		if ($allowPrivate) {
+			return;
 		}
 		if ($allowLoopbackHttp && self::isLoopbackHost($normalized)) {
 			return;

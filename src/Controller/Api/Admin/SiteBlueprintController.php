@@ -26,25 +26,32 @@ final class SiteBlueprintController extends AppController
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 
+		$canCreate = $this->canCreateSite();
 		$installed = $pluginManager->getInstalled();
 		$items = [];
 		foreach ($registry->all() as $blueprint) {
-			$items[] = $blueprint->toArray(
-				$registry->summarizeCounts($blueprint),
-				$this->enrichPlugins($blueprint, $installed),
-			);
+			$items[] = $canCreate ?
+				$blueprint->toArray(
+					$registry->summarizeCounts($blueprint),
+					$this->enrichPlugins($blueprint, $installed),
+				) :
+				[
+					'slug' => $blueprint->slug,
+					'name' => $blueprint->name,
+					'description' => $blueprint->description,
+				];
 		}
 
 		return $this->json([
 			'blueprints' => $items,
-			'canCreateSite' => $this->canCreateSite(),
+			'canCreateSite' => $canCreate,
 		]);
 	}
 
 	#[Route('/{slug}', name: 'detail', requirements: ['slug' => '[a-z0-9-]{1,64}'], methods: ['GET'])]
 	public function detail(string $slug, SiteBlueprintRegistry $registry, PluginManager $pluginManager): JsonResponse
 	{
-		if (null === $this->adminUser()) {
+		if (null === $this->adminUser() || !$this->canCreateSite()) {
 			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
 		}
 

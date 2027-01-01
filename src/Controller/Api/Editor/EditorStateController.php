@@ -334,6 +334,7 @@ class EditorStateController extends AppController
 		EditorSettingsManager $settingsManager,
 		WorkflowAccessPolicy $workflowAccessPolicy,
 		?AuditRecorder $auditRecorder = null,
+		?CustomCssCompilerInterface $cssCompiler = null,
 	): JsonResponse {
 		$user = $this->getUser();
 		if (!$user instanceof User || !$this->mfaSatisfied()) {
@@ -365,6 +366,13 @@ class EditorStateController extends AppController
 		$values = $payload['settings'] ?? null;
 		if (!is_array($values)) {
 			return $this->json(['error' => 'Settings must be an object'], Response::HTTP_BAD_REQUEST);
+		}
+		if (null !== $cssCompiler && isset($values['customCss']) && is_string($values['customCss']) && '' !== trim($values['customCss'])) {
+			try {
+				$cssCompiler->validate($values['customCss']);
+			} catch (\InvalidArgumentException $exception) {
+				return $this->json(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
+			}
 		}
 		$currentState = $settingsManager->state($target);
 		foreach ($this->settingsHandlers as $handler) {

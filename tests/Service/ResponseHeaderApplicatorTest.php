@@ -16,17 +16,27 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class ResponseHeaderApplicatorTest extends TestCase
 {
-	public function testDefaultCspUsesSameNonceAsHtml(): void
+	public function testDefaultCspDoesNotBlindlyStampUntrustedScripts(): void
 	{
 		$applicator = new ResponseHeaderApplicator(new SecurityHeaderPolicy('prod'), 'default');
 		$response = new Response('<script>run()</script>', 200, ['Content-Type' => 'text/html']);
 		$applicator->apply(Request::create('https://example.test/'), $response, [], 'default');
 		$csp = (string) $response->headers->get('Content-Security-Policy');
 		self::assertStringNotContainsString('__IIKITI_CSP_NONCE__', $csp);
-		self::assertMatchesRegularExpression('/nonce-([A-Za-z0-9+\/=]+)/', $csp);
-		$matched = preg_match('/nonce-([A-Za-z0-9+\/=]+)/', $csp, $matches);
-		self::assertSame(1, $matched);
-		self::assertStringContainsString('nonce="'.$matches[1].'"', (string) $response->getContent());
+		self::assertMatchesRegularExpression("/'nonce-([A-Za-z0-9+\\/=]+)'/", $csp);
+		self::assertStringNotContainsString('nonce=', (string) $response->getContent());
+	}
+
+	public function testDefaultModeOmitsHstsOnHttpAndEmitsOtherHeadersOnErrorsAndRedirects(): void
+	{
+		$applicator = new ResponseHeaderApplicator(new SecurityHeaderPolicy('prod'), 'default');
+		$response = new Response('', 302, ['Location' => '/next']);
+		$applicator->apply(Request::create('http://example.test/'), $response, [
+			'strict-transport-security' => ['name' => 'Strict-Transport-Security', 'action' => 'set', 'value' => 'max-age=31536000'],
+		], 'forced_on');
+		self::assertFalse($response->headers->has('Strict-Transport-Security'));
+		self::assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+		self::assertSame('DENY', $response->headers->get('X-Frame-Options'));
 	}
 
 	public function testStreamedResponsesAreNotReplaced(): void
@@ -50,10 +60,8 @@ final class ResponseHeaderApplicatorTest extends TestCase
 		self::assertSame('noindex', $response->headers->get('X-Robots-Tag'));
 		self::assertFalse($response->headers->has('X-Frame-Options'));
 		self::assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
-		self::assertMatchesRegularExpression('/script-src nonce-([A-Za-z0-9+\/=]+)/', (string) $response->headers->get('Content-Security-Policy'));
-		$matched = preg_match('/script-src nonce-([A-Za-z0-9+\/=]+)/', (string) $response->headers->get('Content-Security-Policy'), $matches);
-		self::assertSame(1, $matched);
-		self::assertStringContainsString('nonce="'.$matches[1].'"', (string) $response->getContent());
+		self::assertMatchesRegularExpression("/script-src 'nonce-([A-Za-z0-9+\\/=]+)'/", (string) $response->headers->get('Content-Security-Policy'));
+		self::assertStringNotContainsString('nonce=', (string) $response->getContent());
 	}
 
 	public function testSecurityModeOffDoesNotSuppressGeneralHeaders(): void
@@ -88,8 +96,8 @@ final class ResponseHeaderApplicatorTest extends TestCase
 		], 'forced_on');
 
 		$csp = (string) $response->headers->get('Content-Security-Policy');
-		self::assertMatchesRegularExpression('/script-src nonce-([A-Za-z0-9+\/=]+)/', $csp);
-		$matched = preg_match('/script-src nonce-([A-Za-z0-9+\/=]+)/', $csp, $matches);
+		self::assertMatchesRegularExpression("/script-src 'nonce-([A-Za-z0-9+\\/=]+)'/", $csp);
+		$matched = preg_match("/script-src 'nonce-([A-Za-z0-9+\\/=]+)'/", $csp, $matches);
 		self::assertSame(1, $matched);
 		self::assertStringContainsString('nonce="'.$matches[1].'"', (string) $response->getContent());
 	}

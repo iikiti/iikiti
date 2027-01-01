@@ -18,8 +18,10 @@ final class RoleHierarchyIntegrationTest extends KernelTestCase
 		self::assertIsArray($merged);
 		self::assertArrayHasKey('ROLE_SYSTEM', $merged);
 		self::assertArrayHasKey('ROLE_*', $merged);
-		self::assertArrayHasKey('ROLE_PLUGIN_*', $merged);
-		self::assertArrayHasKey('ROLE_SITE_*', $merged);
+		self::assertArrayHasKey('ROLE_PLUGIN_*_ADMIN', $merged);
+		self::assertArrayHasKey('ROLE_SITE_*_MANAGER', $merged);
+		self::assertArrayNotHasKey('ROLE_PLUGIN_*', $merged);
+		self::assertArrayNotHasKey('ROLE_SITE_*', $merged);
 		self::assertArrayHasKey('ROLE_MOD_*', $merged);
 	}
 

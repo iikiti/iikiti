@@ -115,8 +115,8 @@ final class StorefrontCartController extends AbstractController
 
 		$variantId = isset($data['variantId']) && is_numeric($data['variantId']) ? (int) $data['variantId'] : 0;
 		$quantity = isset($data['quantity']) && is_numeric($data['quantity']) ? (int) $data['quantity'] : 0;
-		if ($variantId <= 0 || $quantity < 1) {
-			return $this->json(['error' => 'variantId and positive quantity are required.'], 422);
+		if ($variantId <= 0 || $quantity < 1 || $quantity > CartService::MAX_ITEM_QUANTITY) {
+			return $this->json(['error' => 'variantId and positive quantity within limit are required.'], 422);
 		}
 
 		// Always resolve unit price server-side; never trust client-supplied prices.
@@ -157,6 +157,9 @@ final class StorefrontCartController extends AbstractController
 		]);
 		if ($existingItem instanceof CartItem) {
 			$effectiveQty += $existingItem->getQuantity();
+		}
+		if ($effectiveQty > CartService::MAX_ITEM_QUANTITY) {
+			return $this->json(['error' => sprintf('Quantity cannot exceed %d per line item.', CartService::MAX_ITEM_QUANTITY)], 422);
 		}
 
 		$resolved = false;

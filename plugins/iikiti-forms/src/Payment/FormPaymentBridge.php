@@ -275,11 +275,12 @@ final readonly class FormPaymentBridge
 			throw new \InvalidArgumentException('This form does not contain a payment field.');
 		}
 
-		// Cryptographic ownership proof prevents hijacking sequential transaction IDs.
-		if (null !== $this->tokens) {
-			if (!$this->tokens->verifyPaymentOwnershipToken($siteId, $form->getSlug(), $transactionId, $ownershipToken, $bootstrapJti)) {
-				throw new \DomainException('Invalid or missing payment ownership token.');
-			}
+		// Cryptographic ownership proof prevents hijacking sequential transaction IDs. Fail closed if unavailable.
+		if (null === $this->tokens) {
+			throw new \DomainException('Payment ownership verification is unavailable.');
+		}
+		if (!$this->tokens->verifyPaymentOwnershipToken($siteId, $form->getSlug(), $transactionId, $ownershipToken, $bootstrapJti)) {
+			throw new \DomainException('Invalid or missing payment ownership token.');
 		}
 
 		$fieldName = is_string($fieldDef['name'] ?? null) ? trim($fieldDef['name']) : 'payment';

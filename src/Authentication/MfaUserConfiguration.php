@@ -23,14 +23,49 @@ final class MfaUserConfiguration
 
 	/**
 	 * @param array<string,mixed> $preferences
+	 * @param array<int,string>   $policyMethods
+	 * @param array<int,string>   $enrolledMethods
 	 */
-	public function __construct(private readonly array $preferences)
-	{
+	public function __construct(
+		private readonly array $preferences,
+		private readonly ?bool $requiredByPolicy = null,
+		private readonly ?array $policyMethods = null,
+		private readonly ?array $enrolledMethods = null,
+	) {
 	}
 
 	public function isEnabled(): bool
 	{
+		if (true === $this->requiredByPolicy) {
+			return true;
+		}
+
 		return true === ($this->preferences[self::KEY_ENABLED] ?? false);
+	}
+
+	public function isRequiredByPolicy(): bool
+	{
+		return true === $this->requiredByPolicy;
+	}
+
+	/**
+	 * @return array<int,string>
+	 */
+	public function getPolicyMethods(): array
+	{
+		return self::normalizeMethodList($this->policyMethods ?? []);
+	}
+
+	/**
+	 * @return array<int,string>
+	 */
+	public function getEnrolledMethods(): array
+	{
+		if (null !== $this->enrolledMethods) {
+			return self::normalizeMethodList($this->enrolledMethods);
+		}
+
+		return self::normalizeMethodList($this->preferences[self::KEY_METHODS] ?? []);
 	}
 
 	/**
@@ -38,19 +73,33 @@ final class MfaUserConfiguration
 	 */
 	public function getEnabledMethods(): array
 	{
-		$methods = $this->preferences[self::KEY_METHODS] ?? [];
+		if (array_key_exists(self::KEY_METHODS, $this->preferences)) {
+			return self::normalizeMethodList($this->preferences[self::KEY_METHODS]);
+		}
+
+		return array_values(array_unique([
+			...$this->getPolicyMethods(),
+			...$this->getEnrolledMethods(),
+		]));
+	}
+
+	/**
+	 * @return array<int,string>
+	 */
+	private static function normalizeMethodList(mixed $methods): array
+	{
 		if (!is_array($methods)) {
 			return [];
 		}
 
-		$enabled = [];
+		$normalized = [];
 		foreach ($methods as $method) {
 			if (is_string($method) && '' !== $method) {
-				$enabled[] = $method;
+				$normalized[] = $method;
 			}
 		}
 
-		return array_values(array_unique($enabled));
+		return array_values(array_unique($normalized));
 	}
 
 	public function hasMethod(string $method): bool

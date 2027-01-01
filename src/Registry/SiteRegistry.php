@@ -115,19 +115,30 @@ class SiteRegistry
 			return;
 		}
 		$host = $request->getHost();
+		$siteRep = null;
 		if ('api_auth_login' === $routeName) {
-			$loginHost = $request->request->get('_site_host');
-			$sessionHost = $request->hasSession() ? $request->getSession()->get('auth_site_host') : null;
-			if (is_string($loginHost) && is_string($sessionHost) && 0 !== strcasecmp($loginHost, $sessionHost)) {
-				throw new AccessDeniedHttpException('Login site context does not match the current session.');
-			}
-			if (is_string($loginHost) && '' !== $loginHost) {
-				$host = $loginHost;
+			$siteRep = $registry->getManager()->getRepository(Site::class);
+			/** @psalm-suppress UndefinedInterfaceMethod */
+			$requestHostSites = $siteRep->findByDomain($host);
+			if ([] === $requestHostSites) {
+				$loginHost = $request->request->get('_site_host');
+				$sessionHost = $request->hasSession() ? $request->getSession()->get('auth_site_host') : null;
+				if (is_string($loginHost) && is_string($sessionHost) && 0 !== strcasecmp($loginHost, $sessionHost)) {
+					throw new AccessDeniedHttpException('Login site context does not match the current session.');
+				}
+				if (is_string($loginHost) && '' !== $loginHost) {
+					$host = $loginHost;
+				}
 			}
 		} elseif ('mfa_challenge' === $routeName && $request->hasSession()) {
-			$loginHost = $request->getSession()->get('auth_site_host');
-			if (is_string($loginHost) && '' !== $loginHost) {
-				$host = $loginHost;
+			$siteRep = $registry->getManager()->getRepository(Site::class);
+			/** @psalm-suppress UndefinedInterfaceMethod */
+			$requestHostSites = $siteRep->findByDomain($host);
+			if ([] === $requestHostSites) {
+				$loginHost = $request->getSession()->get('auth_site_host');
+				if (is_string($loginHost) && '' !== $loginHost) {
+					$host = $loginHost;
+				}
 			}
 		}
 		$isStatelessForwarded = $routeClassifier->matchesStatelessForwardedHostRoute($routeName, $path);
@@ -181,7 +192,7 @@ class SiteRegistry
 			}
 		}
 
-		$siteRep = $registry->getManager()->getRepository(Site::class);
+		$siteRep ??= $registry->getManager()->getRepository(Site::class);
 		/** @psalm-suppress UndefinedInterfaceMethod */
 		$sites = $siteRep->findByDomain($host);
 		if ([] === $sites) {

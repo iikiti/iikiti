@@ -90,6 +90,13 @@ final class PaymentWebhookController extends AbstractController
 			}
 		}
 
+		if ('square' === $gatewayCode && !$request->attributes->has('_square_notification_url')) {
+			$configuredUrl = $this->secretsApi->get($site, 'ecommerce_webhook_notification_url_square');
+			if (is_string($configuredUrl) && '' !== trim($configuredUrl)) {
+				$request->attributes->set('_square_notification_url', trim($configuredUrl));
+			}
+		}
+
 		if ([] === $signingSecrets || !$verifier->verifyRequest($request, $signingSecrets)) {
 			return $this->json(['error' => 'Invalid webhook signature.'], 400);
 		}

@@ -3,3 +3,6 @@ security:
         iikiti\CMS\Entity\Object\User:
             algorithm: bcrypt
             cost: 4
+    firewalls:
+        main:
+            login_throttling: null

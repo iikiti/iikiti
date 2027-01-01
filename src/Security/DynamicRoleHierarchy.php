@@ -68,9 +68,9 @@ class DynamicRoleHierarchy
 		// Catch-all: every role inherits ROLE_USER (and transitively ROLE_NON_MEMBER)
 		'ROLE_*' => ['ROLE_USER'],
 
-		// Tier-scoped catch-alls for dynamic roles
-		'ROLE_PLUGIN_*' => ['ROLE_ADMIN'],
-		'ROLE_SITE_*' => ['ROLE_SITE_MANAGER'],
+		// Tier-scoped catch-alls for dynamic roles (suffixed to prevent accidental privilege escalation)
+		'ROLE_PLUGIN_*_ADMIN' => ['ROLE_ADMIN'],
+		'ROLE_SITE_*_MANAGER' => ['ROLE_SITE_MANAGER'],
 		'ROLE_CONTENT_*' => ['ROLE_EDITOR'],
 
 		// Suffix-scoped patterns

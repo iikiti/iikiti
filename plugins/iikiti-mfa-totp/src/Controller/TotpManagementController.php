@@ -6,6 +6,7 @@ namespace iikiti\Extension\MfaTotp\Controller;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Authentication\MfaPreferenceResolver;
 use iikiti\CMS\Authentication\MfaUserConfiguration;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Plugin\PluginActivationChecker;
@@ -48,6 +49,7 @@ final class TotpManagementController
 		private readonly AuditRecorder $auditRecorder,
 		#[Autowire(service: 'limiter.mfa_manage')]
 		private readonly RateLimiterFactory $mfaManageLimiter,
+		private readonly ?MfaPreferenceResolver $preferenceResolver = null,
 	) {
 	}
 
@@ -219,6 +221,12 @@ final class TotpManagementController
 		unset($prefs[MfaUserConfiguration::KEY_TOTP_SECRET]);
 		$prefs[MfaUserConfiguration::KEY_METHODS] = $methods;
 		$primaryMethods = array_filter($methods, static fn (mixed $m): bool => MfaUserConfiguration::METHOD_BACKUP_CODE !== $m);
+		if (null !== $this->preferenceResolver) {
+			$resolved = $this->preferenceResolver->resolve($user);
+			if ($resolved->isRequiredByPolicy() && ([] === $primaryMethods || in_array(MfaUserConfiguration::METHOD_TOTP, $resolved->getPolicyMethods(), true))) {
+				return $this->jsonResponse(['error' => 'Multi-factor authentication is required by policy and cannot be disabled.'], Response::HTTP_CONFLICT);
+			}
+		}
 		if ([] === $primaryMethods) {
 			$prefs[MfaUserConfiguration::KEY_ENABLED] = false;
 			$prefs[MfaUserConfiguration::KEY_METHODS] = [];

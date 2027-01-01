@@ -59,8 +59,8 @@ class SsoProvider
 	#[ORM\Column(name: 'require_verified_email', type: Types::BOOLEAN, options: ['default' => true])]
 	private bool $requireVerifiedEmail = true;
 
-	#[ORM\Column(name: 'mfa_bypass_mode', type: Types::STRING, length: 32, options: ['default' => self::MFA_BYPASS_WHEN_IDP_ASSERTS])]
-	private string $mfaBypassMode = self::MFA_BYPASS_WHEN_IDP_ASSERTS;
+	#[ORM\Column(name: 'mfa_bypass_mode', type: Types::STRING, length: 32, options: ['default' => self::MFA_BYPASS_NEVER])]
+	private string $mfaBypassMode = self::MFA_BYPASS_NEVER;
 
 	/** @var list<string> */
 	#[ORM\Column(name: 'trusted_idp_mfa_values', type: Types::JSON, options: ['jsonb' => true])]

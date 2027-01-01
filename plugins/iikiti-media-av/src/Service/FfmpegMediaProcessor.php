@@ -178,6 +178,7 @@ final class FfmpegMediaProcessor implements DigitalAssetProcessorInterface
 		$process = new Process([
 			$binary,
 			'-v', 'quiet',
+			'-protocol_whitelist', 'file',
 			'-print_format', 'json',
 			'-show_format',
 			'-show_streams',
@@ -266,6 +267,7 @@ final class FfmpegMediaProcessor implements DigitalAssetProcessorInterface
 			'-v', 'error',
 			'-threads', '2',
 			'-ss', sprintf('%.3F', $offsetSeconds),
+			'-protocol_whitelist', 'file',
 			'-i', $sourcePath,
 			'-frames:v', '1',
 			'-vf', sprintf('scale=min(%d\\,iw):-2', self::MAX_POSTER_DIMENSION),

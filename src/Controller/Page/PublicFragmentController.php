@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Controller\Page;
 
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Security\MfaAuthenticationGate;
+use iikiti\CMS\Security\SectionAccessDecision;
+use iikiti\CMS\Security\SectionAccessEvaluator;
+use iikiti\CMS\Value\LocaleTag;
 use iikiti\CMS\Web\BlockEditor\PublicPageApiProxy;
 use iikiti\CMS\Web\Fragment\FragmentContext;
 use iikiti\CMS\Web\Fragment\FragmentRuntime;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -27,6 +33,9 @@ final readonly class PublicFragmentController
 		private PublicPageApiProxy $apiProxy,
 		#[Autowire('%application_role%')]
 		private string $applicationRole,
+		private ?Security $security = null,
+		private ?MfaAuthenticationGate $mfaGate = null,
+		private ?SectionAccessEvaluator $sectionAccessEvaluator = null,
 	) {
 	}
 
@@ -37,10 +46,30 @@ final readonly class PublicFragmentController
 			return $this->apiProxy->fragment($request, $provider);
 		}
 
+		$site = SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null;
+		if (null !== $site && null !== $this->sectionAccessEvaluator) {
+			$user = $this->security?->getUser();
+			if (null !== $user && null !== $this->mfaGate && !$this->mfaGate->allowsFullyAuthenticatedUser()) {
+				return new JsonResponse(['error' => 'Multi-factor authentication required.'], Response::HTTP_UNAUTHORIZED, ['Cache-Control' => 'private, no-store']);
+			}
+			$authenticatedUser = $user instanceof User ? $user : null;
+			$decision = $this->sectionAccessEvaluator->evaluateSiteDefault($authenticatedUser, $site);
+			if (SectionAccessDecision::REQUIRE_LOGIN === $decision) {
+				return new JsonResponse(['error' => 'Authentication required.'], Response::HTTP_UNAUTHORIZED, ['Cache-Control' => 'private, no-store']);
+			}
+			if (SectionAccessDecision::DENY_FORBIDDEN === $decision) {
+				return new JsonResponse(['error' => 'Forbidden.'], Response::HTTP_FORBIDDEN, ['Cache-Control' => 'private, no-store']);
+			}
+		}
+
+		$rawLocale = $request->headers->get('X-SITE-LOCALE');
+		$validatedLocale = is_string($rawLocale) ? LocaleTag::tryFromString($rawLocale) : null;
+		$locale = null !== $validatedLocale ? $validatedLocale->getTag() : $request->getLocale();
+
 		$params = $this->params($request);
 		$result = ($this->fragmentRuntime)()->render($provider, new FragmentContext(
-			SiteRegistry::hasCurrent() ? SiteRegistry::getCurrent() : null,
-			$request->headers->get('X-SITE-LOCALE', $request->getLocale()),
+			$site,
+			$locale,
 			$params,
 		));
 

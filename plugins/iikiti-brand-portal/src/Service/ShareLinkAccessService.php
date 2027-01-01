@@ -56,7 +56,7 @@ final readonly class ShareLinkAccessService
 		return password_verify($plainPasscode, $hash);
 	}
 
-	public function findValidShareLink(string $rawToken, Site $site): ?BrandShareLink
+	public function findValidShareLink(string $rawToken, Site $site, ?Request $request = null, bool $allowViewGrant = false): ?BrandShareLink
 	{
 		$siteId = (int) ($site->getId() ?? 0);
 		if ($siteId <= 0 || '' === trim($rawToken)) {
@@ -77,7 +77,48 @@ final readonly class ShareLinkAccessService
 			return null;
 		}
 
+		$maxViews = $link->getMaxViews();
+		if (null !== $maxViews && $link->getViewCount() >= $maxViews) {
+			$hasGrant = $allowViewGrant && null !== $request && $this->hasValidViewGrant($request, $siteId, $link->getId() ?? 0);
+			if (!$hasGrant) {
+				return null;
+			}
+		}
+
 		return $link;
+	}
+
+	public function createViewGrantCookie(int $siteId, int $shareLinkId, bool $secure = true): Cookie
+	{
+		$expiresAt = time() + self::UNLOCK_TTL_SECONDS;
+		$mac = $this->computeViewGrantMac($siteId, $shareLinkId, $expiresAt);
+
+		return Cookie::create($this->viewGrantCookieName($shareLinkId))->
+			withValue($expiresAt.'.'.$mac)->
+			withPath('/api/public/brand-portal')->
+			withHttpOnly(true)->
+			withSecure($secure)->
+			withSameSite(Cookie::SAMESITE_LAX)->
+			withExpires(0);
+	}
+
+	public function hasValidViewGrant(Request $request, int $siteId, int $shareLinkId): bool
+	{
+		$cookieVal = $request->cookies->get($this->viewGrantCookieName($shareLinkId), '');
+		if ('' === $cookieVal || !str_contains($cookieVal, '.')) {
+			return false;
+		}
+
+		[$expiresRaw, $providedMac] = explode('.', $cookieVal, 2);
+		if (!ctype_digit($expiresRaw)) {
+			return false;
+		}
+		$expiresAt = (int) $expiresRaw;
+		if ($expiresAt <= time()) {
+			return false;
+		}
+
+		return hash_equals($this->computeViewGrantMac($siteId, $shareLinkId, $expiresAt), $providedMac);
 	}
 
 	public function consumeView(BrandShareLink $link): bool
@@ -173,10 +214,20 @@ final readonly class ShareLinkAccessService
 		return sprintf('iikiti_bp_unlock_%s_%d', $resourceType, $resourceId);
 	}
 
+	private function viewGrantCookieName(int $shareLinkId): string
+	{
+		return sprintf('iikiti_bp_view_%d', $shareLinkId);
+	}
+
 	private function computeUnlockMac(int $siteId, string $resourceType, int $resourceId, string $passcodeHash, int $expiresAt): string
 	{
 		$fingerprint = hash('sha256', $passcodeHash);
 
 		return hash_hmac('sha256', sprintf('%d|%s|%d|%s|%d', $siteId, $resourceType, $resourceId, $fingerprint, $expiresAt), $this->appSecret);
+	}
+
+	private function computeViewGrantMac(int $siteId, int $shareLinkId, int $expiresAt): string
+	{
+		return hash_hmac('sha256', sprintf('view|%d|%d|%d', $siteId, $shareLinkId, $expiresAt), $this->appSecret);
 	}
 }

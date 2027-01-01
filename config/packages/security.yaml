@@ -36,6 +36,9 @@ security:
                 enable_csrf: true
                 csrf_token_id: authenticate
                 default_target_path: mfa_challenge
+            login_throttling:
+                max_attempts: 5
+                interval: '1 minute'
             entry_point: form_login
             logout:
                 path: html_logout
@@ -66,8 +69,8 @@ security:
         # Wildcard patterns (Symfony 8.2 native) — pattern keys grant parent
         # roles to any matching dynamic or database-defined role.
         'ROLE_*': [ROLE_USER]
-        'ROLE_PLUGIN_*': [ROLE_ADMIN]
-        'ROLE_SITE_*': [ROLE_SITE_MANAGER]
+        'ROLE_PLUGIN_*_ADMIN': [ROLE_ADMIN]
+        'ROLE_SITE_*_MANAGER': [ROLE_SITE_MANAGER]
         'ROLE_CONTENT_*': [ROLE_EDITOR]
         'ROLE_MOD_*': [ROLE_MODERATOR]
         'ROLE_BLOG_*': [ROLE_BLOG_READER]

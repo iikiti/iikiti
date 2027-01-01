@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Controller\Api;
 
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Entity\Pipeline\PipelineVersion;
 use iikiti\CMS\Pipeline\Model\PipelineExecutionMode;
 use iikiti\CMS\Pipeline\Model\PipelineGraph;
@@ -15,10 +16,15 @@ use iikiti\CMS\Pipeline\Service\PipelineCatalogCache;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Pipeline\PipelineRepository;
 use iikiti\CMS\Repository\Pipeline\PipelineVersionRepository;
+use iikiti\CMS\Security\SectionAccessDecision;
+use iikiti\CMS\Security\SectionAccessEvaluator;
+use iikiti\CMS\Value\IntranetSiteConfig;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Route('/api/pipelines')]
@@ -31,6 +37,9 @@ final class PublicPipelineController extends AbstractController
 		private readonly PipelineCatalogCache $catalogCache,
 		private readonly PipelineActionRegistry $actionRegistry,
 		private readonly InteractivePipelineRunner $interactiveRunner,
+		private readonly ?SectionAccessEvaluator $sectionAccessEvaluator = null,
+		#[Autowire(service: 'limiter.pipeline_interactive_public')]
+		private readonly ?RateLimiterFactory $interactiveLimiter = null,
 	) {
 	}
 
@@ -44,7 +53,19 @@ final class PublicPipelineController extends AbstractController
 			return $empty;
 		}
 
-		$siteId = (int) SiteRegistry::getCurrent()->getId();
+		$site = SiteRegistry::getCurrent();
+		if (null !== $this->sectionAccessEvaluator) {
+			$user = $this->getUser();
+			$decision = $this->sectionAccessEvaluator->evaluateSiteDefault($user instanceof User ? $user : null, $site);
+			if (SectionAccessDecision::REQUIRE_LOGIN === $decision) {
+				return new JsonResponse(['error' => 'Authentication required.'], Response::HTTP_UNAUTHORIZED, ['Cache-Control' => 'private, no-store']);
+			}
+			if (SectionAccessDecision::DENY_FORBIDDEN === $decision) {
+				return new JsonResponse(['error' => 'Forbidden.'], Response::HTTP_FORBIDDEN, ['Cache-Control' => 'private, no-store']);
+			}
+		}
+
+		$siteId = (int) $site->getId();
 
 		$manifest = $this->catalogCache->getForSite($siteId, 'frontend_manifest', function () use ($siteId): array {
 			$pipelines = $this->pipelineRepository->findBy([
@@ -115,6 +136,12 @@ final class PublicPipelineController extends AbstractController
 
 		$etag = hash('sha256', json_encode($manifest, \JSON_THROW_ON_ERROR));
 		$response = new JsonResponse(['siteId' => $siteId, 'pipelines' => $manifest]);
+		if (IntranetSiteConfig::fromSite($site)->isIntranetMode()) {
+			$response->headers->set('Cache-Control', 'private, no-store');
+			$response->setVary(['Host', 'X-SITE-HOST', 'Cookie', 'Authorization']);
+
+			return $response;
+		}
 		$response->setEtag($etag);
 		$response->setPublic();
 		$response->setMaxAge(60);
@@ -133,7 +160,28 @@ final class PublicPipelineController extends AbstractController
 			return new JsonResponse(['error' => 'Site context required.'], Response::HTTP_NOT_FOUND);
 		}
 
-		$siteId = (int) SiteRegistry::getCurrent()->getId();
+		$site = SiteRegistry::getCurrent();
+		$siteId = (int) $site->getId();
+		if (null !== $this->sectionAccessEvaluator) {
+			$user = $this->getUser();
+			$decision = $this->sectionAccessEvaluator->evaluateSiteDefault($user instanceof User ? $user : null, $site);
+			if (SectionAccessDecision::REQUIRE_LOGIN === $decision) {
+				return new JsonResponse(['error' => 'Authentication required.'], Response::HTTP_UNAUTHORIZED, ['Cache-Control' => 'private, no-store']);
+			}
+			if (SectionAccessDecision::DENY_FORBIDDEN === $decision) {
+				return new JsonResponse(['error' => 'Forbidden.'], Response::HTTP_FORBIDDEN, ['Cache-Control' => 'private, no-store']);
+			}
+		}
+
+		if (null !== $this->interactiveLimiter) {
+			$limit = $this->interactiveLimiter->create($siteId.':'.($request->getClientIp() ?? 'unknown'))->consume(1);
+			if (!$limit->isAccepted()) {
+				$retryAfter = max(1, $limit->getRetryAfter()->getTimestamp() - time());
+
+				return new JsonResponse(['error' => 'Too many requests.'], Response::HTTP_TOO_MANY_REQUESTS, ['Retry-After' => (string) $retryAfter, 'Cache-Control' => 'private, no-store']);
+			}
+		}
+
 		$pipeline = $this->pipelineRepository->findOneBySiteAndSlug($siteId, $slug) ??
 			$this->pipelineRepository->findOneBySiteAndSlug(0, $slug);
 

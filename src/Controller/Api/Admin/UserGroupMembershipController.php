@@ -48,7 +48,13 @@ final readonly class UserGroupMembershipController
 		$itemsPerPage = max(1, min(100, $request->query->getInt('itemsPerPage', 25)));
 		$search = $request->query->getString('search', '');
 
-		return new JsonResponse($this->memberships->listMembers($group, $page, $itemsPerPage, '' !== $search ? $search : null));
+		$actor = $this->security->getUser();
+		$groupSiteId = (int) $group->getSiteId();
+		$restrictToSiteId = $actor instanceof User && !$this->siteAccessPolicy->isGlobalAdmin($actor) ?
+			($groupSiteId > 0 ? $groupSiteId : null) :
+			null;
+
+		return new JsonResponse($this->memberships->listMembers($group, $page, $itemsPerPage, '' !== $search ? $search : null, $restrictToSiteId));
 	}
 
 	#[Route('', name: 'api_admin_user_group_members_add', methods: ['POST'])]
@@ -80,11 +86,18 @@ final readonly class UserGroupMembershipController
 		$candidateIds = array_values(array_unique($candidateIds));
 		$validUserIds = [];
 		if ([] !== $candidateIds) {
+			$actor = $this->security->getUser();
+			$isGlobalAdmin = $actor instanceof User && $this->siteAccessPolicy->isGlobalAdmin($actor);
+			$groupSiteId = $group->getSiteId();
 			$foundUsers = $this->users->findBy(['id' => $candidateIds], null, null, null, ['filterBySite' => false]);
 			foreach ($foundUsers as $foundUser) {
-				if (null !== $foundUser->getId()) {
-					$validUserIds[] = (int) $foundUser->getId();
+				if (null === $foundUser->getId()) {
+					continue;
 				}
+				if (!$isGlobalAdmin && $groupSiteId > 0 && !$foundUser->registeredToSite($groupSiteId)) {
+					continue;
+				}
+				$validUserIds[] = (int) $foundUser->getId();
 			}
 		}
 

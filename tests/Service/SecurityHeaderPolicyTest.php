@@ -29,12 +29,12 @@ final class SecurityHeaderPolicyTest extends TestCase
 		self::assertSame('on', $policy->effectiveMode('default', SecurityHeaderPolicy::SITE_MODE_FORCED_ON, true, false));
 	}
 
-	public function testEffectiveModeDefaultRequiresSecureAndSuccessful(): void
+	public function testEffectiveModeDefaultEnablesNonHstsHeadersAcrossStatusesAndSchemes(): void
 	{
 		$policy = new SecurityHeaderPolicy('prod');
 		self::assertSame('on', $policy->effectiveMode('default', SecurityHeaderPolicy::SITE_MODE_DEFAULT, true, true));
-		self::assertSame('off', $policy->effectiveMode('default', SecurityHeaderPolicy::SITE_MODE_DEFAULT, false, true));
-		self::assertSame('off', $policy->effectiveMode('default', SecurityHeaderPolicy::SITE_MODE_DEFAULT, true, false));
+		self::assertSame('on', $policy->effectiveMode('default', SecurityHeaderPolicy::SITE_MODE_DEFAULT, false, true));
+		self::assertSame('on', $policy->effectiveMode('default', SecurityHeaderPolicy::SITE_MODE_DEFAULT, true, false));
 	}
 
 	public function testNormalizeEnvMode(): void
@@ -74,7 +74,12 @@ final class SecurityHeaderPolicyTest extends TestCase
 		$headers = $policy->renderHeaders([
 			['name' => SecurityHeaderPolicy::HEADER_CSP, 'mode' => 'on', 'value' => "script-src 'self' __IIKITI_CSP_NONCE__"],
 		], 'on', 'abc123');
-		self::assertSame("script-src 'self' nonce-abc123", $headers[SecurityHeaderPolicy::HEADER_CSP]);
+		self::assertSame("script-src 'self' 'nonce-abc123'", $headers[SecurityHeaderPolicy::HEADER_CSP]);
+
+		$legacyQuoted = $policy->renderHeaders([
+			['name' => SecurityHeaderPolicy::HEADER_CSP, 'mode' => 'on', 'value' => "script-src 'self' '__IIKITI_CSP_NONCE__'"],
+		], 'on', 'abc123');
+		self::assertSame("script-src 'self' 'nonce-abc123'", $legacyQuoted[SecurityHeaderPolicy::HEADER_CSP]);
 	}
 
 	public function testRenderHeadersDoesNotSubstituteNonceOutsideCsp(): void
@@ -89,9 +94,13 @@ final class SecurityHeaderPolicyTest extends TestCase
 	public function testDefaultHeadersProd(): void
 	{
 		$policy = new SecurityHeaderPolicy('prod');
+		new \ReflectionProperty($policy, 'mcpAllowedHosts')->setValue($policy, ['localhost', '127.0.0.1']);
 		$headers = $policy->renderHeaders([], 'on', 'prod-nonce-123');
 		self::assertArrayHasKey(SecurityHeaderPolicy::HEADER_CSP, $headers);
-		self::assertStringContainsString('nonce-prod-nonce-123', $headers[SecurityHeaderPolicy::HEADER_CSP]);
+		self::assertStringContainsString("'nonce-prod-nonce-123'", $headers[SecurityHeaderPolicy::HEADER_CSP]);
+		self::assertStringContainsString("form-action 'self'", $headers[SecurityHeaderPolicy::HEADER_CSP]);
+		self::assertStringContainsString("connect-src 'self' localhost 127.0.0.1", $headers[SecurityHeaderPolicy::HEADER_CSP]);
+		self::assertStringNotContainsString("'localhost'", $headers[SecurityHeaderPolicy::HEADER_CSP]);
 		self::assertStringNotContainsString('__IIKITI_CSP_NONCE__', $headers[SecurityHeaderPolicy::HEADER_CSP]);
 		self::assertArrayHasKey(SecurityHeaderPolicy::HEADER_HSTS, $headers);
 		self::assertStringContainsString('includeSubDomains', $headers[SecurityHeaderPolicy::HEADER_HSTS]);

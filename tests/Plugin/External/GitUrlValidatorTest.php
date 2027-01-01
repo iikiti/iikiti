@@ -13,7 +13,7 @@ final class GitUrlValidatorTest extends TestCase
 {
 	public function testAcceptsHttpsGitHubAndDetectsHostType(): void
 	{
-		$validator = new GitUrlValidator('prod', [], allowPrivateNetwork: true);
+		$validator = new GitUrlValidator('prod', ['github.com'], allowPrivateNetwork: true);
 		$parsed = $validator->validateAndParse('https://github.com/acme/my-plugin.git');
 
 		self::assertSame('https://github.com/acme/my-plugin.git', $parsed['url']);
@@ -25,7 +25,7 @@ final class GitUrlValidatorTest extends TestCase
 
 	public function testNormalizesScpStyleSshUrl(): void
 	{
-		$validator = new GitUrlValidator('prod', [], allowPrivateNetwork: true);
+		$validator = new GitUrlValidator('prod', ['gitlab.com'], allowPrivateNetwork: true);
 		$parsed = $validator->validateAndParse('git@gitlab.com:acme/group/my-plugin.git');
 
 		self::assertSame('ssh://git@gitlab.com/acme/group/my-plugin.git', $parsed['url']);

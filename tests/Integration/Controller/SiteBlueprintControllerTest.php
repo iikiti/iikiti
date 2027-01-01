@@ -101,10 +101,7 @@ final class SiteBlueprintControllerTest extends WebTestCase
 		self::assertCount(5, $payload['blueprints']);
 
 		$this->client->request('GET', '/api/admin/site-blueprints/blog', server: $authHeaders);
-		self::assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
-		$detail = json_decode((string) $this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
-		self::assertArrayHasKey('outline', $detail);
-		self::assertArrayHasKey('recordCounts', $detail);
+		self::assertSame(Response::HTTP_FORBIDDEN, $this->client->getResponse()->getStatusCode());
 
 		$this->client->request(
 			'POST',

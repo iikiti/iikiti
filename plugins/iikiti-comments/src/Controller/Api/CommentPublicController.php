@@ -142,6 +142,15 @@ final class CommentPublicController extends AppController
 	#[Route('/target/{targetId<\d+>}', name: 'api_comments_submit', methods: ['POST'])]
 	public function submit(int $targetId, Request $request): JsonResponse
 	{
+		$secFetchSite = strtolower(trim($request->headers->get('Sec-Fetch-Site', '')));
+		if ('' !== $secFetchSite && !in_array($secFetchSite, ['same-origin', 'same-site', 'none'], true)) {
+			return $this->json(['error' => 'Cross-site requests are forbidden.'], 403);
+		}
+		$origin = trim($request->headers->get('Origin', ''));
+		if ('' !== $origin && 0 !== strcasecmp(rtrim($origin, '/'), rtrim($request->getSchemeAndHttpHost(), '/'))) {
+			return $this->json(['error' => 'Cross-origin requests are forbidden.'], 403);
+		}
+
 		$site = $this->siteRegistry->getCurrent();
 		if (null === $site) {
 			return $this->json(['error' => 'Site context unavailable.'], 404);

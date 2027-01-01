@@ -214,7 +214,7 @@ final class RetentionAndPaymentSuiteTest extends TestCase
 	public function testSquareWebhookVerificationAndNormalization(): void
 	{
 		$url = 'https://shop.example.com/api/ecommerce/webhooks/payment/square';
-		$body = json_encode(['event_id' => 'sq_evt_1', 'type' => 'payment.completed'], JSON_THROW_ON_ERROR);
+		$body = json_encode(['event_id' => 'sq_evt_1', 'type' => 'payment.completed', 'created_at' => gmdate('c')], JSON_THROW_ON_ERROR);
 		$secret = 'sq_webhook_secret';
 		$sig = base64_encode(hash_hmac('sha256', $url.$body, $secret, true));
 
@@ -222,7 +222,7 @@ final class RetentionAndPaymentSuiteTest extends TestCase
 			'HTTP_X_SQUARE_HMACSHA256_SIGNATURE' => $sig,
 		], $body);
 
-		$verifier = new SquareWebhookSignatureVerifier();
+		$verifier = new SquareWebhookSignatureVerifier($url);
 		self::assertTrue($verifier->verifyRequest($req, ['old', $secret]));
 		self::assertFalse($verifier->verifyRequest($req, ['wrong']));
 

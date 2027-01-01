@@ -35,9 +35,6 @@ class OidcClientService
 	private const int DISCOVERY_CACHE_TTL = 3600;
 	private const string SESSION_KEY = '_iikiti_sso_oidc_state';
 
-	/** @var list<string> */
-	private const array DEFAULT_MFA_AMR_VALUES = ['mfa', 'hwk', 'otp', 'fido', 'swk', 'sms'];
-
 	public function __construct(
 		private readonly HttpClientInterface $httpClient,
 		private readonly CacheItemPoolInterface $cache,
@@ -207,7 +204,13 @@ class OidcClientService
 			(string) ($stored['nonce'] ?? ''),
 		);
 
-		return $this->extractAssertion($provider, $claims);
+		$assertion = $this->extractAssertion($provider, $claims);
+		$reauthRequestedAt = $stored['reauth_requested_at'] ?? null;
+		if (\is_int($reauthRequestedAt) && (null === $assertion->authTime || $assertion->authTime < ($reauthRequestedAt - 60))) {
+			throw new \InvalidArgumentException('OIDC authentication assertion is stale for forced re-authentication.');
+		}
+
+		return $assertion;
 	}
 
 	/**
@@ -346,12 +349,10 @@ class OidcClientService
 			}
 		}
 
-		$trustedMfa = [] !== $provider->getTrustedIdpMfaValues() ?
-			$provider->getTrustedIdpMfaValues() :
-			self::DEFAULT_MFA_AMR_VALUES;
+		$trustedMfa = $provider->getTrustedIdpMfaValues();
 
 		$idpAssertedMfa = false;
-		if (\is_array($claims['amr'] ?? null)) {
+		if ([] !== $trustedMfa && \is_array($claims['amr'] ?? null)) {
 			foreach ($claims['amr'] as $amr) {
 				if (\is_string($amr) && \in_array($amr, $trustedMfa, true)) {
 					$idpAssertedMfa = true;
@@ -359,7 +360,7 @@ class OidcClientService
 				}
 			}
 		}
-		if (!$idpAssertedMfa && \is_string($claims['acr'] ?? null) && \in_array($claims['acr'], $trustedMfa, true)) {
+		if ([] !== $trustedMfa && !$idpAssertedMfa && \is_string($claims['acr'] ?? null) && \in_array($claims['acr'], $trustedMfa, true)) {
 			$idpAssertedMfa = true;
 		}
 
@@ -384,8 +385,26 @@ class OidcClientService
 		if ($this->httpClient instanceof MockHttpClient) {
 			return $this->httpClient;
 		}
+
+		$appEnv = strtolower(trim((string) ($_SERVER['APP_ENV'] ?? $_ENV['APP_ENV'] ?? 'prod')));
+		$privateNetworkBlockedSubnets = [
+			'169.254.0.0/16',
+			'0.0.0.0/8',
+			'fe80::/10',
+			'::/128',
+			'::ffff:169.254.0.0/112',
+		];
+		if ('prod' === $appEnv) {
+			$privateNetworkBlockedSubnets = [
+				...$privateNetworkBlockedSubnets,
+				'127.0.0.0/8',
+				'::1/128',
+				'::ffff:127.0.0.0/104',
+			];
+		}
+
 		if ('1' === ($_SERVER['IIKITI_SSO_ALLOW_PRIVATE_NETWORKS'] ?? $_ENV['IIKITI_SSO_ALLOW_PRIVATE_NETWORKS'] ?? '')) {
-			return $this->httpClient;
+			return new NoPrivateNetworkHttpClient($this->httpClient, $privateNetworkBlockedSubnets);
 		}
 		$parsed = \iikiti\CMS\Url\UriHelper::parseAbsoluteAuthorityUrl($url, ['https', 'http']);
 		$host = null !== $parsed ? strtolower((string) $parsed->getAsciiHost()) : '';
@@ -393,7 +412,7 @@ class OidcClientService
 		if ('' !== $host && '' !== trim($internalRaw)) {
 			$internalHosts = array_map(static fn (string $h): string => strtolower(trim($h)), explode(',', $internalRaw));
 			if (in_array($host, $internalHosts, true)) {
-				return $this->httpClient;
+				return new NoPrivateNetworkHttpClient($this->httpClient, $privateNetworkBlockedSubnets);
 			}
 		}
 

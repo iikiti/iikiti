@@ -116,6 +116,9 @@ final class SearchQueryController extends AbstractController
 		return new JsonResponse([
 			'query' => $query,
 			'suggestions' => $this->searchService->autocomplete($query, $limit),
+		], JsonResponse::HTTP_OK, [
+			'Cache-Control' => 'private, no-store',
+			'Vary' => 'Authorization, Cookie, X-AUTH-TOKEN',
 		]);
 	}
 

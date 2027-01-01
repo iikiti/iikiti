@@ -450,6 +450,7 @@ final class PageRenderingSeoMetadataTest extends TestCase
 	private function twig(?ChainLoader $loader = null): Environment
 	{
 		$twig = new Environment($loader ?? new FilesystemLoader(dirname(__DIR__, 3).'/templates'));
+		$twig->addFunction(new TwigFunction('csp_nonce', static fn (): string => ''));
 		$twig->addFunction(new TwigFunction('asset', static fn (string $path): string => '/'.$path));
 		$twig->addFunction(new TwigFunction('encore_entry_link_tags', static fn (string $entry): string => 'entry:'.$entry, ['is_safe' => ['html']]));
 		$twig->addFunction(new TwigFunction('encore_entry_script_tags', static fn (string $entry): string => '', ['is_safe' => ['html']]));

@@ -16,8 +16,7 @@ falling back to a lower-priority rule. Only one value is emitted for each name.
 Environment security defaults are the baseline. An Application default may
 override one, a matching site rule may override that, and a matching required
 Application rule wins over all site rules. Unrelated custom rules do not remove
-security defaults. The standard security headers retain their existing security
-mode gate, described below.
+security defaults. The standard security headers (`CSP`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `COEP`, `CORP`) apply across all response status classes (`2xx`, `3xx`, `4xx`, `5xx`) and over both HTTP and HTTPS in `default` mode. `Strict-Transport-Security` (HSTS) is emitted strictly on HTTPS responses (RFC 6797), even under `forced_on`. CSP nonces are single-quoted (`'nonce-<base64>'`) and emitted explicitly on trusted inline `<script>`/`<style>` tags rather than blindly stamped onto final HTML; prod CSP defaults also include `form-action 'self'`.
 
 ## API
 

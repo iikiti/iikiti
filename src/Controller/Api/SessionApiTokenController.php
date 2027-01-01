@@ -30,6 +30,17 @@ final readonly class SessionApiTokenController
 	#[Route('/api/auth/session-token', name: 'api_auth_session_token', methods: ['POST'], firewall: 'main')]
 	public function issue(?Request $request = null): JsonResponse
 	{
+		if (null !== $request) {
+			$secFetchSite = strtolower(trim($request->headers->get('Sec-Fetch-Site', '')));
+			if ('' !== $secFetchSite && !in_array($secFetchSite, ['same-origin', 'none'], true)) {
+				return new JsonResponse(['error' => 'Cross-origin requests are not allowed.'], Response::HTTP_FORBIDDEN, ['Cache-Control' => 'private, no-store']);
+			}
+			$origin = trim($request->headers->get('Origin', ''));
+			if ('' !== $origin && 0 !== strcasecmp(rtrim($origin, '/'), rtrim($request->getSchemeAndHttpHost(), '/'))) {
+				return new JsonResponse(['error' => 'Cross-origin requests are not allowed.'], Response::HTTP_FORBIDDEN, ['Cache-Control' => 'private, no-store']);
+			}
+		}
+
 		$user = $this->security->getUser();
 		if (!$user instanceof User || !$this->mfaGate->allowsFullyAuthenticatedUser()) {
 			return new JsonResponse(['error' => 'Authenticated user session required.'], Response::HTTP_UNAUTHORIZED);

@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace iikiti\CMS\Security;
 
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Value\IntranetSiteConfig;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\Passport\Credentials\PasswordCredentials;
 use Symfony\Component\Security\Http\Event\CheckPassportEvent;
@@ -26,6 +29,8 @@ final readonly class IntranetLocalLoginListener
 	public function __construct(
 		private SiteAccessPolicy $siteAccessPolicy,
 		private ?AuditRecorder $auditRecorder = null,
+		private ?RequestStack $requestStack = null,
+		private ?SiteRepository $siteRepository = null,
 	) {
 	}
 
@@ -36,27 +41,45 @@ final readonly class IntranetLocalLoginListener
 			return;
 		}
 
-		if (!SiteRegistry::hasCurrent()) {
+		$sitesToCheck = [];
+		if (SiteRegistry::hasCurrent()) {
+			$current = SiteRegistry::getCurrent();
+			$sitesToCheck[(int) $current->getId()] = $current;
+		}
+
+		$requestHost = $this->requestStack?->getCurrentRequest()?->getHost();
+		if (null !== $this->siteRepository && is_string($requestHost) && '' !== $requestHost) {
+			foreach ($this->siteRepository->findByDomain($requestHost) as $hostSite) {
+				$sitesToCheck[(int) $hostSite->getId()] = $hostSite;
+			}
+		}
+
+		if ([] === $sitesToCheck) {
 			return;
 		}
 
-		$site = SiteRegistry::getCurrent();
-		$config = IntranetSiteConfig::fromSite($site);
-		if ($config->allowLocalLogin) {
+		$blockingSite = null;
+		foreach ($sitesToCheck as $site) {
+			if (!IntranetSiteConfig::fromSite($site)->allowLocalLogin) {
+				$blockingSite = $site;
+				break;
+			}
+		}
+		if (null === $blockingSite) {
 			return;
 		}
 
 		$user = $passport->getUser();
 		if ($user instanceof User && $this->siteAccessPolicy->isGlobalAdmin($user)) {
 			$this->auditRecorder?->record(
-				summary: sprintf('Break-glass local login by %s on site #%d', $user->getUserIdentifier(), (int) $site->getId()),
+				summary: sprintf('Break-glass local login by %s on site #%d', $user->getUserIdentifier(), (int) $blockingSite->getId()),
 				action: 'break_glass_login',
 				objectType: 'User',
 				objectId: $user->getId(),
 				details: [
 					'username' => $user->getUserIdentifier(),
 				],
-				siteId: (int) $site->getId(),
+				siteId: (int) $blockingSite->getId(),
 			);
 
 			return;

@@ -97,7 +97,14 @@ final class SecurityAuditRemediationTest extends TestCase
 
 	public function testProductionSecretValidatorAllowsIndependentSecretsInProd(): void
 	{
-		$validator = new ProductionSecretValidator('prod', 'app-secret', 'sched-1', 'batch-2', 'asset-3', 'queue-4');
+		$validator = new ProductionSecretValidator(
+			'prod',
+			'app-secret-0123456789abcdef0123456789abcdef',
+			'sched-token-1111111111111111111111111111',
+			'batch-token-2222222222222222222222222222',
+			'asset-token-3333333333333333333333333333',
+			'queue-token-4444444444444444444444444444',
+		);
 		$validator->validate();
 		$this->addToAssertionCount(1);
 	}

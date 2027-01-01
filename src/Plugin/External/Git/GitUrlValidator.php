@@ -223,6 +223,11 @@ final class GitUrlValidator
 			}
 		}
 		if ([] === $allowed) {
+			$isProd = in_array(strtolower($this->environment), ['prod', 'production'], true);
+			if ($isProd) {
+				throw new SecurityViolationException('PLUGIN_ALLOWED_GIT_HOSTS must be configured in production when external Git sources are enabled.');
+			}
+
 			return;
 		}
 

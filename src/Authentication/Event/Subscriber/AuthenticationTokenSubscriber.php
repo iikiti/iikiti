@@ -73,7 +73,7 @@ class AuthenticationTokenSubscriber implements EventSubscriberInterface
 		}
 
 		$configuration = $this->preferenceResolver->resolve($user);
-		if (false === $configuration->isEnabled() || [] === $configuration->getEnabledMethods()) {
+		if ((!$configuration->isRequiredByPolicy() && !$configuration->isEnabled()) || [] === $configuration->getEnabledMethods()) {
 			return;
 		}
 

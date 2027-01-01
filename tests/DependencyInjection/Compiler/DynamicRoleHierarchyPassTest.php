@@ -28,10 +28,12 @@ final class DynamicRoleHierarchyPassTest extends TestCase
 		// Wildcard patterns
 		self::assertArrayHasKey('ROLE_*', $merged);
 		self::assertSame(['ROLE_USER'], $merged['ROLE_*']);
-		self::assertArrayHasKey('ROLE_PLUGIN_*', $merged);
-		self::assertSame(['ROLE_ADMIN'], $merged['ROLE_PLUGIN_*']);
-		self::assertArrayHasKey('ROLE_SITE_*', $merged);
-		self::assertSame(['ROLE_SITE_MANAGER'], $merged['ROLE_SITE_*']);
+		self::assertArrayHasKey('ROLE_PLUGIN_*_ADMIN', $merged);
+		self::assertSame(['ROLE_ADMIN'], $merged['ROLE_PLUGIN_*_ADMIN']);
+		self::assertArrayHasKey('ROLE_SITE_*_MANAGER', $merged);
+		self::assertSame(['ROLE_SITE_MANAGER'], $merged['ROLE_SITE_*_MANAGER']);
+		self::assertArrayNotHasKey('ROLE_PLUGIN_*', $merged);
+		self::assertArrayNotHasKey('ROLE_SITE_*', $merged);
 	}
 
 	public function testProcessIncludesAllEnumRegisteredRoles(): void

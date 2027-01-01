@@ -170,7 +170,7 @@ final class BrandPortalPublicController extends AbstractController
 			static fn (array $p): bool => in_array($p['key'], $link->getAllowedPresetKeys(), true),
 		));
 
-		return $this->noStoreJson([
+		$response = $this->noStoreJson([
 			'id' => $link->getId(),
 			'label' => $link->getLabel(),
 			'expiresAt' => $link->getExpiresAt()->format(\DateTimeInterface::ATOM),
@@ -185,6 +185,15 @@ final class BrandPortalPublicController extends AbstractController
 			'assets' => $assets,
 			'presets' => $presets,
 		]);
+		if (null !== $link->getMaxViews() && null !== $link->getId()) {
+			$response->headers->setCookie($this->accessService->createViewGrantCookie(
+				$siteId,
+				$link->getId(),
+				$request->isSecure(),
+			));
+		}
+
+		return $response;
 	}
 
 	#[Route('/share/{token}/unlock', name: 'api_public_brand_share_unlock', methods: ['POST'])]
@@ -242,7 +251,7 @@ final class BrandPortalPublicController extends AbstractController
 			return $this->noStoreJson(['error' => 'Not found.'], Response::HTTP_NOT_FOUND);
 		}
 		$siteId = (int) ($site->getId() ?? 0);
-		$link = $this->accessService->findValidShareLink($token, $site);
+		$link = $this->accessService->findValidShareLink($token, $site, $request, true);
 		if (!$link instanceof BrandShareLink) {
 			return $this->noStoreJson(['error' => 'Not found.'], Response::HTTP_NOT_FOUND);
 		}
@@ -327,7 +336,7 @@ final class BrandPortalPublicController extends AbstractController
 		$shareLinkId = null;
 
 		if ('' !== $shareToken) {
-			$link = $this->accessService->findValidShareLink($shareToken, $site);
+			$link = $this->accessService->findValidShareLink($shareToken, $site, $request, true);
 			if (!$link instanceof BrandShareLink) {
 				return $this->noStoreJson(['error' => 'Not found.'], Response::HTTP_NOT_FOUND);
 			}
@@ -399,7 +408,7 @@ final class BrandPortalPublicController extends AbstractController
 		}
 
 		if ('' !== $shareToken) {
-			$link = $this->accessService->findValidShareLink($shareToken, $site);
+			$link = $this->accessService->findValidShareLink($shareToken, $site, $request, true);
 			if (!$link instanceof BrandShareLink) {
 				return $this->noStoreJson(['error' => 'Not found.'], Response::HTTP_NOT_FOUND);
 			}
@@ -413,8 +422,8 @@ final class BrandPortalPublicController extends AbstractController
 				return $this->noStoreJson(['error' => 'Download approval required or limit reached.'], Response::HTTP_FORBIDDEN);
 			}
 			$preset = $this->derivativeRenderer->resolveAllowedPreset($presetKey, BrandPortal::DEFAULT_PRESETS, $link->getAllowedPresetKeys());
-			if (null === $preset) {
-				return $this->noStoreJson(['error' => 'Preset not allowed.'], Response::HTTP_BAD_REQUEST);
+			if (null === $preset || (!$asDownload && 'original' === $preset['format'])) {
+				return $this->noStoreJson(['error' => 'Preset not allowed.'], null === $preset ? Response::HTTP_BAD_REQUEST : Response::HTTP_FORBIDDEN);
 			}
 
 			return $this->derivativeRenderer->createAssetResponse(
@@ -443,8 +452,8 @@ final class BrandPortalPublicController extends AbstractController
 				return $this->noStoreJson(['error' => 'Download approval required.'], Response::HTTP_FORBIDDEN);
 			}
 			$preset = $this->derivativeRenderer->resolveAllowedPreset($presetKey, $portal->getPresetSizes());
-			if (null === $preset) {
-				return $this->noStoreJson(['error' => 'Preset not allowed.'], Response::HTTP_BAD_REQUEST);
+			if (null === $preset || (!$asDownload && 'original' === $preset['format'])) {
+				return $this->noStoreJson(['error' => 'Preset not allowed.'], null === $preset ? Response::HTTP_BAD_REQUEST : Response::HTTP_FORBIDDEN);
 			}
 
 			return $this->derivativeRenderer->createAssetResponse(
@@ -473,7 +482,7 @@ final class BrandPortalPublicController extends AbstractController
 			return $this->noStoreJson(['error' => 'Not found.'], Response::HTTP_NOT_FOUND);
 		}
 		$siteId = (int) ($site->getId() ?? 0);
-		$link = $this->accessService->findValidShareLink($token, $site);
+		$link = $this->accessService->findValidShareLink($token, $site, $request, true);
 		if (!$link instanceof BrandShareLink) {
 			return $this->noStoreJson(['error' => 'Not found.'], Response::HTTP_NOT_FOUND);
 		}

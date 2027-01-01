@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Communications\Webhook;
 
+use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\Communications\Entity\EmailTransport;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\Service\ResetInterface;
@@ -26,7 +29,8 @@ final class SesSnsWebhookVerifier implements DeliveryWebhookVerifierInterface, R
 	public function __construct(
 		HttpClientInterface $httpClient,
 	) {
-		$this->scopedClient = $httpClient->withOptions([
+		$client = $httpClient instanceof MockHttpClient ? $httpClient : new NoPrivateNetworkHttpClient($httpClient);
+		$this->scopedClient = $client->withOptions([
 			'timeout' => 5.0,
 			'max_duration' => 10.0,
 			'max_redirects' => 0,
@@ -187,6 +191,9 @@ final class SesSnsWebhookVerifier implements DeliveryWebhookVerifierInterface, R
 
 	private function fetchCertificate(string $certUrl): string
 	{
+		if (null === UriHelper::parseAbsoluteAuthorityUrl($certUrl, ['https'], allowCredentials: false, allowFragment: false)) {
+			throw new WebhookVerificationException('Invalid SNS signing certificate URL.');
+		}
 		if (isset($this->certCache[$certUrl])) {
 			return $this->certCache[$certUrl];
 		}

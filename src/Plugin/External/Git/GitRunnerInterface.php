@@ -24,6 +24,8 @@ interface GitRunnerInterface
 		?string $pattern,
 		?ExternalSourceCredentials $credentials,
 		?string $sshKnownHosts,
+		?string $resolvedIp = null,
+		?string $expectedHost = null,
 	): array;
 
 	/**
@@ -40,5 +42,7 @@ interface GitRunnerInterface
 		string $targetDir,
 		?ExternalSourceCredentials $credentials,
 		?string $sshKnownHosts,
+		?string $resolvedIp = null,
+		?string $expectedHost = null,
 	): array;
 }

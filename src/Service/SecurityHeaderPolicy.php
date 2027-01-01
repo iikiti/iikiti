@@ -87,7 +87,9 @@ final class SecurityHeaderPolicy
 			return 'on';
 		}
 
-		return ($isSecure && $isSuccessful) ? 'on' : 'off';
+		// Non-HSTS security headers apply across all status codes and HTTP/HTTPS.
+		// HSTS itself is gated strictly on $request->isSecure() in ResponseHeaderApplicator.
+		return 'on';
 	}
 
 	/**
@@ -150,7 +152,7 @@ final class SecurityHeaderPolicy
 	private function defaultHeadersForEnvironment(): array
 	{
 		$prod = [
-			self::HEADER_CSP => $this->applyCspContributors("default-src 'self'; script-src 'self' __IIKITI_CSP_NONCE__; style-src 'self' __IIKITI_CSP_NONCE__; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; connect-src 'self' {$this->connectSrc()}"),
+			self::HEADER_CSP => $this->applyCspContributors("default-src 'self'; script-src 'self' __IIKITI_CSP_NONCE__; style-src 'self' __IIKITI_CSP_NONCE__; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; connect-src 'self' {$this->connectSrc()}"),
 			self::HEADER_HSTS => 'max-age=31536000; includeSubDomains; preload',
 			self::HEADER_FRAME_OPTIONS => 'DENY',
 			self::HEADER_CONTENT_TYPE_OPTIONS => 'nosniff',
@@ -227,22 +229,35 @@ final class SecurityHeaderPolicy
 
 	private function connectSrc(): string
 	{
-		$hosts = $this->mcpAllowedHosts;
-		$parts = array_map(static fn (string $h): string => "'".trim($h)."'", $hosts);
+		$parts = [];
+		foreach ($this->mcpAllowedHosts as $host) {
+			$trimmed = trim($host);
+			if ('' === $trimmed) {
+				continue;
+			}
+			// Reject invalid CSP host-source characters (quotes, whitespace, semicolons, commas).
+			if (1 === preg_match('/[\s;\'",\r\n]/', $trimmed)) {
+				continue;
+			}
+			$parts[] = $trimmed;
+		}
 
 		return implode(' ', $parts);
 	}
 
 	private function substituteNonce(string $value, ?string $nonce, string $headerName): string
 	{
-		if (null === $nonce || !str_contains($value, self::NONCE_PLACEHOLDER)) {
+		if (null === $nonce || '' === $nonce || !str_contains($value, self::NONCE_PLACEHOLDER)) {
 			return $value;
 		}
 		if (self::HEADER_CSP !== $headerName && self::HEADER_CSP_REPORT_ONLY !== $headerName) {
 			return $value;
 		}
 
-		return str_replace(self::NONCE_PLACEHOLDER, "nonce-{$nonce}", $value);
+		$token = "'nonce-{$nonce}'";
+		$value = str_replace("'".self::NONCE_PLACEHOLDER."'", $token, $value);
+
+		return str_replace(self::NONCE_PLACEHOLDER, $token, $value);
 	}
 
 	#[\Override]

@@ -60,9 +60,13 @@ final readonly class ResponseHeaderApplicator
 	private function doApply(Request $request, Response $response, array $rules, string $siteMode): void
 	{
 		$mode = $this->security->effectiveMode($this->envMode, $siteMode, $request->isSecure(), $response->isSuccessful());
-		$nonce = 'on' === $mode ? $this->nonces->getNonce($request) : null;
-		if (null !== $nonce) {
+		$edgeHashMode = true === $request->attributes->get('_iikiti_edge_csp_hash_mode');
+		$nonce = 'on' === $mode ? ($edgeHashMode ? base64_encode(random_bytes(16)) : $this->nonces->getNonce($request)) : null;
+		if (null !== $nonce && '' !== $nonce) {
 			foreach ($this->security->renderHeaders([], $mode, $nonce) as $name => $value) {
+				if (0 === strcasecmp($name, SecurityHeaderPolicy::HEADER_HSTS) && !$request->isSecure()) {
+					continue;
+				}
 				$response->headers->set($name, $value);
 			}
 		}
@@ -75,6 +79,10 @@ final readonly class ResponseHeaderApplicator
 			}
 			if ('remove' === $rule['action']) {
 				$response->headers->remove($name);
+				continue;
+			}
+			if (0 === strcasecmp($name, SecurityHeaderPolicy::HEADER_HSTS) && !$request->isSecure()) {
+				// RFC 6797: never emit HSTS over plaintext HTTP, even under SITE_MODE_FORCED_ON.
 				continue;
 			}
 			$value = $rule['value'] ?? '';
@@ -102,26 +110,12 @@ final readonly class ResponseHeaderApplicator
 			$this->appendFrameSrcOrigins($response, $editorFrameOrigins);
 		}
 
-		if (null !== $nonce && !$response instanceof StreamedResponse && !$response instanceof BinaryFileResponse && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
+		if (null !== $nonce && '' !== $nonce && !$response instanceof StreamedResponse && !$response instanceof BinaryFileResponse && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
 			if (true === $request->attributes->get('_iikiti_edge_csp_hash_mode')) {
 				if ($this->cspHashMode->apply($response, $nonce)) {
 					return;
 				}
 				$request->attributes->set('_iikiti_edge_csp_hash_failed', true);
-			}
-
-			$html = $response->getContent();
-			if (is_string($html) && '' !== $html) {
-				$html = preg_replace_callback('/<(script|style)\b([^>]*?)\/?>/i', static function (array $matches) use ($nonce): string {
-					if (1 === preg_match('/\bnonce\s*=/i', $matches[2])) {
-						return $matches[0];
-					}
-
-					return sprintf('<%s%s nonce="%s">', $matches[1], $matches[2], $nonce);
-				}, $html);
-				if (null !== $html) {
-					$response->setContent($html);
-				}
 			}
 		}
 	}

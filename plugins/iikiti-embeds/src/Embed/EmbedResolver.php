@@ -26,6 +26,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class EmbedResolver implements EmbedResolverInterface
 {
 	private const MAX_OEMBED_RESPONSE_BYTES = 1_048_576;
+	private const string CACHE_VERSION = 'v2';
+
+	private readonly EmbedHtmlSanitizer $htmlSanitizer;
 
 	private const HOSTS = [
 		// host pattern => oEmbed URL template (%u = url-encoded)
@@ -45,7 +48,9 @@ final class EmbedResolver implements EmbedResolverInterface
 		private readonly ?FiberTaskRunner $fiberTaskRunner = null,
 		private readonly ?PluginActivationChecker $activationChecker = null,
 		private readonly ?EmbedConsentGateInterface $embedConsentGate = null,
+		?EmbedHtmlSanitizer $htmlSanitizer = null,
 	) {
+		$this->htmlSanitizer = $htmlSanitizer ?? new EmbedHtmlSanitizer();
 	}
 
 	/**
@@ -189,7 +194,7 @@ final class EmbedResolver implements EmbedResolverInterface
 				continue;
 			}
 
-			$key = 'iikiti_embed_oembed:'.md5($sanitized.serialize([]));
+			$key = 'iikiti_embed_oembed:'.self::CACHE_VERSION.':'.md5($sanitized.serialize([]));
 			$item = $this->cache->getItem($key);
 			if ($item->isHit()) {
 				$resolved[$url] = (string) $item->get();
@@ -236,7 +241,7 @@ final class EmbedResolver implements EmbedResolverInterface
 			$data = is_string($body) ? json_decode($body, true) : null;
 			$html = is_array($data) && is_string($data['html'] ?? null) &&
 				$this->containsAllowedHost($data['html'], $entry['host']) ?
-				$data['html'] :
+				$this->htmlSanitizer->sanitize($data['html'], $entry['host']) :
 				'';
 
 			if ('' !== $html) {
@@ -256,7 +261,7 @@ final class EmbedResolver implements EmbedResolverInterface
 	 */
 	private function oembed(string $url, string $oembedTemplate, string $host, array $options): string
 	{
-		$key = 'iikiti_embed_oembed:'.md5($url.serialize($options));
+		$key = 'iikiti_embed_oembed:'.self::CACHE_VERSION.':'.md5($url.serialize($options));
 		$item = $this->cache->getItem($key);
 		if ($item->isHit()) {
 			return (string) $item->get();
@@ -278,7 +283,7 @@ final class EmbedResolver implements EmbedResolverInterface
 			$data = json_decode($body, true);
 
 			if (is_array($data) && is_string($data['html'] ?? null) && '' !== $data['html'] && $this->containsAllowedHost($data['html'], $host)) {
-				$html = $data['html'];
+				$html = $this->htmlSanitizer->sanitize($data['html'], $host);
 			}
 		} catch (\Throwable) {
 			$html = '';

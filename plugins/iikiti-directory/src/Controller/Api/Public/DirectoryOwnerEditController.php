@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Directory\Controller\Api\Public;
 
+use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Controller\AppController;
 use iikiti\CMS\Entity\Object\CustomContentEntry;
 use iikiti\CMS\Plugin\Attribute\RequiresPlugin;
@@ -39,13 +40,13 @@ final class DirectoryOwnerEditController extends AppController
 		private readonly DirectoryOwnerEditService $editService,
 		#[Autowire(service: 'limiter.forms_submit_ip')]
 		private readonly RateLimiterFactory $ipLimiter,
+		private readonly ?EntityManagerInterface $entityManager = null,
 	) {
 		parent::__construct($security, $container);
 	}
 
 	#[Route('', name: 'api_directory_public_edit_show_header', methods: ['GET'])]
-	#[Route('/{token}', name: 'api_directory_public_edit_show', methods: ['GET'])]
-	public function show(Request $request, ?string $token = null): JsonResponse
+	public function show(Request $request): JsonResponse
 	{
 		if (!SiteRegistry::hasCurrent() || (int) (SiteRegistry::getCurrent()->getId() ?? 0) <= 0) {
 			return $this->secureJson(['error' => 'Site context required.'], Response::HTTP_BAD_REQUEST);
@@ -56,7 +57,7 @@ final class DirectoryOwnerEditController extends AppController
 			return $this->secureJson(['error' => 'Too many requests.'], Response::HTTP_TOO_MANY_REQUESTS);
 		}
 
-		$resolvedToken = $this->extractToken($request, $token);
+		$resolvedToken = $this->extractToken($request);
 		if (null === $resolvedToken) {
 			return $this->secureJson(['error' => 'Not found.'], Response::HTTP_NOT_FOUND);
 		}
@@ -88,8 +89,7 @@ final class DirectoryOwnerEditController extends AppController
 	}
 
 	#[Route('', name: 'api_directory_public_edit_patch_header', methods: ['PATCH'])]
-	#[Route('/{token}', name: 'api_directory_public_edit_patch', methods: ['PATCH'])]
-	public function patch(Request $request, ?string $token = null): JsonResponse
+	public function patch(Request $request): JsonResponse
 	{
 		if ('cross-site' === strtolower($request->headers->get('Sec-Fetch-Site', ''))) {
 			return $this->secureJson(['error' => 'Cross-site requests are forbidden.'], Response::HTTP_FORBIDDEN);
@@ -106,15 +106,8 @@ final class DirectoryOwnerEditController extends AppController
 			return $this->secureJson(['error' => 'Too many requests.'], Response::HTTP_TOO_MANY_REQUESTS);
 		}
 
-		$resolvedToken = $this->extractToken($request, $token);
+		$resolvedToken = $this->extractToken($request);
 		if (null === $resolvedToken) {
-			return $this->secureJson(['error' => 'Not found.'], Response::HTTP_NOT_FOUND);
-		}
-
-		// Verify WITHOUT consuming use_count first so 400/403/422 errors do not burn single-use tokens.
-		$tok = $this->tokenManager->resolveAndVerify($resolvedToken, $siteId, consumeUse: false);
-		$profile = $this->profiles->findOneBy(['id' => $tok->getProfileId(), 'siteId' => $siteId]);
-		if (!$profile instanceof DirectorySubmissionProfile) {
 			return $this->secureJson(['error' => 'Not found.'], Response::HTTP_NOT_FOUND);
 		}
 
@@ -123,21 +116,33 @@ final class DirectoryOwnerEditController extends AppController
 			return $this->secureJson(['error' => 'Invalid JSON payload.'], Response::HTTP_BAD_REQUEST);
 		}
 
-		$result = $this->editService->applyOwnerEdit(
-			$profile,
-			$siteId,
-			$tok->getEntryId(),
-			$decoded,
-			actorType: 'system',
-		);
+		$apply = function () use ($resolvedToken, $siteId, $decoded): ?array {
+			// Consume atomically inside the same transaction as applyOwnerEdit() so
+			// concurrent single-use requests cannot both commit and validation errors roll back.
+			$tok = $this->tokenManager->resolveAndVerify($resolvedToken, $siteId, consumeUse: true);
+			$profile = $this->profiles->findOneBy(['id' => $tok->getProfileId(), 'siteId' => $siteId]);
+			if (!$profile instanceof DirectorySubmissionProfile) {
+				return null;
+			}
 
-		// Consume token use only after policy & payload validation succeed.
-		$this->tokenManager->resolveAndVerify($resolvedToken, $siteId, consumeUse: true);
+			return $this->editService->applyOwnerEdit(
+				$profile,
+				$siteId,
+				$tok->getEntryId(),
+				$decoded,
+				actorType: 'system',
+			);
+		};
+
+		$result = null !== $this->entityManager ? $this->entityManager->wrapInTransaction($apply) : $apply();
+		if (null === $result) {
+			return $this->secureJson(['error' => 'Not found.'], Response::HTTP_NOT_FOUND);
+		}
 
 		return $this->secureJson($result);
 	}
 
-	private function extractToken(Request $request, ?string $pathToken): ?string
+	private function extractToken(Request $request): ?string
 	{
 		$header = trim($request->headers->get('X-Directory-Edit-Token', ''));
 		if ('' !== $header) {
@@ -149,9 +154,6 @@ final class DirectoryOwnerEditController extends AppController
 			if ('' !== $bearer) {
 				return $bearer;
 			}
-		}
-		if (null !== $pathToken && '' !== trim($pathToken)) {
-			return trim($pathToken);
 		}
 
 		return null;

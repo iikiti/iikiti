@@ -35,6 +35,8 @@ final readonly class ProcessGitRunner implements GitRunnerInterface
 		?string $pattern,
 		?ExternalSourceCredentials $credentials,
 		?string $sshKnownHosts,
+		?string $resolvedIp = null,
+		?string $expectedHost = null,
 	): array {
 		$args = [
 			$this->gitBinary,
@@ -58,7 +60,7 @@ final readonly class ProcessGitRunner implements GitRunnerInterface
 			$args[] = trim($pattern);
 		}
 
-		$result = $this->execute($args, null, $httpOrigin, $credentials, $sshKnownHosts);
+		$result = $this->execute($args, null, $httpOrigin, $credentials, $sshKnownHosts, $resolvedIp, $expectedHost);
 		$refs = [];
 		$lines = preg_split('/\r?\n/', trim($result['output']));
 		foreach (is_array($lines) ? $lines : [] as $line) {
@@ -86,6 +88,8 @@ final readonly class ProcessGitRunner implements GitRunnerInterface
 		string $targetDir,
 		?ExternalSourceCredentials $credentials,
 		?string $sshKnownHosts,
+		?string $resolvedIp = null,
+		?string $expectedHost = null,
 	): array {
 		$cleanRef = trim($ref);
 		if ('' === $cleanRef || str_starts_with($cleanRef, '-') || str_contains($cleanRef, '..') || 1 === preg_match('/[\x00-\x20\x7f]/', $cleanRef)) {
@@ -110,7 +114,7 @@ final readonly class ProcessGitRunner implements GitRunnerInterface
 			$targetDir,
 		];
 
-		$cloneResult = $this->execute($args, null, $httpOrigin, $credentials, $sshKnownHosts);
+		$cloneResult = $this->execute($args, null, $httpOrigin, $credentials, $sshKnownHosts, $resolvedIp, $expectedHost);
 
 		$revProcess = new Process(
 			[$this->gitBinary, '-C', $targetDir, 'rev-parse', 'HEAD'],
@@ -141,6 +145,8 @@ final readonly class ProcessGitRunner implements GitRunnerInterface
 		?string $httpOrigin,
 		?ExternalSourceCredentials $credentials,
 		?string $sshKnownHosts,
+		?string $resolvedIp = null,
+		?string $expectedHost = null,
 	): array {
 		$env = $this->baseEnv();
 		$tempDir = null;
@@ -192,11 +198,21 @@ final readonly class ProcessGitRunner implements GitRunnerInterface
 				}
 				@chmod($knownHostsFile, 0o600);
 
+				$pinOpts = '';
+				if (null !== $resolvedIp && false !== filter_var($resolvedIp, FILTER_VALIDATE_IP) && null !== $expectedHost && '' !== trim($expectedHost)) {
+					$pinOpts = sprintf(
+						' -o Hostname=%s -o HostKeyAlias=%s',
+						escapeshellarg($resolvedIp),
+						escapeshellarg(strtolower(trim($expectedHost))),
+					);
+				}
+
 				$env['GIT_SSH_COMMAND'] = sprintf(
-					'ssh -F /dev/null -i %s -o IdentitiesOnly=yes -o BatchMode=yes -o ForwardAgent=no -o ClearAllForwardings=yes -o ForwardX11=no -o StrictHostKeyChecking=%s -o UserKnownHostsFile=%s',
+					'ssh -F /dev/null -i %s -o IdentitiesOnly=yes -o BatchMode=yes -o ForwardAgent=no -o ClearAllForwardings=yes -o ForwardX11=no -o StrictHostKeyChecking=%s -o UserKnownHostsFile=%s%s',
 					escapeshellarg($keyFile),
 					$strictOpt,
 					escapeshellarg($knownHostsFile),
+					$pinOpts,
 				);
 			}
 

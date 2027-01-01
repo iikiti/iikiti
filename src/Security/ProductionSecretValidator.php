@@ -15,6 +15,14 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 final readonly class ProductionSecretValidator implements EventSubscriberInterface
 {
+	private const int MIN_TRIGGER_TOKEN_LENGTH = 32;
+
+	/** @var list<string> */
+	private const array WEAK_PLACEHOLDERS = [
+		'secret', 'changeme', 'change-me', 'password', 'default', 'test', 'dev',
+		'12345678901234567890123456789012', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+	];
+
 	public function __construct(
 		#[Autowire('%kernel.environment%')]
 		private string $environment,
@@ -28,6 +36,8 @@ final readonly class ProductionSecretValidator implements EventSubscriberInterfa
 		private string $assetProcessTriggerToken,
 		#[Autowire('%env(string:BACKGROUND_QUEUE_TRIGGER_TOKEN)%')]
 		private string $backgroundQueueTriggerToken,
+		#[Autowire('%env(default::string:CORS_ALLOW_ORIGIN)%')]
+		private ?string $corsAllowOrigin = null,
 	) {
 	}
 
@@ -57,13 +67,31 @@ final readonly class ProductionSecretValidator implements EventSubscriberInterfa
 		$invalid = [];
 		foreach ($tokens as $name => $value) {
 			$trimmed = trim($value);
-			if ('' === $trimmed || ('' !== $this->appSecret && hash_equals($this->appSecret, $trimmed))) {
+			if (
+				'' === $trimmed ||
+				strlen($trimmed) < self::MIN_TRIGGER_TOKEN_LENGTH ||
+				in_array(strtolower($trimmed), self::WEAK_PLACEHOLDERS, true) ||
+				('' !== $this->appSecret && hash_equals($this->appSecret, $trimmed))
+			) {
 				$invalid[] = $name;
 			}
 		}
 
 		if ([] !== $invalid) {
-			throw new \RuntimeException(sprintf('Production security configuration error: %s must be set to non-empty secrets independent of APP_SECRET.', implode(', ', $invalid)));
+			throw new \RuntimeException(sprintf('Production security configuration error: %s must be independent high-entropy secrets (at least %d characters) distinct from APP_SECRET.', implode(', ', $invalid), self::MIN_TRIGGER_TOKEN_LENGTH));
+		}
+
+		if (null !== $this->corsAllowOrigin) {
+			$cors = trim($this->corsAllowOrigin);
+			if (
+				'' === $cors ||
+				'^.*$' === $cors ||
+				'.*' === $cors ||
+				!str_starts_with($cors, '^') ||
+				!str_ends_with($cors, '$')
+			) {
+				throw new \RuntimeException('Production security configuration error: CORS_ALLOW_ORIGIN must be an anchored, non-wildcard origin regex.');
+			}
 		}
 	}
 }

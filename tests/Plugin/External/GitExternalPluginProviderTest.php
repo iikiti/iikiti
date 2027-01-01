@@ -47,7 +47,7 @@ final class GitExternalPluginProviderTest extends TestCase
 	public function testResolvesTagWithExcludeMajorAndPackagesDeterministically(): void
 	{
 		$fakeRunner = new class implements GitRunnerInterface {
-			public function lsRemote(string $repoUrl, ?string $httpOrigin, bool $heads, bool $tags, ?string $pattern, ?ExternalSourceCredentials $credentials, ?string $sshKnownHosts): array
+			public function lsRemote(string $repoUrl, ?string $httpOrigin, bool $heads, bool $tags, ?string $pattern, ?ExternalSourceCredentials $credentials, ?string $sshKnownHosts, ?string $resolvedIp = null, ?string $expectedHost = null): array
 			{
 				return [
 					'refs' => [
@@ -59,7 +59,7 @@ final class GitExternalPluginProviderTest extends TestCase
 				];
 			}
 
-			public function shallowClone(string $repoUrl, ?string $httpOrigin, string $ref, string $targetDir, ?ExternalSourceCredentials $credentials, ?string $sshKnownHosts): array
+			public function shallowClone(string $repoUrl, ?string $httpOrigin, string $ref, string $targetDir, ?ExternalSourceCredentials $credentials, ?string $sshKnownHosts, ?string $resolvedIp = null, ?string $expectedHost = null): array
 			{
 				mkdir($targetDir.'/.git', 0o775, true);
 				file_put_contents($targetDir.'/.git/config', 'secret');
@@ -81,7 +81,7 @@ final class GitExternalPluginProviderTest extends TestCase
 		};
 
 		$provider = new GitExternalPluginProvider(
-			new GitUrlValidator('prod', [], allowPrivateNetwork: true),
+			new GitUrlValidator('prod', ['github.com'], allowPrivateNetwork: true),
 			$fakeRunner,
 			new GitReleaseClient(new MockHttpClient(), allowPrivateNetwork: true),
 			new VersionPolicyEvaluator(),
@@ -120,7 +120,7 @@ final class GitExternalPluginProviderTest extends TestCase
 	public function testRejectsReleaseModeOnGenericHost(): void
 	{
 		$provider = new GitExternalPluginProvider(
-			new GitUrlValidator('prod', [], allowPrivateNetwork: true),
+			new GitUrlValidator('prod', ['github.com'], allowPrivateNetwork: true),
 			self::createStub(GitRunnerInterface::class),
 			new GitReleaseClient(new MockHttpClient(), allowPrivateNetwork: true),
 			new VersionPolicyEvaluator(),

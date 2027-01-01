@@ -30,19 +30,26 @@ class AuthenticationController extends AppController
 		?LoginOptionRegistry $loginOptions = null,
 	): Response {
 		$authInfo = $authApi->getAuthenticationInfo();
-		$siteHost = $request->query->get('siteHost');
-		if (!is_string($siteHost) || '' === trim($siteHost)) {
-			$siteHost = $session->get('auth_site_host', $request->getHost());
-		}
-		$siteHost = strtolower((string) $siteHost);
-		$session->set('auth_site_host', $siteHost);
-
 		$currentSite = null;
 		try {
 			$currentSite = SiteRegistry::getCurrent();
 		} catch (\Throwable) {
 			$currentSite = null;
 		}
+
+		$requestHost = strtolower($request->getHost());
+		if (null !== $currentSite) {
+			// Pin auth_site_host to the request's actual site so ?siteHost= cannot
+			// switch local-login policy across tenants.
+			$siteHost = $requestHost;
+		} else {
+			$siteHost = $request->query->get('siteHost');
+			if (!is_string($siteHost) || '' === trim($siteHost)) {
+				$siteHost = $session->get('auth_site_host', $requestHost);
+			}
+			$siteHost = strtolower((string) $siteHost);
+		}
+		$session->set('auth_site_host', $siteHost);
 
 		return $this->render(
 			'login.twig',

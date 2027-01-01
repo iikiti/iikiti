@@ -86,6 +86,10 @@ final readonly class BrandDerivativeRenderer
 		$knownSize = null !== $sourceSize ? (int) $sourceSize : null;
 
 		if (!$isRaster || $wantsOriginal) {
+			if (!$asDownload) {
+				// Fail closed: /preview must never stream original bytes or bypass download/watermark controls.
+				return $this->applySecurityHeaders(new Response('Original asset preview is not permitted.', Response::HTTP_FORBIDDEN));
+			}
 			if (null === $sourceStorageKey || '' === $sourceStorageKey) {
 				return $this->applySecurityHeaders(new Response('Asset unavailable.', Response::HTTP_NOT_FOUND));
 			}
@@ -108,9 +112,10 @@ final readonly class BrandDerivativeRenderer
 
 		$storageKey = $this->renderOrGetCachedKey($asset, $siteId, $preset, $watermarkEnabled, $watermarkConfig);
 		if (null === $storageKey) {
-			// Fail closed: NEVER fall back to unwatermarked original when watermarking is required.
-			if ($watermarkEnabled) {
-				return $this->applySecurityHeaders(new Response('Watermarked derivative temporarily unavailable.', Response::HTTP_SERVICE_UNAVAILABLE));
+			// Fail closed: NEVER fall back to unwatermarked original when watermarking is required
+			// or when serving a /preview response.
+			if ($watermarkEnabled || !$asDownload) {
+				return $this->applySecurityHeaders(new Response('Derivative temporarily unavailable.', Response::HTTP_SERVICE_UNAVAILABLE));
 			}
 			if (null === $sourceStorageKey || '' === $sourceStorageKey) {
 				return $this->applySecurityHeaders(new Response('Derivative unavailable.', Response::HTTP_NOT_FOUND));

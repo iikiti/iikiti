@@ -9,9 +9,9 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Provides a single per-request CSP nonce shared between response headers and error renderers.
- * Note: CSP headers are emitted on non-2xx/3xx error responses when site security headers use
- * `SITE_MODE_FORCED_ON`; default site mode suppresses security headers on error statuses.
+ * Provides a single per-request CSP nonce shared between response headers and Twig templates.
+ * Returns an empty string when edge CSP hash mode (`_iikiti_edge_csp_hash_mode`) is active so
+ * per-request nonces are never baked into shared edge-cached HTML.
  */
 final class CspNonceProvider implements ResetInterface
 {
@@ -33,6 +33,9 @@ final class CspNonceProvider implements ResetInterface
 	{
 		$targetRequest = $this->requestStack?->getMainRequest() ?? $request ?? $this->requestStack?->getCurrentRequest();
 		if ($targetRequest instanceof Request) {
+			if (true === $targetRequest->attributes->get('_iikiti_edge_csp_hash_mode')) {
+				return '';
+			}
 			$existing = $targetRequest->attributes->get(self::REQUEST_ATTRIBUTE);
 			if (is_string($existing) && '' !== $existing) {
 				return $existing;

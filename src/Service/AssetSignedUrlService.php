@@ -24,7 +24,7 @@ use Symfony\Component\HttpFoundation\UriSigner;
 final readonly class AssetSignedUrlService
 {
 	public const MIN_TTL_SECONDS = 1;
-	public const MAX_TTL_SECONDS = 86400;
+	public const MAX_TTL_SECONDS = 3600;
 	public const DEFAULT_TTL_SECONDS = 900;
 
 	/** @var list<string> */

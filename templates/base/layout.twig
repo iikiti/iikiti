@@ -2,6 +2,7 @@
 <html lang="{{ (iikiti_page_locale|default(app.request.locale))|replace({'_': '-'})|escape('html_attr') }}"{% if iikiti_page_dir is defined and iikiti_page_dir %} dir="{{ iikiti_page_dir|escape('html_attr') }}"{% endif %} class="logged-in">
 <head>
     {% block head %}
+        {% set _csp_nonce = csp_nonce()|default('') %}
         {% block head_meta %}
             {% block meta_charset %}<meta charset="{{ (doc.meta.charset ?? 'UTF-8')|escape('html_attr') }}">{% endblock %}
             {% block meta_viewport %}<meta name="viewport" content="{{ (doc.meta.viewport ?? 'width=device-width, initial-scale=1')|escape('html_attr') }}">{% endblock %}
@@ -12,7 +13,7 @@
                preference when none is stored) before first paint to prevent
                FOUC. All front-end chrome (editor toolbar, floating panels,
                tooltips) follows the `--ik-*` tokens that flip with .dark. #}
-            <script>
+            <script{% if _csp_nonce %} nonce="{{ _csp_nonce }}"{% endif %}>
             (function () {
                 var KEY = 'theme';
                 var d = document.documentElement;
@@ -44,7 +45,7 @@
                 {% if iikiti_editor_mode|default(false) %}
                     {{ iikiti_custom_css|raw }}
                 {% else %}
-                    <style id="iikiti-custom-css">{{ iikiti_custom_css|raw }}</style>
+                    <style id="iikiti-custom-css"{% if _csp_nonce %} nonce="{{ _csp_nonce }}"{% endif %}>{{ iikiti_custom_css|raw }}</style>
                 {% endif %}
             {% endif %}
         {% endblock %}
@@ -52,7 +53,7 @@
         {% if iikiti_editor_noindex|default(false) and not iikiti_suppress_editor_noindex|default(false) %}
             <meta name="robots" content="noindex,nofollow">
         {% endif %}
-        <script type="importmap">{{ iikiti_import_map_json()|raw }}</script>
+        <script type="importmap"{% if _csp_nonce %} nonce="{{ _csp_nonce }}"{% endif %}>{{ iikiti_import_map_json()|raw }}</script>
         {% for head_snippet in iikiti_head_html|default([]) %}
             {{ head_snippet|raw }}
         {% endfor %}

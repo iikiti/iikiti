@@ -200,7 +200,7 @@ class UserGroupMembershipService implements ResetInterface
 	/**
 	 * @return array{items: list<array{userId: int, username: ?string, sources: list<string>, joinedAt: string}>, total: int, page: int, itemsPerPage: int}
 	 */
-	public function listMembers(UserGroup $group, int $page = 1, int $itemsPerPage = 25, ?string $search = null): array
+	public function listMembers(UserGroup $group, int $page = 1, int $itemsPerPage = 25, ?string $search = null, ?int $restrictToSiteId = null): array
 	{
 		$groupId = (int) ($group->getId() ?? 0);
 		$page = max(1, $page);
@@ -209,12 +209,20 @@ class UserGroupMembershipService implements ResetInterface
 
 		$membershipsTable = $this->tableNames->resolve('user_group_memberships');
 		$propsTable = $this->tableNames->resolve('object_properties');
+		$objectsTable = $this->tableNames->resolve('objects');
 
 		$whereSearch = '';
 		$params = ['groupId' => $groupId];
+		if (null !== $restrictToSiteId && $restrictToSiteId > 0) {
+			$whereSearch .= sprintf(
+				' AND EXISTS (SELECT 1 FROM %s uo WHERE uo.id = m.user_id AND uo.site_id = :restrictSiteId)',
+				$objectsTable,
+			);
+			$params['restrictSiteId'] = $restrictToSiteId;
+		}
 		if (null !== $search && '' !== trim($search)) {
 			$escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], strtolower(trim($search)));
-			$whereSearch = ' AND LOWER(COALESCE(up.value #>> \'{}\', \'\')) LIKE :search';
+			$whereSearch .= ' AND LOWER(COALESCE(up.value #>> \'{}\', \'\')) LIKE :search';
 			$params['search'] = '%'.$escaped.'%';
 		}
 

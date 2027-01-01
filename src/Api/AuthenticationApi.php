@@ -28,9 +28,11 @@ class AuthenticationApi
 	 */
 	public function getAuthenticationInfo(): Authentication
 	{
-		// TODO: Implement through API
+		// Return a generic message so bad passwords, unknown users, and deactivated
+		// accounts cannot be distinguished via raw exception strings.
 		$auth = new Authentication();
-		$auth->error = $this->getLastAuthenticationError()?->getMessage();
+		$error = $this->getLastAuthenticationError();
+		$auth->error = null !== $error ? 'Invalid credentials or account unavailable.' : null;
 		$auth->username = $this->getLastUsername();
 
 		return $auth;

@@ -833,9 +833,9 @@ final class BlockRendererTest extends TestCase
 
 		$html = $this->renderer->renderRegionTree($tree, new BlockRenderContext(editorMode: false));
 
-		self::assertStringContainsString('.iikiti-block-id--card-css.iikiti-block-id--card-css{color:red;content:"\\3C /style><script>alert(1)</script>";&:hover{color:blue}}', $html);
-		self::assertStringContainsString('@media(min-width: 768px){.iikiti-block-id--card-css.iikiti-block-id--card-css{font-weight:bold}}', $html);
+		// CustomCssCompiler rejects </style at compile time so the malicious rule is dropped entirely.
 		self::assertStringNotContainsString('</style><script>', $html);
+		self::assertStringContainsString('@media(min-width: 768px){.iikiti-block-id--card-css.iikiti-block-id--card-css{font-weight:bold}}', $html);
 
 		$editorHtml = $this->renderer->renderRegionTree($tree, new BlockRenderContext(editorMode: true));
 		self::assertStringNotContainsString('customCssCompiled', $editorHtml);

@@ -91,6 +91,7 @@ final class BaseLayoutTest extends TestCase
 	private function createTwig(): Environment
 	{
 		$twig = new Environment(new FilesystemLoader(dirname(__DIR__, 3).'/templates'));
+		$twig->addFunction(new TwigFunction('csp_nonce', static fn (): string => ''));
 		$twig->addFunction(new TwigFunction('asset', static fn (string $path): string => '/'.$path));
 		$twig->addFunction(new TwigFunction('encore_entry_link_tags', static fn (string $entry): string => 'entry:'.$entry));
 		$twig->addFunction(new TwigFunction('encore_entry_script_tags', static fn (string $entry): string => '<script src="/build/'.$entry.'.js"></script>', ['is_safe' => ['html']]));

@@ -10,6 +10,8 @@ use iikiti\Extension\EcommerceCheckout\Entity\CartItem;
 
 final class CartService
 {
+	public const int MAX_ITEM_QUANTITY = 10_000;
+
 	public function __construct(
 		private readonly EntityManagerInterface $entityManager,
 	) {
@@ -54,6 +56,9 @@ final class CartService
 
 	public function addItem(Cart $cart, int $variantId, int $quantity, int $unitPriceMinor): CartItem
 	{
+		if ($quantity < 1 || $quantity > self::MAX_ITEM_QUANTITY) {
+			throw new \InvalidArgumentException(sprintf('Quantity must be between 1 and %d.', self::MAX_ITEM_QUANTITY));
+		}
 		$cartId = $cart->getId();
 		if (null === $cartId) {
 			throw new \InvalidArgumentException('Cart must be persisted before adding items.');
@@ -65,7 +70,11 @@ final class CartService
 			'variantId' => $variantId,
 		]);
 		if (null !== $existing) {
-			$existing->setQuantity($existing->getQuantity() + $quantity);
+			$newQuantity = $existing->getQuantity() + $quantity;
+			if ($newQuantity > self::MAX_ITEM_QUANTITY) {
+				throw new \InvalidArgumentException(sprintf('Quantity cannot exceed %d per line item.', self::MAX_ITEM_QUANTITY));
+			}
+			$existing->setQuantity($newQuantity);
 			$existing->setUnitPriceMinor($unitPriceMinor);
 			$this->entityManager->flush();
 

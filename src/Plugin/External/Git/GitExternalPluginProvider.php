@@ -160,6 +160,8 @@ final readonly class GitExternalPluginProvider implements ExternalPluginSourcePr
 				pattern: 'refs/heads/'.$branch,
 				credentials: $credentials,
 				sshKnownHosts: $config->sshKnownHosts,
+				resolvedIp: $parsed['resolvedIp'],
+				expectedHost: $parsed['host'],
 			);
 			$sha = $remote['refs']['refs/heads/'.$branch] ?? null;
 			if (null === $sha) {
@@ -214,6 +216,8 @@ final readonly class GitExternalPluginProvider implements ExternalPluginSourcePr
 			pattern: null,
 			credentials: $credentials,
 			sshKnownHosts: $config->sshKnownHosts,
+			resolvedIp: $parsed['resolvedIp'],
+			expectedHost: $parsed['host'],
 		);
 		$candidates = [];
 		foreach (array_keys($remote['refs']) as $fullRef) {
@@ -268,6 +272,8 @@ final readonly class GitExternalPluginProvider implements ExternalPluginSourcePr
 				$cloneDir,
 				$credentials,
 				$config->sshKnownHosts ?? $target->learnedSshKnownHosts,
+				$parsed['resolvedIp'],
+				$parsed['host'],
 			);
 
 			$pluginRoot = $cloneDir;
@@ -353,6 +359,8 @@ final readonly class GitExternalPluginProvider implements ExternalPluginSourcePr
 				pattern: 'refs/heads/'.$branch,
 				credentials: $credentials,
 				sshKnownHosts: $config->sshKnownHosts,
+				resolvedIp: $parsed['resolvedIp'],
+				expectedHost: $parsed['host'],
 			);
 			$remoteSha = $remote['refs']['refs/heads/'.$branch] ?? null;
 			if (null === $remoteSha || (null !== $currentCommitSha && strtolower($remoteSha) === strtolower($currentCommitSha))) {
@@ -412,6 +420,8 @@ final readonly class GitExternalPluginProvider implements ExternalPluginSourcePr
 			pattern: null,
 			credentials: $credentials,
 			sshKnownHosts: $config->sshKnownHosts,
+			resolvedIp: $parsed['resolvedIp'],
+			expectedHost: $parsed['host'],
 		);
 		$candidates = [];
 		foreach (array_keys($remote['refs']) as $fullRef) {

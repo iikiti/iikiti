@@ -1,0 +1,10 @@
+services:
+    iikiti\CMS\Plugin\Composer\PluginComposerManager:
+        arguments:
+            $autoManage: false
+    iikiti\CMS\Plugin\Npm\PluginNpmManager:
+        arguments:
+            $autoManage: false
+    iikiti\CMS\Plugin\Migration\PluginMigrationManager:
+        arguments:
+            $autoRun: false
