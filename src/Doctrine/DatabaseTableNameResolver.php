@@ -7,8 +7,9 @@ namespace iikiti\CMS\Doctrine;
 use Doctrine\DBAL\Connection;
 use iikiti\CMS\Query\Table\TableRegistry;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\Service\ResetInterface;
 
-final class DatabaseTableNameResolver
+final class DatabaseTableNameResolver implements ResetInterface
 {
 	private const TABLES = [
 		'batch_jobs', 'batch_items', 'batch_item_dependencies', 'batch_item_dependency_refs', 'batch_events',
@@ -28,6 +29,13 @@ final class DatabaseTableNameResolver
 	) {
 	}
 
+	#[\Override]
+	public function reset(): void
+	{
+		$this->assetGrantSchema = null;
+		$this->assetGrantSchemaResolved = false;
+	}
+
 	public function resolve(string $table): string
 	{
 		$qualifiedTable = $this->connection->quoteSingleIdentifier($table);
@@ -37,6 +45,11 @@ final class DatabaseTableNameResolver
 		}
 
 		return $this->connection->quoteSingleIdentifier($schema).'.'.$qualifiedTable;
+	}
+
+	public function resolveSiteTable(string $baseTable, int $siteId): string
+	{
+		return $this->resolve(SiteTableRegistry::formatSiteTableName($baseTable, $siteId));
 	}
 
 	public function getSchema(): string

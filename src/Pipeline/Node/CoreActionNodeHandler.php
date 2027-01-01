@@ -16,6 +16,7 @@ use iikiti\CMS\Pipeline\Contract\PipelineActionHandlerInterface;
 use iikiti\CMS\Pipeline\Model\PipelineNodeContext;
 use iikiti\CMS\Pipeline\Model\PipelineNodeResult;
 use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Secrets\SecretsApi;
 use iikiti\CMS\Url\UriHelper;
 use iikiti\CMS\Webhook\PublicHttpUrlValidator;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -39,6 +40,7 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 		private RequestStack $requestStack,
 		private PublicHttpUrlValidator $urlValidator = new PublicHttpUrlValidator(),
 		private ?NotificationDispatcher $notificationDispatcher = null,
+		private ?SecretsApi $secretsApi = null,
 	) {
 	}
 
@@ -120,19 +122,31 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 			(string) ($context->inputs['html'] ?? $context->config['html']) :
 			null;
 
+		if ((int) ($context->metadata['recursionDepth'] ?? 0) > 1) {
+			return PipelineNodeResult::continue(['sent' => false, 'status' => 'suppressed_loop', 'messageId' => null]);
+		}
+
+		$replyToRaw = is_string($context->inputs['replyTo'] ?? $context->config['replyTo'] ?? null)
+			? trim((string) ($context->inputs['replyTo'] ?? $context->config['replyTo']))
+			: null;
+		$replyTo = null !== $replyToRaw && '' !== $replyToRaw ? new Address($replyToRaw) : null;
+
 		$result = $this->emailSender->send(new OutboundEmail(
 			senderKey: $senderKey,
 			siteId: $context->siteId,
 			recipients: $recipients,
 			context: is_array($context->inputs['context'] ?? null) ? $context->inputs['context'] : [],
+			replyTo: $replyTo,
 			deliveryMode: DeliveryMode::Auto,
 			subjectOverride: $subject,
 			htmlOverride: $html,
 			textOverride: $text,
+			headers: ['X-Iikiti-Pipeline-Alert' => '1'],
 		));
 
 		return PipelineNodeResult::continue([
-			'sent' => true,
+			'sent' => $result->isOk(),
+			'status' => $result->status,
 			'messageId' => $result->messageId,
 		]);
 	}
@@ -179,14 +193,58 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 		}
 
 		$timeout = min(15.0, max(1.0, (float) ($context->config['timeout'] ?? 5.0)));
+		$headers = [];
+		foreach ([$context->config['headers'] ?? null, $context->inputs['headers'] ?? null] as $rawHeaders) {
+			if (!is_array($rawHeaders)) {
+				continue;
+			}
+			foreach ($rawHeaders as $headerName => $headerValue) {
+				if (!is_string($headerName) || '' === trim($headerName) || (!is_string($headerValue) && !is_numeric($headerValue))) {
+					return PipelineNodeResult::throwError('invalid_header', 'HTTP headers must be a map of non-empty string names to scalar values.');
+				}
+				$valueString = (string) $headerValue;
+				if (str_contains($headerName, "\r") || str_contains($headerName, "\n") || str_contains($valueString, "\r") || str_contains($valueString, "\n")) {
+					return PipelineNodeResult::throwError('invalid_header', 'HTTP header names and values must not contain CR/LF characters.');
+				}
+				$headers[trim($headerName)] = $valueString;
+			}
+		}
+
+		$credentialRef = is_string($context->config['credentialRef'] ?? null) ? trim($context->config['credentialRef']) : '';
+		if (str_starts_with($credentialRef, 'secret:') && null !== $this->secretsApi && SiteRegistry::hasCurrent()) {
+			$secretKey = substr($credentialRef, 7);
+			$resolvedSecret = $this->secretsApi->get(SiteRegistry::getCurrent(), $secretKey);
+			if (is_string($resolvedSecret) && '' !== $resolvedSecret && !str_contains($resolvedSecret, "\r") && !str_contains($resolvedSecret, "\n")) {
+				$authHeader = is_string($context->config['authHeaderName'] ?? null) && '' !== trim($context->config['authHeaderName'])
+					? trim($context->config['authHeaderName'])
+					: 'Authorization';
+				$headers[$authHeader] = $resolvedSecret;
+			}
+		}
+
+		$queryParams = $context->inputs['queryParams'] ?? $context->config['queryParams'] ?? null;
+		if (is_array($queryParams) && [] !== $queryParams) {
+			$separator = str_contains($validatedUrl, '?') ? '&' : '?';
+			$validatedUrl .= $separator.http_build_query($queryParams, '', '&', \PHP_QUERY_RFC3986);
+		}
+
 		$options = [
 			'max_redirects' => 0,
 			'timeout' => $timeout,
 			'max_duration' => $timeout,
 			'resolve' => [$host => $pinnedIp],
 		];
-		if (isset($context->inputs['body']) && is_array($context->inputs['body'])) {
-			$options['json'] = $context->inputs['body'];
+		if ([] !== $headers) {
+			$options['headers'] = $headers;
+		}
+		$bodyInput = $context->inputs['body'] ?? $context->config['body'] ?? null;
+		if (is_array($bodyInput)) {
+			$options['json'] = $bodyInput;
+		} elseif (is_string($bodyInput) && '' !== $bodyInput) {
+			$options['body'] = $bodyInput;
+			if (is_string($context->config['contentType'] ?? null) && '' !== trim($context->config['contentType'])) {
+				$options['headers']['Content-Type'] = trim($context->config['contentType']);
+			}
 		}
 
 		$response = $this->httpClient->request($method, $validatedUrl, $options);
@@ -201,6 +259,10 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 				return PipelineNodeResult::throwError('response_too_large', 'HTTP response exceeded 256 KiB safety limit.');
 			}
 			$body .= $content;
+		}
+
+		if ((bool) ($context->config['failOnNon2xx'] ?? false) && ($statusCode < 200 || $statusCode >= 300)) {
+			return PipelineNodeResult::throwError('http_non_2xx', sprintf('Webhook returned HTTP status %d.', $statusCode));
 		}
 
 		return PipelineNodeResult::continue([
@@ -310,14 +372,20 @@ final readonly class CoreActionNodeHandler implements PipelineActionHandlerInter
 			trim($context->inputs['actionUrl']) :
 			(is_string($context->config['actionUrl'] ?? null) ? trim($context->config['actionUrl']) : null);
 
+		$category = is_string($context->inputs['category'] ?? $context->config['category'] ?? null) && '' !== trim((string) ($context->inputs['category'] ?? $context->config['category']))
+			? trim((string) ($context->inputs['category'] ?? $context->config['category']))
+			: 'pipeline.alert';
+		$rawSeverity = strtolower(trim((string) ($context->inputs['severity'] ?? $context->config['severity'] ?? 'info')));
+		$severity = NotificationSeverity::tryFrom($rawSeverity) ?? NotificationSeverity::Info;
+
 		$created = $this->notificationDispatcher->dispatch(new NotificationMessage(
-			category: 'pipeline.alert',
+			category: $category,
 			title: $title,
 			body: $body,
 			recipientUserIds: array_values(array_unique($userIds)),
 			recipientRoleKeys: array_values(array_unique($roleKeys)),
 			siteId: $context->siteId,
-			severity: NotificationSeverity::Info,
+			severity: $severity,
 			actionUrl: '' !== (string) $actionUrl ? $actionUrl : null,
 		));
 

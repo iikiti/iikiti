@@ -20,6 +20,7 @@ use iikiti\CMS\Plugin\Exception\PluginException;
 use iikiti\CMS\Plugin\Exception\PluginPrimaryCategoryConflictException;
 use iikiti\CMS\Plugin\PluginManager;
 use iikiti\CMS\Plugin\PluginManifest;
+use iikiti\CMS\Runtime\MultiSiteControlPlaneGuard;
 use iikiti\CMS\Service\DatabaseCacheManager;
 use iikiti\CMS\Transfer\SiteTransferCatalog;
 use iikiti\CMS\Transfer\SiteTransferImporter;
@@ -44,6 +45,7 @@ final class SiteBlueprintProvisioner
 		private readonly ?LoggerInterface $logger = null,
 		#[Autowire('%kernel.environment%')]
 		private readonly string $environment = 'prod',
+		private readonly ?MultiSiteControlPlaneGuard $multiSiteGuard = null,
 	) {
 	}
 
@@ -60,6 +62,8 @@ final class SiteBlueprintProvisioner
 		string $actorType = 'user',
 		string $scheme = 'https',
 	): SiteBlueprintProvisionResult {
+		$this->multiSiteGuard?->assertCanCreateSite();
+
 		$trimmedName = trim($siteName);
 		$rawDomain = strtolower(trim($domain));
 		if ('' === $trimmedName || mb_strlen($trimmedName) > 255) {

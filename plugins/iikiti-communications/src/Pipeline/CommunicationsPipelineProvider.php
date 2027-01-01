@@ -23,9 +23,9 @@ use iikiti\CMS\Pipeline\Socket\PipelineSocketDefinition;
 use iikiti\Extension\Communications\Mail\HubEmailSender;
 
 /**
- * Registers email delivery lifecycle triggers (`comm.email_sent`, `comm.email_failed`),
- * the resend action (`comm.resend_email`), starter Global Pipelines (disabled by default),
- * and contextual Admin UI links for iikiti-communications.
+ * Registers email delivery lifecycle triggers (`comm.email_sent`, `comm.email_failed`,
+ * `comm.email_route`), actions (`comm.resend_email`, `comm.select_transport`),
+ * starter Global Pipelines (disabled by default), and contextual Admin UI links.
  */
 final readonly class CommunicationsPipelineProvider implements
 	PipelineTriggerProviderInterface,
@@ -35,12 +35,29 @@ final readonly class CommunicationsPipelineProvider implements
 {
 	public function __construct(
 		private ResendEmailActionHandler $resendHandler,
+		private ?SelectTransportActionHandler $selectTransportHandler = null,
 	) {
 	}
 
 	public function getTriggers(): array
 	{
 		return [
+			new PipelineTriggerDescriptor(
+				key: 'comm.email_route',
+				label: 'Email Outbound Route',
+				pluginSlug: HubEmailSender::PLUGIN_SLUG,
+				group: 'Communications',
+				description: 'Evaluated before outbound delivery (bounded timeout, fail-open to priority order) to select the default and ordered backup email relays.',
+				executionModes: [PipelineExecutionMode::ASYNC],
+				outputSockets: [
+					new PipelineSocketDefinition('site_id', 'Site ID', 'output', 'core.number'),
+					new PipelineSocketDefinition('sender_key', 'Sender Key', 'output', 'core.string'),
+					new PipelineSocketDefinition('category', 'Category', 'output', 'core.string'),
+					new PipelineSocketDefinition('recipient', 'Recipient', 'output', 'core.string'),
+					new PipelineSocketDefinition('subject', 'Subject', 'output', 'core.string'),
+				],
+				accessPolicy: PipelineAccessPolicy::INTERNAL_ONLY,
+			),
 			new PipelineTriggerDescriptor(
 				key: 'comm.email_sent',
 				label: 'Email Sent',
@@ -49,15 +66,15 @@ final readonly class CommunicationsPipelineProvider implements
 				description: 'Fired after an outbound email or resend attempt succeeds.',
 				executionModes: [PipelineExecutionMode::ASYNC],
 				outputSockets: [
-					new PipelineSocketDefinition('message_id', 'Message ID', 'out', 'number'),
-					new PipelineSocketDefinition('site_id', 'Site ID', 'out', 'number'),
-					new PipelineSocketDefinition('sender_key', 'Sender Key', 'out', 'string'),
-					new PipelineSocketDefinition('category', 'Category', 'out', 'string'),
-					new PipelineSocketDefinition('recipient', 'Recipient', 'out', 'string'),
-					new PipelineSocketDefinition('transport_id', 'Transport ID', 'out', 'number'),
-					new PipelineSocketDefinition('provider_key', 'Provider Key', 'out', 'string'),
-					new PipelineSocketDefinition('attempt_count', 'Attempt Count', 'out', 'number'),
-					new PipelineSocketDefinition('is_retry', 'Is Retry', 'out', 'boolean'),
+					new PipelineSocketDefinition('message_id', 'Message ID', 'output', 'core.number'),
+					new PipelineSocketDefinition('site_id', 'Site ID', 'output', 'core.number'),
+					new PipelineSocketDefinition('sender_key', 'Sender Key', 'output', 'core.string'),
+					new PipelineSocketDefinition('category', 'Category', 'output', 'core.string'),
+					new PipelineSocketDefinition('recipient', 'Recipient', 'output', 'core.string'),
+					new PipelineSocketDefinition('transport_id', 'Transport ID', 'output', 'core.number'),
+					new PipelineSocketDefinition('provider_key', 'Provider Key', 'output', 'core.string'),
+					new PipelineSocketDefinition('attempt_count', 'Attempt Count', 'output', 'core.number'),
+					new PipelineSocketDefinition('is_retry', 'Is Retry', 'output', 'core.boolean'),
 				],
 				accessPolicy: PipelineAccessPolicy::INTERNAL_ONLY,
 			),
@@ -69,18 +86,18 @@ final readonly class CommunicationsPipelineProvider implements
 				description: 'Fired when an outbound email or resend attempt fails. Suppressed for alert senders to prevent alert storms.',
 				executionModes: [PipelineExecutionMode::ASYNC],
 				outputSockets: [
-					new PipelineSocketDefinition('message_id', 'Message ID', 'out', 'number'),
-					new PipelineSocketDefinition('site_id', 'Site ID', 'out', 'number'),
-					new PipelineSocketDefinition('sender_key', 'Sender Key', 'out', 'string'),
-					new PipelineSocketDefinition('category', 'Category', 'out', 'string'),
-					new PipelineSocketDefinition('recipient', 'Recipient', 'out', 'string'),
-					new PipelineSocketDefinition('transport_id', 'Transport ID', 'out', 'number'),
-					new PipelineSocketDefinition('provider_key', 'Provider Key', 'out', 'string'),
-					new PipelineSocketDefinition('error_reason', 'Error Reason', 'out', 'string'),
-					new PipelineSocketDefinition('error_code', 'Error Code', 'out', 'string'),
-					new PipelineSocketDefinition('attempt_count', 'Attempt Count', 'out', 'number'),
-					new PipelineSocketDefinition('is_retry', 'Is Retry', 'out', 'boolean'),
-					new PipelineSocketDefinition('can_resend', 'Can Resend', 'out', 'boolean'),
+					new PipelineSocketDefinition('message_id', 'Message ID', 'output', 'core.number'),
+					new PipelineSocketDefinition('site_id', 'Site ID', 'output', 'core.number'),
+					new PipelineSocketDefinition('sender_key', 'Sender Key', 'output', 'core.string'),
+					new PipelineSocketDefinition('category', 'Category', 'output', 'core.string'),
+					new PipelineSocketDefinition('recipient', 'Recipient', 'output', 'core.string'),
+					new PipelineSocketDefinition('transport_id', 'Transport ID', 'output', 'core.number'),
+					new PipelineSocketDefinition('provider_key', 'Provider Key', 'output', 'core.string'),
+					new PipelineSocketDefinition('error_reason', 'Error Reason', 'output', 'core.string'),
+					new PipelineSocketDefinition('error_code', 'Error Code', 'output', 'core.string'),
+					new PipelineSocketDefinition('attempt_count', 'Attempt Count', 'output', 'core.number'),
+					new PipelineSocketDefinition('is_retry', 'Is Retry', 'output', 'core.boolean'),
+					new PipelineSocketDefinition('can_resend', 'Can Resend', 'output', 'core.boolean'),
 				],
 				accessPolicy: PipelineAccessPolicy::INTERNAL_ONLY,
 			),
@@ -91,6 +108,30 @@ final readonly class CommunicationsPipelineProvider implements
 	{
 		return [
 			new PipelineActionDescriptor(
+				key: 'comm.select_transport',
+				label: 'Select Email Relay Chain',
+				kind: PipelineNodeKind::ACTION,
+				pluginSlug: HubEmailSender::PLUGIN_SLUG,
+				group: 'Communications',
+				description: 'Sets the primary default email relay and ordered backup relays for outbound delivery.',
+				executionModes: [PipelineExecutionMode::ASYNC],
+				inputSockets: [
+					new PipelineSocketDefinition('primary_transport_id', 'Primary Transport ID', 'input', 'core.number', required: true),
+					new PipelineSocketDefinition('backup_transport_ids', 'Backup Transport IDs', 'input', 'core.list'),
+					new PipelineSocketDefinition('fallback_to_priority', 'Fallback to Priority Order', 'input', 'core.boolean'),
+				],
+				outputSockets: [
+					new PipelineSocketDefinition('primary_transport_id', 'Primary Transport ID', 'output', 'core.number'),
+					new PipelineSocketDefinition('backup_transport_ids', 'Backup Transport IDs', 'output', 'core.list'),
+					new PipelineSocketDefinition('fallback_to_priority', 'Fallback to Priority Order', 'output', 'core.boolean'),
+				],
+				configSchema: [
+					'primary_transport_id' => ['type' => 'integer', 'default' => null],
+					'backup_transport_ids' => ['type' => 'array', 'default' => []],
+					'fallback_to_priority' => ['type' => 'boolean', 'default' => true],
+				],
+			),
+			new PipelineActionDescriptor(
 				key: 'comm.resend_email',
 				label: 'Resend Email Message',
 				kind: PipelineNodeKind::ACTION,
@@ -99,15 +140,16 @@ final readonly class CommunicationsPipelineProvider implements
 				description: 'Resends a stored email copy using the default route, next-priority backup provider, or a specific transport.',
 				executionModes: [PipelineExecutionMode::ASYNC],
 				inputSockets: [
-					new PipelineSocketDefinition('message_id', 'Message ID', 'in', 'number', required: true),
-					new PipelineSocketDefinition('strategy', 'Routing Strategy', 'in', 'string'),
-					new PipelineSocketDefinition('transport_id', 'Transport ID Override', 'in', 'number'),
+					new PipelineSocketDefinition('trigger', 'Trigger', 'input', 'core.any'),
+					new PipelineSocketDefinition('message_id', 'Message ID', 'input', 'core.number', required: true),
+					new PipelineSocketDefinition('strategy', 'Routing Strategy', 'input', 'core.string'),
+					new PipelineSocketDefinition('transport_id', 'Transport ID Override', 'input', 'core.number'),
 				],
 				outputSockets: [
-					new PipelineSocketDefinition('status', 'Status', 'out', 'string'),
-					new PipelineSocketDefinition('attempt_count', 'Attempt Count', 'out', 'number'),
-					new PipelineSocketDefinition('provider_key', 'Provider Key', 'out', 'string'),
-					new PipelineSocketDefinition('error_reason', 'Error Reason', 'out', 'string'),
+					new PipelineSocketDefinition('status', 'Status', 'output', 'core.string'),
+					new PipelineSocketDefinition('attempt_count', 'Attempt Count', 'output', 'core.number'),
+					new PipelineSocketDefinition('provider_key', 'Provider Key', 'output', 'core.string'),
+					new PipelineSocketDefinition('error_reason', 'Error Reason', 'output', 'core.string'),
 				],
 				configSchema: [
 					'strategy' => ['type' => 'select', 'default' => 'next_priority_transport', 'options' => ['next_priority_transport', 'default', 'specific_transport']],
@@ -122,38 +164,50 @@ final readonly class CommunicationsPipelineProvider implements
 
 	public function getHandler(string $actionKey): ?PipelineActionHandlerInterface
 	{
-		return 'comm.resend_email' === $actionKey ? $this->resendHandler : null;
+		return match ($actionKey) {
+			'comm.resend_email' => $this->resendHandler,
+			'comm.select_transport' => $this->selectTransportHandler ?? new SelectTransportActionHandler(),
+			default => null,
+		};
 	}
 
 	public function getDefinitions(): array
 	{
 		$failoverGraph = new PipelineGraph(
 			nodes: [
-				new PipelineNode('trigger_1', PipelineNodeKind::TRIGGER, 'comm.email_failed', 'Email Failed', 80.0, 120.0),
-				new PipelineNode('cond_1', PipelineNodeKind::CONDITION, 'core.condition.if', 'Can Resend (< 3 attempts)', 340.0, 120.0, config: [
-					'expression' => 'can_resend == true && attempt_count < 3',
-				]),
-				new PipelineNode('resend_1', PipelineNodeKind::ACTION, 'comm.resend_email', 'Resend via Backup Provider', 620.0, 120.0, config: [
+				new PipelineNode(id: 'trigger_1', key: 'comm.email_failed', kind: PipelineNodeKind::TRIGGER, label: 'Email Failed', position: ['x' => 80.0, 'y' => 120.0]),
+				new PipelineNode(id: 'cond_1', key: 'core.condition.if', kind: PipelineNodeKind::CONDITION, label: 'Can Resend (< 3 attempts)', config: [
+					'rule' => [
+						'field' => 'in',
+						'op' => 'eq',
+						'value' => true,
+					],
+				], position: ['x' => 340.0, 'y' => 120.0]),
+				new PipelineNode(id: 'resend_1', key: 'comm.resend_email', kind: PipelineNodeKind::ACTION, label: 'Resend via Backup Provider', config: [
 					'strategy' => 'next_priority_transport',
 					'max_attempts' => 3,
-				]),
+				], position: ['x' => 620.0, 'y' => 120.0]),
 			],
 			edges: [
 				new PipelineEdge('e1', 'trigger_1', 'message_id', 'resend_1', 'message_id'),
-				new PipelineEdge('e2', 'trigger_1', 'can_resend', 'cond_1', 'value'),
+				new PipelineEdge('e2', 'trigger_1', 'can_resend', 'cond_1', 'in'),
 				new PipelineEdge('e3', 'cond_1', 'true', 'resend_1', 'trigger'),
 			],
 		);
 
 		$alertGraph = new PipelineGraph(
 			nodes: [
-				new PipelineNode('trigger_1', PipelineNodeKind::TRIGGER, 'comm.email_failed', 'Email Failed', 80.0, 120.0),
-				new PipelineNode('cond_1', PipelineNodeKind::CONDITION, 'core.condition.if', 'Repeated Failure (>= 2)', 340.0, 120.0, config: [
-					'expression' => 'attempt_count >= 2',
-				]),
+				new PipelineNode(id: 'trigger_1', key: 'comm.email_failed', kind: PipelineNodeKind::TRIGGER, label: 'Email Failed', position: ['x' => 80.0, 'y' => 120.0]),
+				new PipelineNode(id: 'cond_1', key: 'core.condition.if', kind: PipelineNodeKind::CONDITION, label: 'Repeated Failure (>= 2)', config: [
+					'rule' => [
+						'field' => 'in',
+						'op' => 'gte',
+						'value' => 2,
+					],
+				], position: ['x' => 340.0, 'y' => 120.0]),
 			],
 			edges: [
-				new PipelineEdge('e1', 'trigger_1', 'attempt_count', 'cond_1', 'value'),
+				new PipelineEdge('e1', 'trigger_1', 'attempt_count', 'cond_1', 'in'),
 			],
 		);
 
@@ -180,7 +234,7 @@ final readonly class CommunicationsPipelineProvider implements
 				graph: $alertGraph,
 				ownerType: 'plugin',
 				ownerPlugin: HubEmailSender::PLUGIN_SLUG,
-				description: 'Starter global pipeline to wire custom alerts/notifications (Slack, Teams, webhook, email) when emails fail repeatedly (disabled by default).',
+				description: 'Starter global pipeline to wire custom alerts/notifications (user notification, web push, webhook, email) when emails fail repeatedly (disabled by default).',
 				lockPolicy: new PipelineLockPolicy(deletable: false),
 				enabledByDefault: false,
 			),

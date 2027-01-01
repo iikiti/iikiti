@@ -17,8 +17,12 @@ final readonly class RuntimeModeContext
 	/** @var list<string> */
 	private array $allowedRuntimeHosts;
 
+	/** @var list<string> */
+	private array $allowedDbHosts;
+
 	/**
 	 * @param list<string> $allowedRuntimeHosts
+	 * @param list<string> $allowedDbHosts
 	 */
 	public function __construct(
 		#[Autowire('%application_role%')]
@@ -29,16 +33,14 @@ final readonly class RuntimeModeContext
 		array $allowedRuntimeHosts = [],
 		#[Autowire('%control_plane_allow_private_network%')]
 		private bool $allowPrivateNetwork = false,
+		#[Autowire('%control_plane_site_id%')]
+		private int $boundSiteId = 0,
+		#[Autowire('%control_plane_allowed_db_hosts%')]
+		array $allowedDbHosts = [],
 	) {
 		$this->role = ApplicationRole::fromString($applicationRole);
-		$normalizedHosts = [];
-		foreach ($allowedRuntimeHosts as $host) {
-			$trimmed = strtolower(trim($host));
-			if ('' !== $trimmed) {
-				$normalizedHosts[] = $trimmed;
-			}
-		}
-		$this->allowedRuntimeHosts = array_values(array_unique($normalizedHosts));
+		$this->allowedRuntimeHosts = self::normalizeHostList($allowedRuntimeHosts);
+		$this->allowedDbHosts = self::normalizeHostList($allowedDbHosts);
 	}
 
 	public function getRole(): ApplicationRole
@@ -73,6 +75,11 @@ final readonly class RuntimeModeContext
 		return '' !== $trimmed ? strtolower($trimmed) : null;
 	}
 
+	public function getBoundSiteId(): ?int
+	{
+		return $this->boundSiteId > 0 ? $this->boundSiteId : null;
+	}
+
 	/**
 	 * @return list<string>
 	 */
@@ -81,8 +88,34 @@ final readonly class RuntimeModeContext
 		return $this->allowedRuntimeHosts;
 	}
 
+	/**
+	 * @return list<string>
+	 */
+	public function getAllowedDbHosts(): array
+	{
+		return $this->allowedDbHosts;
+	}
+
 	public function allowsPrivateNetwork(): bool
 	{
 		return $this->allowPrivateNetwork;
+	}
+
+	/**
+	 * @param list<string> $hosts
+	 *
+	 * @return list<string>
+	 */
+	private static function normalizeHostList(array $hosts): array
+	{
+		$normalized = [];
+		foreach ($hosts as $host) {
+			$trimmed = strtolower(trim($host));
+			if ('' !== $trimmed) {
+				$normalized[] = $trimmed;
+			}
+		}
+
+		return array_values(array_unique($normalized));
 	}
 }

@@ -8,6 +8,7 @@ use Doctrine\Persistence\ManagerRegistry;
 use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Profiler\ProfilerTimer;
+use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Security\GuestApiTokenManager;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -197,6 +198,15 @@ class SiteRegistry
 		$sites = $siteRep->findByDomain($host);
 		if ([] === $sites) {
 			throw new NotFoundHttpException('Site does not exist for current domain.');
+		}
+		if (count($sites) > 1) {
+			$matched = SiteRepository::selectBestBasePathMatch($sites, $path);
+			if ($matched instanceof Site) {
+				static::pushSite($matched);
+				static::$populated = true;
+
+				return;
+			}
 		}
 		foreach ($sites as $site) {
 			static::pushSite($site);

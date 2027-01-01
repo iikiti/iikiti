@@ -201,6 +201,177 @@ final class ObjectLookupViewBuilder
 	}
 
 	/**
+	 * Builds SQL statements to drop and recreate a site-prefixed
+	 * `site_{id}_object_lookup` view and its INSTEAD OF triggers without `site_id`.
+	 *
+	 * @param list<string>      $objectColumns
+	 * @param list<string>      $identityColumns
+	 * @param list<string>|null $identityOnlyColumns
+	 *
+	 * @return list<string>
+	 */
+	public function buildSiteRefreshSql(
+		Connection $connection,
+		string $schemaName,
+		int $siteId,
+		array $objectColumns,
+		array $identityColumns = self::IDENTITY_COLUMNS,
+		?array $identityOnlyColumns = null,
+	): array {
+		$this->assertValidIdentifier($schemaName, 'schema');
+		$resolvedIdentityOnly = $identityOnlyColumns ?? self::IDENTITY_ONLY_COLUMNS;
+		$lookupBase = SiteTableRegistry::formatSiteTableName('object_lookup', $siteId);
+		$lookup = $this->qualifiedName($connection, $schemaName, $lookupBase);
+
+		return [
+			sprintf('DROP TRIGGER IF EXISTS %s ON %s', $this->quoteIdentifier($connection, $lookupBase.'_insert'), $lookup),
+			sprintf('DROP TRIGGER IF EXISTS %s ON %s', $this->quoteIdentifier($connection, $lookupBase.'_update'), $lookup),
+			sprintf('DROP TRIGGER IF EXISTS %s ON %s', $this->quoteIdentifier($connection, $lookupBase.'_delete'), $lookup),
+			sprintf('DROP VIEW IF EXISTS %s', $lookup),
+			...$this->buildSiteCreateSql($connection, $schemaName, $siteId, $objectColumns, $identityColumns, replaceFunctions: true, identityOnlyColumns: $resolvedIdentityOnly),
+		];
+	}
+
+	/**
+	 * Builds SQL statements to create a site-prefixed `site_{id}_object_lookup`
+	 * view and its INSTEAD OF trigger functions and triggers without `site_id`.
+	 *
+	 * @param list<string> $objectColumns
+	 * @param list<string> $identityColumns
+	 * @param list<string> $identityOnlyColumns
+	 *
+	 * @return list<string>
+	 */
+	public function buildSiteCreateSql(
+		Connection $connection,
+		string $schemaName,
+		int $siteId,
+		array $objectColumns,
+		array $identityColumns = self::IDENTITY_COLUMNS,
+		bool $replaceFunctions = false,
+		array $identityOnlyColumns = self::IDENTITY_ONLY_COLUMNS,
+	): array {
+		$this->assertValidIdentifier($schemaName, 'schema');
+		$this->assertValidSiteColumns($objectColumns, $identityColumns, $identityOnlyColumns);
+
+		$identityBase = SiteTableRegistry::formatSiteTableName('object_identity', $siteId);
+		$objectsBase = SiteTableRegistry::formatSiteTableName('objects', $siteId);
+		$lookupBase = SiteTableRegistry::formatSiteTableName('object_lookup', $siteId);
+
+		$identity = $this->qualifiedName($connection, $schemaName, $identityBase);
+		$objects = $this->qualifiedName($connection, $schemaName, $objectsBase);
+		$lookup = $this->qualifiedName($connection, $schemaName, $lookupBase);
+
+		$select = [];
+		foreach ($objectColumns as $column) {
+			$quoted = $this->quoteIdentifier($connection, $column);
+			if ('id' === $column || in_array($column, $identityColumns, true)) {
+				$select[] = sprintf('identity.%s AS %s', $quoted, $quoted);
+			} else {
+				$select[] = sprintf('row.%s AS %s', $quoted, $quoted);
+			}
+		}
+		foreach ($identityOnlyColumns as $column) {
+			$quoted = $this->quoteIdentifier($connection, $column);
+			$select[] = sprintf('identity.%s AS %s', $quoted, $quoted);
+		}
+
+		$insertFunction = $this->qualifiedName($connection, $schemaName, 'iikiti_'.$lookupBase.'_insert');
+		$updateFunction = $this->qualifiedName($connection, $schemaName, 'iikiti_'.$lookupBase.'_update');
+		$deleteFunction = $this->qualifiedName($connection, $schemaName, 'iikiti_'.$lookupBase.'_delete');
+
+		$allIdentityColumns = ['created_date', ...$identityColumns];
+		$insertIdentityColumns = [...$allIdentityColumns, ...$identityOnlyColumns];
+		$identityValues = array_map(
+			fn (string $column): string => 'uuid' === $column ?
+				sprintf('COALESCE(NEW.%s, gen_random_uuid())', $this->quoteIdentifier($connection, $column)) :
+				'NEW.'.$this->quoteIdentifier($connection, $column),
+			$insertIdentityColumns,
+		);
+		$insertColumns = $this->quotedColumns($connection, $objectColumns);
+		$insertValues = implode(', ', array_map(
+			fn (string $column): string => 'NEW.'.$this->quoteIdentifier($connection, $column),
+			$objectColumns,
+		));
+
+		$hasUuid = in_array('uuid', $identityOnlyColumns, true);
+		$insertNullIdReturning = $hasUuid ?
+			'RETURNING id, "uuid" INTO NEW.id, NEW."uuid"' :
+			'RETURNING id INTO NEW.id';
+		$insertExplicitIdReturning = $hasUuid ?
+			' RETURNING "uuid" INTO NEW."uuid"' :
+			'';
+
+		$identityAssignments = [];
+		foreach ($allIdentityColumns as $column) {
+			$quoted = $this->quoteIdentifier($connection, $column);
+			$identityAssignments[] = sprintf('%s = NEW.%s', $quoted, $quoted);
+		}
+
+		$rowAssignments = [];
+		foreach ($objectColumns as $column) {
+			if (in_array($column, ['id', 'created_date'], true)) {
+				continue;
+			}
+			$quoted = $this->quoteIdentifier($connection, $column);
+			$rowAssignments[] = sprintf('%s = NEW.%s', $quoted, $quoted);
+		}
+
+		$uuidImmutableGuard = $hasUuid ?
+			' IF NEW."uuid" IS DISTINCT FROM OLD."uuid" THEN RAISE EXCEPTION \'object UUIDs are immutable\'; END IF;' :
+			'';
+
+		$sequence = $connection->quote($schemaName.'.'.$identityBase);
+		$functionKeyword = $replaceFunctions ? 'CREATE OR REPLACE FUNCTION' : 'CREATE FUNCTION';
+
+		return [
+			sprintf(
+				'CREATE VIEW %s AS SELECT %s FROM %s identity INNER JOIN %s row ON row.id = identity.id AND row.created_date = identity.created_date',
+				$lookup,
+				implode(', ', $select),
+				$identity,
+				$objects,
+			),
+			sprintf(
+				'%s %s() RETURNS TRIGGER LANGUAGE plpgsql AS $iikiti$ DECLARE sequence_name REGCLASS; BEGIN IF NEW.id IS NULL THEN INSERT INTO %s (%s) VALUES (%s) %s; ELSE INSERT INTO %s (id, %s) VALUES (NEW.id, %s)%s; sequence_name := pg_get_serial_sequence(%s, \'id\')::REGCLASS; PERFORM setval(sequence_name, GREATEST(NEW.id, COALESCE(pg_sequence_last_value(sequence_name), 0)), true); END IF; INSERT INTO %s (%s) VALUES (%s); RETURN NEW; END $iikiti$',
+				$functionKeyword,
+				$insertFunction,
+				$identity,
+				$this->quotedColumns($connection, $insertIdentityColumns),
+				implode(', ', $identityValues),
+				$insertNullIdReturning,
+				$identity,
+				$this->quotedColumns($connection, $insertIdentityColumns),
+				implode(', ', $identityValues),
+				$insertExplicitIdReturning,
+				$sequence,
+				$objects,
+				$insertColumns,
+				$insertValues,
+			),
+			sprintf(
+				'%s %s() RETURNS TRIGGER LANGUAGE plpgsql AS $iikiti$ BEGIN IF NEW.id <> OLD.id THEN RAISE EXCEPTION \'object IDs are immutable\'; END IF;%s UPDATE %s SET %s WHERE id = OLD.id; UPDATE %s SET %s WHERE id = NEW.id AND created_date = NEW.created_date; RETURN NEW; END $iikiti$',
+				$functionKeyword,
+				$updateFunction,
+				$uuidImmutableGuard,
+				$identity,
+				implode(', ', $identityAssignments),
+				$objects,
+				implode(', ', $rowAssignments),
+			),
+			sprintf(
+				'%s %s() RETURNS TRIGGER LANGUAGE plpgsql AS $iikiti$ BEGIN DELETE FROM %s WHERE id = OLD.id; RETURN OLD; END $iikiti$',
+				$functionKeyword,
+				$deleteFunction,
+				$identity,
+			),
+			sprintf('CREATE TRIGGER %s INSTEAD OF INSERT ON %s FOR EACH ROW EXECUTE FUNCTION %s()', $this->quoteIdentifier($connection, $lookupBase.'_insert'), $lookup, $insertFunction),
+			sprintf('CREATE TRIGGER %s INSTEAD OF UPDATE ON %s FOR EACH ROW EXECUTE FUNCTION %s()', $this->quoteIdentifier($connection, $lookupBase.'_update'), $lookup, $updateFunction),
+			sprintf('CREATE TRIGGER %s INSTEAD OF DELETE ON %s FOR EACH ROW EXECUTE FUNCTION %s()', $this->quoteIdentifier($connection, $lookupBase.'_delete'), $lookup, $deleteFunction),
+		];
+	}
+
+	/**
 	 * Resolves the target schema and fetches current `objects` columns from the database,
 	 * then returns the complete list of refresh SQL statements.
 	 *
@@ -317,6 +488,40 @@ final class ObjectLookupViewBuilder
 		$rowColumns = array_diff($objectColumns, ['id', 'site_id', 'created_date']);
 		if ([] === $rowColumns) {
 			throw new \InvalidArgumentException('Object column list must include at least one non-key column.');
+		}
+	}
+
+	/**
+	 * @param list<string> $objectColumns
+	 * @param list<string> $identityColumns
+	 * @param list<string> $identityOnlyColumns
+	 */
+	private function assertValidSiteColumns(array $objectColumns, array $identityColumns, array $identityOnlyColumns = []): void
+	{
+		if ([] === $objectColumns) {
+			throw new \InvalidArgumentException('Object column list cannot be empty.');
+		}
+		foreach ([$objectColumns, $identityColumns, $identityOnlyColumns] as $list) {
+			foreach ($list as $column) {
+				$this->assertValidIdentifier($column, 'column');
+				if ('site_id' === $column) {
+					throw new \InvalidArgumentException('Site-prefixed tables must not contain a site_id column.');
+				}
+			}
+		}
+		foreach ($identityOnlyColumns as $column) {
+			if (in_array($column, $objectColumns, true)) {
+				throw new \InvalidArgumentException(sprintf('Identity-only column "%s" must not appear in the objects column list.', $column));
+			}
+		}
+		foreach (['id', 'created_date'] as $required) {
+			if (!in_array($required, $objectColumns, true)) {
+				throw new \InvalidArgumentException(sprintf('Site object column list must include "%s".', $required));
+			}
+		}
+		$rowColumns = array_diff($objectColumns, ['id', 'created_date']);
+		if ([] === $rowColumns) {
+			throw new \InvalidArgumentException('Site object column list must include at least one non-key column.');
 		}
 	}
 

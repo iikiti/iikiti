@@ -24,10 +24,21 @@ separate MCP server or endpoint.
   it only on the API runtime after API credentials, TLS/reverse-proxy policy, and
   allowed hosts are configured. Do not enable it on a consumer runtime.
 - **Limits:** `MCP_API_MAX_PAGE_SIZE` defaults to 200 (the absolute maximum is
-  200); `MCP_API_MAX_REQUEST_BYTES` defaults to 1 MiB;
+  200); `MCP_API_MAX_REQUEST_BYTES` defaults to 1 MiB; `MCP_API_MAX_UPLOAD_BYTES`
+  defaults to 25 MiB (for multipart/base64 uploads such as plugin archives);
   `MCP_API_MAX_RESPONSE_BYTES` defaults to 128 KiB. `api_list` defaults to 50
   entries per page. `MCP_API_RATE_LIMIT` defaults to 120 calls per minute per
   authenticated principal and site.
+
+## Custom Scoped API & MCP Connections
+
+Users can create long-lived, least-privilege API and MCP connections via `/api/admin/connections`:
+
+- **Endpoints:** `GET /api/admin/connections/abilities` (catalog + presets: `read_only`, `content_editor`, `site_operator`, `full_admin`), `GET /api/admin/connections`, `POST /api/admin/connections` (returns plaintext token once), `GET /api/admin/connections/{id}`, `PATCH /api/admin/connections/{id}`, `POST /api/admin/connections/{id}/rotate`, `DELETE /api/admin/connections/{id}`.
+- **Token format:** `iik_api_*` (API channel), `iik_mcp_*` (MCP channel), or `both`, sent via `Authorization: Bearer <token>` or `X-AUTH-TOKEN`. Stored solely as SHA-256 hashes in `api_connections`.
+- **Ability enforcement:** `AbilityMatcher` evaluates deny-wins glob patterns (e.g., `*:read`, `content:write`, `mcp.tool.<apiId>`) against `RouteAbilityResolver` (and `#[RequireApiAbility]`). Unmapped routes fail closed. `iikiti.api_list` automatically filters results to only endpoints the connection is authorized to call.
+- **Sudo-gated abilities:** High-privilege abilities (e.g., `sites:write`, `sites:delete`, `users:write`, `mail:relays:write`, `plugins:install`, `settings:global:write`) require interactive Sudo Mode when granted to a connection; `SudoModeGuard::requireRecentAuthentication($ability)` bridges only explicitly granted abilities and fails closed on unaudited (`null`) callsites.
+- **OAuth 2.1 + PKCE for remote MCP clients:** Exposes RFC 9728 (`/.well-known/oauth-protected-resource`), RFC 8414 (`/.well-known/oauth-authorization-server`), `/api/admin/oauth/clients`, `/api/oauth/authorize`, `/api/oauth/token` (PKCE `S256`, single-use codes with replay revocation, refresh token rotation), and `/api/oauth/revoke`, backed by short-lived `ApiConnection` access tokens.
 - **PHP requirement:** MCP's SDK requires `ext-fileinfo` in addition to the
   application's normal PHP extensions.
 

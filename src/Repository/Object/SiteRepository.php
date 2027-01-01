@@ -107,6 +107,48 @@ class SiteRepository extends ObjectRepository
 	}
 
 	/**
+	 * Resolves the best-matching Site for `(host, pathInfo)` using longest
+	 * `basePath` prefix matching.
+	 */
+	public function findByHostAndPath(string $host, string $pathInfo = '/'): ?Site
+	{
+		$sites = $this->findByDomain($host);
+
+		return self::selectBestBasePathMatch($sites, $pathInfo);
+	}
+
+	/**
+	 * @param array<Site> $sites
+	 */
+	public static function selectBestBasePathMatch(array $sites, string $pathInfo): ?Site
+	{
+		$best = null;
+		$bestLength = -1;
+		$normalizedPath = '' === $pathInfo ? '/' : $pathInfo;
+
+		foreach ($sites as $site) {
+			$basePath = $site->getBasePath();
+			if ('' === $basePath) {
+				if ($bestLength < 0) {
+					$best = $site;
+					$bestLength = 0;
+				}
+				continue;
+			}
+
+			if ($normalizedPath === $basePath || str_starts_with($normalizedPath, $basePath.'/')) {
+				$length = strlen($basePath);
+				if ($length > $bestLength) {
+					$best = $site;
+					$bestLength = $length;
+				}
+			}
+		}
+
+		return $best;
+	}
+
+	/**
 	 * Eager-loads all Site entities with their properties to avoid N+1 queries.
 	 *
 	 * @return list<Site>

@@ -72,6 +72,28 @@ class PageAdminController extends AppController
 		]);
 	}
 
+	#[Route('/api/admin/pages/{id}', name: 'api_admin_pages_show', requirements: ['id' => '\d+'], methods: ['GET'])]
+	public function show(
+		int $id,
+		PageRepository $pages,
+		PermissionChecker $permissionChecker,
+	): JsonResponse {
+		$user = $this->getUser();
+		if (!$user instanceof User || !new ContentAccessPolicy($permissionChecker)->canAccessContext($user, 'page', 'read')) {
+			return $this->json(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+
+		$page = $pages->find($id);
+		if (!$page instanceof Page) {
+			return $this->json(['error' => sprintf('Page #%d not found.', $id)], Response::HTTP_NOT_FOUND);
+		}
+		if (SiteRegistry::hasCurrent() && (int) $page->getSiteId() !== (int) (SiteRegistry::getCurrent()->getId() ?? 0)) {
+			return $this->json(['error' => sprintf('Page #%d not found.', $id)], Response::HTTP_NOT_FOUND);
+		}
+
+		return $this->json($this->serializePage($page));
+	}
+
 	#[Route('/api/admin/pages', name: 'api_admin_pages_create', methods: ['POST'])]
 	public function create(
 		Request $request,

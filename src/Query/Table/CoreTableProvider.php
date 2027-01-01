@@ -297,6 +297,51 @@ final class CoreTableProvider implements TableProviderInterface
 			// Distributed Control Plane & Remote Site Runtimes
 			new TableDefinition(name: 'cp_site_runtimes', label: 'Control Plane Site Runtimes', exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id'),
 			new TableDefinition(
+				name: 'cp_site_database_configs',
+				label: 'Control Plane Site Database Configs',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				columns: [
+					new TableColumnDefinition(name: 'site_id', type: 'bigint'),
+					new TableColumnDefinition(name: 'password_encrypted', type: 'text', sensitive: true),
+					new TableColumnDefinition(name: 'password_key_id', type: 'string', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'api_connections',
+				label: 'API and MCP Connections',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				columns: [
+					new TableColumnDefinition(name: 'token_hash', type: 'string', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'oauth_clients',
+				label: 'OAuth 2.1 Clients',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				columns: [
+					new TableColumnDefinition(name: 'client_secret_hash', type: 'string', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'oauth_authorization_codes',
+				label: 'OAuth 2.1 Authorization Codes',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'code_hash', type: 'string', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'oauth_refresh_tokens',
+				label: 'OAuth 2.1 Refresh Tokens',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'token_hash', type: 'string', sensitive: true),
+				],
+			),
+			new TableDefinition(
 				name: 'cp_enrollment_tokens',
 				label: 'Control Plane Enrollment Tokens',
 				exportPolicy: TableExportPolicy::EXCLUDED,

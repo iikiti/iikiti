@@ -123,6 +123,42 @@ final class CorePipelineTriggerProvider implements PipelineTriggerProviderInterf
 				],
 			),
 			new PipelineTriggerDescriptor(
+				key: 'core.site.created',
+				label: 'Site Created',
+				group: 'Sites',
+				executionModes: [PipelineExecutionMode::ASYNC],
+				outputSockets: [
+					new PipelineSocketDefinition('record', 'Site Details', 'output', 'core.record', maxConnections: null),
+				],
+			),
+			new PipelineTriggerDescriptor(
+				key: 'core.site.provisioned',
+				label: 'Site Provisioned',
+				group: 'Sites',
+				executionModes: [PipelineExecutionMode::ASYNC],
+				outputSockets: [
+					new PipelineSocketDefinition('record', 'Provisioning Details', 'output', 'core.record', maxConnections: null),
+				],
+			),
+			new PipelineTriggerDescriptor(
+				key: 'core.site.status_changed',
+				label: 'Site Status Changed',
+				group: 'Sites',
+				executionModes: [PipelineExecutionMode::ASYNC],
+				outputSockets: [
+					new PipelineSocketDefinition('record', 'Status Change Details', 'output', 'core.record', maxConnections: null),
+				],
+			),
+			new PipelineTriggerDescriptor(
+				key: 'core.site.deleted',
+				label: 'Site Deleted',
+				group: 'Sites',
+				executionModes: [PipelineExecutionMode::ASYNC],
+				outputSockets: [
+					new PipelineSocketDefinition('record', 'Deleted Site Details', 'output', 'core.record', maxConnections: null),
+				],
+			),
+			new PipelineTriggerDescriptor(
 				key: 'core.content.published',
 				label: 'Content Published',
 				group: 'Content',

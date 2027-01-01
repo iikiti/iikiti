@@ -11,9 +11,15 @@ use iikiti\CMS\ControlPlane\Plugin\RuntimePluginReconciler;
 use iikiti\CMS\ControlPlane\Settings\ProjectedSettingsRepository;
 use iikiti\CMS\ControlPlane\Storage\SiteRuntimeStorageGuard;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Maintenance\Mode\MaintenanceMode;
+use iikiti\CMS\Maintenance\Mode\MaintenancePolicy;
+use iikiti\CMS\Maintenance\Mode\MaintenanceStateStore;
+use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Repository\Object\UserRepository;
 use iikiti\CMS\Runtime\RuntimeModeContext;
+use iikiti\CMS\Site\SiteStatus;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,6 +44,8 @@ final class SiteRuntimeInternalController extends AbstractController
 		private readonly DatabaseTableNameResolver $tableNames,
 		private readonly ?UserRepository $userRepository = null,
 		private readonly ?EntityManagerInterface $entityManager = null,
+		private readonly ?SiteRepository $siteRepository = null,
+		private readonly ?MaintenanceStateStore $maintenanceStateStore = null,
 	) {
 	}
 
@@ -106,6 +114,7 @@ final class SiteRuntimeInternalController extends AbstractController
 			),
 			'revoke_user_sessions' => $this->handleRevokeUserSessions($commandId, $payload),
 			'rotate_keys' => $this->handleRotateKeys($commandId, $payload),
+			'set_site_status' => $this->handleSetSiteStatus($commandId, $payload),
 			default => $this->noStoreJson(['error' => sprintf('Unsupported command type "%s".', $commandType)], Response::HTTP_UNPROCESSABLE_ENTITY),
 		};
 	}
@@ -199,6 +208,48 @@ final class SiteRuntimeInternalController extends AbstractController
 				'exp' => $now->modify('+7 days')->format('Y-m-d H:i:sP'),
 			],
 		);
+	}
+
+	/**
+	 * @param array<string, mixed> $payload
+	 */
+	private function handleSetSiteStatus(string $commandId, array $payload): JsonResponse
+	{
+		if ($this->hasReceipt($commandId)) {
+			return $this->noStoreJson(['applied' => false, 'status' => 'acked']);
+		}
+
+		$rawStatus = is_string($payload['status'] ?? null) ? strtolower(trim($payload['status'])) : '';
+		$status = SiteStatus::tryFrom($rawStatus);
+		if (null === $status) {
+			return $this->noStoreJson(['error' => 'Invalid site status.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+
+		$applied = false;
+		if (null !== $this->siteRepository && null !== $this->entityManager) {
+			$sites = $this->siteRepository->findAllWithProperties();
+			if (1 === count($sites)) {
+				$site = $sites[0];
+				$site->setSiteStatus($status);
+				if (null !== $this->maintenanceStateStore) {
+					if (SiteStatus::Maintenance === $status) {
+						$this->maintenanceStateStore->saveSitePolicy($site, new MaintenancePolicy(
+							mode: MaintenanceMode::Maintenance,
+							message: is_string($payload['message'] ?? null) ? $payload['message'] : 'This site is temporarily undergoing maintenance.',
+							retryAfterSeconds: isset($payload['retryAfterSeconds']) && is_numeric($payload['retryAfterSeconds']) ? max(60, (int) $payload['retryAfterSeconds']) : 300,
+						));
+					} elseif (SiteStatus::Live === $status || SiteStatus::Disabled === $status) {
+						$this->maintenanceStateStore->saveSitePolicy($site, new MaintenancePolicy(mode: MaintenanceMode::Normal));
+					}
+				}
+				$this->entityManager->flush();
+				$applied = true;
+			}
+		}
+
+		$this->recordReceipt($commandId, 'set_site_status', 'acked');
+
+		return $this->noStoreJson(['applied' => $applied, 'siteStatus' => $status->value, 'status' => 'acked']);
 	}
 
 	/**

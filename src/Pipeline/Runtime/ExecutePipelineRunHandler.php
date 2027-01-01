@@ -152,10 +152,20 @@ final readonly class ExecutePipelineRunHandler
 			}
 
 			try {
-				$ctx = new PipelineNodeContext($message->siteId, $node->id, $node->key, $mode, $inputs, $node->config);
+				$metadata = [
+					'recursionDepth' => $message->recursionDepth,
+					'pipeline_run_id' => $run->getId(),
+					'triggerKey' => $run->getTriggerKey(),
+				];
+				$ctx = new PipelineNodeContext($message->siteId, $node->id, $node->key, $mode, $inputs, $node->config, $metadata);
 				$result = $handler->execute($ctx);
 			} catch (\Throwable $e) {
 				$step->markFailed($e->getMessage(), max(0, (int) round(microtime(true) * 1000) - $stepStart));
+				if ($this->shouldCatchNodeError($graph, $node)) {
+					$outputsByNode[$node->id] = ['on_error' => ['errorCode' => 'exception', 'errorMessage' => $e->getMessage()]];
+					$activeNodes[$node->id] = true;
+					continue;
+				}
 				$this->failRun($run, $message, $e->getMessage(), $startMs, retryable: true);
 
 				return;
@@ -166,6 +176,11 @@ final readonly class ExecutePipelineRunHandler
 			if (PipelineNodeResult::STATUS_THROW_ERROR === $result->status) {
 				$errMsg = sprintf('[%s] %s', $result->errorCode ?? 'error', $result->errorMessage ?? 'Pipeline node threw an error.');
 				$step->markFailed($errMsg, $stepDuration);
+				if ($this->shouldCatchNodeError($graph, $node)) {
+					$outputsByNode[$node->id] = ['on_error' => ['errorCode' => $result->errorCode ?? 'error', 'errorMessage' => $result->errorMessage ?? $errMsg]];
+					$activeNodes[$node->id] = true;
+					continue;
+				}
 				$this->failRun($run, $message, $errMsg, $startMs, retryable: false);
 
 				return;
@@ -321,6 +336,20 @@ final readonly class ExecutePipelineRunHandler
 		}
 
 		return $names;
+	}
+
+	private function shouldCatchNodeError(PipelineGraph $graph, \iikiti\CMS\Pipeline\Model\PipelineNode $node): bool
+	{
+		if ((bool) ($node->config['continueOnError'] ?? false)) {
+			return true;
+		}
+		foreach ($graph->edges as $edge) {
+			if ($edge->sourceNodeId === $node->id && 'on_error' === $edge->sourceSocket) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private function failRun(PipelineRun $run, ExecutePipelineRunMessage $message, string $error, int $startMs, bool $retryable): void

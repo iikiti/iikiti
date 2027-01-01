@@ -10,10 +10,17 @@ This guide explains how to deploy **iikiti** in a **Control Plane + Remote Site 
 
 | Role (`APPLICATION_ROLE`) | Purpose | Owns |
 | --- | --- | --- |
-| `control_plane` | Global Application Admin UI & API | Fleet registry (`cp_site_runtimes`), global settings, plugin policies, SSO handoff authorization, global audit log |
-| `site_runtime` | Isolated single-site web server / container | One site's PostgreSQL DB & credentials, one site's asset storage, read-only `runtime_projected_settings`, local site traffic |
-| `api` *(default)* | Backward-compatible monolithic multi-site | Shared DB with `site_id` partitioning |
+| `control_plane` *(recommended default)* | Global Application Admin UI & API | Fleet registry (`cp_site_runtimes`), database configs (`cp_site_database_configs`), global settings, plugin policies, SSO handoff authorization, global audit log |
+| `site_runtime` | Isolated single-site web server / container | One site's PostgreSQL DB & credentials (`CONTROL_PLANE_SITE_ID`, `site_{id}_*` tables without `site_id`), one site's asset storage, read-only `runtime_projected_settings`, local site traffic |
+| `api` | Standalone single-site monolithic mode | Single site only; creating a 2nd+ site is blocked by `MultiSiteControlPlaneGuard` unless running in `control_plane` mode (existing multi-site installs remain readable/manageable until migrated) |
 | `consumer` | Edge/public rendering proxy | Stateless frontend rendering |
+
+### Site-Prefixed Tables (`site_{id}_*`) & End-to-End Site Lifecycle API
+
+- Site-scoped tables use the `site_{id}_*` prefix convention (`#[SiteScopedTable]`, `SiteTableRegistry`, `DatabaseTableNameResolver::resolveSiteTable()`, `ObjectLookupViewBuilder::buildSiteCreateSql()`, `SitePartitionManager::ensureSiteTableQuarterPartition()`) with no `site_id` column.
+- Set `CONTROL_PLANE_SITE_ID=<SITE_ID>` on `site_runtime` processes so `SchemaListener` prefixes `#[SiteScopedTable]` metadata deterministically at container compile time.
+- Configure `CONTROL_PLANE_ALLOWED_DB_HOSTS` (together with `CONTROL_PLANE_ALLOW_PRIVATE_NETWORK=true` only on trusted private networks) when using `SiteDatabaseBootstrapper` against internal PostgreSQL hosts.
+- End-to-end site management is exposed via `/api/admin/sites` (`GET`, `GET /{id}`, `POST`, `PUT|PATCH /{id}`, `POST /{id}/database/test`, `POST /{id}/provision`, `PUT /{id}/status` for `live`/`disabled`/`maintenance`, and `DELETE /{id}`), alongside the signed `set_site_status` runtime command on `/_cp/runtime/commands`.
 
 ---
 

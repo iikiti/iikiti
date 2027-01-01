@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace iikiti\CMS\Mcp;
 
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Security\ApiConnection\AbilityMatcher;
+use iikiti\CMS\Security\ApiConnection\ApiConnectionContext;
+use iikiti\CMS\Security\ApiConnection\RouteAbilityResolver;
 use Mcp\Capability\Discovery\SchemaValidator;
 use Mcp\Schema\Content\TextContent;
 use Mcp\Schema\Result\CallToolResult;
@@ -35,6 +38,10 @@ final class McpApiRequestExecutor
 		#[Autowire('%mcp_api_max_response_bytes%')]
 		private readonly int $maxResponseBytes,
 		private readonly ?AuditRecorder $auditRecorder = null,
+		private readonly ?RouteAbilityResolver $abilityResolver = null,
+		private readonly ?AbilityMatcher $abilityMatcher = null,
+		#[Autowire('%mcp_api_max_upload_bytes%')]
+		private readonly int $maxUploadBytes = 26214400,
 	) {
 	}
 
@@ -45,13 +52,22 @@ final class McpApiRequestExecutor
 		if (null === $endpoint) {
 			return $this->error('Unknown or unavailable API identifier. Use api_list to discover available APIs.');
 		}
+		$connectionCtx = $this->requestStack->getCurrentRequest()?->attributes->get(ApiConnectionContext::REQUEST_ATTRIBUTE);
+		if ($connectionCtx instanceof ApiConnectionContext && null !== $this->abilityResolver && null !== $this->abilityMatcher) {
+			$required = $this->abilityResolver->resolveForEndpoint($endpoint->method, $endpoint->path, $endpoint->pluginSlug);
+			if (null === $required || !$this->abilityMatcher->matches($connectionCtx->connection, $required, $endpoint->id)) {
+				return $this->error('This MCP connection does not have the required ability to invoke this API.');
+			}
+		}
+		$hasFiles = isset($arguments['files']) && is_array($arguments['files']) && [] !== $arguments['files'];
+		$byteLimit = $hasFiles ? $this->maxUploadBytes : $this->maxRequestBytes;
 		try {
 			$encodedArguments = json_encode($arguments, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE);
 		} catch (\JsonException) {
 			return $this->error('API arguments must contain valid JSON values.');
 		}
-		if (strlen($encodedArguments) > $this->maxRequestBytes) {
-			return $this->error(sprintf('Arguments exceed the %d-byte MCP API request limit.', $this->maxRequestBytes));
+		if (strlen($encodedArguments) > $byteLimit) {
+			return $this->error(sprintf('Arguments exceed the %d-byte MCP API request limit.', $byteLimit));
 		}
 
 		$validationErrors = new SchemaValidator()->validateAgainstJsonSchema($arguments, $this->catalog->getInputSchema($endpoint));
@@ -137,10 +153,10 @@ final class McpApiRequestExecutor
 			'HTTPS' => $outerRequest->isSecure() ? 'on' : 'off',
 			'HTTP_ACCEPT' => 'application/ld+json, application/json;q=0.9, text/plain;q=0.8',
 		];
-		foreach (['X-SITE-HOST', 'X-SITE-SCHEME'] as $header) {
+		foreach (['X-SITE-HOST', 'X-SITE-SCHEME', 'X-Site-Id', 'If-Match', 'X-Editor-Lock-Token'] as $header) {
 			$value = $outerRequest->headers->get($header);
 			if (is_string($value) && '' !== $value) {
-				$server['HTTP_'.str_replace('-', '_', $header)] = $value;
+				$server['HTTP_'.strtoupper(str_replace('-', '_', $header))] = $value;
 			}
 		}
 
@@ -151,6 +167,10 @@ final class McpApiRequestExecutor
 				return $this->error('Multipart file requests require an object body.');
 			}
 			$subrequest = Request::create($uri, $endpoint->method, [], [], $uploadedFiles, $server, $encodedBody);
+			$connectionCtx = $outerRequest->attributes->get(ApiConnectionContext::REQUEST_ATTRIBUTE);
+			if ($connectionCtx instanceof ApiConnectionContext) {
+				$subrequest->attributes->set(ApiConnectionContext::REQUEST_ATTRIBUTE, $connectionCtx);
+			}
 			$subrequest->headers->set('Accept', $server['HTTP_ACCEPT']);
 			if ([] !== $uploadedFiles) {
 				$subrequest->request->add(is_array($body) ? $body : []);

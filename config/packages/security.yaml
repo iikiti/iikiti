@@ -102,6 +102,8 @@ security:
         - { path: ^/api/auth/webauthn/mfa/, roles: PUBLIC_ACCESS }
         - { path: ^/api/auth/sso/, roles: PUBLIC_ACCESS }
         - { path: ^/api/auth/session-token$, roles: PUBLIC_ACCESS }
+        - { path: ^/\.well-known/oauth-(?:protected-resource|authorization-server)$, roles: PUBLIC_ACCESS, methods: [GET] }
+        - { path: ^/api/oauth/(?:token|revoke)$, roles: PUBLIC_ACCESS, methods: [POST] }
         - { path: ^/api/forms/public/, roles: PUBLIC_ACCESS }
         - { path: ^/api/forms/submit/, roles: PUBLIC_ACCESS }
         - { path: ^/api/pipelines/frontend-manifest$, roles: PUBLIC_ACCESS }

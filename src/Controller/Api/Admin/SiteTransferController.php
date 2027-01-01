@@ -17,6 +17,7 @@ use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Repository\DigitalAssetRepository;
 use iikiti\CMS\Repository\Object\SiteRepository;
+use iikiti\CMS\Runtime\MultiSiteControlPlaneGuard;
 use iikiti\CMS\Service\DigitalAssetAccessPolicy;
 use iikiti\CMS\Storage\AssetStorageInterface;
 use iikiti\CMS\Transfer\SiteTransferCatalog;
@@ -264,7 +265,7 @@ final class SiteTransferController extends AppController
 
 	#[Route('/imports', name: 'import_create', methods: ['POST'])]
 	#[IsGranted('IS_AUTHENTICATED_RECENTLY')]
-	public function createImport(Request $request, EntityManagerInterface $entityManager, SiteRepository $sites, SiteTransferImportService $imports, BatchAccessPolicy $access, ?LockFactory $lockFactory = null, ?AuditRecorder $auditRecorder = null): JsonResponse
+	public function createImport(Request $request, EntityManagerInterface $entityManager, SiteRepository $sites, SiteTransferImportService $imports, BatchAccessPolicy $access, ?LockFactory $lockFactory = null, ?AuditRecorder $auditRecorder = null, ?MultiSiteControlPlaneGuard $multiSiteGuard = null): JsonResponse
 	{
 		$user = $this->adminUser();
 		if (null === $user) {
@@ -307,6 +308,7 @@ final class SiteTransferController extends AppController
 			}
 
 			if (!$site instanceof Site) {
+				$multiSiteGuard?->assertCanCreateSite();
 				$site = $this->createSite($data['newSite'], $user, $entityManager);
 				$newSite = true;
 			}

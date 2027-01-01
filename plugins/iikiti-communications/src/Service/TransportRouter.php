@@ -55,7 +55,7 @@ final class TransportRouter implements ResetInterface
 		};
 
 		$built = [];
-		foreach (array_slice($candidates, 0, 2) as $entity) {
+		foreach ($candidates as $entity) {
 			$built[] = $this->buildTransport($entity, $onDelivered);
 		}
 
@@ -66,17 +66,94 @@ final class TransportRouter implements ResetInterface
 	}
 
 	/**
-	 * Resolves the next-priority backup transport candidate for a site & category, skipping $excludeTransportId.
+	 * Builds a failover chain from an explicit primary + ordered backup transport
+	 * ID list (e.g., returned by a `comm.email_route` pipeline), filtering out
+	 * disabled or inactive-provider relays and optionally appending remaining
+	 * priority-ordered candidates.
+	 *
+	 * @param list<int> $backupTransportIds
 	 */
-	public function resolveNextCandidate(int $siteId, EmailCategory $category, ?int $excludeTransportId): ?EmailTransport
+	public function resolveExplicitChain(
+		int $siteId,
+		EmailCategory $category,
+		int $primaryTransportId,
+		array $backupTransportIds = [],
+		bool $fallbackToPriority = true,
+	): ResolvedTransport {
+		$allCandidates = $this->findCandidates($siteId, $category->value);
+		if ($siteId > 0) {
+			$allCandidates = [...$allCandidates, ...$this->findCandidates(0, $category->value)];
+		}
+
+		$byId = [];
+		foreach ($allCandidates as $candidate) {
+			$byId[(int) $candidate->getId()] = $candidate;
+		}
+
+		$ordered = [];
+		$seen = [];
+		foreach ([$primaryTransportId, ...$backupTransportIds] as $wantedId) {
+			if (isset($byId[$wantedId]) && !isset($seen[$wantedId])) {
+				$ordered[] = $byId[$wantedId];
+				$seen[$wantedId] = true;
+			}
+		}
+
+		if ($fallbackToPriority) {
+			foreach ($allCandidates as $candidate) {
+				$cid = (int) $candidate->getId();
+				if (!isset($seen[$cid])) {
+					$ordered[] = $candidate;
+					$seen[$cid] = true;
+				}
+			}
+		}
+
+		if ([] === $ordered) {
+			return $this->resolve($siteId, $category);
+		}
+
+		$resolved = null;
+		$onDelivered = static function (EmailTransport $delivered) use (&$resolved): void {
+			if ($resolved instanceof ResolvedTransport) {
+				$resolved->markDelivered($delivered);
+			}
+		};
+
+		$built = [];
+		foreach ($ordered as $entity) {
+			$built[] = $this->buildTransport($entity, $onDelivered);
+		}
+
+		$transport = count($built) > 1 ? new FailoverTransport($built) : $built[0];
+
+		return $resolved = new ResolvedTransport($transport, $ordered[0]);
+	}
+
+	/**
+	 * Resolves the next-priority backup transport candidate for a site & category,
+	 * skipping one or more previously failed transport IDs.
+	 *
+	 * @param int|list<int>|null $excludeTransportIds
+	 */
+	public function resolveNextCandidate(int $siteId, EmailCategory $category, int|array|null $excludeTransportIds): ?EmailTransport
 	{
+		$excluded = [];
+		if (is_int($excludeTransportIds)) {
+			$excluded[$excludeTransportIds] = true;
+		} elseif (is_array($excludeTransportIds)) {
+			foreach ($excludeTransportIds as $id) {
+				$excluded[(int) $id] = true;
+			}
+		}
+
 		$candidates = $this->findCandidates($siteId, $category->value);
 		if ($siteId > 0) {
 			$candidates = [...$candidates, ...$this->findCandidates(0, $category->value)];
 		}
 
 		foreach ($candidates as $candidate) {
-			if (null !== $excludeTransportId && (int) $candidate->getId() === $excludeTransportId) {
+			if (isset($excluded[(int) $candidate->getId()])) {
 				continue;
 			}
 

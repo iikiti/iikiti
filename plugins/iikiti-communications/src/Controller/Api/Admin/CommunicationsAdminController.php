@@ -405,7 +405,7 @@ final readonly class CommunicationsAdminController
 	#[IsGranted('ROLE_ADMIN')]
 	public function createTransport(Request $request): JsonResponse
 	{
-		$this->sudoModeGuard->requireRecentAuthentication();
+		$this->sudoModeGuard->requireRecentAuthentication('mail:relays:write');
 		[$site, $error] = $this->resolveAuthorizedSite($request);
 		if (null !== $error || !$site instanceof Site) {
 			return $error ?? $this->noStore(['error' => 'Site required'], Response::HTTP_BAD_REQUEST);
@@ -504,7 +504,7 @@ final readonly class CommunicationsAdminController
 	#[IsGranted('ROLE_ADMIN')]
 	public function updateTransport(int $id, Request $request): JsonResponse
 	{
-		$this->sudoModeGuard->requireRecentAuthentication();
+		$this->sudoModeGuard->requireRecentAuthentication('mail:relays:write');
 		[$transport, $site, $isGlobalAdmin, $error] = $this->resolveAuthorizedTransport($id, $request);
 		if (null !== $error || !$transport instanceof EmailTransport || !$site instanceof Site) {
 			return $error ?? $this->noStore(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
@@ -578,7 +578,7 @@ final readonly class CommunicationsAdminController
 	#[IsGranted('ROLE_ADMIN')]
 	public function deleteTransport(int $id, Request $request): JsonResponse
 	{
-		$this->sudoModeGuard->requireRecentAuthentication();
+		$this->sudoModeGuard->requireRecentAuthentication('mail:relays:write');
 		[$transport, , , $error] = $this->resolveAuthorizedTransport($id, $request);
 		if (null !== $error || !$transport instanceof EmailTransport) {
 			return $error ?? $this->noStore(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
@@ -616,6 +616,128 @@ final readonly class CommunicationsAdminController
 		);
 
 		return $this->noStore(['ok' => true]);
+	}
+
+	#[Route('/transports/{id<\d+>}/default', name: 'api_admin_comm_transports_set_default', methods: ['PUT'])]
+	#[IsGranted('ROLE_ADMIN')]
+	public function setDefaultTransport(int $id, Request $request): JsonResponse
+	{
+		$this->sudoModeGuard->requireRecentAuthentication('mail:relays:write');
+		[$transport, , , $error] = $this->resolveAuthorizedTransport($id, $request);
+		if (null !== $error || !$transport instanceof EmailTransport) {
+			return $error ?? $this->noStore(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+		}
+
+		$targetSiteId = (int) $transport->getSiteId();
+		$all = $this->transportRepository->findBy(
+			['site' => $targetSiteId],
+			['priority' => 'ASC'],
+			null,
+			null,
+			['filterBySite' => false, 'filterByPublished' => false],
+		);
+		$minPriority = 10;
+		foreach ($all as $candidate) {
+			if ((int) $candidate->getId() === $id) {
+				continue;
+			}
+			$minPriority = min($minPriority, $candidate->getPriority());
+		}
+
+		$newPriority = $minPriority > 0 ? 0 : $minPriority - 10;
+		$transport->setPriority($newPriority);
+		$transport->setEnabled(true);
+		$this->entityManager->flush();
+		$this->transportRouter->reset();
+
+		$this->auditRecorder->record(
+			summary: sprintf('Set email transport #%d as default relay (priority %d).', $id, $newPriority),
+			action: 'comm_transport_changed',
+			objectType: 'EmailTransport',
+			objectId: $id,
+			siteId: $targetSiteId,
+		);
+
+		return $this->noStore(['ok' => true, 'id' => $id, 'priority' => $newPriority]);
+	}
+
+	#[Route('/backlog', name: 'api_admin_comm_backlog', methods: ['GET'])]
+	public function backlog(Request $request): JsonResponse
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request);
+		if (null !== $error || !$site instanceof Site) {
+			return $error ?? $this->noStore(['error' => 'Site required'], Response::HTTP_BAD_REQUEST);
+		}
+		$siteId = (int) $site->getId();
+		$limit = max(1, min(200, $request->query->getInt('limit', 50)));
+		$offset = max(0, $request->query->getInt('offset', 0));
+		$table = $this->tableNames->resolve('comm_messages');
+
+		$rows = $this->connection->fetchAllAssociative(
+			sprintf(
+				"SELECT id, sender_key, category, status, recipients_json, subject, transport_id, last_provider_key, attempt_count, error, created_at, last_attempt_at FROM %s WHERE site_id = :siteId AND status IN ('queued', 'retrying', 'failed') ORDER BY created_at DESC LIMIT %d OFFSET %d",
+				$table,
+				$limit,
+				$offset,
+			),
+			['siteId' => $siteId],
+		);
+		$total = (int) $this->connection->fetchOne(
+			sprintf("SELECT COUNT(*) FROM %s WHERE site_id = :siteId AND status IN ('queued', 'retrying', 'failed')", $table),
+			['siteId' => $siteId],
+		);
+
+		return $this->noStore([
+			'items' => $rows,
+			'total' => $total,
+			'limit' => $limit,
+			'offset' => $offset,
+		]);
+	}
+
+	#[Route('/deliveries/bulk-resend', name: 'api_admin_comm_deliveries_bulk_resend', methods: ['POST'])]
+	#[IsGranted('ROLE_ADMIN')]
+	public function bulkResend(Request $request): JsonResponse
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request);
+		if (null !== $error || !$site instanceof Site) {
+			return $error ?? $this->noStore(['error' => 'Site required'], Response::HTTP_BAD_REQUEST);
+		}
+		$user = $this->security->getUser();
+		if (!$user instanceof User) {
+			return $this->noStore(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+
+		$payload = $this->jsonPayload($request);
+		$rawIds = $payload['messageIds'] ?? [];
+		if (!is_array($rawIds) || [] === $rawIds) {
+			return $this->noStore(['error' => 'messageIds must be a non-empty array.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+		$ids = array_values(array_unique(array_filter(array_map(static fn (mixed $v): int => is_numeric($v) ? (int) $v : 0, $rawIds), static fn (int $v): bool => $v > 0)));
+		if (count($ids) > 50) {
+			return $this->noStore(['error' => 'Maximum 50 messages may be resent per bulk request.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+		}
+
+		$strategy = is_string($payload['strategy'] ?? null) ? $payload['strategy'] : 'default';
+		$transportId = isset($payload['transportId']) && is_numeric($payload['transportId']) ? (int) $payload['transportId'] : null;
+		$results = [];
+
+		foreach ($ids as $messageId) {
+			try {
+				$result = $this->emailResendService->resend(
+					messageId: $messageId,
+					siteId: (int) $site->getId(),
+					strategy: $strategy,
+					transportIdOverride: $transportId,
+					actorUserId: (int) $user->getId(),
+				);
+				$results[] = ['messageId' => $messageId, 'ok' => true, 'status' => $result['status'] ?? 'sent'];
+			} catch (\Throwable $e) {
+				$results[] = ['messageId' => $messageId, 'ok' => false, 'error' => $e->getMessage()];
+			}
+		}
+
+		return $this->noStore(['results' => $results, 'total' => count($results)]);
 	}
 
 	#[Route('/transports/{id<\d+>}/test', name: 'api_admin_comm_transports_test', methods: ['POST'])]

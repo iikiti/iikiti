@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Maintenance\Mode;
 
+use iikiti\CMS\Registry\SiteRegistry;
+use iikiti\CMS\Site\SiteStatus;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
@@ -17,6 +21,16 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 final readonly class MaintenanceModeSubscriber implements EventSubscriberInterface
 {
+	/** @var list<string> */
+	private const array DISABLED_BYPASS_PREFIXES = [
+		'/api/admin/',
+		'/_cp/',
+		'/api/auth/',
+		'/admin',
+		'/healthz',
+		'/readyz',
+	];
+
 	public function __construct(
 		private MaintenanceModeResolver $resolver,
 		private MaintenanceResponseFactory $responseFactory,
@@ -43,11 +57,33 @@ final readonly class MaintenanceModeSubscriber implements EventSubscriberInterfa
 		}
 
 		$request = $event->getRequest();
+		$path = $request->getPathInfo();
+		if (SiteRegistry::hasCurrent() && SiteStatus::Disabled === SiteRegistry::getCurrent()->getSiteStatus() && !$this->isDisabledBypassPath($path)) {
+			if (str_starts_with($path, '/api/') || 'json' === $request->getPreferredFormat()) {
+				$event->setResponse(new JsonResponse(['error' => 'Site is currently offline.'], Response::HTTP_SERVICE_UNAVAILABLE));
+			} else {
+				$event->setResponse(new Response('Site is currently offline.', Response::HTTP_SERVICE_UNAVAILABLE, ['Content-Type' => 'text/plain; charset=UTF-8']));
+			}
+
+			return;
+		}
+
 		$decision = $this->resolver->evaluate($request);
 		if (!$decision->blocked) {
 			return;
 		}
 
 		$event->setResponse($this->responseFactory->create($request, $decision));
+	}
+
+	private function isDisabledBypassPath(string $path): bool
+	{
+		foreach (self::DISABLED_BYPASS_PREFIXES as $prefix) {
+			if (str_starts_with($path, $prefix)) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 }

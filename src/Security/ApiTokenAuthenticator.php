@@ -7,10 +7,13 @@ namespace iikiti\CMS\Security;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Entity\Object\ApiToken;
 use iikiti\CMS\Entity\Object\DeliveryToken;
+use iikiti\CMS\Entity\Object\User;
+use iikiti\CMS\Entity\Security\ApiConnection;
 use iikiti\CMS\Registry\RouteContextClassifier;
 use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\CMS\Repository\Object\ApiTokenRepository;
 use iikiti\CMS\Repository\Object\DeliveryTokenRepository;
+use iikiti\CMS\Security\ApiConnection\ApiConnectionContext;
 use iikiti\CMS\Security\Impersonation\ImpersonationManager;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -49,7 +52,7 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 		if ($request->headers->has('X-AUTH-TOKEN')) {
 			return true;
 		}
-		if (null !== $this->extractBearerDeliveryToken($request)) {
+		if (null !== $this->extractBearerDeliveryToken($request) || null !== $this->extractBearerConnectionToken($request)) {
 			return true;
 		}
 
@@ -65,9 +68,17 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 			return $this->authenticateDeliveryToken($request, $bearerDelivery);
 		}
 
+		$bearerConnection = $this->extractBearerConnectionToken($request);
+		if (null !== $bearerConnection) {
+			return $this->authenticateApiConnection($request, $bearerConnection);
+		}
+
 		$apiToken = $request->headers->get('X-AUTH-TOKEN');
 		if (null === $apiToken) {
 			throw new CustomUserMessageAuthenticationException('No API token provided');
+		}
+		if (self::isConnectionTokenPrefix($apiToken)) {
+			return $this->authenticateApiConnection($request, $apiToken);
 		}
 		if (str_starts_with($apiToken, DeliveryToken::TOKEN_PREFIX)) {
 			return $this->authenticateDeliveryToken($request, $apiToken);
@@ -167,6 +178,64 @@ class ApiTokenAuthenticator extends AbstractAuthenticator
 		$token = trim(substr($auth, 7));
 
 		return str_starts_with($token, DeliveryToken::TOKEN_PREFIX) ? $token : null;
+	}
+
+	private function extractBearerConnectionToken(Request $request): ?string
+	{
+		$auth = $request->headers->get('Authorization');
+		if (!is_string($auth) || !str_starts_with($auth, 'Bearer ')) {
+			return null;
+		}
+		$token = trim(substr($auth, 7));
+
+		return self::isConnectionTokenPrefix($token) ? $token : null;
+	}
+
+	private static function isConnectionTokenPrefix(string $token): bool
+	{
+		return str_starts_with($token, ApiConnection::PREFIX_API) || str_starts_with($token, ApiConnection::PREFIX_MCP);
+	}
+
+	private function authenticateApiConnection(Request $request, string $rawToken): Passport
+	{
+		if (null === $this->entityManager) {
+			throw new CustomUserMessageAuthenticationException('API connection authentication is unavailable.');
+		}
+
+		$repo = $this->entityManager->getRepository(ApiConnection::class);
+		$connection = $repo->findOneBy(['tokenHash' => hash('sha256', $rawToken)]);
+		if (!$connection instanceof ApiConnection || !$connection->isActive()) {
+			throw new CustomUserMessageAuthenticationException('Invalid, expired, or revoked API connection token.');
+		}
+
+		$path = $request->getPathInfo();
+		$isMcp = '/api/mcp' === $path || str_starts_with($path, '/api/mcp/');
+		if (!$connection->isChannelAllowed($isMcp)) {
+			throw new CustomUserMessageAuthenticationException('This API connection is not permitted on this channel.');
+		}
+
+		if (!$connection->isIpAllowed($request->getClientIp())) {
+			throw new CustomUserMessageAuthenticationException('Client IP is not permitted for this API connection.');
+		}
+
+		if (SiteRegistry::isInitialized() && SiteRegistry::hasCurrent()) {
+			$siteId = (int) (SiteRegistry::getCurrent()->getId() ?? 0);
+			if ($siteId > 0 && !$connection->isSiteAllowed($siteId)) {
+				throw new CustomUserMessageAuthenticationException('This API connection is not authorized for the requested site.');
+			}
+		}
+
+		$owner = $this->entityManager->getRepository(User::class)->find($connection->getOwnerUserId());
+		if (!$owner instanceof User) {
+			throw new CustomUserMessageAuthenticationException('API connection owner account is unavailable.');
+		}
+
+		$connection->touchLastUsed();
+		$this->entityManager->flush();
+
+		$request->attributes->set(ApiConnectionContext::REQUEST_ATTRIBUTE, new ApiConnectionContext($connection));
+
+		return new SelfValidatingPassport(new UserBadge($owner->getUserIdentifier(), static fn (): User => $owner));
 	}
 
 	private function authenticateDeliveryToken(Request $request, string $rawToken): Passport

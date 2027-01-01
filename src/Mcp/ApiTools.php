@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Mcp;
 
+use iikiti\CMS\Security\ApiConnection\AbilityMatcher;
+use iikiti\CMS\Security\ApiConnection\ApiConnectionContext;
+use iikiti\CMS\Security\ApiConnection\RouteAbilityResolver;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\Content\TextContent;
 use Mcp\Schema\Result\CallToolResult;
 use Mcp\Schema\ToolAnnotations;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * The small, stable MCP surface. Application APIs are discovered and called
@@ -23,6 +27,9 @@ final class ApiTools
 		private readonly ?McpApiRateLimiter $rateLimiter = null,
 		#[Autowire('%mcp_api_max_page_size%')]
 		private readonly int $maxPageSize = 200,
+		private readonly ?RequestStack $requestStack = null,
+		private readonly ?RouteAbilityResolver $abilityResolver = null,
+		private readonly ?AbilityMatcher $abilityMatcher = null,
 	) {
 		if ($maxPageSize < 1 || $maxPageSize > 200) {
 			throw new \InvalidArgumentException('The MCP API page-size cap must be between 1 and 200.');
@@ -55,6 +62,17 @@ final class ApiTools
 		}
 
 		$items = $this->catalog->all();
+		$connectionCtx = $this->requestStack?->getCurrentRequest()?->attributes->get(ApiConnectionContext::REQUEST_ATTRIBUTE);
+		if ($connectionCtx instanceof ApiConnectionContext && null !== $this->abilityResolver && null !== $this->abilityMatcher) {
+			$items = array_values(array_filter(
+				$items,
+				function (McpApiEndpoint $endpoint) use ($connectionCtx): bool {
+					$required = $this->abilityResolver->resolveForEndpoint($endpoint->method, $endpoint->path, $endpoint->pluginSlug);
+
+					return null !== $required && $this->abilityMatcher->matches($connectionCtx->connection, $required, $endpoint->id);
+				},
+			));
+		}
 		if (null !== $namespace && '' !== trim($namespace)) {
 			$prefix = rtrim(trim($namespace), '.').'.';
 			$items = array_values(array_filter($items, static fn (McpApiEndpoint $endpoint): bool => str_starts_with($endpoint->id, $prefix)));
