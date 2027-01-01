@@ -35,6 +35,9 @@ DirectoryIndex index.php
     <If "%{REQUEST_URI} =~ m#^/build/(?:esm/)?(?:entrypoints|manifest|importmap)\.json$#">
         Header set Cache-Control "no-cache"
     </If>
+    <If "%{REQUEST_URI} == '/build/images/favicon.png'">
+        Header set Cache-Control "public, max-age=86400"
+    </If>
 </IfModule>
 
 # By default, Apache does not evaluate symbolic links if you did not enable this

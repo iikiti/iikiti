@@ -6,7 +6,7 @@ import { pluginRegistry, startPlugins } from './plugins.js';
 import { components } from './components/registry.js';
 import { applyStoredTheme, toggleTheme, resolveTheme, STORAGE_THEME_KEY } from './components/base.js';
 import { bars } from './chrome/bars.js';
-import { installTour } from './tour.js';
+import { installTourFacade } from './tourFacade.js';
 import { markReady, whenReady } from './ready.js';
 import { createFragmentsFacade } from './fragmentFacade.js';
 
@@ -71,8 +71,8 @@ if (!window.iikiti.analytics) {
 	};
 }
 
-// Tour/spotlight framework (registers built-in actions + window.iikiti.tour).
-installTour();
+// Tour/spotlight framework (lazy facade — loads tour.js only when a tour starts).
+installTourFacade();
 
 // Readiness: these base components are usable as soon as their module has
 // evaluated. Components that depend on DOM readiness are marked in domReady below.

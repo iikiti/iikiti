@@ -151,7 +151,7 @@ final class AsyncDatabaseConcurrencyIntegrationTest extends TestCase
 		$this->insertProperty($siteId, 'application', $applicationId);
 		$this->insertProperty($siteId, Site::DOMAIN_PROPERTY_KEY, $domain);
 		new ObjectPartitionManager($connection, new DatabaseTableNameResolver($connection, 'iikiti_iikiti'))->
-			ensurePartition($siteId, new \DateTimeImmutable());
+			ensurePartition($siteId, new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
 
 		$templateBlocks = [
 			'main' => [
@@ -287,7 +287,7 @@ final class AsyncDatabaseConcurrencyIntegrationTest extends TestCase
 	{
 		self::assertNotNull($this->connection);
 		$row = $this->connection->executeQuery(
-			'INSERT INTO iikiti_iikiti.object_lookup (created_date, creator_id, site_id, type) VALUES (NOW(), 0, :site_id, :type) RETURNING id',
+			"INSERT INTO iikiti_iikiti.object_lookup (created_date, creator_id, site_id, type) VALUES (NOW() AT TIME ZONE 'UTC', 0, :site_id, :type) RETURNING id",
 			['site_id' => $siteId, 'type' => $type],
 			['site_id' => ParameterType::INTEGER, 'type' => ParameterType::STRING],
 		)->fetchAssociative();

@@ -11,6 +11,7 @@ use iikiti\Extension\Telemetry\Repository\TelemetrySettingsRepository;
 use Psr\Cache\CacheItemPoolInterface;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -20,19 +21,57 @@ use Symfony\Contracts\Service\ResetInterface;
 final class TelemetrySettingsManager implements ResetInterface
 {
 	private const string CACHE_KEY = 'iikiti_telemetry.anon_report_enabled';
-	private const string QUERY_CACHE_KEY = 'iikiti_telemetry.query_telemetry_enabled';
+	public const string QUERY_CACHE_KEY = 'iikiti_telemetry.query_telemetry_enabled';
 
 	private ?bool $memoAnonEnabled = null;
 	private ?bool $memoQueryEnabled = null;
 
+	private ?TelemetrySettingsRepository $resolvedRepository = null;
+	private bool $repositoryResolved = false;
+
+	private ?EntityManagerInterface $resolvedEntityManager = null;
+	private bool $entityManagerResolved = false;
+
+	/**
+	 * @param TelemetrySettingsRepository|(\Closure(): TelemetrySettingsRepository)|null $repository
+	 * @param EntityManagerInterface|(\Closure(): EntityManagerInterface)|null           $entityManager
+	 */
 	public function __construct(
 		#[Autowire('%application_role%')]
 		private readonly string $applicationRole,
-		private readonly ?TelemetrySettingsRepository $repository = null,
-		private readonly ?EntityManagerInterface $entityManager = null,
+		#[AutowireServiceClosure(TelemetrySettingsRepository::class)]
+		private readonly TelemetrySettingsRepository|\Closure|null $repository = null,
+		#[AutowireServiceClosure(EntityManagerInterface::class)]
+		private readonly EntityManagerInterface|\Closure|null $entityManager = null,
 		#[Autowire(service: 'cache.database')]
 		private readonly ?CacheItemPoolInterface $cache = null,
 	) {
+	}
+
+	private function repository(): ?TelemetrySettingsRepository
+	{
+		if ($this->repositoryResolved) {
+			return $this->resolvedRepository;
+		}
+		$this->repositoryResolved = true;
+		if ($this->repository instanceof \Closure) {
+			return $this->resolvedRepository = ($this->repository)();
+		}
+
+		return $this->resolvedRepository = $this->repository;
+	}
+
+	private function entityManager(): ?EntityManagerInterface
+	{
+		if ($this->entityManagerResolved) {
+			return $this->resolvedEntityManager;
+		}
+		$this->entityManagerResolved = true;
+		if ($this->entityManager instanceof \Closure) {
+			return $this->resolvedEntityManager = ($this->entityManager)();
+		}
+
+		return $this->resolvedEntityManager = $this->entityManager;
 	}
 
 	public function isAnonymousReportEnabled(): bool
@@ -53,7 +92,7 @@ final class TelemetrySettingsManager implements ResetInterface
 		}
 
 		try {
-			$enabled = $this->repository->findGlobal()?->isAnonymousReportEnabled() ?? false;
+			$enabled = $this->repository()?->findGlobal()?->isAnonymousReportEnabled() ?? false;
 		} catch (\Throwable) {
 			return $this->memoAnonEnabled = false;
 		}
@@ -86,7 +125,7 @@ final class TelemetrySettingsManager implements ResetInterface
 		}
 
 		try {
-			$enabled = $this->repository->findGlobal()?->isQueryTelemetryEnabled() ?? false;
+			$enabled = $this->repository()?->findGlobal()?->isQueryTelemetryEnabled() ?? false;
 		} catch (\Throwable) {
 			return $this->memoQueryEnabled = false;
 		}
@@ -105,7 +144,7 @@ final class TelemetrySettingsManager implements ResetInterface
 	{
 		if ('consumer' !== $this->applicationRole && null !== $this->repository) {
 			try {
-				$existing = $this->repository->findGlobal();
+				$existing = $this->repository()?->findGlobal();
 				if (null !== $existing) {
 					return $existing;
 				}
@@ -124,11 +163,13 @@ final class TelemetrySettingsManager implements ResetInterface
 
 	public function getOrInitializeSettings(): TelemetrySettings
 	{
-		if ('consumer' === $this->applicationRole || null === $this->repository || null === $this->entityManager) {
+		$repository = $this->repository();
+		$entityManager = $this->entityManager();
+		if ('consumer' === $this->applicationRole || null === $repository || null === $entityManager) {
 			throw new \RuntimeException('TelemetrySettingsManager requires API database services.');
 		}
 
-		$settings = $this->repository->findGlobal();
+		$settings = $repository->findGlobal();
 		if (null !== $settings) {
 			return $settings;
 		}
@@ -143,8 +184,8 @@ final class TelemetrySettingsManager implements ResetInterface
 		$settings->setSiteId(0);
 		$settings->setCreatorId(0);
 
-		$this->entityManager->persist($settings);
-		$this->entityManager->flush();
+		$entityManager->persist($settings);
+		$entityManager->flush();
 
 		return $settings;
 	}
@@ -180,7 +221,7 @@ final class TelemetrySettingsManager implements ResetInterface
 			$settings->isQueryTelemetryEnabled(),
 			$reportCadence,
 		);
-		$this->entityManager?->flush();
+		$this->entityManager()?->flush();
 		$this->invalidateCache();
 
 		return $settings;
@@ -202,12 +243,13 @@ final class TelemetrySettingsManager implements ResetInterface
 
 	private function syncBatchSchedules(bool $anonEnabled, bool $queryEnabled, string $cadence): void
 	{
-		if (null === $this->entityManager) {
+		$entityManager = $this->entityManager();
+		if (null === $entityManager) {
 			return;
 		}
 
 		try {
-			$repo = $this->entityManager->getRepository(BatchSchedule::class);
+			$repo = $entityManager->getRepository(BatchSchedule::class);
 		} catch (\Throwable) {
 			return;
 		}
@@ -231,7 +273,7 @@ final class TelemetrySettingsManager implements ResetInterface
 			return;
 		}
 
-		$this->entityManager?->persist(new BatchSchedule($name, $providerKey, $cron, 'UTC', 'global', null, [], true, false, null));
+		$this->entityManager()?->persist(new BatchSchedule($name, $providerKey, $cron, 'UTC', 'global', null, [], true, false, null));
 	}
 
 	public function recordAttempt(\DateTimeImmutable $at, bool $succeeded): void
@@ -241,6 +283,6 @@ final class TelemetrySettingsManager implements ResetInterface
 		if ($succeeded) {
 			$settings->setLastReportSucceededAt($at);
 		}
-		$this->entityManager?->flush();
+		$this->entityManager()?->flush();
 	}
 }

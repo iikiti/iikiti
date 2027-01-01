@@ -91,6 +91,7 @@ final class SubscriptionDunningIntegrationTest extends KernelTestCase
 		$schedule = new DunningSchedule($siteId, 'Test Pause Schedule');
 		$schedule->setIsDefault(true)->
 			setGracePeriodHours(72)->
+			setSmartRetryEnabled(false)->
 			setExhaustionAction(DunningSchedule::EXHAUSTION_PAUSE)->
 			setHardDeclinePolicy(DunningSchedule::HARD_DECLINE_NORMAL);
 		$this->em->persist($schedule);

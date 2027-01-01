@@ -10,6 +10,7 @@ use iikiti\CMS\Plugin\PluginActivationChecker;
 use iikiti\Extension\Telemetry\Config\TelemetryConfig;
 use iikiti\Extension\Telemetry\Doctrine\QueryTelemetryRuntimeState;
 use iikiti\Extension\Telemetry\Rollup\TelemetrySettingsManager;
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -32,18 +33,29 @@ final class QueryTelemetryActivationListener
 	/** @var list<string>|null */
 	private ?array $cachedDiscriminators = null;
 
+	private ?TelemetrySettingsManager $resolvedSettingsManager = null;
+
+	private ?PluginActivationChecker $resolvedActivationChecker = null;
+	private bool $activationCheckerResolved = false;
+
 	/**
-	 * @param (\Closure(): EntityManagerInterface)|null $entityManagerProvider
+	 * @param TelemetrySettingsManager|(\Closure(): TelemetrySettingsManager)    $settingsManager
+	 * @param PluginActivationChecker|(\Closure(): PluginActivationChecker)|null $activationChecker
+	 * @param (\Closure(): EntityManagerInterface)|null                          $entityManagerProvider
 	 */
 	public function __construct(
 		#[Autowire('%application_role%')]
 		private readonly string $applicationRole,
 		private readonly QueryTelemetryRuntimeState $state,
 		private readonly TelemetryConfig $config,
-		private readonly TelemetrySettingsManager $settingsManager,
-		private readonly ?PluginActivationChecker $activationChecker = null,
+		#[AutowireServiceClosure(TelemetrySettingsManager::class)]
+		private readonly TelemetrySettingsManager|\Closure $settingsManager,
+		#[AutowireServiceClosure(PluginActivationChecker::class)]
+		private readonly PluginActivationChecker|\Closure|null $activationChecker = null,
 		#[AutowireServiceClosure(EntityManagerInterface::class)]
 		private readonly ?\Closure $entityManagerProvider = null,
+		#[Autowire(service: 'cache.database')]
+		private readonly ?CacheItemPoolInterface $cache = null,
 	) {
 	}
 
@@ -75,14 +87,31 @@ final class QueryTelemetryActivationListener
 			return;
 		}
 
+		// Short-circuit warm opted-out requests before instantiating PluginActivationChecker,
+		// TelemetrySettingsManager, or Doctrine ORM. On a cache miss, fall through to the
+		// fail-closed PluginActivationChecker -> TelemetrySettingsManager sequence below.
+		if (null !== $this->cache) {
+			try {
+				$item = $this->cache->getItem(TelemetrySettingsManager::QUERY_CACHE_KEY);
+				if ($item->isHit() && true !== $item->get()) {
+					$this->state->deactivate();
+
+					return;
+				}
+			} catch (\Throwable) {
+				// Fall through to fail-closed check below.
+			}
+		}
+
 		try {
-			if (null !== $this->activationChecker && !$this->activationChecker->isActiveForApplication(self::PLUGIN_SLUG)) {
+			$activationChecker = $this->activationChecker();
+			if (null !== $activationChecker && !$activationChecker->isActiveForApplication(self::PLUGIN_SLUG)) {
 				$this->state->deactivate();
 
 				return;
 			}
 
-			if (!$this->settingsManager->isQueryTelemetryEnabled()) {
+			if (!$this->settingsManager()->isQueryTelemetryEnabled()) {
 				$this->state->deactivate();
 
 				return;
@@ -98,6 +127,31 @@ final class QueryTelemetryActivationListener
 			$this->config->querySlowMs,
 			$this->resolveKnownDiscriminators(),
 		);
+	}
+
+	private function settingsManager(): TelemetrySettingsManager
+	{
+		if (null !== $this->resolvedSettingsManager) {
+			return $this->resolvedSettingsManager;
+		}
+		if ($this->settingsManager instanceof \Closure) {
+			return $this->resolvedSettingsManager = ($this->settingsManager)();
+		}
+
+		return $this->resolvedSettingsManager = $this->settingsManager;
+	}
+
+	private function activationChecker(): ?PluginActivationChecker
+	{
+		if ($this->activationCheckerResolved) {
+			return $this->resolvedActivationChecker;
+		}
+		$this->activationCheckerResolved = true;
+		if ($this->activationChecker instanceof \Closure) {
+			return $this->resolvedActivationChecker = ($this->activationChecker)();
+		}
+
+		return $this->resolvedActivationChecker = $this->activationChecker;
 	}
 
 	/** @return list<string> */

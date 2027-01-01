@@ -512,8 +512,14 @@ class Kernel extends BaseKernel implements CompilerPassInterface
 			if (!is_string($path) || !is_array($meta)) {
 				return false;
 			}
-			$resolved = realpath($path);
-			$real = false !== $resolved ? $resolved : $path;
+			if (is_link($path)) {
+				$resolved = realpath($path);
+				$real = false !== $resolved ? $resolved : $path;
+			} elseif (is_dir($path)) {
+				$real = $path;
+			} else {
+				return false;
+			}
 			if (($meta['real'] ?? null) !== $real) {
 				return false;
 			}

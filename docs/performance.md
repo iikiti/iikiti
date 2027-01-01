@@ -51,7 +51,7 @@ php bin/console iikiti:cache:warm --http-origin=https://your-site.example
 - `object_properties` carries composite indexes `idx_object_properties_object_name (object_id, name)` and `idx_object_properties_name_object (name, object_id)` (migration `Version20261206130000`).
 - `objects` uses LIST-per-site / RANGE-per-quarter partitioning. In local dev, `pg_stat_user_indexes` reported 588 total indexes across `objects*` partitions (508 with `idx_scan = 0` under light dev traffic). Keep the partition topology intact and only drop redundant subtype indexes via a reversible migration after auditing `pg_stat_user_indexes` under representative production traffic.
 
-## PHP-FPM / OPcache / Xdebug Recommendations (Host Config)
+## PHP-FPM / OPcache / Xdebug & Apache Recommendations (Host Config)
 
 The workspace contains >22,000 PHP files (`src/`, `plugins/`, `vendor/`, `var/cache/`). Recommended `php.ini` / PHP-FPM settings:
 
@@ -64,12 +64,15 @@ realpath_cache_size=8192K
 realpath_cache_ttl=600
 ; Production only:
 opcache.validate_timestamps=0
-
-; Disable always-on Xdebug in PHP-FPM (use trigger mode if needed):
-xdebug.mode=off
 ```
 
-In development, consider Monolog `rotating_file` to prevent `var/log/dev.log` from growing unbounded.
+In `php-fpm.d/www.conf`, size `pm.max_children >= 2 × expected concurrent page views` when running single-pool `PUBLIC_PAGE_RENDER_VIA_API=1` (e.g., `pm.max_children = 12` caps concurrency at 6 page views).
+
+Disable always-on Xdebug in PHP-FPM (`xdebug.mode=off`; use trigger mode if needed).
+
+**Apache modules required by `public/.htaccess`:** enable `mod_deflate`, `mod_brotli`, and `mod_headers` (plus `AllowOverride All` or `FileInfo` on `public/`) so Brotli/gzip compression and `Cache-Control: public, max-age=31536000, immutable` rules for content-hashed `/build/*` assets take effect. Un-hashed `/build/images/favicon.png` uses `Cache-Control: public, max-age=86400` (never `immutable`).
+
+In development, `config/packages/dev/monolog.yaml` uses `rotating_file` (`max_files: 7`, `level: info`) to prevent `var/log/dev.log` from growing unbounded.
 
 ## Local Dev Workflow (`composer dev:refresh`)
 
@@ -94,6 +97,12 @@ Local warm benchmark progression (`http://iikiti.localhost`, `warm_runs=5`, `dev
 - After OPcache tuning + Xdebug removed: `GET /` p50 **154.03 ms** (`wave1` 83.60 ms)
 - After Phase 1 (`iikiti_plugin_boot.php` restored, `ApplicationRegistry` `WeakMap` memoization, `ContentTypeDefinitionRepository` bootstrap cache) + fresh cache: `GET /` p50 **74.98 ms** (`wave1` 43.10 ms)
 - With `PUBLIC_PAGE_INLINE_MAIN=1`: `GET /` p50 **45.93 ms** (`wave1` 21.60 ms, −39% vs `0` and −75% vs initial baseline)
+- 2026-12-31 optimization pass (`warm_runs=10`, `dev`, `PUBLIC_PAGE_RENDER_VIA_API=1`):
+  - Before: `GET /` p50 **80.13 ms** (p95 **92.12 ms**, `init` 30.97 ms); no `Content-Encoding` / `Cache-Control`; `tailwind` 88.0 KB, `iikiti.js` 47.8 KB, `favicon.png` 100.5 KB.
+  - After (Apache `brotli`/`deflate`/`headers`, FPM tuning, dev Monolog rotation, dev Doctrine `cache.system` metadata/query cache, lazy `QueryTelemetryActivationListener`/`TelemetrySettingsManager`, `Kernel::matchesPluginBootFingerprint()` `is_link()` short-circuit, scoped Tailwind `source(none)`, lazy `tourFacade.js`, 48×48 `favicon.png`):
+    - `GET /` p50 **74.79 ms** (p95 **77.46 ms**, `init` **23.95 ms**); `/admin` **35.44 ms**; `/login` **36.78 ms**
+    - Wire transfer (Brotli): `GET /` **11.3 KB** (incl. dev WDT, down from 62.9 KB), `tailwind.*.css` **5.9 KB** (29 KB raw, down from 88.0 KB), `forma-2026.*.css` **2.1 KB**, `iikiti.*.js` **13.3 KB** (46 KB raw), `favicon.png` **2.5 KB** (down from 100.5 KB)
+  - For single-tier `APPLICATION_ROLE=api` deployments, set `PUBLIC_PAGE_RENDER_VIA_API=0` (the `config/services.yaml` default) to eliminate the loopback double-boot (`wave1` ~38–40 ms) and halve PHP-FPM worker usage. For decoupled concurrent Fiber rendering, run a dedicated `APPLICATION_ROLE=consumer` pool separate from the API pool (see `docs/fiber-request-composition.md`).
 
 ## Optional Shared-Page Edge Caching (`edge_cache`) Rollout Checklist
 

@@ -10,6 +10,10 @@ use Doctrine\DBAL\Driver\Result as DriverResult;
 use Doctrine\DBAL\Driver\Statement as DriverStatement;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\ClassMetadata;
+use iikiti\CMS\Plugin\PluginActivationChecker;
+use iikiti\CMS\Plugin\PluginManifest;
+use iikiti\CMS\Plugin\PluginRegistry;
+use iikiti\CMS\Registry\SiteRegistry;
 use iikiti\Extension\Telemetry\Config\TelemetryConfig;
 use iikiti\Extension\Telemetry\Doctrine\QueryTelemetryMiddleware;
 use iikiti\Extension\Telemetry\Doctrine\QueryTelemetryRuntimeState;
@@ -106,5 +110,107 @@ final class QueryTelemetryMiddlewareAndListenerTest extends TestCase
 		self::assertTrue($state->isActive());
 		self::assertTrue($emCalled);
 		self::assertSame(['page', 'user'], $state->getKnownDiscriminators());
+	}
+
+	public function testWarmDisabledCacheShortCircuitsWithoutInstantiatingLazyServices(): void
+	{
+		$state = new QueryTelemetryRuntimeState();
+		$config = new TelemetryConfig(querySampleRate: 0.25, querySlowMs: 40);
+
+		$cache = new ArrayAdapter();
+		$item = $cache->getItem(TelemetrySettingsManager::QUERY_CACHE_KEY);
+		$item->set(false);
+		$cache->save($item);
+
+		$settingsCalled = false;
+		$checkerCalled = false;
+		$emCalled = false;
+
+		$listener = new QueryTelemetryActivationListener(
+			'api',
+			$state,
+			$config,
+			static function () use (&$settingsCalled, $cache): TelemetrySettingsManager {
+				$settingsCalled = true;
+
+				return new TelemetrySettingsManager('api', null, null, $cache);
+			},
+			static function () use (&$checkerCalled): PluginActivationChecker {
+				$checkerCalled = true;
+
+				throw new \RuntimeException('PluginActivationChecker should not be instantiated on warm opt-out.');
+			},
+			static function () use (&$emCalled): EntityManagerInterface {
+				$emCalled = true;
+
+				throw new \RuntimeException('EntityManager should not be instantiated on warm opt-out.');
+			},
+			$cache,
+		);
+
+		$listener->onConsoleCommand(new ConsoleCommandEvent(new Command('test'), new ArrayInput([]), new NullOutput()));
+
+		self::assertFalse($state->isActive());
+		self::assertFalse($settingsCalled);
+		self::assertFalse($checkerCalled);
+		self::assertFalse($emCalled);
+	}
+
+	public function testCacheMissChecksPluginActivationBeforeSettingsAndEntityManager(): void
+	{
+		$state = new QueryTelemetryRuntimeState();
+		$config = new TelemetryConfig(querySampleRate: 0.25, querySlowMs: 40);
+		$cache = new ArrayAdapter();
+
+		$settingsCalled = false;
+		$checkerCalled = false;
+		$emCalled = false;
+
+		$registry = new PluginRegistry([
+			'iikiti-telemetry' => [
+				'manifest' => PluginManifest::fromArray([
+					'slug' => 'iikiti-telemetry',
+					'name' => 'iikiti Telemetry',
+					'version' => '1.0.0',
+					'iikiti_version' => '>=1.0.0',
+					'namespace' => 'iikiti\\Extension\\Telemetry',
+					'bundle_class' => 'iikiti\\Extension\\Telemetry\\TelemetryBundle',
+					'activation_mode' => PluginManifest::ACTIVATION_OPT_IN,
+					'scope' => PluginManifest::SCOPE_APPLICATION,
+					'primary_category' => 'telemetry',
+				]),
+				'path' => __DIR__,
+			],
+		]);
+		$checker = new PluginActivationChecker($registry, self::createStub(SiteRegistry::class));
+
+		$listener = new QueryTelemetryActivationListener(
+			'api',
+			$state,
+			$config,
+			static function () use (&$settingsCalled, $cache): TelemetrySettingsManager {
+				$settingsCalled = true;
+
+				return new TelemetrySettingsManager('api', null, null, $cache);
+			},
+			static function () use (&$checkerCalled, $checker): PluginActivationChecker {
+				$checkerCalled = true;
+
+				return $checker;
+			},
+			static function () use (&$emCalled): EntityManagerInterface {
+				$emCalled = true;
+
+				throw new \RuntimeException('EntityManager should not be instantiated when plugin is inactive.');
+			},
+			$cache,
+		);
+
+		$listener->onConsoleCommand(new ConsoleCommandEvent(new Command('test'), new ArrayInput([]), new NullOutput()));
+
+		self::assertFalse($state->isActive());
+		self::assertTrue($checkerCalled);
+		self::assertFalse($settingsCalled);
+		self::assertFalse($emCalled);
 	}
 }

@@ -1,5 +1,14 @@
-@import "tailwindcss";
-@source "../../plugins/*/assets/svelte/**/*.{svelte,ts,js}";
+@import "tailwindcss" source(none);
+@source "../../templates/base/**/*.twig";
+@source "../../templates/blocks/**/*.twig";
+@source "../../templates/bundles/**/*.twig";
+@source "../../templates/maintenance/**/*.twig";
+@source "../js/iikiti/**/*.{js,ts}";
+@source "../../plugins/*/templates/**/*.twig";
+@source "../../plugins/*/assets/site/**/*.{js,ts,svelte}";
+@source "../../plugins/consent-management/assets/svelte/**/*.{svelte,ts,js}";
+@source "../../plugins/consent-management/assets/consent-banner.js";
+@source "../../plugins/forma-2026/assets/**/*.{css,js,ts}";
 @import "./app-dark.css";
 @import "./ui.css";
 
