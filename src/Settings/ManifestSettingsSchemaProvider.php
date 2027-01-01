@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace iikiti\CMS\Settings;
 
 use iikiti\CMS\Plugin\PluginManager;
+use iikiti\CMS\Settings\Schema\RuntimeVisibility;
 use iikiti\CMS\Settings\Schema\SettingsField;
 use iikiti\CMS\Settings\Schema\SettingsSchema;
 use iikiti\CMS\Settings\Schema\SettingsSchemaProviderInterface;
@@ -92,6 +93,7 @@ final readonly class ManifestSettingsSchemaProvider implements SettingsSchemaPro
 				description: is_string($cfg['description'] ?? null) ? $cfg['description'] : null,
 				requiredRoles: is_array($cfg['requiredRoles'] ?? null) ? array_values(array_filter($cfg['requiredRoles'], 'is_string')) : ['ROLE_SITE_MANAGER', 'ROLE_ADMIN', 'ROLE_SYSTEM'],
 				sections: $sections,
+				runtimeVisibility: RuntimeVisibility::tryFromNullable(is_string($cfg['runtime_visibility'] ?? null) ? $cfg['runtime_visibility'] : null) ?? RuntimeVisibility::None,
 			);
 		}
 

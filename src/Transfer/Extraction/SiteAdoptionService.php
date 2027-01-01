@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Transfer\Extraction;
 
+use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Entity\Object\Site;
 
 /**
  * Verifies, opens, and validates a signed site extraction bundle against target
@@ -109,6 +111,69 @@ final class SiteAdoptionService
 			'globalDependencyCount' => count($globalDeps),
 			'usersRequiringMfaReenrollment' => $mfaUsers,
 			'payload' => $payload,
+		];
+	}
+
+	/**
+	 * Validates and materializes the extracted Site record (preserving its
+	 * cross-environment UUID) into the target installation's database.
+	 *
+	 * @param list<string> $installedPlugins
+	 * @param list<string> $skipPlugins
+	 *
+	 * @return array{siteId: int, siteUuid: string, recordCount: int, usersRequiringMfaReenrollment: list<string>}
+	 */
+	public function adoptAndMaterialize(
+		EntityManagerInterface $entityManager,
+		string $bundlePath,
+		string $sourceSigningPublicKey,
+		string $recipientPublicKey,
+		#[\SensitiveParameter]
+		string $recipientPrivateKey,
+		int $existingSiteCount,
+		int $existingContentCount,
+		array $installedPlugins,
+		array $skipPlugins = [],
+		string $targetSchemaVersion = '',
+	): array {
+		$validated = $this->openAndValidate(
+			$bundlePath,
+			$sourceSigningPublicKey,
+			$recipientPublicKey,
+			$recipientPrivateKey,
+			$existingSiteCount,
+			$existingContentCount,
+			$installedPlugins,
+			$skipPlugins,
+			$targetSchemaVersion,
+		);
+
+		$siteData = is_array($validated['payload']['site'] ?? null) ? $validated['payload']['site'] : [];
+		$siteUuid = $validated['siteUuid'];
+
+		$siteId = $entityManager->wrapInTransaction(static function () use ($entityManager, $siteData, $siteUuid): int {
+			$site = new Site();
+			if ('unknown' !== $siteUuid && '' !== $siteUuid) {
+				$site->assignUuid($siteUuid);
+			}
+			$site->setDeploymentMode(Site::DEPLOYMENT_MODE_LOCAL);
+			if (is_string($siteData['domain'] ?? null) && '' !== $siteData['domain']) {
+				$site->setProperty(Site::DOMAIN_PROPERTY_KEY, $siteData['domain']);
+			}
+			if (is_string($siteData['name'] ?? null) && '' !== $siteData['name']) {
+				$site->setProperty('name', $siteData['name']);
+			}
+			$entityManager->persist($site);
+			$entityManager->flush();
+
+			return (int) ($site->getId() ?? 0);
+		});
+
+		return [
+			'siteId' => $siteId,
+			'siteUuid' => $siteUuid,
+			'recordCount' => $validated['recordCount'],
+			'usersRequiringMfaReenrollment' => $validated['usersRequiringMfaReenrollment'],
 		];
 	}
 }

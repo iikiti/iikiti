@@ -27,6 +27,33 @@ class Site extends DbObject
 
 	public const SITE_SPECIFIC = false;
 	public const DOMAIN_PROPERTY_KEY = 'domain';
+	public const DEPLOYMENT_MODE_LOCAL = 'local';
+	public const DEPLOYMENT_MODE_REMOTE_RUNTIME = 'remote_runtime';
+
+	#[ORM\Column(name: 'site_deployment_mode', type: 'string', length: 32, nullable: true)]
+	private ?string $deploymentMode = null;
+
+	public function getDeploymentMode(): string
+	{
+		return null !== $this->deploymentMode && '' !== $this->deploymentMode ?
+			$this->deploymentMode :
+			self::DEPLOYMENT_MODE_LOCAL;
+	}
+
+	public function setDeploymentMode(string $deploymentMode): static
+	{
+		if (!in_array($deploymentMode, [self::DEPLOYMENT_MODE_LOCAL, self::DEPLOYMENT_MODE_REMOTE_RUNTIME], true)) {
+			throw new \InvalidArgumentException(sprintf('Invalid site deployment mode "%s".', $deploymentMode));
+		}
+		$this->deploymentMode = $deploymentMode;
+
+		return $this;
+	}
+
+	public function isRemoteRuntime(): bool
+	{
+		return self::DEPLOYMENT_MODE_REMOTE_RUNTIME === $this->getDeploymentMode();
+	}
 
 	/**
 	 * Returns stored active plugin slugs merged with core defaults.

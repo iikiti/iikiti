@@ -1,6 +1,16 @@
 parameters:
     application_role_default: api
     application_role: '%env(default:application_role_default:APPLICATION_ROLE)%'
+    control_plane_site_uuid_default: ''
+    control_plane_site_uuid: '%env(default:control_plane_site_uuid_default:CONTROL_PLANE_SITE_UUID)%'
+    control_plane_signing_keyring_default: '{}'
+    control_plane_signing_keyring: '%env(json:default:control_plane_signing_keyring_default:CONTROL_PLANE_SIGNING_KEYRING)%'
+    control_plane_signing_active_key_id_default: ''
+    control_plane_signing_active_key_id: '%env(default:control_plane_signing_active_key_id_default:CONTROL_PLANE_SIGNING_ACTIVE_KEY_ID)%'
+    control_plane_allowed_runtime_hosts_default: ''
+    control_plane_allowed_runtime_hosts: '%env(csv:default:control_plane_allowed_runtime_hosts_default:CONTROL_PLANE_ALLOWED_RUNTIME_HOSTS)%'
+    control_plane_allow_private_network_default: false
+    control_plane_allow_private_network: '%env(bool:default:control_plane_allow_private_network_default:CONTROL_PLANE_ALLOW_PRIVATE_NETWORK)%'
     public_page_render_via_api_default: false
     public_page_render_via_api: '%env(bool:default:public_page_render_via_api_default:PUBLIC_PAGE_RENDER_VIA_API)%'
     public_page_inline_main_default: true

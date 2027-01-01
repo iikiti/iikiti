@@ -293,6 +293,68 @@ final class CoreTableProvider implements TableProviderInterface
 
 			// Transfer & GitOps
 			new TableDefinition(name: 'config_sync_state', label: 'Config Sync State', exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
+
+			// Distributed Control Plane & Remote Site Runtimes
+			new TableDefinition(name: 'cp_site_runtimes', label: 'Control Plane Site Runtimes', exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id'),
+			new TableDefinition(
+				name: 'cp_enrollment_tokens',
+				label: 'Control Plane Enrollment Tokens',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				siteColumn: 'site_id',
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'site_id', type: 'bigint'),
+					new TableColumnDefinition(name: 'token_hash', type: 'string', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'cp_runtime_commands',
+				label: 'Control Plane Runtime Commands',
+				primaryKeyColumns: ['id'],
+				autoIncrementPrimaryKey: false,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'payload_json', type: 'json', sensitive: true),
+				],
+			),
+			new TableDefinition(name: 'cp_site_plugin_policies', label: 'Control Plane Site Plugin Policies', exportPolicy: TableExportPolicy::EXCLUDED, siteColumn: 'site_id'),
+			new TableDefinition(
+				name: 'cp_sso_handoff_codes',
+				label: 'Control Plane SSO Handoff Codes',
+				primaryKeyColumns: ['code_hash'],
+				autoIncrementPrimaryKey: false,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'code_hash', type: 'string', sensitive: true),
+					new TableColumnDefinition(name: 'state_hash', type: 'string', sensitive: true),
+					new TableColumnDefinition(name: 'user_email', type: 'string', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'runtime_control_plane_link',
+				label: 'Runtime Control Plane Link',
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'runtime_private_keys_sealed', type: 'text', sensitive: true),
+				],
+			),
+			new TableDefinition(
+				name: 'runtime_projected_settings',
+				label: 'Runtime Projected Settings',
+				primaryKeyColumns: ['namespace'],
+				autoIncrementPrimaryKey: false,
+				exportPolicy: TableExportPolicy::EXCLUDED,
+				auditPolicy: TableAuditPolicy::DISABLED,
+				columns: [
+					new TableColumnDefinition(name: 'sealed_secrets_json', type: 'json', sensitive: true),
+				],
+			),
+			new TableDefinition(name: 'runtime_command_receipts', label: 'Runtime Command Receipts', primaryKeyColumns: ['command_id'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'runtime_request_nonces', label: 'Runtime Request Nonces', primaryKeyColumns: ['nonce_hash'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
+			new TableDefinition(name: 'runtime_sso_nonces', label: 'Runtime SSO Nonces', primaryKeyColumns: ['jti_hash'], autoIncrementPrimaryKey: false, exportPolicy: TableExportPolicy::EXCLUDED, auditPolicy: TableAuditPolicy::DISABLED),
 		];
 	}
 }

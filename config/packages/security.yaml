@@ -16,6 +16,12 @@ security:
         dev:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
             security: false
+        control_plane_m2m:
+            pattern: ^/_cp/(?:runtime|control-plane)/(?!sso/authorize|enroll$)
+            stateless: true
+            custom_authenticators:
+                - iikiti\CMS\ControlPlane\Security\ControlPlaneRequestAuthenticator
+            access_denied_handler: iikiti\CMS\Security\AccessHandler
         api:
             pattern: ^/api
             stateless: true
@@ -85,6 +91,10 @@ security:
     # Note: Only the *first* access control that matches will be used
     access_control:
         - { path: ^/(healthz|readyz)$, roles: PUBLIC_ACCESS }
+        - { path: ^/_cp/sso/(start|redeem)$, roles: PUBLIC_ACCESS }
+        - { path: ^/_cp/control-plane/enroll$, roles: PUBLIC_ACCESS }
+        - { path: ^/_cp/control-plane/sso/authorize$, roles: IS_AUTHENTICATED_FULLY }
+        - { path: ^/_cp/(runtime|control-plane)/, roles: ROLE_CONTROL_PLANE_M2M }
         - { path: ^/api/auth/login$, roles: PUBLIC_ACCESS }
         - { path: ^/api/auth/logout$, roles: PUBLIC_ACCESS }
         - { path: ^/api/auth/mfa/, roles: PUBLIC_ACCESS }

@@ -180,9 +180,17 @@ final class RouteContextClassifier
 		bool $publicPageRenderViaApi,
 	): bool {
 		return (null !== $route && in_array($route, $this->siteIndependentRoutes, true)) ||
+			$this->matchesControlPlaneRoutePath($path) ||
 			$this->matchesApplicationAdminSettingsPath($path) ||
 			('consumer' === $applicationRole && $this->matchesConsumerProxyRoute($route)) ||
 			($publicPageRenderViaApi && in_array($route, ['home', 'page'], true));
+	}
+
+	public function matchesControlPlaneRoutePath(string $path): bool
+	{
+		return str_starts_with($path, '/_cp/runtime/') ||
+			str_starts_with($path, '/_cp/control-plane/') ||
+			str_starts_with($path, '/_cp/sso/');
 	}
 
 	public function matchesSiteAccessCheckExempt(

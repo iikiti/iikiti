@@ -6,6 +6,7 @@ namespace iikiti\CMS\Security;
 
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\ControlPlane\Auth\ControlPlaneSessionRevocationDispatcher;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Event\UserDeactivatedEvent;
@@ -26,6 +27,7 @@ class UserDeactivationService
 		private readonly ApiTokenManager $apiTokenManager,
 		private readonly AuditRecorder $auditRecorder,
 		private readonly EventDispatcherInterface $eventDispatcher,
+		private readonly ?ControlPlaneSessionRevocationDispatcher $runtimeRevocationDispatcher = null,
 	) {
 	}
 
@@ -66,6 +68,8 @@ class UserDeactivationService
 			$this->entityManager->wrapInTransaction($work);
 			$this->eventDispatcher->dispatch(new UserDeactivatedEvent($user, $source, $siteIdForAudit));
 		}
+
+		$this->runtimeRevocationDispatcher?->dispatchForUser($user, $source);
 
 		$this->auditRecorder->record(
 			summary: sprintf('Deactivated user "%s" (source: %s)', (string) $user->getUsername(), $source),

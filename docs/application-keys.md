@@ -113,6 +113,15 @@ rotation via a comma-separated list (first signs, all verify) and falls back to
 keeping the prior secret in the list immediately invalidates outstanding preview
 links. See [`editorial-workflows-and-previews.md`](editorial-workflows-and-previews.md).
 
+### `INSTANCE_SIGNING_KEY` / `CONTROL_PLANE_SIGNING_KEYRING`
+
+`CONTROL_PLANE_SIGNING_KEYRING` (JSON map of `kid` -> base64-encoded 64-byte
+Ed25519 secret key) and `CONTROL_PLANE_SIGNING_ACTIVE_KEY_ID` sign Control Plane
+to Remote Site Runtime M2M envelopes (`iikiti-cp-envelope-v1:`) and Federated
+Admin SSO identity assertions (`iikiti-cp-sso-v1:`). Strictly separate from
+`BACKUP_SIGNING_KEY` and `INSTANCE_SIGNING_KEY`. See
+[`distributed-site-runtimes.md`](distributed-site-runtimes.md).
+
 ### `MESSENGER_SIGNING_SECRET`
 
 `MESSENGER_SIGNING_SECRET` signs queued Symfony Messenger envelopes across the

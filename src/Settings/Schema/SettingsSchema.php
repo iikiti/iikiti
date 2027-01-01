@@ -23,6 +23,7 @@ final readonly class SettingsSchema
 		public array $sections = [],
 		public ?string $storageAdapterKey = null,
 		public ?string $configKey = null,
+		public RuntimeVisibility $runtimeVisibility = RuntimeVisibility::None,
 	) {
 	}
 
@@ -74,6 +75,7 @@ final readonly class SettingsSchema
 			'requiredRoles' => $this->requiredRoles,
 			'sections' => array_map(static fn (SettingsSection $s): array => $s->toArray(), $sections),
 			'fields' => array_map(static fn (SettingsField $f): array => $f->toArray(), $fields),
+			'runtimeVisibility' => $this->runtimeVisibility->value,
 		];
 	}
 }

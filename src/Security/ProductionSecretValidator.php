@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace iikiti\CMS\Security;
 
+use iikiti\CMS\ControlPlane\Storage\SiteRuntimeStorageGuard;
+use iikiti\CMS\Runtime\RuntimeModeContext;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -11,11 +13,13 @@ use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * Fails closed in production when internal worker trigger tokens are empty or
- * reuse APP_SECRET instead of independent random secrets.
+ * reuse APP_SECRET instead of independent random secrets, or when Control Plane
+ * / Site Runtime required configuration is missing.
  */
 final readonly class ProductionSecretValidator implements EventSubscriberInterface
 {
 	private const int MIN_TRIGGER_TOKEN_LENGTH = 32;
+	private const string UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 
 	/** @var list<string> */
 	private const array WEAK_PLACEHOLDERS = [
@@ -23,6 +27,10 @@ final readonly class ProductionSecretValidator implements EventSubscriberInterfa
 		'12345678901234567890123456789012', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
 	];
 
+	/**
+	 * @param array<string, mixed> $controlPlaneSigningKeyring
+	 * @param array<string, mixed> $secretsKeyring
+	 */
 	public function __construct(
 		#[Autowire('%kernel.environment%')]
 		private string $environment,
@@ -38,6 +46,16 @@ final readonly class ProductionSecretValidator implements EventSubscriberInterfa
 		private string $backgroundQueueTriggerToken,
 		#[Autowire('%env(default::string:CORS_ALLOW_ORIGIN)%')]
 		private ?string $corsAllowOrigin = null,
+		private ?RuntimeModeContext $runtimeMode = null,
+		#[Autowire('%control_plane_signing_keyring%')]
+		private array $controlPlaneSigningKeyring = [],
+		#[Autowire('%control_plane_signing_active_key_id%')]
+		private string $controlPlaneSigningActiveKeyId = '',
+		#[Autowire('%secrets_keyring%')]
+		private array $secretsKeyring = [],
+		#[Autowire('%secrets_active_key_id%')]
+		private string $secretsActiveKeyId = '',
+		private ?SiteRuntimeStorageGuard $storageGuard = null,
 	) {
 	}
 
@@ -91,6 +109,51 @@ final readonly class ProductionSecretValidator implements EventSubscriberInterfa
 				!str_ends_with($cors, '$')
 			) {
 				throw new \RuntimeException('Production security configuration error: CORS_ALLOW_ORIGIN must be an anchored, non-wildcard origin regex.');
+			}
+		}
+
+		$this->validateRuntimeMode();
+	}
+
+	private function validateRuntimeMode(): void
+	{
+		if (null === $this->runtimeMode) {
+			return;
+		}
+
+		if ($this->runtimeMode->isControlPlane()) {
+			$activeKeyId = trim($this->controlPlaneSigningActiveKeyId);
+			$activeKey = '' !== $activeKeyId ? ($this->controlPlaneSigningKeyring[$activeKeyId] ?? null) : null;
+			$decodedKey = is_string($activeKey) ? base64_decode(trim($activeKey), true) : false;
+			if (
+				[] === $this->controlPlaneSigningKeyring ||
+				false === $decodedKey ||
+				SODIUM_CRYPTO_SIGN_SECRETKEYBYTES !== strlen($decodedKey)
+			) {
+				throw new \RuntimeException('Production security configuration error: CONTROL_PLANE_SIGNING_KEYRING must contain a valid base64-encoded 64-byte Ed25519 secret key for CONTROL_PLANE_SIGNING_ACTIVE_KEY_ID when APPLICATION_ROLE=control_plane.');
+			}
+			sodium_memzero($decodedKey);
+			if ([] === $this->runtimeMode->getAllowedRuntimeHosts()) {
+				throw new \RuntimeException('Production security configuration error: CONTROL_PLANE_ALLOWED_RUNTIME_HOSTS must be configured when APPLICATION_ROLE=control_plane.');
+			}
+		}
+
+		if ($this->runtimeMode->isSiteRuntime()) {
+			$boundSiteUuid = $this->runtimeMode->getBoundSiteUuid();
+			if (null === $boundSiteUuid || 1 !== preg_match(self::UUID_PATTERN, $boundSiteUuid)) {
+				throw new \RuntimeException('Production security configuration error: CONTROL_PLANE_SITE_UUID must be a valid UUID when APPLICATION_ROLE=site_runtime.');
+			}
+			$secretsActiveId = trim($this->secretsActiveKeyId);
+			if ([] === $this->secretsKeyring || '' === $secretsActiveId || !isset($this->secretsKeyring[$secretsActiveId])) {
+				throw new \RuntimeException('Production security configuration error: SECRETS_KEYRING and SECRETS_ACTIVE_KEY_ID must be configured when APPLICATION_ROLE=site_runtime.');
+			}
+			if (null !== $this->storageGuard) {
+				$storageCheck = $this->storageGuard->check();
+				foreach ($storageCheck['warnings'] as $warning) {
+					if (str_contains($warning, 'public/')) {
+						throw new \RuntimeException('Production security configuration error: '.$warning);
+					}
+				}
 			}
 		}
 	}

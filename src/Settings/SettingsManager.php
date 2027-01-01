@@ -8,6 +8,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
 use iikiti\CMS\Content\Revision\CanonicalJson;
+use iikiti\CMS\ControlPlane\Settings\ControlPlaneSettingsSyncDispatcher;
+use iikiti\CMS\ControlPlane\Settings\ProjectedSettingsStorageAdapter;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\Application;
 use iikiti\CMS\Entity\Object\Site;
@@ -18,6 +20,7 @@ use iikiti\CMS\Repository\Object\ApplicationRepository;
 use iikiti\CMS\Repository\Object\SiteRepository;
 use iikiti\CMS\Repository\SettingsRevisionRepository;
 use iikiti\CMS\Repository\SettingsStateMetaRepository;
+use iikiti\CMS\Runtime\RuntimeModeContext;
 use iikiti\CMS\Settings\Schema\SettingsPostSaveHookInterface;
 use iikiti\CMS\Settings\Schema\SettingsSchema;
 use iikiti\CMS\Settings\Schema\SettingsScope;
@@ -66,6 +69,9 @@ final readonly class SettingsManager
 		private iterable $postSaveHooks = [],
 		#[Autowire('%content_revisions_autosave_window%')]
 		private int $autosaveWindowSeconds = 600,
+		private ?RuntimeModeContext $runtimeMode = null,
+		private ?ProjectedSettingsStorageAdapter $projectedAdapter = null,
+		private ?ControlPlaneSettingsSyncDispatcher $settingsSyncDispatcher = null,
 	) {
 	}
 
@@ -79,7 +85,7 @@ final readonly class SettingsManager
 			return null;
 		}
 
-		$adapter = $this->resolveAdapter($schema);
+		$adapter = $this->resolveAdapter($schema, $scope);
 		$raw = $adapter->read($schema, $scope, $targetId);
 		$merged = array_merge($schema->defaults(), $raw);
 		$masked = $this->secretFilter->redactForSnapshot($schema, $merged);
@@ -134,9 +140,13 @@ final readonly class SettingsManager
 			return ['ok' => false, 'status' => Response::HTTP_NOT_FOUND, 'body' => ['error' => 'Settings namespace not found.']];
 		}
 
+		if (SettingsScope::Application === $scope && true === $this->runtimeMode?->isSiteRuntime()) {
+			return ['ok' => false, 'status' => Response::HTTP_FORBIDDEN, 'body' => ['error' => 'Application settings are read-only on a Site Runtime.']];
+		}
+
 		$siteId = $this->resolveSiteId($scope, $targetId);
 		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
-		$adapter = $this->resolveAdapter($schema);
+		$adapter = $this->resolveAdapter($schema, $scope);
 
 		/** @var array{ok:bool, status:int, body:array<string,mixed>, etag?:string} $result */
 		$result = $this->entityManager->wrapInTransaction(function () use (
@@ -286,6 +296,10 @@ final readonly class SettingsManager
 			];
 		});
 
+		if ($result['ok']) {
+			$this->settingsSyncDispatcher?->onSettingsCommitted($scope, $targetId, $namespace);
+		}
+
 		return $result;
 	}
 
@@ -310,9 +324,12 @@ final readonly class SettingsManager
 		if (null === $parsed) {
 			return ['ok' => false, 'status' => Response::HTTP_BAD_REQUEST, 'body' => ['error' => 'Invalid editing mode.']];
 		}
+		if (SettingsScope::Application === $scope && true === $this->runtimeMode?->isSiteRuntime()) {
+			return ['ok' => false, 'status' => Response::HTTP_FORBIDDEN, 'body' => ['error' => 'Application settings are read-only on a Site Runtime.']];
+		}
 
 		$siteId = $this->resolveSiteId($scope, $targetId);
-		$adapter = $this->resolveAdapter($schema);
+		$adapter = $this->resolveAdapter($schema, $scope);
 
 		/** @var array{ok:bool, status:int, body:array<string,mixed>, etag?:string} $result */
 		$result = $this->entityManager->wrapInTransaction(function () use (
@@ -394,8 +411,11 @@ final readonly class SettingsManager
 		if (null === $schema || !$schema->supportsScope($scope)) {
 			return ['ok' => false, 'status' => Response::HTTP_NOT_FOUND, 'body' => ['error' => 'Settings namespace not found.']];
 		}
+		if (SettingsScope::Application === $scope && true === $this->runtimeMode?->isSiteRuntime()) {
+			return ['ok' => false, 'status' => Response::HTTP_FORBIDDEN, 'body' => ['error' => 'Application settings are read-only on a Site Runtime.']];
+		}
 		$siteId = $this->resolveSiteId($scope, $targetId);
-		$adapter = $this->resolveAdapter($schema);
+		$adapter = $this->resolveAdapter($schema, $scope);
 		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 
 		$result = $this->entityManager->wrapInTransaction(function () use ($schema, $scope, $targetId, $namespace, $siteId, $actor, $note, $adapter, $now): array {
@@ -443,8 +463,12 @@ final readonly class SettingsManager
 			return ['ok' => false, 'status' => Response::HTTP_NOT_FOUND, 'body' => ['error' => 'Settings namespace not found.']];
 		}
 
+		if (SettingsScope::Application === $scope && true === $this->runtimeMode?->isSiteRuntime()) {
+			return ['ok' => false, 'status' => Response::HTTP_FORBIDDEN, 'body' => ['error' => 'Application settings are read-only on a Site Runtime.']];
+		}
+
 		$siteId = $this->resolveSiteId($scope, $targetId);
-		$adapter = $this->resolveAdapter($schema);
+		$adapter = $this->resolveAdapter($schema, $scope);
 		$now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 
 		/** @var array{ok:bool, status:int, body:array<string,mixed>, etag?:string} $result */
@@ -566,6 +590,10 @@ final readonly class SettingsManager
 				],
 			];
 		});
+
+		if ($result['ok']) {
+			$this->settingsSyncDispatcher?->onSettingsCommitted($scope, $targetId, $namespace);
+		}
 
 		return $result;
 	}
@@ -909,7 +937,7 @@ final readonly class SettingsManager
 	private function resolveSnapshotRef(SettingsSchema $schema, SettingsScope $scope, int $targetId, string $namespace, string $ref): ?array
 	{
 		if ('current' === $ref) {
-			$current = array_merge($schema->defaults(), $this->resolveAdapter($schema)->read($schema, $scope, $targetId));
+			$current = array_merge($schema->defaults(), $this->resolveAdapter($schema, $scope)->read($schema, $scope, $targetId));
 
 			return $this->secretFilter->redactForSnapshot($schema, $current);
 		}
@@ -922,8 +950,16 @@ final readonly class SettingsManager
 		return null;
 	}
 
-	private function resolveAdapter(SettingsSchema $schema): SettingsStorageAdapterInterface
+	private function resolveAdapter(SettingsSchema $schema, ?SettingsScope $scope = null): SettingsStorageAdapterInterface
 	{
+		if (
+			SettingsScope::Application === $scope &&
+			true === $this->runtimeMode?->isSiteRuntime() &&
+			null !== $this->projectedAdapter
+		) {
+			return $this->projectedAdapter;
+		}
+
 		$key = $schema->storageAdapterKey ?? DbObjectSettingsStorageAdapter::KEY;
 		foreach ($this->storageAdapters as $adapter) {
 			if ($adapter->key() === $key) {
