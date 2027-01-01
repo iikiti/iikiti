@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 namespace iikiti\Extension\Communications\Controller\Api;
 
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Plugin\PluginActivationChecker;
-use iikiti\Extension\Communications\Entity\CommWebhookEvent;
 use iikiti\Extension\Communications\Entity\EmailTransport;
 use iikiti\Extension\Communications\Mail\HubEmailSender;
 use iikiti\Extension\Communications\Message\ProcessDeliveryEventMessage;
 use iikiti\Extension\Communications\Repository\EmailTransportRepository;
 use iikiti\Extension\Communications\Service\CommunicationsSecretStore;
+use iikiti\Extension\Communications\Transport\EmailTransportProviderRegistry;
+use iikiti\Extension\Communications\Webhook\BatchDeliveryWebhookVerifierInterface;
 use iikiti\Extension\Communications\Webhook\DeliveryWebhookVerifierInterface;
 use iikiti\Extension\Communications\Webhook\WebhookVerificationException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -40,7 +42,10 @@ final readonly class DeliveryWebhookController
 	public function __construct(
 		private EmailTransportRepository $transportRepository,
 		private EntityManagerInterface $entityManager,
+		private Connection $connection,
+		private DatabaseTableNameResolver $tableNames,
 		private PluginActivationChecker $activationChecker,
+		private EmailTransportProviderRegistry $providerRegistry,
 		private CommunicationsSecretStore $secretStore,
 		private MessageBusInterface $messageBus,
 		#[Autowire(service: 'limiter.communications_webhook')]
@@ -67,6 +72,9 @@ final readonly class DeliveryWebhookController
 		if (!$this->isPluginActiveForTransport($transportSiteId)) {
 			return new JsonResponse(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
 		}
+		if (!$this->providerRegistry->isActiveForSite($transport->getProvider(), $transportSiteId)) {
+			return new JsonResponse(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+		}
 
 		$verifier = $this->findVerifier($transport->getProvider());
 		if (null === $verifier) {
@@ -75,31 +83,61 @@ final readonly class DeliveryWebhookController
 
 		$secrets = $this->secretStore->getWebhookSecrets($transport);
 		try {
-			$event = $verifier->verifyAndParse($request, $transport, $secrets);
-		} catch (WebhookVerificationException $e) {
-			return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_UNAUTHORIZED);
+			$events = $verifier instanceof BatchDeliveryWebhookVerifierInterface ?
+				$verifier->verifyAndParseBatch($request, $transport, $secrets) :
+				[$verifier->verifyAndParse($request, $transport, $secrets)];
+		} catch (WebhookVerificationException) {
+			return new JsonResponse(['error' => 'Unauthorized'], Response::HTTP_UNAUTHORIZED);
 		}
 
-		try {
-			$ingress = new CommWebhookEvent($transportId, $event->providerEventId);
-			$this->entityManager->persist($ingress);
-			$this->entityManager->flush();
-		} catch (UniqueConstraintViolationException) {
-			return new JsonResponse(['status' => 'duplicate'], Response::HTTP_ACCEPTED);
+		if ([] === $events) {
+			return new JsonResponse(['status' => 'ignored'], Response::HTTP_ACCEPTED);
 		}
 
-		$this->messageBus->dispatch(new ProcessDeliveryEventMessage(
-			transportId: $transportId,
-			transportSiteId: $transportSiteId,
-			providerEventId: $event->providerEventId,
-			eventType: $event->eventType,
-			providerMessageId: $event->providerMessageId,
-			recipientEmail: $event->recipientEmail,
-			occurredAtTimestamp: $event->occurredAt->getTimestamp(),
-			meta: $event->meta,
-		));
+		$webhookTable = $this->tableNames->resolve('comm_webhook_events');
+		$accepted = 0;
+		$duplicates = 0;
 
-		return new JsonResponse(['status' => 'accepted'], Response::HTTP_ACCEPTED);
+		foreach ($events as $event) {
+			// Atomic DBAL insert so duplicate events in a batch never close Doctrine's EntityManager.
+			$inserted = $this->connection->fetchOne(
+				sprintf(
+					'INSERT INTO %s (transport_id, provider_event_id, status, received_at)
+					 VALUES (:tid, :eid, :status, NOW())
+					 ON CONFLICT (transport_id, provider_event_id) DO NOTHING
+					 RETURNING id',
+					$webhookTable,
+				),
+				[
+					'tid' => $transportId,
+					'eid' => $event->providerEventId,
+					'status' => 'received',
+				],
+			);
+
+			if (false === $inserted || null === $inserted) {
+				++$duplicates;
+				continue;
+			}
+
+			++$accepted;
+			$this->messageBus->dispatch(new ProcessDeliveryEventMessage(
+				transportId: $transportId,
+				transportSiteId: $transportSiteId,
+				providerEventId: $event->providerEventId,
+				eventType: $event->eventType,
+				providerMessageId: $event->providerMessageId,
+				recipientEmail: $event->recipientEmail,
+				occurredAtTimestamp: $event->occurredAt->getTimestamp(),
+				meta: $event->meta,
+			));
+		}
+
+		if (0 === $accepted && $duplicates > 0) {
+			return new JsonResponse(['status' => 'duplicate', 'duplicates' => $duplicates], Response::HTTP_ACCEPTED);
+		}
+
+		return new JsonResponse(['status' => 'accepted', 'accepted' => $accepted, 'duplicates' => $duplicates], Response::HTTP_ACCEPTED);
 	}
 
 	private function isPluginActiveForTransport(int $siteId): bool

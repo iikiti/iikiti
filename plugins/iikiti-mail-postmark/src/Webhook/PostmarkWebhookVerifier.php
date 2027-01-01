@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
-namespace iikiti\Extension\Communications\Webhook;
+namespace iikiti\Extension\MailPostmark\Webhook;
 
 use iikiti\Extension\Communications\Entity\EmailTransport;
+use iikiti\Extension\Communications\Webhook\BatchDeliveryWebhookVerifierInterface;
+use iikiti\Extension\Communications\Webhook\DeliveryWebhookEvent;
+use iikiti\Extension\Communications\Webhook\WebhookVerificationException;
 use Symfony\Component\HttpFoundation\Request;
 
-final class PostmarkWebhookVerifier implements DeliveryWebhookVerifierInterface
+final class PostmarkWebhookVerifier implements BatchDeliveryWebhookVerifierInterface
 {
 	public function supportsProvider(string $provider): bool
 	{
@@ -21,6 +24,18 @@ final class PostmarkWebhookVerifier implements DeliveryWebhookVerifierInterface
 		array $signingSecrets,
 		?int $now = null,
 	): DeliveryWebhookEvent {
+		$events = $this->verifyAndParseBatch($request, $transport, $signingSecrets, $now);
+
+		return $events[0] ?? throw new WebhookVerificationException('No actionable Postmark webhook event in payload.');
+	}
+
+	public function verifyAndParseBatch(
+		Request $request,
+		EmailTransport $transport,
+		#[\SensitiveParameter]
+		array $signingSecrets,
+		?int $now = null,
+	): array {
 		if ([] === $signingSecrets) {
 			throw new WebhookVerificationException('No Postmark webhook secrets configured.');
 		}
@@ -69,24 +84,29 @@ final class PostmarkWebhookVerifier implements DeliveryWebhookVerifierInterface
 			'Bounce' => 'HardBounce' === ($data['Type'] ?? null) ?
 				DeliveryWebhookEvent::TYPE_BOUNCE_HARD :
 				DeliveryWebhookEvent::TYPE_BOUNCE_SOFT,
-			default => throw new WebhookVerificationException(sprintf('Unsupported Postmark RecordType "%s".', $recordType)),
+			default => null,
 		};
+		if (null === $eventType) {
+			return [];
+		}
 
 		$recipient = is_string($data['Email'] ?? null) ?
 			$data['Email'] :
 			(is_string($data['Recipient'] ?? null) ? $data['Recipient'] : null);
 
-		return new DeliveryWebhookEvent(
-			providerEventId: $recordType.':'.$eventIdPart,
-			eventType: $eventType,
-			providerMessageId: $messageId,
-			recipientEmail: $recipient,
-			occurredAt: new \DateTimeImmutable('now', new \DateTimeZone('UTC')),
-			meta: array_filter([
-				'recordType' => $recordType,
-				'bounceType' => is_string($data['Type'] ?? null) ? $data['Type'] : null,
-				'typeCode' => is_int($data['TypeCode'] ?? null) ? $data['TypeCode'] : null,
-			], static fn (mixed $v): bool => null !== $v),
-		);
+		return [
+			new DeliveryWebhookEvent(
+				providerEventId: $recordType.':'.$eventIdPart,
+				eventType: $eventType,
+				providerMessageId: $messageId,
+				recipientEmail: $recipient,
+				occurredAt: new \DateTimeImmutable('now', new \DateTimeZone('UTC')),
+				meta: array_filter([
+					'recordType' => $recordType,
+					'bounceType' => is_string($data['Type'] ?? null) ? $data['Type'] : null,
+					'typeCode' => is_int($data['TypeCode'] ?? null) ? $data['TypeCode'] : null,
+				], static fn (mixed $v): bool => null !== $v),
+			),
+		];
 	}
 }

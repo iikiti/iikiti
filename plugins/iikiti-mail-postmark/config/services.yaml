@@ -1,0 +1,9 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+
+  iikiti\Extension\MailPostmark\:
+    resource: '../src/'
+    exclude:
+      - '../src/MailPostmarkBundle.php'

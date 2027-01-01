@@ -7,11 +7,28 @@ namespace iikiti\Extension\Communications\Service;
 use iikiti\Extension\Communications\Entity\EmailTransport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 
-final readonly class ResolvedTransport
+final class ResolvedTransport
 {
+	private ?EmailTransport $deliveredEntity = null;
+
 	public function __construct(
-		public TransportInterface $transport,
-		public ?EmailTransport $entity = null,
+		public readonly TransportInterface $transport,
+		public readonly ?EmailTransport $entity = null,
 	) {
+	}
+
+	public function markDelivered(EmailTransport $entity): void
+	{
+		$this->deliveredEntity = $entity;
+	}
+
+	public function resetDelivery(): void
+	{
+		$this->deliveredEntity = null;
+	}
+
+	public function getActualEntity(): ?EmailTransport
+	{
+		return $this->deliveredEntity ?? $this->entity;
 	}
 }

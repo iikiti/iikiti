@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
-namespace iikiti\Extension\Communications\Webhook;
+namespace iikiti\Extension\MailSes\Webhook;
 
 use iikiti\CMS\Url\UriHelper;
 use iikiti\Extension\Communications\Entity\EmailTransport;
+use iikiti\Extension\Communications\Webhook\BatchDeliveryWebhookVerifierInterface;
+use iikiti\Extension\Communications\Webhook\DeliveryWebhookEvent;
+use iikiti\Extension\Communications\Webhook\WebhookVerificationException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpFoundation\Request;
@@ -15,9 +18,9 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * Verifies AWS SES notifications delivered via AWS SNS (SignatureVersion 1 & 2).
  */
-final class SesSnsWebhookVerifier implements DeliveryWebhookVerifierInterface, ResetInterface
+final class SesSnsWebhookVerifier implements BatchDeliveryWebhookVerifierInterface, ResetInterface
 {
-	private const string CERT_URL_PATTERN = '/^https:\/\/sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?\/(?!.*\.\.)[A-Za-z0-9._\/-]+\.pem$/';
+	private const string CERT_URL_PATTERN = '/^https:\/\/sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?\/(?!.*\.\.)[A-Za-z0-9._\/-]+\.pem$/D';
 	private const string SUBSCRIBE_URL_PATTERN = '/^https:\/\/sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?\/(?!.*\.\.)/';
 	private const int REPLAY_WINDOW_SECONDS = 900;
 
@@ -54,6 +57,18 @@ final class SesSnsWebhookVerifier implements DeliveryWebhookVerifierInterface, R
 		array $signingSecrets,
 		?int $now = null,
 	): DeliveryWebhookEvent {
+		$events = $this->verifyAndParseBatch($request, $transport, $signingSecrets, $now);
+
+		return $events[0] ?? throw new WebhookVerificationException('No actionable SES webhook event in payload.');
+	}
+
+	public function verifyAndParseBatch(
+		Request $request,
+		EmailTransport $transport,
+		#[\SensitiveParameter]
+		array $signingSecrets,
+		?int $now = null,
+	): array {
 		try {
 			$envelope = json_decode($request->getContent(), true, 32, JSON_THROW_ON_ERROR);
 		} catch (\JsonException $e) {
@@ -116,19 +131,24 @@ final class SesSnsWebhookVerifier implements DeliveryWebhookVerifierInterface, R
 
 		if ('SubscriptionConfirmation' === $type) {
 			$subscribeUrl = is_string($envelope['SubscribeURL'] ?? null) ? $envelope['SubscribeURL'] : '';
-			if (1 !== preg_match(self::SUBSCRIBE_URL_PATTERN, $subscribeUrl)) {
+			if (
+				1 !== preg_match(self::SUBSCRIBE_URL_PATTERN, $subscribeUrl) ||
+				null === UriHelper::parseAbsoluteAuthorityUrl($subscribeUrl, ['https'], allowCredentials: false, allowFragment: false)
+			) {
 				throw new WebhookVerificationException('Invalid SNS SubscribeURL.');
 			}
 			$this->scopedClient->request('GET', $subscribeUrl)->getStatusCode();
 
-			return new DeliveryWebhookEvent(
-				providerEventId: $messageId,
-				eventType: 'subscription_confirmed',
-				providerMessageId: null,
-				recipientEmail: null,
-				occurredAt: new \DateTimeImmutable('@'.$ts),
-				meta: ['type' => 'SubscriptionConfirmation'],
-			);
+			return [
+				new DeliveryWebhookEvent(
+					providerEventId: $messageId,
+					eventType: 'subscription_confirmed',
+					providerMessageId: null,
+					recipientEmail: null,
+					occurredAt: new \DateTimeImmutable('@'.$ts),
+					meta: ['type' => 'SubscriptionConfirmation'],
+				),
+			];
 		}
 
 		$rawMessage = is_string($envelope['Message'] ?? null) ? $envelope['Message'] : '';
@@ -151,22 +171,50 @@ final class SesSnsWebhookVerifier implements DeliveryWebhookVerifierInterface, R
 			'Bounce' => 'Permanent' === (is_array($ses['bounce'] ?? null) ? ($ses['bounce']['bounceType'] ?? null) : null) ?
 				DeliveryWebhookEvent::TYPE_BOUNCE_HARD :
 				DeliveryWebhookEvent::TYPE_BOUNCE_SOFT,
-			default => throw new WebhookVerificationException(sprintf('Unsupported SES notificationType "%s".', $notifType)),
+			default => null,
 		};
-
-		$recipient = null;
-		if (is_array($mail['destination'] ?? null) && is_string($mail['destination'][0] ?? null)) {
-			$recipient = $mail['destination'][0];
+		if (null === $eventType) {
+			return [];
 		}
 
-		return new DeliveryWebhookEvent(
-			providerEventId: $messageId,
-			eventType: $eventType,
-			providerMessageId: $providerMessageId,
-			recipientEmail: $recipient,
-			occurredAt: new \DateTimeImmutable('now', new \DateTimeZone('UTC')),
-			meta: ['notificationType' => $notifType],
-		);
+		$recipients = [];
+		if ('Bounce' === $notifType && is_array($ses['bounce']['bouncedRecipients'] ?? null)) {
+			foreach ($ses['bounce']['bouncedRecipients'] as $r) {
+				if (is_array($r) && is_string($r['emailAddress'] ?? null) && '' !== $r['emailAddress']) {
+					$recipients[] = $r['emailAddress'];
+				}
+			}
+		} elseif ('Complaint' === $notifType && is_array($ses['complaint']['complainedRecipients'] ?? null)) {
+			foreach ($ses['complaint']['complainedRecipients'] as $r) {
+				if (is_array($r) && is_string($r['emailAddress'] ?? null) && '' !== $r['emailAddress']) {
+					$recipients[] = $r['emailAddress'];
+				}
+			}
+		} elseif ('Delivery' === $notifType && is_array($ses['delivery']['recipients'] ?? null)) {
+			foreach ($ses['delivery']['recipients'] as $r) {
+				if (is_string($r) && '' !== $r) {
+					$recipients[] = $r;
+				}
+			}
+		}
+		if ([] === $recipients && is_array($mail['destination'] ?? null) && is_string($mail['destination'][0] ?? null)) {
+			$recipients[] = $mail['destination'][0];
+		}
+
+		$events = [];
+		$occurredAt = new \DateTimeImmutable('@'.$ts);
+		foreach ($recipients as $idx => $recipient) {
+			$events[] = new DeliveryWebhookEvent(
+				providerEventId: 0 === $idx ? $messageId : $messageId.':'.$idx,
+				eventType: $eventType,
+				providerMessageId: $providerMessageId,
+				recipientEmail: $recipient,
+				occurredAt: $occurredAt,
+				meta: ['notificationType' => $notifType],
+			);
+		}
+
+		return $events;
 	}
 
 	/**

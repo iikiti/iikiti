@@ -7,7 +7,10 @@ namespace iikiti\Extension\Communications\Controller\Api\Admin;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use iikiti\CMS\Audit\AuditRecorder;
+use iikiti\CMS\Connectors\ConnectorErrorSanitizer;
 use iikiti\CMS\Doctrine\DatabaseTableNameResolver;
+use iikiti\CMS\Entity\ConnectedAccountSiteLink;
+use iikiti\CMS\Entity\Object\ConnectedAccount;
 use iikiti\CMS\Entity\Object\Site;
 use iikiti\CMS\Entity\Object\User;
 use iikiti\CMS\Mail\DeliveryMode;
@@ -36,8 +39,11 @@ use iikiti\Extension\Communications\Repository\SubscriberListRepository;
 use iikiti\Extension\Communications\Service\CommunicationsSecretStore;
 use iikiti\Extension\Communications\Service\CommunicationsSettings;
 use iikiti\Extension\Communications\Service\EmailHasher;
+use iikiti\Extension\Communications\Service\EmailResendService;
 use iikiti\Extension\Communications\Service\SubscriberManager;
+use iikiti\Extension\Communications\Service\TransportRouter;
 use iikiti\Extension\Communications\Settings\CommunicationsSettingsSchemaProvider;
+use iikiti\Extension\Communications\Transport\EmailTransportProviderRegistry;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -76,6 +82,9 @@ final readonly class CommunicationsAdminController
 		private SubscriberManager $subscriberManager,
 		private NewsletterSendDispatcher $newsletterDispatcher,
 		private AuditRecorder $auditRecorder,
+		private EmailTransportProviderRegistry $providerRegistry,
+		private TransportRouter $transportRouter,
+		private EmailResendService $resendService,
 		#[Autowire(service: 'limiter.communications_test_send')]
 		private RateLimiterFactory $testSendLimiter,
 	) {
@@ -330,6 +339,68 @@ final readonly class CommunicationsAdminController
 		return $this->noStore(['transports' => $items]);
 	}
 
+	#[Route('/transports/providers', name: 'api_admin_comm_transports_providers', methods: ['GET'])]
+	public function listTransportProviders(Request $request): JsonResponse
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request);
+		if (null !== $error || !$site instanceof Site) {
+			return $error ?? $this->noStore(['error' => 'Site required'], Response::HTTP_BAD_REQUEST);
+		}
+		$user = $this->security->getUser();
+		$isGlobalAdmin = $user instanceof User && $this->siteAccessPolicy->isGlobalAdmin($user);
+		$siteId = (int) $site->getId();
+
+		$providers = $this->providerRegistry->allActiveForSite($siteId);
+		$descriptors = [];
+		$oauthProviderKeys = [];
+		foreach ($providers as $provider) {
+			$desc = $provider->getDescriptor();
+			$descriptors[] = $desc->toArray();
+			if (null !== $desc->connectedAccountProviderKey) {
+				$oauthProviderKeys[] = $desc->connectedAccountProviderKey;
+			}
+		}
+
+		$accounts = [];
+		if ([] !== $oauthProviderKeys) {
+			$linkTable = $this->tableNames->resolve('connected_account_site_links');
+			$linkedIds = [];
+			if (!$isGlobalAdmin) {
+				$rows = $this->connection->fetchFirstColumn(
+					sprintf('SELECT account_id FROM %s WHERE site_id = :siteId AND enabled = TRUE', $linkTable),
+					['siteId' => $siteId],
+				);
+				$linkedIds = array_map(static fn (mixed $v): int => (int) $v, $rows);
+			}
+
+			$allAccounts = $this->entityManager->getRepository(ConnectedAccount::class)->findBy(
+				['provider' => array_values(array_unique($oauthProviderKeys))],
+				null,
+				null,
+				null,
+				['filterBySite' => false, 'filterByPublished' => false],
+			);
+			foreach ($allAccounts as $account) {
+				$accId = (int) $account->getId();
+				if (!$isGlobalAdmin && !in_array($accId, $linkedIds, true)) {
+					continue;
+				}
+				$accounts[] = [
+					'id' => $accId,
+					'label' => $account->getLabel(),
+					'provider' => $account->getProvider(),
+					'status' => $account->getStatus(),
+				];
+			}
+		}
+
+		return $this->noStore([
+			'providers' => $descriptors,
+			'connectedAccounts' => $accounts,
+			'isGlobalAdmin' => $isGlobalAdmin,
+		]);
+	}
+
 	#[Route('/transports', name: 'api_admin_comm_transports_create', methods: ['POST'])]
 	#[IsGranted('ROLE_ADMIN')]
 	public function createTransport(Request $request): JsonResponse
@@ -346,24 +417,37 @@ final readonly class CommunicationsAdminController
 
 		$payload = $this->jsonPayload($request);
 		$isGlobal = true === ($payload['global'] ?? false);
+		$isGlobalAdmin = $this->siteAccessPolicy->isGlobalAdmin($user);
 		if ($isGlobal) {
-			if (!$this->siteAccessPolicy->isGlobalAdmin($user)) {
+			if (!$isGlobalAdmin) {
 				return $this->noStore(['error' => 'Only global administrators may create global transports'], Response::HTTP_FORBIDDEN);
 			}
-		} elseif (!$this->siteAccessPolicy->isGlobalAdmin($user) && !$this->siteAccessPolicy->hasSiteRole($user, $site, 'ROLE_ADMIN')) {
+		} elseif (!$isGlobalAdmin && !$this->siteAccessPolicy->hasSiteRole($user, $site, 'ROLE_ADMIN')) {
 			return $this->noStore(['error' => 'Site administrator role required to create transports'], Response::HTTP_FORBIDDEN);
 		}
 
-		$provider = is_string($payload['provider'] ?? null) ? $payload['provider'] : EmailTransport::PROVIDER_SMTP;
-		$name = is_string($payload['name'] ?? null) && '' !== trim($payload['name']) ? trim($payload['name']) : strtoupper($provider).' Transport';
+		$providerKey = is_string($payload['provider'] ?? null) ? trim($payload['provider']) : EmailTransport::PROVIDER_SMTP;
 		$targetSiteId = $isGlobal ? 0 : (int) $site->getId();
+		if (!$this->providerRegistry->isActiveForSite($providerKey, $targetSiteId)) {
+			return $this->noStore(['error' => sprintf('Email transport provider "%s" is unknown or not active for this scope.', $providerKey)], Response::HTTP_BAD_REQUEST);
+		}
+		$provider = $this->providerRegistry->get($providerKey);
 
+		/** @var array<string, mixed> $config */
+		$config = is_array($payload['config'] ?? null) ? $payload['config'] : [];
+		try {
+			$provider->validateConfig($config);
+			$this->authorizeConnectedAccountBinding($provider->getDescriptor()->connectedAccountProviderKey, $config, $targetSiteId, $isGlobalAdmin, true);
+		} catch (\InvalidArgumentException|\RuntimeException $e) {
+			return $this->noStore(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+		}
+
+		$name = is_string($payload['name'] ?? null) && '' !== trim($payload['name']) ? trim($payload['name']) : strtoupper($providerKey).' Transport';
 		/** @var list<string> $categories */
 		$categories = is_array($payload['categories'] ?? null) ? array_values(array_filter($payload['categories'], 'is_string')) : [];
-		$config = is_array($payload['config'] ?? null) ? $payload['config'] : [];
 
 		$transport = new EmailTransport()->
-			setProvider($provider)->
+			setProvider($providerKey)->
 			setCategories($categories)->
 			setPriority(is_int($payload['priority'] ?? null) ? $payload['priority'] : 10)->
 			setEnabled((bool) ($payload['enabled'] ?? true))->
@@ -371,6 +455,7 @@ final readonly class CommunicationsAdminController
 		$transport->setSiteId($targetSiteId);
 		$transport->setProperty('name', $name);
 
+		$allowedSecrets = $provider->getSecretKeys();
 		$this->connection->beginTransaction();
 		try {
 			// Two-step write: persist & flush first so SecretsApi has a persisted owner ID.
@@ -379,13 +464,7 @@ final readonly class CommunicationsAdminController
 
 			$secretSet = false;
 			$secrets = is_array($payload['secrets'] ?? null) ? $payload['secrets'] : [];
-			foreach ([
-				'apiKey' => CommunicationsSecretStore::KEY_API_KEY,
-				'smtpPassword' => CommunicationsSecretStore::KEY_SMTP_PASSWORD,
-				'awsAccessKeyId' => CommunicationsSecretStore::KEY_AWS_ACCESS_KEY_ID,
-				'awsSecretAccessKey' => CommunicationsSecretStore::KEY_AWS_SECRET_ACCESS_KEY,
-				'webhookSecrets' => CommunicationsSecretStore::KEY_WEBHOOK_SECRETS,
-			] as $inputKey => $secretKey) {
+			foreach ($allowedSecrets as $inputKey => $secretKey) {
 				if (isset($secrets[$inputKey]) && '' !== $secrets[$inputKey] && [] !== $secrets[$inputKey]) {
 					$this->secretStore->setSecret($transport, $secretKey, $secrets[$inputKey]);
 					$secretSet = true;
@@ -399,7 +478,7 @@ final readonly class CommunicationsAdminController
 		}
 
 		$this->auditRecorder->record(
-			summary: sprintf('Created %s email transport "%s".', $provider, $name),
+			summary: sprintf('Created %s email transport "%s".', $providerKey, $name),
 			action: 'comm_transport_changed',
 			objectType: 'EmailTransport',
 			objectId: (int) $transport->getId(),
@@ -419,6 +498,184 @@ final readonly class CommunicationsAdminController
 			'id' => $transport->getId(),
 			'webhookUrl' => '/api/communications/webhooks/'.$transport->getId(),
 		], Response::HTTP_CREATED);
+	}
+
+	#[Route('/transports/{id<\d+>}', name: 'api_admin_comm_transports_update', methods: ['PUT'])]
+	#[IsGranted('ROLE_ADMIN')]
+	public function updateTransport(int $id, Request $request): JsonResponse
+	{
+		$this->sudoModeGuard->requireRecentAuthentication();
+		[$transport, $site, $isGlobalAdmin, $error] = $this->resolveAuthorizedTransport($id, $request);
+		if (null !== $error || !$transport instanceof EmailTransport || !$site instanceof Site) {
+			return $error ?? $this->noStore(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+		}
+
+		$providerKey = $transport->getProvider();
+		$targetSiteId = (int) $transport->getSiteId();
+		if (!$this->providerRegistry->isActiveForSite($providerKey, $targetSiteId)) {
+			return $this->noStore(['error' => sprintf('Email transport provider "%s" is not active for this scope.', $providerKey)], Response::HTTP_BAD_REQUEST);
+		}
+		$provider = $this->providerRegistry->get($providerKey);
+
+		$payload = $this->jsonPayload($request);
+		/** @var array<string, mixed> $config */
+		$config = array_key_exists('config', $payload) && is_array($payload['config']) ? $payload['config'] : $transport->getConfig();
+		try {
+			$provider->validateConfig($config);
+			$this->authorizeConnectedAccountBinding($provider->getDescriptor()->connectedAccountProviderKey, $config, $targetSiteId, $isGlobalAdmin, true);
+		} catch (\InvalidArgumentException|\RuntimeException $e) {
+			return $this->noStore(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+		}
+
+		if (is_string($payload['name'] ?? null) && '' !== trim($payload['name'])) {
+			$transport->setProperty('name', trim($payload['name']));
+		}
+		if (is_array($payload['categories'] ?? null)) {
+			/** @var list<string> $categories */
+			$categories = array_values(array_filter($payload['categories'], 'is_string'));
+			$transport->setCategories($categories);
+		}
+		if (isset($payload['priority']) && is_int($payload['priority'])) {
+			$transport->setPriority($payload['priority']);
+		}
+		if (array_key_exists('enabled', $payload)) {
+			$transport->setEnabled((bool) $payload['enabled']);
+		}
+		$transport->setConfig($config);
+
+		$secretSet = false;
+		$secrets = is_array($payload['secrets'] ?? null) ? $payload['secrets'] : [];
+		foreach ($provider->getSecretKeys() as $inputKey => $secretKey) {
+			if (isset($secrets[$inputKey]) && '' !== $secrets[$inputKey] && [] !== $secrets[$inputKey]) {
+				$this->secretStore->setSecret($transport, $secretKey, $secrets[$inputKey]);
+				$secretSet = true;
+			}
+		}
+
+		$this->entityManager->flush();
+
+		$this->auditRecorder->record(
+			summary: sprintf('Updated %s email transport #%d.', $providerKey, $id),
+			action: 'comm_transport_changed',
+			objectType: 'EmailTransport',
+			objectId: $id,
+			siteId: $targetSiteId,
+		);
+		if ($secretSet) {
+			$this->auditRecorder->record(
+				summary: sprintf('Rotated encrypted credentials for transport #%d.', $id),
+				action: 'comm_transport_secret_set',
+				objectType: 'EmailTransport',
+				objectId: $id,
+				siteId: $targetSiteId,
+			);
+		}
+
+		return $this->noStore(['ok' => true, 'id' => $id]);
+	}
+
+	#[Route('/transports/{id<\d+>}', name: 'api_admin_comm_transports_delete', methods: ['DELETE'])]
+	#[IsGranted('ROLE_ADMIN')]
+	public function deleteTransport(int $id, Request $request): JsonResponse
+	{
+		$this->sudoModeGuard->requireRecentAuthentication();
+		[$transport, , , $error] = $this->resolveAuthorizedTransport($id, $request);
+		if (null !== $error || !$transport instanceof EmailTransport) {
+			return $error ?? $this->noStore(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+		}
+
+		$targetSiteId = (int) $transport->getSiteId();
+		$secretKeys = [
+			CommunicationsSecretStore::KEY_API_KEY,
+			CommunicationsSecretStore::KEY_SMTP_PASSWORD,
+			CommunicationsSecretStore::KEY_AWS_ACCESS_KEY_ID,
+			CommunicationsSecretStore::KEY_AWS_SECRET_ACCESS_KEY,
+			CommunicationsSecretStore::KEY_WEBHOOK_SECRETS,
+		];
+		$provider = $this->providerRegistry->find($transport->getProvider());
+		if (null !== $provider) {
+			foreach ($provider->getSecretKeys() as $providerSecretKey) {
+				$secretKeys[] = $providerSecretKey;
+			}
+		}
+		foreach (array_unique($secretKeys) as $secretKey) {
+			if ($this->secretStore->hasSecret($transport, $secretKey)) {
+				$this->secretStore->deleteSecret($transport, $secretKey);
+			}
+		}
+
+		$this->entityManager->remove($transport);
+		$this->entityManager->flush();
+
+		$this->auditRecorder->record(
+			summary: sprintf('Deleted email transport #%d.', $id),
+			action: 'comm_transport_changed',
+			objectType: 'EmailTransport',
+			objectId: $id,
+			siteId: $targetSiteId,
+		);
+
+		return $this->noStore(['ok' => true]);
+	}
+
+	#[Route('/transports/{id<\d+>}/test', name: 'api_admin_comm_transports_test', methods: ['POST'])]
+	#[IsGranted('ROLE_ADMIN')]
+	public function testTransport(int $id, Request $request): JsonResponse
+	{
+		[$transport, $site, , $error] = $this->resolveAuthorizedTransport($id, $request);
+		if (null !== $error || !$transport instanceof EmailTransport || !$site instanceof Site) {
+			return $error ?? $this->noStore(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+		}
+		$user = $this->security->getUser();
+		if (!$user instanceof User) {
+			return $this->noStore(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+		if (!$this->testSendLimiter->create('user:'.$user->getId())->consume(1)->isAccepted()) {
+			return $this->noStore(['error' => 'Rate limit exceeded'], Response::HTTP_TOO_MANY_REQUESTS);
+		}
+
+		$emails = $user->getEmails() ?? [];
+		$userEmail = $emails[0] ?? $user->getUserIdentifier();
+		if (false === filter_var($userEmail, FILTER_VALIDATE_EMAIL)) {
+			return $this->noStore(['error' => 'Current user has no valid email address'], Response::HTTP_BAD_REQUEST);
+		}
+
+		$siteId = (int) $site->getId();
+		$fromEmail = $this->settings->getFromEmail($siteId) ?? $userEmail;
+		$fromName = $this->settings->getFromName($siteId);
+		$mime = new \Symfony\Component\Mime\Email()->
+			from(null !== $fromName && '' !== $fromName ? new Address($fromEmail, $fromName) : new Address($fromEmail))->
+			to(new Address($userEmail))->
+			subject('[TEST] Email Transport #'.$id.' ('.strtoupper($transport->getProvider()).')')->
+			text('This is a test email sent from iikiti Communications to verify transport #'.$id.'.', 'utf-8');
+		$mime->getHeaders()->addTextHeader('X-Iikiti-Pipeline-Alert', '1');
+
+		try {
+			$mailerTransport = $this->transportRouter->buildTransport($transport);
+			$provider = $this->providerRegistry->find($transport->getProvider());
+			$provider?->prepareMessage($mime, $transport);
+			$sent = $mailerTransport->send($mime);
+
+			$this->auditRecorder->record(
+				summary: sprintf('Tested email transport #%d successfully.', $id),
+				action: 'comm_test_sent',
+				objectType: 'EmailTransport',
+				objectId: $id,
+				siteId: (int) $transport->getSiteId(),
+			);
+
+			return $this->noStore([
+				'ok' => true,
+				'status' => 'sent',
+				'providerMessageId' => null !== $sent ? $sent->getMessageId() : null,
+			]);
+		} catch (\Throwable $e) {
+			return $this->noStore([
+				'ok' => false,
+				'status' => 'failed',
+				'error' => ConnectorErrorSanitizer::sanitize($e->getMessage(), 'Transport test failed.'),
+			], Response::HTTP_BAD_GATEWAY);
+		}
 	}
 
 	#[Route('/deliveries', name: 'api_admin_comm_deliveries_list', methods: ['GET'])]
@@ -450,11 +707,63 @@ final readonly class CommunicationsAdminController
 		}
 
 		$rows = $this->connection->fetchAllAssociative(
-			sprintf('SELECT id, sender_key, category, recipient, status, transport_id, provider_message_id, error, queued_at, sent_at FROM %s WHERE %s ORDER BY id DESC LIMIT 100', $table, implode(' AND ', $where)),
+			sprintf(
+				'SELECT id, sender_key, category, recipient, subject, status, transport_id, last_provider_key, provider_message_id, error, last_error_code, attempt_count, last_attempt_at, (payload_encrypted IS NOT NULL AND (payload_expires_at IS NULL OR payload_expires_at > NOW())) AS has_copy, queued_at, sent_at FROM %s WHERE %s ORDER BY id DESC LIMIT 100',
+				$table,
+				implode(' AND ', $where),
+			),
 			$params,
 		);
 
 		return $this->noStore(['deliveries' => $rows]);
+	}
+
+	#[Route('/deliveries/{id<\d+>}/resend', name: 'api_admin_comm_deliveries_resend', methods: ['POST'])]
+	public function resendDelivery(int $id, Request $request): JsonResponse
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request);
+		if (null !== $error || !$site instanceof Site) {
+			return $error ?? $this->noStore(['error' => 'Site required'], Response::HTTP_BAD_REQUEST);
+		}
+		$user = $this->security->getUser();
+		if (!$user instanceof User) {
+			return $this->noStore(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+		}
+		if (!$this->testSendLimiter->create('resend:user:'.$user->getId())->consume(1)->isAccepted()) {
+			return $this->noStore(['error' => 'Rate limit exceeded'], Response::HTTP_TOO_MANY_REQUESTS);
+		}
+
+		$message = $this->entityManager->find(CommMessage::class, $id);
+		if (!$message instanceof CommMessage || $message->getSiteId() !== (int) $site->getId()) {
+			return $this->noStore(['error' => 'Not found'], Response::HTTP_NOT_FOUND);
+		}
+
+		$payload = $this->jsonPayload($request);
+		$transportId = isset($payload['transportId']) && is_numeric($payload['transportId']) ? (int) $payload['transportId'] : null;
+		$strategy = is_string($payload['strategy'] ?? null) && '' !== $payload['strategy'] ?
+			$payload['strategy'] :
+			(null !== $transportId ? EmailResendService::STRATEGY_SPECIFIC : EmailResendService::STRATEGY_DEFAULT);
+
+		$result = $this->resendService->resend(
+			message: $message,
+			transportIdOverride: $transportId,
+			strategy: $strategy,
+			triggerSource: 'manual',
+		);
+
+		$statusCode = match ($result->status) {
+			'sent' => Response::HTTP_OK,
+			'suppressed' => Response::HTTP_CONFLICT,
+			default => (null !== $result->error && (str_contains($result->error, 'expired') || str_contains($result->error, 'unavailable') || str_contains($result->error, 'Max resend attempts'))) ?
+				Response::HTTP_UNPROCESSABLE_ENTITY :
+				Response::HTTP_BAD_GATEWAY,
+		};
+
+		return $this->noStore([
+			'status' => $result->status,
+			'providerMessageId' => $result->providerMessageId,
+			'error' => $result->error,
+		], $statusCode);
 	}
 
 	#[Route('/deliveries/{id<\d+>}/events', name: 'api_admin_comm_delivery_events', methods: ['GET'])]
@@ -767,6 +1076,100 @@ final readonly class CommunicationsAdminController
 		);
 
 		return $this->noStore(['status' => $campaign->getStatus()]);
+	}
+
+	/**
+	 * @return array{0: EmailTransport|null, 1: Site|null, 2: bool, 3: JsonResponse|null}
+	 */
+	private function resolveAuthorizedTransport(int $id, Request $request): array
+	{
+		[$site, $error] = $this->resolveAuthorizedSite($request);
+		if (null !== $error || !$site instanceof Site) {
+			return [null, null, false, $error ?? $this->noStore(['error' => 'Site required'], Response::HTTP_BAD_REQUEST)];
+		}
+		$user = $this->security->getUser();
+		if (!$user instanceof User) {
+			return [null, null, false, $this->noStore(['error' => 'Forbidden'], Response::HTTP_FORBIDDEN)];
+		}
+		$isGlobalAdmin = $this->siteAccessPolicy->isGlobalAdmin($user);
+
+		$transport = $this->transportRepository->find($id, null, null, ['filterBySite' => false, 'filterByPublished' => false]);
+		if (!$transport instanceof EmailTransport) {
+			return [null, null, false, $this->noStore(['error' => 'Not found'], Response::HTTP_NOT_FOUND)];
+		}
+
+		$transportSiteId = (int) $transport->getSiteId();
+		if (0 === $transportSiteId) {
+			if (!$isGlobalAdmin) {
+				return [null, null, false, $this->noStore(['error' => 'Only global administrators may manage global transports'], Response::HTTP_FORBIDDEN)];
+			}
+		} else {
+			if ($transportSiteId !== (int) $site->getId()) {
+				return [null, null, false, $this->noStore(['error' => 'Not found'], Response::HTTP_NOT_FOUND)];
+			}
+			if (!$isGlobalAdmin && !$this->siteAccessPolicy->hasSiteRole($user, $site, 'ROLE_ADMIN')) {
+				return [null, null, false, $this->noStore(['error' => 'Site administrator role required to manage transports'], Response::HTTP_FORBIDDEN)];
+			}
+		}
+
+		return [$transport, $site, $isGlobalAdmin, null];
+	}
+
+	/**
+	 * Ensures global ConnectedAccount bindings for site-scoped transports have an explicit ConnectedAccountSiteLink.
+	 *
+	 * @param array<string, mixed> $config
+	 */
+	private function authorizeConnectedAccountBinding(
+		?string $expectedProviderKey,
+		array $config,
+		int $targetSiteId,
+		bool $isGlobalAdmin,
+		bool $autoLinkForGlobalAdmin,
+	): void {
+		if (null === $expectedProviderKey) {
+			return;
+		}
+		$accountId = isset($config['connectedAccountId']) && is_numeric($config['connectedAccountId']) ? (int) $config['connectedAccountId'] : 0;
+		if ($accountId <= 0) {
+			throw new \InvalidArgumentException('A valid connectedAccountId is required.');
+		}
+		$account = $this->entityManager->find(ConnectedAccount::class, $accountId);
+		if (!$account instanceof ConnectedAccount || $account->getProvider() !== $expectedProviderKey) {
+			throw new \InvalidArgumentException(sprintf('Connected account #%d is invalid for provider "%s".', $accountId, $expectedProviderKey));
+		}
+		if ($targetSiteId <= 0) {
+			if (!$isGlobalAdmin) {
+				throw new \RuntimeException('Only global administrators may bind accounts to global transports.');
+			}
+
+			return;
+		}
+
+		$linkTable = $this->tableNames->resolve('connected_account_site_links');
+		$exists = $this->connection->fetchOne(
+			sprintf('SELECT 1 FROM %s WHERE account_id = :aid AND site_id = :sid AND enabled = TRUE LIMIT 1', $linkTable),
+			['aid' => $accountId, 'sid' => $targetSiteId],
+		);
+		if (false !== $exists && null !== $exists) {
+			return;
+		}
+
+		if ($isGlobalAdmin && $autoLinkForGlobalAdmin) {
+			$link = new ConnectedAccountSiteLink(
+				accountId: $accountId,
+				siteId: $targetSiteId,
+				resourceType: 'email_relay',
+				resourceId: $expectedProviderKey.':'.$accountId,
+				resourceLabel: $account->getLabel(),
+			);
+			$this->entityManager->persist($link);
+			$this->entityManager->flush();
+
+			return;
+		}
+
+		throw new \RuntimeException(sprintf('Connected account #%d is not authorized for site #%d.', $accountId, $targetSiteId));
 	}
 
 	/**

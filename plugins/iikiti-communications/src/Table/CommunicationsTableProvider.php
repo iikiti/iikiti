@@ -68,7 +68,13 @@ final class CommunicationsTableProvider implements TableProviderInterface
 					new TableColumnDefinition(name: 'category', type: 'string'),
 					new TableColumnDefinition(name: 'recipient', type: 'string', sensitive: true),
 					new TableColumnDefinition(name: 'recipient_hash', type: 'string', sensitive: true),
+					new TableColumnDefinition(name: 'subject', type: 'string', sensitive: true),
+					new TableColumnDefinition(name: 'recipients_json', type: 'json', sensitive: true),
+					new TableColumnDefinition(name: 'payload_encrypted', type: 'text', sensitive: true),
 					new TableColumnDefinition(name: 'status', type: 'string'),
+					new TableColumnDefinition(name: 'attempt_count', type: 'integer'),
+					new TableColumnDefinition(name: 'last_error_code', type: 'string'),
+					new TableColumnDefinition(name: 'last_provider_key', type: 'string'),
 				],
 			),
 			new TableDefinition(

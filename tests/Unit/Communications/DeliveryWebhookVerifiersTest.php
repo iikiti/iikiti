@@ -6,10 +6,10 @@ namespace iikiti\CMS\Tests\Unit\Communications;
 
 use iikiti\Extension\Communications\Entity\EmailTransport;
 use iikiti\Extension\Communications\Webhook\DeliveryWebhookEvent;
-use iikiti\Extension\Communications\Webhook\PostmarkWebhookVerifier;
-use iikiti\Extension\Communications\Webhook\ResendWebhookVerifier;
-use iikiti\Extension\Communications\Webhook\SesSnsWebhookVerifier;
 use iikiti\Extension\Communications\Webhook\WebhookVerificationException;
+use iikiti\Extension\MailPostmark\Webhook\PostmarkWebhookVerifier;
+use iikiti\Extension\MailResend\Webhook\ResendWebhookVerifier;
+use iikiti\Extension\MailSes\Webhook\SesSnsWebhookVerifier;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\Request;

@@ -2,6 +2,13 @@ parameters:
 	level: 8
 	paths:
 		- src
+		- plugins/iikiti-mail-ses/src
+		- plugins/iikiti-mail-sendgrid/src
+		- plugins/iikiti-mail-mailgun/src
+		- plugins/iikiti-mail-google-workspace/src
+		- plugins/iikiti-mail-microsoft-365/src
+		- plugins/iikiti-mail-postmark/src
+		- plugins/iikiti-mail-resend/src
 		- plugins/forma-2026/src
 		- plugins/consent-management/src
 		- plugins/iikiti-content-optimization/src

@@ -1,0 +1,9 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+
+  iikiti\Extension\MailSendGrid\:
+    resource: '../src/'
+    exclude:
+      - '../src/MailSendGridBundle.php'

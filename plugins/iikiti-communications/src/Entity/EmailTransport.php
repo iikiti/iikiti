@@ -19,6 +19,7 @@ class EmailTransport extends DbObject
 	public const string PROVIDER_POSTMARK = 'postmark';
 	public const string PROVIDER_RESEND = 'resend';
 	public const string PROVIDER_SMTP = 'smtp';
+	public const string PROVIDER_SYSTEM = 'system';
 
 	#[ORM\Column(name: 'comm_transport_provider', type: Types::STRING, length: 32, nullable: true)]
 	private ?string $provider = self::PROVIDER_SMTP;

@@ -67,4 +67,59 @@ final class CommunicationsIntegrationTest extends KernelTestCase
 			$conn->executeStatement(sprintf('DELETE FROM %s WHERE email_hash = :h', $supTable), ['h' => $hash]);
 		}
 	}
+
+	public function testPruneExpiredCopiesAndSecondaryRecipientDsarErasure(): void
+	{
+		self::bootKernel();
+		$container = self::getContainer();
+
+		/** @var Connection $conn */
+		$conn = $container->get(Connection::class);
+		/** @var \iikiti\CMS\Doctrine\DatabaseTableNameResolver $tableNames */
+		$tableNames = $container->get(\iikiti\CMS\Doctrine\DatabaseTableNameResolver::class);
+		/** @var EmailHasher $hasher */
+		$hasher = $container->get(EmailHasher::class);
+		/** @var CommunicationsDataSubjectContributor $contributor */
+		$contributor = $container->get(CommunicationsDataSubjectContributor::class);
+
+		$msgTable = $tableNames->resolve('comm_messages');
+		$supTable = $tableNames->resolve('comm_suppressions');
+		$siteId = 900103;
+		$secondaryEmail = 'secondary-'.bin2hex(random_bytes(4)).'@example.test';
+		$secondaryHash = $hasher->hash($secondaryEmail);
+		$primaryHash = $hasher->hash('primary-'.bin2hex(random_bytes(4)).'@example.test');
+
+		$conn->executeStatement(
+			sprintf(
+				"INSERT INTO %s (site_id, sender_key, category, recipient, recipient_hash, status, subject, recipients_json, payload_encrypted, payload_expires_at, error, queued_at)
+				 VALUES (:sid, 'test.sender', 'transactional', 'primary@example.test', :ph, 'failed', 'Secret Subject', :rj, 'enc-data', NOW() - INTERVAL '1 day', 'bounce err', NOW())",
+				$msgTable,
+			),
+			[
+				'sid' => $siteId,
+				'ph' => $primaryHash,
+				'rj' => json_encode([['address' => 'primary@example.test', 'name' => ''], ['address' => $secondaryEmail, 'name' => 'Secondary']], JSON_THROW_ON_ERROR),
+			],
+		);
+
+		try {
+			$pruned = $contributor->pruneExpiredMessageCopies($siteId, false);
+			self::assertSame(1, $pruned);
+			$payloadAfterPrune = $conn->fetchOne(sprintf('SELECT payload_encrypted FROM %s WHERE site_id = :sid AND recipient_hash = :ph', $msgTable), ['sid' => $siteId, 'ph' => $primaryHash]);
+			self::assertNull($payloadAfterPrune);
+
+			$contributor->eraseSubjectData(
+				new DataSubjectIdentifier(userId: null, email: $secondaryEmail, subjectId: null, siteId: $siteId),
+				new DataSubjectErasureContext(strategy: ErasureStrategy::DELETE, allowLegalHoldOverride: false, siteId: $siteId, requestUuid: '00000000-0000-4000-8000-000000000100'),
+			);
+			$row = $conn->fetchAssociative(sprintf('SELECT subject, recipients_json, error FROM %s WHERE site_id = :sid AND recipient_hash = :ph', $msgTable), ['sid' => $siteId, 'ph' => $primaryHash]);
+			self::assertIsArray($row);
+			self::assertNull($row['subject']);
+			self::assertNull($row['recipients_json']);
+			self::assertNull($row['error']);
+		} finally {
+			$conn->executeStatement(sprintf('DELETE FROM %s WHERE site_id = :sid', $msgTable), ['sid' => $siteId]);
+			$conn->executeStatement(sprintf('DELETE FROM %s WHERE site_id = :sid AND email_hash = :h', $supTable), ['sid' => $siteId, 'h' => $secondaryHash]);
+		}
+	}
 }

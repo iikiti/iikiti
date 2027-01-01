@@ -68,6 +68,43 @@ class CommMessage
 	#[ORM\Column(name: 'error', type: Types::STRING, length: 500, nullable: true)]
 	private ?string $error = null;
 
+	#[ORM\Column(name: 'subject', type: Types::STRING, length: 255, nullable: true)]
+	private ?string $subject = null;
+
+	#[ORM\Column(name: 'from_email', type: Types::STRING, length: 320, nullable: true)]
+	private ?string $fromEmail = null;
+
+	#[ORM\Column(name: 'from_name', type: Types::STRING, length: 255, nullable: true)]
+	private ?string $fromName = null;
+
+	#[ORM\Column(name: 'reply_to', type: Types::STRING, length: 320, nullable: true)]
+	private ?string $replyTo = null;
+
+	/** @var list<array{address: string, name: string}>|null */
+	#[ORM\Column(name: 'recipients_json', type: Types::JSON, nullable: true, options: ['jsonb' => true])]
+	private ?array $recipientsJson = null;
+
+	#[ORM\Column(name: 'payload_encrypted', type: Types::TEXT, nullable: true)]
+	private ?string $payloadEncrypted = null;
+
+	#[ORM\Column(name: 'payload_expires_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $payloadExpiresAt = null;
+
+	#[ORM\Column(name: 'attempt_count', type: Types::INTEGER, options: ['default' => 0])]
+	private int $attemptCount = 0;
+
+	#[ORM\Column(name: 'last_attempt_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+	private ?\DateTimeImmutable $lastAttemptAt = null;
+
+	#[ORM\Column(name: 'last_error_code', type: Types::STRING, length: 64, nullable: true)]
+	private ?string $lastErrorCode = null;
+
+	#[ORM\Column(name: 'last_provider_key', type: Types::STRING, length: 32, nullable: true)]
+	private ?string $lastProviderKey = null;
+
+	#[ORM\Column(name: 'parent_message_id', type: Types::BIGINT, nullable: true)]
+	private ?int $parentMessageId = null;
+
 	#[ORM\Column(name: 'queued_at', type: Types::DATETIME_IMMUTABLE)]
 	private \DateTimeImmutable $queuedAt;
 
@@ -188,6 +225,164 @@ class CommMessage
 		$this->status = self::STATUS_SENT;
 		$this->providerMessageId = $providerMessageId;
 		$this->sentAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+
+		return $this;
+	}
+
+	public function getSubject(): ?string
+	{
+		return $this->subject;
+	}
+
+	public function setSubject(?string $subject): static
+	{
+		$this->subject = null !== $subject ? mb_substr($subject, 0, 255) : null;
+
+		return $this;
+	}
+
+	public function getFromEmail(): ?string
+	{
+		return $this->fromEmail;
+	}
+
+	public function setFromEmail(?string $fromEmail): static
+	{
+		$this->fromEmail = null !== $fromEmail ? mb_substr($fromEmail, 0, 320) : null;
+
+		return $this;
+	}
+
+	public function getFromName(): ?string
+	{
+		return $this->fromName;
+	}
+
+	public function setFromName(?string $fromName): static
+	{
+		$this->fromName = null !== $fromName ? mb_substr($fromName, 0, 255) : null;
+
+		return $this;
+	}
+
+	public function getReplyTo(): ?string
+	{
+		return $this->replyTo;
+	}
+
+	public function setReplyTo(?string $replyTo): static
+	{
+		$this->replyTo = null !== $replyTo ? mb_substr($replyTo, 0, 320) : null;
+
+		return $this;
+	}
+
+	/** @return list<array{address: string, name: string}>|null */
+	public function getRecipientsJson(): ?array
+	{
+		return $this->recipientsJson;
+	}
+
+	/** @param list<array{address: string, name: string}>|null $recipientsJson */
+	public function setRecipientsJson(?array $recipientsJson): static
+	{
+		$this->recipientsJson = $recipientsJson;
+
+		return $this;
+	}
+
+	public function getPayloadEncrypted(): ?string
+	{
+		return $this->payloadEncrypted;
+	}
+
+	public function setPayloadEncrypted(?string $payloadEncrypted): static
+	{
+		$this->payloadEncrypted = $payloadEncrypted;
+
+		return $this;
+	}
+
+	public function getPayloadExpiresAt(): ?\DateTimeImmutable
+	{
+		return $this->payloadExpiresAt;
+	}
+
+	public function setPayloadExpiresAt(?\DateTimeImmutable $payloadExpiresAt): static
+	{
+		$this->payloadExpiresAt = $payloadExpiresAt;
+
+		return $this;
+	}
+
+	public function hasValidCopy(?\DateTimeImmutable $now = null): bool
+	{
+		if (null === $this->payloadEncrypted || '' === $this->payloadEncrypted) {
+			return false;
+		}
+		if (null === $this->payloadExpiresAt) {
+			return true;
+		}
+
+		return $this->payloadExpiresAt > ($now ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+	}
+
+	public function getAttemptCount(): int
+	{
+		return $this->attemptCount;
+	}
+
+	public function setAttemptCount(int $attemptCount): static
+	{
+		$this->attemptCount = $attemptCount;
+
+		return $this;
+	}
+
+	public function getLastAttemptAt(): ?\DateTimeImmutable
+	{
+		return $this->lastAttemptAt;
+	}
+
+	public function setLastAttemptAt(?\DateTimeImmutable $lastAttemptAt): static
+	{
+		$this->lastAttemptAt = $lastAttemptAt;
+
+		return $this;
+	}
+
+	public function getLastErrorCode(): ?string
+	{
+		return $this->lastErrorCode;
+	}
+
+	public function setLastErrorCode(?string $lastErrorCode): static
+	{
+		$this->lastErrorCode = null !== $lastErrorCode ? mb_substr($lastErrorCode, 0, 64) : null;
+
+		return $this;
+	}
+
+	public function getLastProviderKey(): ?string
+	{
+		return $this->lastProviderKey;
+	}
+
+	public function setLastProviderKey(?string $lastProviderKey): static
+	{
+		$this->lastProviderKey = null !== $lastProviderKey ? mb_substr($lastProviderKey, 0, 32) : null;
+
+		return $this;
+	}
+
+	public function getParentMessageId(): ?int
+	{
+		return $this->parentMessageId;
+	}
+
+	public function setParentMessageId(?int $parentMessageId): static
+	{
+		$this->parentMessageId = $parentMessageId;
 
 		return $this;
 	}

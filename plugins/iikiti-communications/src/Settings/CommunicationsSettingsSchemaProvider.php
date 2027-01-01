@@ -36,9 +36,15 @@ final class CommunicationsSettingsSchemaProvider implements SettingsSchemaProvid
 					['value' => 'native', 'label' => 'Native (Signed Links & Consented Pixel)'],
 				]),
 				new SettingsField(key: 'retentionDays', type: 'integer', label: 'Delivery Log Retention (Days)', section: 'tracking', default: 90),
+				new SettingsField(key: 'storeMessageCopies', type: 'boolean', label: 'Store Encrypted Email Copies for Resend', section: 'tracking', default: true),
+				new SettingsField(key: 'messageCopyRetentionDays', type: 'integer', label: 'Encrypted Email Copy Retention (Days, 0–90)', section: 'tracking', default: 14),
+				new SettingsField(key: 'storeSecurityEmailCopies', type: 'boolean', label: 'Store Copies of Security Emails (MFA/OTP/Reset)', section: 'security', default: false),
+				new SettingsField(key: 'maxResendAttempts', type: 'integer', label: 'Max Resend Attempts (1–10)', section: 'tracking', default: 3),
+				new SettingsField(key: 'maxStoredCopyBytes', type: 'integer', label: 'Max Stored Email Copy Size (Bytes)', section: 'tracking', default: 10485760),
 				new SettingsField(key: 'adminAlertRecipients', type: 'string', label: 'Admin Alert Recipients (comma-separated)', section: 'senders', default: ''),
 				new SettingsField(key: 'senderPolicies', type: 'json', label: 'Per-Sender Policies', section: 'senders', default: []),
 				new SettingsField(key: 'allowPrivateSmtpHosts', type: 'boolean', label: 'Allow Private/Loopback SMTP Hosts', section: 'security', default: false),
+				new SettingsField(key: 'allowLocalSendmail', type: 'boolean', label: 'Allow Local Sendmail / Native MTA Delivery', section: 'security', default: false),
 			],
 		);
 	}

@@ -25,6 +25,7 @@ final class CommunicationsAuditActionProvider implements AuditActionProviderInte
 			'comm_campaign_scheduled',
 			'comm_campaign_cancelled',
 			'comm_test_sent',
+			'comm_message_resent',
 		];
 	}
 }

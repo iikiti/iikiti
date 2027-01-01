@@ -1,0 +1,42 @@
+{
+    "name": "iikiti Mail — SendGrid",
+    "slug": "iikiti-mail-sendgrid",
+    "namespace": "iikiti\\Extension\\MailSendGrid",
+    "bundle_class": "iikiti\\Extension\\MailSendGrid\\MailSendGridBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "both",
+    "primary_category": "communications.mail.sendgrid",
+    "secondary_categories": [
+        "communications.delivery"
+    ],
+    "edition": "standard",
+    "description": "Twilio SendGrid v3 email relay provider with US/EU data residency, attachments/inline CID, and ECDSA batch Event Webhook verification.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "dependencies": {
+        "iikiti-communications": "^1.0"
+    },
+    "capabilities": {
+        "services": true,
+        "routes": false,
+        "doctrine_mappings": false
+    },
+    "privacy": {
+        "handles_personal_data": false,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [],
+        "external_domains": [
+            "api.sendgrid.com",
+            "api.eu.sendgrid.com"
+        ],
+        "embed_providers": []
+    }
+}

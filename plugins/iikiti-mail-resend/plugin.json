@@ -1,0 +1,41 @@
+{
+    "name": "iikiti Mail — Resend",
+    "slug": "iikiti-mail-resend",
+    "namespace": "iikiti\\Extension\\MailResend",
+    "bundle_class": "iikiti\\Extension\\MailResend\\MailResendBundle",
+    "version": "1.0.0",
+    "iikiti_version": "^1.0",
+    "activation_mode": "opt_in",
+    "scope": "both",
+    "primary_category": "communications.mail.resend",
+    "secondary_categories": [
+        "communications.delivery"
+    ],
+    "edition": "standard",
+    "description": "Resend REST API email relay provider with multipart HTML/text, inline CID attachments, and Svix webhook verification.",
+    "authors": [
+        {
+            "name": "iikiti"
+        }
+    ],
+    "license": "MIT",
+    "dependencies": {
+        "iikiti-communications": "^1.0"
+    },
+    "capabilities": {
+        "services": true,
+        "routes": false,
+        "doctrine_mappings": false
+    },
+    "privacy": {
+        "handles_personal_data": false,
+        "categories": [
+            "necessary"
+        ],
+        "cookies": [],
+        "external_domains": [
+            "api.resend.com"
+        ],
+        "embed_providers": []
+    }
+}

@@ -134,19 +134,54 @@ final readonly class CommunicationsDataSubjectContributor implements DataSubject
 			$params,
 		);
 		$anonymized = (int) $this->connection->executeStatement(
-			sprintf("UPDATE %s SET recipient = '[erased]' WHERE recipient_hash = :hash%s", $msgTable, $siteFilter),
+			sprintf("UPDATE %s SET recipient = '[erased]', subject = NULL, recipients_json = NULL, payload_encrypted = NULL, payload_expires_at = NULL, error = NULL WHERE recipient_hash = :hash%s", $msgTable, $siteFilter),
 			$params,
 		);
 
-		// Retain email-hash suppression so erased subjects are never re-mailed.
+		// Also scrub secondary recipients from multi-recipient messages containing this email address.
+		$secondaryRows = $this->connection->fetchAllAssociative(
+			sprintf(
+				'SELECT id, site_id, recipients_json FROM %s WHERE recipients_json IS NOT NULL AND recipients_json::text ILIKE :needle%s',
+				$msgTable,
+				$siteFilter,
+			),
+			array_merge($params, ['needle' => '%'.strtolower(trim($email)).'%']),
+		);
+		$affectedSiteIds = [];
 		if ($subject->siteId > 0) {
+			$affectedSiteIds[$subject->siteId] = true;
+		}
+		foreach ($secondaryRows as $row) {
+			$affectedSiteIds[(int) $row['site_id']] = true;
+			$this->connection->executeStatement(
+				sprintf('UPDATE %s SET subject = NULL, recipients_json = NULL, payload_encrypted = NULL, payload_expires_at = NULL, error = NULL WHERE id = :id', $msgTable),
+				['id' => (int) $row['id']],
+			);
+			++$anonymized;
+		}
+
+		// Collect site IDs from erased subscriber rows so global erasure also inserts suppression markers.
+		if ($subject->siteId <= 0) {
+			$subSites = $this->connection->fetchFirstColumn(
+				sprintf('SELECT DISTINCT site_id FROM %s WHERE recipient_hash = :hash', $msgTable),
+				['hash' => $hash],
+			);
+			foreach ($subSites as $sid) {
+				if ((int) $sid > 0) {
+					$affectedSiteIds[(int) $sid] = true;
+				}
+			}
+		}
+
+		// Retain email-hash suppression so erased subjects are never re-mailed.
+		foreach (array_keys($affectedSiteIds) as $sid) {
 			$this->connection->executeStatement(
 				sprintf(
 					"INSERT INTO %s (site_id, email_hash, reason, source, created_at) VALUES (:siteId, :hash, 'dsar_erasure', 'dsar', NOW())
 					 ON CONFLICT (site_id, email_hash) DO NOTHING",
 					$supTable,
 				),
-				['siteId' => $subject->siteId, 'hash' => $hash],
+				['siteId' => $sid, 'hash' => $hash],
 			);
 		}
 
@@ -187,6 +222,30 @@ final readonly class CommunicationsDataSubjectContributor implements DataSubject
 			);
 		}
 
+		$this->pruneExpiredMessageCopies($siteId, $dryRun);
+
 		return new RetentionPruneResult(self::KEY, HubEmailSender::PLUGIN_SLUG, $categoryKey, $deletedMsgs, 0, dryRun: false);
+	}
+
+	/**
+	 * Nulls out expired encrypted email copies independently of the longer delivery log retention window.
+	 */
+	public function pruneExpiredMessageCopies(?int $siteId = null, bool $dryRun = false): int
+	{
+		$msgTable = $this->tableNames->resolve('comm_messages');
+		$siteFilter = (null !== $siteId && $siteId > 0) ? ' AND site_id = :siteId' : '';
+		$params = (null !== $siteId && $siteId > 0) ? ['siteId' => $siteId] : [];
+
+		if ($dryRun) {
+			return (int) $this->connection->fetchOne(
+				sprintf('SELECT COUNT(*) FROM %s WHERE payload_encrypted IS NOT NULL AND payload_expires_at < NOW()%s', $msgTable, $siteFilter),
+				$params,
+			);
+		}
+
+		return (int) $this->connection->executeStatement(
+			sprintf('UPDATE %s SET payload_encrypted = NULL, payload_expires_at = NULL WHERE payload_encrypted IS NOT NULL AND payload_expires_at < NOW()%s', $msgTable, $siteFilter),
+			$params,
+		);
 	}
 }

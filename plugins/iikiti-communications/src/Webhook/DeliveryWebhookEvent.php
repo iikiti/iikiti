@@ -10,6 +10,7 @@ final readonly class DeliveryWebhookEvent
 	public const string TYPE_BOUNCE_HARD = 'bounce_hard';
 	public const string TYPE_BOUNCE_SOFT = 'bounce_soft';
 	public const string TYPE_COMPLAINT = 'complaint';
+	public const string TYPE_UNSUBSCRIBE = 'unsubscribe';
 
 	/**
 	 * @param array<string, mixed> $meta

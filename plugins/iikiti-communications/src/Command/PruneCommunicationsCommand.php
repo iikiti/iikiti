@@ -34,7 +34,14 @@ final class PruneCommunicationsCommand extends Command
 		$cutoff = new \DateTimeImmutable(sprintf('-%d days', $days), new \DateTimeZone('UTC'));
 
 		$result = $this->contributor->pruneExpiredData('communications_delivery_logs', $cutoff, null, $dryRun);
-		$output->writeln(sprintf('%s: %d records older than %d days.', $dryRun ? 'Dry-run' : 'Pruned', $result->deletedCount, $days));
+		$expiredCopies = $this->contributor->pruneExpiredMessageCopies(null, $dryRun);
+		$output->writeln(sprintf(
+			'%s: %d delivery logs older than %d days; %d expired message copies cleared.',
+			$dryRun ? 'Dry-run' : 'Pruned',
+			$result->deletedCount,
+			$days,
+			$expiredCopies,
+		));
 
 		return Command::SUCCESS;
 	}
